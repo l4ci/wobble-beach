@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT, encodeChallengeRules, type FriendRow, type TourInviteClientMsg, type TourInviteServerMsg } from '@wobble/shared/protocol';
-import { createTournamentInvites, TOUR_OFFER_MS } from '../../../src/app/tournament-invites';
+import { createTournamentInvites, TOUR_OFFER_LEAST_MS, TOUR_OFFER_MS } from '../../../src/app/tournament-invites';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import type { CupPlayer, CupView } from '../../../src/ui/contracts/online-tournament';
 
@@ -130,13 +130,21 @@ describe('the friend', () => {
       r.flags.menu = false; r.svc.update(); expect(r.svc.offer(), why).toBeNull(); expect(r.sent, why).toEqual([]);
     }
   });
-  it('ends without an answer after its time, seen or not; the same host starts the time again', () => {
-    for (const menu of [true, false]) {
-      const r = rig(); r.ready(); r.flags.menu = menu; r.offer();
-      r.flags.now += TOUR_OFFER_MS - 1; r.svc.update(); r.offer();
-      r.flags.now += TOUR_OFFER_MS - 1; r.flags.menu = true; r.svc.update(); expect(r.svc.offer()).not.toBeNull();
-      r.flags.now += 1; r.svc.accept(); expect(r.join).not.toHaveBeenCalled();
-      r.svc.update(); expect(r.svc.offer()).toBeNull(); expect(r.sent).toEqual([]);
+  it('ends without an answer after its time; the same host starts the time again', () => {
+    const r = rig(); r.ready(); r.offer();
+    r.flags.now += TOUR_OFFER_MS - 1; r.svc.update(); r.offer();
+    r.flags.now += TOUR_OFFER_MS - 1; r.svc.update(); expect(r.svc.offer()).not.toBeNull();
+    r.flags.now += 1; r.svc.accept(); expect(r.join).not.toHaveBeenCalled();
+    r.svc.update(); expect(r.svc.offer()).toBeNull(); expect(r.sent).toEqual([]);
+  });
+  it('that waited shows only with enough time left to answer', () => {
+    for (const [left, shows] of [[TOUR_OFFER_LEAST_MS, true], [TOUR_OFFER_LEAST_MS - 1, false]] as const) {
+      const r = rig(); r.ready(); r.flags.layers = 1; r.offer();
+      r.flags.now += TOUR_OFFER_MS - left; r.svc.update(); r.flags.layers = 0; r.svc.update();
+      expect(r.svc.offer() !== null, `${left} ms`).toBe(shows);
+      // One on the screen stays until its end.
+      if (shows) { r.flags.now += left - 1; r.svc.update(); expect(r.svc.offer()).not.toBeNull(); }
+      expect(r.sent).toEqual([]);
     }
   });
   it('a lost connection or another account takes the offer away without an answer', () => {

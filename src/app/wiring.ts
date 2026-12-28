@@ -127,7 +127,7 @@ export function wire(core: AppCore): Wired {
     // Not `menuOpen()`: that is also true for the bracket on one device, while #menu is hidden.
     now: () => Date.now(), menuOpen: () => !document.getElementById('menu')!.classList.contains('hidden'), 
     // Some native dialogs are no layer of the stack.
-    layers: () => dismissStack.size + document.querySelectorAll('dialog[open]').length,
+    layers: () => dismissStack.seen + document.querySelectorAll('dialog[open]').length,
     cup: cup.view, send: message => account.presence.sendInvite(message),
     join: room => { cup.join(room); cup.open(); },
     changed: () => {

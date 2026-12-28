@@ -14,7 +14,7 @@ async function open(page: Page): Promise<void> {
     const { dismissStack } = await at('/src/ui/dismiss-stack.ts') as typeof import('../../src/ui/dismiss-stack');
     const { QUICK_RULES } = await at('/src/config/rules.ts') as typeof import('../../src/config/rules');
     let offer: ReturnType<Parameters<typeof mountTourOffer>[1]['offer']> = { name: 'Marlin', taken: 5, settings: { places: 8, rules: QUICK_RULES } };
-    const rig: Rig = window.rig = { now: 0, answers: [], back: () => dismissStack.back(), layers: () => dismissStack.size };
+    const rig: Rig = window.rig = { now: 0, answers: [], back: () => dismissStack.back(), layers: () => dismissStack.seen };
     const answer = (name: string) => (): void => { rig.answers.push(name); offer = null; };
     mountTourOffer(document.getElementById('menu')!, { offer: () => offer, accept: answer('accept'), decline: answer('decline') }, () => rig.now);
   });

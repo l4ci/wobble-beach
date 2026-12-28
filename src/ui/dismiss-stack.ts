@@ -7,6 +7,8 @@
 export interface DismissLayer {
   /** Closes the layer and says whether that used up the Back: false when nothing the player sees was closed. */
   close(): boolean;
+  /** Whether the player sees the layer now; absent = always. False for the label of an icon and for a panel left behind by a closed screen. */
+  seen?(): boolean;
   /** At most one open layer per kind: pushing one closes the open one of the same kind first (one help tip per page). */
   kind?: string;
 }
@@ -16,14 +18,14 @@ export interface DismissStack {
   push(layer: DismissLayer): () => void;
   /** Back: closes layers from the top until one uses up the Back. False when none did, so Back goes on to the screen. */
   back(): boolean;
-  /** How many layers are open. */
-  readonly size: number;
+  /** How many layers the player sees. */
+  readonly seen: number;
 }
 
 export function createDismissStack(): DismissStack {
   const layers: DismissLayer[] = [];
   return {
-    get size() { return layers.length; },
+    get seen() { return layers.filter(layer => layer.seen?.() ?? true).length; },
     push(layer) {
       if (layer.kind) for (const open of layers.filter(other => other.kind === layer.kind)) { layers.splice(layers.indexOf(open), 1); open.close(); }
       layers.push(layer);

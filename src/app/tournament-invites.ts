@@ -5,6 +5,8 @@ import type { TourInvitesUi, TourOfferView } from '../ui/contracts/tour-invites'
 
 /** How long an invitation waits for an answer, on the friend's device and grey in the list of the host. */
 export const TOUR_OFFER_MS = 60_000;
+/** An invitation that waited for a free screen does not show with less time than this. */
+export const TOUR_OFFER_LEAST_MS = 10_000;
 
 export interface TourInviteDeps {
   now(): number;
@@ -18,7 +20,7 @@ export interface TourInviteDeps {
   blocked(): boolean;
   /** The menu is on the screen: the dialog is a part of it. */
   menuOpen(): boolean;
-  /** How many dialogs, tips and lists are open above the screen, the invitation itself included. */
+  /** How many dialogs, tips and lists the player sees above the screen, the invitation itself included. */
   layers(): number;
   cup(): Pick<CupView, 'phase' | 'token' | 'players' | 'settings'>;
   send(message: TourInviteClientMsg): boolean;
@@ -63,6 +65,7 @@ export function createTournamentInvites(d: TourInviteDeps): TourInviteService {
     if (!offer) return;
     if (!mayShow() || d.now() >= offer.until) { end(); return; }
     const next = d.menuOpen() && (shown || (!d.blocked() && d.layers() === 0));
+    if (next && !shown && offer.until - d.now() < TOUR_OFFER_LEAST_MS) { end(); return; }
     if (next !== shown) { shown = next; d.changed(); }
   }
   const svc: TourInviteService = {

@@ -318,6 +318,11 @@ describe('the gold for first place', () => {
     expect(w.cup.view()).toMatchObject({ phase: 'over', reason: null, prize: null });
     expect(w.sockets).toHaveLength(n);
   });
+  it('stays with the bracket when the same room is opened again', async () => {
+    const w = await finished(0), n = w.sockets.length, tour = w.cup.view().tour;
+    w.cup.join(TOKEN);
+    expect(w.cup.view()).toMatchObject({ phase: 'over', token: TOKEN }); expect(w.cup.view().tour).toBe(tour); expect(w.sockets).toHaveLength(n);
+  });
   it('is gone in the next tournament', async () => {
     const w = await finished(0); w.last().say({ t: 'prize', gold: 60 });
     w.cup.create(settings); await w.enter();
