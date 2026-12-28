@@ -97,7 +97,7 @@ export function onlinePodiumContract(name: string, make: (economy?: { live?: boo
       const f = await make(), { all, claim } = await cup(f), [a, b, c, d] = all as [Player, Player, Player, Player], [semi, other, final] = claim.matches as [PlayedMatch, PlayedMatch, PlayedMatch];
       for (const ending of ['departure', 'afk', 'giveup'] as const) {
         expect(await bookOnlinePrize(f.store, { ...claim, matches: [await match(f, a, b, 0, { ending }), other, final] }), ending).toEqual({ kind: 'none' });
-        expect(await bookOnlinePrize(f.store, { ...claim, matches: [semi, await match(f, b, d, 0, { ending }), await match(f, a, b, 0)] }), ending).toEqual({ kind: 'none' });
+        expect(await bookOnlinePrize(f.store, { ...claim, matches: [semi, await match(f, c, d, 0, { ending }), await match(f, a, b, 0)] }), ending).toEqual({ kind: 'none' });
       }
       expect(await prizes(f, a.id)).toEqual([]);
       // One device's log that the server played to the end is enough.
