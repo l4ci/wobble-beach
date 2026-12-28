@@ -20,6 +20,7 @@ import type { EffectSinks } from '../game/effects-bridge';
 import type { InputApi } from '../input';
 import { isNight } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
+import { runningWeek } from '../data/theme-weeks';
 import { COLORS, type ColorName } from '../data/colors';
 import { visibleFeatures, shownDaytime, shownFx } from '../profile/features';
 import { mathRng, type Rng } from '../sim/rng';
@@ -273,7 +274,7 @@ export function createFrame(d: FrameDeps) {
     const opened = board ? 'tour' : screen === 'm-inventory' || screen && screenMeta(screen).emptyBeach ? screen : scene.lobby ? 'm-step1' : null;
     if (opened !== menuScene) { if (menuScene !== undefined) menuSceneChanged(); menuScene = opened; }
     if (id && art && (doc || isMatchPresent(scene.match.phase))) {
-      scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false };
+      scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false, week: runningWeek(d.seasons?.()) };
     } else if (opened && art && !homeArenaHeld()) {
       // The menus show one beach in the menu's own time of day. Art that came late waits for the next of them.
       scene.backdrop = beachView(board);

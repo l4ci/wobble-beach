@@ -1,3 +1,4 @@
+import { OPEN_WEEKS } from '../../../src/data/theme-weeks';
 import { artworkGroup } from './registry';
 import { extraAtRest } from '../../../src/config/arena-extras';
 import { ARENAS } from '../../../src/config/arenas';
@@ -247,6 +248,25 @@ const canvasArenas: LibraryCase = {
       const {canvas,paint}=figure(grid,'arena',`${id}-${daytime}`,320,192);
       paint.setTransform(.32,0,0,.32,32,0);
       drawArena(paint,{id,owner,identity:0,reduced:false},{view:{...fullView(.32),ox:32,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime});
+      drawn(canvas);
+    }
+    forgetArena(owner);
+  },
+};
+
+const canvasArenaWeeks: LibraryCase = {
+  ...decl('canvas-arena-weeks'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arenas in a theme week', group: artworkGroup,
+  description: 'Each open theme week decorates one arena at its outer edges (#2950). The decoration is part of the cached picture and does not move. Purist and the switch for extras turn it off.',
+  sources: [{ file: 'src/render/arenas/week-decor.ts', symbol: 'WEEK_DECOR' }],
+  owners: ['backdrop'], obligations: [], capabilities: 'Production arena with the week pinned.',
+  expectations: decl('canvas-arena-weeks').states.map(state=>({state,selector:`canvas[data-week="${state}"][data-drawn="true"]`})),
+  async mount(){
+    const [{drawArena,forgetArena},{seededRng},{WEEK_DECOR}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng'),import('../../../src/render/arenas/week-decor')]);
+    const grid=sheet('Theme weeks'),owner=createFxState();
+    for(const week of OPEN_WEEKS)for(const daytime of ['noon','dusk','night'] as const){
+      const {canvas,paint}=figure(grid,'week',`${week}-${daytime}`,640,384);
+      paint.setTransform(.64,0,0,.64,64,0);
+      drawArena(paint,{id:WEEK_DECOR[week]!.arena,owner,identity:0,reduced:true,week},{view:{...fullView(.64),ox:64,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime});
       drawn(canvas);
     }
     forgetArena(owner);
@@ -989,7 +1009,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaWeeks, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

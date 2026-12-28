@@ -1,6 +1,7 @@
 import { ARENA_ACTORS } from '../../../src/config/arena-actors';
 import type { ArenaExtra } from '../../../src/config/arena-extras';
 import { REACTION_IDS } from '../../../src/config/reactions';
+import { OPEN_WEEKS } from '../../../src/data/theme-weeks.ts';
 import { ARENAS } from '../../../src/config/arenas';
 import { arenaAllows, hasSea } from '../../../src/config/arena-visitors';
 import { GIMMICKS } from '../../../src/fx/gimmicks/table';
@@ -37,6 +38,7 @@ export const caseDecls = [
   kase('canvas-hud-match-point', 'desktop', 'phone'),
   kase('canvas-hud-resume', 'desktop', 'phone', 'phone-landscape', 'reduced-motion'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),
+  kase('canvas-arena-weeks', ...OPEN_WEEKS.flatMap(week => ['noon', 'dusk', 'night'].map(day => `${week}-${day}`))),
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
   kase('canvas-arena-actors', ...ACTOR_STATES),
   kase('canvas-arena-extras', ...EXTRA_STATES),

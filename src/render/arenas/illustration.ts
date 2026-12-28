@@ -1,3 +1,4 @@
+import type { WeekDecor } from './week-decor';
 import type { Arena } from '../../config/arenas';
 import { LABEL_FONT } from '../../config/constants';
 import type { Daytime } from '../../config/sky';
@@ -67,7 +68,7 @@ function surface(w: number, top = 0) {
 /** When the stadium crowd did its last wave, in seconds of the match. The match keeps it, because the art is built again for a turned screen, a zoom step or a new time of day. */
 export interface CrowdRest { lastWave: number }
 
-export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000, sceneScale = 1, bottle: Bottle = { spent: () => false, spend() {} }, top = 0, crowd: CrowdRest = { lastWave: -Infinity }) {
+export function createIllustration(target: CanvasRenderingContext2D, key: Arena, daytime: Daytime, fx: FxFlags, width = 1000, sceneScale = 1, bottle: Bottle = { spent: () => false, spend() {} }, top = 0, crowd: CrowdRest = { lastWave: -Infinity }, decor?: WeekDecor) {
   const selected = settings.indexOf(key),
     timeId = skyIds.indexOf(daytime),
     light = [0, 1, 2, 1, 0, 2][timeId];
@@ -2710,6 +2711,8 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
   }
 
   backdrop(selected, timeId);
+  // Part of the cached foreground: no cost per frame. It draws no random numbers, so the scenery stays the same.
+  if (fx.gimmicks) decor?.paint(ctx, light === 2);
   collecting = null;
   const front = keepPass(rise);
   if (top > 2 * HIGH_CLOUDS) {
