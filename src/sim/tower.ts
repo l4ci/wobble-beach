@@ -24,7 +24,7 @@ function carry(m: MatchState, place: Place, dx: number): void {
   if (up?.tw?.on) up.x += dx;
 }
 
-/** Whether `b`, in the air, came down on the head of `low` in this tick. The head may have moved up or down meanwhile. */
+/** Whether `b`, a person in the air, came down on the head of `low` in this tick; a bot passes through. The head may have moved up or down meanwhile. */
 const lands = (b: BlobState, fromY: number, low: BlobState, topBefore: number, top: number): boolean =>
   !b.onGround && b.vy > 0 && fromY <= topBefore && b.y >= top
   && low.onGround && !low.tw!.on && !low.mv?.diveT && !low.mv?.rec && Math.abs(b.x - low.x) <= HEAD_EDGE;
@@ -49,9 +49,9 @@ function move(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerPlace<InputFr
       if (b.onGround && Math.abs(b.x - low.x) <= HEAD_EDGE) continue;
       b.onGround = false;
       tw.on = low.tw!.hold = 0;
-    } else if (lands(b, from[p]!, low, tops[p ^ 2]!, top)) {
+    } else if (!cfg.isBot[p] && lands(b, from[p]!, low, tops[p ^ 2]!, top)) {
       b.y = top; b.vy = 0; b.onGround = true; b.cos.landT = m.frame;
-      tw.on = 1; low.tw!.hold = low.mv && low.mv.low > 0.5 ? 1 : 0;
+      tw.on = 1; low.tw!.hold = !cfg.isBot[p ^ 2] && low.mv && low.mv.low > 0.5 ? 1 : 0;   // a bot stands up: it goes on playing
       wobble(b, 0.225); wobble(low, 0.2);
       out.push({ kind: 'land', idx: sideOf(p), x: b.x });
     }

@@ -58,7 +58,7 @@ function control(m: MatchState, place: Place, cfg: MatchConfig, ctl: Control, in
   const loaded = !!mateOf(m, place)?.tw?.on, tw = b.tw;
   if (tw && (loaded || tw.on)) {   // a tower (#3000): neither of the two dives; the lower one cannot spike and stays down once it is down
     ask.dive = false; s.wish = 0;
-    if (loaded) { ask.press = false; if (ask.crouch) tw.hold = 1; ask.crouch = !!tw.hold; }
+    if (loaded) { ask.press = false; if (ask.crouch && !cfg.isBot[place]) tw.hold = 1; ask.crouch = !!tw.hold; }
   }
   s.press = s.push = s.late = 0;
   const ax = ctl.axis !== undefined ? ctl.axis : (ctl.left ? -1 : ctl.right ? 1 : 0);

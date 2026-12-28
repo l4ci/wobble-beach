@@ -17,5 +17,17 @@ export interface TowerSim {
   carry(m: MatchState, place: Place, dx: number): void;
 }
 
+/** What the bot asks in a team match: how teammates share the court. The code is in `sim/team-bot.ts`. */
+export interface TeamBots {
+  /** Whether the ball that comes down at `x` is for the bot at `place`, not for its teammate. */
+  isMine(m: MatchState, place: Place, cfg: MatchConfig, x: number): boolean;
+  /** x where it waits. */
+  home(m: MatchState, place: Place, cfg: MatchConfig): number;
+  /** Px it stands behind a ball that comes down at `x`; `usual` is what its plan asks for. */
+  standOff(m: MatchState, place: Place, cfg: MatchConfig, x: number, usual: number): number;
+  /** Whether it may jump for the ball now. */
+  mayJump(m: MatchState, place: Place, cfg: MatchConfig): boolean;
+}
+
 /** Takes the state of a tower off a wobble: a team match leaves nothing behind that a later match would carry in its checksum. */
 export function clearTower(b: BlobState): void { if (b.tw) delete b.tw; }

@@ -3,7 +3,7 @@ import type { Difficulty } from '../config/difficulty';
 import type { GameMode } from '../config/rules';
 import type { RunConfig } from '../config/run-bonuses';
 import type { MovesSim } from './moves-port';
-import type { TowerSim } from './tower-port';
+import type { TeamBots, TowerSim } from './tower-port';
 
 export type Phase = 'menu' | 'countdown' | 'serve' | 'play' | 'point' | 'setend' | 'over' | 'paused' | 'tourney';
 
@@ -85,8 +85,8 @@ export interface MatchConfig {
   moves?: MovesSim;
   /** Bonuses and rival of a Bonus Run match (#2976), read through `runOf`; absent in every other match. */
   run?: RunConfig;
-  /** Team match (#3000): width of the court in px, with the net in the middle, and its towers; absent in every other match. */
-  team?: { w: number; tower: TowerSim };
+  /** Team match (#3000): width of the court in px, with the net in the middle, its towers and how its bots share the court; absent in every other match. */
+  team?: { w: number; tower: TowerSim; bots: TeamBots };
   isBot: PerPlace<boolean>; difficulty: readonly Difficulty[];
   /** Bot personality per place (#1724); `classic` is the bot of before, and what a match without a choice plays. */
   personality: Readonly<PerPlace<BotPersonalityId>>;
