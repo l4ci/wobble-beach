@@ -123,7 +123,7 @@ export const PART_FILES: Readonly<Record<string, string>> = {
   kitefestival: 'kitefestival',
   knightarmor: 'knightarmor',
   knighthelmet: 'knighthelmet',
-  knotscarf: 'badger-hero',
+  knotscarf: 'knotscarf',
   laurelwreath: 'laurelwreath',
   leatherbelt: 'leatherbelt',
   lei: 'lei',
