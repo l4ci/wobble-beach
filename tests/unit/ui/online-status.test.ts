@@ -3,7 +3,7 @@ import { SPINNER_INTERVAL_MS } from '../../../src/ui/components/spinner';
 import { setLang } from '../../../src/i18n';
 import { spectatorChoice } from '../../../src/ui/components/spectator-choice';
 import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-service';
-import { RANKED, UNRATED } from '../../../src/config/match-policy';
+import { BRACKET_UNPAID, RANKED, UNRATED } from '../../../src/config/match-policy';
 import { SIGNAL_IDLE_MS } from '../../../packages/shared/src/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
@@ -58,6 +58,11 @@ describe('who may watch (#2895)', () => {
     expect(labels('found', 'friends')).toEqual(['bis 21', 'Zuschauer: Freunde']);
     expect(labels('found')).toEqual(['bis 21']);
     expect(labels('waiting', 'none')).toEqual(['bis 21']);
+  });
+  it('names the players of the tournament before one of its matches', () => {
+    const cup = (spectators: OnlineView['spectators']) => pills(view({ phase: 'found', role: 'guest', code: 'ABCD', policy: BRACKET_UNPAID }, { spectators }), rules).map(p => p.label);
+    expect(cup('friends')).toEqual(['bis 21', 'Zuschauer: Turnierteilnehmer']);
+    expect(cup('none')).toEqual(['bis 21', 'Zuschauer: Keine']);
   });
 });
 

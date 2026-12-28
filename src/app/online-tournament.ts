@@ -157,7 +157,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
         break;
       }
       case 'bracket': {
-        const before = ownTurn(), at = d.now();
+        const before = asked(), at = d.now();
         seeds = msg.seeds; raw = msg.matches;
         tour = treeOf(players, seeds, raw);
         live = (msg.watch ?? []).filter(w => w.sim === SIM_VERSION);
@@ -166,7 +166,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
         const started = phase !== 'running';
         phase = 'running';
         if (tour?.order.every(m => m.done)) finish('over');
-        if (!run && (started || (ownTurn() !== null && ownTurn() !== before))) d.show();
+        if (!run && (started || (asked() !== null && asked() !== before))) d.show();
         break;
       }
       case 'score': matches = matches.map((m, i) => (i === msg.match ? { ...m, score: msg.score, sets: msg.sets } : m)); break;
@@ -190,6 +190,17 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     const me = players.findIndex(p => p.id === you);
     const at = tour?.order.findIndex((m, i) => matches[i]?.st === 'ready' && (m.a === me || m.b === me)) ?? -1;
     return at < 0 ? null : at;
+  }
+
+  /** The same while it waits for this player's Ready; the time runs then, so nothing may stand in front of the bracket. */
+  function asked(): number | null {
+    const at = ownTurn(), m = at === null ? undefined : tour?.order[at];
+    return at !== null && !matches[at]!.ready[players[m?.a as number]?.id === you ? 0 : 1] ? at : null;
+  }
+  /** Whether this player may be shown match `i` now: never an own one (a page that was loaded again during it), nor while the own match asks for Ready or runs. */
+  function canWatch(i: number): boolean {
+    const me = players.findIndex(p => p.id === you), m = tour?.order[i];
+    return !run && asked() === null && !!m && m.a !== me && m.b !== me;
   }
 
   /** This player has no match in the running tournament any more. */
@@ -220,7 +231,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   const api: OnlineTournament = {
     view: () => {
       const all = players.map(p => ({ ...p, host: p.id === host, me: p.id === you }));
-      return { phase, linked, reason, token, settings, tour, matches, playing: run !== null, told: run === null && !!kept?.report, players: all, owner: all.find(p => p.id === owner) ?? null };
+      return { phase, linked, reason, token, settings, tour, matches: matches.map((m, i) => (m.watch && !canWatch(i) ? { ...m, watch: undefined } : m)), playing: run !== null, told: run === null && !!kept?.report, players: all, owner: all.find(p => p.id === owner) ?? null };
     },
     now: d.now,
     create(next) {
@@ -240,7 +251,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
     ready(match) { send({ t: 'ready', match }); },
     watch(match) {
       const w = live.find(x => x.match === match && !x.full);
-      if (w && watchPass && !run) d.watch(w.id, watchPass);
+      if (w && watchPass && canWatch(match)) d.watch(w.id, watchPass);
     },
     leave() {
       if (held()) send({ t: 'leave' });

@@ -17,6 +17,7 @@ export const esOnline = {
   'online.spectators': 'Espectadores',
   'online.spectators.friends': 'Amigos',
   'online.spectators.none': 'Ninguno',
+  'online.spectators.tournament': 'Jugadores del torneo',
   'online.rule.spectators': 'Espectadores: {who}',
   'online.join.title': 'Introducir código',
   'online.join.codePlaceholder': 'Código',

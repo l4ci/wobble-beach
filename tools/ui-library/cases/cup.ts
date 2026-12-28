@@ -122,15 +122,16 @@ export const catalogCases: LibraryCase[] = [
     { state: 'out', selector: '.cup-turn h3', text: key('cup.out'), act: () => { const v = running(quarters()), loser = v.tour!.order[0]!.b as number; show(running(quarters(), loser)); } },
     { state: 'out', selector: '#cup-foot [data-act="menu"]', text: key('cup.menu') },
   ]),
-  cupCase('cup-run-watch', 'watch the others', 'A player who waits, or who is out, watches the running matches of the others (#2895): Watch emits cup.watch with the match. A match whose host lets nobody watch has its score and no button. A match without a free place says Full. The button is gone once the result is in. When the own next match is known, the bracket comes back by itself with the box that asks for Ready.', () => running([done(winners()[0]!, [15, 9]), live([9, 11], 'open'), live([4, 2], 'open'), live([0, 3])]), [
+  cupCase('cup-run-watch', 'watch the others', 'A player who waits, or who is out, watches the running matches of the others (#2895): Watch emits cup.watch with the match. A match whose host lets nobody watch has its score and no button. A match without a free place says Full. The button is gone once the result is in. When the own next match is known, the bracket comes back by itself with the box that asks for Ready, and offers nothing to watch until the player has pressed it.', () => running([done(winners()[0]!, [15, 9]), live([9, 11], 'open'), live([4, 2], 'open'), live([0, 3])]), [
     { state: 'running', selector: '.bracket [data-watch="1"]:enabled', text: key('watch.open') },
     { state: 'running', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open'), absent: '[data-watch="3"]' },
     { state: 'none', selector: '.bracket .cup-live', absent: '[data-watch="1"]', act: () => show(running([done(winners()[0]!, [15, 9]), live([9, 11]), live([4, 2], 'open')])) },
     { state: 'none', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open') },
     { state: 'full', selector: '.bracket [data-watch="1"]:disabled', text: key('watch.full'), act: () => show(running([done(winners()[0]!, [15, 9]), live([9, 11], 'full'), live([4, 2], 'open')])) },
     { state: 'ended', selector: '.bracket .match.done .match-score', absent: '[data-watch]', act: () => show(running([...quarters().slice(0, 1), done(winners()[1]!, [11, 15]), done(winners()[2]!, [15, 6])])) },
-    { state: 'own-match', selector: '#cup-foot [data-act="ready"].primary:enabled', text: key('cup.ready'), act: () => show(running([...quarters().slice(0, 2), live([4, 2], 'open'), live([0, 3], 'open'), ready()])) },
-    { state: 'own-match', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open') },
+    { state: 'own-match', selector: '#cup-foot [data-act="ready"].primary:enabled', text: key('cup.ready'), act: () => show(running([...quarters().slice(0, 2), live([4, 2]), live([0, 3]), ready()])) },
+    { state: 'own-match', selector: '.bracket .cup-live', absent: '[data-watch]' },
+    { state: 'own-ready', selector: '.bracket [data-watch="2"]:enabled', text: key('watch.open'), absent: '#cup-foot [data-act="ready"]', act: () => show(running([...quarters().slice(0, 2), live([4, 2], 'open'), live([0, 3], 'open'), ready(true)])) },
   ]),
   cupCase('cup-end', 'end', 'The winner in the ribbon, the podium, the numbers of every player and the whole bracket. New tournament opens the form again.', all, [
     { state: 'podium', selector: TITLE, text: key('cup.wins', { name: 'Marlin' }) },

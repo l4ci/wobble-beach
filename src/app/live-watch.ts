@@ -33,8 +33,8 @@ export interface LiveWatchDeps {
   clearTimeout(id: unknown): void;
   /** The list, or what is known of the match, changed. */
   changed(): void;
-  /** Shows the spectator screen and runs `start` once everything that plays and draws a match is loaded. */
-  showMatch(start: (create: typeof createWatchedMatch) => void): void;
+  /** Shows the spectator screen and runs `start` once everything that plays and draws a match is loaded, if it is still `wanted` then. */
+  showMatch(start: (create: typeof createWatchedMatch) => void, wanted: () => boolean): void;
   showList(): void;
 }
 
@@ -46,6 +46,8 @@ export interface WatchFrom { pass: string; /** Leads back to where it was picked
 
 export interface LiveWatch extends LiveWatchUi {
   open(id: string, from?: WatchFrom): void;
+  /** Something else takes the screen: a match whose code still loads does not open any more. */
+  cancel(): void;
   /** Another player asks from now on, or nobody who is signed in (null). */
   identify(pass: string | null): void;
 }
@@ -60,6 +62,8 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   let there = false;
   let wanted: keyof typeof REFRESH_MS | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
   let watched: WatchedMatch | null = null, pass: string | null = null, from: WatchFrom | null = null;
+  /** Counts the matches asked for: only the last one opens, and none after `cancel` or `close`. */
+  let opening = 0;
 
   const setList = (next: Partial<LiveMatchesView>): void => { list = { ...list, ...next }; d.changed(); };
   function schedule(): void {
@@ -120,6 +124,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
     },
     retry() { setList({ state: 'loading' }); void load(); },
     open(id, by) {
+      const mine = ++opening;
       list = { ...list, full: false };
       d.showMatch(create => {
         from = by ?? null;
@@ -128,11 +133,12 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
           list = { ...list, full: true }; loadedAt = -Infinity;
           d.showList();
         } })).start(id);
-      });
+      }, () => mine === opening);
     },
     others() { if (from && watched?.view) from.back(); else d.showList(); },
     noPlace() { setList({ full: true }); },
     again() { watched?.again(); },
-    close() { watched?.close(); },
+    cancel() { opening++; },
+    close() { opening++; watched?.close(); },
   };
 }

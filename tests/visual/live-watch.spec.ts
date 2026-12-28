@@ -162,6 +162,22 @@ test('the bracket calls a watching player back once the next opponent is known @
   await expect(page.locator('#m-watch-view')).toBeHidden();
 });
 
+test('a match that still loads stays closed when the own match asks for Ready @desktop', async ({ page }) => {
+  let release = (): void => {}, asked = false;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/watched-match-[^/]*\.js$/, async route => { asked = true; await held; await route.continue(); });
+  const { show, opened } = await bracket(page);
+  await watchButton(page).click();
+  await expect.poll(() => asked).toBe(true);
+  show([{ ...none, st: 'ready', left: 90_000 }, runs]);
+  await expect(page.locator('#cup-foot [data-act="ready"]')).toBeEnabled();
+  await expect(page.locator('#m-cup [data-watch]')).toHaveCount(0);
+  const loaded = page.waitForResponse(/watched-match-[^/]*\.js$/);
+  release(); await loaded; await page.waitForTimeout(300);
+  await shown(page, '#m-cup'); await expect(page.locator('#m-watch-view')).toBeHidden();
+  expect(opened).toEqual([]);
+});
+
 test('a tournament match without a free place leads back to the bracket with a notice, and its button says Full @desktop', async ({ page }) => {
   const { show } = await bracket(page, ws => { ws.send(JSON.stringify({ t: 'error', code: 'full' })); });
   await watchButton(page).focus(); await page.keyboard.press('Enter');

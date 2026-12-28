@@ -33,7 +33,7 @@ export function buildLiveWatch(h: LiveWatchInputs): LiveWatch {
       // The frame loop renders the view only while a match runs on it: a failure before that shows from here.
       if (!h.profileScreens.watchView.el.hidden) h.profileScreens.watchView.tick();
     },
-    showMatch: start => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { h.profileScreens.watchedMatch.use(m => { h.router().show('m-watch-view'); start(m.createWatchedMatch); h.profileScreens.watchView.render(); }); }); },
+    showMatch: (start, wanted) => { h.profileScreens.lazy.when(WATCH_VIEW_DEF.id, () => { if (wanted()) h.profileScreens.watchedMatch.use(m => { if (!wanted()) return; h.router().show('m-watch-view'); start(m.createWatchedMatch); h.profileScreens.watchView.render(); }); }); },
     showList: () => { leaveWatched(h, () => { h.profileScreens.watchList.open(); }, screenMeta(WATCH_LIST_DEF.id).path); },
   });
   document.addEventListener('visibilitychange', () => { live.refresh(); });

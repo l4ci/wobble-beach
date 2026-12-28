@@ -18,10 +18,10 @@ const look = (name: string) => ({ name, country: 'DE', color: 'orange', ball: 'b
 type Of<T extends TourServerMsg['t']> = Extract<TourServerMsg, { t: T }>;
 
 /** Four players and their started tournament: `pair` plays the first semi-final, `rest` waits. */
-async function world(watch?: AppDeps['watch']) {
+async function world(watch?: AppDeps['watch'], beside?: { app: Awaited<ReturnType<typeof testApp>> }) {
   let now = 1_000_000;
-  const app = await testApp({ now: () => now, watch } as Partial<AppDeps>);
-  await app.ready(); closers.push(() => app.close());
+  const app = beside?.app ?? await testApp({ now: () => now, watch } as Partial<AppDeps>);
+  if (!beside) { await app.ready(); closers.push(() => app.close()); }
   const socket = async <M extends { t: string }>(path: string) => {
     const ws = await app.injectWS(path), inbox: M[] = [];
     let closed = false;
@@ -52,7 +52,7 @@ async function world(watch?: AppDeps['watch']) {
   };
   const open = async (id: string, pass?: string) => { const s = await socket<WatchServerMsg>('/watch'); s.send({ t: 'open', id, ...(pass && { pass }) }); await pause(); return s; };
   const list = async (pass?: string) => (await app.inject({ url: `${ROUTES.watchMatches.path}?sim=7`, headers: pass ? { authorization: `Watch ${pass}` } : {} })).json<WatchList>();
-  return { all, pair, rest, play, open, list, later: (ms: number) => { now += ms; } };
+  return { app, all, pair, rest, play, open, list, later: (ms: number) => { now += ms; } };
 }
 
 describe('a match of a tournament between devices', () => {
@@ -69,8 +69,10 @@ describe('a match of a tournament between devices', () => {
     expect(s.inbox[0]).toMatchObject({ t: 'match', kind: 'private', to: 60 });
   });
   it('is closed to everybody else: no list has it, and its id alone opens nothing', async () => {
-    const w = await world(), other = await world(); await w.play();
+    const w = await world(), other = await world(undefined, w); await w.play();
     await until(() => w.rest[0]!.watch().length === 1);
+    expect(other.rest[0]!.last('joined')!.token, 'two tournaments on one server').not.toBe(w.rest[0]!.last('joined')!.token);
+    expect(other.rest[0]!.watch()).toEqual([]);
     const { id } = w.rest[0]!.watch()[0]!;
     expect(await w.list()).toEqual({ running: 0, matches: [] });
     expect((await w.list(w.rest[0]!.pass())).running, 'the list is no way in either').toBe(0);
@@ -146,6 +148,17 @@ describe('a match of a tournament on the watch hub', () => {
     w.both(0, 60); w.say(w.host, { t: 'watch-end', ticks: 60 }); w.say(w.guest, { t: 'watch-end', ticks: 60 });
     w.pass(6_000);
     expect(s.got.at(-1)).toEqual({ t: 'end', reason: 'over' }); expect(s.state.closed).toBe(true);
+  });
+  it('is on one view per pass: a second one closes the first, also when the match is full', () => {
+    const w = table({ kind: null, tour: 'cup', perMatch: 1 }); w.room({ spectators: 'friends' }); w.heads();
+    const key = w.hub.tourPass('cup'), id = w.hub.tourMatches('cup')[0]!.id, [first, second, other] = [viewer(), viewer(), viewer()];
+    expect(w.hub.open(id, first.v, key)).toBe('ok');
+    expect(w.hub.open(id, other.v, w.hub.tourPass('cup')), 'the only place is taken').toBe('full');
+    expect(first.state.closed).toBe(false);
+    expect(w.hub.open(id, second.v, key), 'a page that loads again').toBe('ok');
+    expect([first.kinds(), first.state.closed, second.state.closed]).toEqual([['end'], true, false]);
+    w.hub.leave(first.v); w.both(0, 60); w.pass(5_250);
+    expect(second.ticks()).toBe(60); expect(first.ticks()).toBe(0);
   });
   it('is not for friends of its players', async () => {
     const w = setup({ ann: ['eve'] });

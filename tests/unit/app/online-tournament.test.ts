@@ -270,4 +270,35 @@ describe('watching the matches of the others (#2895)', () => {
     w.last().say(w.bracket(done, { ...done, winner: 2 }, {}, { st: 'ready', left: 90_000 }));
     expect(w.show).toHaveBeenCalledTimes(1);
   });
+  const offered = (w: Awaited<ReturnType<typeof waiting>>) => w.cup.view().matches.map(m => m.watch);
+  const own = (ready: [boolean, boolean]) => ({ st: 'ready' as const, left: 60_000, ready });
+  it.each([[false, 'nobody is ready'], [true, 'the opponent is']] as const)('offers and opens nothing while the own match waits for this player (%s: %s)', async (theirs, _) => {
+    const w = world(); w.cup.create(settings); await w.enter(PASS);
+    w.last().say({ ...w.bracket(own([false, theirs]), live), watch: watch() } as TourServerMsg);
+    expect(offered(w)).toEqual([undefined, undefined, undefined, undefined]);
+    w.cup.watch(1); expect(w.watch).not.toHaveBeenCalled();
+  });
+  it('lets a player who is ready watch until the opponent is ready too, then starts the own match', async () => {
+    const w = world(); w.cup.create(settings); await w.enter(PASS);
+    w.last().say({ ...w.bracket(own([true, false]), live), watch: watch() } as TourServerMsg);
+    expect(offered(w)[1]).toBe('open');
+    w.cup.watch(1); expect(w.watch).toHaveBeenCalledTimes(1);
+    w.last().say({ t: 'pair', match: 0, run: 1, code: 'ABCD', seat: 's', role: 'host' } as never);
+    expect(w.match.play).toHaveBeenCalledTimes(1);
+    expect(offered(w), 'not beside the own match').toEqual([undefined, undefined, undefined, undefined]);
+    w.cup.watch(1); expect(w.watch).toHaveBeenCalledTimes(1);
+  });
+  it('calls a player who was ready back when the match asks again', async () => {
+    const w = world(); w.cup.create(settings); await w.enter(PASS);
+    w.last().say({ ...w.bracket(own([true, false]), live), watch: watch() } as TourServerMsg); w.show.mockClear();
+    w.last().say({ ...w.bracket({ ...own([true, true]) }, live), watch: watch() } as TourServerMsg); expect(w.show).not.toHaveBeenCalled();
+    w.last().say({ ...w.bracket({ ...own([false, false]), again: true }, live), watch: watch() } as TourServerMsg);
+    expect(w.show).toHaveBeenCalledTimes(1);
+  });
+  it('does not offer the own match to a page that was loaded again during it', async () => {
+    const w = world(); w.seats.set(TOKEN, 'old-seat-old-seat'); w.cup.join(TOKEN); await w.enter(PASS);
+    w.last().say({ ...w.bracket(live, live), watch: [{ ...watch()[0], match: 0, id: 'own' }, ...watch()] } as TourServerMsg);
+    expect(offered(w)).toEqual([undefined, 'open', undefined, undefined]);
+    w.cup.watch(0); expect(w.watch).not.toHaveBeenCalled();
+  });
 });

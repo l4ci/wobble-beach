@@ -319,6 +319,13 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     s.viewers.set(viewer, { next: 0, stuck: null, head: false, who });
     turn(s, true);
   }
+  /** A pass has one view at a time, and the newest counts: a page that loads again does not wait for its old connection to end. */
+  function replace(who: Watcher): void {
+    for (const views of [waiting, ...[...streams].map(s => s.viewers)]) for (const [viewer, v] of views) {
+      if (v.who !== who) continue;
+      views.delete(viewer); say(viewer, { t: 'end', reason: 'unavailable' }); viewer.close();
+    }
+  }
   /** Who waits for a rematch gets it once it may be watched, or hears that none comes. */
   function follow(at: number): void {
     const joined = new Set<Stream>();
@@ -417,6 +424,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
     open(id, viewer, pass) {
       const s = [...streams].find(x => x.id === id), who = passes.get(pass ?? '') ?? null;
       if (!s || !listed(s, who?.account ?? null, who?.tour)) return 'not-found';
+      if (who) replace(who);
       if (full(s)) return 'full';
       admit(s, viewer, who);
       count(s);

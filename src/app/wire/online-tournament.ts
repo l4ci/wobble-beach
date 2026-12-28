@@ -28,7 +28,7 @@ export interface CupInputs {
   account: Pick<AccountGroup, 'identity'>;
   match: Pick<MatchGroup, 'debug' | 'navigation' | 'session'>;
   menu: Pick<MenuGroup, 'menu'>;
-  live: Pick<LiveWatch, 'open'>;
+  live: Pick<LiveWatch, 'open' | 'cancel'>;
   online(): Pick<OnlineGroup, 'onlineActions' | 'look' | 'returns'>;
   profileScreens: Pick<ProfileScreens, 'cupScreen' | 'lazy' | 'watchView'>;
   router(): { show(id: 'm-cup'): void; visible(): string | null };
@@ -91,6 +91,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
   /** The bracket on screen; from a match that this player watches it is the entry before that one. */
   const show = (): void => {
     const { token } = cup.view();
+    h.live.cancel();
     h.profileScreens.lazy.when(CUP_DEF.id, () => { leaveWatched(h, open, `/t/${token}`); });
   };
   const cup = createOnlineTournament({
@@ -102,7 +103,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
     seats, encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules,
     match: {
       taken: () => inMatch(app),
-      play: ({ rules, pays, ...room }) => { h.online().onlineActions.challenge({ ...room, bracket: pays ? 'paid' : 'unpaid', rules: { ...rules, mode: 'online' } }); },
+      play: ({ rules, pays, ...room }) => { h.live.cancel(); h.online().onlineActions.challenge({ ...room, bracket: pays ? 'paid' : 'unpaid', rules: { ...rules, mode: 'online' } }); },
       state: () => cupPlay(app), log: () => cupLog(app),
       quit: () => { h.online().onlineActions.leave(); h.match.session.toMainMenu(); },
     },

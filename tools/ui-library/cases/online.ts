@@ -4,7 +4,7 @@ export { order } from './online.decl';
 import { weeklyEventAt, type RankedMode } from '@wobble/shared/protocol';
 import type { LibraryCase, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
-import { RANKED, UNRATED } from '../../../src/config/match-policy';
+import { BRACKET_UNPAID, RANKED, UNRATED } from '../../../src/config/match-policy';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
 import { click, until } from '../acts';
 import { specimen } from '../scaffold';
@@ -109,8 +109,9 @@ const relayCase = status('online-turn-unavailable', 'Online status · no relay',
 ], { online: { conn: { phase: 'connecting', role: 'guest', code: CODE, turnUnavailable: 'global' } } });
 const CUSTOM_RULES = { rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 21 } } };
 const statusCases: LibraryCase[] = [
-  status('online-status-spectators', 'Online status · who may watch', `Before a private match both players see who may watch it, as a pill beside the rules (#2895); only the host chooses.`, (['friends', 'none'] as const).flatMap((who): StateExpectation[] => (['guest', 'host'] as const).filter(role => role === 'guest' || who === 'none').map(role => (
-    { state: `${role}-${who}`, selector: '#os-rules .pill:last-child', text: () => t('online.rule.spectators', { who: t(`online.spectators.${who}`) }), absent: '#os-rules button', act: setConn({ phase: 'found', role, code: CODE }, { ...CUSTOM_RULES, spectators: who }) })))),
+  status('online-status-spectators', 'Online status · who may watch', `Before a private match both players see who may watch it, as a pill beside the rules (#2895); only the host chooses. Before a match of a tournament it names the players of the tournament.`, (['friends', 'none'] as const).flatMap((who): StateExpectation[] => (['guest', 'host'] as const).filter(role => role === 'guest' || who === 'none').map(role => (
+    { state: `${role}-${who}`, selector: '#os-rules .pill:last-child', text: () => t('online.rule.spectators', { who: t(`online.spectators.${who}`) }), absent: '#os-rules button', act: setConn({ phase: 'found', role, code: CODE }, { ...CUSTOM_RULES, spectators: who }) }))).concat((['friends', 'none'] as const).map(who => (
+    { state: who === 'none' ? 'tournament-none' : 'tournament', selector: '#os-rules .pill:last-child', text: () => t('online.rule.spectators', { who: t(who === 'none' ? 'online.spectators.none' : 'online.spectators.tournament') }), act: setConn({ phase: 'found', role: 'guest', code: CODE, privateRoom: true, policy: BRACKET_UNPAID }, { ...CUSTOM_RULES, spectators: who }) })))),
   status('online-status-phases', 'Online status · every connection phase', 'The board "Online" with its X (#1623): Ranked search with the ball spinner and clock, room with code, waiting, connecting, found with the rule pills, and failed.', [
     { state: 'idle', selector: '#os-title[hidden]', act: setConn({ phase: 'idle' }) },
     { state: 'ranked-search', selector: '#cardwrap #m-online-status.cv > #os-back.pclose', act: () => ranked(42_000)() },

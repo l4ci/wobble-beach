@@ -17,6 +17,7 @@ export const deOnline = {
   'online.spectators': 'Zuschauer',
   'online.spectators.friends': 'Freunde',
   'online.spectators.none': 'Keine',
+  'online.spectators.tournament': 'Turnierteilnehmer',
   'online.rule.spectators': 'Zuschauer: {who}',
   'online.join.title': 'Code eingeben',
   'online.join.codePlaceholder': 'Code',

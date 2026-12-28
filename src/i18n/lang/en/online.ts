@@ -18,6 +18,7 @@ export const enOnline = {
   'online.spectators': 'Spectators',
   'online.spectators.friends': 'Friends',
   'online.spectators.none': 'None',
+  'online.spectators.tournament': 'Tournament players',
   'online.rule.spectators': 'Spectators: {who}',
   'online.join.title': 'Enter code',
   'online.join.codePlaceholder': 'Code',
