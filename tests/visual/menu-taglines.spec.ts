@@ -181,6 +181,7 @@ for (const [random, en, de] of [
     // #1439: the joke subtitle is gone; the group headings name the modes instead, in the chosen language.
     await expect(page.locator('#m-mode-subtitle')).toHaveCount(0);
     await expect(page.locator('#mg-local-title')).toHaveText('Two on one device');
+    await page.locator('#mg-local-title').scrollIntoViewIfNeeded();   // 320x568 may scroll (#1439 Q3): below the four Solo tiles (#2976)
     await readable(page, '#mg-local-title');
     const heading = await page.locator('#m-sub .screentitle').evaluate(el => {
       const range = document.createRange(); range.selectNodeContents(el);
@@ -202,6 +203,7 @@ for (const [random, en, de] of [
     await page.click('#m-playbig');
     await settle(page);
     await expect(page.locator('#mg-local-title')).toHaveText('Zu zweit an einem Gerät');
+    await page.locator('#mg-local-title').scrollIntoViewIfNeeded();   // 320x568 may scroll (#1439 Q3): below the four Solo tiles (#2976)
     await readable(page, '#mg-local-title');
     await page.locator('.modebtn[data-mode="bot"]').click();
     await expect(page.locator('#m-play')).toBeVisible();

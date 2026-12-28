@@ -7,13 +7,13 @@ import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
 // #2976: a run from its address: a match, the cards, the bonus in the next match, and the result after a loss.
 
-async function boot(page: Page): Promise<void> {
+async function boot(page: Page, path = '/play/bonus-run', screen = '#m-bonus-run'): Promise<void> {
   await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
   }, { settings: { turbo: true, setsMode: 5 } });
-  await page.goto('/dist/en/index.html?wbdebug=1#/play/bonus-run');
+  await page.goto(`/dist/en/index.html?wbdebug=1#${path}`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
-  await expect(page.locator('#m-bonus-run')).toBeVisible();
+  await expect(page.locator(screen)).toBeVisible();
 }
 const state = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(), m = s.match; return { phase: m.phase, score: [...m.score], target: s.setsMode, games: Object.values(s.stats).map(x => x.games) }; });
 const PAID = Math.round(5 * BOT_FACTOR[0]!) + Math.round(BOT_FACTOR[0]!);
@@ -46,7 +46,8 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   await expect(page.locator('.br-card')).toHaveCount(3);
   await go.click({ force: true });   // nothing chosen yet: the button (`aria-disabled`) only says what to do
   await expect(page.locator('.br-card')).toHaveCount(3);
-  const chosen = page.locator('.br-card').first(), name = await chosen.locator('strong').innerText();
+  // The offer is random: Head Start gives points that are not paid, and the Second Chance would give the lost match back.
+  const chosen = page.locator('.br-card:not([data-bonus="start"],[data-bonus="second"])').first(), name = await chosen.locator('strong').innerText();
   await chosen.click();
   await expect(chosen).toHaveAttribute('aria-pressed', 'true');
   await go.click();
@@ -157,5 +158,44 @@ test('@desktop @mobile a reload keeps the three cards, and the match at its scor
   await page.locator('#m-step1 [data-om-sure] button').filter({ hasText: /give up/i }).click();
   await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
   await expect(page.locator('.br-wins b')).toHaveText('1');
+  expect(errors).toEqual([]);
+});
+
+test('@desktop @mobile from the tile through a run: one card shows it at home and on the play screen, and its end shows the pay', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), sub = page.locator('#mode-run-sub'), notes = page.locator('.open-match:visible');
+  await boot(page, '/play', '#m-sub');
+  await expect(sub).toHaveText('With bonuses');
+  await expect(notes).toHaveCount(0);
+  await page.locator('#mode-run').click();
+  await expect(card).toHaveAttribute('data-view', 'start');
+  await page.locator('#br-go').click();
+  await finish(page, 'me');
+  await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 15_000 });
+  await page.locator('#br-back').click();
+  await expect(sub).toHaveText('1 win so far');
+  await expect(notes).toHaveCount(1);
+  await expect(notes.locator('[data-om-title]')).toHaveText('Your Bonus Run: 1 win');
+  // Between two matches the run closes no other mode.
+  await expect(page.locator('.modebtn[data-mode="bot"]')).not.toHaveClass(/locked/);
+  // After a reload the card is there before the code of the run.
+  await page.reload();
+  await page.locator('#m-sub-back').click();
+  await expect(notes).toHaveCount(1);
+  await expect(notes.locator('[data-om-line]')).toHaveText('Next: choose a bonus, then match 2');
+  await notes.locator('[data-om-continue]').click();
+  await expect(card).toHaveAttribute('data-view', 'cards');
+  await page.locator('#br-back').click();
+  await notes.locator('[data-om-giveup]').click();
+  await notes.locator('[data-om-cancel]').click();
+  await expect(notes).toHaveCount(1);
+  await notes.locator('[data-om-giveup]').click();
+  await notes.locator('[data-om-yes]').click();
+  await expect(card).toHaveAttribute('data-view', 'result');
+  await expect(card.locator('.br-stop')).toHaveText('You ended the run.');
+  const gold = await page.evaluate(() => { const s = window.__wbDebug!.session(); return s.stats[s.profile!.id]!.gold; });
+  await expect(card.locator('.br-pay .gold')).toHaveText(`+${gold} gold`);
+  await page.locator('#br-back').click();
+  await expect(sub).toHaveText('Best: 1 win');
+  await expect(notes).toHaveCount(0);
   expect(errors).toEqual([]);
 });

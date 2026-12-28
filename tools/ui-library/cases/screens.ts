@@ -3,7 +3,7 @@ import { cloudOf } from '../cloud-fixture';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 export { order } from './screens.decl';
 import type { LibraryCase, StateExpectation, FixtureContext } from '../types';
-import { careerPorts, economyPorts, screenModel, tourPlayers, weeklyEventPorts, type ScreenOptions } from '../screen-fixture';
+import { bonusRunPorts, careerPorts, economyPorts, screenModel, tourPlayers, weeklyEventPorts, type ScreenOptions } from '../screen-fixture';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, type NewsEntry, type NewsText } from '../../../src/data/news';
@@ -252,6 +252,7 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, even
   const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
   model.ctx.career = careerPorts(fixture);
+  model.ctx.bonusRun = bonusRunPorts(fixture);
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
   let clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
@@ -287,7 +288,7 @@ const modeCases: LibraryCase[] = [
       { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-online + #mg-solo + #mg-local + #playtest-strip:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
-      { state: 'career', selector: '#mg-solo > .tiles > .modebtn[data-mode="bots"] + #mode-career[data-mode="career"]:last-child:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
+      { state: 'career', selector: '#mg-solo > .tiles > #mode-run + #mode-career[data-mode="career"]:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
       { state: 'online-search-tiles', selector: '#oc-quick.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-i18n="menu.online.quick"]' },
       { state: 'online-search-tiles', selector: '#oc-ranked.modebtn > .mode-scene[aria-hidden="true"] + .mode-name#oc-ranked-name' },
@@ -295,9 +296,11 @@ const modeCases: LibraryCase[] = [
       { state: 'online-card', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby]) #oc-quick', role: 'button' },
       ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
         { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
-        // Allein ends in the career card (#1818), Zu zweit in its last mode tile.
-        { state, selector: `#${id} > .tiles > ${modes.map((m, i) => `.modebtn[data-mode="${m}"]${i === 0 ? ':first-child' : ''}${i === modes.length - 1 && id === 'mg-local' ? ':last-child' : ''}`).join(' + ')}`, role: 'button' },
+        // The Bonus Run and the career stand between the two bot tiles (#1818, #2976).
+        { state, selector: `#${id} > .tiles > ${modes.map((m, i) => `.modebtn[data-mode="${m}"]${i === 0 ? ':first-child' : ''}${i === modes.length - 1 ? ':last-child' : ''}`).join(' ~ ')}`, role: 'button' },
       ]),
+      { state: 'group-solo', selector: '#mg-solo > .tiles > .modebtn[data-mode="bot"] + #mode-run:not([hidden]) + #mode-career #mode-career-next' },
+      { state: 'group-solo', selector: '#mode-run #mode-run-sub', text: () => t('menu.mode.runSub') },
       { state: 'group-online', selector: '#mg-online[role="group"][aria-labelledby="oc-title"] > h2#oc-title.mode-group-title:first-child', text: () => t('menu.online.title'), absent: '.online-card #oc-title' },
     ],
     mount: fixture => mountModes(fixture, {}, 'default'),
@@ -312,10 +315,10 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { profile: true }, false, CAREER_OPPONENTS.length),
   },
   {
-    ...decl('mode-select-purist'), title: 'Mode select · Purist', group: 'Screens', description: `Purist hides the career with the rest of the progression (#1725): the Allein group keeps Gegen Bot and Bot vs Bot only, which share the row again. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-purist'), title: 'Mode select · Purist', group: 'Screens', description: `Purist hides the career with the rest of the progression (#1725): the Allein group keeps Gegen Bot, the Bonus Run and Bot vs Bot, which share the row. ${FIXTURE_NOTE}`,
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory with the Purist setting on.',
     expectations: [
-      { state: 'purist', selector: '#mg-solo > .tiles > .modebtn[data-mode="bot"]:first-child + .modebtn[data-mode="bots"]', absent: '#mode-career:not([hidden])' },
+      { state: 'purist', selector: '#mg-solo > .tiles > #mode-run:not([hidden]) ~ .modebtn[data-mode="bots"]:last-child', absent: '#mode-career:not([hidden])' },
     ],
     mount: fixture => mountModes(fixture, { purist: true }),
   },

@@ -74,5 +74,7 @@ export function runRivalAt(seed: number, step: number, mine: ColorName | 'random
   const color = turn(FREE_COLORS, 6), other = shuffled(FREE_COLORS, drawOf(seed, 6))[step % FREE_COLORS.length]!;
   return { color: color === mine ? other : color, person: people[(step - first) % people.length]!, level, style: styles[Math.floor(drawOf(seed, 3, step).next() * styles.length)]!, arena: turn(ARENAS, 4), daytime: turn(DAYTIMES, 5) };
 }
+/** The player ends the run between two matches: the wins stand, a choice that waits is dropped. */
+export const runStopped = (run: RunState): RunState => ({ ...run, offer: null, over: true });
 /** The run after its player gave a match up: over, Second Chance or not. */
 export const runGivenUp = (run: RunState): RunState => run.over || run.offer ? run : { ...run, over: true };

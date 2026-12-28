@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { LANGS, setLang, type Lang } from '../../../src/i18n';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
-import { openMatchLimit, openMatchReason } from '../../../src/ui/components/open-match-notice';
+import { bonusRunReason, openMatchLimit, openMatchReason } from '../../../src/ui/components/open-match-notice';
 import type { OnlineReturnState } from '../../../src/ui/contracts/open-match';
 
 const MIN = 60_000, HOUR = 60 * MIN;
@@ -56,4 +56,12 @@ it('closes other starts while the online match waits, not after it ended (#2964)
   expect(openMatchReason(ports(STATES[3]))).toBeNull();
   expect(openMatchReason(ports(null))).toBeNull();
   expect(openMatchReason({ view: () => null, online: () => null })).toBeNull();
+});
+
+it('an open match closes the Bonus Run unless it is a match of that run (#2976)', () => {
+  const open = (run?: number) => ({ view: () => ({ state: 'open' as const, opponent: 'Mia', sets: [0, 0] as const, score: [1, 0] as const, expiresAt: 1, ...(run && { run }) }) });
+  expect(bonusRunReason(open())).toBe(openMatchReason(open()));
+  expect(bonusRunReason(open(3))).toBeNull();
+  expect(bonusRunReason({ view: () => null })).toBeNull();
+  expect(bonusRunReason({ ...open(3), online: () => ({ view: () => ({ ...ONLINE, state: 'joining' as const, texts: {} as never }), go() {}, dismiss() {} }) })).not.toBeNull();
 });

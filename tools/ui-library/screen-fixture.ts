@@ -1,3 +1,4 @@
+import type { BonusRunPorts, RunNow } from '../../src/ui/contracts/bonus-run';
 import type { AccountSaveView, AccountUi } from '../../src/ui/contracts/account';
 import { cloudOf } from './cloud-fixture';
 import type { BoardView } from '../../src/ui/contracts/board';
@@ -110,6 +111,9 @@ export function weeklyEventPorts(fixture: FixtureContext, now: () => number, che
     quick: event => fixture.emit({ name: 'event.quick', value: event }), host: event => fixture.emit({ name: 'event.host', value: event }),
   };
 }
+
+/** The tile of the Bonus Run (#2976) with a run that goes on, or null; its button emits. */
+export const bonusRunPorts = (fixture: FixtureContext, now: RunNow | null = null): BonusRunPorts => ({ load: () => Promise.resolve(), playing: () => false, now: () => now, open: () => fixture.emit({ name: 'run.open' }) });
 
 /** The career port: `start` emits `career.start` with the opponent id, `open` emits `career.open` with its origin. */
 export function careerPorts(fixture: FixtureContext): CareerPorts {

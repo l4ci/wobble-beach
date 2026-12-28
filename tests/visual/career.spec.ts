@@ -193,8 +193,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) fo
       const sub = card.querySelector<HTMLElement>('.mode-sub')!;
       return {
         subWhole: sub.textContent !== '' && sub.scrollHeight <= sub.clientHeight + 1,
-        inRow: card.parentElement === bot.parentElement && card.matches('.tiles > .mode-career:last-child'),
-        sameSize: Math.abs(c.width - b.width) <= 1 && Math.abs(c.height - b.height) <= 1, sameRow: Math.abs(c.top - b.top) <= 1,
+        inRow: card.parentElement === bot.parentElement && card.matches('.tiles > #mode-run + .mode-career'),
+        sameSize: Math.abs(c.width - b.width) <= 1 && Math.abs(c.height - b.height) <= 1, sameRow: Math.abs(c.top - b.top) <= 1 || (innerWidth < 640 && Math.abs(c.left - b.left) <= 1),   // on a phone the four Solo tiles stand two by two (#2976)
         parts: parts.map(p => p.tagName === 'CANVAS' ? 'look' : p.classList.contains('mode-name') ? 'title' : 'next'),
         inside, nameWhole, pill: !!document.querySelector('#mg-solo > #mode-career'),
       };

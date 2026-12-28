@@ -1,3 +1,5 @@
+import type { RunNow } from './bonus-run';
+
 /** What the "match in progress" notice shows (#2407). `expired`: the time ran out; taking the result ends the match as a give-up. */
 export interface OpenMatchView {
   state: 'open' | 'expired';
@@ -35,6 +37,8 @@ export interface OpenMatchPorts {
   continue(): void;
   /** Ends the match as a give-up with the score it had (the notice asked for a confirmation first). */
   giveUp(): void;
+  /** The Bonus Run that goes on (#2976); the card shows it while no match is open. `stop` ends it (the notice asked first). */
+  run?: { view(): RunNow | null; go(): void; stop(): void };
   /** The online match of a closed page; it comes before a bot match. */
   online?(): OnlineReturnUi | null;
 }
