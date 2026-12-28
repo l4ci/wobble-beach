@@ -1,8 +1,11 @@
 import { beginBody } from '../body-transform';
+import { swingPath, tailSwing } from '../swing';
 import type { SkinPart } from '../types';
 import { arm, pawFeet, tentacle } from './limbs';
 
 const FILL = '#2a2630', EDGE = '#0d0b12', CHEST = '#8a8494', CHEST_EDGE = '#55505e', FUR = '#4a4454', LIMB_EDGE = '#5f586c';
+/** Swing strength of the tail: long and soft, but low enough to stay in sight below the arm. */
+const TAIL = 0.7;
 
 /**
  * Cat costume: black fur suit with a light grey chest bib below the neck toward the facing side, shaggy at the bottom
@@ -10,11 +13,12 @@ const FILL = '#2a2630', EDGE = '#0d0b12', CHEST = '#8a8494', CHEST_EDGE = '#5550
  * and feet end in light grey paws. The neckline stays below the face.
  */
 export const catbody: SkinPart = {
-  id: 'catbody', anchor: 'body', swatch: FILL, clipToBody: true,
+  id: 'catbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: TAIL,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
-    tentacle(ctx, [[-12, 34], [-20, 40], [-28, 40.2], [-34, 39.6], [-38, 39.2], [-39.5, 37.5], [-39.3, 34.6]], 3.4, 2.6, f.tint?.fill ?? FILL, LIMB_EDGE);
-    arm(ctx, 'front', f.tint?.fill ?? FILL, LIMB_EDGE, CHEST, true);
+    tentacle(ctx, [[-12, 34], [-20, 40], [-28, 40.2], [-34, 39.6], [-38, 39.2], [-39.5, 37.5], [-39.3, 34.6]], 3.4, 2.6, f.tint?.fill ?? FILL, LIMB_EDGE,
+      swingPath(ctx, tailSwing(f), [-16, 37], [-30, 40], TAIL, f.facing));
+    arm(ctx, f, 'front', f.tint?.fill ?? FILL, LIMB_EDGE, CHEST, true);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -41,7 +45,7 @@ export const catbody: SkinPart = {
     const fill = f.tint?.fill ?? FILL;
     beginBody(ctx, f);
     pawFeet(ctx, CHEST, CHEST_EDGE);
-    arm(ctx, 'back', fill, LIMB_EDGE, CHEST, true);
+    arm(ctx, f, 'back', fill, LIMB_EDGE, CHEST, true);
     ctx.restore();
   },
 };

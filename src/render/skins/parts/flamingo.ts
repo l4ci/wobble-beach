@@ -1,5 +1,6 @@
 import { applyBodyTransform } from '../body-transform';
-import type { SkinPart } from '../types';
+import { LIMB_SWING, swingPath, tailSwing } from '../swing';
+import type { PartFrame, SkinPart } from '../types';
 import { beginHat, fillStroke } from './hat';
 import { dot } from '../../drawing-primitives';
 
@@ -31,14 +32,31 @@ export const flamingohood: SkinPart = {
   },
 };
 
-/** Feather suit in coral pink: rows of feathers, a folded wing at the side and tail feathers behind the body (+x = front). */
+/** Swing strength of the tail feathers: a stiff fan. */
+const TAIL = 0.5;
+
+/** Wing with long feathers, spread from the shoulder; `s` is the side (-1 near, at the back; 1 far, in front). */
+function wing(ctx: CanvasRenderingContext2D, f: PartFrame, s: 1 | -1): void {
+  const p = swingPath(ctx, f, [22, 8], [33, 20], LIMB_SWING, f.facing === s ? 1 : -1);
+  ctx.save(); ctx.scale(s, 1); ctx.lineWidth = 1.7;
+  ctx.beginPath(); p.moveTo(20, 6); p.bezierCurveTo(30, -1, 41, 6, 41.5, 25); p.quadraticCurveTo(38.5, 27.5, 36, 24.5);
+  p.quadraticCurveTo(36, 31, 33, 33.5); p.quadraticCurveTo(29.5, 31.5, 28.8, 27); p.quadraticCurveTo(27, 31, 24, 30.5); p.bezierCurveTo(19, 23, 17, 13, 20, 6); ctx.closePath();
+  fillStroke(ctx, DEEP, EDGE);
+  ctx.strokeStyle = PALE; ctx.lineWidth = 1.5;
+  ctx.beginPath(); p.moveTo(29.5, 9); p.quadraticCurveTo(34.5, 12, 35.5, 20); p.moveTo(25, 12); p.quadraticCurveTo(28.5, 15, 29.5, 22); ctx.stroke();
+  ctx.restore();
+}
+
+/** Feather suit in coral pink: rows of feathers, a wing on each side and tail feathers behind the body (+x = front). */
 export const flamingobody: SkinPart = {
-  id: 'flamingobody', anchor: 'body', swatch: PINK, clipToBody: true,
+  id: 'flamingobody', anchor: 'body', swatch: PINK, clipToBody: true, swing: TAIL,
   drawBehind(ctx, f) {
     ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1); ctx.lineJoin = 'round'; ctx.lineWidth = 1.7;
+    const tail = swingPath(ctx, tailSwing(f), [-20, 20], [-35, 26], TAIL, f.facing);
     for (const [y, tip, c] of [[24, 33, PINK], [15, 22, DEEP], [7, 10, PINK]] as const) {
-      ctx.beginPath(); ctx.moveTo(-18, y - 6); ctx.quadraticCurveTo(-33, y - 8, -41, tip - 4); ctx.quadraticCurveTo(-36, tip + 7, -18, y + 9); ctx.closePath(); fillStroke(ctx, c, EDGE);
+      ctx.beginPath(); tail.moveTo(-18, y - 6); tail.quadraticCurveTo(-33, y - 8, -41, tip - 4); tail.quadraticCurveTo(-36, tip + 7, -18, y + 9); ctx.closePath(); fillStroke(ctx, c, EDGE);
     }
+    wing(ctx, f, 1);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -47,16 +65,16 @@ export const flamingobody: SkinPart = {
     // staggered feather rows
     ctx.strokeStyle = PALE; ctx.lineWidth = 1.8;
     for (const [y, off] of [[10, 0], [19, 6], [28, 0], [37, 6]] as const) for (let x = -42 + off; x + 12 <= 42; x += 12) { ctx.beginPath(); ctx.arc(x + 6, y - 2, 5.4, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke(); }
-    // folded wing with long feathers, dark at the tips
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(8, 11); ctx.bezierCurveTo(-4, 4, -20, 10, -26, 25); ctx.lineTo(-19, 26); ctx.lineTo(-20, 32); ctx.lineTo(-12, 30.5); ctx.lineTo(-11, 36);
-    ctx.bezierCurveTo(0, 34, 13, 24, 8, 11); ctx.closePath(); fillStroke(ctx, DEEP, EDGE);
-    ctx.strokeStyle = PALE; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(1, 13); ctx.quadraticCurveTo(-11, 14, -20, 25); ctx.moveTo(3, 18); ctx.quadraticCurveTo(-6, 20, -13, 29); ctx.stroke();
+    ctx.lineWidth = 1.5;
     // ruff at the neck
     ctx.beginPath(); ctx.moveTo(-34, -6);
     for (let k = 0; k < 7; k++) { const x = -30 + k * 60 / 7, x2 = x + 60 / 7, y = (v: number) => 6 - 5 * (v / 30) ** 2; if (k === 0) ctx.lineTo(x, y(x)); ctx.quadraticCurveTo((x + x2) / 2, y((x + x2) / 2) + 6, x2, y(x2)); }
     ctx.lineTo(34, -6); ctx.quadraticCurveTo(0, 3, -34, -6); ctx.closePath(); ctx.lineWidth = 1.4; fillStroke(ctx, PALE, EDGE);
+    ctx.restore();
+  },
+  drawOver(ctx, f) {
+    ctx.save(); applyBodyTransform(ctx, f); ctx.scale(f.facing, 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    wing(ctx, f, -1);
     ctx.restore();
   },
 };

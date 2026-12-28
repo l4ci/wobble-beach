@@ -1,19 +1,22 @@
 import { beginBody } from '../body-transform';
-import { swingPath } from '../swing';
-import type { SkinPart } from '../types';
+import { LIMB_SWING, swingPath, tailSwing } from '../swing';
+import type { PartFrame, SkinPart } from '../types';
 import { fillStroke } from './hat';
 
 /** Swing strength of the wattle: a short flap of skin, so low. */
 const STRENGTH = 0.6;
+/** Swing strength of the tail feathers: a stiff fan. */
+const TAIL_SWING = 0.5;
 const FILL = '#fbf8f0', EDGE = '#9a8f78', FEATHER = '#d6ccb6', WATTLE = '#e0302c', WATTLE_EDGE = '#7a1412', TAIL = '#ece4d2', FEET = '#f5a623', FEET_EDGE = '#a35a0c';
 
 /** Wing spread from the shoulder with three feather tips; `s` is the side (-1 near, at the back; 1 far, in front). */
-function wing(ctx: CanvasRenderingContext2D, s: 1 | -1, fill: string, edge: string): void {
+function wing(ctx: CanvasRenderingContext2D, f: PartFrame, s: 1 | -1, fill: string, edge: string): void {
   ctx.save(); ctx.scale(s, 1); ctx.lineWidth = 1.8;
-  ctx.beginPath(); ctx.moveTo(21, 6); ctx.bezierCurveTo(30, 0, 40, 7, 41, 23); ctx.quadraticCurveTo(38, 25.5, 35.5, 22.5);
-  ctx.quadraticCurveTo(35.5, 27.5, 33, 29.5); ctx.quadraticCurveTo(29, 28.5, 28.5, 24.5); ctx.quadraticCurveTo(27, 27.5, 24.5, 27); ctx.bezierCurveTo(20, 20, 18, 12, 21, 6); ctx.closePath();
+  const p = swingPath(ctx, f, [22, 8], [33, 19], LIMB_SWING, f.facing === s ? 1 : -1);
+  ctx.beginPath(); p.moveTo(21, 6); p.bezierCurveTo(30, 0, 40, 7, 41, 23); p.quadraticCurveTo(38, 25.5, 35.5, 22.5);
+  p.quadraticCurveTo(35.5, 27.5, 33, 29.5); p.quadraticCurveTo(29, 28.5, 28.5, 24.5); p.quadraticCurveTo(27, 27.5, 24.5, 27); p.bezierCurveTo(20, 20, 18, 12, 21, 6); ctx.closePath();
   fillStroke(ctx, fill, edge);
-  ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(30, 11); ctx.quadraticCurveTo(32, 12, 34, 19); ctx.moveTo(26, 13); ctx.quadraticCurveTo(27, 14, 28, 20); ctx.stroke();
+  ctx.lineWidth = 1.3; ctx.beginPath(); p.moveTo(30, 11); p.quadraticCurveTo(32, 12, 34, 19); p.moveTo(26, 13); p.quadraticCurveTo(27, 14, 28, 20); ctx.stroke();
   ctx.restore();
 }
 
@@ -26,13 +29,14 @@ export const chickenbody: SkinPart = {
   id: 'chickenbody', anchor: 'body', swatch: FILL, clipToBody: true, swing: STRENGTH,
   drawBehind(ctx, f) {
     beginBody(ctx, f);
+    const tail = swingPath(ctx, tailSwing(f), [-18, 28], [-32, 35], TAIL_SWING, f.facing);
     // Tail feathers: drops from the lower back to [x, y], lowest first
     for (const [x, y] of [[-30, 41], [-37, 37], [-40.5, 30.5]] as const) {
       const dx = (x + 16) * 0.24, dy = (y - 26) * 0.24;
-      ctx.beginPath(); ctx.moveTo(-16, 26); ctx.bezierCurveTo(x - dx + dy, y - dy - dx, x + dy, y - dx, x, y);
-      ctx.bezierCurveTo(x - dy, y + dx, x - dx - dy, y - dy + dx, -16, 26); ctx.closePath(); fillStroke(ctx, TAIL, f.tint?.edge ?? EDGE);
+      ctx.beginPath(); tail.moveTo(-16, 26); tail.bezierCurveTo(x - dx + dy, y - dy - dx, x + dy, y - dx, x, y);
+      tail.bezierCurveTo(x - dy, y + dx, x - dx - dy, y - dy + dx, -16, 26); ctx.closePath(); fillStroke(ctx, TAIL, f.tint?.edge ?? EDGE);
     }
-    wing(ctx, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
+    wing(ctx, f, 1, f.tint?.fill ?? FILL, f.tint?.edge ?? EDGE);
     ctx.restore();
   },
   draw(ctx, f) {
@@ -63,7 +67,7 @@ export const chickenbody: SkinPart = {
       for (const x of [-9, 12]) { ctx.moveTo(x - 6.5, 40.3); ctx.lineTo(x, 35); ctx.lineTo(x + 6.5, 40.3); ctx.moveTo(x, 35); ctx.lineTo(x, 40.8); }
       ctx.stroke();
     }
-    wing(ctx, -1, fill, edge);
+    wing(ctx, f, -1, fill, edge);
     ctx.restore();
   },
 };
