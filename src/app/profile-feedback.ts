@@ -32,14 +32,20 @@ export interface FeedbackPorts {
   resultNotSaved: () => void;
 }
 
-export function createProfileFeedback(S: Parameters<typeof visibleFeatures>[0], recentUnlocks: Pick<RecentUnlocks, 'record'>, ports: FeedbackPorts) {
+export function createProfileFeedback(S: Parameters<typeof visibleFeatures>[0], recentUnlocks: Pick<RecentUnlocks, 'record'>, ports: FeedbackPorts,
+  /** The gold a reached tier really pays the profile (`EconomyPort.unlockGold`). */
+  unlockGold: (profileId: string, u: AchievementUnlock) => number = (_, u) => u.gold) {
   const { toast } = ports;
   /** Purist mode: achievements still count, only the toast is dropped; the display (`show`) decides whether it appears. */
   function announceUnlocks(profileId: string, unlocks: readonly AchievementUnlock[]): void {
     recentUnlocks.record(profileId, unlocks.map(u => u.id));
     const show = () => visibleFeatures(S).achievements;
     // A paying tier names its reward (#1406); the text is read when the toast fires, so purist mode drops it then.
-    for (const u of unlocks) setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? u.gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }), 600);
+    for (const u of unlocks) {
+      // Read now: the booking of the match that reached the tier drops the server's reply before the toast fires.
+      const gold = unlockGold(profileId, u);
+      setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }), 600);
+    }
   }
 
   function announceRaritiesOpened(profileId: string, rarities: readonly Rarity[]): void {

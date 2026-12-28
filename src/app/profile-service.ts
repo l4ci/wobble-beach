@@ -281,7 +281,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     });
     announceUnlocks(p.id, unlocks);
   }
-  const feedback = createProfileFeedback(S, recentUnlocks, d.ui);
+  const feedback = createProfileFeedback(S, recentUnlocks, d.ui, (id, u) => d.economy.unlockGold(id, u));
   const { announceUnlocks, announceRaritiesOpened, announceBookedRarities, notBooked, needsConnection } = feedback;
 
   /** Claim button (#1406): pays every open tier of `id` through the economy port and confirms with a toast. Tiers the payout crosses (lifetime gold) are announced like any other. */

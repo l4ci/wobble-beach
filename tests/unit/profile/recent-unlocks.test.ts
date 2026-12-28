@@ -63,8 +63,8 @@ describe('2319 achievement ordering', () => {
     st.achClaims = { wins: 4, games: 4 };
     expect(ids(orderAchievements(defs, st))).toEqual(ids(defs));
   });
-  it('counts inventory progress, unpaid tiers and reached tiers at zero interval progress', () => {
-    const st = { ...newProfileStats(), games: 10, goldEarned: 100000, achClaims: { games: 1 } };
+  it('counts inventory progress, claimed tiers and reached tiers at zero interval progress', () => {
+    const st = { ...newProfileStats(), games: 10, goldEarned: 100370, achClaims: { games: 1, goldearned: 4 } };
     expect(ids(orderAchievements(subset('touches', 'goldearned', 'games', 'wardrobe'), st, { wardrobe: 4, sets: 0 })))
       .toEqual(['wardrobe', 'games', 'goldearned', 'touches']);
   });

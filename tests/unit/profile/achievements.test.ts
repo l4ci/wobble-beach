@@ -53,7 +53,7 @@ describe('mutateWithUnlocks', () => {
     expect(unlocks.find(x => x.id === 'owl')!.sub).toBe('Ann · Geheimer Erfolg freigeschaltet');
     expect(unlocks.find(x => x.id === 'time')!.sub).toBe('Ann · Spielzeit · 1 h 0 min');
     expect(unlocks.filter(u => u.id === 'games').map(u => u.gold)).toEqual([20, 50]);
-    expect(unlocks.find(u => u.id === 'goldearned')?.gold).toBe(0);
+    expect(unlocks.find(u => u.id === 'goldearned')?.gold).toBe(20);
   });
 
   it('a real purchase completing a set returns its crossed tier once', () => {

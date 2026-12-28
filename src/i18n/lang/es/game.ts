@@ -107,6 +107,7 @@ export const esGame = {
   'ball.tyre': 'Neumático de carreras',
   'ball.haybale': 'Bala de heno',
   'ball.fossil': 'Fósil',
+  "ball.frogking": "Bola del Rey Rana",
   "hud.time.nextPoint": "Próximo punto gana",
   "hud.catchup": "Ritmo −{n} %",
   "hud.speedup": "Balón +{n} %",

@@ -23,6 +23,7 @@ export const trCup = {
   'cup.needMore': "En az 3 oyuncuyla başlatabilirsin.",
   'cup.guestPay': "Misafirle oynanan maçlar altın ve XP vermez.",
   'cup.waitHost': "Turnuvayı {name} başlatır.",
+  'cup.watchNote': "Buradaki herkes maçları izleyebilir.",
   'cup.leave': "Odadan ayrıl",
   'cup.giveUp': "Pes et",
   'cup.giveUpAsk': "Gerçekten pes ediyor musun? Elenirsin, rakibin tur atlar.",

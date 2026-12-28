@@ -1,5 +1,5 @@
-import { ACH_TIERS, achTierGold } from '@wobble/shared/match';
-import { COUNTED, reachedTier } from '../achievement-progress';
+import { ACH_TIERS, achReported } from '@wobble/shared/match';
+import { checkedCounts, reachedTier } from '../achievement-progress';
 import { economyLive } from '../economy-cutover';
 import { clientKey } from '../client-ip';
 import { ECONOMY_READS_PER_MINUTE, ECONOMY_RATE_WINDOW } from '../config';
@@ -7,7 +7,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ACHIEVEMENT_CLAIM_BODY_LIMIT, ROUTES, isAchievementClaimRequest, type AchievementClaimReply } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import { authenticate } from '../http/auth';
-import type { Claim } from '../achievement-claims';
+import { claimedTiers, reportedTiers, type Claim } from '../achievement-claims';
 import { commandAdmission } from '../http/command-admission';
 
 /** Claims per account: every tier of the catalogue claimed at once fits (one claim per tier), a script does not. Tests lower them. */
@@ -39,14 +39,12 @@ export function achievementRoutes(app: FastifyInstance, deps: DepsOf<'matches' |
     const { profileId } = req.params;
     if (!(await deps.store.matches.ownsProfile(proof, device, profileId))) return reply.code(404).send({ error: 'unknown-profile' });
     if (!(await economyLive(deps))) return { live: false };
-    const row = await store.progress(proof.accountId, profileId);
+    const { row, found, claims } = await store.facts(proof.accountId, profileId);
     const { owned } = await deps.store.ledger.profileEconomy(proof.accountId, profileId);
-    const tiers = Object.fromEntries(ACH_TIERS.map(a => [a.id, reachedTier(row, owned, a.id)]));
-    const payableTiers = Object.fromEntries(ACH_TIERS.map(a => {
-      const limit = a.fromInventory || Object.hasOwn(COUNTED, a.id) ? a.thresholds.length : tiers[a.id]!;
-      return [a.id, achTierGold(a, limit) > 0 ? limit : 0];
-    }));
-    return { live: true, tiers, payableTiers };
+    const tiers = Object.fromEntries(ACH_TIERS.map(a => [a.id, achReported(a.id) ? claims.kept[a.id] ?? 0 : reachedTier(row, owned, a.id, found)]));
+    // A client from before #2937 knows only these two maps and holds the amounts of then: of the reported achievements they carry only the tiers that still pay those (`claims.kept`).
+    const payableTiers = Object.fromEntries(ACH_TIERS.map(a => [a.id, achReported(a.id) ? tiers[a.id]! : a.thresholds.length]));
+    return { live: true, tiers, payableTiers, reported: reportedTiers(claims), counts: checkedCounts(row, found), claimed: claimedTiers(claims) };
   });
 
   app.post(ROUTES.achievementClaim.path, { bodyLimit: ACHIEVEMENT_CLAIM_BODY_LIMIT, config: { surface: 'matches' } }, async (req, reply) => {

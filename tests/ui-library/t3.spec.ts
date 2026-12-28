@@ -815,7 +815,7 @@ for (const offline of [false, true]) {
   test(`achievement reward pending explains ${offline ? 'offline' : 'live'} rewards`, async ({ page }) => {
     await openVerifiedFrame(page, 'stats-achievement-no-gold', offline ? 'reward-pending-offline' : 'reward-pending');
     const wins = page.locator('#pf-ach [data-ach="wins"]');
-    await expect(wins.locator('.ach-reward-pending')).toHaveText(offline ? 'Braucht Verbindung' : 'Gold erst nach Serverbestätigung');
+    await expect(wins.locator('.ach-reward-pending')).toHaveText(offline ? 'Braucht Verbindung' : 'Wird geprüft');
     await expect(wins.locator('.mark')).toHaveAccessibleName('erreicht');
     await expect(wins.locator('button, .ach-no-gold')).toHaveCount(0);
     await expect(wins.locator('.pips .on')).toHaveCount(2);
@@ -823,14 +823,15 @@ for (const offline of [false, true]) {
 }
 
 for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
-  test(`achievement no gold preserves reached tiers and offers only server gold (${locale}, ${width})`, async ({ page }) => {
+  test(`achievement gold waits for the server: reached tiers stay, only server gold is offered (${locale}, ${width})`, async ({ page }) => {
     await openCase(page, 'stats-achievement-no-gold', { frame: true, query: `&state=mixed-gold&locale=${locale}` });
     await page.setViewportSize({ width, height: 844 });
     const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
     await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(locale === 'de' ? /20 Gold/ : /20 gold/);
-    await expect(wins.locator('.ach-no-gold')).toHaveText(locale === 'de' ? 'Kein Gold' : 'No gold');
+    await expect(wins.locator('.ach-reward-pending')).toHaveText(locale === 'de' ? 'Spiel weiter für das Gold' : 'Keep playing to get the gold');
     await expect(rally).not.toHaveClass(/locked/);
-    await expect(rally.locator('.ach-no-gold')).toHaveText(locale === 'de' ? 'Kein Gold' : 'No gold');
+    // The device says 100 (all four tiers), the server's replays say 12: the tiers stay unlocked, their gold waits (#2937).
+    await expect(rally.locator('.ach-reward-pending')).toHaveText(locale === 'de' ? 'Schaff es noch einmal für das Gold' : 'Do it again to get the gold');
     await expect(rally.locator('.pips .on')).toHaveCount(4);
     await expect(rally.locator('button')).toHaveCount(0);
     const bounds = await wins.evaluate(row => {

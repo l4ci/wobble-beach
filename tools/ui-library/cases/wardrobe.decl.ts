@@ -1,6 +1,7 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
 import { COLORS, FREE_COLOR_NAMES, SLOTS, colorTierState, C, U, at, members } from '../obligations.ts';
 import { COSMETIC_SETS, SET_CATEGORIES } from '../../../src/data/cosmetic-sets.ts';
+import { OPEN_WEEKS } from '../../../src/data/theme-weeks.ts';
 import type { Obligation } from '../types.ts';
 
 /** One selected-item bar, compared between showcase and category tabs. */
@@ -21,6 +22,8 @@ export const caseDecls = [
   kase('wardrobe-seasonal', 'christmas-tab', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
   kase('wardrobe-season-overlap', 'seasons-button', 'season-tabs', 'winter-isolated', 'christmas-isolated', 'christmas-sets'),
   kase('wardrobe-season-no-sets', 'valentine-tab', 'no-set-section', 'season-items'),
+  kase('wardrobe-theme-week', 'week-first', 'until-sunday', 'week-ball', 'week-sets', 'set-level', 'week-ball-bought'),
+  kase('wardrobe-theme-week-last-day', 'last-day', 'week-ball-owned', 'week-set-owned', 'week-set-buyable'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
   kase('wardrobe-random-ball', 'random-ball'),
   kase('wardrobe-variant-bar', 'bar-open', 'bar-worn', 'bar-owned', 'bar-locked', 'bar-lock-price', 'bar-level-lock', 'cancel-label'),
@@ -65,6 +68,8 @@ export const decl = caseDeclaration(caseDecls);
 const BAR = 'src/ui/item-foot.ts';
 /** Shared selected-item bar: primary and Cancel, including showcases and sets. */
 export const obligations: readonly Obligation[] = [
+  ...OPEN_WEEKS.flatMap(id => [`src/config/sky.ts#state:ThemeWeekId.${id}`, `src/config/sky.ts#registry:THEME_WEEK_IDS.${id}`, `src/data/theme-weeks.ts#registry:WEEK_SETS.${id}`]
+    .map(key => ({ key, family: 'theme week', states: ['week-first', 'week-ball', 'week-sets'], cases: ['wardrobe-theme-week'] }))),
   at(BAR, 'control:button.primary', 'primary button of the selected-item bar', [
     // wardrobe
     'purchase-confirm', 'affordable', 'unaffordable', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive', 'footer-owned', 'footer-equipped', 'needs-connection', 'buy-pending',

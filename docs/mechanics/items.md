@@ -262,6 +262,14 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | farmeroveralls | body | 240 | Starfish | ![farmeroveralls](../item-images/farmeroveralls.png) | – | – |
 | hardhat | head-top | 130 | Shell | ![hardhat](../item-images/hardhat.png) | – | – |
 | buildervest | body | 240 | Starfish | ![buildervest](../item-images/buildervest.png) | – | – |
+| eyemask | eye-line | 90 | Shell | ![eyemask](../item-images/eyemask.png) | – | – |
+| owlmask | head-top | 130 | Shell | ![owlmask](../item-images/owlmask.png) | – | – |
+| feathercape | body | 240 | Starfish | ![feathercape](../item-images/feathercape.png) | – | – |
+| beetlegoggles | head-top | 130 | Shell | ![beetlegoggles](../item-images/beetlegoggles.png) | – | – |
+| wingcase | body | 240 | Starfish | ![wingcase](../item-images/wingcase.png) | – | – |
+| badgermask | head-top | 130 | Shell | ![badgermask](../item-images/badgermask.png) | – | – |
+| furcollar | body | 240 | Starfish | ![furcollar](../item-images/furcollar.png) | – | – |
+| knotscarf | neck | 40 | Pebble | ![knotscarf](../item-images/knotscarf.png) | – | – |
 
 ## Level rewards
 
@@ -404,3 +412,4 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:tyre | 110 | Shell | – | ![ball:tyre](../item-images/ball%253Atyre.png) |
 | ball:haybale | 40 | Pebble | – | ![ball:haybale](../item-images/ball%253Ahaybale.png) |
 | ball:fossil | 110 | Shell | – | ![ball:fossil](../item-images/ball%253Afossil.png) |
+| ball:frogking | 110 | Shell | weekFairy | ![ball:frogking](../item-images/ball%253Afrogking.png) |

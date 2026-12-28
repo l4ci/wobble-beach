@@ -72,6 +72,7 @@ cup-room-guest composition
 cup-room-host composition
 cup-run-ready composition
 cup-run-wait composition
+cup-run-watch composition
 device-options single-sheet-atom
 dropdown single-sheet-atom
 feedback-confirm per-state-atom
@@ -397,6 +398,8 @@ wardrobe-random-ball composition
 wardrobe-rarity-help composition
 wardrobe-season-overlap composition
 wardrobe-season-no-sets composition
+wardrobe-theme-week composition
+wardrobe-theme-week-last-day composition
 wardrobe-seasonal composition
 wardrobe-sets composition
 wardrobe-sheet composition

@@ -301,3 +301,27 @@ describe('wardrobe: one list of categories (#2934)', () => {
     expect((['seasonal:winter', FEATURED_TAB, SETS_TAB, 'ball', 'head-top'] as const).map(categoryEntryOf)).toEqual(['seasons', 'featured', 'sets', 'ball', 'head-top']);
   });
 });
+
+describe('wardrobe: a theme week (#2950)', () => {
+  const { categoryEntryOf, wardrobeCategories, wardrobeTabs, wardrobeSeasonSets } = wardrobeModel;
+  const low = { ...profile(), inventory: ['bumps'] };
+  it('stands first, before New, and takes the place of Seasons', () => {
+    const tabs = wardrobeTabs(['weekFairy']);
+    expect(tabs.slice(0, 3)).toEqual([seasonTab('weekFairy'), FEATURED_TAB, SETS_TAB]);
+    expect(categoryEntryOf(tabs[0]!)).toBe('seasons');
+    expect(wardrobeCategories(tabs)[0]).toBe('seasons');
+  });
+  it('holds the ball alone among its items', () => {
+    expect(wardrobeModel.tilesFor(seasonTab('weekFairy'), { ...low, seasons: ['weekFairy'] }, labels).map(tile => tile.id)).toEqual(['ball:frogking']);
+  });
+  it('shows every set of the week, whatever rarity the filter hides', () => {
+    expect(wardrobeSeasonSets(low, COSMETIC_SETS, 'weekFairy', ['weekFairy'], new Set<Rarity>()).map(set => set.id)).toEqual(['unicorn', 'wizard', 'dragon']);
+  });
+  it('keeps the price and the state of a set the same as in the Sets tab, in the week and outside it', () => {
+    const inWeek = wardrobeSeasonSets(low, COSMETIC_SETS, 'weekFairy', ['weekFairy']);
+    for (const seasons of [['weekFairy'], []] as const) {
+      const tab = wardrobeSetSections(low, COSMETIC_SETS, seasons).flatMap(section => section.entries);
+      for (const set of inWeek) expect(set).toEqual(tab.find(entry => entry.id === set.id));
+    }
+  });
+});

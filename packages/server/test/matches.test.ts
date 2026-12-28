@@ -1120,6 +1120,10 @@ describe('match tickets: online seats', () => {
     const second = await r.post(b, resultUrl(t.id), submissionOf(fx()));
     expect(second.statusCode).toBe(200);
     expect(second.json()).toMatchObject({ status: 'accepted', result: { ticketId: t.id, mode: 'online', winner: fx().expected.winner, ticks: fx().expected.ticks, checksum: checksumOf(fx()) } });
+    // The achievements read these facts of the replay's end state (#2937), never of the request.
+    const { state } = startResimulation(fx(), decodeFrames(fx().frames)[Symbol.iterator]()).advance(Infinity)!;
+    expect(second.json().result).toMatchObject({ longest: state.stats.longest, deficits: state.maxDeficit, faults: state.stats.faults });
+    expect(state.stats.longest).toBeGreaterThan(0);
     expect(r.resimCalls()).toBe(1);
     const final = await r.post(a, resultUrl(t.id), submissionOf(fx()));
     expect(final.statusCode).toBe(200);

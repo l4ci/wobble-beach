@@ -4,6 +4,7 @@ import { ITEM_SLOT_ORDER, ITEMS, itemById, cosmeticById, colorItemId, colorOfIte
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
+import { WEEK_SETS, themeWeekOf } from '../../data/theme-weeks';
 import { wornIn, withItem } from '../../profile/inventory';
 import { categoryOfSlot, slotsInCategory, type CosmeticCategory } from '../../profile/categories';
 import { footAction } from '../item-foot-model';
@@ -19,11 +20,12 @@ export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: strin
   return featuredShop(seasons, upTo).newest?.items.length ? FEATURED_TAB : seasons.length ? seasonTab(seasons[0]) : SETS_TAB;
 }
 
-/** New, active seasons in calendar order, Sets, Ball, then the item categories: the order of the buttons. */
+/** A theme week (#2950), New, active holiday seasons in calendar order, Sets, Ball, then the item categories: the order of the buttons. */
 export function wardrobeTabs(seasons: readonly SeasonId[] = [], upTo?: string): InventoryTab[] {
   const categories: CosmeticCategory[] = [...new Set<CosmeticCategory>(['color', ...ITEM_SLOT_ORDER.map(categoryOfSlot)])];
-  return [...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
-    ...[...new Set(seasons)].map(seasonTab), SETS_TAB, 'ball',
+  const running = [...new Set(seasons)];
+  return [...running.filter(themeWeekOf).map(seasonTab), ...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
+    ...running.filter(season => !themeWeekOf(season)).map(seasonTab), SETS_TAB, 'ball',
     ...categories.filter(c => c === 'color' || slotsInCategory(c).some(slot => ITEMS.some(i => i.slot === slot)))];
 }
 
@@ -154,9 +156,13 @@ export function wardrobeSetSections(p: Pick<Profile, 'skin' | 'inventory' | 'col
   return setSections(wardrobeSets(p, sets, seasons, shown), w => byId.get(w.id)!, seasons);
 }
 
-/** A season tab's sets (#2491): the Sets tab's entries of that season, in the Sets tab's order, so both tabs show one state. */
+/**
+ * A season tab's sets (#2491): the Sets tab's entries of that season, in the Sets tab's order, so both tabs show one state.
+ * A theme week shows all its sets, also those of a rarity the filter hides (#2950).
+ */
 export function wardrobeSeasonSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], season: SeasonId, seasons: readonly SeasonId[] = [], shown?: ReadonlySet<Rarity>): WardrobeSet[] {
-  const byId = new Map(sets.map(set => [set.id, set]));
+  const byId = new Map(sets.map(set => [set.id, set])), week = themeWeekOf(season);
+  if (week) return wardrobeSets(p, (WEEK_SETS[week] ?? []).flatMap(id => byId.get(id) ?? []), seasons);
   return wardrobeSetSections(p, sets, seasons, shown).flatMap(section => section.entries).filter(w => setSeason(byId.get(w.id)!) === season);
 }
 

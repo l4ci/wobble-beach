@@ -123,12 +123,11 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await l.balance(me, 'p1')).toMatchObject({ gold: 70 - 60, goldEarned: 70 });
     });
 
-    it('pays a hidden achievement its one tier at the hidden gold, and refuses an unpaid achievement', async () => {
+    it('pays a hidden achievement the server counts its one tier at the hidden gold', async () => {
       const f = await make(), s = f.store.achievements, l = f.store.ledger, me = f.proof.accountId;
-      await freeze(f, await withDocs(f, { stats: { secret: { sun: 10 }, goldEarned: 600 } }));
-      expect(await s.claim(f.proof, f.device, claim({ id: 'sun' }))).toMatchObject({ kind: 'ok', claim: { id: 'sun', tier: 1, gold: 50 } });
-      expect(await s.claim(f.proof, f.device, claim({ id: 'goldearned', requestId: 'r2' }))).toEqual({ kind: 'unpaid' });
-      expect((await l.entries(me)).filter(e => e.source === 'achievement').map(e => e.ticketId)).toEqual(['achievement:sun:1']);
+      await freeze(f, await withDocs(f, { stats: { secret: { zero: 1 } } }));
+      expect(await s.claim(f.proof, f.device, claim({ id: 'zero' }))).toMatchObject({ kind: 'ok', claim: { id: 'zero', tier: 1, gold: 50 } });
+      expect((await l.entries(me)).filter(e => e.source === 'achievement').map(e => e.ticketId)).toEqual(['achievement:zero:1']);
     });
 
     it('reads an inventory achievement from the baseline inventory plus the profile\'s booked purchases', async () => {
@@ -166,8 +165,8 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
   contractSuite(`1481 ${name} achievement claims pay only the server's own facts`, () => {
     it('refuses every tier of a forged upload: inflated statistics, secrets and inventory pay nothing without server facts', async () => {
       const f = await make(), s = f.store.achievements, l = f.store.ledger, me = f.proof.accountId;
-      await withDocs(f, { stats: { games: 2000, wins: 600, smashes: 2000, bestStreak: 20, onlineWins: 200, longestRally: 50, secret: { sun: 10, reactions: 2000 } }, inventory: FIVE_PAID });
-      for (const [id, n] of [['games', 1], ['wins', 1], ['smashes', 1], ['streak', 1], ['onlinewins', 1], ['rally', 1], ['sun', 1], ['reactions', 1], ['wardrobe', 1]] as const) {
+      await withDocs(f, { stats: { games: 2000, wins: 600, smashes: 2000, bestStreak: 20, onlineWins: 200, longestRally: 50, secret: { zero: 1 } }, inventory: FIVE_PAID });
+      for (const [id, n] of [['games', 1], ['wins', 1], ['smashes', 1], ['streak', 1], ['onlinewins', 1], ['rally', 1], ['zero', 1], ['wardrobe', 1]] as const) {
         expect(await s.claim(f.proof, f.device, claim({ id, tier: n, requestId: `r-${id}` }))).toEqual({ kind: 'unreached' });
       }
       expect(await l.entries(me)).toEqual([]);
@@ -201,18 +200,7 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ baseline: { stats: { games: 58 }, claims: { games: 1 } }, progress: { counters: { games: 1, wins: 1 } } });
     });
 
-    it('holds an achievement the server cannot count at its baseline tier: a later upload pays nothing more', async () => {
-      const f = await make(), s = f.store.achievements;
-      await freeze(f, await withDocs(f, { stats: { secret: { reactions: 10 }, longestRally: 10 } }));
-      await withDocs(f, { stats: { secret: { reactions: 2000 }, longestRally: 50 } });
-      await plays(f, 2);
-      expect(await s.claim(f.proof, f.device, claim({ id: 'reactions' }))).toMatchObject({ kind: 'ok' });
-      expect(await s.claim(f.proof, f.device, claim({ id: 'reactions', tier: 2, requestId: 'r2' }))).toEqual({ kind: 'unreached' });
-      expect(await s.claim(f.proof, f.device, claim({ id: 'rally', requestId: 'r3' }))).toMatchObject({ kind: 'ok' });
-      expect(await s.claim(f.proof, f.device, claim({ id: 'rally', tier: 2, requestId: 'r4' }))).toEqual({ kind: 'unreached' });
-    });
-
-    it('pays a tier once per profile: not again from a second device, and one profile\'s matches never pay another', async () => {
+    it('pays a tier once per account: not again from a second device or for a second profile, and one profile\'s matches never pay another', async () => {
       const f = await make(), s = f.store.achievements, l = f.store.ledger, me = f.proof.accountId;
       await withDocs(f, { ids: ['p1', 'p2'] });
       await plays(f, 10, 'p1');
@@ -221,7 +209,8 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       await f.store.accounts.select(f.proof, second, { local: [], accountRevision: account.revision, deviceRevision: 0, choice: 'account' }, { maxDocs: 100, maxBytes: 1_000_000 });
       expect(await s.claim(f.proof, f.device, claim())).toMatchObject({ kind: 'ok' });
       expect(await s.claim(f.proof, second, claim({ requestId: 'r2' }))).toEqual({ kind: 'claimed' });
-      expect(await s.claim(f.proof, second, claim({ profileId: 'p2', requestId: 'r3' }))).toEqual({ kind: 'unreached' });
+      expect(await s.claim(f.proof, second, claim({ profileId: 'p2', requestId: 'r3' }))).toEqual({ kind: 'claimed' });
+      expect(await s.claim(f.proof, second, claim({ profileId: 'p2', id: 'wins', requestId: 'r4' }))).toEqual({ kind: 'unreached' });
       expect((await l.entries(me)).filter(e => e.source === 'achievement').map(e => [e.profileId, e.ticketId])).toEqual([['p1', 'achievement:games:1']]);
     });
 

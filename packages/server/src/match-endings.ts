@@ -39,7 +39,7 @@ export interface ClosingRecord {
   diverged: Diverged | null;
 }
 /** The state of a verified log after `tick` frames: what a settlement may be made of. */
-export type TickFacts = Mark;
+export type TickFacts = Mark & { /** The longest rally up to there (#2937); only the end of a log verified since has it. */ longest?: number };
 /** A seat's verified log of an online ticket, kept as facts so later decisions need no re-simulation. */
 export interface SeatEnd {
   /** Server time of the log's receipt marker. */
@@ -115,7 +115,7 @@ export const encodeTrail = (sums: readonly number[]): string => {
 };
 /** The state at the end of a re-simulated log (its game-over tick or its last frame). */
 export const endFactsOf = (o: CanonicalOutcome): TickFacts => ({
-  tick: o.ticks, checksum: o.checksum >>> 0, smashes: [o.state.stats.smashes[0], o.state.stats.smashes[1]], playSeconds: o.state.playSeconds,
+  tick: o.ticks, checksum: o.checksum >>> 0, smashes: [o.state.stats.smashes[0], o.state.stats.smashes[1]], longest: o.state.stats.longest, playSeconds: o.state.playSeconds,
   evidence: { sets: [o.state.sets[0], o.state.sets[1]], score: [o.state.score[0], o.state.score[1]], setScores: o.state.setScores.map(p => [p[0], p[1]] as [number, number]) },
   lastActive: [o.activity.lastActive[0], o.activity.lastActive[1]],
 });
@@ -206,7 +206,7 @@ export interface Decision { closing: Closing; record: ClosingRecord }
 const resultAt = (t: StoredTicket, f: TickFacts, winner: 0 | 1, extra: Pick<VerifiedResult, 'ending'> & Partial<Pick<VerifiedResult, 'basis'>>): VerifiedResult => ({
   ticketId: t.id, mode: t.mode, version: t.version, winner,
   score: [f.evidence.score[0], f.evidence.score[1]], sets: [f.evidence.sets[0], f.evidence.sets[1]], setScores: f.evidence.setScores.map(p => [p[0], p[1]] as [number, number]),
-  smashes: [f.smashes[0], f.smashes[1]], ticks: f.tick, playSeconds: f.playSeconds, checksum: f.checksum >>> 0, ...extra,
+  smashes: [f.smashes[0], f.smashes[1]], ...(f.longest === undefined ? {} : { longest: f.longest }), ticks: f.tick, playSeconds: f.playSeconds, checksum: f.checksum >>> 0, ...extra,
 });
 /** The closing record of rule `rule` on the ticket as it stands. */
 export const recordOf = (t: Pick<StoredTicket, 'ends' | 'mutual' | 'seen' | 'diverged'>, rule: number, outlast: 0 | 1 | null = null): ClosingRecord => {

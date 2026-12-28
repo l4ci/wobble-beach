@@ -65,12 +65,15 @@ export type TourHow = 'played' | 'gone' | 'drawn';
 
 /** Why a socket ends: the client shows it, except `moved` (another page of this player took the place). */
 export type TourEnd = 'kicked' | 'banned' | 'closed' | 'not-found' | 'full' | 'started' | 'limit' | 'bad-request' | 'moved' | 'pass' | 'left';
+/** A running match this player may watch (#2895): `match` in the order of the bracket, `id` for the `open` of `/watch`, `sim`: the simulation version that plays it, `full`: no place left. */
+export interface TourWatch { match: number; id: string; sim: number; full: boolean }
 export type TourServerMsg =
-  | { t: 'joined'; you: number; seat: string; token: string; code: string }
+  /** `watch`: the pass that `open` of `/watch` needs for the matches of this tournament; absent where nobody can watch. */
+  | { t: 'joined'; you: number; seat: string; token: string; code: string; watch?: string }
   /** The room; after the start only `on` changes. `host`: a player's id, null after the start. */
   | ({ t: 'room'; host: number | null; players: TourPlayerView[] } & TourSettings)
   /** `seeds`: indices into `players` in drawing order. Not sent to a player whose match runs. */
-  | { t: 'bracket'; seeds: number[]; matches: TourMatchView[] }
+  | { t: 'bracket'; seeds: number[]; matches: TourMatchView[]; watch?: TourWatch[] }
   | { t: 'score'; match: number; score: [number, number]; sets: [number, number] }
   /** Both are ready: the seat in the match room. */
   | { t: 'pair'; match: number; run: number; code: string; seat: string; role: 'host' | 'guest' }
@@ -126,6 +129,7 @@ export function parseTourClientMsg(raw: string): TourClientMsg | null {
 const matchView: Check<TourMatchView> = exact<TourMatchView>({
   st: lit('wait', 'ready', 'live', 'done'), ready: pair(bool), left: int(0), score: points, sets: points, winner: nullable(int(0, 15)), how: nullable(lit('played', 'gone', 'drawn')), again: bool,
 });
+const watchView: Check<TourWatch> = exact<TourWatch>({ match: int(0, 31), id: str(1, 64), sim: int(0, 999_999), full: bool });
 const ENDS: readonly TourEnd[] = ['kicked', 'banned', 'closed', 'not-found', 'full', 'started', 'limit', 'bad-request', 'moved', 'pass', 'left'];
 
 /** What the server says, or null for a message this build cannot read. */
@@ -134,7 +138,7 @@ export function parseTourServerMsg(raw: string): TourServerMsg | null {
   try { v = JSON.parse(raw); } catch { return null; }
   if (!isObj(v)) return null;
   switch (v.t) {
-    case 'joined': return id(v.you) && secret(v.seat) && secret(v.token) && room(v.code) ? { t: 'joined', you: v.you, seat: v.seat, token: v.token, code: v.code } : null;
+    case 'joined': return id(v.you) && secret(v.seat) && secret(v.token) && room(v.code) ? { t: 'joined', you: v.you, seat: v.seat, token: v.token, code: v.code, ...(secret(v.watch) ? { watch: v.watch } : {}) } : null;
     case 'room': {
       if (!nullable(id)(v.host) || !places(v.places) || !rulesCode(v.rules) || !tourSettingsOk({ places: v.places, rules: v.rules }) || !Array.isArray(v.players) || v.players.length > v.places) return null;
       const players = v.players.flatMap((p: unknown): TourPlayerView[] => {
@@ -144,8 +148,8 @@ export function parseTourServerMsg(raw: string): TourServerMsg | null {
       return players.length === v.players.length ? { t: 'room', host: v.host, places: v.places, rules: v.rules, players } : null;
     }
     case 'bracket': {
-      const { seeds, matches } = v;
-      return list(int(0, 15), 16)(seeds) && new Set(seeds).size === seeds.length && seeds.every(s => s < seeds.length) && list(matchView, 16)(matches) ? { t: 'bracket', seeds, matches } : null;
+      const { seeds, matches, watch } = v;
+      return list(int(0, 15), 16)(seeds) && new Set(seeds).size === seeds.length && seeds.every(s => s < seeds.length) && list(matchView, 16)(matches) ? { t: 'bracket', seeds, matches, ...(list(watchView, 16)(watch) ? { watch } : {}) } : null;
     }
     case 'score': return int(0, 31)(v.match) && points(v.score) && points(v.sets) ? { t: 'score', match: v.match, score: v.score, sets: v.sets } : null;
     case 'pair': return int(0, 31)(v.match) && run(v.run) && str(1, 16)(v.code) && str(16, 64)(v.seat) && lit('host', 'guest')(v.role) ? { t: 'pair', match: v.match, run: v.run, code: v.code, seat: v.seat, role: v.role } : null;

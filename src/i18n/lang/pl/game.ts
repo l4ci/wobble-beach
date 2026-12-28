@@ -108,6 +108,7 @@ export const plGame = {
   'ball.tyre': 'Opona wyścigowa',
   'ball.haybale': 'Bela siana',
   'ball.fossil': 'Skamielina',
+  "ball.frogking": "Kula Żabiego Króla",
   "hud.time.nextPoint": "Następny punkt wygrywa",
   "hud.catchup": "Tempo −{n}%",
   "hud.speedup": "Piłka +{n}%",
