@@ -7,7 +7,7 @@ import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer, type LinkPath } from '../config/net';
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, searchRules, type RuleInputs } from '../config/rules';
-import { PLAYTEST_RULES } from '../game/playtest';
+import { playtestRules } from '../game/playtest';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
 import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../config/match-policy';
 import type { OnlineActions } from '../ui/contracts/online';
@@ -319,7 +319,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   let lastStart: (() => void) | null = null;
   /** This side asked for a playtest (#2982): a search among playtest players, or a room with the moves. */
   let playtest = false;
-  const sought = (): RuleInputs => playtest ? PLAYTEST_RULES : searchRules(c.rankedMode);
+  const sought = (): RuleInputs => playtest ? playtestRules(S) : searchRules(c.rankedMode);
   const movesFor = async (rules: RuleInputs): Promise<void> => {
     if (rules.moves === undefined) return;
     if (!d.playtestCode) throw new HandshakeError('invalid');
@@ -440,7 +440,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Prepare the page certificate before opening signaling or starting the transport timer. */
   function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
     // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
-    const late = d.matchCode?.() ?? null, code = playtest ? Promise.all([late, movesFor(PLAYTEST_RULES)]) : late, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
+    const late = d.matchCode?.() ?? null, code = playtest ? Promise.all([late, movesFor(sought())]) : late, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
     const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
     return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
       run: c => { try { resolve(start(signal.stun, c ?? undefined)); } catch (e) { reject(e); } },
@@ -896,7 +896,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   function askRematch(g: OnlineAttempt, l: PeerLink, event?: WeeklyEventDescriptor): void {
     const token = g.run(r => r.rematchToken);
     const current = () => g.isCurrent() && g.run(r => r.rematchToken) === token;
-    const rules = event ? eventRuleInputs(event, 'online') : o.rules;
+    // A new match takes the numbers of the moves that are active now (#3065); the guest gets them with the rules.
+    const rules = event ? eventRuleInputs(event, 'online') : typeof o.rules.moves === 'object' ? { ...o.rules, moves: playtestRules(S).moves } : o.rules;
     if (c.role === 'host') {
       // Every rematch is a new match on a new ticket (#1329).
       const hostRematch = (ticket: MatchTicket | null) => g.run(r => {

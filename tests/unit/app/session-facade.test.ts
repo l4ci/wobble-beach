@@ -108,7 +108,7 @@ describe('session facade', () => {
     online('playing', null, 1); leave();
     online('ended', 'over', 1); facade.noteOnlinePlaytest(false); online('playing', null, 1); leave();
     online('ended', 'over'); leave();
-    expect(left).toEqual([[true, 'online'], [false, 'online'], [true, 'online']]);
+    expect(left).toEqual([[true, 'online', 1], [false, 'online', expect.anything()], [true, 'online', 1]]);
   });
   it('leaves URL writes for the main menu and tournament exit to the router', () => {
     const f = setup();

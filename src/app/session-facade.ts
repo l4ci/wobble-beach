@@ -6,7 +6,8 @@ import type { GameMode } from '../config/rules';
 import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
-import { isPlaytest, onlinePlaytest, trialMatch } from '../game/playtest';
+import type { MovesRules } from '../config/moves';
+import { isPlaytest, onlinePlaytest, playedMoves, renewPlaytest, trialMatch } from '../game/playtest';
 import { runMatch, runOutcome, type RunOutcome, type RunRival } from '../game/run-match';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
@@ -30,7 +31,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
   /** A playtest match was left (#2982); `finished`: it was played to its end. */
-  afterPlaytest?(finished: boolean, mode: 'bot' | 'online'): void;
+  /** Asks for the active numbers of the moves when the last answer is old (#3065); settles soon and never rejects. */
+  freshNumbers?(): Promise<void>;
+  /** `moves`: the numbers of the finished match. */
+  afterPlaytest?(finished: boolean, mode: 'bot' | 'online', moves: MovesRules): void;
   /** A trial match of the admin was left (#3065): it asks for no vote and leads back to the numbers. */
   afterTrial?(): void;
   /** A match of a Bonus Run was left (#2976): the run goes on with this outcome. */
@@ -229,16 +233,16 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     }), entry.replay.skins));
   };
   /** A playtest match ended before this one: a rematch left early still leaves a finished match behind (#2982). */
-  let playtestDone = false;
+  let playtestDone: MovesRules | null = null;
   /** The online playtest the player just left, by its match identity: leaving clears the online state before the menu opens. */
   let leftOnline: number | null = null;
   const toMainMenu = (): void => {
-    const online = leftOnline === app.session.matchIdentity, playtest = online || isPlaytest(app.session), finished = playtestDone || app.session.match.phase === 'over';
-    playtestDone = false; leftOnline = null;
+    const online = leftOnline === app.session.matchIdentity, playtest = online || isPlaytest(app.session), played = playtestDone ?? playedMoves(app.session), finished = playtestDone !== null || app.session.match.phase === 'over';
+    playtestDone = null; leftOnline = null;
     const run = runMatch(app.session) && runOutcome(app.session), trial = trialMatch(app.session) !== null;
     endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
     if (trial) d.afterTrial?.();
-    else if (playtest) d.afterPlaytest?.(finished, online ? 'online' : 'bot');
+    else if (playtest) d.afterPlaytest?.(finished, online ? 'online' : 'bot', played);
     if (run) d.afterRun?.(run);
   };
   return {
@@ -247,7 +251,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       const s = app.session;
       const at = onlinePlaytest(s);
       if (!at) return;
-      if (at === 'finished') playtestDone = true;
+      if (at === 'finished') { playtestDone = playedMoves(s); void d.freshNumbers?.(); }
       if (leaves) leftOnline = s.matchIdentity;
     },
     /** True when the match started now; false when it was refused, or waits for its ticket and starts later (#1540). */
@@ -266,7 +270,14 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       // A complete career has no next opponent (#1852): leave the match for the career screen; no match and no ticket start.
       if (over && d.openCareer && careerComplete(app.session)) { toMainMenu(); d.openCareer(); return; }
       if (over && (d.beforeNewMatch?.() === false || openBlocks())) return;
-      if (over && isPlaytest(app.session)) playtestDone = true;
+      if (over && isPlaytest(app.session)) {
+        playtestDone = playedMoves(app.session);
+        // A rematch is a new match, so it takes the numbers that are active now (#3065). A trial has its own.
+        const fresh = trialMatch(app.session) ? null : d.freshNumbers?.();
+        const go = (): void => { renewPlaytest(app.session); start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); }); };
+        if (fresh) hold(fresh, go); else go();
+        return;
+      }
       // A career rematch meets the next opponent of the ladder (#1836); chosen before the ticket request, which names it.
       if (over) climbCareer(app.session);
       if (over && app.session.mode !== 'tournament') start(deps => { tracked(() => game.startOrRestart(app, deps), 'rematch'); announce(); });

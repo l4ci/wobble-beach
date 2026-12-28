@@ -1,3 +1,4 @@
+import type { MovesRules } from '../../config/moves';
 import type { FirstMatch } from '../../profile/play-history';
 import type { InputSelection } from '../../profile/input-selection';
 import type { CustomRules } from '../../config/rules';
@@ -24,6 +25,8 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
   stats: Record<string, ProfileStats>;
   /** A new player's first match (#2160): `due` after onboarding, `playing` during that first match. */
   readonly firstMatch: FirstMatch;
+  /** The active numbers of the playtest moves (#3065); null: the standard ones. */
+  readonly playtestNumbers: MovesRules | null;
   tour: Tournament;
   /** Phase before the pause (null if never paused). */
   readonly pausedFrom: string | null;

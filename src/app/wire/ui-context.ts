@@ -6,7 +6,7 @@ import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
-import { PLAYTEST_RULES, selectPlaytest, selectTrial, trialMatch } from '../../game/playtest';
+import { playtestRules, selectPlaytest, selectTrial, trialMatch } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
 import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
@@ -115,6 +115,14 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh(), freshen: () => h.account.referralUi.freshen() },
     ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), unconfirmed: () => economy.unconfirmed(), busy: id => economy.busy(id) } } : {}),
   };
+  /** Starts a playtest with the active numbers (#3065): asks first when the last answer is old, and not at all once the player went elsewhere. */
+  let asking = false;
+  const withActiveNumbers = async (start: () => void): Promise<void> => {
+    if (asking) return;
+    asking = true;
+    try { await uiCtx.playtest?.feedback?.refresh(); } finally { asking = false; }
+    if (h.routing.router.visible() === 'm-playtest') start();
+  };
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
       document, settings: S, repository: h.core.host.deviceRepo,
@@ -148,8 +156,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     playtest: {
       // The board opens as from the lobby: both lead back to the play screens.
       online: {
-        quick: () => { h.online.onlineActions.quick(undefined, true); h.menuScreens.onlineStatus.open('play'); },
-        friend: () => { h.online.onlineActions.host(PLAYTEST_RULES); h.menuScreens.onlineStatus.open('lobby'); },
+        quick: () => { void withActiveNumbers(() => { h.online.onlineActions.quick(undefined, true); h.menuScreens.onlineStatus.open('play'); }); },
+        friend: () => { void withActiveNumbers(() => { h.online.onlineActions.host(playtestRules(S)); h.menuScreens.onlineStatus.open('lobby'); }); },
       },
       load: async () => {
         const m = await loadPlaytestCode(h.input.inputApi, S);
@@ -168,9 +176,11 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         leave: () => { h.match.session.toMainMenu(); },
       },
       startBot: level => {
-        if (h.match.session.openClosesStart()) return;
-        selectPlaytest(S, level);
-        h.match.session.startMatch();
+        void withActiveNumbers(() => {
+          if (h.match.session.openClosesStart()) return;
+          selectPlaytest(S, level);
+          h.match.session.startMatch();
+        });
       },
     },
     bonusRun: {
