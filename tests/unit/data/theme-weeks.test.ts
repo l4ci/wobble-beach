@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { THEME_WEEK_IDS, activeSeasons, type ThemeWeekId } from '../../../src/data/seasons';
-import { OPEN_WEEKS, THEME_WEEKS } from '../../../src/data/theme-weeks';
+import { SEASON_IDS, THEME_WEEK_IDS, activeSeasons, seasonLastDay, type ThemeWeekId } from '../../../src/data/seasons';
+import { BALL_ITEMS } from '../../../src/data/balls';
+import { COSMETIC_SETS, cosmeticSetById } from '../../../src/data/cosmetic-sets';
+import { setOffer, setSeason } from '../../../src/profile/cosmetic-sets';
+import { shopItems } from '../../../src/profile/shop';
+import { OPEN_WEEKS, THEME_WEEKS, WEEK_SETS } from '../../../src/data/theme-weeks';
 
 const DAY = 86_400_000;
 const dateOf = (t: number): [number, number, number] => { const day = new Date(t); return [day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate()]; };
@@ -38,6 +42,26 @@ describe('theme week dates (#2950)', () => {
         expect(activeSeasons(year, m, d), id).toEqual([]);
       }
     });
+  });
+  it('opens Fairy Tale Week: off the day before, on from its Monday to its Sunday, off the day after', () => {
+    expect([18, 19, 25, 26].map(d => activeSeasons(2027, 4, d))).toEqual([[], ['weekFairy'], ['weekFairy'], []]);
+    expect(seasonLastDay('weekFairy', 2027, 4, 19)).toEqual({ y: 2027, m: 4, d: 25 });
+  });
+  it('gives every open week one ball for 110 gold that is on sale only then and is part of no set', () => {
+    for (const id of OPEN_WEEKS) {
+      const balls = BALL_ITEMS.filter(ball => ball.season === id);
+      expect(balls.map(ball => [ball.price, ball.rarity]), id).toEqual([[110, 'shell']]);
+      expect(SEASON_IDS.filter(season => shopItems([season]).some(item => item.id === balls[0]!.id)), id).toEqual([id]);
+      expect(COSMETIC_SETS.filter(set => set.items.includes(balls[0]!.id)), id).toEqual([]);
+    }
+    expect(BALL_ITEMS.find(ball => ball.season === 'weekFairy')?.id).toBe('ball:frogking');
+  });
+  it('gives every open week at least two sets, and all of them stay on sale all year', () => {
+    for (const id of OPEN_WEEKS) {
+      const sets = WEEK_SETS[id]!.map(set => cosmeticSetById(set)!);
+      expect(sets.length, id).toBeGreaterThan(1);
+      for (const set of sets) expect([setSeason(set), setOffer([], set).offered], set.id).toEqual([undefined, true]);
+    }
   });
   it('has no weeks in a year without a row', () => {
     expect(THEME_WEEKS[2026]).toBeUndefined();

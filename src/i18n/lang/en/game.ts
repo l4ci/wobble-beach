@@ -108,6 +108,7 @@ export const enGame = {
   'ball.tyre': 'Racing Tyre',
   'ball.haybale': 'Hay Bale',
   'ball.fossil': 'Fossil',
+  "ball.frogking": "Frog King’s Ball",
   "hud.time.nextPoint": "Next point wins",
   "hud.catchup": "Speed −{n}%",
   "hud.speedup": "Ball +{n}%",

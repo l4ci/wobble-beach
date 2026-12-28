@@ -107,6 +107,7 @@ export const deGame = {
   'ball.tyre': 'Rennreifen',
   'ball.haybale': 'Heuballen',
   'ball.fossil': 'Fossil',
+  "ball.frogking": "Goldene Kugel",
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",

@@ -413,4 +413,9 @@ export const itLateScreens = {
   "screens.shop.season.weekChampions": "Solo nella settimana dei campioni",
   "screens.shop.season.weekHeroes": "Solo nella settimana degli eroi",
   "screens.shop.season.weekTime": "Solo nella settimana delle epoche",
+  "screens.inv.week.only": "Solo questa settimana",
+  "screens.inv.week.until": "fino a domenica",
+  "screens.inv.week.lastDay": "ultimo giorno",
+  "screens.inv.week.note": "Torna ogni anno. Se lo compri, è tuo per sempre.",
+  "screens.inv.week.sets": "Set della settimana",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

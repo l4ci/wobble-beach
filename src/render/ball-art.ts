@@ -225,4 +225,13 @@ export const BALL_ART = {
     }
     dot(ctx, 0, 0, 2.6, '#ffe3b5', '#6b4a33', 1); ring(ctx, 27.4, '#4d3424', 1.6);
   }) },
+  'ball:frogking': { draw: ball(ctx => {                     // Frog King's Ball: the golden ball of the tale, a green crown inside a ring of pearls
+    const gold = ctx.createRadialGradient(-9, -11, 2, 0, 0, 30);
+    gold.addColorStop(0, '#fff6b8'); gold.addColorStop(0.4, '#ffd034'); gold.addColorStop(1, '#d98a00');
+    dot(ctx, 0, 0, 29, '#6e4300');
+    ctx.beginPath(); ctx.arc(0, 0, 27, 0, TAU); ctx.fillStyle = gold; ctx.fill();
+    spin(ctx, 9, () => dot(ctx, 21.5, 0, 2.6, '#38a852', '#1c5a2c', 1));
+    path(ctx, 'M-13 9L-14.5-8L-7-1L0-13L7-1L14.5-8L13 9Z', '#38a852', '#1c5a2c', 2);
+    for (const x of [-7.5, 0, 7.5]) dot(ctx, x, 4.4, 1.9, '#fff3a8');
+  }) },
 } satisfies Partial<Record<BallId, BallStyle>>;

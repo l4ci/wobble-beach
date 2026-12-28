@@ -76,6 +76,8 @@ describe('texts of the late screens', () => {
     for (const [file, text] of [...NO_WAIT, ['index.html', readFileSync(join(ROOT, 'index.html'), 'utf8')] as const]) {
       if (file.startsWith('src/i18n/lang/')) continue;
       for (const [, key] of text.matchAll(/['"`]([a-z][\w-]*(?:\.[\w-]+)+)['"`]/gi)) if (keys.has(key)) found.push(`${file}: ${key}`);
+      // `cosmetic-tiles` names the season on wardrobe tiles only.
+      if (file !== 'src/ui/text-keys.ts' && file !== 'src/ui/cosmetic-tiles.ts' && /\b(seasonKey|seasonNameKey)\(/.test(text)) found.push(`${file}: builds the late keys of the theme weeks`);
       if (file === 'src/ui/text-keys.ts') continue;   // its builders are checked by their users below
       for (const [, prefix] of text.matchAll(/['"`]([a-z][\w-]*(?:\.[\w-]+)*\.[\w-]*)(?:\$\{|['"`]\s*\+)/gi)) {
         const hit = late.find(key => key.startsWith(prefix));

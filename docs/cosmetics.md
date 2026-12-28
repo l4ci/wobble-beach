@@ -60,11 +60,13 @@ Six theme weeks a year (#2950) fill gaps between the holidays. A week is a seaso
 `src/data/theme-weeks.ts` holds both lists that decide what runs:
 
 - `THEME_WEEKS`: the Monday of each week per year. A year without a row has no weeks. For a new year, add one row; `tests/unit/data/theme-weeks.test.ts` checks for Mondays and for overlaps with a holiday (Easter moves) or another week.
-- `OPEN_WEEKS`: the weeks whose ball and sets are in the game. A week that is dated but not open shows nothing anywhere.
+- `WEEK_SETS`: the sets of each week that is complete in the game. Only these weeks run (`OPEN_WEEKS`). A week that is dated but not listed shows nothing anywhere.
+
+To open a week, add its ball (Shell, 110 gold, `season` set to the week, in no set) and its row in `WEEK_SETS`. The sets stay on sale all year. In the week the wardrobe shows its category first: the ball, then every set of the week, also those above the player's level.
 
 | Week | 2027 | Open |
 | --- | --- | --- |
-| Fairy Tale | April 19 to 25 | no |
+| Fairy Tale | April 19 to 25 | yes |
 | Space | May 17 to 23 | no |
 | Ocean | July 19 to 25 | no |
 | Champions | August 16 to 22 | no |

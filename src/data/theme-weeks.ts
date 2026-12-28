@@ -1,4 +1,4 @@
-import type { ThemeWeekId } from '../config/sky';
+import { THEME_WEEK_IDS, type SeasonId, type ThemeWeekId } from '../config/sky';
 import { daysIn } from './calendar';
 
 /**
@@ -10,10 +10,18 @@ export const THEME_WEEKS: Readonly<Record<number, Readonly<Record<ThemeWeekId, r
 };
 
 /**
- * The weeks that are complete in the game (ball and sets). Only these run: a dated week that is not built yet would otherwise
- * open an empty wardrobe category.
+ * The sets of every week that is complete in the game, in wardrobe order; they stay on sale all year. Its ball is the one of
+ * `BALL_ITEMS` with the week as season, and is never part of a set: a set with one seasonal part sells only in that season.
  */
-export const OPEN_WEEKS: readonly ThemeWeekId[] = [];
+export const WEEK_SETS: Readonly<Partial<Record<ThemeWeekId, readonly string[]>>> = {
+  weekFairy: ['unicorn', 'wizard', 'dragon'],
+};
+
+/** Only these weeks run: a dated week that is not built yet would open an empty wardrobe category. */
+export const OPEN_WEEKS: readonly ThemeWeekId[] = THEME_WEEK_IDS.filter(id => WEEK_SETS[id]);
+
+/** `season` as a theme week; undefined for a holiday season. */
+export const themeWeekOf = (season: SeasonId | undefined): ThemeWeekId | undefined => THEME_WEEK_IDS.find(id => id === season);
 
 /** The theme week that runs on a date, among the `open` ones. */
 export function themeWeekOn(y: number, m: number, d: number, open: readonly ThemeWeekId[] = OPEN_WEEKS): ThemeWeekId | undefined {
