@@ -45,7 +45,7 @@ it('preserves the chosen head crop for body-clipped cheek ink with a wider fit e
   } finally { envelope.mockRestore(); }
 });
 
-it.each([['dragonhood', -36, 40], ['alienantennae', -34, 35], ['farmerhat', -27, 47], ['hardhat', -27, 42], ['owlmask', -16, 32], ['beetlegoggles', -32, 34], ['badgermask', -11, 31], ['squadhelmet', -21, 36], ['sheriffhat', -26, 44], ['racinghelmet', -20, 38], ['headguard', -13, 32], ['wrestlermask', -11, 32]] as const)('shows the whole of %s in its tile (#2924)', (id, top, side) => {
+it.each([['dragonhood', -36, 40], ['alienantennae', -34, 35], ['farmerhat', -27, 47], ['hardhat', -27, 42], ['owlmask', -16, 32], ['beetlegoggles', -32, 34], ['badgermask', -11, 31], ['squadhelmet', -21, 36], ['sheriffhat', -26, 44], ['racinghelmet', -20, 38], ['headguard', -13, 32], ['wrestlermask', -11, 32], ['beekeeperhat', -19, 43]] as const)('shows the whole of %s in its tile (#2924)', (id, top, side) => {
   const { ctx, calls } = recordingCanvas();
   drawItemThumb(ctx, 64, id, PALETTES.Blau);
   const half = 32 / (calls.find(c => c[0] === 'scale')![1] as number), [, x, y] = calls[3] as [string, number, number];

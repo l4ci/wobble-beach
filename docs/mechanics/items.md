@@ -285,6 +285,19 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | karatesuit | body | 240 | Starfish | ![karatesuit](../item-images/karatesuit.png) | – | – |
 | wrestlermask | head-top | 130 | Shell | ![wrestlermask](../item-images/wrestlermask.png) | – | – |
 | wrestleroutfit | body | 240 | Starfish | ![wrestleroutfit](../item-images/wrestleroutfit.png) | – | – |
+| bonehair | hair | 110 | Shell | ![bonehair](../item-images/bonehair.png) | – | – |
+| cavebeard | mouth | 20 | Pebble | ![cavebeard](../item-images/cavebeard.png) | – | – |
+| cavefur | body | 130 | Shell | ![cavefur](../item-images/cavefur.png) | – | – |
+| jestercap | head-top | 130 | Shell | ![jestercap](../item-images/jestercap.png) | – | – |
+| jestersuit | body | 240 | Starfish | ![jestersuit](../item-images/jestersuit.png) | – | – |
+| shellcrown | head-top | 130 | Shell | ![shellcrown](../item-images/shellcrown.png) | – | – |
+| merfolktail | body | 240 | Starfish | ![merfolktail](../item-images/merfolktail.png) | – | – |
+| pearlnecklace | neck | 40 | Pebble | ![pearlnecklace](../item-images/pearlnecklace.png) | – | – |
+| nightcap | head-top | 130 | Shell | ![nightcap](../item-images/nightcap.png) | – | – |
+| sleepmask | neck | 40 | Pebble | ![sleepmask](../item-images/sleepmask.png) | – | – |
+| pyjamas | body | 130 | Shell | ![pyjamas](../item-images/pyjamas.png) | – | – |
+| beekeeperhat | head-top | 130 | Shell | ![beekeeperhat](../item-images/beekeeperhat.png) | – | – |
+| beekeepersuit | body | 240 | Starfish | ![beekeepersuit](../item-images/beekeepersuit.png) | – | – |
 
 ## Level rewards
 

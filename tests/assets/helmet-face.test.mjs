@@ -26,7 +26,7 @@ const rows = await page.evaluate(async () => {
     return ctx.getImageData(0, 0, N, N).data;
   };
   const out = [];
-  for (const item of ITEMS.filter(i => ['divinghelmet', 'knighthelmet', 'owlmask', 'badgermask', 'squadhelmet', 'foambeard', 'racinghelmet', 'headguard', 'wrestlermask'].includes(i.part))) for (const state of SHEET_STATES) for (const idx of [0, 1]) {
+  for (const item of ITEMS.filter(i => ['divinghelmet', 'knighthelmet', 'owlmask', 'badgermask', 'squadhelmet', 'foambeard', 'racinghelmet', 'headguard', 'wrestlermask', 'beekeeperhat'].includes(i.part))) for (const state of SHEET_STATES) for (const idx of [0, 1]) {
     const frames = anchorFrames(blobGeometry({ ...state, wobT: 0 }, 0, 0), 0, 0, idx, PALETTES.Orange, idx ? Math.PI : 0);
     const ink = raster(ctx => partForItem(item.id).draw(ctx, frames[partForItem(item.id).anchor]));
     let hidden = 0;
@@ -53,7 +53,7 @@ const rows = await page.evaluate(async () => {
 const of = part => rows.filter(r => r.part === part);
 
 test('eyes, brows and mouth stay clear of the helmets, masks and foam beard in every pose and expression', () => {
-  assert.equal(rows.length, 13 * 7 * 2);
+  assert.equal(rows.length, 14 * 7 * 2);
   assert.deepEqual(rows.filter(r => r.hidden > 0), []);
 });
 test('the diving helmet closes a ring all around the face', () => {

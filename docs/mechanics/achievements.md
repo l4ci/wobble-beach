@@ -82,7 +82,7 @@ Every tier pays its gold once, when the player claims it (#2937). With an accoun
 | Cosmetics owned | no | 1 | 5 | Window Shopper | 20 | server |
 |  |  | 2 | 15 | Fashionista | 50 |  |
 |  |  | 3 | 30 | Walk-In Closet | 100 |  |
-|  |  | 4 | 705 | Wardrobe Collector | 200 |  |
+|  |  | 4 | 718 | Wardrobe Collector | 200 |  |
 | Complete cosmetic sets | no | 1 | 1 | Matching Outfit | 20 | server |
 |  |  | 2 | 2 | Full Ensemble | 50 |  |
 | Friends who joined through your link | no | 1 | 5 | Good Host | 20 | server |
