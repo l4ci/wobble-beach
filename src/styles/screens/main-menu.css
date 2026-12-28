@@ -76,10 +76,10 @@
   .week-flag::after{inset:3px 3px 5px;background:linear-gradient(#7a5be0,#5a3cc0);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 15px),0 100%)}
   .week-flag img{width:44px;height:44px;flex:none}
   .week-flag span{display:flex;flex-direction:column;gap:2px;width:100%}
-  .week-flag b{font-weight:700;font-size:14px;line-height:1.1}
-  .week-flag small{font-weight:600;font-size:12px;line-height:1.1;color:#ffe9a8}
+  .week-flag b{font-weight:700;font-size:13px;line-height:1.1}
+  .week-flag small{font-weight:600;font-size:11px;line-height:1.1;color:#ffe9a8}
   .week-flag:is(:active,.pressed){transform:translateY(3px)}
-  @media (min-width:601px){.week-flag{width:100px}}
+  @media (min-width:601px){.week-flag{width:100px}.week-flag b{font-size:14px}.week-flag small{font-size:12px}}
   @media (min-width:901px) and (min-height:501px){.week-flag{width:128px;padding:9px 8px 28px}.week-flag img{width:60px;height:60px}.week-flag b{font-size:18px}.week-flag small{font-size:14px}}
   @media (max-width:389px),(max-height:374px){.week-flag{width:58px;padding:6px 4px 20px}.week-flag span{display:none}}
 
