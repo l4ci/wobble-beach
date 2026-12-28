@@ -1,18 +1,29 @@
 import type { Arena } from '../../config/arenas';
-import { ARENA_EXTRAS, CAT_HOP_SECONDS, CAT_WALK, EXTRA_TICKS_PER_SECOND, extraAtRest, type ArenaExtra } from '../../config/arena-extras';
+import { ARENA_EXTRAS, CALL_SECONDS, CAT_HOP_SECONDS, CAT_WALK, cuckooSeconds, DOGS_DOWN, EXTRA_TICKS_PER_SECOND, extraAtRest, TINT_TICKS, type ArenaExtra, type ArenaExtraId } from '../../config/arena-extras';
 import { brushes } from './brushes';
 
 const { sin, cos, PI, min, max, floor } = Math;
 /** The figures are drawn in pixels of a 844 x 390 phone, where one world unit has 0.65 of them. */
 const SIZE = 1 / 0.65;
-/** Radius of the tap spot in CSS pixels. */
-const TAP_RADIUS = 24;
+/** Radius of the tap spot in CSS pixels. The prairie dogs stand close together. */
+const TAP_RADIUS = 24, DOG_RADIUS = 15;
 const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v));
 const ease = (v: number) => { v = clamp(v); return v * v * (3 - 2 * v); };
 const span = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 /** 0, 1 and 0 again between a and b, with ramps of `r` seconds. */
 const hold = (t: number, a: number, b: number, r: number) => min(span(t, a, a + r), 1 - span(t, b - r, b));
 const ink = '#1d2340';
+const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+/** A colour between two `#rrggbb` colours. */
+function mix(a: string, b: string, k: number): string {
+  const to = channels(b);
+  return `#${channels(a).map((v, i) => Math.round(v + (to[i]! - v) * k).toString(16).padStart(2, '0')).join('')}`;
+}
+/** The prairie dogs in art units, with their size, and how long each one hides after a smash. */
+const DOGS = [{ x: 32, y: 508, size: 1.14, hides: 0.5 }, { x: 56, y: 515, size: 1, hides: 1.4 }, { x: 77, y: 526, size: 1.08, hides: 0.9 }] as const;
+/** The top edge of the rock before them, in art units. Whatever lies below it stays hidden. */
+const ROCK = [[-20, 350], [260, 350], [260, 560], [95, 549], [71, 515], [22, 499], [0, 520], [-20, 520]] as const;
+const CHAMELEON = 'M-15 -4Q-13 -17 1 -17Q12 -17 15 -8Q13 0 0 0Q-11 0 -15 -4Z', TAIL = 'M-13 -5Q-25 -4 -25 4Q-25 12 -17 12Q-10 11 -12 5Q-15 2 -18 5';
 
 /**
  * The small figure of one arena (#2943). It stands in the art, whose width follows the screen, but keeps its own proportions:
@@ -23,10 +34,13 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
   const id = ARENA_EXTRAS[arena]?.id;
   let shown = extraAtRest(id ?? 'cat'), still = true;
 
-  /** Both ends of the walk on the left roof, which reaches x = 91. On a narrow screen the art shrinks and the cat does not. */
-  const roof = [max(24, 20 * SIZE / sceneScale), min(69, 91 - 14 * SIZE / sceneScale)] as const;
+  /** Both ends of the walk on the left roof, which reaches x = 91. The tail reaches 22 pixels to the left and must not touch the screen edge. */
+  const roof = [24 * SIZE / sceneScale, min(69, 91 - 14 * SIZE / sceneScale)] as const;
   /** The flower stands left of the flag pole where the screen has room for that. The poles are 400 world units from the middle. */
   const bell = 21 * SIZE, beforePole = 500 * sceneScale - 400 - bell, flowerX = (beforePole < bell ? 59 * sceneScale : min(59 * sceneScale, beforePole)) / sceneScale;
+  /** The prairie dogs move left along the rock as far as the last one needs to stay over it, and beside the flag pole where one stands there. */
+  const pole = 500 - 400 / sceneScale, aside = max(0, DOGS[2].x + 10 * SIZE / sceneScale - (pole > 60 ? min(89, pole - 4) : 89));
+  const pack = DOGS.map(dog => ({ ...dog, x: dog.x - aside, y: dog.y - aside * 0.35 }));
   /** With reduced motion a tap is answered by a picture that stands still as long as the answer runs. */
   let answered = false;
   const seconds = (ticks: number) => ticks / EXTRA_TICKS_PER_SECOND;
@@ -140,9 +154,123 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
     }
   }
 
+  /** How far a prairie dog is out of its hole, 0 to 1. */
+  function dogUp(i: number): number {
+    if (shown.turn < 0 || still) return 0;
+    const u = hold(seconds(shown.turn), 0.6 + i * 0.55, DOGS_DOWN + i * 0.3, 0.28), s = seconds(shown.smash);
+    // The first dog looks out again after a second, before the others dare to.
+    const hidden = shown.smash < 0 ? 0 : hold(s, 0, 1.5 + DOGS[i]!.hides, 0.16) * (i ? 1 : 1 - 0.38 * span(s, 1, 1.16));
+    return u * (1 - hidden) * (shown.ducks[i]! < 0 ? 1 : 1 - hold(seconds(shown.ducks[i]!), 0, 2.1, 0.16));
+  }
+  function dogs() {
+    if (shown.turn < 0 || still) return;
+    const px = (x: number) => (x - DOGS[0].x) * sceneScale / SIZE, py = (y: number) => (y - DOGS[0].y) / SIZE;
+    const fur = night ? '#b98569' : '#dba05c', dark = night ? '#7f5552' : '#a86a35', pale = night ? '#e2c0a4' : '#ffe3b3', look = (clamp(shown.ballX / 800) * 2 - 1) * 2.6;
+    ctx.save(); ctx.beginPath();
+    for (const [x, y] of ROCK) ctx.lineTo(px(x), py(y));
+    ctx.closePath(); ctx.clip();
+    pack.forEach(({ x, y, size }, i) => {
+      const u = dogUp(i);
+      if (u > 0.01) local(px(x), py(y) + 30 * (1 - u), size, () => {
+        path('M-8 6Q-10 -14 -5 -19H5Q10 -14 8 6Z', fur, ink, 1.3);
+        oval(0, -4, 4.6, 9, pale);
+        for (const s of [-1, 1]) { oval(s * 4.4, -9, 1.9, 4.2, dark, s * 0.5); oval(s * 6.2, -28.5, 2.2, 2.2, dark, 0, ink, 0.9); }
+        oval(0, -23, 8, 7.4, fur, 0, ink, 1.3);
+        oval(look * 0.8, -20.3, 4.2, 3.2, pale);
+        for (const s of [-1, 1]) { dot(s * 3.3 + look, -24.2, 1.5, ink); dot(s * 3.3 + look + 0.4, -24.7, 0.5, '#fff'); }
+        oval(look * 1.1, -21.6, 1.7, 1.2, ink);
+        rect(look * 1.1 - 1.4, -19.4, 2.8, 2.4, '#fff', 0.6, ink, 0.7);
+      });
+    });
+    ctx.restore();
+  }
+
+  function cuckoo() {
+    const calling = shown.call >= 0, n = calling ? shown.calls : 1, length = cuckooSeconds(n);
+    const u = answered ? 1.17 : still ? -1 : calling ? seconds(shown.call) : shown.tap < 0 ? -1 : seconds(shown.tap), open = u < 0 ? 0 : hold(u, 0, length, 0.28);
+    const blue = night ? '#5f7fd6' : '#4f86e8';
+    rect(-8.5, -8.5, 17, 17, '#4b1c2c', [5, 5, 1, 1], ink, 1.2);
+    // Two shutters with a heart.
+    for (const s of [-1, 1]) {
+      const w = -s * 8.5 * (1 - open * 0.72);
+      local(s * 8.5, 0, 1, () => {
+        path(`M0 -8.5V8.5H${w}V-8.5Z`, '#efb36b', ink, 1.1);
+        if (Math.abs(w) > 4) local(w / 2, 0.2, 0.36, () => path('M0 5C-10 -2 -5 -9 0 -4C5 -9 10 -2 0 5Z', '#c93a48'));
+      });
+    }
+    if (open > 0) {
+      const call = (u - 0.7) / CALL_SECONDS, k = call >= 0 && call < n ? max(0, sin(call % 1 * PI)) : 0, out = span(u, 0.28, 0.62) * (1 - span(u, length - 0.62, length - 0.3));
+      ctx.save(); ctx.beginPath();
+      if (out < 0.55) ctx.rect(-7.6, -8, 15.2, 16); else ctx.rect(-40, -34, 80, 42);
+      ctx.clip();
+      if (out > 0.03) local(-3 * out, 3 + 12 * (1 - out) - k * 2, 1.12, () => bird(k, !calling && u < 1.1 || night && k < 0.2));
+      ctx.restore();
+      if (k > 0.05) for (let i = 0; i < 2; i++) alpha(k, () => note(-26 - i * 10 - k * 3, -10 - i * 7 - k * 4));
+    }
+    path('M-11 -8L0 -14L11 -8', null, ink, 4.6);
+    path('M-11 -8L0 -14L11 -8', null, '#fff7ee', 2.8);
+    function note(x: number, y: number) {
+      const tone = night ? '#fff3c4' : '#5c2a4f';
+      oval(x, y, 2.4, 1.8, tone, -0.4);
+      path(`M${x + 2} ${y}V${y - 8}q3.4 1 3.4 4`, null, tone, 1.2);
+    }
+    function bird(k: number, sleepy: boolean) {
+      line('#caa06a', 2.2, 4, 4, 4, 8);
+      oval(1, -2, 8, 7, blue, 0, ink, 1.2);
+      oval(-1, 0.6, 5, 4, '#ffe7c6');
+      poly('#2f59b3', 3, -4, 11, -5, 6, 2);
+      oval(-3, -9, 5.8, 5.4, blue, 0, ink, 1.2);
+      if (sleepy) path('M-6.4 -9.6q1.6 1.5 3.2 0', null, ink, 1.1); else { dot(-5, -10, 1.8, '#fff'); dot(-5.3, -10, 1, ink); }
+      poly('#ffb52e', -8, -10 - k * 1.8, -14.5, -9 - k * 3, -8, -8);
+      poly('#e8871e', -8, -8, -13.5, -7.6 + k * 2.6, -8, -6.2 + k * 1.4);
+      if (night) { path('M-8.4 -12Q-4 -19 3 -13Q8 -13 10 -7Q5 -10 2.6 -10.6Q-4 -12.6 -8.4 -12Z', '#ef4b5d', ink, 1); dot(10, -6.6, 2, '#fff7ee'); }
+      else for (const q of [-1, 1]) line('#2f59b3', 1.5, -2.4, -14, -2.4 + q * 2.4, -18.4);
+    }
+  }
+
+  function chameleon(clock: number) {
+    const own = night ? '#4fae5a' : '#79cf3f', skin = mix(shown.from ?? own, shown.to ?? own, ease(shown.tint / TINT_TICKS)), dark = mix(skin, '#17324a', 0.38), light = mix(skin, '#fff7c0', 0.5);
+    const tap = shown.tap < 0 || still ? 99 : seconds(shown.tap), party = answered ? 1 : hold(tap, 0, 3.4, 0.4), flies = tap < 2.6, reach = flies ? 52 * hold(tap, 1.25, 1.7, 0.16) : 0;
+    // From here x runs along the branch, up and to the right.
+    local(0, 0, 1.22, () => {
+      path(TAIL, null, ink, 5.4); path(TAIL, null, skin, 3.5);
+      for (const q of [-9, 7]) for (const [colour, w] of [[ink, 5], [dark, 3]] as const) line(colour, w, q, -4, q + 2, 3, q - 1, 5);
+      path(CHAMELEON, skin, ink, 1.4);
+      ctx.save(); ctx.clip(new Path2D(CHAMELEON));
+      const bars = ['#ff5d73', '#ffc637', '#4bd9c7', '#8b7bff', '#ff8a2b'];
+      for (let i = 0; i < 5; i++) alpha(party ? 0.35 + 0.65 * party : 1, () => line(party > 0.1 ? bars[(i + floor(clock * 3)) % 5]! : dark, party > 0.1 ? 4.6 : 2.4, -10 + i * 5.4, -18, -12 + i * 5.4, -6));
+      path('M-15 -3Q0 -7 15 -4L14 3H-15Z', light);
+      ctx.restore();
+      for (let i = 0; i < 5; i++) poly(dark, -9 + i * 4, -15.8 - (i > 0 && i < 4 ? 1 : 0), -7 + i * 4, -19.6, -5 + i * 4, -16);
+      local(15, -11, 1, () => {
+        if (reach > 1) {
+          line('#8d2b4e', 3.2, 8, 2, 8 + reach, -1); line('#ff8fa8', 2, 8, 2, 8 + reach, -1);
+          oval(8 + reach, -1, 3.2, 2.6, '#ff8fa8', 0, '#8d2b4e', 0.9);
+        }
+        path('M-6 5Q-9 -11 0 -13Q4 -6 14 0Q16 4 9 6Q1 9 -6 5Z', skin, ink, 1.4);
+        path('M4 3.4Q9 4.4 13 2.4', null, ink, 1.1);
+        const look = still || tap < 1.7 ? 0 : clock * 1.3, ex = 2.6 + cos(look) * 1.9, ey = -2.4 + sin(look * 1.7) * 1.7;
+        oval(2.6, -2.4, 4.8, 4.8, light, 0, ink, 1.1);
+        dot(ex, ey, 1.7, ink); dot(ex + 0.6, ey - 0.6, 0.5, '#fff');
+      });
+    }, -0.38);
+    if (tap < 1.5) {
+      const calm = 1 - span(tap, 0.8, 1.2), x = 74 - 14 * span(tap, 0, 1.2) + sin(tap * 9) * 4 * calm, y = -35 + cos(tap * 7) * 5 * calm;
+      dot(x, y, 2, ink);
+      for (const s of [-1, 1]) oval(x + s * 2.4, y - 2.4, 2.4, 1.3, '#ffffffcc', s * sin(tap * 60) * 0.6);
+    }
+  }
+
+  const FIGURES: Record<ArenaExtraId, (clock: number) => void> = { cat, flower, dogs, cuckoo, chameleon };
   /** Foot of the figure in the art, and how far above it the middle of the tap spot is. */
   function place(): { x: number; y: number; up: number } {
-    return id === 'cat' ? { x: catX(), y: 145, up: 12 } : { x: flowerX, y: 448, up: 21 };
+    switch (id) {
+      case 'cat': return { x: catX(), y: 145, up: 12 };
+      case 'dogs': return { x: DOGS[0].x, y: DOGS[0].y, up: 14 };
+      case 'cuckoo': return { x: 833, y: 372, up: 0 };
+      case 'chameleon': return { x: 107, y: 242, up: 8 };
+      default: return { x: flowerX, y: 448, up: 21 };
+    }
   }
   return {
     /** `extra` null: at rest. With reduced motion (`reduced`) the figure stands still and shows only what the match or a tap changed. */
@@ -151,13 +279,19 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
       shown = extra?.id === id ? extra : extraAtRest(id);
       still = reduced; answered = still && shown.tap >= 0;
       const { x, y } = place();
-      local(x, y, SIZE / sceneScale, () => (id === 'cat' ? cat : flower)(clock), 0, SIZE);
+      local(x, y, SIZE / sceneScale, () => FIGURES[id](clock), 0, SIZE);
     },
     /** The figure under a tap in art coordinates; `viewScale` is CSS pixels per world unit. */
-    hit(x: number, y: number, viewScale: number) {
+    hit(x: number, y: number, viewScale: number): { id: ArenaExtraId; part: number } | null {
       if (!id) return null;
+      if (id === 'dogs') {
+        // Only a dog that looks out can be tapped; the nearest one counts.
+        const near = pack.map((dog, part) => ({ part, up: dogUp(part), away: Math.hypot((x - dog.x) * sceneScale, y - dog.y + 14 * SIZE) }))
+          .filter(dog => dog.up > 0.3 && dog.away < DOG_RADIUS / viewScale).sort((a, b) => a.away - b.away)[0];
+        return near ? { id, part: near.part } : null;
+      }
       const at = place();
-      return Math.hypot((x - at.x) * sceneScale, y - at.y + at.up * SIZE) < TAP_RADIUS / viewScale ? id : null;
+      return Math.hypot((x - at.x) * sceneScale, y - at.y + at.up * SIZE) < TAP_RADIUS / viewScale ? { id, part: 0 } : null;
     },
   };
 }

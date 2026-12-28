@@ -10,7 +10,7 @@ import { seededRng } from '../../../src/sim/rng';
 
 const SECOND = EXTRA_TICKS_PER_SECOND;
 const FX = { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: false, fps: false, screenShake: true };
-const START: ExtraMatch = { identity: 1, points: 0, target: 15, over: false, ballX: 400 };
+const START: ExtraMatch = { identity: 1, points: 0, target: 15, over: false, ballX: 400, smashes: 0, setBreak: 0, scorer: undefined };
 
 function world(arena: Arena, seed = 7) {
   const st = createFxState(), rng = seededRng(seed);
@@ -194,5 +194,77 @@ describe('moon flower', () => {
     const late = world('moon');
     late.env.match!.points = 8; late.tick();
     expect(late.st.extra!.step).toBe(2);
+  });
+});
+
+describe('the prairie dogs', () => {
+  it('duck after a smash, but a smash never brings them out', () => {
+    const { st, env, tick } = world('canyon');
+    tick(10); env.match = { ...START, smashes: 1 }; tick(5);
+    expect(st.extra).toMatchObject({ turn: -1, smash: -1 });
+    Object.assign(st.extra!, { turn: 200, end: 738 }); env.match = { ...START, smashes: 2 }; tick();
+    expect(st.extra!.smash).toBe(0);
+    tick(10);
+    expect(st.extra!.smash).toBe(10);
+  });
+  it('answer a tap one by one', () => {
+    const { st, tick } = world('canyon');
+    tick(); Object.assign(st.extra!, { turn: 200, end: 738 });
+    expect(tapExtra(st, 1)).toBe(true);
+    expect(tapExtra(st, 1)).toBe(false);
+    expect(tapExtra(st, 2)).toBe(true);
+    tick(127);
+    expect(st.extra!.ducks).toEqual([-1, -1, -1]);
+  });
+});
+
+describe('when the plan brings a visitor', () => {
+  it('sends the prairie dogs down at once', () => {
+    const { st, tick } = world('canyon');
+    tick(); Object.assign(st.extra!, { turn: 200, end: 738 });
+    leaveScene(st); tick(42);
+    expect(st.extra!.turn).toBe(-1);
+  });
+});
+
+describe('the cuckoo', () => {
+  it('calls the number of the set in the set break, once per break, and not when it joins one', () => {
+    const { st, env, tick } = world('snow');
+    env.match = { ...START, setBreak: 1 }; tick(3);
+    expect(st.extra!.call).toBe(-1);
+    env.match = { ...START }; tick();
+    env.match = { ...START, setBreak: 2 }; tick();
+    expect(st.extra).toMatchObject({ call: 0, calls: 2 });
+    tick(300);
+    expect(st.extra!.call).toBe(-1);
+  });
+  it('ignores a tap while it calls, and stays in with reduced motion', () => {
+    const { st, env, tick } = world('snow');
+    tick(); env.match = { ...START, setBreak: 1 }; tick();
+    expect(tapExtra(st)).toBe(false);
+    const quiet = world('snow');
+    quiet.env.reducedMotion = true; quiet.tick(); quiet.env.match = { ...START, setBreak: 1 }; quiet.tick();
+    expect(quiet.st.extra!.call).toBe(-1);
+  });
+});
+
+describe('the chameleon', () => {
+  it('turns to the colour of the scorer and keeps it', () => {
+    const { st, env, tick } = world('jungle');
+    tick();
+    expect(st.extra!.to).toBeUndefined();
+    env.match = { ...START, scorer: '#112233' }; tick(40);
+    expect(st.extra).toMatchObject({ from: undefined, to: '#112233', tint: 39 });
+    tick(200);
+    expect(st.extra!.tint).toBe(78);
+    env.match = { ...START, scorer: '#445566' }; tick();
+    expect(st.extra).toMatchObject({ from: '#112233', to: '#445566', tint: 0 });
+  });
+  it('has the colour at once with reduced motion and for a player who joins late', () => {
+    const { st, env, tick } = world('jungle');
+    env.match = { ...START, scorer: '#112233' }; tick();
+    expect(st.extra).toMatchObject({ to: '#112233', tint: 78 });
+    env.reducedMotion = true; env.match = { ...START, scorer: '#445566' }; tick();
+    expect(st.extra).toMatchObject({ to: '#445566', tint: 78 });
   });
 });
