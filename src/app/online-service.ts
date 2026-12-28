@@ -154,7 +154,7 @@ export interface OnlineDeps {
 
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
-/** How long a guest loads the moves of a playtest (#2982) before it refuses the match: the host waits for its `welcome`. */
+/** How long a guest or a returning page loads the moves of a playtest (#2982) before it gives up the match: the other player waits. */
 const MOVES_LOAD_MS = 10_000;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
@@ -501,7 +501,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** What the search for a match of a closed page works on; the search itself is late code (`online/come-back.ts`, #2964). */
   const comeBack = (run: ReturnSearch): Promise<boolean> => run({
-    attempts, clearAttempt, searching: on => { returning = on; }, isSearching: () => returning, ports: relinkPorts, conn: match.conn, holdSeat: signal.holdSeat, now: d.now, timers, play, movesFor,
+    attempts, clearAttempt, searching: on => { returning = on; }, isSearching: () => returning, ports: relinkPorts, conn: match.conn, holdSeat: signal.holdSeat, now: d.now, timers, play, movesFor: rules => withinMs(movesFor(rules), MOVES_LOAD_MS),
   });
   /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
