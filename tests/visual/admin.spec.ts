@@ -283,6 +283,12 @@ test('2374 published player names link to profiles, hidden and unpublished rows 
   expect(state.errors).toEqual([]);
 });
 
+/** The focus is there and stays: the menu moves it on, a moment later, from anything that is no control. */
+async function settled(page: Page, target: string): Promise<void> {
+  await expect(page.locator(target)).toBeFocused();
+  await page.evaluate(() => new Promise(done => { setTimeout(done, 300); }));
+  await expect(page.locator(target)).toBeFocused();
+}
 test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and role loss @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
   await openAdmin(page);
@@ -311,8 +317,8 @@ test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and ro
   await page.keyboard.press('Enter');   // no second request
   release();
   await expect(text).toHaveText('Second page');
-  await expect(page.locator('#admin-playtest-comments')).toBeFocused();   // the last page has no button to go back to
   await expect(page.locator('#admin-playtest-next')).toBeHidden();
+  await settled(page, '#admin-tab-playtest');   // the last page has no button to go back to
   expect(state.hits.filter(h => h.startsWith('playtest?'))).toEqual(['playtest?', 'playtest?controls=touch', 'playtest?controls=touch&cursor=1793577600000-1']);
   state.fail(); await page.locator('#admin-refresh').click();
   await expect(page.locator('#admin-playtest-status')).toHaveText('The votes could not be loaded. Please refresh again.');
@@ -349,6 +355,6 @@ for (const [status, target] of [[500, '#admin-refresh'], [429, '#admin-tab-playt
     await expect.soft(next).toHaveCSS('opacity', '0.45');
     release();
     await expect(next).toBeHidden();
-    await expect(page.locator(target)).toBeFocused();
+    await settled(page, target);
     await expect(page.locator(target)).toBeEnabled();
   });

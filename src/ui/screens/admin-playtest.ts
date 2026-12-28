@@ -38,7 +38,7 @@ export function adminPlaytestFigures(p: AdminPlaytest): string {
     <h3>${esc(t('admin.playtest.matches'))}</h3>
     <dl class="admin-tiles">${PLAYTEST_MATCHES.map(m => `<div class="admin-tile" data-match="${m}"><dt>${esc(name(m))}</dt><dd>${esc(count(p.matches[m]))}</dd></div>`).join('')}</dl>
     <p>${esc(t('admin.playtest.matchesHint'))}</p>
-    <h3 id="admin-playtest-comments" tabindex="-1">${esc(t('admin.playtest.comments'))}</h3>
+    <h3>${esc(t('admin.playtest.comments'))}</h3>
     ${p.comments.length ? `<ol class="ap-comments">${p.comments.map(comment).join('')}</ol>` : `<p>${esc(t('admin.playtest.noComments'))}</p>`}`;
 }
 
@@ -72,8 +72,8 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined): { render(a
     const next = $('admin-playtest-next'), focused = document.activeElement === next;
     next.hidden = !data?.nextCursor;
     next.setAttribute('aria-disabled', String(!canPage(status)));   // `disabled` would take the keyboard focus away
-    // Refresh is off while the server asks to wait; the tab itself always works.
-    if (focused && next.hidden) $(data ? 'admin-playtest-comments' : $<HTMLButtonElement>('admin-refresh').disabled ? 'admin-tab-playtest' : 'admin-refresh').focus();
+    // The last page and a failed one have no button to go back to. The focus needs a control that works (`keyboard-nav.ts` takes it from anything else): Refresh is off while the server asks to wait, the tab never is.
+    if (focused && next.hidden) $(data || $<HTMLButtonElement>('admin-refresh').disabled ? 'admin-tab-playtest' : 'admin-refresh').focus();
   }
   for (const g of GROUPS) for (const chip of chips(g)) chip.addEventListener('click', () => {
     (filter as Record<string, string>)[g] = chip.dataset.choice!;
