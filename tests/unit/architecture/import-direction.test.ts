@@ -293,6 +293,11 @@ describe('game icon import graph', () => {
   interface FileEdges { globs: { include: string[]; exclude: string[] }[]; imports: { spec: string; typeOnly: boolean }[] }
   /** Parsing dominates the cost and the production and catalog graphs share most files, so each file is parsed once. */
   const edgeCache = new Map<string, FileEdges>();
+  /** Computed imports that ask again for the file of a fixed import beside them: the fixed one gives the graph its edge. */
+  const REPEATED_IMPORTS = new Map([
+    // WebKit keeps a failed import until the page loads again, so the medal's next try needs a new address (#3061).
+    ['ui/components/weekend-bonus.ts', { fixed: './weekend-medal', computed: '`${link.href}?again=${failures}`' }],
+  ]);
   function edgesOf(file: string, source: string): FileEdges {
     const key = `${file}\0${source}`;
     const cached = edgeCache.get(key);
@@ -319,6 +324,8 @@ describe('game icon import graph', () => {
     }
     globEdges(ast);
     for (const match of text.matchAll(/\bimport\s*\(([^)]*)\)/g)) {
+      const repeated = REPEATED_IMPORTS.get(rel(file));
+      if (repeated && match[1].trim() === repeated.computed && text.includes(`import('${repeated.fixed}')`)) continue;
       if (!/^\s*['"][^'"]+['"]\s*$/.test(match[1])) {
         throw new Error(`Unsupported graph import in ${file}: computed dynamic import`);
       }
@@ -378,6 +385,13 @@ describe('game icon import graph', () => {
       "import('/src/render/icons/flag-registry.ts');",
       "import(flagModule);",
     ]) expect(() => reachable('/src/main.ts', new Map([['/src/main.ts', text]]))).toThrow(/Unsupported graph import/);
+  });
+  it('allows a repeated import only beside the fixed import that gives its edge', () => {
+    const file = join(SRC, 'ui/components/weekend-bonus.ts'), again = 'import(`${link.href}?again=${failures}`);';
+    const graph = (text: string) => reachable(file, new Map([[file, text], [join(SRC, 'ui/components/weekend-medal.ts'), '']]));
+    expect(graph(`${again} import('./weekend-medal');`).size).toBe(2);
+    expect(() => graph(again)).toThrow(/computed dynamic import/);
+    expect(() => graph("import(other); import('./weekend-medal');")).toThrow(/computed dynamic import/);
   });
   it('reaches the flag registry from main.ts (flags are in production since #1107) ', () => {
     const source = new Map(sourceFiles(SRC).map(file => [file, readFileSync(file, 'utf8')]));

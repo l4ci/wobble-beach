@@ -39,8 +39,8 @@ test('changing the profile colour only changes XP ring, XP bar and profile dot @
     kept.forEach((k) => seen.add(k));
   };
 
+  await settleHome(page);   // the ring is drawn with the home screen, not with the page
   await check('main menu');
-  await settleHome(page);
   await page.click('#m-profile1'); await page.click('#pm-me');
   await check('own card');
   await page.click('#me-edit');

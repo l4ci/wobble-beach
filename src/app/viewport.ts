@@ -7,11 +7,33 @@ function menuFactor(width: number, height: number): number {
   return Math.round(uiScale(width, height) * 1000) / 1000;   // rounded so a drag does not rewrite styles for tiny steps
 }
 
+/** WebKit counts container units (`cqw`) inside a zoomed box in window pixels and then zooms them once more (#2959). */
+function zoomsContainerUnitsTwice(): boolean {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;zoom:2';
+  probe.innerHTML = '<div style="width:50px;container-type:inline-size"><p style="margin:0;width:100cqw"></p></div>';
+  document.body.append(probe);
+  const { width } = probe.querySelector('p')!.getBoundingClientRect();
+  probe.remove();
+  return width > 150;   // 100 where it is right, 200 where it is not
+}
+
+/** Writes the menu's zoom factor and what depends on it to `body`; the UI library's frame shares it. The engine is measured once. */
+export function menuFactorWriter(): (k: number, height: number) => void {
+  const twice = zoomsContainerUnitsTwice(), { style } = document.body;
+  return (k, height) => {
+    style.setProperty('--ui-scale', String(k));
+    style.setProperty('--cq-zoom', twice ? String(k) : '1');
+    style.setProperty('--menu-height', height / k + 'px');
+  };
+}
+
 /** Keep all fixed app descendants in one visible-viewport containing block. */
 export function attachViewport(resize: () => void): () => void {
   const visible = typeof visualViewport === 'undefined' ? null : visualViewport;
   let previous: ViewportMetrics | null = null;
   let pending: number | null = null;
+  const writeFactor = menuFactorWriter();
   function update(): void {
     pending = null;
     const next = readViewportMetrics();
@@ -25,9 +47,7 @@ export function attachViewport(resize: () => void): () => void {
     style.width = next.width + 'px'; style.height = next.height + 'px';
     style.transform = `translate(${next.left}px, ${next.top}px)`;
     // Published for CSS `zoom` on the menu (#2584); the height is the window's in the zoomed menu's own lengths.
-    const k = menuFactor(next.width, next.height);
-    style.setProperty('--ui-scale', String(k));
-    style.setProperty('--menu-height', next.height / k + 'px');
+    writeFactor(menuFactor(next.width, next.height), next.height);
     style.setProperty('--app-height', next.height + 'px');
     previous = next;
     if (dimensionsChanged) resize();

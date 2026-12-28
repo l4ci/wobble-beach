@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachViewport } from '../../../src/app/viewport';
 
-function setup(visual = true) {
+/** `unitWidth`: how wide `100cqw` of a 50 px container comes out at zoom 2; 100 is right. */
+function setup(visual = true, unitWidth = 100) {
   const win = new EventTarget();
   const viewport = Object.assign(new EventTarget(), { width: 390, height: 700, offsetLeft: 0, offsetTop: 0, scale: 1 });
   const frames = new Map<number, FrameRequestCallback>();
@@ -11,7 +12,8 @@ function setup(visual = true) {
   vi.stubGlobal('window', win);
   const classes = new Set<string>();
   const classList = { toggle(name: string, enabled: boolean) { if (enabled) classes.add(name); else classes.delete(name); } };
-  vi.stubGlobal('document', { body: { style, classList } });
+  const probe = { style: {}, innerHTML: '', remove: vi.fn(), querySelector: () => ({ getBoundingClientRect: () => ({ width: unitWidth }) }) };
+  vi.stubGlobal('document', { body: { style, classList, append: vi.fn() }, createElement: () => probe });
   vi.stubGlobal('visualViewport', visual ? viewport : null);
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 2);
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.set(++frameId, cb); return frameId; });
@@ -79,6 +81,15 @@ describe('app visual viewport coordination (#294)', () => {
     Object.assign(t.viewport, { width: 3840, height: 2160 });
     t.viewport.dispatchEvent(new Event('resize')); t.flush();
     expect(t.style.setProperty).toHaveBeenCalledWith('--ui-scale', '1.8');
+  });
+
+  it.each([['counts the zoom twice in container units (WebKit)', 200, '1.2'], ['counts it once', 100, '1']])('publishes what CSS divides a container unit by in an engine that %s (#2959)', (_, measured, factor) => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    const t = setup(true, measured);
+    Object.assign(t.viewport, { width: 1280, height: 800 });
+    t.viewport.dispatchEvent(new Event('resize')); t.flush();
+    expect(t.style.setProperty).toHaveBeenCalledWith('--ui-scale', '1.2');
+    expect(t.style.setProperty.mock.calls.filter(([name]) => name === '--cq-zoom').at(-1)).toEqual(['--cq-zoom', factor]);
   });
 
   it('keeps the factor at 1 and the menu as high as the window where CSS zoom is missing (Firefox before 126, #2723)', () => {
