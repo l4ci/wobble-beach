@@ -53,7 +53,8 @@ describe('debug hook build flag', () => {
     expect(mismatch.files.filter(f => /\/lang-.*\.js$/.test(f.file))).toHaveLength(2);
     // The Polish browser table on a French page does not pull latin-ext: the page shows French.
     expect(loads.find(e => e.name === 'fr/index.html (browser pl)')!.files.some(f => f.file.includes('-latin-ext-'))).toBe(false);
-    expect(checkSizeBudget(join(out, 'prod'), 'build/first-load-budget.json').ok).toBe(true);
+    const budget = checkSizeBudget(join(out, 'prod'), 'build/first-load-budget.json');
+    expect(budget.ok, budget.lines.filter(l => /^(OVER BUDGET|NO STAGE)/.test(l)).join('\n')).toBe(true);
   }, 180_000);
   it('a test build (WB_DEBUG_HOOK=1) installs the hook', () => {
     const js = build('test', '1');
