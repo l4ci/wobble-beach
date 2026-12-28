@@ -4,9 +4,9 @@ import { applyI18n } from '../i18n-dom';
 import { boardHtml } from './board';
 import { nativeDialog } from './native-dialog';
 import { modeScene, paintModeScenes } from './mode-icons';
+import { THUMB } from './thumb-icon';
 
 /** Thumb up; CSS turns it for the down button. */
-const THUMB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21V10l4.5-7.5c2 0 2.8 1.6 2.3 3.6L14 9.5h5.2c1.3 0 2.2 1.2 1.9 2.4l-1.8 7.2c-.3 1.1-1.2 1.9-2.4 1.9zM3 10h3v11H3z"/></svg>';
 
 /** Longest comment the server takes. */
 export const COMMENT_MAX = 300;

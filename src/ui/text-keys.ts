@@ -55,6 +55,10 @@ export const ADMIN_FIELDS = {
 } as const satisfies { [G in 'accounts' | 'devices' | 'storage']: readonly (keyof AdminStats[G])[] };
 export type AdminGroup = keyof typeof ADMIN_FIELDS;
 export const adminFieldKey = (group: AdminGroup, field: string): TextKey => textKey(`admin.${group}.${field}`);
+/** Names in the Playtest tab of the admin screen (#2982): moves, controls, matches and the two choices. */
+export const ADMIN_PLAYTEST_NAMES = ['controls', 'match', 'all', 'keyboard', 'touch', 'gamepad', 'bot', 'online', 'crouch', 'spike', 'dive'] as const;
+export type AdminPlaytestName = typeof ADMIN_PLAYTEST_NAMES[number];
+export const adminPlaytestKey = (n: AdminPlaytestName): TextKey => `admin.playtest.${n}`;
 export const visitModeKey = (m: VisitMode): TextKey => `admin.tracking.${m}`;
 
 /** Account status lines that have a title and a `.hint` line. */
@@ -109,6 +113,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = [
   ...(['net', 'bounce', 'wobble', 'jump'] as const).map(row => family(`modifier.${row}`, () => [0, 1, 2], i => modifierKeys(row)[i])),
   family('fxFlag', () => FX_FLAG_ORDER, fxFlagKey),
   ...(Object.keys(ADMIN_FIELDS) as AdminGroup[]).map(g => family(`admin.${g}`, () => ADMIN_FIELDS[g], f => adminFieldKey(g, f))),
+  family('adminPlaytest', () => ADMIN_PLAYTEST_NAMES, adminPlaytestKey),
   family('visitMode', () => VISIT_MODES, visitModeKey),
   family('accountStatus', () => ACCOUNT_STATUS_IDS, accountStatusKey),
   family('accountStatusHint', () => ACCOUNT_STATUS_IDS, accountStatusHintKey),

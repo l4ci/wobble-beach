@@ -16,6 +16,7 @@ admin-accounts composition
 admin-bots composition
 admin-figures composition
 admin-home composition
+admin-playtest composition
 admin-system composition
 admin-tile per-state-atom
 admin-status composition

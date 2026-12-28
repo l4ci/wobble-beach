@@ -13,6 +13,7 @@ import { getLang, t, type TextKey } from '../../i18n';
 import { ADMIN_FIELDS, adminFieldKey, visitModeKey, type AdminGroup } from '../text-keys';
 import { ADMIN_DEF } from './defs';
 import { adminBotsChart, adminBotsFigures, type BotLevelFilter } from './admin-bots';
+import { ADMIN_PLAYTEST_HTML, mountAdminPlaytest } from './admin-playtest';
 
 const HTML = `<div id="m-admin" class="cv" hidden>
   <p id="admin-status" role="status" aria-live="polite"></p>
@@ -29,14 +30,15 @@ const HTML = `<div id="m-admin" class="cv" hidden>
     <div id="admin-account-list"></div>
     <button id="admin-accounts-next" class="btn" data-i18n="admin.accountList.next" hidden></button>
   </section>
+  ${ADMIN_PLAYTEST_HTML}
   <button id="admin-go-statistics" class="btn" data-i18n="admin.home.statistics"></button>
   </div>
   ${closeButton('admin-back', 'screens.common.close')}
 </div>`;
 export { ADMIN_DEF } from './defs';
 
-type AdminTab = 'home' | 'statistics' | 'accounts' | 'system';
-const TABS: readonly AdminTab[] = ['home', 'statistics', 'accounts', 'system'];
+type AdminTab = 'home' | 'statistics' | 'accounts' | 'playtest' | 'system';
+const TABS: readonly AdminTab[] = ['home', 'statistics', 'accounts', 'playtest', 'system'];
 
 /** One tile renderer for every admin panel, also exercised by the catalog cases. */
 export function adminTile(label: string, value: string, marker = '', subline = ''): string {
@@ -202,12 +204,14 @@ function accountName(a: AdminAccounts['accounts'][number]): string {
 
 export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void): ScreenHandle & { show(): void } {
   const el = insertCard(root, ADMIN_DEF.id, HTML);
+  const playtest = mountAdminPlaytest(() => ctx.cloud?.admin);
   let tab: AdminTab = 'home', period: 7 | 30 = 7, accountsLoaded = false, roomsTable = false;
   const modes = new Set<VisitMode>();
   let botLevel: BotLevelFilter = 'all';
   function selectTab(id: string): void {
     tab = id as AdminTab;
     render();
+    if (tab === 'playtest') playtest.open();
     if (tab === 'accounts' && !accountsLoaded && ctx.cloud?.admin.view.allowed) {
       accountsLoaded = true;
       void ctx.cloud?.admin.loadAccounts();
@@ -236,6 +240,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     const page = allowed ? view.accounts : null;
     const accountStatus = allowed ? view.accountsStatus : 'denied';
     $('admin-accounts').hidden = tab !== 'accounts';
+    playtest.render(tab === 'playtest');
     $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row><dt>${esc(a.accountId)}</dt>${accountName(a)}<dd>${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
     $('admin-account-list').setAttribute('aria-busy', String(accountStatus === 'loading'));
     $('admin-accounts-status').textContent = !allowed ? t('admin.denied') : accountStatus === 'ready' ? (page?.accounts.length ? '' : t('admin.accountList.empty')) : accountStatus === 'denied' ? t('admin.denied') : t(`admin.accountList.${accountStatus}`);
@@ -243,7 +248,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     $('admin-accounts-next').hidden = !page?.nextCursor;
     $<HTMLButtonElement>('admin-accounts-next').disabled = !allowed || accountStatus === 'loading';
     // A 429 waits out its Retry-After: Refresh stays off until the service ends the wait (#1655).
-    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || [view?.status, accountStatus].some(st => st === 'loading' || st === 'rate-limited');
+    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || [view?.status, accountStatus, view?.playtestStatus].some(st => st === 'loading' || st === 'rate-limited');
     $<HTMLButtonElement>('admin-accounts-next').disabled ||= accountStatus === 'rate-limited';
   }
   function mountCharts(charts: ChartSpec[]): void {
@@ -271,6 +276,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     if (!ctx.cloud?.admin.view.allowed) return;
     void ctx.cloud?.admin.refresh();
     if (accountsLoaded) void ctx.cloud?.admin.loadAccounts();
+    playtest.refresh();
   }
   $('admin-refresh').addEventListener('click', refresh);
   $('admin-go-statistics').addEventListener('click', () => { selectTab('statistics'); $('admin-tab-statistics').focus(); });
@@ -281,7 +287,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   });
   function show(): void {
     if (!ctx.cloud?.admin.view.allowed) return;
-    tab = 'home'; period = 7; accountsLoaded = false; roomsTable = false; modes.clear(); botLevel = 'all';
+    tab = 'home'; period = 7; accountsLoaded = false; playtest.reset(); roomsTable = false; modes.clear(); botLevel = 'all';
     ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }
   render();

@@ -38,6 +38,13 @@ async function setup(page: Page, lang: 'de' | 'en', initialAdmin: boolean | null
   }, { lang });
   await stubApi(page, { session: () => admin === null ? null : accountJson(admin), rest: 200, answer: (route, path) => {
     hits.push(path);
+    if (path === '/api/admin/playtest') {
+      const q = new URL(route.request().url()).searchParams, touch = q.get('controls') === 'touch';
+      hits.push(`playtest?${q}`);
+      return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, votesOn: true, players: touch ? 1 : 3, matches: { bot: 7, online: 2 },
+        moves: { crouch: { up: touch ? 1 : 3, down: touch ? 0 : 1 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 1 } },
+        comments: [{ day: '2026-11-02', device: 'touch', mode: 'bot', votes: { crouch: 'up' }, comment: q.has('cursor') ? 'Second page' : `<b>x</b> https://example.com ${'w'.repeat(200)}` }], nextCursor: q.has('cursor') ? null : '50' } });
+    }
     if (path === '/api/account/logout') { admin = null; return route.fulfill({ status: 204 }); }
     if (path === '/api/profiles/AAAAAAAAAAAAAAAAAAAAAA') {
       return route.fulfill({ json: { name: 'Ada <Beach>', country: 'DE', level: 1, rating: null, provisional: false, rank: null, look: null, stats: { matches: 0, wins: 0, bestStreak: 0, onlineWins: 0, smashes: 0, seconds: 0 } } });
@@ -273,5 +280,32 @@ test('2374 published player names link to profiles, hidden and unpublished rows 
   await link.click();
   await expect(page).toHaveURL(/#\/p\/AAAAAAAAAAAAAAAAAAAAAA$/);
   await expect(page.locator('#m-player .pcard-name')).toContainText('Ada <Beach>');
+  expect(state.errors).toEqual([]);
+});
+
+test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and role loss @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await openAdmin(page);
+  expect(state.hits).not.toContain('/api/admin/playtest');
+  await page.locator('#admin-tab-playtest').click();
+  const crouch = page.locator('[data-move="crouch"]'), text = page.locator('.ap-text');
+  await expect(crouch.locator('dd')).toHaveText('75%');
+  await expect(text).toContainText('<b>x</b> https://example.com');
+  await expect(page.locator('#admin-playtest-body a, .ap-text *')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await text.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  const touch = page.locator('#admin-playtest-controls [data-choice="touch"]');
+  await touch.click();
+  await expect(crouch.locator('dd')).toHaveText('100%');
+  await expect(touch).toHaveAttribute('aria-pressed', 'true');
+  await expect(touch).toBeFocused();
+  await page.locator('#admin-playtest-next').click();
+  await expect(text).toHaveText('Second page');
+  await expect(page.locator('#admin-playtest-next')).toBeHidden();
+  expect(state.hits.filter(h => h.startsWith('playtest?'))).toEqual(['playtest?', 'playtest?controls=touch', 'playtest?controls=touch&cursor=50']);
+  state.fail(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-playtest-status')).toHaveText('The votes could not be loaded. Please refresh again.');
+  state.revoke(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-playtest')).toBeHidden();
   expect(state.errors).toEqual([]);
 });

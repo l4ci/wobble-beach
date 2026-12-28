@@ -20,6 +20,7 @@ export const caseDecls = [
   kase('save-conflict-economy-live', 'selection', 'confirm'),
   kase('admin-bots', 'data', 'sparse', 'none', 'unavailable', 'period-30', 'level-filter'),
   kase('admin-accounts', 'ready', 'linked-name', 'hidden-name', 'no-name', 'older-server', 'empty', 'last-page', 'idle', 'loading', 'error', 'denied', 'rate-limited'),
+  kase('admin-playtest', 'ready', 'last-page', 'filtered', 'long-comments', 'no-comments', 'empty', 'votes-off', 'idle', 'loading', 'error', 'rate-limited', 'denied'),
   kase('admin-tile', 'number', 'zero', 'unavailable', 'size'),
   kase('admin-home', 'ready', 'loading', 'error', 'denied', 'unavailable'),
   kase('admin-system', 'ready', 'loading', 'error', 'denied', 'unavailable', 'rooms-chart', 'rooms-table'),
@@ -57,6 +58,10 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/screens/defs.ts', 'screen:m-admin', 'admin screen', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], ['admin-status', 'admin-tracking']),
   at(`${U}admin-bots.ts`, 'control:button#admin-bots-level-', 'chart difficulty filter', ['data', 'level-filter'], ['admin-bots']),
   at(`${U}admin-bots.ts`, 'ui-module', 'bot aggregates renderer', ['data', 'sparse', 'none', 'unavailable'], ['admin-bots']),
+  at(`${U}admin-playtest.ts`, 'control:button.chip', 'controls and match filter', ['ready', 'filtered'], ['admin-playtest']),
+  at(`${U}admin-playtest.ts`, 'control:button#admin-playtest-next', 'next page of comments', ['ready', 'last-page'], ['admin-playtest']),
+  at(`${U}admin-playtest.ts`, 'ui-module', 'votes and comments renderer', ['ready', 'long-comments', 'no-comments', 'empty', 'votes-off'], ['admin-playtest']),
+  at('src/ui/components/thumb-icon.ts', 'ui-module', 'thumb icon', ['ready'], ['admin-playtest']),
   at(M, 'control:button#admin-go-statistics', 'Home link', ['ready', 'unavailable'], ['admin-home']),
   at(M, 'control:button#admin-period-7', 'period selection', ['recorded'], ['admin-tracking']),
   at(M, 'control:button#admin-period-30', 'period selection', ['period-30'], ['admin-tracking']),
@@ -77,7 +82,9 @@ export const obligations: readonly Obligation[] = [
   at(`${C}save-conflict.ts`, 'control:button[data-act=confirm]', 'confirm button', ['confirm'], ['save-conflict']),
   ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
   ...same(XM, 'AdminView.accountsStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'account list status', 'admin-accounts'),
+  ...same(XM, 'AdminView.playtestStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'playtest status', 'admin-playtest'),
   ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'admin status', 'admin-status'),
   // Label lists moved into ui/text-keys.ts so their text keys are checked; each list is still rendered by its screen.
+  ...(['controls', 'match', 'all', 'keyboard', 'touch', 'gamepad', 'bot', 'online', 'crouch', 'spike', 'dive'] as const).map(n => at('src/ui/text-keys.ts', `registry:ADMIN_PLAYTEST_NAMES.${n}`, 'names of moves, controls and matches', ['ready'], ['admin-playtest'])),
   ...(['accounts', 'devices', 'storage'] as const).map(group => at('src/ui/text-keys.ts', `registry:ADMIN_FIELDS.${group}`, 'admin figure rows', [group], ['admin-figures'])),
 ];

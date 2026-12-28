@@ -7,7 +7,7 @@ import { UNRATED } from '../../src/config/match-policy';
 import type { RatingRead } from '../../src/ui/contracts/online';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
-import type { AdminAccounts, AdminStats, AdminVisitDay } from '../../packages/shared/admin';
+import type { AdminAccounts, AdminPlaytest, AdminStats, AdminVisitDay } from '../../packages/shared/admin';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { adminPorts, screenModel, type ScreenOptions } from './screen-fixture';
 import type { FixtureContext } from './types';
@@ -67,6 +67,16 @@ export const demoStatsAdmin = (): AdminStats => ({
   ] },
 });
 
+export const demoAdminPlaytest = (): AdminPlaytest => ({
+  asOf: '2026-12-28T10:00:00.000Z', votesOn: true, players: 57, matches: { bot: 143, online: 38 },
+  moves: { crouch: { up: 31, down: 12 }, spike: { up: 44, down: 5 }, dive: { up: 19, down: 21 } },
+  comments: [
+    { day: '2026-12-28', device: 'touch', mode: 'bot', votes: { crouch: 'up', spike: 'up', dive: 'down' }, comment: 'The spike feels great. I often dive by accident when I only want to run.' },
+    { day: '2026-12-27', device: 'keyboard', mode: 'online', votes: { spike: 'up' }, comment: 'Mehr davon!\nDie Pause nach dem Schmettern darf kürzer sein.' },
+    { day: '2026-12-27', device: 'gamepad', mode: 'bot', votes: {}, comment: '<b>Not bold</b> https://example.com' },
+  ],
+  nextCursor: '50',
+});
 export const demoAdminAccounts = (): AdminAccounts => ({
   asOf: '2026-11-07T10:00:00.000Z',
   accounts: [
@@ -128,7 +138,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     open: section => emit('account.open', section),
     openConflict: () => emit('account.openConflict'),
   };
-  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', ...options.admin };
+  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', playtest: demoAdminPlaytest(), playtestStatus: 'ready', ...options.admin };
   cloudOf(ctx).admin = adminPorts(fixture, adminView);
 
   let docs = [...(options.docs ?? [])];

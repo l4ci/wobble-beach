@@ -70,3 +70,14 @@
 .admin-rooms-table tbody{text-align:center}
 .admin-rooms-table tbody th{font-weight:normal}
 .admin-rooms-table td:last-child{overflow-wrap:anywhere}
+.ap-thumb{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
+.ap-thumb svg{width:18px;height:18px;flex:none;fill:var(--ok-fill);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.ap-thumb.down svg{fill:#ff8a7a;transform:rotate(180deg)}
+#m-admin .ap-off{padding:8px 12px;border:var(--edge-w) solid var(--ink);border-radius:12px;background:var(--sun)}
+.ap-comments{margin:0;padding:0;list-style:none}
+.ap-comments li{padding:10px 0;border-bottom:1px solid var(--ink)}
+#m-admin .ap-comments p{margin:0 0 4px}
+#m-admin .ap-meta{font-weight:600}
+#m-admin .ap-text{font-size:15px;white-space:pre-line}
+#m-admin #admin-playtest-status:empty{display:none}
+#admin-playtest-next{display:block;margin:12px auto 0}
