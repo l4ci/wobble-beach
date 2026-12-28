@@ -1,9 +1,10 @@
-import { ARENAS, type Arena } from '../config/arenas';
+import { ARENAS } from '../config/arenas';
 import type { BotPersonalityId } from '../config/bot-personality';
 import { RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
-import { DAYTIMES, type Daytime } from '../config/sky';
-import { CAREER_OPPONENTS, type CareerOpponent } from '../data/career';
+import { DAYTIMES } from '../config/sky';
+import { CAREER_OPPONENTS } from '../data/career';
 import { seededRng, type Rng } from '../sim/rng';
+import type { RunRival } from './run-match';
 
 /**
  * A Bonus Run (#2976): a chain of short bot matches; after each win the player takes one of three bonuses, the first lost match ends
@@ -72,7 +73,6 @@ export const RUN_STYLES: readonly (readonly BotPersonalityId[])[] = [
   ['classic', 'lobber'], ['classic', 'smasher', 'lobber'], ['classic', 'wall', 'smasher'], ['classic'],
 ];
 
-export interface RunRival { /** Name and clothes only; the run never touches the career. */ person: CareerOpponent; style: BotPersonalityId; level: number; arena: Arena; daytime: Daytime }
 /** Who waits in match `step`, and where. No person comes twice in the first ten matches; later the eight hard ones take turns. */
 export function runRivalAt(seed: number, step: number): RunRival {
   const level = runBotLevel(step), people = shuffled(CAREER_OPPONENTS.filter(o => o.level === level), drawOf(seed, 2, level));
@@ -80,3 +80,5 @@ export function runRivalAt(seed: number, step: number): RunRival {
   const turn = <T>(list: readonly T[], purpose: number): T => shuffled(list, drawOf(seed, purpose))[(step - 1) % list.length]!;
   return { person: people[(step - first) % people.length]!, level, style: styles[Math.floor(drawOf(seed, 3, step).next() * styles.length)]!, arena: turn(ARENAS, 4), daytime: turn(DAYTIMES, 5) };
 }
+/** The run after its player gave a match up: over, Second Chance or not. */
+export const runGivenUp = (run: RunState): RunState => run.over || run.offer ? run : { ...run, over: true };

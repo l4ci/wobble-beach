@@ -2,7 +2,7 @@ import { effectiveBotLevel } from '../game/weekly-event';
 import { effSets } from '../config/rules';
 import { careerIndex } from '../data/career';
 import { careerMatch } from '../game/career';
-import { playtestLevel } from '../game/playtest';
+import { offRecord, runMatch } from '../game/run-match';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';
@@ -407,7 +407,7 @@ export function createProfileService(d: ProfileServiceDeps) {
    * and online this side is in `paused-local`; a pause over the result is not live.
    */
   function runningStats(profileId: string): ProfileStats | null {
-    if (!matchLiveness(S).live || matchSettlement.settled() || playtestLevel(S) !== null) return null;   // a playtest counts nowhere (#2982)
+    if (!matchLiveness(S).live || matchSettlement.settled() || offRecord(S)) return null;   // a playtest counts nowhere (#2982)
     const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
     const st = S.stats[profileId];
     if (side === undefined || !st) return null;
@@ -432,6 +432,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
 
   function recordProfileGame(winIdx: number, ms: MatchStats, unpaid = false): void {
+    if (runMatch(S)) { S.lastAwards = [null, null]; return; }   // no single match of a run counts (#2976)
     if (S.mode === 'bots') {
       recordBotWatchTime();
       S.lastAwards = [null, null];
@@ -442,6 +443,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** A local give-up settles like a played finish, once per match (#2410); `unpaid` as for a played bot match. */
   function recordGiveUp(giver: Side | null, ms: MatchStats, unpaid = false): void {
+    if (runMatch(S)) { S.lastAwards = [null, null]; return; }
     void matchSettlement.end({ kind: 'giveup', giver, stats: ms, unpaid });
   }
 

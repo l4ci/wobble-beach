@@ -19,7 +19,7 @@ import { applyCustomRules, resetMatchHud } from './match-rules';
 import { resetFaces } from './faces';
 import { resetCamera } from './camera';
 import { clearReason, clearZoom } from './hud-state';
-import { playtestLevel } from './playtest';
+import { offRecord } from './run-match';
 import type { AppState, MatchVariant } from './state';
 import type { Profile } from '../config/types';
 
@@ -46,7 +46,7 @@ export interface OpenMatchSink {
   clear(): void;
 }
 
-const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.kind === 'playtest' ? null   // a playtest match is never kept (`keepOpenMatch`)
+const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.kind === 'playtest' || v.kind === 'run' ? null   // these are never kept (`keepOpenMatch`)
   : v.kind === 'career' ? { kind: 'career', opponent: v.opponent }
     : { kind: 'event', weekId: v.event.weekId, catalogVersion: v.event.catalogVersion, eventId: v.event.eventId, level: v.level };
 
@@ -66,7 +66,7 @@ export function snapshotOpenMatch(app: AppState): OpenMatchSnapshot | null {
 }
 /** Keeps the open match now; a failed snapshot never interrupts the match. */
 export function keepOpenMatch(app: AppState, sink: Pick<OpenMatchSink, 'write'> | undefined): void {
-  if (!sink || playtestLevel(app.session) !== null) return;   // a playtest match is not kept (#2982): its rules may be gone tomorrow
+  if (!sink || offRecord(app.session)) return;   // a playtest's rules may be gone tomorrow (#2982)
   try { const snapshot = snapshotOpenMatch(app); if (snapshot) sink.write(snapshot); }
   catch (error) { console.warn('Open match was not kept', error); }
 }
