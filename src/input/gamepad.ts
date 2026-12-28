@@ -190,7 +190,7 @@ export function createGamepad(
           else if (due !== undefined) repeat.set(name, now >= due ? now + REPEAT_INTERVAL : due);
         }
         if ((menuOpen || name === 'pause') && (edge || (menuOpen && due !== undefined && now >= due))
-          && !(menuOpen && edge && name === 'confirm' && host.padJump?.([...live.keys()].indexOf(p.index) + 1))) action ??= name;
+          && !(menuOpen && edge && name === 'confirm' && host.padJump?.(p.index + 1))) action ??= name;
       }
       menuHeld.set(p.index, { held, repeat });
     }

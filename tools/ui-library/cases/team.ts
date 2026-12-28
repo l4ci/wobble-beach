@@ -39,7 +39,7 @@ const setupCase: LibraryCase = {
     let name = 'Mika';
     const own = (): TeamLook => ({ name, color: 'Blau', skin: { id: 'default', parts: [] } });
     const port: TeamPorts = {
-      load: () => Promise.resolve(), own, pads: () => 2, padsChanged: () => {}, padJump: () => {},
+      load: () => Promise.resolve(), own, pads: () => [0, 1], padsChanged: () => {}, padJump: () => {},
       start: ({ seats, level }) => fixture.emit({ name: 'team.start', value: `${seats.map(c => c ?? 'bot').join(' ')}, level ${level}` }),
     };
     svc.ctx.team = port;

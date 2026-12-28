@@ -14,8 +14,8 @@ export type LineUp = readonly [Seat | null, Seat | null, Seat | null, Seat | nul
 /** The places from left to right: the back ones at the walls, the front ones at the net, where the bots wait too. */
 export const ON_SCREEN: readonly Place[] = [0, 2, 3, 1];
 
-export function controlsFor(env: { phone: boolean; tilt: boolean; pads: number }): TeamControl[] {
-  const pads = ([1, 2, 3, 4] as const).slice(0, env.pads).map(n => `pad${n}` as const);
+export function controlsFor(env: { phone: boolean; tilt: boolean; /** Slots of the connected gamepads. */ pads: readonly number[] }): TeamControl[] {
+  const pads = ([1, 2, 3, 4] as const).filter(n => env.pads.includes(n - 1)).map(n => `pad${n}` as const);
   return env.phone ? ['touch', ...(env.tilt ? ['tilt' as const] : []), ...pads] : ['arrows', 'wasd', ...pads];
 }
 
@@ -45,6 +45,14 @@ export function assign(l: LineUp, place: Place, to: TeamControl | 'bot'): LineUp
 export function join(l: LineUp, control: TeamControl): LineUp {
   const place = ON_SCREEN.find(p => !l[p]);
   return place === undefined || ownerOf(l, control) ? l : withSeats(l, { [place]: { person: newPerson(l), control } });
+}
+
+/** Gives the places of gamepads that are not in `controls` any more to bots. The last person stays and plays with the first control there is. */
+export function dropLostPads(l: LineUp, controls: readonly TeamControl[]): LineUp {
+  const lost = (s: Seat | null): s is Seat => !!s?.control.startsWith('pad') && !controls.includes(s.control);
+  if (!l.some(lost)) return l;
+  const stays = l.some(s => s && !lost(s)) ? null : l.find(s => s?.person === 0) ?? l.find(lost)!;
+  return l.map(s => !lost(s) ? s : s === stays ? { ...s, control: controls[0]! } : null) as unknown as LineUp;
 }
 
 /** Colour of each place: cool ones on the left, warm ones on the right, so everybody sees who plays together. */

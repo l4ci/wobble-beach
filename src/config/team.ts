@@ -1,6 +1,6 @@
 import type { Device } from './types';
 
-/** What one person plays a match of two against two (#3000) with. Gamepads count in the order of the browser. */
+/** What one person plays a match of two against two (#3000) with. `pad1` is the gamepad in the first slot of the browser, so one that goes away renumbers nobody. */
 export type TeamControl = 'arrows' | 'wasd' | 'touch' | 'tilt' | `pad${1 | 2 | 3 | 4}`;
 /** The control at each place of the simulation; null = a bot. */
 export type TeamSeats = readonly [TeamControl | null, TeamControl | null, TeamControl | null, TeamControl | null];

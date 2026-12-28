@@ -365,10 +365,10 @@ export function createFrame(d: FrameDeps) {
       resultMatch: S.mode === 'online' ? match : undefined, rng: fxRng, fx: shownFlags(), daytime: shownDaytime(S.daytime, visibleFeatures(S)), colorEffects: visibleFeatures(S).skins, ballStyle: BALL_STYLES[S.ballBySide[liveBallServer(shownMatch)]], look: d.input.look,
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: looks ? '2p' : S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)), ...liveRun() }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: !!looks || G.bothNamed(app), levelName: t(diffKey(level)), level },
-      ...(looks && match.phase !== 'menu' ? { levels: [null, null], countries: [null, null], team: { skins: [drawableSkin(looks[2].skin), drawableSkin(looks[3].skin)], faces: [S.mateFaces[0].kind, S.mateFaces[1].kind] } } : {}),
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
       hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
+      ...(looks && match.phase !== 'menu' ? { levels: [null, null], countries: [null, null], team: { skins: [drawableSkin(looks[2].skin), drawableSkin(looks[3].skin)], faces: [S.mateFaces[0].kind, S.mateFaces[1].kind] } } : {}),
       decor: shownDecor(alpha),
     };
   }

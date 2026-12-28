@@ -7,7 +7,7 @@ export async function loadTeamCode(input: Pick<InputApi, 'installMoves' | 'insta
   (await import('./team')).installTeamCode(input, session, movesOn(session));
 }
 
-/** Connected gamepads in the order of the browser. */
+/** Connected gamepads. */
 export const connectedPads = (): Gamepad[] => Array.from(navigator.getGamepads?.() ?? []).filter(p => p !== null);
 /** The set-up screen, once it is there, takes the jump press of a free gamepad before the menu does. */
 export const teamPad: { take(pad: number): boolean } = { take: () => false };

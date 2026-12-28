@@ -21,7 +21,7 @@ import { applyI18n } from '../i18n-dom';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
 import { TEAM_DEF } from './defs';
-import { assign, controlsFor, join, lineUpOf, looksOf, ON_SCREEN, ownerOf, seatsOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
+import { assign, controlsFor, dropLostPads, join, lineUpOf, looksOf, ON_SCREEN, ownerOf, seatsOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
 const placeHtml = (place: Place): string => `<button type="button" class="tm-place" data-place="${place}" aria-haspopup="dialog" aria-expanded="false">
@@ -74,8 +74,8 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
     for (const d of usual) { const c = free.find(o => teamDevice(o) === d); if (c) return c; }
     return free[0]!;
   }
-  const current = (): LineUp => seats ??= startLineUp(ownControl());
-  const controlName = (c: TeamControl): string => isPad(c) ? `${t('screens.device.gamepad')}${port.pads() > 1 ? ` ${c.slice(3)}` : ''}`
+  const current = (): LineUp => seats = dropLostPads(seats ?? startLineUp(ownControl()), controls());
+  const controlName = (c: TeamControl): string => isPad(c) ? `${t('screens.device.gamepad')}${port.pads().length > 1 ? ` ${c.slice(3)}` : ''}`
     : c === 'touch' || c === 'tilt' ? t(`screens.device.${c}`) : c === 'wasd' ? 'WASD' : '← ↑ →';
   const guest = (person: number): string => t('menu.playerN', { n: person + 1 });
   const nameOf = (s: Seat | null): string => !s ? t('menu.setup.bot') : s.person === 0 ? port.own().name : guest(s.person);
@@ -115,7 +115,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
     if (el.hidden) return;
     setCardTitle(t('team.title'));
     const l = current();
-    el.querySelector('.tm-lead')!.textContent = t(phone() && !port.pads() ? 'team.leadPhone' : 'team.lead');
+    el.querySelector('.tm-lead')!.textContent = t(phone() && !port.pads().length ? 'team.leadPhone' : 'team.lead');
     for (const p of ON_SCREEN) {
       const b = el.querySelector<HTMLElement>(`[data-place="${p}"]`)!, s = l[p];
       b.classList.toggle('bot', !s); b.classList.toggle('me', s?.person === 0);

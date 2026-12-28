@@ -11,11 +11,11 @@ export interface TeamPorts {
   load(): Promise<void>;
   /** The player of this device. */
   own(): TeamLook;
-  /** Connected gamepads. */
-  pads(): number;
+  /** Slots of the connected gamepads in the browser, 0 = the first. */
+  pads(): readonly number[];
   /** Calls back when a gamepad was connected or removed. */
   padsChanged(redraw: () => void): void;
-  /** Asks at each press of the jump button on a gamepad (1 = the first) in a menu; true = the press is used up. */
+  /** Asks at each press of the jump button on a gamepad (1 = the first slot) in a menu; true = the press is used up. */
   padJump(take: (pad: number) => boolean): void;
   start(match: TeamStart): void;
 }

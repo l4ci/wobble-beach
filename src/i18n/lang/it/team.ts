@@ -10,6 +10,6 @@ export const itTeam = {
   'team.bots': 'Bot',
   'team.who': 'Chi gioca qui?',
   'team.newPlayer': 'Nuovo giocatore',
-  'team.note': 'Per ora niente oro, XP o progressi delle missioni nel 2 contro 2.',
+  'team.note': 'Per ora niente oro, XP o progressi missioni nel 2 contro 2.',
   'team.change': '{place}, {name}: cambia',
 } satisfies Record<string, Msg>;

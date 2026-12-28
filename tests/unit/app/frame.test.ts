@@ -11,6 +11,7 @@ import { snapshotMatch } from '../../../src/sim/snapshot';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadArenaArt, settleHomeArena } from '../../../src/app/arena-load';
 import * as draw from '../../../src/render/draw';
+import { selectTeam } from '../../../src/game/team-match';
 import { createFrame as createAppFrame, type FrameDeps } from '../../../src/app/frame';
 import * as gameView from '../../../src/app/game-view';
 import { hudLabels } from '../../../src/render/hud';
@@ -97,6 +98,19 @@ it.each([
   s.tour.cur.a.name = 'Tour Changed'; s.tour.cur.b.name = 'Tour Renamed';
   s.online.cosmetics[0].name = 'Peer Changed'; s.online.cosmetics[1].name = 'Peer Renamed';
   expect(frame.buildScene().names).toEqual(renamed);
+});
+
+it('shows no level and no flag in a team match, whoever else has a profile on this device (#3000)', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session, look = { name: 'Mara', color: 'Blau' as const, skin: { id: 'bumps', parts: [] } };
+  s.playerLevels = [12, 34]; s.playerCountries = ['DE', 'FR'];
+  const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => null,
+    input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
+    sinks: {} as EffectSinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
+  });
+  s.mode = '2p'; s.match.phase = 'play';
+  expect(frame.buildScene()).toMatchObject({ levels: [12, 34], countries: ['DE', 'FR'] });
+  selectTeam(s, [false, true, false, true], 1, { looks: [look, look, look, look] });
+  expect(frame.buildScene()).toMatchObject({ levels: [null, null], countries: [null, null] });
 });
 
 it('reads live injected seasons for cosmetic spawns without changing the match RNG', () => {

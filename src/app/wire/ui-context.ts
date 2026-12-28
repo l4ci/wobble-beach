@@ -163,7 +163,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     team: {
       load: () => loadTeamCode(h.input.inputApi, S),
       own: () => ({ name: S.profile?.name ?? S.playerNames[0], color: S.profile?.color ?? DEFAULT_COLOR, skin: S.profile?.skin ?? defaultSkinRef() }),
-      pads: () => connectedPads().length,
+      pads: () => connectedPads().map(p => p.index),
       padsChanged: redraw => { addEventListener('gamepadconnected', redraw); addEventListener('gamepaddisconnected', redraw); },
       padJump: take => { teamPad.take = take; },
       start: ({ bots, level, ...players }) => {

@@ -15,8 +15,8 @@ const newHand = (): Hand => ({ left: false, right: false, jump: false, crouch: f
 /** The input of a match of two against two on one device (#3000): each half of the keyboard and each gamepad steers its own place. */
 export function createTeamInput(host: TeamInputHost): TeamInput {
   let hands = new Map<TeamControl, Hand>(), known: TeamSeats | null = null;
-  /** Browser index of each gamepad of the match, fixed at its first tick: another one that goes away moves nobody. */
-  let padIndex: number[] = [];
+  /** The gamepad of each person: its slot in the browser and its model, kept for the whole match and its rematches. */
+  let bound = new Map<TeamControl, { index: number; id?: string }>(), boundFor: TeamSeats | null = null;
   /** Jump buttons held since the menu: they count after they were up once. */
   let held = new Set<TeamControl>(), gone = new Set<TeamControl>();
   const keysDown = new Set<string>();
@@ -24,15 +24,31 @@ export function createTeamInput(host: TeamInputHost): TeamInput {
   const clear = (): void => { hands = new Map(); keysDown.clear(); held = new Set(known?.filter((c): c is TeamControl => !!c?.startsWith('pad')) ?? []); };
   function seats(): TeamSeats | null {
     const now = host.seats();
-    if (now !== known) { known = now; padIndex = Array.from(host.pads()).flatMap(p => p ? [p.index] : []); gone = new Set(); clear(); }
+    if (now !== known) { known = now; clear(); }
+    if (now && now !== boundFor) { boundFor = now; gone = new Set(); bound = new Map(now.flatMap(c => c?.startsWith('pad') ? [[c, { index: Number(c.slice(3)) - 1 }] as const] : [])); }
     return now;
   }
   const setOf = (line: TeamSeats, code: string): KeySet | undefined => (['wasd', 'arrows'] as const).find(s => {
     const b = host.bindings()[s]; return line.includes(s) && [b.left, b.right, b.jump, b.jump2, CROUCH_KEYS[s]].includes(code);
   });
 
+  /**
+   * The gamepad of a person, also in another slot after a reconnect. Two of one model look the same: when both were gone, nobody gets
+   * one before both are back.
+   */
+  function padOf(c: TeamControl): Gamepad | undefined {
+    const own = bound.get(c)!, pads = Array.from(host.pads()).filter(p => p !== null);
+    const here = pads.find(p => p.index === own.index && (own.id === undefined || p.id === own.id));
+    if (here && !gone.has(c)) { own.id = here.id; return here; }
+    const others = [...bound].filter(([o]) => o !== c), id = own.id ?? here?.id;
+    const free = pads.filter(p => p.id === id && !others.some(([o, b]) => !gone.has(o) && b.index === p.index && b.id === p.id));
+    if (free.length <= others.filter(([o, b]) => gone.has(o) && b.id === id).length) return undefined;
+    const back = free.find(p => p === here) ?? free[0]!;
+    Object.assign(own, { index: back.index, id: back.id });
+    return back;
+  }
   function readPad(c: TeamControl): void {
-    const h = hand(c), index = padIndex[Number(c.slice(3)) - 1], pad = Array.from(host.pads()).find(p => p && p.index === index);
+    const h = hand(c), pad = padOf(c);
     if (!pad) {
       Object.assign(h, newHand()); held.add(c);
       if (!gone.has(c)) { gone.add(c); host.padLost(); }
