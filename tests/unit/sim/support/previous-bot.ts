@@ -2,15 +2,16 @@
 import { BLOB_R_UP, BLOB_UP_Y, GROUND, NET_X } from '../../../../src/config/constants';
 import { predict } from '../../../../src/sim/predict';
 import type { Rng } from '../../../../src/sim/rng';
-import { difficultyOf, opp } from '../../../../src/sim/side';
-import type { BotPlan, Control, MatchConfig, MatchState, Side } from '../../../../src/sim/types';
+import { difficultyOf, opp, sideOf } from '../../../../src/sim/side';
+import type { BotPlan, Control, MatchConfig, MatchState, Place } from '../../../../src/sim/types';
 
 // Bot personality: hit plan per rally (distance to the ball sets the angle)
 const PLAN_OFF: Record<BotPlan, number> = { flat: 22, lob: 9, wall: 36 };
 
 
 
-export function previousBotControl(m: MatchState, idx: Side, cfg: MatchConfig, rng: Rng): Control {
+export function previousBotControl(m: MatchState, place: Place, cfg: MatchConfig, rng: Rng): Control {
+  const idx = sideOf(place);
   const d = difficultyOf(cfg, idx), b = m.blobs[idx], bt = m.bots[idx], ball = m.ball, BALL_R = cfg.ballR;
   const sg = idx === 0 ? -1 : 1;              // side: -1 = left, +1 = right
   const ctl = { left: false, right: false, jump: false, jumpHold: false, speed: d.speed };
