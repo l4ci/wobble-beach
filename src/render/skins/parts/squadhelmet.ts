@@ -9,8 +9,8 @@ type Ctx = CanvasRenderingContext2D;
 
 /** Round opening in the face frame, from above the brows to below the mouth. */
 function opening(ctx: Ctx): void {
-  ctx.moveTo(0, -13.5); ctx.bezierCurveTo(13, -13.5, 17.5, -9, 17.5, 3); ctx.bezierCurveTo(17.5, 17, 11, 23.5, 0, 23.5);
-  ctx.bezierCurveTo(-11, 23.5, -17.5, 17, -17.5, 3); ctx.bezierCurveTo(-17.5, -9, -13, -13.5, 0, -13.5); ctx.closePath();
+  ctx.moveTo(0, -13.5); ctx.bezierCurveTo(15, -13.5, 18, -9.5, 18, 3); ctx.bezierCurveTo(18, 17, 11, 23.5, 0, 23.5);
+  ctx.bezierCurveTo(-11, 23.5, -18, 17, -18, 3); ctx.bezierCurveTo(-18, -9.5, -15, -13.5, 0, -13.5); ctx.closePath();
 }
 /** Smooth round shell in the hat frame. */
 function shell(ctx: Ctx): void {

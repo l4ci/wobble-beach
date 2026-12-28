@@ -31,8 +31,8 @@ export const sheriffcoat: SkinPart = {
     beginBody(ctx, f);
     const p = swingPath(ctx, f, [0, 6], [0, 42], TAILS, f.facing);
     for (const s of [-1, 1]) {
-      ctx.beginPath(); p.moveTo(s * 24, -2); p.quadraticCurveTo(s * 42, 14, s * 44, 41); p.quadraticCurveTo(s * 32, 46, s * 18, 43); p.lineTo(s * 10, 10); ctx.closePath(); fillStroke(ctx, LINING, COAT_EDGE);
-      ctx.beginPath(); p.moveTo(s * 24, -2); p.quadraticCurveTo(s * 42, 14, s * 44, 41); p.lineTo(s * 35, 43); p.lineTo(s * 28, 4); ctx.closePath(); fillStroke(ctx, COAT, COAT_EDGE);
+      ctx.beginPath(); p.moveTo(s * 24, -2); p.quadraticCurveTo(s * 42, 14, s * 44, 38); p.quadraticCurveTo(s * 32, 43, s * 18, 40); p.lineTo(s * 10, 10); ctx.closePath(); fillStroke(ctx, LINING, COAT_EDGE);
+      ctx.beginPath(); p.moveTo(s * 24, -2); p.quadraticCurveTo(s * 42, 14, s * 44, 38); p.lineTo(s * 35, 40); p.lineTo(s * 28, 4); ctx.closePath(); fillStroke(ctx, COAT, COAT_EDGE);
     }
     ctx.restore();
   },
@@ -40,7 +40,7 @@ export const sheriffcoat: SkinPart = {
     beginBody(ctx, f); ctx.lineWidth = 1.5;
     const e = facingEdges(edgesAt(f, 0, 27), f.facing);
     for (const [s, w] of [[-1, e.left], [1, e.right]]) {
-      ctx.beginPath(); ctx.moveTo(w + s * 20, -6); ctx.lineTo(s * 12, -4); ctx.quadraticCurveTo(s * 5, 18, s * 13, 48); ctx.lineTo(w + s * 20, 48); ctx.closePath(); fillStroke(ctx, COAT, COAT_EDGE);
+      ctx.beginPath(); ctx.moveTo(w + s * 20, -6); ctx.lineTo(s * 12, -4); ctx.quadraticCurveTo(s * 5, 18, s * 13, 44); ctx.lineTo(w + s * 20, 44); ctx.closePath(); fillStroke(ctx, COAT, COAT_EDGE);
       // lapel, pocket and seam
       ctx.beginPath(); ctx.moveTo(s * 12, -4); ctx.lineTo(s * 22, -4); ctx.lineTo(s * 24, 7); ctx.lineTo(s * 17, 8); ctx.lineTo(s * 8.5, 18); ctx.quadraticCurveTo(s * 8, 6, s * 12, -4); ctx.closePath(); fillStroke(ctx, LINING, COAT_EDGE);
       ctx.beginPath(); ctx.moveTo(s * 18, 29); ctx.lineTo(s * 31, 27); ctx.stroke();

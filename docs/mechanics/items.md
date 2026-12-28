@@ -270,6 +270,11 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | badgermask | head-top | 130 | Shell | ![badgermask](../item-images/badgermask.png) | – | – |
 | furcollar | body | 240 | Starfish | ![furcollar](../item-images/furcollar.png) | – | – |
 | knotscarf | neck | 40 | Pebble | ![knotscarf](../item-images/knotscarf.png) | – | – |
+| squadhelmet | head-top | 240 | Starfish | ![squadhelmet](../item-images/squadhelmet.png) | – | – |
+| squadsuit | body | 240 | Starfish | ![squadsuit](../item-images/squadsuit.png) | – | – |
+| squadscarf | neck | 40 | Pebble | ![squadscarf](../item-images/squadscarf.png) | – | – |
+| sheriffhat | head-top | 130 | Shell | ![sheriffhat](../item-images/sheriffhat.png) | – | – |
+| sheriffcoat | body | 240 | Starfish | ![sheriffcoat](../item-images/sheriffcoat.png) | – | – |
 
 ## Level rewards
 
