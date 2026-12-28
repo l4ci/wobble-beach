@@ -55,7 +55,7 @@ describe('a match with four wobbles (#3000)', () => {
     expect(new Set(m.blobs.map(b => b.x)).size).toBe(4);
   });
 
-  it.each([{ moves: 1 }, {}])('is played to its end by four bots, the same way each time (%o)', rules => {
+  it.each([{ moves: 1 } as const, {}])('is played to its end by four bots, the same way each time (%o)', rules => {
     const play = (seed: number) => {
       const cfg = teamConfig(BOTS, rules), { m, rng } = start(cfg, seed), way = [0, 0, 0, 0], hits = [0, 0, 0, 0];
       let ticks = 0, astray = 0;

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { MOVES_STANDARD } from '../../../src/config/moves';
+import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { InputLog } from '../../../src/sim/replay';
 import type { ReplayMeta } from '../../../src/storage/replay-codec';
@@ -66,6 +68,11 @@ describe('replay codec', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta()), withRun = (run: object) => ({ ...doc, rules: { ...doc.rules, run } });
     expect(codec.validateReplayDoc!(withRun({ v: 1, step: 2, picks: ['feet'] }))).toBe(true);
     for (const bad of [{ v: 2, step: 2, picks: [] }, { v: 1, step: 0, picks: [] }, { v: 1, step: 2, picks: ['wings'] }, { v: 1, step: 1, picks: ['feet'] }]) expect(codec.validateReplayDoc!(withRun(bad))).toBe(false);
+  });
+  it('keeps the moves of a playtest as recorded and refuses numbers outside their range (#3063)', () => {
+    const doc = codec.encodeReplay!(replayLog(), replayMeta()), withMoves = (moves: unknown) => JSON.parse(JSON.stringify({ ...doc, rules: { ...doc.rules, moves } })) as ReplayDoc;
+    for (const moves of [1, MOVES_STANDARD]) expect(codec.decodeReplay!(withMoves(moves)).rules.moves, JSON.stringify(moves)).toEqual(moves);
+    for (const moves of [2, '1', { v: 2 }, { ...MOVES_STANDARD, crouchHeight: 0.9 }]) expect(() => codec.decodeReplay!(withMoves(moves)), JSON.stringify(moves)).toThrow('Invalid replay data');
   });
   it('rejects malformed metadata, rules and incomplete or oversized runs', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta());

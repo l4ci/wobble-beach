@@ -1,4 +1,5 @@
 import { BLOB_R_UP, BLOB_UP_Y } from '../../config/constants';
+import { CROUCH_FLAT } from '../../config/moves';
 import type { Palette } from '../../data/colors';
 import type { BlobCosmetic } from '../../sim/types';
 import type { FaceKind } from './face';
@@ -17,9 +18,9 @@ export function blobGeometry(b: Pick<BlobCosmetic, 'wob' | 'wobT' | 'sway' | 'sh
   const mx = sway * 0.45;
   const shr = b.shrinkT > 0 ? 1 - 0.25 * Math.min(1, (110 - b.shrinkT) / 15, b.shrinkT / 15) : 1;
   if (!b.low && !b.long) return { sx, sy, shr, ux, uy, mx };
-  // Playtest moves (#2982): flat when crouched, long with the head in front during a slide.
+  // Playtest moves (#2982): flat when crouched, long with the head in front during a slide. `low` stops where the rules of the match put a full crouch (#3063).
   const low = b.low ?? 0, long = b.long ?? 0;
-  return { sx: sx * (1 + 0.24 * low + 0.18 * Math.abs(long)), sy: sy * (1 - 0.46 * low), shr, ux: ux + long * 13, uy, mx: mx + long * 6 };
+  return { sx: sx * (1 + 0.24 * low + 0.18 * Math.abs(long)), sy: sy * (1 - CROUCH_FLAT * low), shr, ux: ux + long * 13, uy, mx: mx + long * 6 };
 }
 
 /** Screen frames of the anchor points for skin parts; `idx` is the player side (0 left, 1 right). */

@@ -1,5 +1,6 @@
 import { playtestLevel } from './playtest';
-import { teamMatch } from './team-match';
+import { peopleSide } from '../config/team';
+import { paintTeam, replayMates, teamMatch } from './team-match';
 import { offRecord, runMatch, runOutcome, type RunOutcome } from './run-match';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
@@ -42,7 +43,7 @@ import { effectiveBotLevel } from './weekly-event';
 import { careerMatch } from './career';
 import { clearMatchVariant } from './match-variant';
 import { careerRuleInputs } from '../profile/career';
-import { isMatchRunning, isPausableOffline } from '../sim/phase-class';
+import { isMatchPaused, isMatchRunning, isPausableOffline } from '../sim/phase-class';
 import { keepOpenMatch, type OpenMatchSink } from './open-match';
 
 /** What the session logic needs from the host (DOM, audio, fx, persistence). */
@@ -245,12 +246,13 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     // Career and weekly event start without the setup, so the pick can still be side 0's of a local two-player match (#2776).
     if (s.mode === 'bot') s.playerColor = deps.profileOf(0)?.color ?? s.playerColor;
     resolveColors(app, true, deps.rng);   // a rematch starts outside the menu phase
+    paintTeam(s);
   }
   // A profile renamed during the last match plays under its new name from here on (#2776); a guest keeps the typed name.
   if (s.mode === 'bot' || s.mode === '2p') for (const i of [0, 1] as const) s.playerNames[i] = deps.profileOf(i)?.name ?? s.playerNames[i];
   if (padDevices) for (const i of [0, 1] as const) if (padDevices[i] !== devs[i]) { s.padStandIn[i] = { chosen: devs[i], played: padDevices[i] }; devs[i] = padDevices[i]; }
   if (padNotices.length) deps.padFallbackNotice?.(padNotices);
-  resetFaces(s.faces);
+  resetFaces(s.faces); resetFaces(s.mateFaces);
   resetCamera(s.camera);   // no wardrobe zoom (and no tween back) in a match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.
   const ticket = isTicketMode(s.mode) && !s.attract && !team ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
@@ -283,10 +285,13 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       ...tournamentOwnSide(s, deps.profileOf),
-      colors: blobs.map(b => [b.color, b.light]) as [[string, string], [string, string]], ballStyle: legacyBallIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
+      ...replayMates(s),
+      colors: blobs.slice(0, 2).map(b => [b.color, b.light]) as [[string, string], [string, string]],   // a rematch of four starts with all of them on the court
+      ballStyle: legacyBallIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }
   restartMatch(s.match, matchConfig(app), s.localRng);
+  paintTeam(s);   // the teammates stand on the court from here on
   keepOpenMatch(app, deps.openMatch);   // a reload before the first point continues from here (#2407)
   return true;
 }
@@ -319,7 +324,7 @@ export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOve
   if (s.mode === 'online') s.replayRecorder = null;
   const ticket = s.ticketLog; s.ticketLog = null;
   if (runMatch(s)) deps.runEnded?.(runOutcome(s));   // first the run, then its match: a reload in between finds the match unfinished, never a win lost (#2976)
-  if (s.mode === 'bot' && !s.attract) deps.openMatch?.clear();   // the match is finished: nothing is open any more (#2407)
+  if (s.mode === 'bot' && !s.attract && !teamMatch(s)) deps.openMatch?.clear();   // the match is finished: nothing is open any more (#2407)
   if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum: checksumMatch(s.match) >>> 0 });
   if (s.replayRecorder) {
     const recorder = s.replayRecorder; s.replayRecorder = null;
@@ -358,7 +363,8 @@ function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDe
 
 /**
  * The player gives up a paused local match (#2410): it ends as a real result with the score as it stands, settled once like a
- * played one. `giver` is the side that gives up: the human (seat 0) in a bot match, the named player in a tournament (a seat is
+ * played one. `giver` is the side that gives up: the human (seat 0) in a bot match, the side of the people in a
+ * team match (nobody when there are people on both sides), the named player in a tournament (a seat is
  * required), nobody in a two-player match on one device (nobody wins). Spectator, online and attract matches have no give-up.
  * Plays no win effects and keeps no replay. A ticketed match uploads its log up to the pause with the give-up flag, the checksum
  * of the state before the pause (the pause itself is no tick). True when the match ended here; false for anything else, so a
@@ -369,10 +375,11 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   if (!givesUpHere(app)) return false;
   if (!pointPlayed(s.match)) return false;   // before the first point nothing counts: the host leaves instead (`giveUpLeaves`)
   if (from === null) return false;
-  const by = s.mode === 'bot' ? 0 : s.mode === 'tournament' ? giver : null;
+  const team = teamMatch(s);
+  const by = team ? peopleSide(team.bots) : s.mode === 'bot' ? 0 : s.mode === 'tournament' ? giver : null;
   if (s.mode === 'tournament' && by === null) return false;
   if (runMatch(s)) deps.runEnded?.({ ...runOutcome(s), end: 'gaveUp' });
-  if (s.mode === 'bot') deps.openMatch?.clear();   // a given-up match is no open match (#2407)
+  if (s.mode === 'bot' && !team) deps.openMatch?.clear();   // a given-up match is no open match (#2407)
   s.replayRecorder = null; s.localRng = null;   // no replay of a match that was not played out
   const ticket = s.ticketLog; s.ticketLog = null;
   s.giveUp = { giver: by };
@@ -383,7 +390,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   deps.closeMenu();
   const winner = by === null ? null : by === 0 ? 1 : 0;
   if (s.mode === 'tournament' && winner !== null) deps.tourRecord(winner, s.match.stats, true);
-  if (!teamMatch(s)) deps.recordGiveUp(by, s.match.stats);
+  if (!team) deps.recordGiveUp(by, s.match.stats);
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
   return true;
 }
@@ -430,7 +437,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   // The countdown after a pause (#2966) holds the match. Its input goes nowhere: it is read each tick, so no jump waits for the start.
   if (app.session.mode !== 'online' && holdsLocal(app, deps.sinks, still)) { deps.controls(); return; }
   // HUD texts (zoom wobble, messages) and faces stand still during pause
-  if (match.phase !== 'paused' && !app.session.resume) { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); }
+  if (match.phase !== 'paused' && !app.session.resume) { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); tickFaces(app.session.mateFaces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
     app.session.replayRecorder = null; app.session.localRng = null; app.session.ticketLog = null;
@@ -440,6 +447,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   }
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
+    if (isMatchPaused(match.phase)) return;   // a gamepad is read in there and paused the match (#3066): this tick is not stepped, so no log may get its frame
     for (const i of [0, 1] as const) if (!app.session.inputSeen[i] && hasIntent(inputs[i])) app.session.inputSeen[i] = true;
     const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
     try { app.session.replayRecorder?.record(inputs, events, match); }
@@ -486,7 +494,7 @@ export function startMatch(app: AppState, deps: StartMatchDeps): void {
 }
 /** Reset the menu figure: neutral face, active profile's skin on side 0, default on side 1, the picked colours. */
 function enterMenu(app: AppState, rng: Rng): void {
-  resetFaces(app.session.faces);
+  resetFaces(app.session.faces); resetFaces(app.session.mateFaces);
   assignMenuSkins(app, app.session.profile);
   applyColors(app, false, rng);
 }
@@ -506,7 +514,8 @@ export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
   // The mode alone does not say which match is left: after an online match it is `bot` again, but no local match (`localRng`) is on court (#2778).
   // A match of a Bonus Run stays open: abandoned, it would be due again from its first point (#2976).
-  if (!attract && app.session.mode === 'bot' && app.session.localRng) { if (runMatch(app.session)) keepOpenMatch(app, deps.openMatch); else deps.openMatch?.clear(); }
+  // A team match (#3000) is never kept, so it leaves the open match of another mode alone.
+  if (!attract && app.session.mode === 'bot' && !teamMatch(app.session) && app.session.localRng) { if (runMatch(app.session)) keepOpenMatch(app, deps.openMatch); else deps.openMatch?.clear(); }
   app.session.resumedRules = null; app.session.resumedSeasons = null;
   clearMatchVariant(app.session);
   applyCustomRules(app);

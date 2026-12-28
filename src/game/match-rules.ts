@@ -1,8 +1,9 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import * as R from '../config/rules';
-import { MOVES_VERSION } from '../sim/moves-port';
+import { MOVES_STANDARD } from '../config/moves';
+import { peopleSide } from '../config/team';
 import { TEAM_VERSION } from '../sim/tower-port';
-import { teamMatch } from './team-match';
+import { teamMatch, teamName } from './team-match';
 import { configFromRules, type ReplayRules } from '../sim/replay';
 import { playtestLevel } from './playtest';
 import { runMatch } from './run-match';
@@ -29,10 +30,10 @@ export function ruleInputs(s: Session): R.RuleInputs {
   if (event) return eventRuleInputs(event, 'bot');
   if (career) return careerRuleInputs(career);
   // A playtest match (#2982) plays the standard rules, one set: its votes must not depend on somebody's Custom rules.
-  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_VERSION };
+  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_STANDARD };
   // So does a match of two against two (#3000).
   const team = teamMatch(s);
-  if (team) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_VERSION, team: { v: TEAM_VERSION, bots: team.bots } };
+  if (team) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_STANDARD, team: { v: TEAM_VERSION, bots: team.bots } };
   // A Bonus Run (#2976) has its own rules only; what the player set for other matches would undo its limits.
   const run = runMatch(s);
   if (run) return { mode: 'bot', custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, run: run.rules };
@@ -56,18 +57,21 @@ export function twoHumans(app: AppState): boolean { const m = app.session.mode; 
 export function bothNamed(app: AppState): boolean { return twoHumans(app) || app.session.mode === 'online'; }
 /** A person on this device lost: the bot beat the player, or the online opponent won (#2162). Two people on one device and bot vs bot always cheer the winner. */
 export function deviceLost(app: AppState, winner: number): boolean {
-  const s = app.session;
+  const s = app.session, team = teamMatch(s);
+  if (team) { const own = peopleSide(team.bots); return own !== null && own !== winner; }
   return (s.mode === 'bot' && winner === 1) || (s.mode === 'online' && winner !== s.online.side);
 }
 /** `deviceLost` for a replay: two people at one device always cheer the winner, also when a tournament replay knows the player's side. */
 export function replayLost(doc: ReplayDoc, winner: Side): boolean {
   const { mode } = doc.rules, own = replayOwnSide(doc);
-  return (mode === 'bot' || mode === 'online') && own !== null && own !== winner;
+  return (mode === 'bot' || mode === 'online' || !!doc.rules.team) && own !== null && own !== winner;
 }
 export function isBot(app: AppState, idx: number): boolean { const m = app.session.mode; return m === 'bots' || (m === 'bot' && idx === 1); }
 export function nameOf(app: AppState, i: number): string {
   const { mode, tour, playerNames, online } = app.session;
   if (mode === 'online') return online.cosmetics[i].name;
+  const looks = teamMatch(app.session)?.looks;
+  if (looks) return teamName(looks, i);
   if (isBot(app, i) && app.session.botIdentities[i]) return app.session.botIdentities[i]!.name;
   return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
 }

@@ -1,5 +1,5 @@
 import '../../styles/screens/playtest.css';
-import { SPIKE_COOLDOWN } from '../../config/moves';
+import { MOVES_STANDARD } from '../../config/moves';
 import { TICK_HZ } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
 import { preferredInputs } from '../../profile/input-selection';
@@ -59,7 +59,7 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
     const touchJump = touchLayout(ctx.session.touchJump, preferredInputs(ctx.session.inputPreferences, ctx.session.profile?.id ?? null, localInputCapabilities()));
     for (const move of PLAYTEST_MOVES) {
       const row = $(`pt-${move}`), how: TextKey = `playtest.${move}How`;
-      row.querySelector('.pt-how')!.textContent = t(how, { seconds: SPIKE_COOLDOWN / TICK_HZ });
+      row.querySelector('.pt-how')!.textContent = t(how, { seconds: MOVES_STANDARD.spikeCooldown / TICK_HZ });
       for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump }));
     }
     chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });

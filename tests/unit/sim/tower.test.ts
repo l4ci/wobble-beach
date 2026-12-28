@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOB_JUMP, GROUND, NET_W } from '../../../src/config/constants';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { blobBallCollision } from '../../../src/sim/collision';
 import type { SimEvent } from '../../../src/sim/events';
@@ -8,7 +9,7 @@ import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
 import { seededRng } from '../../../src/sim/rng';
 import { copyMatch, restoreMatch, snapshotMatch } from '../../../src/sim/snapshot';
-import type { InputFrame, Place } from '../../../src/sim/types';
+import type { BlobState, InputFrame, Place } from '../../../src/sim/types';
 import { freshState, IDLE, PEOPLE, soloConfig, start, TEAM_W, teamConfig } from './support/team';
 
 installMoves(MOVES);
@@ -34,6 +35,16 @@ function court(lower: 0 | 2 = 0) {
   return { m, cfg, rng, low, up, run, climb };
 }
 const height = (b: { y: number }) => GROUND - b.y;
+
+it('stands 30 % lower on a teammate who crouches with the standard numbers, where the head is drawn (#3063)', () => {
+  const cfg = teamConfig(PEOPLE, { moves: MOVES_STANDARD }), { m, rng } = start(cfg, 5), [low, , up] = m.blobs as [BlobState, BlobState, BlobState];
+  m.phase = 'point'; m.ball.x = 900; m.ball.y = 470; up.x = low.x;
+  const run = (ticks: number, a: InputFrame, b: InputFrame): void => { for (let i = 0; i < ticks; i++) { m.timer = 9999; stepMatch(m, cfg, [a, IDLE, b, IDLE], rng); } };
+  run(1, IDLE, JUMP); run(80, IDLE, IDLE);
+  expect(height(up)).toBe(HEAD);
+  run(10, CROUCH, IDLE);
+  expect(height(up)).toBeCloseTo(HEAD * 0.7, 6);
+});
 
 describe.each([0, 2] as const)('a tower on place %i (#3000)', lower => {
   it('stands: who lands on a teammate stays on the head (AC-2)', () => {
@@ -127,14 +138,31 @@ describe.each([0, 2] as const)('a tower on place %i (#3000)', lower => {
     expect(height(dive.up)).toBe(0);
   });
 
-  it('needs a new press to jump from a head, with 60 % of the power', () => {
+  it('needs a new press to jump from a head, as high as from the sand', () => {
     const { up, run, climb } = court(lower);
     climb(); run(40, undefined, HOLD);
     expect(height(up)).toBe(HEAD);
     const free = court(lower);
     free.run(1, undefined, JUMP); run(1, undefined, JUMP);
     const g = free.up.vy - BLOB_JUMP;
-    expect(up.vy - g).toBeCloseTo(BLOB_JUMP * 0.6, 9);
+    expect(up.vy - g).toBeCloseTo(BLOB_JUMP, 9);
+  });
+
+  it('a jump from a head at the net keeps to its own side, as near to the net as one from the sand', () => {
+    const jumpAtNet = (tower: boolean) => {
+      const { m, up, low, run, climb } = court(lower), net = TEAM_W / 2;
+      low.x = net - 45; if (tower) climb(); else { low.x = net - 300; up.x = net - 45; }
+      const from = height(up); let top = 0, reach = -Infinity;
+      run(1, undefined, JUMP);
+      for (let i = 0; i < 120; i++) { run(1, undefined, { ...HOLD, right: true }); top = Math.max(top, height(up)); reach = Math.max(reach, up.x - net); if (up.onGround) break; }
+      return { from, rise: Math.round(top - from), reach, touches: [...m.touches] };
+    };
+    const sand = jumpAtNet(false), head = jumpAtNet(true);
+    expect([sand.from, head.from]).toEqual([0, HEAD]);
+    expect(head.rise).toBe(sand.rise);
+    expect(head.reach).toBe(sand.reach);
+    expect(head.reach).toBeLessThan(-NET_W / 2);
+    expect(head.touches).toEqual([0, 0]);
   });
 
   it('catches the upper one while the carrier stands up under them', () => {

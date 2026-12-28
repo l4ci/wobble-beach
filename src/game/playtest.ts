@@ -1,6 +1,6 @@
 import { botVariant } from './match-variant';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
-import { MOVES_VERSION } from '../sim/moves-port';
+import { MOVES_STANDARD } from '../config/moves';
 import type { Session } from './state';
 
 /** A playtest match against the bot (#2982): like a career match a transient choice of this match; the saved settings stay untouched. */
@@ -11,7 +11,7 @@ export function selectPlaytest(session: Session, level: number): void {
 }
 
 /** The rules of an online playtest (#2982): those of the quick match, with the moves. */
-export const PLAYTEST_RULES: RuleInputs = { ...QUICK_RULES, moves: MOVES_VERSION };
+export const PLAYTEST_RULES: RuleInputs = { ...QUICK_RULES, moves: MOVES_STANDARD };
 
 /** Whether the match now playing is a playtest: against the bot, or online with the moves in the rules both sides agreed on. */
 export function isPlaytest(session: Pick<Session, 'mode' | 'matchVariant'> & { online: { rules: Pick<RuleInputs, 'moves'> } }): boolean {
