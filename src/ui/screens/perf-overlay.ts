@@ -3,12 +3,12 @@ import type { LinkPath } from '../../config/net';
 import type { PerfEvent, PerfHistory, PerfSample } from '../../storage/perf-history';
 import { getLang, t, type TextKey } from '../../i18n';
 import { closeButton, closeLabel } from '../components/close-button';
-import { filledBars, linkBars, linkQuality, type LinkScoreBox, type LinkView } from '../components/link-status';
+import { filledBars, linkBars, linkQuality, type LinkView } from '../components/link-status';
 import { mountModalPopup } from '../components/modal-popup';
 import { esc } from '../dom';
 
 /**
- * Performance overlay (#2967): the display in the corner and the popup with the last online match. Fetched only once the switch is on
+ * Performance overlay (#2967): the line above the score and the popup with the last online match. Fetched only once the switch is on
  * (`app/fps-overlay.ts`), with its styles and, as every late screen, after the late texts.
  */
 export interface PerfView { fps: number; frameMs: number; link: LinkView; path: LinkPath }
@@ -20,59 +20,69 @@ const tenths = (ms: number): string => (ms / 1000).toLocaleString(getLang(), { m
 const pathText = (p: LinkPath): string => t(PATH_KEY[p.kind]) + (p.transport ? ` · ${p.transport.toUpperCase()}` : '');
 const clock = (ms: number): string => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-/** The waiting notice under the score block, with the space around it. */
-const NOTICE_ROOM = 46, GAP = 6;
+/** Space between the line and the toolbar beside it. */
+const GAP = 6;
+
+export interface PerfLinePorts {
+  /** Left edge of what stands to the right of the line, in app-local CSS pixels: the toolbar, or the spectator count beside it. */
+  limit(): number | undefined;
+  /** Lower edge of the line when it changes; 0 while it is hidden. The score starts under it. */
+  moved(bottom: number): void;
+}
 
 /**
- * The display itself. `render(null)` hides it. It writes only what changed, and it measures its place only when the score block
- * or its own rows change, so two calls a second cost no frame.
+ * The display itself: one line at the top centre, above the score (#3068). `render(null)` hides it. Where the line is too long for
+ * the space, it leaves out values, the least important first. It writes only what changed, and it measures only when its space or
+ * the length of a value changes, so two calls a second cost no frame.
  */
-export function mountPerfOverlay(root: HTMLElement, scoreBox: () => LinkScoreBox | null): { el: HTMLElement; render(view: PerfView | null): void } {
+export function mountPerfOverlay(root: HTMLElement, ports: PerfLinePorts): { el: HTMLElement; render(view: PerfView | null): void } {
   const el = document.createElement('div');
   el.id = 'perf-overlay'; el.hidden = true;
-  el.innerHTML = `<span class="po-fps"></span><span class="po-link" hidden><svg viewBox="0 0 22 22" aria-hidden="true" focusable="false">${linkBars()}</svg><span></span></span><span class="po-path" hidden></span><span class="po-wait" hidden></span>`;
+  el.innerHTML = `<span class="po-fps"><span></span><span class="po-frame"></span></span><span class="po-link" hidden><svg viewBox="0 0 22 22" aria-hidden="true" focusable="false">${linkBars()}</svg><span><span class="po-step"></span><span class="po-delay"></span><span class="po-jitter"></span></span></span><span class="po-path" hidden><span></span><span class="po-transport"></span></span><span class="po-wait" hidden></span>`;
   root.append(el);
   const part = (name: string): HTMLElement => el.querySelector<HTMLElement>(name)!;
-  const fps = part('.po-fps'), link = part('.po-link'), delay = part('.po-link > span'), path = part('.po-path'), wait = part('.po-wait');
-  delay.style.display = 'inline';
+  const fps = part('.po-fps'), rate = part('.po-fps > span'), frame = part('.po-frame'), link = part('.po-link'), step = part('.po-step'), delay = part('.po-delay'),
+    jitter = part('.po-jitter'), path = part('.po-path'), kind = part('.po-path > span'), transport = part('.po-transport'), wait = part('.po-wait');
+  /** In the order in which they go. The frame rate, the bars and the delay always stay. */
+  const optional = [wait, transport, jitter, frame, step, path];
   const write = (node: HTMLElement, text: string): void => { if (node.textContent !== text) node.textContent = text; };
   const mark = (node: HTMLElement, name: string, value: string | undefined): void => {
     if (node.dataset[name] === value) return;
     if (value === undefined) delete node.dataset[name]; else node.dataset[name] = value;
   };
-  let place = '';
-  function dock(): void {
-    const box = scoreBox();
-    const key = box ? [box.left, box.bottom, innerWidth, innerHeight, el.dataset.link, path.textContent, delay.textContent!.length].join() : '';
-    if (key === place) return;
-    place = key;
-    mark(el, 'dock', undefined); mark(el, 'tight', undefined);
-    if (!box) return;
-    const clear = (): boolean => { const own = el.getBoundingClientRect(); return own.right + GAP <= box.left || own.top >= box.bottom; };
-    if (clear()) return;
-    // A phone held sideways has its sticks close under the score: smaller letters beside the score come first there.
-    if (innerWidth > innerHeight) { mark(el, 'tight', ''); if (clear()) return; mark(el, 'tight', undefined); }
-    el.style.setProperty('--po-top', `${Math.round(box.bottom + NOTICE_ROOM)}px`);
-    mark(el, 'dock', '');
+  let space = '', length = '', bottom = 0;
+  const report = (next: number): void => { if (next !== bottom) { bottom = next; ports.moved(next); } };
+  function fit(online: boolean): void {
+    const limit = ports.limit() ?? innerWidth, nextSpace = [limit, innerWidth, innerHeight, online, path.textContent].join();
+    const nextLength = [rate, frame, step, delay, jitter, wait].map(node => node.textContent!.length).join();
+    if (nextSpace === space && nextLength === length) return;
+    // A value that went stays away until the space changes: a delay around 100 ms does not make the line blink.
+    if (nextSpace !== space) for (const node of optional) node.hidden = !online && (node === wait || node === path);
+    space = nextSpace; length = nextLength;
+    const room = 2 * (limit - GAP - innerWidth / 2);
+    for (const node of optional) { if (el.offsetWidth <= room) break; node.hidden = true; }
+    report(el.offsetTop + el.offsetHeight);
   }
   return {
     el,
     render(view) {
       if (el.hidden !== !view) el.hidden = !view;
-      if (!view) return;
-      write(fps, `${view.fps} FPS · ${view.frameMs.toFixed(1)} ms`);
+      if (!view) { space = ''; report(0); return; }
+      write(rate, `${view.fps} FPS`); write(frame, ` · ${view.frameMs.toFixed(1)} ms`);
       mark(fps, 'rate', view.fps >= 55 ? 'good' : view.fps >= 30 ? 'fair' : 'poor');
       const { active, rttMs, jitterMs, waitMs } = view.link;
       mark(el, 'link', active ? '' : undefined);
-      for (const row of [link, path, wait]) if (row.hidden === active) row.hidden = !active;
+      if (link.hidden === active) link.hidden = !active;
       if (active) {
-        const step = linkQuality(rttMs, jitterMs);
-        mark(link, 'rate', step ?? undefined); mark(link, 'bars', step ? String(filledBars(step)) : undefined);
-        write(delay, step ? `${t(STEP_KEY[step])} · ${Math.round(rttMs!)} ms${jitterMs === null ? '' : ` ± ${Math.round(jitterMs)} ms`}` : '– ms');
-        write(path, pathText(view.path));
+        const quality = linkQuality(rttMs, jitterMs);
+        mark(link, 'rate', quality ?? undefined); mark(link, 'bars', quality ? String(filledBars(quality)) : undefined);
+        write(step, quality ? `${t(STEP_KEY[quality])} · ` : '');
+        write(delay, quality ? `${Math.round(rttMs!)} ms` : '– ms');
+        write(jitter, quality && jitterMs !== null ? ` ± ${Math.round(jitterMs)} ms` : '');
+        write(kind, t(PATH_KEY[view.path.kind])); write(transport, view.path.transport ? ` · ${view.path.transport.toUpperCase()}` : '');
         write(wait, t('perf.waited', { s: tenths(waitMs) }));
       }
-      dock();
+      fit(active);
     },
   };
 }

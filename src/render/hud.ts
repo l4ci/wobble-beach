@@ -28,6 +28,8 @@ export interface HudScene {
   ballStyle: BallStyle;
   /** Safe-area top inset in app-local CSS pixels, supplied by the app boundary. */
   hudSafeTop?: number;
+  /** Lower edge of the performance overlay's line above the score, in app-local CSS pixels (#3068); 0 or absent while it is off. */
+  hudLine?: number;
   /** Canonical score/result; world coordinates always come from match. */
   resultMatch?: MatchState;
   /** App-local CSS bounds reserved by the shared toolbar, including its shadow. */
@@ -54,14 +56,22 @@ export function hudLabels(names: [string, string], levels: [number | null, numbe
 /** Y of the hint line: fixed gap below the used name block (80 for one line, lower for two). */
 export function reasonY(labelH: number, m: HudMetrics = hudMetrics('full')): number { return m.nameY + labelH + m.reasonGap; }
 
-/** Where the score block sits: `scoreY` in HUD units, `k` its scale. It moves up and grows when there is sky above the court. */
-function scoreAnchor(view: View, sets: number, obstruction: HudScene['hudObstruction']): { k: number; scoreY: number } {
+/** Space between the performance overlay's line and the score block, in CSS pixels. */
+const LINE_GAP = 3;
+
+/**
+ * Where the score block sits: `scoreY` in HUD units, `k` its scale. It moves up and grows when there is sky above the court.
+ * `headroom` is what the set diamonds may use above the score, in CSS pixels: up to the screen edge, or to the line of the performance overlay.
+ */
+function scoreAnchor(view: View, sets: number, obstruction: HudScene['hudObstruction'], line = 0): { k: number; scoreY: number; headroom: number } {
   const extra = Math.max(0, -view.y0);
   const k = Math.min(1.7, 1 + extra / 350);
+  const scale = view.s * k, under = line > 0 ? line + LINE_GAP : 0;
   let scoreY = Math.min(0, view.y0) * 0.9 + 48;
+  if (under) scoreY += Math.max(0, under - blockTop(sets, scale, view.oy + scoreY * view.s, under)) / view.s;
   if (sets > 1 && obstruction) {
-    const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
-    const row = setDiamondLayout(sets, scale, scoreTop);
+    const scoreTop = view.oy + scoreY * view.s;
+    const row = setDiamondLayout(sets, scale, scoreTop - under);
     const center = view.ox + W / 2 * view.s, halfWidth = row.width * scale / 2 + 1;
     const top = scoreTop + (row.y - row.radius) * scale - 1;
     const bottom = scoreTop + (row.y + row.radius) * scale + 1;
@@ -70,7 +80,13 @@ function scoreAnchor(view: View, sets: number, obstruction: HudScene['hudObstruc
       scoreY += (obstruction.bottom + 8 - top) / view.s;
     }
   }
-  return { k, scoreY };
+  return { k, scoreY, headroom: view.oy + scoreY * view.s - under };
+}
+/** Upper edge of the block in CSS pixels: the set diamonds with their outline, else the score. */
+function blockTop(sets: number, scale: number, scoreTop: number, under: number): number {
+  if (sets <= 1) return scoreTop;
+  const row = setDiamondLayout(sets, scale, scoreTop - under);
+  return scoreTop + (row.y - row.radius) * scale - 1;
 }
 
 /** Half the block width in HUD units: the name columns at ±58 with 104-wide labels, the 1/2 badges at ±64 beyond. */
@@ -80,14 +96,13 @@ const BLOCK_HALF = 130;
  * App-local CSS box of the score block: set diamonds, score, names (two lines at most) and the reason line under them.
  * DOM overlays that share the top of a match keep clear of it (#1719).
  */
-export function scoreBlockBox(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false): { left: number; right: number; top: number; bottom: number } {
-  const m = hudMetrics(size), { k, scoreY } = scoreAnchor(view, sets, obstruction);
+export function scoreBlockBox(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false, line = 0): { left: number; right: number; top: number; bottom: number } {
+  const m = hudMetrics(size), { k, scoreY, headroom } = scoreAnchor(view, sets, obstruction, line);
   const scale = view.s * k, scoreTop = view.oy + scoreY * view.s;
-  const row = sets > 1 ? setDiamondLayout(sets, scale, scoreTop) : null;
   const cx = view.ox + W / 2 * view.s, half = BLOCK_HALF * scale;
   return {
     left: cx - half, right: cx + half,
-    top: row ? scoreTop + (row.y - row.radius) * scale - 1 : scoreTop,
+    top: blockTop(sets, scale, scoreTop, scoreTop - headroom),
     bottom: scoreTop + (m.nameY + (ruleLine ? 3 : 2) * m.lineH + m.reasonGap + 16) * scale,
   };
 }
@@ -96,12 +111,12 @@ export function scoreBlockBox(view: View, size: HudSize | undefined, sets: numbe
 const DIGITS_HALF = 88;
 
 /** What `scoreBlockBox` holds, row by row: the set diamonds, the score, then the names with the lines under them. The upper rows are narrower than the names, so more fits beside them. */
-export function scoreBlockRows(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false): { left: number; right: number; top: number; bottom: number }[] {
-  const box = scoreBlockBox(view, size, sets, obstruction, ruleLine), { k, scoreY } = scoreAnchor(view, sets, obstruction);
+export function scoreBlockRows(view: View, size: HudSize | undefined, sets: number, obstruction?: HudScene['hudObstruction'], ruleLine = false, line = 0): { left: number; right: number; top: number; bottom: number }[] {
+  const box = scoreBlockBox(view, size, sets, obstruction, ruleLine, line), { k, scoreY, headroom } = scoreAnchor(view, sets, obstruction, line);
   const scale = view.s * k, scoreTop = view.oy + scoreY * view.s, namesTop = scoreTop + hudMetrics(size).nameY * scale, cx = (box.left + box.right) / 2;
   const row = (half: number, top: number, bottom: number) => ({ left: cx - half, right: cx + half, top, bottom });
   const score = row(DIGITS_HALF * scale, scoreTop, namesTop), names = { ...box, top: namesTop };
-  return sets > 1 ? [row(setDiamondLayout(sets, scale, scoreTop).width * scale / 2 + 1, box.top, scoreTop), score, names] : [score, names];
+  return sets > 1 ? [row(setDiamondLayout(sets, scale, headroom).width * scale / 2 + 1, box.top, scoreTop), score, names] : [score, names];
 }
 
 export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
@@ -112,7 +127,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const { scoreFx, zoomFx, reasonTimer, reason, msgTimer, message } = hud;
   if (match.phase === 'menu' || match.phase === 'tourney') return;
   // Score: moves up and grows when there is room above the court
-  const { k, scoreY } = scoreAnchor(view, rules.sets, s.hudObstruction);
+  const { k, scoreY, headroom } = scoreAnchor(view, rules.sets, s.hudObstruction, s.hudLine);
   ctx.save();
   ctx.translate(W / 2, scoreY); ctx.scale(k, k);
   ctx.textBaseline = 'top';
@@ -133,7 +148,7 @@ export function drawHUD(ctx: CanvasRenderingContext2D, s: HudScene): void {
   // 1/2 only help when both players look alike (#339); different colors read from the fill alone.
   const sameColor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
   if (rules.sets > 1) {
-    drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, view.oy + scoreY * view.s, sameColor(result.blobs[0].color, result.blobs[1].color));
+    drawSetDiamonds(ctx, setHistory(rules.sets, result.setScores), [result.blobs[0].color, result.blobs[1].color], view.s * k, headroom, sameColor(result.blobs[0].color, result.blobs[1].color));
   }
   // Names: fit into the column, first shrink the font, then wrap to two lines if needed
   const labels = hudLabels(names, s.levels, s.countries, rules, s.showLevel, s.replay);
@@ -225,8 +240,8 @@ function drawBallIndicator(ctx: CanvasRenderingContext2D, s: HudScene): void {
   const half = Math.max(extent + 5, 22 / view.s, ctx.measureText(height).width / 2 + 2);
   const ax = Math.max(view.x0 + half + 2, Math.min(view.x1 - half - 2, ball.x));
   const tipX = Math.max(view.x0 + 2, Math.min(view.x1 - 2, ball.x));
-  // The tip touches the view edge (or its safe-area inset), including on phones.
-  const tipY = view.y0 + Math.max(0, s.hudSafeTop ?? 0) / view.s;
+  // The tip touches the view edge (or its safe-area inset, or the line of the performance overlay), including on phones.
+  const tipY = view.y0 + Math.max(0, s.hudSafeTop ?? 0, s.hudLine ?? 0) / view.s;
   const caretHalf = half * 0.35, caretHeight = caretHalf * 18 / 13;
   // Join the caret at the circle boundary; omit the covered cap for one continuous outline.
   const joinY = tipY + caretHeight, cy = joinY + Math.sqrt(half * half - caretHalf * caretHalf);

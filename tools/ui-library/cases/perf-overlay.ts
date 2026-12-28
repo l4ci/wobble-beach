@@ -23,7 +23,7 @@ const openLast = (h: PerfHistory) => () => { closePopup(); history = h; redraw()
 
 export const catalogCases: LibraryCase[] = [{
   ...decl('perf-overlay'), title: 'Performance overlay · frame rate and connection', group: 'Screens',
-  description: 'The display of the switch "Performance overlay" in the top-left corner. An online match adds the connection: its step as bars and a word, delay and variation, the connection type, and the time waited for the other player. The round connection mark is then part of it. On a narrow screen it goes under the score block.',
+  description: 'The display of the switch "Performance overlay": one line at the top centre, above the score, which moves down only as far as the line needs. An online match adds the connection: its step as bars and a word, delay and variation, the connection type, and the time waited for the other player. The round connection mark is then part of it. Where the line is too long, it leaves out the least important values.',
   sources: [{ file: 'src/ui/screens/perf-overlay.ts', symbol: 'mountPerfOverlay', selector: '#perf-overlay' }],
   owners: ['perf-overlay', 'link-status'],
   capabilities: 'Controlled values over the real HUD backdrop, toolbar and connection mark. No runner, transport or clock.',
@@ -49,8 +49,11 @@ export const catalogCases: LibraryCase[] = [{
     const [{ mountPerfOverlay }, { mountLinkStatus }, { scoreBlockBox }, { view: fitView }] = await Promise.all([
       import('../../../src/ui/screens/perf-overlay'), import('../../../src/ui/components/link-status'), import('../../../src/render/hud'), import('../../../src/render/view'),
     ]);
-    const score = () => scoreBlockBox(fitView, undefined, backdrop.sets, backdrop.toolbar.bounds());
-    const link = mountLinkStatus(document.body, () => view?.link ?? FRAMES.link, score), overlay = mountPerfOverlay(document.body, score);
+    let bottom = 0;
+    const score = () => scoreBlockBox(fitView, undefined, backdrop.sets, backdrop.toolbar.bounds(), false, bottom);
+    const link = mountLinkStatus(document.body, () => view?.link ?? FRAMES.link, score), overlay = mountPerfOverlay(document.body, {
+      limit: () => backdrop.toolbar.bounds()?.x, moved: next => { bottom = next; backdrop.line(next); },
+    });
     show = (next, nextOffline = false) => {
       view = next; offline = nextOffline;
       backdrop.toolbar.update({ visible: true }); link.render(); overlay.render(view);

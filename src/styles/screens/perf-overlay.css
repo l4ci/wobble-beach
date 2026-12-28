@@ -1,16 +1,11 @@
 /* #2967: performance overlay and the popup with the last online match. Loaded with src/ui/screens/perf-overlay.ts. */
-/* Under every menu card, as the counter on the canvas was: it never takes the place of a control. */
-#perf-overlay{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:19;pointer-events:none;box-sizing:border-box;padding:4px 7px;border-radius:9px;background:rgba(var(--overlay-rgb),.74);color:#fff;font:600 12px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* One line above the score (#3068), and under every menu card, as the counter on the canvas was: it never takes the place of a control. */
+#perf-overlay{position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:19;display:flex;gap:8px;width:max-content;pointer-events:none;box-sizing:border-box;padding:0 7px;border-radius:8px;background:rgba(var(--overlay-rgb),.74);color:#fff;font:600 11px/16px Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre}
 #perf-overlay[hidden],#perf-overlay [hidden]{display:none}
-body:has(#menu.hidden):has(#offline-indicator:not([hidden])) #perf-overlay{top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 8px)}
-/* No room beside the score block: under it, and under the waiting notice that docks there (link-status.css). */
-#perf-overlay[data-dock]{top:var(--po-top)!important}
-#perf-overlay[data-tight]{padding:4px 5px;font-size:10.5px}
-#perf-overlay>span{display:block}
 #perf-overlay [data-rate=good]{color:#9f9}
 #perf-overlay [data-rate=fair]{color:var(--sun)}
 #perf-overlay [data-rate=poor]{color:#ffa29b}
-.po-link svg{display:inline-block;width:14px;height:14px;margin-right:4px;vertical-align:-2px}
+.po-link svg{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px}
 .po-link .lb{fill:none;stroke:#fff;stroke-width:1.5}
 .po-link[data-bars="3"] .lb,.po-link[data-bars="2"] :is(.lb1,.lb2),.po-link[data-bars="1"] .lb1{fill:currentColor}
 /* The bars are in the display: the round mark would say it twice. The waiting notice stays. */

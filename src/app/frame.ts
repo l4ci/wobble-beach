@@ -102,6 +102,8 @@ export interface FrameDeps {
   hudObstruction?(): Scene['hudObstruction'];
   /** Browser safe-area top inset; render receives a number, never reads the DOM. */
   hudSafeTop?(): number;
+  /** Lower edge of the performance overlay's line above the score; 0 while it is off. */
+  hudLine?(): number;
   /** Desktop with mouse: compact HUD (#280). Without the hook, the full size stays. */
   hudSize?(): HudSize;
   ctx: CanvasRenderingContext2D;
@@ -341,7 +343,7 @@ export function createFrame(d: FrameDeps) {
         ballStyle: BALL_STYLES[doc.ballBySide ? doc.ballBySide[replayServer(player)] : legacyReplayBall(doc.ballStyle)], look: d.input.look,
         faces: [player.faces[0].kind, player.faces[1].kind], skins: [drawableSkin(doc.skins[0]), drawableSkin(doc.skins[1])],
         rules: { mode: doc.rules.mode, netTop: cfg.netTop, blobK: cfg.blobK, timeLimit: cfg.timeLimit, catchUp: cfg.catchUp, speedUp: cfg.speedUp, ballR: cfg.ballR, maxTouches: cfg.maxTouches, sets: cfg.sets, twoHumans: doc.rules.mode !== 'bot' && doc.rules.mode !== 'bots', levelName: t(diffKey(cfg.level)), level: cfg.level },
-        hud: shownHud(player.hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
+        hud: shownHud(player.hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudLine: d.hudLine?.() ?? 0, hudSize: d.hudSize?.() ?? 'full',
         // Recordings carry no level; the country is in the document since #1095, older ones show the neutral flag (#283).
         names: doc.names, levels: [null, null], countries: doc.countries ?? [null, null], showLevel: false, replay: true, streak: { cur: 0, best: 0 },
         decor: shownDecor(alpha),
@@ -362,7 +364,7 @@ export function createFrame(d: FrameDeps) {
       faces: [S.faces[0].kind, S.faces[1].kind], skins: [drawableSkin(S.skins[0]), drawableSkin(S.skins[1])],
       rules: { mode: S.mode, ...(match.phase === 'menu' ? {} : { netTop: netTop(G.ruleInputs(S)), blobK: blobK(G.ruleInputs(S)), ...ruleFlags(G.ruleInputs(S)), ...liveRun() }), ballR: S.ballR, maxTouches: S.maxTouches, sets: G.effSets(app), twoHumans: G.bothNamed(app), levelName: t(diffKey(level)), level },
       reactions: [S.reactions.bubble(0, nowMs()), S.reactions.bubble(1, nowMs())], attract: !!S.attract, veil: d.attract?.veil(),
-      hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
+      hud: shownHud(hud, alpha), hudSafeTop: d.hudSafeTop?.() ?? 0, hudLine: d.hudLine?.() ?? 0, hudObstruction: d.hudObstruction?.(), hudSize: d.hudSize?.() ?? 'full',
       names: [G.nameOf(app, 0), G.nameOf(app, 1)], levels: S.playerLevels, countries: S.playerCountries, showLevel: visibleFeatures(S).progression, streak: S.streaks[level],
       decor: shownDecor(alpha),
     };

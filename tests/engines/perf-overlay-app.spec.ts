@@ -16,6 +16,22 @@ async function display(page: Page): Promise<void> {
   await page.click('#settings-button');
   await page.click('#settings-tab-display');
 }
+/** One line at the top centre that touches no control on screen (#3068). */
+async function expectLine(page: Page, label: string): Promise<void> {
+  const seen = await page.evaluate(() => {
+    const rect = (e: Element) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; };
+    const own = rect(document.querySelector('#perf-overlay')!);
+    const hit = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,[role=button]')].filter(e => {
+      if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+      const r = rect(e);
+      return r.left < own.right && r.right > own.left && r.top < own.bottom && r.bottom > own.top;
+    });
+    return { own, hit: hit.map(e => e.id || e.className), middle: innerWidth / 2 };
+  });
+  expect(seen.hit, label).toEqual([]);
+  expect(seen.own.bottom - seen.own.top, `${label}: one line`).toBeLessThanOrEqual(18);
+  expect(Math.abs((seen.own.left + seen.own.right) / 2 - seen.middle), `${label}: centred`).toBeLessThanOrEqual(1);
+}
 async function toggle(page: Page): Promise<void> { await page.click('#c-fps button'); }
 
 test('shows the real connection to the player with the switch on, and keeps the match until the switch goes off', async ({ browser }, info) => {
@@ -30,6 +46,14 @@ test('shows the real connection to the player with the switch on, and keeps the 
   const overlay = a.page.locator('#perf-overlay');
   await expect(overlay).toBeVisible();
   await expect(overlay).not.toHaveAttribute('data-link');   // the menu has no connection
+  const shown = a.page.viewportSize()!;
+  for (const [width, height] of SIZES) {
+    await a.page.setViewportSize({ width, height });
+    await a.page.waitForTimeout(700);   // real wait: the display reads twice a second
+    await expectLine(a.page, `main menu at ${width}x${height}`);
+    await a.page.screenshot({ path: info.outputPath(`menu-${width}x${height}.png`) });
+  }
+  await a.page.setViewportSize(shown);
 
   for (const page of [a.page, b.page]) { await page.click('#m-playbig'); await page.click('#oc-quick'); }
   await expect.poll(() => phase(a.page), { timeout: 30_000 }).toBe('playing');
@@ -47,11 +71,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   for (const [width, height] of SIZES) {
     await a.page.setViewportSize({ width, height });
     await a.page.waitForTimeout(700);   // real wait: the display reads twice a second
-    const own = (await overlay.boundingBox())!;
-    for (const id of ['#menubtn', '#settings-button']) {
-      const other = await a.page.locator(id).boundingBox();
-      if (other) expect(own.x + own.width <= other.x || own.y >= other.y + other.height, `${id} at ${width}x${height}`).toBe(true);
-    }
+    await expectLine(a.page, `match at ${width}x${height}`);
     await a.page.screenshot({ path: info.outputPath(`match-${width}x${height}.png`) });
   }
   await b.page.screenshot({ path: info.outputPath('match-off.png') });
@@ -85,9 +105,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   for (const [width, height] of SIZES) {
     await a.page.setViewportSize({ width, height });
     await a.page.waitForTimeout(700);   // real wait: the arena of the new size is drawn
-    const own = (await overlay.boundingBox())!, panel = (await a.page.locator('#online-end .board').boundingBox())!;
-    expect([own.x, own.y], `top left at ${width}x${height}`).toEqual([8, 8]);
-    expect(own.x + own.width <= panel.x || own.y + own.height <= panel.y, `clear of the panel at ${width}x${height}`).toBe(true);
+    await expectLine(a.page, `result at ${width}x${height}`);
     await a.page.screenshot({ path: info.outputPath(`result-${width}x${height}.png`) });
     await open.click();
     await expect(a.page.locator('#perf-last li[data-event=lost]').first()).toHaveText(/^Verbindung \d+ Sekunden? weg bei 0:\d\d$/);

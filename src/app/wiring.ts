@@ -148,7 +148,8 @@ export function wire(core: AppCore): Wired {
   resetChallengeIdentity = () => { challenges.reset(); invites.reset(); };
   const perf = createPerfOverlay({
     app: core.host.app, kv: localStorageKv(), link: () => online.online.service,
-    visible: () => fpsOverlayVisible(menuSlot.ref.menu.menuOpen(), routing.router.visible()), scoreBox: () => matchScreensSlot.ref.scoreBox(),
+    visible: () => fpsOverlayVisible(menuSlot.ref.menu.menuOpen(), routing.router.visible()),
+    line: { limit: () => matchScreensSlot.ref.perfLine.limit(), moved: bottom => matchScreensSlot.ref.perfLine.moved(bottom) },
   });
   const context = buildUiContext({
     challenges, live, cup, invites, perf,

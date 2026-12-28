@@ -20,18 +20,18 @@ function setup(stored: string | null = null) {
   let path: LinkPath = { kind: 'lan', transport: 'udp' }, silent = 0;
   const link: PerfLink = { linkPath: vi.fn(async () => path), silentMs: vi.fn(() => silent) };
   const views: (PerfView | null)[] = [], entries: { history: () => PerfHistory | null; close: ReturnType<typeof vi.fn> }[] = [];
-  const boxes: (() => unknown)[] = [];
+  const lines: unknown[] = [];
   const ui = {
-    mountPerfOverlay: (_: HTMLElement, scoreBox: () => unknown) => { boxes.push(scoreBox); return { el: {} as HTMLElement, render: (v: PerfView | null) => { views.push(v); } }; },
+    mountPerfOverlay: (_: HTMLElement, line: unknown) => { lines.push(line); return { el: {} as HTMLElement, render: (v: PerfView | null) => { views.push(v); } }; },
     createPerfEntry: (_: HTMLElement, history: () => PerfHistory | null) => { const e = { history, close: vi.fn() }; entries.push(e); return { draw: () => {}, close: e.close }; },
   };
   let visible = true;
-  const ports = { app, kv, link: () => link, visible: () => visible, scoreBox: () => ({ left: 100, right: 200, top: 0, bottom: 90 }) };
+  const ports = { app, kv, link: () => link, visible: () => visible, line: { limit: () => 300, moved: () => {} } };
   const make = () => createPerfMonitor(ports, ui, {} as HTMLElement);
   let now = 0;
   S.fx.fps = true;
   return {
-    S, kv, store, boxes, link, netStats, views, entries, ports, ui, make, net,
+    S, kv, store, lines, link, netStats, views, entries, ports, ui, make, net,
     set path(p: LinkPath) { path = p; }, set silent(ms: number) { silent = ms; }, set visible(v: boolean) { visible = v; },
     online(phase: typeof S.online.phase = 'playing') { S.mode = 'online'; S.match.phase = 'play'; S.online.phase = phase; S.online.runner = { netStats, ticks: 0 } as never; S.matchIdentity++; },
     async run(m: { frame(i: { fpsShown: number; frameMs: number; painted: boolean }, now: number): void }, ms: number) {
@@ -88,15 +88,15 @@ describe('performance monitor (#2967)', () => {
     expect(t.entries[0]!.close).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps clear of the score in a match and has its corner on the result, moved at once', async () => {
+  it('gives the line the place ports of the match, and draws a turned phone or a new screen at once', async () => {
     const t = setup(), m = t.make(); t.online();
+    expect(t.lines).toEqual([t.ports.line]);
     await t.run(m, 600);
-    expect(t.boxes[0]!()).not.toBeNull();
     const drawn = t.views.length;
-    t.S.online.phase = 'ended'; await t.run(m, 17);
-    expect(t.boxes[0]!()).toBeNull(); expect(t.views.length).toBe(drawn + 1);
-    t.S.mode = 'bot'; t.S.match.phase = 'over';
-    expect(t.boxes[0]!()).toBeNull();
+    vi.stubGlobal('innerWidth', 844); await t.run(m, 17); vi.unstubAllGlobals();
+    expect(t.views.length).toBe(drawn + 1);
+    t.visible = false; await t.run(m, 17);
+    expect(t.views.at(-1)).toBeNull();
   });
 
   it('moves with a turned phone at once', async () => {
