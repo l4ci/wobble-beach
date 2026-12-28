@@ -53,15 +53,16 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const [l, p, s] = await Promise.all(['#m-inv1', '#m-playbig', '#m-quests'].map(q => page.locator(q).boundingBox()));
       expect(l!.x + l!.width).toBeLessThanOrEqual(p!.x);   // left of the raised Spielen button
       expect(l!.height).toBeGreaterThanOrEqual(44);
-      expect(l!.height).toBeLessThan(p!.height);
+      expect(l!.height).toBeLessThanOrEqual(p!.height);
       expect(p!.x + p!.width).toBeLessThanOrEqual(s!.x + 1);   // Quests sits to the right of Play
       await expect(page.locator('#m-step1 .dock, #m-step1 .stack, #m-wardrobe')).toHaveCount(0);
       await link.click();
       await shown(page, '#inv-back');
     });
 
-    test('Again: Online without a server opens the Online card by click, tap and keyboard; no search starts @desktop @mobile', async ({ page, browserName }, info) => {
+    test('Again: Online opens the Online card while offline by click, tap and keyboard; no search starts @desktop @mobile', async ({ page, browserName }, info) => {
       await lastMode(page, 'online');
+      await page.context().setOffline(true);
       const again = page.locator('#m-again');
       const onQuick = async () => {
         await shown(page, '#m-sub');
@@ -80,6 +81,16 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await page.keyboard.press('Enter');
       await onQuick();
       if (info.project.use.hasTouch) { await again.tap(); await onQuick(); }
+    });
+
+    test('Again: Online starts the search in one tap; closing it leads back to Again @desktop @mobile', async ({ page }) => {
+      await lastMode(page, 'online');
+      await page.locator('#m-again').click();
+      await shown(page, '#m-online-status');
+      await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+      await page.keyboard.press('Escape');
+      await shown(page, '#m-step1');
+      await expect(page.locator('#m-again')).toBeFocused();
     });
   });
 }

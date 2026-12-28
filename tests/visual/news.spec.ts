@@ -94,7 +94,7 @@ test.describe('news icon on the home', () => {
       return { profile: at('m-profile1'), icon: at('m-news-icon'), replays: at('m-replays1'), dock: at('m-inv1') };
     });
     expect(order.icon).toBeGreaterThan(order.profile);
-    expect(order.icon).toBeLessThan(order.replays);
+    expect(order.icon).toBeGreaterThan(order.replays);
     expect(order.icon).toBeLessThan(order.dock);
   });
 
@@ -223,7 +223,9 @@ test.describe('phone icon and unread badge', () => {
     await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD} unread`);
     const i = await icon.evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: window.innerWidth }; });
     expect(i.t).toBeLessThan(80); expect(i.r).toBeLessThanOrEqual(i.w);   // top-right rail, inside the viewport
-    expect(i.l, 'the icon hugs the right edge').toBeGreaterThan(i.w - 64);
+    // Upright phone: the icon hugs the right edge under Settings. Else it is in the row, left of the gold (#3080).
+    if (i.w <= 600) expect(i.l, 'the icon hugs the right edge').toBeGreaterThan(i.w - 64);
+    else expect(i.r, 'the icon is left of the gold').toBeLessThan((await page.locator('#m-gold').boundingBox())!.x);
     expect(await brandClear(page, '#m-news-icon'), 'the icon stays clear of the brand').toBe(true);
     await icon.click();
     await expect(page.locator('#m-news')).toBeVisible();

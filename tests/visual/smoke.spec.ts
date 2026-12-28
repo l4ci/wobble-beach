@@ -210,13 +210,11 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   }
   expect(shapes.some(shape => shape.palette)).toBe(true);
 
-  // Tab order is DOM order: news and replays at the top (credits live in the settings, #1233); Umkleide, Spielen, Erfolge in the bar.
+  // Tab order is DOM order: replays and news at the top (credits live in the settings, #1233); Umkleide, Spielen, Erfolge in the bar.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await page.locator('#m-news-icon').focus();
-  for (const next of ['#m-replays1']) {
-    await page.keyboard.press(tab);
-    await expect(page.locator(next)).toBeFocused();
-  }
+  await page.locator('#m-replays1').focus();
+  await page.keyboard.press(tab);
+  await expect(page.locator('#m-news-icon')).toBeFocused();
   await inventory.focus();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-playbig')).toBeFocused();
@@ -517,7 +515,7 @@ test.describe('menu motion', () => {
   test('a return to the menu flies in shorter than a first open @desktop', async ({ page }) => {
     await startMenu(page);
     expect((await firstFly(page, '#m-step1')).duration).toBe('0.5s');
-    expect(await page.locator('#m-step1 .home-rail').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.08s');
+    expect(await page.locator('#m-step1 .home-quick').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.08s');
     expect(await page.locator('#m-step1 .home-nav').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.16s');
     await page.click('#settings-button');
     await shown(page, '#m-settings');

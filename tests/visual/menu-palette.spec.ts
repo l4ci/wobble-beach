@@ -39,7 +39,7 @@ test('changing the profile colour only changes the level bar, XP bar and profile
     kept.forEach((k) => seen.add(k));
   };
 
-  await settleHome(page);   // the ring is drawn with the home screen, not with the page
+  await settleHome(page);   // the level bar is drawn with the home screen, not with the page
   await check('main menu');
   await page.click('#m-profile1'); await page.click('#pm-me');
   await check('own card');
@@ -48,7 +48,7 @@ test('changing the profile colour only changes the level bar, XP bar and profile
 
   // The kept elements really still follow the colour: the check covers every screen in the DOM, hidden ones included.
   const text = [...seen].join('\n');
-  expect(text).toMatch(/circle/);
+  expect(text).toMatch(/pf-xp > u/);
   // The pill dot takes the colour inline from profile.ts, so it follows the profile colour without `--p`.
   await expect(page.locator('#m-profile1 i')).toHaveAttribute('style', /background/);
   expect(text).toMatch(/me-xp > i/);

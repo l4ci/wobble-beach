@@ -137,9 +137,9 @@ for (const mode of ['bot', 'online', 'bots'] as const) {
     await settleHome(page);
     const home = await page.evaluate(() => structuredClone(window.__wbDebug!.session().camera.to));   // the boot tween may still run
     await page.locator('#m-again').click();
-    if (mode === 'online') await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
+    if (mode === 'online') await expect(page.locator('#m-online-status')).toHaveJSProperty('hidden', false);
     else await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
-    // Without a server Online opens Play, which keeps the home beach behind its tiles (#2800); a started match has the normal camera.
+    // Online shows the search over the home, which keeps the home beach behind its tiles (#2800); a started match has the normal camera.
     const expected = mode === 'online' ? home : { x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 };
     await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().camera.cur)).toEqual(expected);
   });
