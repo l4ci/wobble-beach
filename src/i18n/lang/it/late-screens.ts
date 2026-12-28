@@ -142,7 +142,7 @@ export const itLateScreens = {
   "screens.friends.signin": "Aggiungi amici e sfidali a una partita. Accedi per iniziare.",
   "screens.friends.signinAction": "Accedi",
   "screens.friends.empty": "Ancora nessun amico. Apri il profilo di un giocatore e tocca Aggiungi amico.",
-  "screens.friends.search.label": "Cerca per nome o #numero",
+  "screens.friends.search.label": "Nome o #numero",
   "screens.friends.search.clear": "Cancella la ricerca",
   "screens.friends.search.hint": "Scrivi almeno 2 lettere, oppure # e il numero intero.",
   "screens.friends.search.loading": "Ricerca…",

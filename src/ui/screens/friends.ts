@@ -150,7 +150,7 @@ export function searchBody(s: PlayerSearchView, pending: readonly string[]): str
   }
   if (!s.players.length) return line(s.status === 'loading' ? 'screens.friends.search.loading' : 'screens.friends.search.none');
   const head = esc(t('screens.friends.search.results'));
-  return `<h3 class="fr-head">${head}</h3><ol class="lb-list fr-list" data-pad-rows aria-label="${head}">${s.players.map(r => friendRow(r.player, searchAction(r, pending.includes(r.player.publicId)))).join('')}</ol>`;
+  return `<h3 class="fr-head">${head}</h3><ol class="lb-list fr-list fr-found" data-pad-rows aria-label="${head}">${s.players.map(r => friendRow(r.player, searchAction(r, pending.includes(r.player.publicId)))).join('')}</ol>`;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */

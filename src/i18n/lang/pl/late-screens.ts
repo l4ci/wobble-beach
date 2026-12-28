@@ -142,7 +142,7 @@ export const plLateScreens = {
   "screens.friends.signin": "Dodawaj znajomych i wyzywaj ich na mecz. Zaloguj się, aby zacząć.",
   "screens.friends.signinAction": "Zaloguj się",
   "screens.friends.empty": "Nie masz jeszcze znajomych. Otwórz profil gracza i dotknij Dodaj znajomego.",
-  "screens.friends.search.label": "Szukaj nazwy lub #numeru",
+  "screens.friends.search.label": "Nazwa lub #numer",
   "screens.friends.search.clear": "Wyczyść wyszukiwanie",
   "screens.friends.search.hint": "Wpisz co najmniej 2 litery albo # i cały numer.",
   "screens.friends.search.loading": "Szukam…",
