@@ -113,7 +113,7 @@ Für den Verbindungsaufbau und das Relay nutze ich Cloudflare (Cloudflare, Inc.,
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, dass Online-Partien auch zwischen verschiedenen Netzen zuverlässig zustande kommen. Der Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO ist Teil der Nutzungsbedingungen von Cloudflare. Cloudflare betreibt Server weltweit; Daten können in die USA übermittelt werden. Grundlage der Übermittlung: die Zertifizierung nach dem EU-U.S. Data Privacy Framework (Art. 45 DSGVO). Entfällt diese Zertifizierung, gelten Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Eine feste Speicherfrist für diese Verbindungsdaten nennt Cloudflare nicht; Näheres steht in der [Datenschutzerklärung von Cloudflare](https://www.cloudflare.com/privacypolicy/).
 
-Fällt der Dienst von Cloudflare aus, kann mein eigener Server beide Aufgaben übernehmen. Dann erhält Cloudflare keine Daten.
+Ist das Relay von Cloudflare nicht verfügbar oder dessen monatliche Datenmenge aufgebraucht, übernimmt mein eigener Server das Relay für neue Verbindungen. Beim Verbindungsaufbau erhält Cloudflare auch dann die oben genannten Daten. Stelle ich beide Aufgaben auf meinen eigenen Server um, erhält Cloudflare keine Daten.
 
 Um zu sehen, wie oft Online-Verbindungen gelingen, speichert mein Server 30 Tage lang Tagessummen der Verbindungsergebnisse (Fehlergrund, ob die Verbindung direkt oder über ein Relay lief, und einen groben Zeitbereich). Diese Summen werden nicht zusammen mit Adresse, Konto, Gerät oder Raum gespeichert.
 
