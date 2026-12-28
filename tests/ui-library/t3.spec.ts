@@ -815,7 +815,7 @@ for (const offline of [false, true]) {
   test(`achievement reward pending explains ${offline ? 'offline' : 'live'} rewards`, async ({ page }) => {
     await openVerifiedFrame(page, 'stats-achievement-no-gold', offline ? 'reward-pending-offline' : 'reward-pending');
     const wins = page.locator('#pf-ach [data-ach="wins"]');
-    await expect(wins.locator('.ach-reward-pending')).toHaveText(offline ? 'Braucht Verbindung' : 'Dein Gold kommt, sobald der Server auch so weit ist');
+    await expect(wins.locator('.ach-reward-pending')).toHaveText(offline ? 'Braucht Verbindung' : 'Dein Gold kommt, sobald der Server so weit ist');
     await expect(wins.locator('.mark')).toHaveAccessibleName('erreicht');
     await expect(wins.locator('button, .ach-no-gold')).toHaveCount(0);
     await expect(wins.locator('.pips .on')).toHaveCount(2);
@@ -828,7 +828,7 @@ for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
     await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(locale === 'de' ? /20 Gold/ : /20 gold/);
-    const waits = locale === 'de' ? 'Dein Gold kommt, sobald der Server auch so weit ist' : 'Your gold comes once the server has counted this far';
+    const waits = locale === 'de' ? 'Dein Gold kommt, sobald der Server so weit ist' : 'Your gold comes once the server has counted this far';
     await expect(wins.locator('.ach-reward-pending')).toHaveText(waits);
     await expect(rally).not.toHaveClass(/locked/);
     // The device says 100 (all four tiers), the server's replays say 12: the tiers stay unlocked, their gold waits (#2937).

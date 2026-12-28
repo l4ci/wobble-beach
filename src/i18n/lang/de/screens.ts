@@ -164,7 +164,7 @@ export const deScreens = {
   'screens.ach.progress': '{pct} Prozent zur nächsten Stufe',
   'screens.ach.markDone': 'erreicht',
   'screens.ach.markLocked': 'gesperrt',
-  'screens.ach.awaitingGold': 'Dein Gold kommt, sobald der Server auch so weit ist',
+  'screens.ach.awaitingGold': 'Dein Gold kommt, sobald der Server so weit ist',
   'screens.ach.noGold': 'Kein Gold',
   'screens.ach.claimAria': "{gold} Gold für {name} holen",
   'screens.ach.claimedTitle': "+{gold} Gold",
