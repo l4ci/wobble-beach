@@ -3,6 +3,7 @@ export { order } from './account.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import type { AdminStats } from '@wobble/shared';
+import type { TrialNumbers } from '../../../src/ui/contracts/playtest';
 import type { AccountView, SignOutOthersView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoAdminAccounts, demoAdminConnections, demoAdminPlaytest, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
@@ -333,8 +334,9 @@ const adminCases: LibraryCase[] = [
     sources: [src('trial-bar.ts', 'mountTrialBar', '#trial-bar')], capabilities: 'Real bar with a fixture port; no match.',
     async mount(fixture) {
       const { mountTrialBar } = await import('../../../src/ui/screens/trial-bar'), { MOVES_STANDARD } = await import('../../../src/config/moves');
-      const bar = mountTrialBar({ start: next => { fixture.emit({ name: 'trial.start', value: next.plays }); return Promise.resolve(true); }, leave: () => { fixture.emit({ name: 'trial.leave' }); } });
-      bar.show({ typed: { ...MOVES_STANDARD, spikePower: 1.8 }, now: MOVES_STANDARD, plays: 'typed' });
+      let show: (trial: TrialNumbers | null) => void = () => {};
+      mountTrialBar({ start: next => { fixture.emit({ name: 'trial.start', value: next.plays }); show(next); return Promise.resolve(true); }, leave: () => { fixture.emit({ name: 'trial.leave' }); }, watch: fn => { show = fn; } });
+      show({ typed: { ...MOVES_STANDARD, spikePower: 1.8 }, now: MOVES_STANDARD, plays: 'typed' });
     },
     expectations: [
       { state: 'new-numbers', selector: '#trial-bar-name', text: key('admin.trial.typed') },

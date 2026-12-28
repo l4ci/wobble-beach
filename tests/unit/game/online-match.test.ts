@@ -7,6 +7,8 @@ import { isPaused, onlineMatch, SYNC_RESEND_MS } from '../../../src/game/online-
 import { IDLE } from '../../../src/sim/input-frame';
 import { onlineSky, pickSetDaytime, type TickDeps } from '../../../src/game/session';
 import { createAppState, freshOnlineMatch, type AppState } from '../../../src/game/state';
+import { MOVES_STANDARD } from '../../../src/config/moves';
+import { selectPlaytest, selectTrial, trialMatch } from '../../../src/game/playtest';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import { parseNetMsg, type Cosmetics } from '../../../src/net/protocol';
 import { seededRng } from '../../../src/sim/rng';
@@ -542,4 +544,15 @@ describe('OnlineMatch', () => {
     const o = app.session.online as unknown as Fields, fresh = freshOnlineMatch() as unknown as Fields;
     for (const k of Object.keys(fresh)) expect(o[k], k).toEqual(loose(fresh[k]));
   });
+});
+
+it('3065 an online match that takes over ends the trial, also for the bot match after it', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
+  selectTrial(s, { typed: { ...MOVES_STANDARD, spikePower: 1.2 }, now: MOVES_STANDARD, plays: 'typed' });
+  onlineMatch(app).start({ result: HS, side: 0, channel: handChannel(), build: 'b', now: () => 0, present: () => true, peerGone: () => false });
+  s.mode = 'bot';
+  expect(trialMatch(s)).toBeNull(); expect(s.matchVariant).toBeNull();
+  selectPlaytest(s, 1);
+  onlineMatch(app).start({ result: HS, side: 0, channel: handChannel(), build: 'b', now: () => 0, present: () => true, peerGone: () => false });
+  expect(s.matchVariant?.kind).toBe('playtest');   // only the trial ends here
 });

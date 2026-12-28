@@ -9,10 +9,12 @@ export interface PlaytestFeedback { votes: PlaytestVotes; comment: string }
 /** A trial match of the admin (#3065): it `plays` the typed numbers or the active ones. */
 export interface TrialNumbers { typed: MovesRules; now: MovesRules; plays: 'typed' | 'now' }
 export interface TrialPorts {
-  /** Starts the match against the bot, or starts it again with the other numbers. False: it did not start. */
-  start(trial: TrialNumbers): Promise<boolean>;
+  /** Starts the match against the bot from the menu while the page is still `wanted`, or the trial on court again with the other numbers. False: it did not start. Rejects when its code does not load. */
+  start(trial: TrialNumbers, wanted: () => boolean): Promise<boolean>;
   /** Leaves the match. The admin screen comes back, also when the player leaves in another way (`AdminScreen.trialLeft`). */
   leave(): void;
+  /** Hears the trial on court at each start of a match and on the way to the menu, or null when none is. */
+  watch(show: (trial: TrialNumbers | null) => void): void;
 }
 
 /** What the playtest screen and its question need from the app. */

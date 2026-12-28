@@ -61,15 +61,16 @@ export function mountAdminNumbers(trial: () => TrialPorts | undefined) {
     r.reset.addEventListener('click', () => { draft.toStandard(r.f.id); r.field.focus(); r.field.value = text(r.f, draft.draft[r.f.id]); update(); });
   }
   $('admin-numbers-discard').addEventListener('click', () => { draft.discard(); render(); $('admin-numbers-try').focus(); });   // the pressed button goes away
-  let bar: ReturnType<typeof mountTrialBar> | null = null;
+  let bar = false;
   $('admin-numbers-try').addEventListener('click', () => {
     const ports = trial();
     if (draft.counts().refused || !ports) return;
     const numbers: TrialNumbers = { typed: { ...draft.draft, v: 2 }, now: { ...draft.now, v: 2 }, plays: 'typed' };
-    void ports.start(numbers).then(started => { if (started) (bar ??= mountTrialBar(ports)).show(numbers); });
+    if (!bar) { bar = true; mountTrialBar(ports); }
+    ports.start(numbers, () => !root.closest('[hidden]')).catch(() => { $('admin-numbers-status').textContent = t('screens.common.loadFailed'); });
   });
   return {
     /** The player left the trial: the page is as before, with the typed numbers. */
-    trialLeft(): void { bar?.hide(); $('admin-numbers-try').focus(); },
+    trialLeft(): void { $('admin-numbers-try').focus(); },
     render, show(on: boolean): void { root.hidden = !on; if (on) render(); } };
 }

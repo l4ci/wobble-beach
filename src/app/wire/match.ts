@@ -30,6 +30,7 @@ import { late } from '../late';
 import { recordStartedPlay } from '../play-history';
 import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import * as G from '../../game/session';
+import { trialMatch } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
@@ -160,6 +161,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
     finish: winner => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); },
     rerollPicks: (kinds, opts) => { rerollRandomPicks(kinds, opts); }, releasePointer: releasePointerLock,
+    trial: () => trialMatch(S) !== null, trialChanged: () => { session.trialChanged(); },
   });
   const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), session: S, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets, notStored: toastOpenMatchNotStored });
   h.core.onProfileDeleted(id => openMatches.dropProfile(id));
