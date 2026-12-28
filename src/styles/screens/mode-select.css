@@ -24,10 +24,10 @@
   .mode-run{background:linear-gradient(#fff0a8,#ffd95c)}
   /* Four Solo tiles (#2976): two by two on a phone; three (Purist) let the last one take the row. */
   @media (max-width:639px){#mg-solo .tiles{flex-wrap:wrap}#mg-solo .tiles > *{flex-basis:calc(50% - var(--space-3))}
-    /* Five rows of tiles share the height that the banner, the headings and the gaps leave (393 px, with the playtest entry 457). */
+    /* Five rows of tiles share the height that the banner, the headings and the gaps leave (393 px, with the playtest entry and the shadow under it 467). */
     #m-sub{--rows:var(--app-height,calc(100 * var(--vh)))}
     #m-sub :is(.modebtn,.mode-career){height:clamp(68px,calc((var(--rows) - 393px) / 5),84px)}
-    #m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:clamp(68px,calc((var(--rows) - 457px) / 5),84px)}}
+    #m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:clamp(68px,calc((var(--rows) - 467px) / 5),84px)}}
   #m-sub:not([hidden]) :is(.modebtn,.mode-career){animation:cardIn .3s cubic-bezier(.3,1.5,.5,1) backwards}
   #m-sub.fly-quick:not([hidden]) :is(.modebtn,.mode-career){animation-duration:.25s;animation-delay:0s}   /* Return: shorter and without offset */
   @keyframes cardIn{from{transform:translateY(calc(60px / var(--ui-scale,1))) rotate(2deg);opacity:0}}
