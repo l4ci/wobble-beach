@@ -1,5 +1,5 @@
 import type { AdminAccounts, AdminStats } from '@wobble/shared';
-import { ROUTES } from '@wobble/shared/protocol';
+import { ROUTES, type AdminConnections } from '@wobble/shared/protocol';
 import type { AccountView } from '../ui/contracts/account';
 import type { AdminView } from '../ui/contracts/admin';
 import type { AccountReply, AccountRequests } from './account-request';
@@ -27,10 +27,10 @@ const idleRead = <T>(): AdminRead<T> => ({ data: null, status: 'idle', request: 
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
   let generation = 0;
-  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), reads = [stats, accounts];
+  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), connections = idleRead<AdminConnections>(), reads = [stats, accounts, connections];
   let previousSession = d.account().session, previousKey = authKey();
   let deniedSession: AccountView['session'] | undefined;
-  /** A 429 holds both admin reads until this time: refusals are shown, never retried in a loop (#1655). */
+  /** A 429 holds all admin reads until this time: refusals are shown, never retried in a loop (#1655). */
   let waitUntil = 0, waitTimer = 0;
   const now = d.now ?? Date.now, schedule = d.schedule ?? ((ms: number, fn: () => void) => { setTimeout(fn, ms); });
   const waiting = (): boolean => now() < waitUntil;
@@ -66,10 +66,12 @@ export function createAdminService(d: AdminDeps) {
     get allowed() { return allowed(); },
     get stats() { return allowed() ? stats.data : null; },
     get accounts() { return allowed() ? accounts.data : null; },
+    get connections() { return allowed() ? connections.data : null; },
+    get connectionsStatus() { return allowed() ? connections.status : 'denied'; },
     get accountsStatus() { return allowed() ? accounts.status : 'denied'; },
     get status() { return allowed() ? stats.status : 'denied'; },
   };
-  /** The one request lifecycle of both reads: guard, stale-drop, denial, 429, reply check. */
+  /** The one request lifecycle of all reads: guard, stale-drop, denial, 429, reply check. */
   async function load<T>(read: AdminRead<T>, route: { method: string; path: string; res(v: unknown): v is T }, query = ''): Promise<void> {
     if (!allowed()) { read.data = null; d.changed(); return; }
     if (waiting()) { read.status = 'rate-limited'; d.changed(); return; }
@@ -81,7 +83,7 @@ export function createAdminService(d: AdminDeps) {
       if (!currentRequest()) return;
       const status = statusOf(reply);
       if (status === 401 || status === 403) {
-        // Denial on either read closes both surfaces until the account is revalidated.
+        // Denial on one read closes all surfaces until the account is revalidated.
         deniedSession = d.account().session; generation++;
         for (const r of reads) { r.data = null; r.status = 'denied'; }
         d.changed();
@@ -98,6 +100,7 @@ export function createAdminService(d: AdminDeps) {
     view,
     refresh: () => load(stats, ROUTES.adminStats),
     loadAccounts: (cursor?: string) => load(accounts, ROUTES.adminAccounts, cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`),
+    loadConnections: () => load(connections, ROUTES.adminConnections),
     syncAuth() { sync(); d.changed(); },
   };
 }

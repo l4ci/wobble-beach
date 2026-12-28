@@ -106,7 +106,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     referral:(ids,at)=>{for(const id of ids)referrals.payoutNow(id,at);}},brackets,fenced);
   const achievements=memoryAchievementClaimStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,progress);
   const shop=memoryShopStore(guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION);
-  const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets,opts.startMarkSince);
+  const tournaments=memoryTournamentStore(matches,guard,accountId=>collections.get(accountId)?.collection,ledger,ECONOMY_VERSION,brackets,{live:economyOn,fenced},opts.startMarkSince);
   // The cutover (#1347 T1) opens from every stored account save, as the PostgreSQL store reads `account_collections`.
   const cutover=memoryEconomyCutover(ledger.cutover,()=>[...collections.keys()].map(id=>[id,saved(id)!.collection] as const),(a,p,b)=>progress.freeze(a,p,b),(a,p,c,at)=>quests.closeAtOpening(a,p,c,at));
   // Invite friends (#1703): the binding runs in `select`, the payout as the closing's last effect (`referral`, #2239).

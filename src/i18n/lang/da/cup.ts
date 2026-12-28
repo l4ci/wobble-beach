@@ -51,6 +51,7 @@ export const daCup = {
   'cup.byAbsence': "uden kamp",
   'cup.byLot': "lodtrækning",
   'cup.wins': "{name} vinder!",
+  'cup.prize': "+{n} guld for turneringssejren",
   'cup.over': "Turneringen er slut",
   'cup.menu': "Menu",
   'cup.new': "Ny turnering",

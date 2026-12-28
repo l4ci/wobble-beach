@@ -8,7 +8,7 @@ import { recordingCanvas } from '../fx/recording-canvas';
 
 /** #2253: mouth parts declare how they combine with the expression mouth; face.ts names no part id. */
 const DECLARED: Readonly<Record<string, MouthCombo>> = {
-  icingsmile: 'hidden', lollipop: 'closed', pipe: 'closed', snorkel: 'closed', tongue: 'noTongue', fangs: 'noTeeth',
+  icingsmile: 'hidden', lollipop: 'closed', pipe: 'closed', snorkel: 'closed', farmerstraw: 'closed', oxygenmask: 'hidden', tongue: 'noTongue', fangs: 'noTeeth',
 };
 
 function record(kind: FaceKind, combo?: MouthCombo): string[] {

@@ -27,6 +27,8 @@ export const trOnline = {
   "online.status.rankedSearchingIn": "Ranked {mode} rakibi aranıyor …",
   "online.status.quickInstead": "BUNUN YERİNE HIZLI MAÇ",
   "online.status.classicInstead": "Classic oyna",
+  "online.status.otherWaiting": "Şu anda {mode} modunda bekleyen biri var.",
+  "online.status.switchMode": "{mode} moduna geç",
   "online.rating.rated": "Puanın: {rating}",
   "online.rating.ratedIn": "{mode} puanın: {rating}",
   "online.rating.provisional": "Geçici puanın: {rating}",

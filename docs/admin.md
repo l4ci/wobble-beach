@@ -6,7 +6,7 @@ Confirmed admin accounts see an **Admin** entry in the settings. The view loads 
 
 ## Access rules
 
-For `GET /api/admin/stats` (including the optional `tracking` section of `AdminStats`) and `GET /api/admin/accounts`:
+For `GET /api/admin/stats` (including the optional `tracking` section of `AdminStats`), `GET /api/admin/accounts` and `GET /api/admin/connections`:
 
 - Each request checks session, current server role and cloud readiness, and uses the shared auth request limit: no session 401, no admin role 403, limit 429, locked deletion journal 503.
 - Responses carry `Cache-Control: no-store`.
@@ -43,9 +43,10 @@ Wait for readiness first. The test database is disposable; the tests empty their
 - **Home** (opens first): current visits and the link to **Statistics**.
 - **Statistics**: live values with five game modes, a 7/30-day switch, the referrer list, and verified bot match win rates by personality and difficulty.
 - **Accounts**: account and device totals, the list "Last online per account".
+- **Connections**: the relay in use, this month's estimated relay data, the share of connections over the relay and the failed ones by reason ([below](#connections-and-relay-data)).
 - **System**: six storage values, open rooms of this instance, the daily code/quick table. Sizes use B, KiB, MiB or larger, with the exact byte count below.
 
-Tabs are local view state. **Refresh** keeps tab and period; X and Escape leave the view. On each opening the account list loads only when **Accounts** is first selected; after that **Refresh** also reloads the first account page. Missing visit data shows as **Unavailable** on Home; other data stays reachable in its tabs.
+Tabs are local view state. **Refresh** keeps tab and period; X and Escape leave the view. On each opening the account list loads only when **Accounts** is first selected, and the connections only when **Connections** is; after that **Refresh** also reloads the first account page and the connections. Missing visit data shows as **Unavailable** on Home; other data stays reachable in its tabs.
 
 ## Visits and events
 
@@ -91,6 +92,16 @@ The table groups matches by the bot's personality and difficulty level. Each cel
 The existing **7 / 30 days** switch selects UTC calendar days, including the running day. The chart has one line per personality: daily for 7 days, Monday-start UTC weeks for 30 days. The first and current weeks can be partial; the first bucket is labelled by its first day in the selected window. The difficulty filter affects the chart and its accessible values table; the summary table keeps all three levels. Pointer/tap readouts and the accessible table include sample counts, and name a rate from fewer than 10 matches as a small sample. Weekly and combined-level percentages use total wins divided by total matches, rather than averaging percentages. Refresh keeps the selected period and level; reopening Admin resets them.
 
 **Wire:** the optional `bots` field of `GET /api/admin/stats` is `{ window: 'utc-days', minMatches: 10, days: [{ day, personality, level, matches, playerWins }] }`. It covers the same 30 UTC days as the daily series and contains only groups with matches. It adds no account, profile, device or match identifiers. The existing `growth` and `tracking.daily` contracts are unchanged. Missing, malformed or unreadable bot data shows **Unavailable**, while a valid empty period shows **No verified bot matches**. A failed bot read leaves the other statistics available. No new tracking or retention policy is introduced; these aggregates use the existing match ledger.
+
+## Connections and relay data
+
+`GET /api/admin/connections` (#3007) returns totals only: no name, account, address or room. The tab has three parts.
+
+- **Relay:** the relay that gives new access, and whether access is available, starting or stopped. One sentence gives the reason when our own relay has taken over: the monthly limit is reached, Cloudflare gives no access, or its key is missing in the settings. The server asks Cloudflare again every 30 seconds after a fault, but never without a key. States and causes: [deploy.md](deploy.md#state-and-failures). **Single requests** counts how often our own relay served one request because Cloudflare had no access ready. The server keeps this number in memory, so it starts at zero with each start of the API; the time is shown below it.
+- **This month:** the row of the current UTC month in `relay_month`, in decimal gigabytes, with the limit and the first day of the next count. It is our server's estimate and too high on purpose ([Free traffic](deploy.md#free-traffic)). The API writes it every minute, so it can lag by that much. The exact amount is only in the Cloudflare account; the budget alert there is the second line. Without a row and without Cloudflare, the tab says that nothing is counted.
+- **Last 30 UTC days:** the share of connections over the relay with the counts behind it, and the failed connections by reason, from `connect_outcome_daily` ([Daily connection counts](deploy.md#daily-connection-counts-2581)). Both players of a match report, so one match usually counts twice. Below **100 connections** (`ADMIN_MIN_CONNECTIONS`) the tab says that the share is not reliable yet. With 100 connections, a share of 15 % is only sure to about 7 points either way. All counts are lower bounds.
+
+**Wire:** `{ asOf, relay: { active, cloudflare, ownSingles, since }, month: { bytes, limit, resets } | null, outcomes: { days, opened, relayed, minOpened, failures: [{ reason, count }] } }`. `active` is `cloudflare`, `own` or `null`; `cloudflare` is `ok`, `starting`, `failing`, `no-key`, `used-up` or `null` (not set up). `active: 'own'` beside a `cloudflare` state means that our own relay has taken over. The page accepts a `reason` it does not know (up to 64 characters) and counts it under "Other reason". A store error returns 503 with `connections-unavailable`, never zeros.
 
 ## Last online per account
 

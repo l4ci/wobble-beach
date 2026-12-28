@@ -43,7 +43,7 @@ describe.each([
 // #2997: tails, arms, wings, claws and raised tentacles swing with the movement; feet and whatever lies on the ground stay still.
 const ANIMALS = [
   'pandabody', 'octopusbody', 'seagullbody', 'penguincostume', 'catbody', 'lionbody', 'frogbody', 'beebody', 'crabbody',
-  'chickenbody', 'giraffebody', 'flamingobody', 'dinobody', 'unicornbody',
+  'chickenbody', 'giraffebody', 'flamingobody', 'dinobody', 'unicornbody', 'dragonbody',
 ] as const;
 const FULL = [1, -1].map(k => ({ a: k * SWING_FULL.a, b: k * SWING_FULL.b }));
 type Pass = 'over' | 'behind';
@@ -72,7 +72,7 @@ describe('what swings', () => {
     const still = new Set(local(id, 0, pass, FULL[0]).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`));
     return local(id, 0, pass).filter(([x, y]) => keep(x, y)).filter(([x, y]) => !still.has(`${x.toFixed(2)},${y.toFixed(2)}`)).length;
   };
-  it.each(['catbody', 'lionbody', 'giraffebody', 'chickenbody', 'seagullbody', 'penguincostume', 'pandabody', 'flamingobody', 'dinobody', 'unicornbody'])('%s swings its tail', (id) => {
+  it.each(['catbody', 'lionbody', 'giraffebody', 'chickenbody', 'seagullbody', 'penguincostume', 'pandabody', 'flamingobody', 'dinobody', 'unicornbody', 'dragonbody'])('%s swings its tail', (id) => {
     expect(moved(id, 'behind', (x, y) => x < -28 && y > 28)).toBeGreaterThan(0);
   });
   it.each(['beebody', 'crabbody', 'catbody', 'lionbody', 'giraffebody', 'pandabody', 'frogbody', 'seagullbody', 'penguincostume', 'chickenbody', 'flamingobody'])('%s swings the near and the far limb', (id) => {

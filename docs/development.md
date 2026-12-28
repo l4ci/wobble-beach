@@ -65,7 +65,7 @@ The build writes `.vite/first-load.json` from the import graph. The check splits
 | `language` (S4) | start part and late part of each language's texts | the part's chunk and its imports outside the menu's entry and boot chunks |
 | `parts` (S5) | skin part file (`src/render/skins/parts/<name>.ts`, loaded on demand since #2091) | the part chunk and the helper chunks it imports, minus the menu's entry and boot chunks |
 
-Texts come in two parts per language (#2951). `src/i18n/lang/<code>/start.ts` is in the first load. `late.ts` holds what only the late screens show (`admin`, `board`, `cup`, `watch`, `late-screens`); it loads with the first late screen or while the menu is idle, and a late screen waits for it. Put a new text of a late screen in one of those files. `tests/unit/i18n/late-texts.test.ts` fails when code of the start uses a late key.
+Texts come in two parts per language (#2951). `src/i18n/lang/<code>/start.ts` is in the first load. `late.ts` holds what only the late screens show (`admin`, `board`, `cosmetics`, `cup`, `watch`, `late-screens`); it loads with the first late screen or while the menu is idle, and a late screen waits for it. Put a new text of a late screen in one of those files. `tests/unit/i18n/late-texts.test.ts` fails when code of the start uses a late key.
 
 Each file is gzipped separately at level 9 and counted once per row. Fonts: a font the HTML preloads always counts. A face that only CSS names with a `unicode-range` counts when the table of the language the page shows has a character that face draws. Faces of one family are tried last-declared first, so `ı` and `œ` go to the latin face and fetch no latin-ext. Today only `pl` and `tr` pull latin-ext. Other local CSS resources always count.
 

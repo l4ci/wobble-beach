@@ -14,10 +14,10 @@ const LOOSE = [
   'longhair', 'santabeard', 'fumanchu',
   'boardshorts', 'bucketspadebelt', 'checkedcoat', 'chickenbody',
   'mummybody', 'samuraiarmor', 'tongue', 'ninjasuit',
-  'avengercape', 'musketeerhat', 'dogtags', 'wizardbeard',
+  'avengercape', 'musketeerhat', 'dogtags', 'wizardbeard', 'alienantennae',
   // Animal bodies: tails, arms, wings, claws and raised tentacles (#2997)
   'catbody', 'lionbody', 'giraffebody', 'pandabody', 'beebody', 'crabbody', 'frogbody', 'octopusbody',
-  'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody',
+  'seagullbody', 'penguincostume', 'flamingobody', 'dinobody', 'unicornbody', 'dragonbody',
 ] as const;
 
 /** Candidates left rigid; the reason for each is in the PR table (nothing hangs, flops or trails on them). */

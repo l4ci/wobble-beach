@@ -434,7 +434,8 @@ test('ranked: from 30 s Quick match is a button the player presses; signing in o
 
 // #1632: inspect every tab directly, including each independently mounted state.
 for (const [id, states] of Object.entries({
-  'admin-tile': ['number', 'zero', 'unavailable', 'size'],
+  'admin-tile': ['number', 'zero', 'unavailable', 'size', 'word'],
+  'admin-connections': ['ready', 'limit-reached', 'fault', 'no-key', 'starting', 'own-limit-reached', 'own-fault', 'own-no-key', 'own-starting', 'own-only', 'no-relay', 'few-connections', 'small-amount', 'empty', 'all-reasons', 'other-reason', 'idle', 'loading', 'error', 'rate-limited', 'denied'],
   'admin-home': ['ready', 'loading', 'error', 'denied', 'unavailable'],
   'admin-system': ['ready', 'loading', 'error', 'denied', 'unavailable'],
   'admin-tracking': ['recorded', 'period-30', 'zero', 'loading', 'error', 'denied', 'unavailable', 'older-server'],
@@ -452,7 +453,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [320, 568], [844, 390]]
     const { openVerifiedFrame } = await import('./verified-frame');
     await openVerifiedFrame(page, 'admin-home', 'ready');
     await expect(page.locator('#m-title')).toHaveText('Admin');
-    for (const tab of ['home', 'statistics', 'accounts', 'system']) {
+    for (const tab of ['home', 'statistics', 'accounts', 'connections', 'system']) {
       await page.locator(`#admin-tab-${tab}`).click();
       await expect(page.locator(`#admin-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
       expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
@@ -476,7 +477,7 @@ for (const [width, height] of [[1280, 800], [768, 1024], [320, 568], [844, 390]]
 test('1632 admin: all eight locales render every tab without missing translations', async ({ page }) => {
   for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) {
     const frame = await openCase(page, 'admin-home', { query: `${pristine}&locale=${locale}&viewport=390x844` });
-    for (const tab of ['home', 'statistics', 'accounts', 'system']) {
+    for (const tab of ['home', 'statistics', 'accounts', 'connections', 'system']) {
       await frame.locator(`#admin-tab-${tab}`).click();
       await expect(frame.locator('#m-admin')).not.toContainText(/admin\./);
     }

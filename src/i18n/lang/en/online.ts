@@ -29,6 +29,8 @@ export const enOnline = {
   'online.status.rankedSearchingIn': 'Looking for a Ranked {mode} opponent …',
   'online.status.quickInstead': 'PLAY QUICK MATCH INSTEAD',
   'online.status.classicInstead': 'Play Classic',
+  'online.status.otherWaiting': 'Somebody is waiting in {mode} right now.',
+  'online.status.switchMode': 'Switch to {mode}',
   'online.rating.rated': 'Your rating: {rating}',
   'online.rating.ratedIn': 'Your {mode} rating: {rating}',
   'online.rating.provisional': 'Your provisional rating: {rating}',
