@@ -133,13 +133,13 @@ for (const [name, before, after, dressed] of [
 
 // #2950: what a match is played in is what its replay records. The wiring passes the date on at the start and at the automatic rematch.
 const recorded = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(); return s.replayRecorder?.snapshot(s.match, 'play').scenery?.seasons ?? null; });
-async function openBots(page: Page, date: string) {
+async function openBots(page: Page, date: string, mode: 'bot' | 'bots' = 'bots') {
   await page.clock.setFixedTime(new Date(date));
-  await seedPage(page, { preset: PRESETS.player });
+  await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'week-seeded' } });   // a reload keeps the open match
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bots"]');
+  await page.click(`.modebtn[data-mode="${mode}"]`);
 }
 test('a match records the week it is played in @desktop', async ({ page }) => {
   await openBots(page, '2027-04-22T12:00:00');
@@ -158,4 +158,19 @@ for (const [name, before, after, seasons] of [
   const identity = await page.evaluate(() => { const s = window.__wbDebug!.session(); s.match.phase = 'over'; s.match.autoRestart = 1; return s.matchIdentity; });
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().matchIdentity)).toBeGreaterThan(identity);
   expect(await recorded(page)).toEqual(seasons.length ? [] : ['weekFairy']);
+});
+test('a match from the last evening of the week goes on in the week after a reload @desktop', async ({ page }) => {
+  const seasons = () => page.evaluate(() => window.__wbDebug!.seasons!());
+  await openBots(page, '2027-04-25T23:50:00', 'bot');
+  await page.click('#m-play');
+  await expect.poll(() => recorded(page)).toEqual(['weekFairy']);
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#m-pause')).toBeVisible();
+  await page.clock.setFixedTime(new Date('2027-04-26T00:10:00'));
+  await page.reload();
+  await expectBooted(page);
+  expect(await seasons()).toEqual([]);
+  await page.locator('#m-step1 [data-om-continue]').click();
+  await expect(page.locator('#m-pause')).toBeVisible();
+  expect(await seasons()).toEqual(['weekFairy']);
 });

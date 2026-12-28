@@ -259,5 +259,5 @@ function installDebug(h: MatchInputs & Pick<MatchGroup, 'debug' | 'seasons' | 'r
     spawnGimmick(fxState, mathRng, { arena: S.arena, fx: shownFx(fx, visibleFeatures(S)), view, night: isNight(shownDaytime(S.daytime, visibleFeatures(S))), seasons: h.seasons(), reducedMotion: h.reducedMotion() }, type);
     if (x !== undefined && fxState.gimmicks.length > before) fxState.gimmicks[before]!.x = x;
   }, () => h.online.online.service?.dropLink(), () => h.online.online.service?.exportLog(), debug.setLink, debug.setFixture, { view, paint: () => h.input.frame.draw(), scene: () => h.input.frame.buildScene() }, h.seasonCalendar.pin), window);
-  debug.attach(coreDebugMembers(h.core));
+  debug.attach({ ...coreDebugMembers(h.core), seasons: h.seasons });
 }
