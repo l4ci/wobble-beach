@@ -2,7 +2,9 @@ import { decl } from './account.decl';
 export { order } from './account.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { cardRoot, screenSrc as src } from '../case-setup';
-import type { AdminStats } from '@wobble/shared';
+import type { AdminPlaytestNumbers, AdminStats } from '@wobble/shared';
+import { MOVES_STANDARD } from '../../../src/config/moves';
+import type { PlaytestSave } from '../../../src/ui/contracts/admin';
 import type { AccountView, SignOutOthersView } from '../../../src/ui/contracts/account';
 import { cur, collection, demoAdminAccounts, demoAdminConnections, demoAdminPlaytest, demoStatsAdmin, serviceModel, setCurrent, type ServiceOptions, type Writable } from '../net-fixture';
 import { click } from '../acts';
@@ -223,6 +225,18 @@ const setConnections = ({ relay, month, outcomes }: { relay?: Partial<Connection
 };
 const relayState = (state: RelayStateName) => (): string => t(relayStateKey(state), { date: new Date('2027-01-01').toLocaleDateString(getLang(), { day: 'numeric', month: 'short', timeZone: 'UTC' }) });
 /** Types into the field of a number, as an admin does. */
+const VOTES = (crouch: number[], spike: number[], dive: number[]) => ({ crouch: { up: crouch[0]!, down: crouch[1]! }, spike: { up: spike[0]!, down: spike[1]! }, dive: { up: dive[0]!, down: dive[1]! } });
+/** Set 1 without a change, or three saved sets with their votes (#3065). */
+const demoNumbers = (saved: boolean): AdminPlaytestNumbers => {
+  const two = { ...MOVES_STANDARD, diveLength: 240 }, three = { ...two, spikePower: 1.7, spikeCooldown: 150 }, asOf = '2026-12-28T14:30:00.000Z';
+  const old = [{ set: 1, players: 12, moves: VOTES([9, 3], [9, 0], [4, 8]), matches: { bot: 30, online: 16 } }, { set: null, players: 5, moves: VOTES([3, 2], [4, 1], [2, 2]), matches: { bot: 21, online: 4 } }];
+  if (!saved) return { asOf, active: { no: 1, numbers: MOVES_STANDARD }, log: [], sets: old };
+  return { asOf, active: { no: 3, numbers: three },
+    log: [{ set: 3, numbers: three, at: '2026-12-28T13:10:00.000Z', accountId: '00000000-0000-4000-8000-000000000001', name: 'Mika' }, { set: 2, numbers: two, at: '2026-12-27T18:05:00.000Z', accountId: null, name: null }],
+    sets: [{ set: 3, players: 0, moves: VOTES([0, 0], [0, 0], [0, 0]), matches: { bot: 6, online: 1 } }, { set: 2, players: 15, moves: VOTES([10, 5], [14, 1], [13, 2]), matches: { bot: 50, online: 21 } }, ...old] };
+};
+/** The next save ends like this. */
+const saveEnds = (how: PlaytestSave) => (): void => { cur().ctx.cloud!.admin!.savePlaytestNumbers = async () => { if (how === 'saved') Object.assign(cur().adminView, { playtestNumbers: demoNumbers(true) }); return Promise.resolve(how); }; typeNumber('spikePower', '190'); click('#admin-numbers-save'); };
 const typeNumber = (id: string, value: string): void => { const field = document.querySelector<HTMLInputElement>(`#an-${id}`)!; field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); };
 const adminCase = (id: string, title: string, description: string, expectations: StateExpectation[]): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: id === 'admin-playtest' ? [...adminSources, src('admin-playtest.ts', 'adminPlaytestFigures / mountAdminPlaytest', '#admin-playtest')] : id === 'admin-connections' ? [...adminSources, src('admin-connections.ts', 'adminConnectionFigures / mountAdminConnections', '#admin-connections')] : id === 'admin-bots' ? [...adminSources, src('admin-bots.ts', 'adminBots / adminBotsFigures / adminBotsChart', '#admin-bots')] : adminSources, owners: ['m-admin'], expectations,
@@ -318,9 +332,12 @@ const adminCases: LibraryCase[] = [
     { state: 'error', selector: '#admin-playtest-status', text: key('admin.playtest.error'), act: setAdmin({ playtest: null, playtestStatus: 'error' }) },
     { state: 'rate-limited', selector: '#admin-playtest-status', text: key('admin.rate-limited'), act: setAdmin({ playtest: null, playtestStatus: 'rate-limited' }) },
     { state: 'denied', selector: '#admin-playtest[hidden]', act: setAdmin({ allowed: false }) },
+    { state: 'sets', selector: '#admin-playtest-sets [data-set="2"][aria-pressed="true"]', text: () => t('admin.numbers.set', { set: 2 }), act: () => { setAdmin({ allowed: true, playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: demoNumbers(true), playtestNumbersStatus: 'ready' })(); click('#admin-playtest-sets [data-set="2"]'); } },
+    { state: 'sets', selector: '#admin-playtest-sets [data-set="0"]', text: key('admin.numbers.version1') },
   ]),
   adminCase('admin-numbers', 'Admin · numbers of the playtest moves', 'Every number as a slider and a field. A value out of range stays in its field with a message and stops the trial match.', [
-    { state: 'ready', selector: '[data-number="spikePower"] .an-foot span', text: () => t('admin.numbers.standardIs', { value: '160' }), act: () => { setAdmin({ allowed: true })(); click('#admin-playtest-view [data-view="numbers"]'); } },
+    { state: 'ready', selector: '[data-number="spikePower"] .an-foot span', text: () => t('admin.numbers.standardIs', { value: '160' }), act: () => { setAdmin({ allowed: true, playtestNumbers: demoNumbers(false), playtestNumbersStatus: 'ready' })(); click('#admin-playtest-view [data-view="numbers"]'); } },
+    { state: 'ready', selector: '#admin-numbers-save[aria-disabled="true"]' },
     { state: 'ready', selector: '#admin-numbers-discard[hidden]' },
     { state: 'changed', selector: '[data-number="spikePower"].new .an-new', text: key('admin.numbers.new'), act: () => { typeNumber('spikePower', '180'); typeNumber('diveTicks', (0.5).toLocaleString(getLang())); } },
     { state: 'changed', selector: '#admin-numbers-status', text: () => t('admin.numbers.changed', { count: 2 }) },
@@ -328,6 +345,18 @@ const adminCases: LibraryCase[] = [
     { state: 'out-of-range', selector: '#admin-numbers-try[aria-disabled="true"]' },
     { state: 'one-to-standard', selector: '[data-number="spikePower"]:not(.new) .an-reset[hidden]', act: () => { click('[data-number="spikePower"] .an-reset'); } },
     { state: 'discarded', selector: '#admin-numbers-status', text: key('admin.numbers.none'), act: () => { click('#admin-numbers-discard'); } },
+    { state: 'save-failed', selector: '#admin-numbers-status.bad', text: key('admin.numbers.failed'), act: saveEnds('failed') },
+    { state: 'save-failed', selector: '#an-spikePower', value: '190' },
+    { state: 'save-conflict', selector: '#admin-numbers-status.bad', text: key('admin.numbers.conflict'), act: saveEnds('conflict') },
+    { state: 'save-limited', selector: '#admin-numbers-status.bad', text: key('admin.numbers.limited'), act: saveEnds('rate-limited') },
+    { state: 'saved', selector: '#admin-numbers-status:not(.bad)', text: () => t('admin.numbers.saved', { set: 3 }), act: saveEnds('saved') },
+    { state: 'saved', selector: '#admin-numbers-history [data-set="3"] .an-new', text: key('admin.numbers.active') },
+    { state: 'load-set', selector: '#admin-numbers-history [data-set="2"] [data-load]', text: key('admin.numbers.load'), act: () => { click('#admin-numbers-history [data-set="2"] [data-load]'); } },
+    { state: 'load-set', selector: '#an-diveLength', value: '60' },
+    { state: 'all-to-standard', selector: '#admin-numbers-all[hidden]', act: () => { click('#admin-numbers-all'); } },
+    { state: 'loading', selector: '#admin-numbers-status', text: key('admin.numbers.loading'), act: () => { click('#admin-numbers-discard'); setAdmin({ playtestNumbers: null, playtestNumbersStatus: 'loading' })(); } },
+    { state: 'not-loaded', selector: '#admin-numbers-status', text: key('admin.numbers.error'), act: setAdmin({ playtestNumbersStatus: 'error' }) },
+    { state: 'rate-limited', selector: '#admin-numbers-status', text: key('admin.rate-limited'), act: setAdmin({ playtestNumbersStatus: 'rate-limited' }) },
   ]),
   { ...decl('trial-bar'), title: 'Admin · bar over a trial match', group: 'Screens', owners: ['trial-bar'], description: `Which numbers play, the restart with the other ones, and the way back to the page. ${NOTE}`,
     sources: [src('trial-bar.ts', 'mountTrialBar', '#trial-bar')], capabilities: 'Real bar with a fixture port; no match.',

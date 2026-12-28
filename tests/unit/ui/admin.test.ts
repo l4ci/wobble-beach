@@ -21,9 +21,9 @@ function dom() {
   const get = (id: string) => appended.get(id) ?? d.get(id);
   return { ...d, get };
 }
-function context(view: Omit<AdminView, 'accounts' | 'accountsStatus' | 'connections' | 'connectionsStatus' | 'playtest' | 'playtestStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
+function context(view: Omit<AdminView, 'accounts' | 'accountsStatus' | 'connections' | 'connectionsStatus' | 'playtest' | 'playtestStatus' | 'playtestNumbers' | 'playtestNumbersStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), loadPlaytest: vi.fn(async () => {}), open } }, router: { show }});
+  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), loadPlaytest: vi.fn(async () => {}), loadPlaytestNumbers: vi.fn(async () => {}), savePlaytestNumbers: vi.fn(async () => 'failed' as const), open } }, router: { show }});
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
