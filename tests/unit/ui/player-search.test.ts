@@ -29,7 +29,7 @@ describe('3067 player search state', () => {
     await s.answer(0, found(row('Mala')));
     expect(s.search.view()).toMatchObject({ text: ' mal ', status: 'ready', players: [row('Mala')] });
   });
-  it.each([['m', false], ['ma', true], ['龙王', true], ['#', false], ['#123', false], ['#1234', true], ['Max#', false], ['Max#12', false], ['Max#1234', true], ['Max#12a', true], ['  m ', false]])('AC-2 %s can find somebody: %s', async (text, can) => {
+  it.each([['m', false], ['ma', true], ['龙王', true], ['#', false], ['#123', false], ['#1234', true], ['Max#', true], ['Team #1', true], ['Max#1234', true], ['Max#12a', true], ['  m ', false]])('AC-2 %s can find somebody: %s', async (text, can) => {
     expect(searchable(text)).toBe(can);
     const s = setup();
     s.search.type(text); await s.pause();

@@ -27,8 +27,8 @@ export interface PlayerSearch {
 
 const IDLE: PlayerSearchView = { text: '', status: 'idle', players: [] };
 
-/** Whether a search can find anybody: `FRIEND_SEARCH_MIN` characters, and no player number (4 digits or more) that is still being typed. */
-export const searchable = (text: string): boolean => [...text.trim()].length >= FRIEND_SEARCH_MIN && !/#\d{0,3}$/.test(text.trim());
+/** Whether a search can find anybody: `FRIEND_SEARCH_MIN` characters, and no `#` with a player number (4 digits or more) that is still being typed. A name may end in `#` and digits (`Team #1`). */
+export const searchable = (text: string): boolean => [...text.trim()].length >= FRIEND_SEARCH_MIN && !/^#\d{0,3}$/.test(text.trim());
 
 /** The state behind the search field. An answer counts only for the newest text; `changed` runs after every change. */
 export function createPlayerSearch(search: FriendsUi['search'], changed: () => void): PlayerSearch {
