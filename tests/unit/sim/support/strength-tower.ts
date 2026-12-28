@@ -63,14 +63,17 @@ function scriptedPair(tower: boolean, side: Side, rng: Rng): Script {
   };
 }
 
-/** Share of `matches` that the team with a tower wins against the same team without one, and the share of play it stood. Sides alternate. */
-export function towerWins(matches: number, seed0: number): { wins: number; stood: number } {
+/**
+ * Share of `matches` that the scripted team with a tower wins and the share of play it stood. Sides alternate. The other team is the same
+ * script without a tower, or two Medium bots; `tower: false` measures the script alone.
+ */
+export function towerWins(matches: number, seed0: number, { bots = false, tower = true } = {}): { wins: number; stood: number } {
   installMoves(MOVES);
-  const cfg = teamConfig(PEOPLE, { moves: 1 });
+  const cfgs = ([0, 1] as const).map(side => teamConfig(bots ? [side === 1, side === 0, side === 1, side === 0] : PEOPLE, { moves: 1 }));
   let wins = 0, stood = 0, play = 0;
   for (let i = 0; i < matches; i++) {
-    const side = (i % 2) as Side, m = freshState(), rng = seededRng(seed0 + i), inputs = [IDLE, IDLE, IDLE, IDLE] as [InputFrame, InputFrame, ...InputFrame[]];
-    const teams = ([0, 1] as const).map(s => scriptedPair(s === side, s, seededRng(90_000 + seed0 + i * 2 + s)));
+    const side = (i % 2) as Side, cfg = cfgs[side]!, m = freshState(), rng = seededRng(seed0 + i), inputs = [IDLE, IDLE, IDLE, IDLE] as [InputFrame, InputFrame, ...InputFrame[]];
+    const teams = ([0, 1] as const).filter(s => !bots || s === side).map(s => scriptedPair(tower && s === side, s, seededRng(90_000 + seed0 + i * 2 + s)));
     restartMatch(m, cfg, rng);
     let winner: Side | undefined;
     for (let t = 0; t < MAX_TICKS && winner === undefined; t++) {
