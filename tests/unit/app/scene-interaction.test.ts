@@ -410,7 +410,7 @@ describe('2943 a tap on the figure of an arena', () => {
     const fxState = createFxState(), secret = vi.fn(), tap = vi.fn(() => 'window');
     fxState.extra = extra();
     const s = createSceneInteraction({
-      arena: () => ({ sea: false, sun: () => undefined, tap, tapExtra: () => under }) as never,
+      arena: () => ({ sea: false, sun: () => undefined, tap, tapExtra: () => under && { id: under, part: 0 } }) as never,
       view: { ox: 0, oy: 0, s: 1, y0: 0 }, fx: { sun: false, gimmicks: true } as never, fxState, rng: seededRng(1),
       session: { profile: {} as never, ballR: 20, daytime: 'noon', purist: false }, match: { phase: 'play', ball: { x: 700, y: 100 } },
       blobs: [], clouds: [], menuOpen: () => menuOpen, secret, postVisible: () => false, boundsVisible: () => false,

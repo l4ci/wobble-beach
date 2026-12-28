@@ -64,14 +64,14 @@ Six theme weeks a year (#2950) fill gaps between the holidays. A week is a seaso
 
 To open a week, add its ball (Shell, 110 gold, `season` set to the week, in no set), its row in `WEEK_SETS`, and its name for the menu flag in `WEEK_NAMES` (`src/ui/screens/main-menu.ts`, text `menu.week.<week>` in eight languages; it is part of the first load, so only open weeks have one). The sets stay on sale all year. In the week the wardrobe shows its category first: the ball, then every set of the week, also those above the player's level. The main menu shows a still violet flag under the profile chip; it opens that category. It follows midnight while the menu stays open. Purist, a player without a profile, the notice of a match in progress and the account hint hide it. Bots wear a whole set of the week in place of random parts, two bots in one match never the same one; career bots keep their own outfit, and Purist shows the default look. One arena is decorated at its outer edges (`WEEK_DECOR` in `src/render/arenas/week-decor.ts`): it is painted once into the cached picture, and Purist and the switch for extras turn it off. The chance of that arena stays the same.
 
-| Week | 2027 | Open |
-| --- | --- | --- |
-| Fairy Tale | April 19 to 25 | yes |
-| Space | May 17 to 23 | no |
-| Ocean | July 19 to 25 | no |
-| Champions | August 16 to 22 | no |
-| Superhero | September 13 to 19 | no |
-| Time Travel | November 8 to 14 | no |
+| Week | 2027 | 2028 | Open |
+| --- | --- | --- | --- |
+| Fairy Tale | April 19 to 25 | April 24 to 30 | yes |
+| Space | May 17 to 23 | not dated yet | no |
+| Ocean | July 19 to 25 | not dated yet | no |
+| Champions | August 16 to 22 | not dated yet | no |
+| Superhero | September 13 to 19 | not dated yet | no |
+| Time Travel | November 8 to 14 | not dated yet | no |
 
 ## Contact sheet and quality checks
 

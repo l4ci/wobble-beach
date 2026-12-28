@@ -2822,7 +2822,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
       return activateSpot(hit, x, y);
     },
     /** The small figure of the arena under a tap (#2943). It lies over the older targets, so ask it before `tap`. */
-    tapExtra: (x: number, y: number, viewScale: number): ArenaExtraId | null => (fx.gimmicks ? figure.hit(x, y, viewScale) : null),
+    tapExtra: (x: number, y: number, viewScale: number): { id: ArenaExtraId; part: number } | null => (fx.gimmicks ? figure.hit(x, y, viewScale) : null),
     /** Sky, clouds and water, without the rocks of the cove (`paintHeadlands`). The sea and sky gimmicks go over this and under `paintFront`. */
     paintBack(seconds: number, reduced: boolean, y0: number) {
       still = reduced;

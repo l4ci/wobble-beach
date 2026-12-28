@@ -344,7 +344,7 @@ const canvasArenaActors: LibraryCase = {
 
 const canvasArenaExtras: LibraryCase = {
   ...decl('canvas-arena-extras'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arena extras', group: artworkGroup,
-  description: 'The small figure of an arena in each of its poses, by day and by night. The city cat sleeps on the roof, wakes up by itself every two to three minutes and watches the ball. The moon flower grows with the points and opens at the end of the match. Both answer a tap.',
+  description: 'The small figure of an arena in each of its poses, by day and by night. The city cat sleeps on the roof, wakes up by itself every two to three minutes and watches the ball. The moon flower grows with the points and opens at the end of the match. The prairie dogs come out by themselves and duck after a smash, the cuckoo calls the number of the set in the set break, and the chameleon takes the colour of the last scorer. All answer a tap.',
   sources: [{ file: 'src/render/arenas/extras.ts', symbol: 'extraPainter' }, { file: 'src/fx/arena-extras.ts', symbol: 'updateExtra' }],
   owners: ['backdrop'], obligations: [], capabilities: 'Production arena layers with the figure held in one pose.',
   expectations: EXTRA_STATES.map(state=>({state,selector:`canvas[data-arena-extra="${state}"][data-drawn="true"]`})),
@@ -352,7 +352,7 @@ const canvasArenaExtras: LibraryCase = {
     const [{drawArena,forgetArena},{seededRng}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng')]);
     const grid=sheet('Arena extras'),owner=createFxState();
     // The arenas change least often: each one is built once by day and once by night.
-    for(const arena of ['city','moon'] as const)for(const light of ['day','night'] as const)for(const {id,pose,at,state} of EXTRA_POSES.filter(p=>p.arena===arena)){
+    for(const arena of ['city','moon','canyon','snow','jungle','lake','cove','stadium'] as const)for(const light of ['day','night'] as const)for(const {id,pose,at,state} of EXTRA_POSES.filter(p=>p.arena===arena)){
       const {canvas,paint}=figure(grid,'arenaExtra',`${id}-${pose}-${light}`,200,160),x0=-249,x1=1049,ox=100-(x0+at[0]*(x1-x0)/1000),oy=80-at[1];
       paint.setTransform(1,0,0,1,ox,oy);
       drawArena(paint,{id:arena,owner,identity:0,reduced:false},{view:{s:1,ox,oy,dpr:1,x0,x1,y0:0,y1:600},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:60,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],extra:{...extraAtRest(id),...state},sandTex:canvas,rng:seededRng(490),daytime:light==='day'?'noon':'night'});
