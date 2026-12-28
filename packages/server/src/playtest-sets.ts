@@ -1,6 +1,7 @@
+import type { PlaytestMatch, PlaytestSet } from '@wobble/shared/protocol';
+
 /** Numbers of the playtest moves as the rules of a match carry them (#3065). The store compares them and never reads them. */
-export type PlaytestNumbers = Readonly<Record<string, number>>;
-export interface PlaytestSet { no: number; numbers: PlaytestNumbers }
+export type PlaytestNumbers = PlaytestSet['numbers'];
 /** One change of the active set. `accountId` is empty once the account is deleted; `name` is its public name, if it has one. */
 export interface PlaytestSetChange { set: number; numbers: PlaytestNumbers; at: number; accountId: string | null; name: string | null }
 export const PLAYTEST_LOG_LINES = 50;
@@ -17,6 +18,9 @@ export interface PlaytestSetStore {
   find(numbers: PlaytestNumbers): Promise<number | null>;
   has(no: number): Promise<boolean>;
 }
+
+/** Finished playtest matches on one set. `set` null: version 1 of the moves, from before the sets. */
+export type PlaytestSetMatches = { set: number | null } & Record<PlaytestMatch, number>;
 
 export function memoryPlaytestSetStore(standard: PlaytestNumbers): PlaytestSetStore {
   const sets: PlaytestNumbers[] = [], changes: PlaytestSetChange[] = [];

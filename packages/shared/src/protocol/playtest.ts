@@ -44,6 +44,11 @@ export function isPlaytestVoteMessage(v: unknown): v is PlaytestVoteMessage {
     && typeof v.comment === 'string' && v.comment.length <= PLAYTEST_COMMENT_MAX && !CONTROL.test(v.comment);
 }
 
-/** Answer of `GET /playtest`: whether the server takes votes now, and whether it pairs playtest players online. */
-export interface PlaytestState { votes: boolean; online?: true }
-export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean' && (v.online === undefined || v.online === true);
+/** A set of numbers of the moves (#3065). Only the shape is checked here; the ranges are the simulation's (`isMovesRules`). */
+export interface PlaytestSet { no: number; numbers: Readonly<Record<string, number>> }
+export const isPlaytestNumbers = (v: unknown): v is PlaytestSet['numbers'] => plain(v) && Object.values(v).every(n => typeof n === 'number' && Number.isFinite(n));
+export const isPlaytestSet = (v: unknown): v is PlaytestSet => plain(v) && isPlaytestSetNo(v.no) && isPlaytestNumbers(v.numbers);
+
+/** Answer of `GET /playtest`: whether the server takes votes now, whether it pairs playtest players online, and the numbers new matches use. */
+export interface PlaytestState { votes: boolean; online?: true; set?: PlaytestSet }
+export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean' && (v.online === undefined || v.online === true) && (v.set === undefined || isPlaytestSet(v.set));

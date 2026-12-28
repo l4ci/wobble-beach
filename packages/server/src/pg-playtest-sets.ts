@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { withTransaction } from './pg-transaction';
-import { PLAYTEST_LOG_LINES, type PlaytestNumbers, type PlaytestSet, type PlaytestSetStore } from './playtest-sets';
+import type { PlaytestSet } from '@wobble/shared/protocol';
+import { PLAYTEST_LOG_LINES, type PlaytestNumbers, type PlaytestSetMatches, type PlaytestSetStore } from './playtest-sets';
 
 type Db = pg.Pool | pg.PoolClient;
 const LAST = 'SELECT s.set_no AS no,s.numbers FROM playtest_set_log l JOIN playtest_sets s USING(set_no) ORDER BY l.id DESC LIMIT 1';
@@ -38,7 +39,6 @@ export function pgPlaytestSetStore(pool: pg.Pool, standard: PlaytestNumbers): Pl
   };
 }
 
-export interface PlaytestSetMatches { /** null: version 1 of the moves, from before the sets. */ set: number | null; bot: number; online: number }
 /** Finished playtest matches per set of numbers, newest set first and version 1 last. A set without a match is not in the list. */
 export async function playtestSetMatches(pool: pg.Pool): Promise<PlaytestSetMatches[]> {
   return (await pool.query<PlaytestSetMatches>(`SELECT s.set_no AS set,count(*) FILTER (WHERE t.mode='bot')::int AS bot,count(*) FILTER (WHERE t.mode='online')::int AS online
