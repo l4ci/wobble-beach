@@ -298,9 +298,9 @@ describe('live watching: the spectator (#2895)', () => {
     expect(await m.host.next(200)).toBeNull();
   });
 
-  it('refuses inputs that no player can make', async () => {
+  it.each(['Azzzz*60', 'Fg*60', 'Fw*60'])('refuses inputs that no player of a match one can watch can make: %s', async body => {   // Fg, Fw: the moves of the playtest (#2982)
     const m = await watching(await start());
-    m.host.send({ t: 'watch-inputs', from: 0, n: 60, body: 'Azzzz*60' });
+    m.host.send({ t: 'watch-inputs', from: 0, n: 60, body });
     expect([await m.viewer.next(), await m.viewer.next()]).toContainEqual({ t: 'end', reason: 'unavailable' });
   });
 });
