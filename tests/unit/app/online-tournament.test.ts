@@ -79,6 +79,12 @@ describe('the way into a room', () => {
     expect(w.cup.view()).toMatchObject({ phase: 'ended', reason: 'kicked' });
     expect(w.seats.has(TOKEN)).toBe(false);
   });
+  it('lets a removed player come back with the token of the same room', async () => {
+    const w = world(); w.cup.join(TOKEN); await w.enter();
+    w.cup.join(TOKEN); expect(w.cup.view().phase).toBe('room');
+    w.last().say({ t: 'end', reason: 'kicked' }); w.cup.join(TOKEN);
+    expect(w.cup.view()).toMatchObject({ phase: 'connecting', reason: null, token: TOKEN });
+  });
 });
 
 describe('a lost connection', () => {
@@ -345,6 +351,11 @@ describe('the gold for first place', () => {
     await w.pass(60_000);
     expect(w.cup.view()).toMatchObject({ phase: 'over', reason: null, prize: null });
     expect(w.sockets).toHaveLength(n);
+  });
+  it('stays with the bracket when the same room is opened again', async () => {
+    const w = await finished(0), n = w.sockets.length, tour = w.cup.view().tour;
+    w.cup.join(TOKEN);
+    expect(w.cup.view()).toMatchObject({ phase: 'over', token: TOKEN }); expect(w.cup.view().tour).toBe(tour); expect(w.sockets).toHaveLength(n);
   });
   it('is gone in the next tournament', async () => {
     const w = await finished(0); w.last().say({ t: 'prize', gold: 60 });

@@ -31,6 +31,16 @@ button.cup-place{cursor:pointer}
 /* The bracket's fades stand at its own edges. */
 .cup-bracket{position:relative}
 .cup-ended{padding:var(--space-4) 0;text-align:center}
+/* The host's friends who are online: the wobble, the name with the state, and the button. */
+.cup-friends{list-style:none;margin:var(--space-2) 0 0;padding:0}
+.cup-friend{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-3);box-sizing:border-box;min-height:58px;padding:5px 7px;border-radius:12px}
+.cup-friend:nth-child(odd){background:rgba(29,35,64,.06)}
+.cup-friend b,.cup-friend small{display:block;overflow-wrap:anywhere;line-height:1.2}
+.cup-friend small{font-weight:700;font-size:14px;color:var(--text-hint)}
+.cup-friend .btn{margin:0;min-height:44px}
+.cup-friend .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
+.cup-friend .btn:disabled{opacity:.55;cursor:default}
+.cup-hint{margin:var(--space-3) 0;font-weight:600;line-height:1.35;color:var(--text-hint)}
 .cup-time{font-variant-numeric:tabular-nums}
 .cup-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--space-2);margin-top:var(--space-2)}
 .cup-face{display:flex;align-items:center;gap:var(--space-2);min-width:0;text-align:left}

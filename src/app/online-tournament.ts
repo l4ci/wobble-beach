@@ -254,7 +254,8 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
       if (rules !== null) begin(() => ({ t: 'create', pass: entryPass, look: d.look(), places: next.places, rules }));
     },
     join(room) {
-      if (token === room || (phase === 'running' && !isOut())) return;
+      // After an end the same token asks again: the host may have invited a removed player back.
+      if ((token === room && phase !== 'ended') || (phase === 'running' && !isOut())) return;
       reset(); token = room;
       begin(rejoin(room));
     },

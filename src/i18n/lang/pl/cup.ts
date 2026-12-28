@@ -68,4 +68,12 @@ export const plCup = {
   'cup.offline': "Turniej jest teraz niedostępny.",
   'cup.rejoin': "Spróbuj ponownie",
   'cup.edit': "Zmień",
+  'cup.invite': "Zaproś znajomych",
+  'cup.inviteGo': "Zaproś",
+  'cup.invited': "Zaproszono",
+  'cup.inviteHint': "Znajomym, którzy nie są online, wyślij link.",
+  'cup.inviteNone': "Nikt ze znajomych nie jest teraz online.",
+  'cup.inviteLimit': "Za dużo zaproszeń. Spróbuj ponownie za minutę.",
+  'cup.inviteFailed': "Nie można teraz zaprosić gracza {name}.",
+  'cup.offer': "{name} zaprasza cię na turniej.",
 } as const satisfies Record<keyof typeof deCup, Msg>;

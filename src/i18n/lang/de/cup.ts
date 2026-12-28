@@ -68,4 +68,12 @@ export const deCup = {
   'cup.offline': "Das Turnier ist gerade nicht erreichbar.",
   'cup.rejoin': "Noch einmal versuchen",
   'cup.edit': "Ändern",
+  'cup.invite': "Freunde einladen",
+  'cup.inviteGo': "Einladen",
+  'cup.invited': "Eingeladen",
+  'cup.inviteHint': "Wer nicht online ist, bekommt von dir den Link.",
+  'cup.inviteNone': "Gerade ist keiner deiner Freunde online.",
+  'cup.inviteLimit': "Zu viele Einladungen. Versuche es in einer Minute erneut.",
+  'cup.inviteFailed': "{name} kann gerade nicht eingeladen werden.",
+  'cup.offer': "{name} lädt dich zu einem Turnier ein.",
 } as const satisfies Record<string, Msg>;

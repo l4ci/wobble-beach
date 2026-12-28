@@ -68,4 +68,12 @@ export const daCup = {
   'cup.offline': "Turneringen kan ikke nås lige nu.",
   'cup.rejoin': "Prøv igen",
   'cup.edit': "Ret",
+  'cup.invite': "Inviter venner",
+  'cup.inviteGo': "Inviter",
+  'cup.invited': "Inviteret",
+  'cup.inviteHint': "Send linket til dem, der ikke er online.",
+  'cup.inviteNone': "Ingen af dine venner er online lige nu.",
+  'cup.inviteLimit': "For mange invitationer. Prøv igen om et minut.",
+  'cup.inviteFailed': "{name} kan ikke inviteres lige nu.",
+  'cup.offer': "{name} inviterer dig til en turnering.",
 } as const satisfies Record<keyof typeof deCup, Msg>;

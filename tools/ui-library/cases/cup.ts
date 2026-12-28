@@ -3,10 +3,12 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { t, type TextKey } from '../../../src/i18n';
 import { treeOf } from '../../../src/app/online-tournament';
 import type { CupMatch, CupPlayer, CupUi, CupView } from '../../../src/ui/contracts/online-tournament';
+import type { TourInviteFriend, TourInvitesUi, TourOfferView } from '../../../src/ui/contracts/tour-invites';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
 import type { OnlineReturnState } from '../../../src/ui/contracts/open-match';
-import { click } from '../acts';
+import { click, until } from '../acts';
 import { cardRoot, screenSrc as src } from '../case-setup';
+import { specimen } from '../scaffold';
 import { serviceModel } from '../net-fixture';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { decl } from './cup.decl';
@@ -49,7 +51,7 @@ let back: OnlineReturnState | null = null;
 let show: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
 
 /** A controlled port: what the player asks for is emitted. The clock stands still, so a countdown keeps its number. */
-async function mount(fixture: FixtureContext, view: CupView): Promise<void> {
+async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvitesUi): Promise<void> {
   const [{ mountCup }, svc] = await Promise.all([import('../../../src/ui/screens/cup'), serviceModel(fixture, { profile: true })]);
   const emit = (name: string) => (value?: unknown): void => fixture.emit({ name: `cup.${name}`, value });
   let shown = view;
@@ -58,6 +60,7 @@ async function mount(fixture: FixtureContext, view: CupView): Promise<void> {
     ready: emit('ready'), watch: emit('watch'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
   };
   svc.ctx.cup = port;
+  if (invites) svc.ctx.invites = { ...invites, invite: emit('invite') };
   back = null;
   svc.ctx.openMatch = { view: () => null, now: () => 0, continue() {}, giveUp() {}, online: () => ({ view: () => back && { ...back, texts: onlineReturnTexts(back) }, go: emit('back-in-match'), dismiss: emit('give-match-up') }) };
   const handle = mountCup(cardRoot(), svc.ctx);
@@ -71,6 +74,60 @@ const cupCase = (id: string, title: string, description: string, view: () => Cup
   expectations, mount: fixture => mount(fixture, view()),
 });
 const TITLE = '#m-title';
+
+const friendOf = (i: number, state: TourInviteFriend['state'], invited = false): TourInviteFriend => {
+  const { name, color, ball, skin } = LOOKS[i]!;
+  return { publicId: `FixturePublicId${String(i).padStart(7, '0')}`, name, look: { skin: skin.id, parts: skin.parts, color, ball }, state, invited };
+};
+let asked: { friends: TourInviteFriend[]; problem: ReturnType<TourInvitesUi['problem']> } = { friends: [], problem: null };
+const INVITES: TourInvitesUi = { canInvite: () => true, friends: () => asked.friends, problem: () => asked.problem, opened() {}, invite() {}, offer: () => null, accept() {}, decline() {} };
+/** The open list with these friends. */
+const list = (friends: TourInviteFriend[], problem: typeof asked.problem = null) => (): void => {
+  asked = { friends, problem }; show(room(3));
+  if (document.querySelector('#cup-foot [data-act="invite"]')) click('#cup-foot [data-act="invite"]');
+};
+const FRIENDS = [friendOf(1, 'online', true), friendOf(4, 'online'), friendOf(6, 'online'), friendOf(3, 'match')];
+const inviteCase: LibraryCase = {
+  ...cupCase('cup-invite', 'invite friends', 'The host opens the list from the room: friends who are online with Invite (emits cup.invite), grey once they were asked, friends in a match without a button. Everybody else gets the link. An error puts the button back and says why.', () => room(3), [
+    { state: 'online', selector: TITLE, text: key('cup.invite'), act: async () => { list(FRIENDS)(); await until('.cup-friend .beach-figure > canvas[data-ready]'); } },
+    { state: 'online', selector: '.cup-friend:nth-child(2) .btn.primary:enabled', text: key('cup.inviteGo') },
+    { state: 'online', selector: '.cup-friend .beach-figure > canvas[data-ready]' },
+    { state: 'online', selector: '.cup-hint', text: key('cup.inviteHint') },
+    { state: 'online', selector: '#cup-foot [data-act="share"]', text: key('cup.share') },
+    { state: 'online', selector: '#cup-foot [data-act="invited"]', text: key('screens.profile.done') },
+    { state: 'invited', selector: '.cup-friend:nth-child(1) .btn:disabled', text: key('cup.invited'), act: list(FRIENDS) },
+    { state: 'in-match', selector: '.cup-friend:nth-child(4) small', text: key('screens.friends.groupMatch'), absent: '.cup-friend:nth-child(4) button', act: list(FRIENDS) },
+    { state: 'error', selector: '#cup-foot > p', text: () => t('screens.challenge.busy', { name: 'Sunny' }), act: list(FRIENDS, { name: 'Sunny', reason: 'busy' }) },
+    { state: 'nobody', selector: '#cup-main > .cup-note', text: key('cup.inviteNone'), absent: '.cup-friends', act: list([]) },
+    { state: 'room-button', selector: '#cup-foot [data-act="invite"]', text: key('cup.invite'), act: () => { list(FRIENDS)(); click('#cup-foot [data-act="invited"]'); } },
+  ]),
+  mount: fixture => { asked = { friends: FRIENDS, problem: null }; return mount(fixture, room(3), INVITES); },
+};
+
+let offer: TourOfferView | null = null, showOffer: (next: TourOfferView) => void = () => { throw new Error('No offer fixture is mounted'); };
+const OFFER: TourOfferView = { name: 'Marlin', taken: 5, settings: SETTINGS };
+const offerCase: LibraryCase = {
+  ...decl('tour-offer'), title: 'Online tournament · invitation', group: 'Screens',
+  description: `A friend is asked to join: who invites, the rules of the room and how many places are taken. Accept and Decline emit; Back and Escape decline. ${NOTE}`,
+  sources: [{ file: 'src/ui/components/tour-offer.ts', symbol: 'mountTourOffer', selector: '#tour-offer' }], owners: ['#menu'],
+  obligations: ['When an offer may show is covered by the unit tests of the service, the way over the server by server tests.'], capabilities: 'Canonical production component; controlled invitation port.',
+  expectations: [
+    { state: 'offer', selector: '#tour-offer:not([hidden]) #to-message', text: key('cup.offer', { name: 'Marlin' }), act: () => showOffer(OFFER) },
+    { state: 'offer', selector: '#to-title', text: key('cup.title') },
+    { state: 'offer', selector: '#to-places', text: key('cup.filled', { n: 5, m: 8 }) },
+    { state: 'offer', selector: '#to-accept', text: key('screens.friends.accept'), focused: true },
+    { state: 'offer', selector: '#to-decline', text: key('screens.friends.decline') },
+    { state: 'offer-custom', selector: '#to-rules .pill:nth-child(6)', act: () => showOffer({ ...OFFER, settings: { places: 8, rules: { ...SETTINGS.rules, custom: { ...CUSTOM_DEFAULT, on: true, gravity: .7 } } } }) },
+  ],
+  async mount(fixture) {
+    const { mountTourOffer } = await import('../../../src/ui/components/tour-offer');
+    specimen(fixture.card, 'Invitation to a tournament');
+    const answer = (name: string) => (): void => { fixture.emit({ name }); offer = null; };
+    offer = OFFER;
+    const { render } = mountTourOffer(document.getElementById('menu')!, { offer: () => offer, accept: answer('offer.accept'), decline: answer('offer.decline') });
+    showOffer = next => { offer = next; render(); };
+  },
+};
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases: LibraryCase[] = [
@@ -103,6 +160,8 @@ export const catalogCases: LibraryCase[] = [
     { state: 'guest', selector: '#cup-foot [data-act="leave"]', text: key('cup.leave') },
     { state: 'no-watching', selector: '.cup-grid', absent: '.cup-watch', act: () => show({ ...room(6, 3), watchable: false }) },
   ]),
+  inviteCase,
+  offerCase,
   cupCase('cup-run-ready', 'next match', 'The own next match on top with both players and the time that is left, the bracket below with the running matches. Ready emits cup.ready. After a lost connection of the opponent the box turns red and says what happens then.', () => running([ready(), live([4, 2]), done(winners()[2]!, [15, 11])]), [
     { state: 'ready', selector: '.cup-turn h3', text: () => t('cup.next', { round: t('tour.round.quarter') }) },
     { state: 'ready', selector: '.cup-turn .cup-time', text: '0:24' },

@@ -68,4 +68,12 @@ export const ctxCup = {
   'cup.offline': "Reason: no answer from the server.",
   'cup.rejoin': "Yellow button that tries to join again. Keep under 24 characters.",
   'cup.edit': "Button of the host in the open room: changes places and rules. Keep under 12 characters.",
+  'cup.invite': "Button in the room, and ribbon title of the list it opens: the host invites friends. Keep under 22 characters.",
+  'cup.inviteGo': "Yellow button behind a friend in that list. Keep under 14 characters.",
+  'cup.invited': "The same button, grey, after the invitation was sent. Keep under 20 characters.",
+  'cup.inviteHint': "Note under that list: friends who are offline are not in it, the host sends them the link to the room.",
+  'cup.inviteNone': "Text in the place of the list while no friend is online.",
+  'cup.inviteLimit': "Text under the list after more than five invitations in a minute.",
+  'cup.inviteFailed': "Text under the list: the server refused the invitation; {name} is the friend.",
+  'cup.offer': "Text of the dialog a friend sees: {name} is the host. Buttons: Accept and Decline.",
 } satisfies Record<keyof typeof deCup, string>;

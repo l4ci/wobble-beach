@@ -26,7 +26,11 @@ import type { NavigationGroup } from './navigation/wire';
 import type { AppCore } from './core';
 import { wireAudio } from './audio-wiring';
 import { createChallenges } from './challenges';
+import { createTournamentInvites } from './tournament-invites';
+import { dismissStack } from '../ui/dismiss-stack';
 import { mountFriendChallenge } from '../ui/components/friend-challenge';
+import type { mountTourOffer } from '../ui/components/tour-offer';
+import { loadLateTexts } from '../i18n';
 import { inMatch } from '../game/in-match';
 
 /** What the bootstrap needs from the built game. */
@@ -98,7 +102,8 @@ export function wire(core: AppCore): Wired {
   let challengePrompt: ReturnType<typeof mountFriendChallenge> | undefined;
   const challenges = createChallenges({
     friends: account.friends.view, signedIn: () => !!account.identity.view.session,
-    visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), now: () => Date.now(),
+    // One dialog at a time: an open invitation to a tournament is answered first.
+    visible: () => !document.hidden && !invites.offer(), inMatch: () => inMatch(core.host.app), now: () => Date.now(),
     send: message => account.presence.sendChallenge(message),
     changed: () => {
       const closing = challenges.view().state === 'idle';
@@ -114,15 +119,39 @@ export function wire(core: AppCore): Wired {
       menuScreensSlot.ref.onlineStatus.open('lobby');
     },
   });
-  account.presence.subscribe({ challenge: challenges.receive, connected: challenges.connected, watchPass: live.identify });
-  resetChallengeIdentity = challenges.reset;
   const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, live, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
+  let offerDialog: ReturnType<typeof mountTourOffer> | 'loading' | undefined;
+  const invites = createTournamentInvites({
+    friends: account.friends.view, poll: account.friends.poll, signedIn: () => !!account.identity.view.session,
+    visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), blocked: () => challenges.view().state !== 'idle',
+    // Not `menuOpen()`: that is also true for the bracket on one device, while #menu is hidden.
+    now: () => Date.now(), menuOpen: () => !document.getElementById('menu')!.classList.contains('hidden'), 
+    // Some native dialogs are no layer of the stack.
+    layers: () => dismissStack.seen + document.querySelectorAll('dialog[open]').length,
+    cup: cup.view, send: message => account.presence.sendInvite(message),
+    join: room => { cup.join(room); cup.open(); },
+    changed: () => {
+      if (profileScreensSlot.bound && !profileScreensSlot.ref.cupScreen.el.hidden) profileScreensSlot.ref.cupScreen.render();
+      if (offerDialog === 'loading') return;
+      if (offerDialog) { offerDialog.render(); return; }
+      if (!invites.offer()) return;
+      // The first offer loads its dialog and the texts of the tournament.
+      offerDialog = 'loading';
+      Promise.all([import('../ui/components/tour-offer'), loadLateTexts()]).then(([m]) => { offerDialog = m.mountTourOffer(document.getElementById('menu')!, invites); },
+        () => { offerDialog = undefined; invites.reset(); });
+    },
+  });
+  account.presence.subscribe({
+    challenge: challenges.receive, invite: invites.receive, watchPass: live.identify,
+    connected: ready => { challenges.connected(ready); invites.connected(ready); },
+  });
+  resetChallengeIdentity = () => { challenges.reset(); invites.reset(); };
   const perf = createPerfOverlay({
     app: core.host.app, kv: localStorageKv(), link: () => online.online.service,
     visible: () => fpsOverlayVisible(menuSlot.ref.menu.menuOpen(), routing.router.visible()), scoreBox: () => matchScreensSlot.ref.scoreBox(),
   });
   const context = buildUiContext({
-    challenges, live, cup, perf,
+    challenges, live, cup, invites, perf,
     core, account, match, online, routing, navigation: match, destination: { dest }, menu: menuSlot.ref,
     menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     input: inputSlot.ref,
@@ -150,9 +179,9 @@ export function wire(core: AppCore): Wired {
   return {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     step: () => {
-      account.presence.match(inMatch(core.host.app)); challenges.update();
+      account.presence.match(inMatch(core.host.app)); challenges.update(); invites.update();
       h.frame.step(); audio.frame(); cup.update();
-      account.presence.match(inMatch(core.host.app)); challenges.update();
+      account.presence.match(inMatch(core.host.app)); challenges.update(); invites.update();
     },
     openRoomLink: () => { h.navigation.start(); if (core.host.S.profile) { cup.resume(); if (h.returns.stored()) void h.returns.load(); } },
     startAccount: () => startAccount(account, { core, mainMenu: menuScreens.mainMenu, rerenderVisible: () => { h.rerenderAllVisible(); }, resumeSession: navigation.resumeSession }),

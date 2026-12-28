@@ -11,7 +11,7 @@ import { createSignalAdmission } from '../signal-admission';
 import { createBudget, sendBounded } from '../signal-budget';
 import { guarded } from '../socket-guard';
 import { winnerOfLog } from '../tournament-log';
-import { createTournamentRooms, type TourConn, type TourWho } from '../tournament-rooms';
+import { createTournamentRooms, type TourConn, type TournamentRooms, type TourWho } from '../tournament-rooms';
 import type { WatchHub } from '../watch';
 
 /** Sockets in total and per address (16 players can share one), new ones and passes per address and minute, what one socket may say per minute, how long it may stay without its first message, and what may wait unsent. */
@@ -23,7 +23,7 @@ const PASS_MS = 60_000, PASSES_MAX = 5_000, /** Unused passes one address may ho
  * Tournaments between devices (#2892): `POST /tournament/pass` names the account or guest device over HTTP and answers a single-use pass;
  * the socket `GET /tournament` redeems it with its first message, so no secret goes into a URL.
  */
-export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'matches', 'matches' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}, watch?: WatchHub): void {
+export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'matches', 'matches' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}, watch?: WatchHub): Pick<TournamentRooms, 'invitable' | 'seated'> {
   const l = { ...DEFAULTS, ...limits };
   const verifier = createVerifier(DEFAULT_MATCH_LIMITS, clock.now);
   const tours = createTournamentRooms({ now: clock.now, randomInt: max => randomInt(max), reserve: (players, tour) => rooms.reserveChallenge(players, tour), watch, verify: log => winnerOfLog(verifier, log),
@@ -87,4 +87,5 @@ export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' |
     }));
     socket.on('close', () => { clearTimeout(silent); live.delete(socket); budget.release(id); tours.lost(conn); free(); closed(); });
   });
+  return tours;
 }

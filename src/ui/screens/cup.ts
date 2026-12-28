@@ -1,4 +1,4 @@
-import { TOUR_PLACES, type TourPlaces, type WatchLook } from '@wobble/shared/protocol';
+import { TOUR_PLACES, type TourInviteReason, type TourPlaces, type WatchLook } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../config/rules';
 import { formatSeconds } from '../../config/display-format';
 import { COLORS, DEFAULT_COLOR, type ColorName } from '../../data/colors';
@@ -14,11 +14,11 @@ import { chips, keepControlFocus } from '../components/chips';
 import { closeButton } from '../components/close-button';
 import { createPodium } from '../components/podium';
 import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
-import { matchLengthLabel } from '../components/rule-icons';
-import { customRulePills, rulePills } from '../components/rule-pills';
+import { tourRulePills } from '../components/rule-pills';
 import { toast } from '../components/toast';
 import type { SessionQuery } from '../context';
 import type { OpenMatchPorts } from '../contracts/open-match';
+import type { TourInvitesUi } from '../contracts/tour-invites';
 import type { CupSettings, CupUi, CupView } from '../contracts/online-tournament';
 import { closestTarget, esc } from '../dom';
 import { entryLink } from '../entry-link';
@@ -52,12 +52,13 @@ export const cupLink = (loc: Pick<Location, 'origin' | 'pathname'>, token: strin
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface CupPorts {
   cup?: CupUi;
+  invites?: TourInvitesUi;
   openMatch?: OpenMatchPorts;
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   query: Pick<SessionQuery, 'features'>;
 }
-type Act = 'open' | 'save' | 'cancel' | 'change' | 'share' | 'start' | 'leave' | 'kick' | 'ban' | 'ready' | 'ask' | 'stay' | 'menu' | 'new' | 'retry';
+type Act = 'open' | 'save' | 'cancel' | 'change' | 'share' | 'start' | 'leave' | 'kick' | 'ban' | 'ready' | 'ask' | 'stay' | 'menu' | 'new' | 'retry' | 'invite' | 'invited';
 
 const button = (act: Act, key: TextKey, className = '', params = {}, disabled = false): string =>
   `<button type="button" class="btn${className && ` ${className}`}" data-act="${act}"${disabled ? ' disabled' : ''}>${esc(t(key, params))}</button>`;
@@ -67,6 +68,7 @@ const REASONS: Record<NonNullable<CupView['reason']>, TextKey> = {
   kicked: 'cup.kicked', banned: 'cup.banned', closed: 'cup.closed', 'not-found': 'cup.notFound', full: 'cup.full', started: 'cup.started', limit: 'cup.limit', moved: 'cup.moved',
   'bad-request': 'cup.offline', pass: 'cup.offline', left: 'cup.closed', offline: 'cup.offline',
 };
+const INVITE_ERRORS: Record<TourInviteReason, TextKey> = { offline: 'screens.challenge.offline', busy: 'screens.challenge.busy', 'rate-limited': 'cup.inviteLimit', unavailable: 'cup.inviteFailed' };
 const NO_RETRY: readonly CupView['reason'][] = ['banned', 'closed', 'not-found', 'started', 'left'];
 
 /** A tournament between devices (#2892): the form that opens a room, the room, the bracket while it runs, and the end. */
@@ -83,10 +85,10 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     online: () => { const ui = ctx.openMatch?.online?.(); return ui ? { view: offered, go: ui.go, dismiss: ui.dismiss } : null; },
   });
   /** The host changes the open room; the host's chosen player; the question before giving up. */
-  let editing = false, picked: number | null = null, asking = false, shownFoot = '', shownTurn = '', until: number | null = null;
+  let editing = false, inviting = false, picked: number | null = null, asking = false, shownFoot = '', shownTurn = '', until: number | null = null;
   const drawRules = mountRuleControls('cup-', 'cupcu-', draft.rules, () => { render(); }, () => cupMaxSets(draft.places));
 
-  const figure = (look: WatchLook, face: ResultFigure['face'] = 'neutral', side: 0 | 1 = 0): ResultFigure =>
+  const figure = (look: Pick<WatchLook, 'skin' | 'color'>, face: ResultFigure['face'] = 'neutral', side: 0 | 1 = 0): ResultFigure =>
     ({ skin: normSkinRef(look.skin), fill: (COLORS[look.color as ColorName] ?? COLORS[DEFAULT_COLOR])[0], face, side, colorEffects: ctx.query.features.skins });
 
   function drawForm(): void {
@@ -97,13 +99,10 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     $('cup-length').textContent = min === null ? '' : t('cup.length', { n: draft.places, min });
     drawRules();
   }
-  function pills({ rules }: CupSettings): string {
-    return rulePills(rules.custom.on ? customRulePills(rules.custom) : [{ label: matchLengthLabel(rules.setsMode) }, { label: t(rules.turbo ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal') }]);
-  }
 
   function drawRoom(v: CupView): void {
     const host = v.players.some(p => p.me && p.host), chosen = host ? v.players.find(p => p.id === picked && !p.me) : undefined;
-    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t('cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${pills(v.settings)}</span>${host ? button('change', 'cup.edit') : ''}</div>${v.watchable ? `<p class="cup-watch">${esc(t('cup.watchNote'))}</p>` : ''}`, []);
+    writeTop(`<div class="cup-head"><span class="rule-pills"><span class="pill">${esc(t('cup.private'))}</span></span><b>${esc(t('cup.filled', { n: v.players.length, m: v.settings.places }))}</b><span class="rule-pills">${tourRulePills(v.settings.rules)}</span>${host ? button('change', 'cup.edit') : ''}</div>${v.watchable ? `<p class="cup-watch">${esc(t('cup.watchNote'))}</p>` : ''}`, []);
     const place = (p: CupView['players'][number]): string => {
       const badge = p.host ? `<span class="cup-badge host">${esc(t('cup.host'))}</span>` : !p.on ? `<span class="cup-badge">${esc(t('cup.away'))}</span>` : p.guest ? `<span class="cup-badge">${esc(t('cup.guest'))}</span>` : '';
       const body = `${beachPicture({ frame: 'card', sky: 'online', figures: 1, className: 'cup-pic' })}<b>${esc(p.look.name)}</b>${badge}`;
@@ -117,7 +116,20 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     const say = !host ? t('cup.waitHost', { name: v.players.find(p => p.host)?.look.name ?? '' }) : canStart(v) ? '' : t('cup.needMore');
     main.querySelector('.cup-note')!.textContent = [say, v.players.some(p => p.guest) ? t('cup.guestPay') : ''].filter(Boolean).join(' ');
     refocus(main, held);
-    writeFoot(`<span class="left">${button('leave', 'cup.leave')}</span>${button('share', 'cup.share')}${host ? button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : ''}`);
+    writeFoot(`<span class="left">${button('leave', 'cup.leave')}</span>${ctx.invites?.canInvite() ? button('invite', 'cup.invite') : ''}${button('share', 'cup.share')}${host ? button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : ''}`);
+  }
+
+  /** The friends who are online, each with the way to ask them; the others get the link. */
+  function drawInvites(invites: TourInvitesUi): void {
+    const friends = invites.friends(), problem = invites.problem(), held = focusKey(main);
+    const rows = friends.map(f => `<li class="cup-friend"><span class="cup-disc">${f.look ? beachFigure() : ''}</span><span><b>${esc(f.name)}</b><small>${esc(t(f.state === 'match' ? 'screens.friends.groupMatch' : 'screens.friends.groupOnline'))}</small></span>${
+      f.state === 'online' ? `<button type="button" class="btn${f.invited ? '' : ' primary'}" data-friend="${esc(f.publicId)}" aria-label="${esc(`${t(f.invited ? 'cup.invited' : 'cup.inviteGo')}: ${f.name}`)}"${f.invited ? ' disabled' : ''}>${esc(t(f.invited ? 'cup.invited' : 'cup.inviteGo'))}</button>` : ''}</li>`);
+    writeTop('', []);
+    writeMain(`${rows.length ? `<ul class="cup-friends">${rows.join('')}</ul>` : `<p class="cup-note">${esc(t('cup.inviteNone'))}</p>`}<p class="cup-hint">${esc(t('cup.inviteHint'))}</p>`,
+      friends.flatMap(f => (f.look ? [figure({ ...f.look, skin: { id: f.look.skin, parts: f.look.parts } })] : [])));
+    refocus(main, held);
+    // In the foot, which never scrolls away.
+    writeFoot(`${problem ? `<p role="status">${esc(t(INVITE_ERRORS[problem.reason], { name: problem.name }))}</p>` : ''}<span class="left">${button('share', 'cup.share')}</span>${button('invited', 'screens.profile.done')}`);
   }
 
   function turnBox(v: CupView, turn: CupTurn): { html: string; looks: ResultFigure[]; gone?: boolean } {
@@ -201,7 +213,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   }
 
   /** The key of the focused control under `host`, so that new markup hands the focus on. */
-  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : a.dataset.watch ? `[data-watch="${a.dataset.watch}"]` : '') : null; };
+  const focusKey = (host: HTMLElement): string | null => { const a = document.activeElement as HTMLElement | null; return a && host.contains(a) ? (a.dataset.act ? `[data-act="${a.dataset.act}"]` : a.dataset.player ? `[data-player="${a.dataset.player}"]` : a.dataset.friend ? `[data-friend="${a.dataset.friend}"]:enabled` : a.dataset.watch ? `[data-watch="${a.dataset.watch}"]` : '') : null; };
   function refocus(host: HTMLElement, key: string | null): void {
     if (key === null || host.contains(document.activeElement)) return;
     ((key && host.querySelector<HTMLElement>(key)) || $('cup-back')).focus({ preventScroll: true });
@@ -215,6 +227,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   function title(v: CupView): string {
     if (v.phase === 'new') return t('cup.create');
     if (editing) return t('cup.change');
+    if (inviting) return t('cup.invite');
     if (v.phase === 'over') { const { first } = podium(v.tour!); return first === null ? t('cup.over') : t('cup.wins', { name: v.players[first]!.look.name }); }
     return (v.phase === 'room' || v.phase === 'running') && v.owner ? v.owner.me ? t('cup.mine') : t('cup.of', { name: v.owner.look.name }) : t('cup.title');
   }
@@ -225,6 +238,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   function draw(): void {
     const v = cup.view();
     if (v.phase !== 'room' || !v.players.some(p => p.me && p.host)) { editing = false; picked = null; }
+    const invites = ctx.invites;
+    if (!invites?.canInvite()) inviting = false;
     if (v.phase !== 'running') { asking = false; shownTurn = ''; until = null; }
     const making = v.phase === 'new' || editing;
     el.dataset.phase = making ? 'new' : v.phase;
@@ -235,6 +250,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     $('cup-link').hidden = making || v.linked || (v.phase !== 'room' && v.phase !== 'running');
     if (v.phase !== 'over') { showPodium([], false); setPrize(null); }
     if (making) { drawForm(); writeFoot(editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>${button('save', 'cup.save', 'primary')}` : button('open', 'cup.openRoom', 'primary')); return; }
+    if (inviting && invites) { drawInvites(invites); return; }
     switch (v.phase) {
       case 'room': drawRoom(v); break;
       case 'running': if (v.tour) drawRun(v); break;
@@ -272,14 +288,18 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     menu: () => { if (cup.view().phase !== 'running') cup.leave(); ctx.home.to('m-sub'); },
     new: () => { cup.leave(); },
     retry: () => { cup.retry(); },
+    invite: () => { inviting = true; ctx.invites?.opened(); },
+    invited: () => { inviting = false; },
   };
   el.addEventListener('click', e => {
-    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, watch = closestTarget(e, '[data-watch]')?.dataset.watch;
+    const act = closestTarget(e, '[data-act]')?.dataset.act as Act | undefined, player = closestTarget(e, '[data-player]')?.dataset.player, friend = closestTarget(e, '[data-friend]')?.dataset.friend,
+      watch = closestTarget(e, '[data-watch]')?.dataset.watch;
     if (watch !== undefined) { cup.watch(Number(watch)); return; }
-    if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
+    if (friend !== undefined) ctx.invites?.invite(friend); else if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
     if (!el.hidden) render();
   });
-  $('cup-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
+  // Back goes from the list of friends to the room first.
+  $('cup-back').addEventListener('click', () => { if (inviting) { inviting = false; render(); } else ctx.home.to('m-sub'); });
   setInterval(() => { if (!el.hidden) tick(); }, 250);
-  return { el, def: CUP_DEF, render, open: () => { ctx.router.show(CUP_DEF.id); render(); }, noPlace: () => { toast(t('watch.fullText')); } };
+  return { el, def: CUP_DEF, render, open: () => { inviting = false; ctx.router.show(CUP_DEF.id); render(); }, noPlace: () => { toast(t('watch.fullText')); } };
 }
