@@ -9,6 +9,7 @@ import { drawBeach, globe, INK, robot, trophy, type BeachLayout, type BeachSky, 
 import { roundPostGradient } from './net';
 import { frontEyeCenter } from './skins/face';
 import { drawFigure } from './skins/figure';
+import { CROUCH_FLAT, MOVES_STANDARD } from '../config/moves';
 import { anchorFrames, blobGeometry } from './skins/geometry';
 import { loadSkinParts, resolveSkin } from './skins/registry';
 
@@ -46,6 +47,8 @@ function footShadow(c: Ctx, x: number, rx: number): void {
   c.beginPath(); c.ellipse(x, FEET + 1, rx, 3.4, 0, 0, Math.PI * 2); c.fill();
 }
 
+/** A full crouch as a new match draws it. */
+const CROUCH = MOVES_STANDARD.crouchHeight / CROUCH_FLAT;
 const geometry = (p: Pose) => blobGeometry({ wob: p.wob ?? 0, wobT: 0, sway: p.sway ?? 0, shrinkT: 0, low: p.low, long: p.long }, 0, 0);
 
 function wobble(c: Ctx, p: Pose): void {
@@ -198,7 +201,7 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   // The three playtest moves (#2982), in the poses the match draws.
   crouch: { accent: 'solo', paint(c) {
     footShadow(c, 0, 34);
-    wobble(c, { x: 0, size: 0.8, side: 0, color: 'Orange', low: 1, gaze: -Math.PI / 2 });
+    wobble(c, { x: 0, size: 0.8, side: 0, color: 'Orange', low: CROUCH, gaze: -Math.PI / 2 });
     ball(c, 4, 36, 12); path(c, [[-24, 14], [-10, 30]], false); path(c, [[16, 28], [30, 18]], true);
   } },
   spike: { accent: 'solo', paint(c) {
@@ -209,7 +212,7 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   dive: { accent: 'solo', paint(c) {
     footShadow(c, -4, 36);
     dash(c, -48, 64, 1);
-    wobble(c, { x: -6, size: 0.8, side: 0, color: 'Orange', face: 'smash', low: 1, long: 1, gaze: 0 });
+    wobble(c, { x: -6, size: 0.8, side: 0, color: 'Orange', face: 'smash', low: CROUCH, long: 1, gaze: 0 });
     ball(c, 44, 66, 12); path(c, [[48, 50], [54, 26]], true);
   } },
 };

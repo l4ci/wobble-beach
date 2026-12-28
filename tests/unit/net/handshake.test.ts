@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { delayFor, guestHandshake, hostHandshake, type HandshakeGuest, type HandshakeHost } from '../../../src/net/handshake';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
@@ -162,14 +163,16 @@ describe('handshake', () => {
         expect(s.host_.error).toMatchObject({ reason: 'invalid' });
       });
     }
-    it('carries the playtest moves (#2982), and only the version this build plays', async () => {
-      const s = setup({ rules: { ...QUICK, moves: 1 }, expectRules: { ...QUICK, moves: 1 } });
+    it.each([1, MOVES_STANDARD, { ...MOVES_STANDARD, crouchHeight: 0.4 }] as const)('carries the playtest moves (#2982) with the numbers of the host (#3063): %j', async moves => {
+      const s = setup({ rules: { ...QUICK, moves }, expectRules: { ...QUICK, moves } });
       await s.pump(); s.host.start(); await s.pump(5);
-      expect(s.started.value?.rules).toEqual({ ...QUICK, moves: 1 });
-      for (const moves of [0, 2, '1', null]) {
+      expect(s.started.value?.rules).toEqual({ ...QUICK, moves });
+    });
+    it('refuses moves this build does not play and numbers outside their range (#2982, #3063)', async () => {
+      for (const moves of [0, 2, '1', null, { v: 2 }, { ...MOVES_STANDARD, v: 3 }, { ...MOVES_STANDARD, diveLength: 9999 }, { ...MOVES_STANDARD, more: 1 }]) {
         const bad = setup({ rules: QUICK, tamper: m => (m.t === 'hello' ? { ...m, rules: { ...m.rules, moves } } as NetMsg : m) });
         await bad.pump();
-        expect(bad.preview.error, String(moves)).toMatchObject({ reason: 'invalid' });
+        expect(bad.preview.error, JSON.stringify(moves)).toMatchObject({ reason: 'invalid' });
       }
     });
     it('a playtest and a normal quick match refuse each other (#2982)', async () => {

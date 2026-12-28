@@ -8,6 +8,7 @@ import { createAppState } from '../../../src/game/state';
 import { offRecord } from '../../../src/game/run-match';
 import { selectTeam, teamMatch } from '../../../src/game/team-match';
 import { checksumMatch } from '../../../src/sim/checksum';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
 import { replayMatch, type PlaceFrames } from '../../../src/sim/replay';
@@ -44,7 +45,7 @@ it.each(LINE_UPS)('starts the line-up %s %s %s %s with standard rules', (...bots
   s.turbo = true; s.setsMode = 5;
   selectTeam(s, bots, 2);
   expect(newGame(app, deps)).toBe(true);
-  expect(ruleInputs(s)).toMatchObject({ turbo: false, setsMode: 1, moves: 1, team: { v: 1, bots }, custom: { on: false } });
+  expect(ruleInputs(s)).toMatchObject({ turbo: false, setsMode: 1, moves: MOVES_STANDARD, team: { v: 1, bots }, custom: { on: false } });
   expect(matchConfig(app)).toMatchObject({ level: 2, isBot: [...bots] });
   expect(s.match.blobs.length).toBe(4);
   expect(snapshotOpenMatch(app)).toBeNull();   // a reload does not bring it back

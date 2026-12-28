@@ -1,3 +1,4 @@
+import { TEAM_W } from '../config/tower';
 import { BLOB_UP_Y, BLOB_LOW_Y, BLOB_R_UP, BLOB_R_LOW, NET_X } from '../config/constants';
 import type { SimEvent } from '../sim/events';
 import type { MatchState } from '../sim/types';
@@ -14,10 +15,10 @@ export function createImpactMotion() {
       if (e.kind === 'point' && e.reason !== 'ground') return;
       this.advance(m);
       const b = m.ball;
-      const dx = e.kind === 'hit' ? b.x - m.blobs[e.idx].x : e.kind === 'net' ? b.x - NET_X : 1;
-      const blob = e.kind === 'hit' ? m.blobs[e.idx] : null;
+      const dx = e.kind === 'hit' ? b.x - m.blobs[e.place ?? e.idx]!.x : e.kind === 'net' ? b.x - (m.blobs.length > 2 ? TEAM_W / 2 : NET_X) : 1;
+      const blob = e.kind === 'hit' ? m.blobs[e.place ?? e.idx]! : null;
       const lower = blob && Math.hypot(dx, b.y - (blob.y - BLOB_LOW_Y * blobK)) - BLOB_R_LOW * blobK <= Math.hypot(dx, b.y - (blob.y - BLOB_UP_Y * blobK)) - BLOB_R_UP * blobK;
-      const dy = e.kind === 'hit' ? b.y - (m.blobs[e.idx].y - (lower ? BLOB_LOW_Y : BLOB_UP_Y) * blobK) : e.kind === 'net' ? Math.min(0, b.y - netTop) : 0;
+      const dy = e.kind === 'hit' ? b.y - (m.blobs[e.place ?? e.idx]!.y - (lower ? BLOB_LOW_Y : BLOB_UP_Y) * blobK) : e.kind === 'net' ? Math.min(0, b.y - netTop) : 0;
       angle = e.kind === 'point' ? Math.PI / 2 : Math.atan2(dy, dx);
       if (e.kind === 'hit' && e.smash) { shakeStrength = Math.min(3, Math.hypot(b.vx, b.vy) / 8); shakeAge = 0; }
       flatten = Math.min(.2, Math.hypot(b.vx, b.vy) / 100); age = 0;

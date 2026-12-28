@@ -41,7 +41,7 @@ Quests retain their profile timezone. `eventRulePredicates` supplies deviations 
 
 ## Online playtest (#2982)
 
-A playtest between two players carries `moves: 1` in the rules both sides agree on. Everything else about the match is an unrated match with the standard rules.
+A playtest between two players carries `moves` in the rules both sides agree on: every number of the three moves, taken from the host's `hello` (#3063). Names, ranges and standard values are in `src/config/moves.ts`. `moves: 1` stands for the fixed numbers of 0.38.0: server tickets and saved online matches (the way back after a closed page) from then carry it. The game keeps no replay of a playtest. Everything else about the match is an unrated match with the standard rules.
 
 - Queue: the `quick` message carries `playtest: true`. The server pairs such players only with each other, under the same limits as any other search. `GET /playtest` answers `online: true`; the game offers the online playtest only then, so it never sends the field to an older server. The `create` message of a room with a code carries the same field. With `PLAYTEST=off` (docs/deploy.md) the answer has no `online`, and the server refuses both with `bad-request`. Nobody can watch a room with this field.
 - Room for friends: the host's rules carry the moves. A guest who joins by code sees the "Playtest" label in the rules.

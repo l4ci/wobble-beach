@@ -8,6 +8,7 @@ import { createSticks } from './stick';
 import { browserTiltSource, createTilt, type TiltAdapter } from './tilt';
 import { clearInput, mkSide, newReactionIntent, newSourceInputs, type InputApi, type InputCore, type InputHost } from './types';
 
+import type { TeamInput } from './team-port';
 import type { ReactionIntents } from './types';
 
 export type { InputApi, InputHost, PlayerInput, MenuAction } from './types';
@@ -21,7 +22,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   // Each poll also offers a pad press as the first gesture (#2304): a pad has no DOM event the page-wide unlock could hear.
   const pads = (): ArrayLike<Gamepad | null> => { const list = navigator.getGamepads?.() ?? []; unlockOnPadPress(list); return list; };
   const pad = createGamepad({ host: rawHost, sources, reactions }, pads, a => rawHost.gamepadActive?.(a), () => rawHost.padLostChanged?.(), (side, p) => core.moves?.pad(side, p));
-  let tilt: TiltAdapter;
+  let tilt: TiltAdapter, team: TeamInput | null = null;
   // The pad overlay applies to two humans; solo selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
   const core: InputCore = { host, sources, reactions, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs, jumpBtn: document.getElementById('jumpbtn') };
@@ -37,7 +38,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   function resetAll(): void { for (const source of Object.keys(sources) as (keyof typeof sources)[]) resetSource(source); }
   core.resetAll = resetAll;
   function refresh(): void {
-    if (host.menuOpen()) { resetAll(); st.syncLayout(false); core.moves?.sync(false); return; }
+    if (host.menuOpen()) { resetAll(); team?.clear(); st.syncLayout(false); core.moves?.sync(false); return; }
     // Match over (#580): players cannot move any more, so only the touch controls go; other sources stay armed for rematch keys.
     const over = host.phase() === 'over';
     if (over) resetSource('touch');
@@ -52,8 +53,14 @@ export function attachInput(rawHost: InputHost): InputApi {
     core.moves?.sync(!over);
   }
   return {
-    sample() { refresh(); const frames = sampleSources(sources); return core.moves?.sample(frames) ?? frames; },
+    sample() { refresh(); const frames = sampleSources(sources); const pair = core.moves?.sample(frames) ?? frames; return team?.sample(pair) ?? pair; },
     installMoves(attach, on) { core.moves ??= attach(core, on); },
+    installTeam(create, seats) {
+      if (team) return;
+      team = create({ seats, bindings: host.bindings, pads, padLost: () => { if (!host.menuOpen()) host.pauseGame(); } });
+      const onKey = (down: boolean) => (e: KeyboardEvent): void => { if (!host.menuOpen() && !(e.target as Element | null)?.closest?.('input,select,textarea,#app-controls') && team!.key(e.code, down)) e.preventDefault(); };
+      addEventListener('keydown', onKey(true)); addEventListener('keyup', onKey(false)); addEventListener('blur', () => team!.clear());
+    },
     look, reactions,
     // Per frame/tick from the game loop: poll gamepads and tilt (no timer)
     poll() { refresh(); pad.poll(); tilt.poll(); },

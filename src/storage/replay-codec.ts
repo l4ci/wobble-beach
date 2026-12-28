@@ -1,3 +1,4 @@
+import { isMovesRules } from '../config/moves';
 import { isRunRules } from '../config/run-bonuses';
 import { ARENAS, type Arena } from '../config/arenas';
 import { DAYTIMES, type Daytime } from '../data/daytime';
@@ -10,13 +11,13 @@ import type { FramePair, InputLog, PlaceFrames, ReplayRules } from '../sim/repla
 import type { Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
 import { MAX_TICKS, BodyEncoder, encodeInputBody, inputFrames, scanInputBody } from './input-body';
-import { MOVES_VERSION } from '../sim/moves-port';
 import { TEAM_VERSION } from '../sim/tower-port';
 import { isCustomChoice, isCustomShape, isPublicId } from '@wobble/shared/protocol';
 
 export { MAX_TICKS };
 
 export interface ReplayFace { kind: 'neutral' | 'jump' | 'smash' | 'lost' | 'cheer'; framesLeft: number }
+export interface ReplayMate { color: [string, string]; skin: SkinRef }
 export interface ReplayMark { tick: number; side: Side; score: [number, number] }
 export interface ReplayDoc {
   /** 2 = a team match (#3000), so a build from before it refuses the document instead of playing it as one against one. */
@@ -37,6 +38,8 @@ export interface ReplayDoc {
   skins: [SkinRef, SkinRef];
   faces: [ReplayFace, ReplayFace];
   colors: [[string, string], [string, string]];
+  /** Places 2 and 3 of a team match (#3000): the teammate of each side. */
+  mates?: [ReplayMate, ReplayMate];
   /** Legacy singleton remains readable; current recordings resolve by displayed server. */
   ballStyle: number;
   ballBySide?: [BallId, BallId];
@@ -71,13 +74,15 @@ const natural = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v
 const string = (v: unknown): v is string => typeof v === 'string';
 const pair = (v: unknown, test: (x: unknown) => boolean): boolean => Array.isArray(v) && v.length === 2 && v.every(test);
 const scores = (v: unknown): boolean => pair(v, natural);
+const skin = (v: unknown): boolean => object(v) && string(v.id) && Array.isArray(v.parts) && v.parts.every(string);
 function rules(v: unknown): boolean {
   if (!object(v) || !string(v.mode) || !['bot', '2p', 'bots', 'tournament', 'online'].includes(v.mode)
     || typeof v.turbo !== 'boolean' || ![1, 3, 5].includes(Number(v.setsMode)) || typeof v.setsMode !== 'number') return false;
   // A Bonus Run match (#2976) is not stored as a replay: a client from before it would play the frames by other rules
   if (v.run !== undefined && !isRunRules(v.run)) return false;
+  if (v.moves !== undefined && !isMovesRules(v.moves)) return false;   // other numbers than the recorded ones would play another match (#3063)
   if (v.team !== undefined && !(object(v.team) && v.team.v === TEAM_VERSION && Array.isArray(v.team.bots) && v.team.bots.length === 4
-    && v.team.bots.every(b => typeof b === 'boolean') && v.moves === MOVES_VERSION)) return false;
+    && v.team.bots.every(b => typeof b === 'boolean') && v.moves !== undefined)) return false;
   // Shape only: each number finite and above 0, or 0 where 0 is a choice (`time`); a field from #1691 to #1698 may be absent, it plays as the default
   if (!isCustomShape(v.custom, (n, k) => finite(n) && (isCustomChoice(k, 0) ? n >= 0 : n > 0))) return false;
   return (v.simVersion === undefined || (natural(v.simVersion) && v.simVersion >= 4 && v.simVersion <= SIM_VERSION))
@@ -96,7 +101,8 @@ export function validateReplayDoc(v: unknown, scanBody = true): v is ReplayDoc {
     || !rules(v.rules) || (v.version === 2) !== (placesOf(v.rules as unknown as ReplayRules) === 4) || !natural(v.length) || !natural(v.finalChecksum) || v.finalChecksum > 0xffffffff
     || !natural(v.ballStyle) || !string(v.build) || !pair(v.names, string) || !scores(v.score) || !scores(v.sets)
     || !pair(v.colors, c => pair(c, string))
-    || !pair(v.skins, s => object(s) && string(s.id) && Array.isArray(s.parts) && s.parts.every(string))
+    || !pair(v.skins, skin)
+    || (v.mates !== undefined && !(v.version === 2 && pair(v.mates, m => object(m) && pair(m.color, string) && skin(m.skin))))
     || !pair(v.faces, f => object(f) && string(f.kind) && ['neutral', 'jump', 'smash', 'lost', 'cheer'].includes(f.kind)
       && finite(f.framesLeft) && Number.isSafeInteger(f.framesLeft) && f.framesLeft >= -1)
     || !string(v.body) || !Array.isArray(v.marks) || v.length > MAX_TICKS) return false;

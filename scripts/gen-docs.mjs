@@ -226,9 +226,9 @@ function build({ MV, ARENAS, DAYTIMES, C, D, R, E, A, I, X, B, LR, Y, T, K, CS, 
     '## Playtest moves',
     'Only in a match started from the Playtest card (#2982). Both players and the bots of Medium and Hard have them; the bot of Easy does not. Such a match pays the usual gold and XP and changes no record, streak, quest, achievement counter or career step.',
     table(['Move', 'What it does', 'Keyboard', 'Touch', 'Gamepad'], [
-      ['Crouch', `The Wobble gets flat and runs at ${Math.round(MV.CROUCH_RUN * 100)} % speed; the ball keeps ${Math.round(MV.CROUCH_BALL * 100)} % of the usual hit speed`, 'hold S or ↓', 'hold the crouch button; without a jump button pull the stick down', 'hold B, D-pad down or the stick down'],
-      ['Spike', `A second jump press in the air, at most ${MV.SPIKE_WINDOW} ticks before the contact: ${Math.round(MV.SPIKE_POWER * 100)} % hit speed, ${Math.round(MV.SPIKE_WEAK * 100)} % when it came too early; next try after ${MV.SPIKE_COOLDOWN} ticks`, 'jump twice', 'tap twice', 'A twice, or X'],
-      ['Dive', `A slide of ${MV.DIVE_LENGTH} px in ${MV.DIVE_TICKS} ticks, then ${MV.DIVE_RECOVERY} ticks without control`, 'direction and crouch twice', 'direction and crouch button twice; without a jump button push the stick into a lower corner', 'direction and B twice'],
+      ['Crouch', `The Wobble gets ${Math.round(MV.MOVES_STANDARD.crouchHeight * 100)} % lower and runs at ${Math.round(MV.MOVES_STANDARD.crouchRun * 100)} % speed; the ball keeps ${Math.round(MV.MOVES_STANDARD.crouchBall * 100)} % of the usual hit speed`, 'hold S or ↓', 'hold the crouch button; without a jump button pull the stick down', 'hold B, D-pad down or the stick down'],
+      ['Spike', `A second jump press in the air, at most ${MV.MOVES_STANDARD.spikeWindow} ticks before the contact: ${Math.round(MV.MOVES_STANDARD.spikePower * 100)} % hit speed, ${Math.round(MV.MOVES_STANDARD.spikeWeak * 100)} % when it came too early; next try after ${MV.MOVES_STANDARD.spikeCooldown} ticks`, 'jump twice', 'tap twice', 'A twice, or X'],
+      ['Dive', `A slide of ${MV.MOVES_STANDARD.diveLength} px in ${MV.MOVES_STANDARD.diveTicks} ticks, then ${MV.MOVES_STANDARD.diveRecovery} ticks without control`, 'direction and crouch twice', 'direction and crouch button twice; without a jump button push the stick into a lower corner', 'direction and B twice'],
     ]),
   );
 

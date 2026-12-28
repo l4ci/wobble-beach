@@ -44,6 +44,9 @@ import type { mountWatchView } from '../../ui/screens/watch-view';
 import type { mountCup } from '../../ui/screens/cup';
 import type { mountBonusRun } from '../../ui/screens/bonus-run';
 import type { mountPlaytest } from '../../ui/screens/playtest';
+import { sideDevices, teamDevice } from '../../config/team';
+import { teamMatch } from '../../game/team-match';
+import type { mountTeamSetup } from '../../ui/screens/team-setup';
 import type { mountRankedChoice } from '../../ui/screens/ranked-choice';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
 import { tournamentPlayers } from '../../ui/screens/tournament-setup-model';
@@ -56,7 +59,7 @@ import { mountTiltHud } from '../../ui/screens/tilt-hud';
 import type { mountSettings } from '../../ui/screens/settings';
 import { NEWS, type NewsEntry, type NewsText } from '../../data/news';
 import { bindReplayOpener } from '../replay-playback';
-import { loadLateTexts, loadPlaytestTexts, t } from '../../i18n';
+import { loadLateTexts, loadPlaytestTexts, loadTeamTexts, t } from '../../i18n';
 import { $ } from '../../ui/dom';
 import { toast, watchToastContext } from '../../ui/components/toast';
 import { installScrollFade } from '../../ui/components/scroll-fade';
@@ -69,7 +72,7 @@ import { loadLateStyles } from '../late-styles';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -149,6 +152,7 @@ export interface ProfileScreens {
   cupScreen: ReturnType<typeof mountCup>;
   rankedChoice: ReturnType<typeof mountRankedChoice>;
   playtestScreen: ReturnType<typeof mountPlaytest>;
+  teamScreen: ReturnType<typeof mountTeamSetup>;
   bonusRunScreen: ReturnType<typeof mountBonusRun>;
   zoomBar: ReturnType<typeof mountZoomBar>;
   settingsScreen: ReturnType<typeof mountSettings>;
@@ -267,7 +271,9 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   // arrived once every part is loaded too (#2091), so the old screen stays on show until both are there.
   const withParts = <T>(module: Promise<T>): Promise<T> => Promise.all([module, loadAllSkinParts()]).then(([m]) => m);
   const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
-  const replays = lazy.screen(REPLAYS_DEF, () => import('../../ui/screens/replays').then(m => () => m.mountReplays(cardwrap, uiCtx)), {});
+  // The list plays each replay through to check it, so a match of two against two (#3000) needs its code first. Without it that card is grey.
+  const teamReplays = (): Promise<void> | undefined => replayService.list().some(doc => doc.rules.team) ? uiCtx.team?.load().catch(() => undefined) : undefined;
+  const replays = lazy.screen(REPLAYS_DEF, () => Promise.all([import('../../ui/screens/replays'), teamReplays()]).then(([m]) => () => m.mountReplays(cardwrap, uiCtx)), {});
   // A replay draws the HUD, so the viewer waits for the game-view chunk too (#2088), and one without an arena shows the old beach (#3046).
   const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load(), loadOldVisitors()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
@@ -286,6 +292,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   // Its players wear any part, like the podium's.
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
   const playtestScreen = lazy.screen(PLAYTEST_DEF, () => Promise.all([import('../../ui/screens/playtest'), uiCtx.playtest?.load(), loadPlaytestTexts()]).then(([m]) => () => m.mountPlaytest(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
+  const teamScreen = lazy.screen(TEAM_DEF, () => Promise.all([import('../../ui/screens/team-setup'), uiCtx.team?.load(), loadTeamTexts()]).then(([m]) => () => m.mountTeamSetup(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
   const bonusRunScreen: LazyScreen<ReturnType<typeof mountBonusRun>> = lazy.screen(BONUS_RUN_DEF, () => Promise.all([import('../../ui/screens/bonus-run'), uiCtx.bonusRun?.load()]).then(([m]) => () => m.mountBonusRun(cardwrap, uiCtx)), {
     interrupted() {},
     // A stored match goes on without waiting for this screen: the strip comes when the code does, if a match of the run is still on.
@@ -312,7 +319,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, teamScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */
@@ -335,12 +342,13 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
     return () => S.match.stats.touches[0] > 0 || S.match.phase === 'over' || S.match.phase === 'menu';
   };
   const showControlHint: MatchScreens['showControlHint'] = humans => {
-    const hint = controlHint, two = twoHumans();
-    hint.setSelectedDevice(!two && devs[0] !== 'auto' ? devs[0] : null, S.bindings);
+    const hint = controlHint, seats = teamMatch(S)?.seats, people = seats?.flatMap(c => c ? [teamDevice(c)] : []);
+    const two = people ? people.length > 1 : twoHumans(), own = people?.[0] ?? devs[0];
+    hint.setSelectedDevice(!two && own !== 'auto' ? own : null, S.bindings);
     // Two people at one device: each court half shows the controls of its own device (#2645).
-    hint.setSides(two ? [devs[0], devs[1]] : null, S.bindings);
+    hint.setSides(!two ? null : seats ? [sideDevices(seats, 0), sideDevices(seats, 1)] : [devs[0], devs[1]], S.bindings);
     hint.setCourtZoom(effectiveCourtZoom(S.viewZoom ?? 1, fitView.s));
-    hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !twoHumans()); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease());
+    hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !two); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease());
   };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);

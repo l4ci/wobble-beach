@@ -5,14 +5,18 @@ import { expect, test } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { replayMatch } from '../../src/sim/replay';
 import { collectErrors } from '../visual/errors';
-import { botsLog, rallyLog } from './golden-logs';
+import { MOVES } from '../../src/sim/moves';
+import { installMoves } from '../../src/sim/moves-port';
+import { botsLog, movesLog, rallyLog } from './golden-logs';
+
+installMoves(MOVES);
 
 const netSqueezeReplay = JSON.parse(readFileSync(new URL('../fixtures/replays/before-2323-net-squeeze.json', import.meta.url), 'utf8')) as ReplayDoc;
 
 const HARNESS = '/tests/visual/__out__/engines/index.html';
 const hex = (n: number) => `0x${n.toString(16).padStart(8, '0')}`;
 
-for (const [name, makeLog] of [['rally-2p', rallyLog], ['bots run (seed and rules of bots-vs-bots, idle inputs)', botsLog]] as const) {
+for (const [name, makeLog] of [['rally-2p', rallyLog], ['bots run (seed and rules of bots-vs-bots, idle inputs)', botsLog], ['playtest moves with their numbers in the rules (#3063)', movesLog]] as const) {
   test(`${name}: 3000 ticks end in the same checksum as Node`, async ({ page, browserName }) => {
     const log = makeLog();
     const final = replayMatch(log);

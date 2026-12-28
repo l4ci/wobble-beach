@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GROUND } from '../../../src/config/constants';
 import { stepMatch } from '../../../src/sim/match';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
 import type { MatchState, Place } from '../../../src/sim/types';
@@ -14,7 +15,7 @@ describe('20 seeded matches of four Medium bots (#3000)', () => {
   let points = 0, faults = 0, stood = 0, ended = 0, strayDives = 0;
   const hits = [0, 0, 0, 0];
   beforeAll(() => {
-    const cfg = teamConfig(BOTS, { moves: 1 });
+    const cfg = teamConfig(BOTS, { moves: MOVES_STANDARD });
     for (let seed = 1; seed <= 20; seed++) {
       const { m, rng } = start(cfg, seed);
       for (let t = 0; t < 72_000 && m.phase !== 'over'; t++) {
@@ -41,7 +42,7 @@ describe('20 seeded matches of four Medium bots (#3000)', () => {
 
 /** A ball that comes down at `x` while both bots of the left team stand where `at` says. */
 function falling(x: number, at: [number, number], isBot: typeof BOTS = BOTS): { m: MatchState; run: (ticks: number) => void } {
-  const cfg = teamConfig(isBot, { moves: 1 }), { m, rng } = start(cfg, 3);
+  const cfg = teamConfig(isBot, { moves: MOVES_STANDARD }), { m, rng } = start(cfg, 3);
   m.phase = 'play'; m.ball.lastHitBy = 1; m.touches = [0, 1];
   m.blobs[0].x = at[0]; m.blobs[2]!.x = at[1];
   Object.assign(m.ball, { x, y: 60, vx: 0, vy: 0 });
@@ -71,7 +72,7 @@ describe('a team without a touch left (#3000)', () => {
   const met = (touches: number): number => {
     let n = 0;
     for (let i = 0; i < 40; i++) {
-      const cfg = teamConfig(BOTS, { moves: 1, level: 2 }), { m, rng } = start(cfg, i + 1);
+      const cfg = teamConfig(BOTS, { moves: MOVES_STANDARD, level: 2 }), { m, rng } = start(cfg, i + 1);
       m.phase = 'play'; m.ball.lastHitBy = 0; m.touches = [touches, 0];
       m.blobs[0].x = 120; m.blobs[2]!.x = 440;
       Object.assign(m.ball, { x: 272 + i, y: 60, vx: 0, vy: i % 2 ? 8 : 0 });
@@ -86,7 +87,7 @@ describe('a team without a touch left (#3000)', () => {
 describe('a bot beside a person (#3000)', () => {
   /** Easy bots do not dive, so only the run counts. The left team is a person at place 2, 380 px from the wall, and a bot at place 0; the ball comes down at 300. */
   const beside = (axis: number): { person: number; bot: number } => {
-    const cfg = teamConfig([true, true, false, true], { moves: 1, level: 0 }), { m, rng } = start(cfg, 3), input = { ...IDLE, axis };
+    const cfg = teamConfig([true, true, false, true], { moves: MOVES_STANDARD, level: 0 }), { m, rng } = start(cfg, 3), input = { ...IDLE, axis };
     m.phase = 'play'; m.ball.lastHitBy = 1; m.touches = [0, 1];
     m.blobs[0].x = m.bots[0].target = 130; m.blobs[2]!.x = 380;
     Object.assign(m.ball, { x: 300, y: 60, vx: 0, vy: 0 });
@@ -117,7 +118,7 @@ describe('a bot that carries a person (#3000)', () => {
   it('stands up under a person who lands on its crouch', () => {
     const { m, run } = falling(900, [200, 300], [true, true, false, true]), bot = m.blobs[0], person = m.blobs[2]!;
     bot.mv!.low = 1;
-    Object.assign(person, { x: bot.x, y: GROUND - 55, vy: 6, onGround: false });
+    Object.assign(person, { x: bot.x, y: GROUND - 70, vy: 6, onGround: false });
     run(1);
     expect(person.tw!.on).toBe(1);
     Object.assign(m.ball, { x: 900, y: 60, vx: 0, vy: 0 }); run(15);
@@ -148,7 +149,7 @@ describe('a bot that carries a person (#3000)', () => {
   });
 
   it('plays on and never crouches (AC-7)', () => {
-    const cfg = teamConfig([true, true, false, true], { moves: 1, level: 2 });
+    const cfg = teamConfig([true, true, false, true], { moves: MOVES_STANDARD, level: 2 });
     let hits = 0, carried = 0, low = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const { m, rng } = start(cfg, seed), bot = m.blobs[0], person = m.blobs[2]!;

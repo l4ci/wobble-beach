@@ -1,5 +1,5 @@
 import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
-import { DIFF, MOVES_VERSION, ONLINE_LEVEL, idleSides, isBotPersonality, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, runBotLevel, runRulesFit, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { DIFF, MOVES_STANDARD, ONLINE_LEVEL, idleSides, isBotPersonality, isMovesRules, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, runBotLevel, runRulesFit, sameMoves, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
@@ -46,9 +46,10 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   // A bot personality (#1724) must be one the boundary knows, like the level; none plays `classic`. Online has no bot: not stored.
   const personality = req.mode === 'online' ? undefined : req.personality;
   if (personality && !personality.every(isBotPersonality)) return null;
-  // A playtest (#2982) is a match against the bot or online with the moves this server plays; any other request for moves gets no ticket.
+  // A playtest (#2982) is a match against the bot or online with version 1 of the moves (clients up to 0.38.0) or the standard
+  // numbers (#3063). Numbers nobody set are cheating: any other request for moves gets no ticket.
   const { moves } = req.rules;
-  if (moves !== undefined && (moves !== MOVES_VERSION || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
+  if (moves !== undefined && (!isMovesRules(moves) || (moves !== 1 && !sameMoves(moves, MOVES_STANDARD)) || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
   // A match of a Bonus Run (#2976): the standard rules, one set, against the bot level of its step, for a profile. Anything else gets no ticket.
   const { run } = req.rules;
   if (run !== undefined && !(isRunRules(run) && req.mode === 'bot' && req.profileId !== undefined && moves === undefined && !req.event && !req.career
