@@ -422,13 +422,17 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const top = grid.getBoundingClientRect().top;
     firstPart = grid.scrollTop > 0 ? [...grid.querySelectorAll<HTMLElement>('[data-part]')].find(part => { const r = part.getBoundingClientRect(); return (r.top + r.bottom) / 2 > top; })?.dataset.part : undefined;
   }, { passive: true });
+  /** Puts the item that stood first back at the top of the list. */
+  function keepPlace(first: string | undefined): void {
+    const grid = $('inv-grid'), tile = first && grid.querySelector(`[data-part="${CSS.escape(first)}"]`)?.closest('.inv-tile');
+    if (tile) grid.scrollTop += (tile.getBoundingClientRect().top - grid.getBoundingClientRect().top) / menuZoom(grid) - 3;
+  }
   /** The screen turned: the other shape has its own place for the categories and one height. Category, choice, trial and the place in the list stay. */
   function turned(): void {
     const first = firstPart; shape = upright();
     setTall(false); browsing = null; barFor = null; if (el.hidden) return;
     draw();
-    const grid = $('inv-grid'), tile = first && grid.querySelector(`[data-part="${CSS.escape(first)}"]`)?.closest('.inv-tile');
-    if (tile) grid.scrollTop += (tile.getBoundingClientRect().top - grid.getBoundingClientRect().top) / menuZoom(grid) - 3;
+    keepPlace(first);
     followBar(); revealChips();
   }
   /** The colour strip scrolls sideways (#1556): keep the picked colour in view, with room for the edge fade. */
@@ -483,7 +487,11 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** Tiles depend on the width only: a sheet that changes its height keeps them and only keeps the chosen one in view. */
   const resizeObserver = new ResizeObserver(() => {
     const size = `${$('inv-grid').clientWidth} ${matchMedia('(min-width:600px) and (min-height:600px)').matches}`;
-    if (size !== sizedFor) { sizedFor = size; sizeGrid(); }
+    if (size !== sizedFor) {
+      const shown = sizedFor !== '' && !sizedFor.startsWith('0 ');
+      sizedFor = size; sizeGrid();
+      if (shown) keepPlace(firstPart);   // Safari reports a turn before the list has its new width; a list that opens starts at the top
+    }
     if (!$('inv-foot').hidden) showChosen();
   });
   resizeObserver.observe($('inv-grid'));
