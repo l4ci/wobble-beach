@@ -40,11 +40,11 @@ export async function purchased(client: Client, accountId: string, profileId: st
   return r.rows.map(x => x.item_id);
 }
 
-/** `accountClaims` of the account: its booked claims and the claims frozen at the cutover, over all its profiles. */
+/** `accountClaims` of the account: its booked claims and the baselines frozen at the cutover, over all its profiles. */
 export async function accountClaimsIn(client: Client, accountId: string): Promise<AccountClaims> {
   const booked = await client.query<{ ticket_id: string; gold: number }>("SELECT ticket_id, gold FROM ledger_entries WHERE account_id=$1 AND source='achievement'", [accountId]);
-  const frozen = await client.query<{ claims: Record<string, number> }>('SELECT baseline_claims AS claims FROM achievement_progress WHERE account_id=$1 AND baseline_claims IS NOT NULL', [accountId]);
-  return accountClaims(booked.rows.map(r => ({ ticketId: r.ticket_id, gold: Number(r.gold) })), frozen.rows.map(r => r.claims));
+  const frozen = await client.query<{ claims: Record<string, number> | null; stats: unknown }>('SELECT baseline_claims AS claims, baseline_stats AS stats FROM achievement_progress WHERE account_id=$1 AND baseline_at IS NOT NULL', [accountId]);
+  return accountClaims(booked.rows.map(r => ({ ticketId: r.ticket_id, gold: Number(r.gold) })), frozen.rows.map(r => ({ claims: r.claims ?? {}, stats: statsOf(r.stats) })));
 }
 
 /**

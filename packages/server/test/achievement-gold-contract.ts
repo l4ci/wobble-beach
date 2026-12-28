@@ -93,12 +93,15 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
       expect(await paid(f)).toBe(790 + 505 - 40 - 25);
     });
 
-    it('pays the old amount only up to the tier the baseline of that profile reached', async () => {
+    it('pays the old amount up to the highest baseline of the account, whichever profile claims first', async () => {
       const f = await make();
-      await freeze(f, await withDocs(f, { ids: ['p1', 'p2'], stats: { secret: { reactions: 10 } } }));
-      expect(await send(f, claim('reactions', 1, { profileId: 'p2' })), 'expected the new amount for a profile without a baseline').toMatchObject({ kind: 'ok', claim: { gold: 10 } });
+      await freeze(f, await withDocs(f, { ids: ['p1', 'p2'], stats: { secret: { reactions: 100 } } }));
+      expect((await f.store.achievements.facts(f.proof.accountId, 'p2')).claims.kept.reactions).toBe(2);
+      expect(await send(f, claim('reactions', 1, { profileId: 'p2' })), 'expected the old amount for a profile without a baseline').toMatchObject({ kind: 'ok', claim: { gold: 20 } });
       expect(await send(f, claim('reactions', 1))).toEqual({ kind: 'claimed' });
-      expect(await send(f, claim('reactions', 2))).toMatchObject({ kind: 'ok', claim: { gold: 10 } });
+      expect(await send(f, claim('reactions', 2))).toMatchObject({ kind: 'ok', claim: { gold: 50 } });
+      expect(await send(f, claim('reactions', 3)), 'expected the new amount above the baseline').toMatchObject({ kind: 'ok', claim: { gold: 10 } });
+      expect((await f.store.achievements.facts(f.proof.accountId, 'p1')).claims.reportedGold, 'expected only the new amount in the limit').toBe(10);
     });
 
     it('pays one of two different tiers sent at once when the limit has room for one', async () => {

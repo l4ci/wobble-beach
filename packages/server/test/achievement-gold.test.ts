@@ -33,7 +33,7 @@ describe('2937 the limit of the reported achievements', () => {
   });
 
   it('offers no more tiers than the limit leaves', () => {
-    const at = (gold: number) => reportedTiers(booked(gold), NO_ROW);
+    const at = (gold: number) => reportedTiers(booked(gold));
     expect(at(480)).toMatchObject({ sun: 1, reactions: 3, replays: 2 });
     expect(at(490)).toMatchObject({ sun: 0, reactions: 2, replays: 1 });
     expect(at(500)).toMatchObject({ sun: 0, reactions: 1, replays: 0, coconuts: 3 });

@@ -41,10 +41,10 @@ export function achievementRoutes(app: FastifyInstance, deps: DepsOf<'matches' |
     if (!(await economyLive(deps))) return { live: false };
     const { row, found, claims } = await store.facts(proof.accountId, profileId);
     const { owned } = await deps.store.ledger.profileEconomy(proof.accountId, profileId);
-    const tiers = Object.fromEntries(ACH_TIERS.map(a => [a.id, reachedTier(row, owned, a.id, found)]));
-    // A client from before #2937 knows only these two maps and holds the amounts of then: of the reported achievements they carry only the tiers that still pay those (`keptTier`).
+    const tiers = Object.fromEntries(ACH_TIERS.map(a => [a.id, achReported(a.id) ? claims.kept[a.id] ?? 0 : reachedTier(row, owned, a.id, found)]));
+    // A client from before #2937 knows only these two maps and holds the amounts of then: of the reported achievements they carry only the tiers that still pay those (`claims.kept`).
     const payableTiers = Object.fromEntries(ACH_TIERS.map(a => [a.id, achReported(a.id) ? tiers[a.id]! : a.thresholds.length]));
-    return { live: true, tiers, payableTiers, reported: reportedTiers(claims, row), counts: checkedCounts(row, found), claimed: claimedTiers(claims) };
+    return { live: true, tiers, payableTiers, reported: reportedTiers(claims), counts: checkedCounts(row, found), claimed: claimedTiers(claims) };
   });
 
   app.post(ROUTES.achievementClaim.path, { bodyLimit: ACHIEVEMENT_CLAIM_BODY_LIMIT, config: { surface: 'matches' } }, async (req, reply) => {

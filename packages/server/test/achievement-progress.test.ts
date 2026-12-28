@@ -149,7 +149,8 @@ describe('1481 achievement progress: baseline and counters together', () => {
   it('never adds the baseline to a value the server measures itself, but keeps the tiers it reached alone (#2937)', () => {
     const b = baseline({ longestRally: 25, secret: { reactions: 150, sun: 0 }, comebacks: 1 });
     const p = count(5, () => won());
-    expect(['rally', 'reactions', 'comebacks', 'goldearned'].map(id => tier(row(p, b), id))).toEqual([2, 2, 1, 0]);
+    expect(['rally', 'comebacks', 'goldearned'].map(id => tier(row(p, b), id))).toEqual([2, 1, 0]);
+    expect(tier(row(p, b), 'reactions'), 'expected the account to decide a reported tier (AccountClaims.kept)').toBe(0);
     expect(['rally', 'reactions', 'comebacks'].map(id => tier(row(p, null), id))).toEqual([0, 0, 0]);
     const facts = count(2, i => won({ longest: 12 - i, deficits: [5, 0], faults: [i, 0] }));
     expect(facts!.counters).toMatchObject({ longestRally: 12, comebacks: 2, cleanWins: 1 });

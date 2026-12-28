@@ -121,24 +121,23 @@ export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket
 }
 
 /**
- * The tier of achievement `id` the frozen baseline reaches, outside the counted ones: until #2937 the server paid these tiers on the
+ * The tier of achievement `id` the statistics of a frozen baseline reach, outside the counted ones: until #2937 the server paid these tiers on the
  * baseline alone, so they stay claimable at the amounts of then. 0 for lifetime gold, which paid nothing.
  */
-export function keptTier(row: ProgressRow, id: string): number {
+export function keptTier(frozen: Stats | undefined, id: string): number {
   const a = ACH_TIERS.find(x => x.id === id);
-  if (!a || !row.baseline || id === 'goldearned' || !(achReported(id) || Object.hasOwn(CHECKED, id))) return 0;
-  const value = a.val(row.baseline.stats);
+  if (!a || !frozen || id === 'goldearned' || !(achReported(id) || Object.hasOwn(CHECKED, id))) return 0;
+  const value = a.val(frozen);
   return a.thresholds.filter(n => value >= n).length;
 }
 
 /**
  * The tier of achievement `id` the server's facts reach for one profile: `row` (baseline and counters) and `purchased`, the
- * items the ledger booked as the profile's purchases, and `found`. 0 for an unknown id; for one only the game can report, the tier of `keptTier`.
+ * items the ledger booked as the profile's purchases, and `found`. 0 for an unknown id; for one only the game can report, whose tiers the account decides (`reportedTiers`).
  */
 export function reachedTier(row: ProgressRow, purchased: readonly string[], id: string, found: LookedUp): number {
   const a = ACH_TIERS.find(x => x.id === id);
-  if (!a) return 0;
-  if (achReported(id)) return keptTier(row, id);
+  if (!a || achReported(id)) return 0;
   const base = row.baseline?.stats ?? newProfileStats();
   let value: number;
   if (Object.hasOwn(CHECKED, id)) value = checkedCounts(row, found)[id]!;
@@ -151,7 +150,7 @@ export function reachedTier(row: ProgressRow, purchased: readonly string[], id: 
     const own = a.val(base), counted = row.progress ? a.val(statsOf(row.progress.counters)) : 0;
     value = COUNTED[id] === 'max' ? Math.max(own, counted) : own + counted;
   }
-  return Math.max(keptTier(row, id), a.thresholds.filter(n => value >= n).length);
+  return Math.max(keptTier(row.baseline?.stats, id), a.thresholds.filter(n => value >= n).length);
 }
 
 /** A stored count as a whole number of at least 0: the public reply carries integers only. */
@@ -228,8 +227,8 @@ export function memoryAchievementProgress(startMarkSince = -Infinity, onError: (
   return {
     ...creditor,
     read,
-    /** The tiers each profile of the account claimed before the cutover. */
-    baselineClaims: (a: string): Record<string, number>[] => [...rows].flatMap(([k, r]) => (k.startsWith(`${a}\u0000`) && r.baseline ? [{ ...r.baseline.claims }] : [])),
+    /** The frozen baseline of each profile of the account. */
+    baselines: (a: string): AchievementBaseline[] => [...rows].flatMap(([k, r]) => (k.startsWith(`${a}\u0000`) && r.baseline ? [r.baseline] : [])),
     freeze(a: string, p: string, baseline: AchievementBaseline): boolean {
       if (rows.get(key(a, p))?.baseline) return false;
       rows.set(key(a, p), copyRow({ baseline, progress: null }));
