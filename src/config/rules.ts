@@ -7,8 +7,10 @@ import { RUN_POINTS, runValue, sameRun, type RunRules } from './run-bonuses';
 // and defaults live once in `@wobble/shared` (#1948).
 export { CUSTOM_CHOICES, CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
 export type GameMode = 'bot' | '2p' | 'bots' | 'tournament' | 'online';
-/** `moves`: the playtest moves (#2982) with the numbers of this match (#3063); absent in every match that is no playtest. `run`: step and bonuses of a Bonus Run match (#2976); absent in every other match. */
-export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: MovesRules; run?: RunRules }
+/** `moves`: the playtest moves (#2982) with the numbers of this match (#3063); absent in every match that is no playtest. `run`: step and bonuses of a Bonus Run match (#2976); absent in every other match. `team`: a match of two against two (#3000). */
+export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: MovesRules; run?: RunRules; team?: TeamRules }
+/** Line-up of a team match (#3000): `v` = version of the towers and team bots, `bots` = which of the four places a bot plays. Place `p` plays for side `p & 1`. */
+export interface TeamRules { readonly v: number; readonly bots: readonly [boolean, boolean, boolean, boolean] }
 
 /** True when custom rules can end a set before the points target: golden point (#1694) or a time limit (#1695). Such a match is short. */
 export function endsSetsEarly(custom: Partial<Pick<CustomRules, 'on' | 'golden' | 'time'>>): boolean { return !!custom.on && (!!custom.golden || !!custom.time); }
@@ -59,16 +61,17 @@ export function customDiffers(r: CustomRules): boolean {
  * playtest moves. Anything else would lose the points at the start in set 2 or undo the limits of the bonus pairs. `bots` is for measuring.
  */
 export function runRulesFit(r: RuleInputs): boolean {
-  return (r.mode === 'bot' || r.mode === 'bots') && r.setsMode === 1 && !r.turbo && r.moves === undefined && !r.custom.on && !customDiffers(r.custom);
+  return (r.mode === 'bot' || r.mode === 'bots') && r.setsMode === 1 && !r.turbo && r.moves === undefined && r.team === undefined && !r.custom.on && !customDiffers(r.custom);
 }
 /** The rule fields a match plays by, as rule inputs and the server's ticket rules both carry them. */
-export type PlayRules = Pick<RuleInputs, 'custom' | 'turbo' | 'setsMode' | 'moves' | 'run'>;
+export type PlayRules = Pick<RuleInputs, 'custom' | 'turbo' | 'setsMode' | 'moves' | 'run' | 'team'>;
 /**
  * True when `a` and `b` play by the same rules: turbo, sets mode and every custom field (`Object.is`, so -0 and NaN count as
  * values; a field a stored ticket lacks counts as its default). The one rule comparison of tickets and the handshake (#1599): a new rule field is compared here or nowhere.
  */
 export function samePlayRules(a: PlayRules, b: PlayRules): boolean {
   return a.turbo === b.turbo && a.setsMode === b.setsMode && sameMoves(a.moves, b.moves) && sameRun(a.run, b.run)
+    && a.team?.v === b.team?.v && `${a.team?.bots}` === `${b.team?.bots}`
     && (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).every(k => Object.is(a.custom[k] ?? CUSTOM_DEFAULT[k], b.custom[k] ?? CUSTOM_DEFAULT[k]));
 }
 /** Quick match: normal speed, one set, no custom mode. */

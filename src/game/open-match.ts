@@ -20,6 +20,7 @@ import { resetFaces } from './faces';
 import { resetCamera } from './camera';
 import { clearReason, clearZoom } from './hud-state';
 import { playtestLevel } from './playtest';
+import { teamMatch } from './team-match';
 import type { RunRival } from './run-match';
 import type { AppState, MatchVariant } from './state';
 import type { Profile } from '../config/types';
@@ -47,19 +48,19 @@ export interface OpenMatchSink {
   clear(): void;
 }
 
-const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.kind === 'playtest' ? null   // never kept (`keepOpenMatch`)
+const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.kind === 'playtest' || v.kind === 'team' ? null   // never kept (`keepOpenMatch`)
   : v.kind === 'run' ? { kind: 'run', seed: v.seed, step: v.rules.step, ...(v.again && { again: true }) }
   : v.kind === 'career' ? { kind: 'career', opponent: v.opponent }
     : { kind: 'event', weekId: v.event.weekId, catalogVersion: v.event.catalogVersion, eventId: v.event.eventId, level: v.level };
 
 /**
  * The open match as it stands, or null when there is none to keep: only a local match against a bot that records (free, career or
- * weekly event) in a running or paused phase, never the attract match, a result or a given-up match.
+ * weekly event) in a running or paused phase, never the attract match, a team match (#3000), a result or a given-up match.
  */
 export function snapshotOpenMatch(app: AppState): OpenMatchSnapshot | null {
   const s = app.session, m = s.match;
   const phase = m.phase === 'paused' ? s.pausedFrom : m.phase;
-  if (s.mode !== 'bot' || s.attract || s.giveUp || !s.replayRecorder || phase === null || !isMatchRunning(phase)) return null;
+  if (s.mode !== 'bot' || s.attract || teamMatch(s) || s.giveUp || !s.replayRecorder || phase === null || !isMatchRunning(phase)) return null;
   const bot = s.botIdentities[1];
   return {
     replay: s.replayRecorder.snapshot(m, phase), variant: variantOf(s.matchVariant), daytime: s.daytime, weekendFactor: s.weekendFactor,

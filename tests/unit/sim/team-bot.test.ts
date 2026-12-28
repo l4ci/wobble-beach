@@ -134,8 +134,9 @@ describe('a bot that carries a person (#3000)', () => {
   };
 
   it.each([[0, -20], [0, 0], [0, 20], [2, -20], [2, 0], [2, 20]] as const)('at place %i, the person %i px beside its middle, brings the tower to the ball', (place, off) => {
-    const { m, run } = carrying(place, 360, off);
-    Object.assign(m.ball, { x: 500, y: 40, vx: 0, vy: 0 });
+    // On the other side of the bot than its waiting spot (411), so the way to that spot leads away from the ball.
+    const { m, run } = carrying(place, 250, off);
+    Object.assign(m.ball, { x: 150, y: 40, vx: 0, vy: 0 });
     for (let t = 0; t < 120 && m.touches[0] === 0 && m.phase === 'play'; t++) run(1);
     expect(m.touches[0]).toBe(1);
   });

@@ -1,5 +1,5 @@
 import { daytimeAtSet, type Daytime } from '../data/daytime';
-import { configFromRules, type FramePair, type InputLog, type ReplayHead } from '../sim/replay';
+import { configFromRules, type InputLog, type PlaceFrames, type ReplayHead } from '../sim/replay';
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import { matchPointSides } from '../sim/rules';
@@ -36,7 +36,7 @@ export abstract class MatchPlayer {
   /** One tick for the screen; `matchPoint` is called in the tick that shows MATCHPOINT. */
   abstract advance(events?: (events: readonly SimEvent[]) => void, matchPoint?: () => void): void;
   abstract dispose(): void;
-  protected abstract frame(tick: number): FramePair;
+  protected abstract frame(tick: number): PlaceFrames;
   /** The match before its first tick. */
   protected begin(doc: ReplayDoc, head: ReplayHead): void {
     this.doc = doc;
@@ -76,7 +76,7 @@ export class ReplayPlayer extends MatchPlayer {
   private shared = false;
   private ready = false;
   private disposed = false;
-  private log: InputLog | null = null;
+  private log: InputLog<PlaceFrames> | null = null;
   private keys: Keyframe[] = [];
   constructor(private readonly yieldFrame: () => Promise<void> = async () => {}) { super(); }
   get length(): number { return this.doc?.length ?? 0; }
@@ -86,7 +86,7 @@ export class ReplayPlayer extends MatchPlayer {
   async load(doc: ReplayDoc, shared = false): Promise<void> {
     this.shared = shared;
     this.ready = false; this.playing = false; this.disposed = false;
-    this.log = decodeReplay(doc);
+    this.log = decodeReplay<PlaceFrames>(doc);
     this.begin(structuredClone(doc), this.log);
     this.keys = []; this.capture();
     while (this.tick < this.length) {
@@ -120,6 +120,6 @@ export class ReplayPlayer extends MatchPlayer {
   private capture(): void {
     this.keys.push({ tick: this.tick, match: snapshotMatch(this.match), rng: this.rng.state(), hud: structuredClone(this.hud), faces: structuredClone(this.faces) });
   }
-  protected frame(tick: number): FramePair { return this.log!.frames[tick]!; }
+  protected frame(tick: number): PlaceFrames { return this.log!.frames[tick]!; }
   protected override lossDoc(doc: ReplayDoc): ReplayDoc { return this.shared ? withoutOwnSide(doc) : doc; }
 }

@@ -391,9 +391,9 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** Persist the local loss before leaving restores the previous mode and clears the match. */
   function recordLocalDeparture(): void { void matchSettlement.leaving(); }
 
-  /** Credit only the unrecorded part: game over followed by End game must not count twice. */
+  /** Credit only the unrecorded part: game over followed by End game must not count twice. Four bots of a team match (#3000) count nowhere. */
   function recordBotWatchTime(): void {
-    if (S.mode !== 'bots' || !S.profile || match.phase === 'menu' || match.phase === 'tourney') return;
+    if (S.mode !== 'bots' || offRecord(S) || !S.profile || match.phase === 'menu' || match.phase === 'tourney') return;
     const seconds = match.playSeconds - S.botWatchRecordedSeconds;
     if (seconds <= 0) return;
     mutateStats(S.profile, false, st => { st.botWatchSeconds += seconds; });

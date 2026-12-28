@@ -1,3 +1,4 @@
+import { teamMatch } from './team-match';
 import { runMatch } from './run-match';
 import { eventForWeek, isEventPlaylist, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import type { Session } from './state';
@@ -22,6 +23,6 @@ export function botEvent(session: Pick<Session, 'mode' | 'matchVariant'>): Weekl
 /** Event and career difficulty are match context; the ordinary saved preference stays untouched. */
 export function effectiveBotLevel(session: Session): number {
   if (session.resumedRules && session.mode === 'bot') return session.resumedRules.level ?? 1;   // a continued match (#2407)
-  const v = botVariant(session);
-  return v?.kind === 'event' || v?.kind === 'playtest' ? v.level : careerMatch(session)?.level ?? runMatch(session)?.rival.level ?? session.level;
+  const v = teamMatch(session) ?? botVariant(session);
+  return v?.kind === 'team' || v?.kind === 'event' || v?.kind === 'playtest' ? v.level : careerMatch(session)?.level ?? runMatch(session)?.rival.level ?? session.level;
 }

@@ -2,6 +2,7 @@ import type { ReactionId } from '../config/reactions';
 import { visibleFeatures } from '../profile/features';
 import type { Side } from '../sim/types';
 import { isBot } from './match-rules';
+import { teamMatch } from './team-match';
 import { onlineMatch } from './online-match';
 import type { AppState } from './state';
 import { isMatchRunning } from '../sim/phase-class';
@@ -16,6 +17,7 @@ export function reactionsAvailable(app: AppState): boolean {
   const s = app.session;
   if (!visibleFeatures(s).reactions || s.replayPlayer) return false;
   if (isBot(app, 0) && isBot(app, 1)) return false;
+  if (teamMatch(s)) return false;   // a bubble belongs to a side, not to one of its two players (#3000)
   if (s.mode === 'online') return s.online.phase === 'playing';
   return isMatchRunning(s.match.phase);
 }
