@@ -104,12 +104,14 @@ describe('the choice of a room (#2895)', () => {
     expect(told(host.sockets[0]!)).toEqual(['match false']);
   });
 
-  it.each([['host', undefined, ['none']], ['guest', undefined, []], ['host', 'paid', []], ['host', 'unpaid', []]] as const)('goes out for a challenge from its host, never for a tournament (%s, %s)', async (role, bracket, said) => {
+  it.each([['host', undefined, ['none']], ['guest', undefined, []], ['host', 'paid', ['none']], ['host', 'unpaid', ['none']], ['guest', 'paid', []]] as const)('goes out for a challenge and a tournament match, from the host only (%s, %s)', async (role, bracket, said) => {
     const sockets: FakeSignaling[] = [], app = createAppState({ createFxState, rng: seededRng(1) });
     const svc = createOnlineService({ app, signalUrl: 'ws://x', build: () => 'b', now: () => Date.now(), rng: seededRng(2), openMatch() {}, changed() {}, download() {}, startBot() {}, notify() {}, spectators: () => 'none',
       net: { connectSignaling: () => { const s = fakeSignaling(); sockets.push(s); return s; }, connectPeer: () => new Promise(() => {}) } });
     svc.challenge({ code: 'ABCD', seat: 's', role, ...(bracket ? { bracket } : {}) }); await vi.advanceTimersByTimeAsync(100);
     sockets[0]!.emit({ t: 'joined', code: 'ABCD', role, seat: 'tok', ...(role === 'host' ? { spectators: true } : {}) } as never); await vi.advanceTimersByTimeAsync(2_000);
     expect(told(sockets[0]!).filter(m => m === 'none' || m === 'friends')).toEqual(said);
+    // The players of a tournament watch it, not friends: the rules before its match say nothing about them.
+    expect(app.session.online.spectators).toBe(bracket || role === 'guest' ? undefined : 'none');
   });
 });

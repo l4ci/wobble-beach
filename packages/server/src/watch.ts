@@ -119,7 +119,7 @@ interface Stream {
  * for the players of that tournament (`tour`) and for nobody else, friends included. A seat without an account may be watched; a seat with one only while the account shows its online status.
  */
 export const mayWatch = ({ kind, seats, spectators, tour }: Pick<Stream, 'spectators' | 'kind'> & { tour?: string; seats: Record<Role, Pick<Seat, 'account' | 'shows' | 'signedIn' | 'friends' | 'out'>> }, viewer: string | null, of?: string): boolean =>
-  (tour !== undefined ? tour === of && spectators !== 'none' && ROLES.every(role => !seats[role].out) : kind === null ? spectators === 'friends' && viewer !== null && ROLES.every(role => !seats[role].out) && ROLES.some(role => seats[role].friends?.has(viewer)) : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
+  (tour !== undefined ? tour === of && spectators === 'friends' && ROLES.every(role => !seats[role].out) : kind === null ? spectators === 'friends' && viewer !== null && ROLES.every(role => !seats[role].out) && ROLES.some(role => seats[role].friends?.has(viewer)) : spectators !== 'none') && ROLES.every(role => { const { account, shows, signedIn } = seats[role]; return account === null ? signedIn === false : shows === true; });
 
 /** One friend of the player on this seat, or null: what one may watch, all of them may. */
 const friendOf = ({ friends }: Pick<Seat, 'friends'>): string | null => { for (const id of friends ?? []) return id; return null; };
@@ -340,7 +340,7 @@ export function createWatchHub({ now, perMatch, total, player, lingerMs = LINGER
       if (room?.host && room.guest) paired.add(code); else paired.delete(code);
       if (old && room) old.spectators = room.spectators;
       // Nobody may watch it, so nothing of it comes here: no stream begins. One that runs ends in `pumpOne`.
-      const closed = room?.kind === null && (room.tour === undefined ? room.spectators !== 'friends' : room.spectators === 'none') && (!old || old.stopped);
+      const closed = room?.kind === null && room.spectators !== 'friends' && (!old || old.stopped);
       if (!room?.running || closed) {
         if (old) { old.closing ??= now(); old.stopped = true; }   // stays in `byRoom`: its last parts come after this
         if (!room) byRoom.delete(code);

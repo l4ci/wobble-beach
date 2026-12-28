@@ -41,10 +41,11 @@ async function world(watch?: AppDeps['watch']) {
   for (const p of all) p.send({ t: 'ready', match: 0 });
   await until(() => all.filter(p => p.last('pair')).length === 2);
   const pair = all.filter(p => p.last('pair')).sort(p => (p.last('pair')!.role === 'host' ? -1 : 1)), rest = all.filter(p => !p.last('pair'));
-  /** The two devices of the pair start their match. */
-  const play = async (signedIn = false) => {
+  /** The two devices of the pair start their match; `who` is the choice of its host, null from a client that sends none. */
+  const play = async (signedIn = false, who: 'friends' | 'none' | null = 'friends') => {
     const seats = [];
     for (const p of pair) { const s = await socket<{ t: string }>('/signal'); s.send({ t: 'join', code: p.last('pair')!.code, seat: p.last('pair')!.seat }); await until(() => s.inbox.some(m => m.t === 'joined')); seats.push(s); }
+    if (who) seats[0]!.send({ t: 'spectators', who });
     seats[0]!.send({ t: 'match', running: true }); await pause();
     for (const s of seats) s.send({ t: 'watch-head', signedIn, head });
     return seats;
@@ -86,6 +87,24 @@ describe('a match of a tournament between devices', () => {
     await pause(1_300);   // the bracket is looked at once a second
     expect(w.rest[0]!.watch()).toEqual([]);
   });
+  it.each([['none'], [null]] as const)('shows its score but cannot be watched when its host said %s', async who => {
+    const w = await world(), seats = await w.play(false, who), [one, two] = w.rest;
+    const { run } = w.pair[0]!.last('pair')!;
+    for (const p of w.pair) p.send({ t: 'score', run, score: [3, 1], sets: [0, 0] });
+    await until(() => w.rest.every(p => p.last('score')?.score[0] === 3), 'who waits hears the score');
+    await pause(1_300);   // the bracket is looked at once a second
+    for (const p of [one!, two!]) expect([p.last('bracket')!.matches[0]!.st, p.watch()]).toEqual(['live', []]);
+    for (const s of seats) expect(s.inbox.filter(m => m.t === 'watch'), 'no player is asked for the match').toEqual([]);
+  });
+  it('ends watching and takes the match out of the bracket when its host says none meanwhile', async () => {
+    const w = await world(), [host] = await w.play(), [one] = w.rest;
+    await until(() => one!.watch().length === 1);
+    const { id } = one!.watch()[0]!, s = await w.open(id, one!.pass());
+    host!.send({ t: 'spectators', who: 'none' });
+    await until(() => s.closed() && one!.watch().length === 0);
+    expect(s.inbox).toEqual([{ t: 'end', reason: 'unavailable' }]);
+    expect((await w.open(id, one!.pass())).inbox, 'a known id opens nothing').toEqual([{ t: 'error', code: 'not-found' }]);
+  });
   it('ends for a player who gives the tournament up', async () => {
     const w = await world(); await w.play();
     await until(() => w.rest[0]!.watch().length === 1);
@@ -119,7 +138,7 @@ describe('a match of a tournament between devices', () => {
 });
 
 describe('a match of a tournament on the watch hub', () => {
-  const setup = (friends?: Record<string, string[]>) => { const w = table({ kind: null, tour: 'cup', friends }); return { ...w, key: w.hub.tourPass('cup'), found: () => w.hub.tourMatches('cup') }; };
+  const setup = (friends?: Record<string, string[]>) => { const w = table({ kind: null, tour: 'cup', friends }); w.room({ spectators: 'friends' }); w.heads(); return { ...w, key: w.hub.tourPass('cup'), found: () => w.hub.tourMatches('cup') }; };
   it('ends for good: no rematch is promised, as every repeat has a room of its own', () => {
     const w = setup(), s = viewer();
     expect(w.found()).toMatchObject([{ code: 'CODE', sim: 7, full: false }]);

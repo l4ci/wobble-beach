@@ -245,9 +245,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Who may watch the match of the current room, as this host chose it (#2895). */
   const chosen = () => attempts.current().run(r => r.spectators);
+  /** The same for the rules both players see before the match. Not in a tournament: its players watch, so "Friends" would be wrong there. */
+  const shown = () => (c.policy.bracket ? undefined : chosen());
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
   const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
-    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
+    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: shown() } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
@@ -579,7 +581,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (!g.isCurrent()) return;
     if (!g.run(r => r.challengeRules)) countLinkJoin(host);
     g.run(r => { r.ready = result; });
-    match.preview({ ...result, playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
+    match.preview({ ...result, playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: shown() } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
     if (g.run(r => r.challengeRules)) { startHost(g, result, host, l); return; }
@@ -724,13 +726,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       lastStart = null;
       reset();
       const g = attempts.current();
-      // Only the host says who may watch; a tournament match is no private match of two friends.
-      g.run(r => { r.challengeRules = rules; if (FRIENDS_CAN_WATCH && reserved.role === 'host' && !reserved.bracket) r.spectators = d.spectators?.(); });
+      // Only the host says who may watch, also in a tournament.
+      g.run(r => { r.challengeRules = rules; if (FRIENDS_CAN_WATCH && reserved.role === 'host') r.spectators = d.spectators?.(); });
       if (reserved.role === 'host') {
         match.conn.apply({ type: 'hosting', privateRoom: true, policy });
         match.conn.apply({ type: 'roomCode', code: reserved.code });
       } else match.conn.apply({ type: 'joining', code: reserved.code, privateRoom: true, policy });
-      match.preview({ rules, cosmetics: [own(), own()], playlist: null, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
+      match.preview({ rules, cosmetics: [own(), own()], playlist: null, ...(FRIENDS_CAN_WATCH ? { spectators: shown() } : {}) });
       const seat = reserved.role === 'host' ? { role: 'host' as const } : { role: 'guest' as const, code: reserved.code };
       void connect(seat, GUEST_CONNECT_MS, g, reserved)
         .then(l => reserved.role === 'host' ? hostLink(g, l, rules) : guestLink(g, l))
