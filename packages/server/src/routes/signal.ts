@@ -12,6 +12,8 @@ import type { WatchHub } from '../watch';
 import { guarded, socketFailed } from '../socket-guard';
 
 const SWEEP_EVERY_MS = 10_000;
+/** How often the ranked queue looks for somebody who waits in the other mode (#2926). */
+const HINT_EVERY_MS = 1000;
 
 /**
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
@@ -80,6 +82,8 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     for (const [m, live] of sockets) if (!rooms.has(m) && clock.now() - live.lastMessage >= clock.idleMs) live.socket.close(1000, 'idle');
   }, SWEEP_EVERY_MS);
   timer.unref();
+  const hints = setInterval(() => { rooms.hintOtherMode(); }, HINT_EVERY_MS);
+  hints.unref();
   // Liveness: every browser answers a ping on its own, so a live socket stays open however quiet it is, and one whose peer vanished without a close is dropped.
   const pinger = setInterval(() => {
     for (const live of sockets.values()) {
@@ -89,7 +93,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     }
   }, clock.pingMs);
   pinger.unref();
-  app.addHook('onClose', async () => { clearInterval(timer); clearInterval(pinger); await rooms.close(); });
+  app.addHook('onClose', async () => { clearInterval(timer); clearInterval(hints); clearInterval(pinger); await rooms.close(); });
 
   app.get('/signal', {
     websocket: true,

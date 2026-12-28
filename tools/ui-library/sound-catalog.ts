@@ -145,6 +145,8 @@ export const SOUNDS: SoundEntry[] = [
   scenery('dolphin', 'Dolphin splash', 'The player taps the dolphin.', 'dolphinSplash'),
   scenery('post', 'Post knock', 'The player taps the net post.', 'postKnock'),
   scenery('cloud', 'Cloud fwump', 'The player taps a cloud.', 'cloudFwump'),
+  scenery('cat', 'Cat purr', 'The player taps the cat on the roof of the City Court.', 'catPurr'),
+  scenery('glass', 'Glass bell', 'The player taps the flower of the Moon Base.', 'glassRing'),
 ];
 
 export interface Sequence { id: string; label: string; steps: { at: number; code: string }[] }

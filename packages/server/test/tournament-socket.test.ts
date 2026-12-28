@@ -164,3 +164,48 @@ describe('passes of one network (#2892)', () => {
     expect(await ask('2001:db8:1:0::1')).toBe(201);
   });
 });
+
+describe('the gold for first place on the wire', () => {
+  /** Four signed-in players through a whole bracket; the host of every pair wins, and the tickets say the same. */
+  async function cup(enabled: boolean) {
+    const { store, auth: authStore } = memoryWorld(), auth = authDeps(authStore, Date.now);
+    const played = vi.fn<typeof store.matches.playedOnline>(async () => ({ status: 'settled', rules: { custom: CUSTOM_DEFAULT }, result: { winner: 0 }, profileId: 'p1' }) as never);
+    const book = vi.fn<typeof store.tournaments.bookOnline>(async () => ({ kind: 'paid', gold: 60 }));
+    const watched = { ...store, matches: { ...store.matches, playedOnline: played }, tournaments: { ...store.tournaments, bookOnline: book } };
+    const app = await start({ store: watched, ...auth.deps, matches: { enabled } } as Partial<AppDeps>);
+    const pages = [await page(app, create('P0'), (await login(app, store, auth.token, 'p0')).headers)];
+    await until(() => !!pages[0]!.last('room'));
+    const room = pages[0]!.last('joined')!.token;
+    for (const n of [1, 2, 3]) pages.push(await page(app, { t: 'join', look: look(`P${n}`), room }, (await login(app, store, auth.token, `p${n}`)).headers));
+    await until(() => pages[0]!.last('room')!.players.length === 4);
+    pages[0]!.send({ t: 'start' });
+    await until(() => pages.every(p => !!p.last('bracket')));
+    for (const match of [0, 1, 2, 3]) {
+      const before = pages.map(p => p.inbox.filter(m => m.t === 'pair').length);
+      await until(() => pages.some(p => p.last('bracket')!.matches[match]!.st === 'ready'));
+      for (const p of pages) p.send({ t: 'ready', match });
+      const pair = () => pages.filter((p, i) => p.inbox.filter(m => m.t === 'pair').length > before[i]!);
+      await until(() => pair().length === 2);
+      const { run } = pair()[0]!.last('pair')!;
+      for (const p of pair()) p.send({ t: 'here', run, seed: 100 + run });
+      await new Promise(r => setTimeout(r, 20));   // two sockets have no common order
+      for (const p of pair()) p.send({ t: 'result', run, end: 'over', winner: 0, score: [15, 9], sets: [1, 0], sum: 7 });
+    }
+    await until(() => pages.some(p => p.last('bracket')!.matches.every(m => m.st === 'done')));
+    return { pages, played, book };
+  }
+  it('is booked for the winner when the server checks matches', async () => {
+    const { pages, played, book } = await cup(true), told = () => pages.filter(p => !!p.last('prize'));
+    await until(() => told().length > 0);
+    expect(told().map(p => p.last('prize'))).toEqual([{ t: 'prize', gold: 60 }]);
+    expect(book).toHaveBeenCalledTimes(1);
+    expect(played).toHaveBeenCalledTimes(4);
+    // The names on the tickets are accounts of the server, never what a page sent.
+    expect(new Set(played.mock.calls.flatMap(([host, guest]) => [host, guest])).size).toBe(4);
+  }, 20_000);
+  it('is never asked for when the server does not check matches', async () => {
+    const { played, pages } = await cup(false);
+    await new Promise(r => setTimeout(r, 1_500));   // longer than one sweep
+    expect([played.mock.calls.length, pages.some(p => !!p.last('prize'))]).toEqual([0, false]);
+  }, 20_000);
+});

@@ -273,3 +273,12 @@ describe('2325 the public statistics of a profile', () => {
     expect(publicStatsOf({ baseline: baseline({ games: 0, wins: 3 }), progress: null })).toMatchObject({ matches: 0, wins: 0 });
   });
 });
+
+describe('2926 achievements of a ranked match', () => {
+  it('a Turbo win counts what a Classic win counts, and one Turbo win more', () => {
+    const progress = (turbo: boolean) => advanceProgress(null, { ...ticketOf('r', { mode: 'online', turbo }), ranked: true }, 0, won({ mode: 'online' }), null, false)!;
+    const classic = progress(false), turbo = progress(true);
+    expect(classic.counters).toMatchObject({ onlineWins: 1, turboWins: 0 });
+    expect(turbo).toEqual({ ...classic, counters: { ...classic.counters, turboWins: 1 } });
+  });
+});

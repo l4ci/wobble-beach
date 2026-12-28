@@ -29,6 +29,8 @@ export const deOnline = {
   'online.status.rankedSearchingIn': 'Suche Gegner für Ranked {mode} …',
   'online.status.quickInstead': 'LIEBER QUICK-MATCH',
   'online.status.classicInstead': 'Classic spielen',
+  'online.status.otherWaiting': 'In {mode} wartet gerade jemand.',
+  'online.status.switchMode': 'Zu {mode} wechseln',
   'online.rating.rated': 'Deine Wertung: {rating}',
   'online.rating.ratedIn': 'Deine {mode}-Wertung: {rating}',
   'online.rating.provisional': 'Deine vorläufige Wertung: {rating}',

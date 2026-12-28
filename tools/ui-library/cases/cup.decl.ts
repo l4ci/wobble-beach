@@ -11,7 +11,7 @@ export const caseDecls = [
   kase('cup-run-ready', 'ready', 'pressed', 'opponent-gone', 'again', 'starting', 'told', 'stranded', 'way-back', 'give-up'),
   kase('cup-run-wait', 'wait', 'out'),
   kase('cup-run-watch', 'running', 'none', 'full', 'ended', 'own-match', 'own-ready'),
-  kase('cup-end', 'podium', 'no-winner'),
+  kase('cup-end', 'podium', 'prize', 'no-winner'),
   kase('cup-ended', 'connecting', 'kicked', 'banned', 'offline'),
 ];
 export const decl = caseDeclaration(caseDecls);

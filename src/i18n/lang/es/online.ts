@@ -28,6 +28,8 @@ export const esOnline = {
   'online.status.rankedSearchingIn': 'Buscando rival de Ranked {mode} …',
   'online.status.quickInstead': 'MEJOR PARTIDO RÁPIDO',
   'online.status.classicInstead': 'Jugar Classic',
+  'online.status.otherWaiting': 'Ahora mismo hay alguien esperando en {mode}.',
+  'online.status.switchMode': 'Cambiar a {mode}',
   'online.rating.rated': 'Tu puntuación: {rating}',
   'online.rating.ratedIn': 'Tu puntuación de {mode}: {rating}',
   'online.rating.provisional': 'Tu puntuación provisional: {rating}',

@@ -51,6 +51,7 @@ export const frCup = {
   'cup.byAbsence': "forfait",
   'cup.byLot': "tirage",
   'cup.wins': "{name} gagne\u202f!",
+  'cup.prize': "+{n} or pour la victoire au tournoi",
   'cup.over': "Tournoi terminé",
   'cup.menu': "Menu",
   'cup.new': "Nouveau tournoi",

@@ -28,6 +28,8 @@ export const daOnline = {
   'online.status.rankedSearchingIn': 'Leder efter Ranked {mode}-modstander …',
   'online.status.quickInstead': 'SPIL HELLERE HURTIG KAMP',
   'online.status.classicInstead': 'Spil Classic',
+  'online.status.otherWaiting': 'Der venter en i {mode} lige nu.',
+  'online.status.switchMode': 'Skift til {mode}',
   'online.rating.rated': 'Din rating: {rating}',
   'online.rating.ratedIn': 'Din {mode}-rating: {rating}',
   'online.rating.provisional': 'Din foreløbige rating: {rating}',

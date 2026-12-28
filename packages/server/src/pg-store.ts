@@ -61,7 +61,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}, config: Pick<M
     quests: pgQuestStore(pool),
     shop: pgShopStore(pool),
     achievements: pgAchievementClaimStore(pool),
-    tournaments: pgTournamentStore(pool),
+    tournaments: pgTournamentStore(pool, isLive),
     cutover: pgEconomyCutover(pool),
     referrals,
     friends: pgFriendsStore(pool),

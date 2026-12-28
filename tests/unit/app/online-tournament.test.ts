@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TOUR_RETURN_MS, decodeChallengeRules, encodeChallengeRules, type TourClientMsg, type TourMatchView, type TourServerMsg } from '@wobble/shared/protocol';
+import { TOUR_RETURN_MS, decodeChallengeRules, encodeChallengeRules, parseTourServerMsg, type TourClientMsg, type TourMatchView, type TourServerMsg } from '@wobble/shared/protocol';
 import { createOnlineTournament, CUP_BACK_MS, type CupPlay } from '../../../src/app/online-tournament';
 import { SILENT_MS } from '../../../packages/server/src/tournament-rooms';
 import { RECONNECT_MS } from '../../../src/config/net';
@@ -27,11 +27,11 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
     lose() { this.ended(); }
   }
   const match = { taken: vi.fn(() => false), play: vi.fn(() => { play.phase = 'busy'; }), state: () => play, log: vi.fn(() => ({ seed: 7, length: 9, sum: 3, body: 'x'.repeat(20_000) })), quit: vi.fn(() => { play.phase = 'idle'; }) };
-  const show = vi.fn(), watch = vi.fn();
+  const show = vi.fn(), paid = vi.fn(), watch = vi.fn();
   const cup = createOnlineTournament({
     now: () => now, later: (run, ms) => { const t = { at: now + ms, run }; timers.push(t); return t; }, cancel: t => { timers.splice(timers.indexOf(t as never), 1); },
     pass: () => Promise.resolve(passes.length ? passes.shift()! : `pass-${sockets.length}`), connect: () => { const s = new FakeSocket(); sockets.push(s); return s; },
-    look: () => look('Anna'), seats: { get: t => seats.get(t) ?? null, set: (t, s) => { if (s) seats.set(t, s); else seats.delete(t); } },
+    look: () => look('Anna'), paid, seats: { get: t => seats.get(t) ?? null, set: (t, s) => { if (s) seats.set(t, s); else seats.delete(t); } },
     encodeRules: encodeChallengeRules, decodeRules: decodeChallengeRules, match, watch, changed: () => {}, show,
   });
   const settle = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
@@ -48,7 +48,7 @@ function world(names = ['Anna', 'Ben', 'Cem', 'Dan']) {
   };
   /** Semi-finals of the draw 0..3, both ready to play. */
   const bracket = (...over: Partial<TourMatchView>[]): TourServerMsg => ({ t: 'bracket', seeds: names.map((_, i) => i), matches: Array.from({ length: 4 }, (_, i) => ({ ...open, ...(i < 2 ? { st: 'ready' as const, left: 90_000 } : {}), ...over[i] })) });
-  return { cup, sockets, last, play, match, show, watch, seats, settle, pass, enter, room, bracket, refuse: (...p: (string | null)[]) => { passes = p; } };
+  return { paid, cup, sockets, last, play, match, show, watch, seats, settle, pass, enter, room, bracket, refuse: (...p: (string | null)[]) => { passes = p; } };
 }
 
 describe('the way into a room', () => {
@@ -300,5 +300,49 @@ describe('watching the matches of the others (#2895)', () => {
     w.last().say({ ...w.bracket(live, live), watch: [{ ...watch()[0], match: 0, id: 'own' }, ...watch()] } as TourServerMsg);
     expect(offered(w)).toEqual([undefined, 'open', undefined, undefined]);
     w.cup.watch(0); expect(w.watch).not.toHaveBeenCalled();
+  });
+});
+
+describe('the gold for first place', () => {
+  it('is a whole amount above zero on the wire', () => {
+    expect(parseTourServerMsg('{"t":"prize","gold":60}')).toEqual({ t: 'prize', gold: 60 });
+    for (const gold of ['0', '-60', '1.5', '"60"', 'null']) expect(parseTourServerMsg(`{"t":"prize","gold":${gold}}`)).toBeNull();
+  });
+  const done = (winner: number): TourMatchView => ({ ...open, st: 'done', score: [15, 9], sets: [1, 0], winner, how: 'played' });
+  /** The page of Anna after the final; accounts everywhere unless `guest`. */
+  async function finished(first: number, guest = false) {
+    const w = world(); w.cup.create(settings); await w.enter();
+    const room = { ...(w.room() as Extract<TourServerMsg, { t: 'room' }>), host: null };
+    w.last().say({ ...room, players: room.players.map(p => ({ ...p, guest })) });
+    w.last().say({ t: 'bracket', seeds: [0, 1, 2, 3], matches: [done(0), done(2), done(1), done(first)] });
+    expect(w.cup.view()).toMatchObject({ phase: 'over', prize: null });
+    return w;
+  }
+  it('comes to the winner after the end, who then reads the new balance', async () => {
+    const w = await finished(0);
+    expect(w.last().closed).toBe(false);
+    w.show.mockClear();
+    w.last().say({ t: 'bracket', seeds: [0, 1, 2, 3], matches: [done(0), done(2), done(1), done(0)] });
+    expect(w.show).not.toHaveBeenCalled();
+    w.last().say({ t: 'prize', gold: 60 });
+    expect(w.cup.view()).toMatchObject({ phase: 'over', prize: 60 });
+    expect(w.paid).toHaveBeenCalledTimes(1);
+    expect(w.last().closed).toBe(true);
+  });
+  it('keeps no connection open for the others and for a guest', async () => {
+    expect((await finished(2)).last().closed).toBe(true);
+    expect((await finished(0, true)).last().closed).toBe(true);
+  });
+  it('leaves the podium alone when the connection of the winner breaks or the room closes', async () => {
+    const w = await finished(0), n = w.sockets.length;
+    w.last().say({ t: 'end', reason: 'closed' }); w.last().lose();
+    await w.pass(60_000);
+    expect(w.cup.view()).toMatchObject({ phase: 'over', reason: null, prize: null });
+    expect(w.sockets).toHaveLength(n);
+  });
+  it('is gone in the next tournament', async () => {
+    const w = await finished(0); w.last().say({ t: 'prize', gold: 60 });
+    w.cup.create(settings); await w.enter();
+    expect(w.cup.view().prize).toBeNull();
   });
 });

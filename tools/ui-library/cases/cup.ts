@@ -19,7 +19,7 @@ const look = (name: string, color: string, ...parts: string[]): WatchLook => ({ 
 const LOOKS = [look('Marlin', 'Orange', 'crown'), look('Skipper', 'Blau'), look('Coral', 'Pink'), look('Ocean', 'Grün'), look('Sunny', 'Gelb'), look('Pebble', 'Lila'), look('Bartholomew Wave', 'Rot'), look('Dune', 'Türkis')];
 const people = (n: number, me = 0): CupPlayer[] => LOOKS.slice(0, n).map((own, i) => ({ id: i + 1, look: own, guest: i === 2 || i === 6, on: true, host: i === 0, me: i === me }));
 const SETTINGS: CupView['settings'] = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
-const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false };
+const BASE: CupView = { phase: 'new', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null };
 const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
 
 const LEFT = 24_000;
@@ -138,6 +138,7 @@ export const catalogCases: LibraryCase[] = [
     { state: 'podium', selector: '#cup-podium canvas' },
     { state: 'podium', selector: '#m-cup .stats tr:nth-child(2) td', text: 'Marlin' },
     { state: 'podium', selector: '#cup-foot [data-act="new"].primary', text: key('cup.new') },
+    { state: 'prize', selector: '#cup-prize .pill', text: key('cup.prize', { n: 60 }), act: () => { show({ ...all(), prize: 60 }); } },
     { state: 'no-winner', selector: TITLE, text: key('cup.over'), act: () => { show(all({ winner: null, how: 'gone' })); } },
   ]),
   cupCase('cup-ended', 'not in the room', 'While the way into a room is open, and why it closed. A player who was removed may try again (emits cup.retry); after a ban, a start or a closed room the button leads to an own tournament.', () => ({ ...BASE, phase: 'connecting' }), [

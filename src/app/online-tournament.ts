@@ -4,7 +4,7 @@ import { COLORS, DEFAULT_COLOR } from '../data/colors';
 import type { TourSocket } from '../net/tournament-room';
 import { SIM_VERSION } from '../sim/version';
 import { newTournament, type Tournament } from '../tournament/model';
-import { buildTree, resolveTree } from '../tournament/tree';
+import { buildTree, podium, resolveTree } from '../tournament/tree';
 import type { CupReturn } from './online/return';
 import type { CupMatch, CupPhase, CupSettings, CupUi, CupView } from '../ui/contracts/online-tournament';
 
@@ -49,6 +49,8 @@ export interface OnlineTournamentDeps {
   };
   /** Shows a running match of this tournament to the player, who names `pass` (#2895). */
   watch(id: string, pass: string): void;
+  /** The server booked gold for this player. */
+  paid(): void;
   changed(): void;
   /** Brings the tournament on screen, unless a match runs. */
   show(): void;
@@ -90,6 +92,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   let entry: (() => TourClientMsg | null) | null = null, entryPass = '';
   /** `run`: the match on this page. `kept`: the same one until the server has settled it, because it may ask about it after its board is closed. */
   let run: Run | null = null, kept: Run | null = null;
+  let prize: number | null = null;
 
   const send = (msg: TourClientMsg): void => { socket?.send(msg); };
   const held = (): boolean => phase === 'room' || phase === 'running';
@@ -101,11 +104,17 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   }
   function dropRun(): void { if (run?.back) d.cancel(run.back); run = null; }
   function finish(next: 'over' | 'ended', why: CupView['reason'] = null): void {
-    stop(); phase = next; reason = why;
+    // The winner still hears about the gold: the server books it once the matches are settled.
+    if (next === 'ended' || !awaitsPrize()) stop();
+    phase = next; reason = why;
     if (token && next === 'ended') d.seats.set(token, null);
   }
+  function awaitsPrize(): boolean {
+    const first = tour ? podium(tour).first : null, winner = first === null ? undefined : players[first];
+    return prize === null && winner?.id === you && !winner.guest;
+  }
   function reset(): void {
-    stop(); dropRun(); kept = null;
+    stop(); dropRun(); kept = null; prize = null;
     phase = 'new'; reason = null; token = null; you = host = owner = null;
     players = []; seeds = []; raw = []; matches = []; tour = null; live = []; watchPass = null; entry = null; tries = 0;
   }
@@ -128,6 +137,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   }
   /** The connection did not come or broke: a held place is asked for again until the server says it is gone. */
   function again(): void {
+    if (phase === 'over') { stop(); return; }
     if (linked) {
       // The server gives a lost player this long; the own page shows the same.
       const own = ownTurn(), back = d.now() + TOUR_RETURN_MS;
@@ -157,6 +167,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
         break;
       }
       case 'bracket': {
+        if (phase === 'over') return;
         const before = asked(), at = d.now();
         seeds = msg.seeds; raw = msg.matches;
         tour = treeOf(players, seeds, raw);
@@ -171,6 +182,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
       }
       case 'score': matches = matches.map((m, i) => (i === msg.match ? { ...m, score: msg.score, sets: msg.sets } : m)); break;
       case 'pair': startMatch(msg); break;
+      case 'prize': prize = msg.gold; if (phase === 'over') stop(); d.paid(); break;
       case 'log': sendLog(msg.run); return;
       case 'ask':
         if (kept?.id !== msg.run) send({ t: 'here', run: msg.run, seed: null });
@@ -231,7 +243,7 @@ export function createOnlineTournament(d: OnlineTournamentDeps): OnlineTournamen
   const api: OnlineTournament = {
     view: () => {
       const all = players.map(p => ({ ...p, host: p.id === host, me: p.id === you }));
-      return { phase, linked, reason, token, settings, tour, matches: matches.map((m, i) => (m.watch && !canWatch(i) ? { ...m, watch: undefined } : m)), playing: run !== null, told: run === null && !!kept?.report, players: all, owner: all.find(p => p.id === owner) ?? null };
+      return { phase, linked, reason, token, settings, tour, matches: matches.map((m, i) => (m.watch && !canWatch(i) ? { ...m, watch: undefined } : m)), playing: run !== null, told: run === null && !!kept?.report, prize, players: all, owner: all.find(p => p.id === owner) ?? null };
     },
     now: d.now,
     create(next) {

@@ -41,6 +41,7 @@ const HTML = `<div id="m-cup" class="cv" hidden>
   <div id="cup-return"></div>
   <div id="cup-top"></div>
   <div id="cup-podium"></div>
+  <p class="rule-pills" id="cup-prize" role="status" hidden></p>
   <div id="cup-main"></div>
   <div class="actions" id="cup-foot"></div>
 </div>`;
@@ -181,10 +182,16 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     writeFoot(asking ? `<p>${esc(t('cup.giveUpAsk'))}</p><span class="left">${button('stay', 'screens.common.back')}</span>${button('leave', 'cup.giveUpGo', 'danger')}`
       : `<span class="left">${turn.kind === 'out' ? `${button('menu', 'cup.menu')}${button('new', 'cup.new')}` : button('ask', 'cup.giveUp')}</span>${waits ? button('ready', 'cup.ready', 'primary', {}, !v.linked) : ''}`);
   }
+  function setPrize(gold: number | null): void {
+    const el = $('cup-prize'), html = gold === null ? '' : `<span class="pill changed">${esc(t('cup.prize', { n: gold }))}</span>`;
+    el.hidden = gold === null;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
   function drawEnd(v: CupView): void {
     const tour = v.tour!, { first, second, third } = podium(tour), sets = v.settings.rules.custom.on ? v.settings.rules.custom.sets : v.settings.rules.setsMode;
     showPodium([first, second, third].flatMap(p => (p === null ? [] : [{ name: v.players[p]!.look.name, fill: figure(v.players[p]!.look).fill, skin: normSkinRef(v.players[p]!.look.skin) }])), ctx.query.features.skins);
     writeTop('', []);
+    setPrize(v.prize);
     const cell = (n: number): string => `<td>${n}</td>`;
     // A match of more sets tells only its last set, so its points would mislead.
     const rows = cupTable(tour, v.matches).map(r => `<tr><td><i class="dot" style="background:${COLORS[tour.players[r.player]!.color][0]}"></i>${esc(tour.players[r.player]!.name)}</td>${cell(r.games)}${cell(r.wins)}${sets === 1 ? cell(r.points) : ''}</tr>`);
@@ -226,7 +233,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     wayBack.render();
     form.hidden = !making; top.hidden = making || offered() !== null; main.hidden = making;
     $('cup-link').hidden = making || v.linked || (v.phase !== 'room' && v.phase !== 'running');
-    if (v.phase !== 'over') showPodium([], false);
+    if (v.phase !== 'over') { showPodium([], false); setPrize(null); }
     if (making) { drawForm(); writeFoot(editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>${button('save', 'cup.save', 'primary')}` : button('open', 'cup.openRoom', 'primary')); return; }
     switch (v.phase) {
       case 'room': drawRoom(v); break;

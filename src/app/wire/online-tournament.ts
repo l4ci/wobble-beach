@@ -25,7 +25,7 @@ import type { ProfileScreens } from './screens';
 
 export interface CupInputs {
   core: AppCore;
-  account: Pick<AccountGroup, 'identity'>;
+  account: Pick<AccountGroup, 'identity' | 'economy'>;
   match: Pick<MatchGroup, 'debug' | 'navigation' | 'session'>;
   menu: Pick<MenuGroup, 'menu'>;
   live: Pick<LiveWatch, 'open' | 'cancel'>;
@@ -108,6 +108,7 @@ export function buildOnlineTournament(h: CupInputs): OnlineTournament & { resume
       quit: () => { h.online().onlineActions.leave(); h.match.session.toMainMenu(); },
     },
     watch: (id, pass) => { h.live.open(id, { pass, back: show, full: () => { screen().noPlace(); show(); } }); },
+    paid: () => { const id = app.session.profile?.id; if (id) void h.account.economy?.refresh(id); },
     changed: () => {
       awake.want(cup.view().phase === 'running');
       if (h.router().visible() !== CUP_DEF.id) return;

@@ -4,6 +4,7 @@ import { ROUTES, TOUR_MAX_BYTES, parseTourClientMsg, type TourEnd, type TourPass
 import type { DepsOf } from '../app';
 import { clientKey, signalSocketKey } from '../client-ip';
 import { cookieSecret } from '../http/auth';
+import { bookOnlinePrize } from '../online-podium';
 import { createVerifier, DEFAULT_MATCH_LIMITS } from '../match-verifier';
 import type { Rooms } from '../rooms';
 import { createSignalAdmission } from '../signal-admission';
@@ -22,10 +23,11 @@ const PASS_MS = 60_000, PASSES_MAX = 5_000, /** Unused passes one address may ho
  * Tournaments between devices (#2892): `POST /tournament/pass` names the account or guest device over HTTP and answers a single-use pass;
  * the socket `GET /tournament` redeems it with its first message, so no secret goes into a URL.
  */
-export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}, watch?: WatchHub): void {
+export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'matches', 'matches' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}, watch?: WatchHub): void {
   const l = { ...DEFAULTS, ...limits };
   const verifier = createVerifier(DEFAULT_MATCH_LIMITS, clock.now);
-  const tours = createTournamentRooms({ now: clock.now, randomInt: max => randomInt(max), reserve: (players, tour) => rooms.reserveChallenge(players, tour), watch, verify: log => winnerOfLog(verifier, log) });
+  const tours = createTournamentRooms({ now: clock.now, randomInt: max => randomInt(max), reserve: (players, tour) => rooms.reserveChallenge(players, tour), watch, verify: log => winnerOfLog(verifier, log),
+    ...(deps.matches?.enabled ? { prize: claim => bookOnlinePrize(deps.store, claim) } : {}) });
   const passes = new Map<string, TourWho & { until: number }>();
   const admission = createSignalAdmission({ signalSocketsTotal: l.total, signalSocketsPerIp: l.perIp }, null);
   const budget = createBudget(clock.now, { messages: l.messagesPerMinute, bytes: l.bytesPerMinute });
