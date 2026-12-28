@@ -57,6 +57,13 @@ describe('tap spots', () => {
     front(state('cat', { turns: 1, turn: 60 * 10 }));
     expect(art.tapExtra(24, 127, PHONE.css)).toBe('cat');
   });
+  it('puts the flower beside the flag pole on a desktop, where the usual place is behind it', () => {
+    const { art, front } = stage('moon', { scale: 0.96 });
+    front(null);
+    const reach = 24 / 0.8, middle = 448 - 21 / 0.65, x = (500 * 0.96 - 400 - 21 / 0.65) / 0.96;
+    expect(art.tapExtra(x + reach * 0.95 / 0.96, middle, 0.8)).toBe('flower');
+    expect(art.tapExtra(x + reach * 1.05 / 0.96, middle, 0.8)).toBeNull();
+  });
   it('is gone with the gimmicks off', () => {
     const { art, front } = stage('city', { gimmicks: false });
     expect(front(state('cat'))).toBe(front(null));

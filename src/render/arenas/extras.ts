@@ -27,7 +27,9 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
   let shown = REST, still = true;
 
   /** Both ends of the walk on the left roof, which reaches x = 91. On a narrow screen the art shrinks and the cat does not. */
-  const roof = [max(24, 15 * SIZE / sceneScale), min(69, 91 - 14 * SIZE / sceneScale)] as const;
+  const roof = [max(24, 20 * SIZE / sceneScale), min(69, 91 - 14 * SIZE / sceneScale)] as const;
+  /** The flower stands left of the flag pole where the screen has room for that. The poles are 400 world units from the middle. */
+  const bell = 21 * SIZE, beforePole = 500 * sceneScale - 400 - bell, flowerX = (beforePole < bell ? 59 * sceneScale : min(59 * sceneScale, beforePole)) / sceneScale;
   const seconds = (ticks: number) => ticks / EXTRA_TICKS_PER_SECOND;
   function catX(): number {
     const from = roof[shown.turns % 2]!, to = roof[1 - shown.turns % 2]!;
@@ -141,7 +143,7 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
 
   /** Foot of the figure in the art, and how far above it the middle of the tap spot is. */
   function place(): { x: number; y: number; up: number } {
-    return id === 'cat' ? { x: catX(), y: 145, up: 12 } : { x: 59, y: 448, up: 21 };
+    return id === 'cat' ? { x: catX(), y: 145, up: 12 } : { x: flowerX, y: 448, up: 21 };
   }
   return {
     /** `extra` null: at rest. With reduced motion (`reduced`) the figure stands still and shows only what the match changed. */
