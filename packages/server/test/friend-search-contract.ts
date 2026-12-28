@@ -86,6 +86,35 @@ export function friendSearchContract(name: string, make: () => Promise<Harness>,
       expect(await names(f, me, `vera LUX#${hidden.number}`)).toEqual(['Vera Lux']);
     });
 
+    it('a text that ends in # and digits is a plain name too, by the rules of a name', async () => {
+      const f = await make();
+      const me = await account(f, { name: 'Searcher' });
+      for (const shown of ['Team #1', 'Player#2024', 'A#B#1234', 'Abcdefghijklm#1234']) {
+        const open = await account(f, { name: shown }), friends = await account(f, { name: shown, visibility: 'friends' }), hidden = await account(f, { name: shown, visibility: 'private' });
+        const ids = async (q: string) => (await search(f, me, q)).map(r => r.player.publicId);
+        expect(await ids(shown), shown).toEqual([open.id]);
+        expect(await ids(`${shown}#${hidden.number}`), `${shown} with its number`).toEqual(`${shown}#${hidden.number}`.length > 64 ? [] : [hidden.id]);
+        expect(await ids(`${shown}#${friends.number}`)).toEqual([friends.id]);
+        await relate.outgoing(f, me, hidden);
+        expect((await ids(shown)).sort(), `${shown} with an open request`).toEqual([open.id, hidden.id].sort());
+      }
+    });
+
+    it('with several # only the last one starts the number', async () => {
+      const f = await make();
+      const me = await account(f, { name: 'Searcher' }), target = await account(f, { name: 'A#B', visibility: 'private' });
+      expect(await names(f, me, `a#b#${target.number}`)).toEqual(['A#B']);
+      for (const q of [`A#${target.number}`, `B#${target.number}`, `A##${target.number}`, `A#B##${target.number}`, `#${target.number}#`, `##${target.number}`, 'A#B']) expect(await names(f, me, q), q).toEqual([]);
+    });
+
+    it('the player with the number comes before players whose name looks like it, each once', async () => {
+      const f = await make();
+      const me = await account(f, { name: 'Searcher' }), target = await account(f, { name: 'Kim' });
+      const alike = await account(f, { name: `Kim#${target.number}` });
+      expect((await search(f, me, `Kim#${target.number}`)).map(r => r.player.publicId)).toEqual([target.id, alike.id]);
+      expect((await search(f, me, `kim#${target.number}#${alike.number}`)).map(r => r.player.publicId)).toEqual([alike.id]);
+    });
+
     it('a name matches from its start first, then from the start of a later word, never inside a word', async () => {
       const f = await make();
       const me = await account(f, { name: 'Searcher' });

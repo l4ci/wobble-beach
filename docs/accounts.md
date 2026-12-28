@@ -62,7 +62,7 @@ All rows below used the strict 60/minute session bucket before the read bucket e
 | `GET /account/economy/:profileId` | read | economy IP 30/min |
 | `GET /account/achievements/:profileId` | read | achievement IP 30/min |
 | `GET /account/friends` | read | `f:r` 60/min, 1200/hour |
-| `POST /account/friends/search` | read | `f:s` 30/min, 300/hour |
+| `POST /account/friends/search` | read | `f:s` 30/min, 300/hour; with a player number also `f:n` 10/min, 40/hour, 150/day per account and 200/min, 1500/hour per address |
 | `GET /account/board-entry`, `/account/rating`, `/leaderboard` | read | — |
 | `GET /profiles/:publicId` with credentials | read | profile IP 60/min |
 | `GET /v4/account/referrals` | read | — |
@@ -283,9 +283,13 @@ Score (#2329): for each friend the friends list and, for a friend only, the prof
 | `#1234` | The Public or Friends profile with exactly this number |
 | `Name#1234` | The same, and a Private profile. The whole name must match |
 
+A text that ends in `#` and digits is also searched as a plain name (`Team #1`, `Player#2024`), by the rules of a name. The player with the number comes first.
+
 A player also needs a published name, a live account and "Allow friend requests" switched on. Friends and players with an open request are found in every case, the own account never. Upper and lower case do not matter, accents do. Every other text gets `{ players: [] }`, so the answer does not tell whether an account exists. The reply never carries a player number.
 
-The rule for both stores is `packages/server/src/friend-search.ts`. The name search reads every board entry and has no index: over 10,000 entries it took 34 ms on a busy machine.
+The rule for both stores is `packages/server/src/friend-search.ts`. The name search reads every board entry and has no index: over 10,000 entries it took 34 ms on a busy machine. The time grows with the number of entries: add an index at 50,000 board entries (about 170 ms by that measurement), which needs a migration.
+
+A search that holds a player number (`#1234`, `1234`, `Name#1234`) counts against a second budget as well, in memory like the others and charged before the query. Over either budget the answer is the same `429 rate-limit`.
 
 ## Presence (#2327)
 

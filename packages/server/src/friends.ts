@@ -1,7 +1,7 @@
 import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIEND_SEARCH_RESULTS_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendSearchRow, type FriendsReply, type HeadToHead, visibilityOf } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import { storedVisibility } from './board-entry-store';
-import { findable, foldName, nameRank, readFriendSearch } from './friend-search';
+import { findable, foldName, nameRank, readFriendSearch, type FriendSearchForm } from './friend-search';
 import type { LedgerBalance } from './ledger';
 import { copyLook } from './look';
 
@@ -215,14 +215,14 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
     async search(viewer, q) {
       const search = readFriendSearch(q);
       if (!search) return [];
-      const wanted = search.name === null ? null : foldName(search.name);
+      const { tag } = search, wanted = search.name === null ? null : foldName(search.name), tagged = tag?.name ? foldName(tag.name) : null;
       const found: { id: string; relation: FriendSearchRow['relation']; rank: number; name: string; publicId: string }[] = [];
       for (const [id, entry, , publicId] of source.entries()) {
         const relation = relationOf(viewer, id);
-        if (relation === 'self' || !published(id) || !findable(search.form, relation, !noRequests.has(id), storedVisibility(visibilityOf(entry), entry.hidden))) continue;
-        if (search.number !== null && source.number(id) !== search.number) continue;
-        const name = foldName(entry.name!);
-        const rank = wanted === null ? 0 : search.form === 'name' ? nameRank(name, wanted) : name === wanted ? 0 : null;
+        if (relation === 'self' || !published(id)) continue;
+        const name = foldName(entry.name!), finds = (form: FriendSearchForm) => findable(form, relation, !noRequests.has(id), storedVisibility(visibilityOf(entry), entry.hidden));
+        const hit = tag !== null && source.number(id) === tag.number && (tagged === null || name === tagged) && finds(tag.form);
+        const rank = hit ? -1 : wanted !== null && finds('name') ? nameRank(name, wanted) : null;
         if (rank !== null) found.push({ id, relation, rank, name, publicId });
       }
       found.sort((a, b) => a.rank - b.rank || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.publicId < b.publicId ? -1 : 1));

@@ -2,13 +2,16 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ROUTES, isFriendRequestWrite, isFriendSearchRequest, isFriendSettingsWrite, isPublicId, type FriendError, type FriendPlayer, type FriendRefusal, type FriendRow, type FriendRequestReply, type FriendSearchReply, type FriendsReply } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
+import { AuthError } from '../http/auth';
+import { friendNumberBudget } from '../http/friend-number-budget';
+import { holdsPlayerNumber } from '../friend-search';
 import { copyLook } from '../look';
 import type { Presence } from '../presence';
 
 /** Per-account budgets of the friends routes (#2326): commands (send, answer, remove, switch) and list reads, in buckets of their own. */
 export const FRIEND_COMMANDS_PER_MINUTE = 30, FRIEND_COMMANDS_PER_HOUR = 300;
 export const FRIEND_READS_PER_MINUTE = 60, FRIEND_READS_PER_HOUR = 1200;
-/** Searches of one account (#3067): enough for typing with a pause, and slow for a person who tries every number. */
+/** Searches of one account (#3067): enough for typing with a pause. Those with a player number count against `friendNumberBudget` too. */
 export const FRIEND_SEARCHES_PER_MINUTE = 30, FRIEND_SEARCHES_PER_HOUR = 300;
 
 /** The status of each refusal, as `FriendError` in the wire contract documents it. */
@@ -48,6 +51,7 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
   const command: CommandBudget = { family: 'f:c', perMinute: FRIEND_COMMANDS_PER_MINUTE, perHour: FRIEND_COMMANDS_PER_HOUR };
   const read: CommandBudget = { family: 'f:r', perMinute: FRIEND_READS_PER_MINUTE, perHour: FRIEND_READS_PER_HOUR };
   const search: CommandBudget = { family: 'f:s', perMinute: FRIEND_SEARCHES_PER_MINUTE, perHour: FRIEND_SEARCHES_PER_HOUR };
+  const takeNumber = friendNumberBudget(deps.hashSecret);
   const options = { bodyLimit: 1024, config: { rateLimit: false as const, surface: 'board' as const } };
   const refuse = (reply: FastifyReply, error: FriendError) => reply.code(FRIEND_ERROR_STATUS[error]).send({ error } satisfies FriendRefusal);
   const done = (reply: FastifyReply, result: 'ok' | FriendError) => result === 'ok' ? reply.code(204).send() : refuse(reply, result);
@@ -59,6 +63,7 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
   app.post(ROUTES.friendSearch.path, { ...options, config: { ...options.config, quietErrors: true } }, async (req, reply) => {
     const { proof } = await admit(req, reply, search);
     if (!isFriendSearchRequest(req.body)) return reply.code(400).send({ error: 'invalid-friend-request' });
+    if (holdsPlayerNumber(req.body.q) && !takeNumber(proof.accountId, req.ip, app.now())) throw new AuthError(429, 'rate-limit', { 'Retry-After': '60' });
     const players = await store.search(proof.accountId, req.body.q);
     return { players: players.map(r => ({ player: wirePlayer(r.player), relation: r.relation })) } satisfies FriendSearchReply;
   });

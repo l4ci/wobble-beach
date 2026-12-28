@@ -231,7 +231,10 @@ describe('2326 friends routes, Friends profiles and the board', () => {
       expect((await w.visibility('ben', 'private')).statusCode).toBe(200);
       expect((await w.call('PUT', ROUTES.friendSettings.path, 'cid', { allowRequests: false })).statusCode).toBe(204);
       const answers: Awaited<ReturnType<typeof search>>[] = [];
-      for (const q of ['Board ben', 'Board cid', 'Nobody', '#1', '#999999999', 'x', 'Board ann']) answers.push(await search(w, 'ann', q));
+      const session = await w.app.inject({ method: 'GET', url: ROUTES.accountSession.path, headers: w.headers('ben') });
+      const number = /"(?:tag|number)":(\d{4,})/.exec(session.body)?.[1];
+      expect(number).toBeDefined();
+      for (const q of [`#${number}`, `Wrong#${number}`, 'Wrong#999999999', 'Board ben', 'Board cid', 'Nobody', '#1', '#999999999', 'x', 'Board ann']) answers.push(await search(w, 'ann', q));
       const headers = (r: typeof answers[number]) => Object.keys(r.headers).filter(k => k !== 'date').sort();
       for (const a of answers) {
         expect(a.statusCode).toBe(200);
@@ -268,6 +271,35 @@ describe('2326 friends routes, Friends profiles and the board', () => {
         w.advance(60_001);
       }
       expect((await search(w, 'ann', 'Nobody')).statusCode).toBe(429);
+    });
+
+    it('counts searches with a player number apart: 10 a minute, 40 an hour, 150 a day, whatever they find', async () => {
+      const w = await world(), MINUTE = 60_001, HOUR = 3_600_001;
+      const texts = ['#1234', '1234', 'Nobody#1234', '#999999999'];
+      let asked = 0;
+      const ask = async (n: number) => { for (let i = 0; i < n; i++) expect((await search(w, 'ann', texts[asked++ % texts.length])).statusCode, `search ${asked}`).toBe(200); };
+      const refused = async (as = 'ann') => {
+        for (const q of texts) {
+          const over = await search(w, as, q);
+          expect([over.statusCode, over.headers['retry-after'], over.json()]).toEqual([429, '60', { error: 'rate-limit' }]);
+        }
+      };
+      await ask(10); await refused();
+      // A name is no number, nor is a text whose digits no player can have; another account has its own count.
+      for (const q of ['Nobody', 'Team #1', '#999', '#0123']) expect((await search(w, 'ann', q)).statusCode, q).toBe(200);
+      expect((await search(w, 'ben', '#1234')).statusCode).toBe(200);
+      for (let i = 0; i < 3; i++) { w.advance(MINUTE); await ask(10); }
+      w.advance(MINUTE); await refused();
+      for (let hour = 0; hour < 2; hour++) { w.advance(HOUR); for (let i = 0; i < 4; i++) { await ask(10); w.advance(MINUTE); } }
+      w.advance(HOUR); await ask(10); w.advance(MINUTE); await ask(10); w.advance(MINUTE); await ask(10); w.advance(MINUTE); await refused();
+      w.advance(24 * HOUR); await ask(1);
+    });
+
+    it('charges the number budget before the store is asked', async () => {
+      const w = await world(), asked: string[] = [];
+      w.store.friends.search = async (_id, q) => { asked.push(q); return []; };
+      for (let i = 0; i < 11; i++) await search(w, 'ann', '#1234');
+      expect(asked).toHaveLength(10);
     });
 
     it('writes no search text to the request log or the error log, not even when the store fails with it', async () => {
