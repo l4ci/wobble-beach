@@ -1,10 +1,10 @@
 /**
- * Chrome contract: the canvas backdrop registries (daytimes, seasons, faces) whose every member must be a state of
+ * Chrome contract: the canvas backdrop registries (daytimes, holiday seasons, faces) whose every member must be a state of
  * its canvas case, and the chrome owner files t5-contract.test.ts requires to be scanned with no open static gap.
  * declared-states.spec.ts verifies every declared state from the case declarations.
  */
 export { DAYTIMES as DAYTIME_IDS } from '../../src/data/daytime';
-export { SEASON_IDS } from '../../src/data/seasons';
+export { HOLIDAY_IDS } from '../../src/data/seasons';
 export const FACE_KINDS = ['neutral', 'jump', 'smash', 'lost', 'cheer'] as const;
 
 /** Files whose scanned candidates must be fully mapped by the chrome cases. */

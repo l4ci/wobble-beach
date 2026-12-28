@@ -213,7 +213,9 @@ export function createFrame(d: FrameDeps) {
   /** What the small figure of the arena follows (#2943): the confirmed match, online too. Menus have none. */
   function extraMatch(): ExtraMatch | undefined {
     if (!isMatchPresent(match.phase)) return undefined;
-    return { identity: S.matchIdentity, points: match.score[0] + match.score[1], target: G.effTarget(app), over: match.phase === 'over', ballX: match.ball.x };
+    return { identity: S.matchIdentity, points: match.score[0] + match.score[1], target: G.effTarget(app), over: match.phase === 'over', ballX: match.ball.x,
+      smashes: match.stats.smashes[0] + match.stats.smashes[1], setBreak: match.phase === 'setend' ? match.setScores.length : 0,
+      scorer: match.score[0] + match.score[1] + match.setScores.length ? match.blobs[match.server].color : undefined };
   }
   /** The match the screen shows right now: replay player, online prediction preview or the live match. */
   function shownSource(): MatchState {

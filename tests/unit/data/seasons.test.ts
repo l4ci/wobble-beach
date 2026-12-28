@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEASON_IDS, activeSeasons, easterSunday, seasonLastDay, type SeasonId } from '../../../src/data/seasons';
+import { HOLIDAY_IDS, activeSeasons, easterSunday, seasonLastDay, type SeasonId } from '../../../src/data/seasons';
 
 describe('season calendar (local month numbers 1–12)', () => {
   // #1735: every season lasts at least 14 days and ends on or just after its day.
@@ -19,13 +19,13 @@ describe('season calendar (local month numbers 1–12)', () => {
     expect(activeSeasons(y, ...last)).toContain(id);
     expect(activeSeasons(y, ...after)).not.toContain(id);
   });
-  it.each([2024, 2025, 2026, 2027, 2028, 2038])('runs every season at least 14 days in %i', y => {
+  it.each([2024, 2025, 2026, 2027, 2028, 2038])('runs every holiday season at least 14 days in %i', y => {
     const firstDays = new Map<SeasonId, { y: number; m: number; d: number }>();
     for (let t = Date.UTC(y - 1, 11, 1); t <= Date.UTC(y, 11, 31); t += 86_400_000) {
       const day = new Date(t), m = day.getUTCMonth() + 1, d = day.getUTCDate(), yy = day.getUTCFullYear();
       for (const id of activeSeasons(yy, m, d)) if (yy === y && !activeSeasons(...prev(yy, m, d)).includes(id) && !firstDays.has(id)) firstDays.set(id, { y: yy, m, d });
     }
-    for (const id of SEASON_IDS) {
+    for (const id of HOLIDAY_IDS) {
       const first = firstDays.get(id) ?? { y, m: 1, d: 1 };
       const last = seasonLastDay(id, first.y, first.m, first.d);
       expect(Math.round((Date.UTC(last.y, last.m - 1, last.d) - Date.UTC(first.y, first.m - 1, first.d)) / 86_400_000) + 1, id).toBeGreaterThanOrEqual(14);
