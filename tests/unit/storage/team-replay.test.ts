@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { createFxState } from '../../../src/fx/state';
+import { ruleInputs } from '../../../src/game/match-rules';
+import { createAppState } from '../../../src/game/state';
+import { selectTeam } from '../../../src/game/team-match';
 import { fromFlags } from '../../../src/sim/input-frame';
+import { seededRng } from '../../../src/sim/rng';
 import type { FramePair, PlaceFrames, ReplayRules } from '../../../src/sim/replay';
 import { encodeInputBody, inputFrames, scanInputBody } from '../../../src/storage/input-body';
 import { decodeReplay, encodeReplay, validateReplayDoc, type ReplayMeta } from '../../../src/storage/replay-codec';
@@ -30,6 +36,14 @@ it('stores a team replay on the device and reads all four tracks back', () => {
   expect(read.frames).toEqual(four);
   expect(read.rules.team).toEqual(rules.team);
   expect(isReplay(doc)).toBe(true);
+});
+
+it('carries the numbers of the moves its match was started with (#3063)', () => {
+  const s = createAppState({ createFxState, rng: seededRng(1) }).session; selectTeam(s, [false, true, false, true], 1);
+  const read = decodeReplay(JSON.parse(JSON.stringify(encodeReplay({ seed: 1, rules: ruleInputs(s), frames: four }, meta))));
+  expect(read.rules.moves).toEqual(MOVES_STANDARD);
+  const other = { ...MOVES_STANDARD, crouchHeight: 0.4 };
+  expect(decodeReplay(JSON.parse(JSON.stringify(encodeReplay({ seed: 1, rules: { ...ruleInputs(s), moves: other }, frames: four }, meta)))).rules.moves).toEqual(other);
 });
 
 it('marks a team replay so that a build without team matches refuses it', () => {

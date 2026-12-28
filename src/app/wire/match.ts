@@ -210,6 +210,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
   const { profileAt, tourRecord, recordProfileGame, recordGiveUp, recordBotWatchTime } = h.core.profiles;
+  const runPaid = (): void => { if (runMatch(S)) h.bonusRun.course()?.paid(S.lastAwards[0]); };
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     weekendFactor: () => weekendBonusAt(h.online.eventNow()).factor,
@@ -222,9 +223,10 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
     recordProfileGame: (winner, ms) => {
       if (runMatch(S)) h.runEnds(RUN_END_MS);
       if (S.mode === 'bot' && h.unpaid()) recordProfileGame(winner, ms, true); else recordProfileGame(winner, ms);
+      runPaid();
     },
     // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
-    recordGiveUp: (giver, ms) => { if (runMatch(S)) h.runEnds(0); recordGiveUp(giver, ms, S.mode === 'bot' && h.unpaid()); },
+    recordGiveUp: (giver, ms) => { if (runMatch(S)) h.runEnds(0); recordGiveUp(giver, ms, S.mode === 'bot' && h.unpaid()); runPaid(); },
     tourRecord: (winIdx, ms, givenUp) => { tourRecord(winIdx, ms, givenUp); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     padFallback: () => h.input.inputApi.pad.fallback(), padFallbackNotice: toastPadFallback,

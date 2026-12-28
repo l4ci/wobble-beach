@@ -586,14 +586,14 @@ describe('#2976 a match of a Bonus Run', () => {
     const { kv, clock, a } = await runStarted();
     a.facade.giveUp();
     expect(a.open.entry()).toBeNull();
-    expect(a.run.view()).toMatchObject({ kind: 'result', gaveUp: true });
+    expect(a.run.view()).toMatchObject({ kind: 'result', end: 'gaveUp' });
     expect(page(kv, clock).run.view().kind).toBe('start');
   });
   it('given up from the home screen after a reload it ends the run too', async () => {
     const { kv, clock } = await runStarted(), b = page(kv, clock);
     b.facade.giveUpOpenMatch(); await settle();
     expect(b.open.entry()).toBeNull();
-    expect(b.run.view()).toMatchObject({ kind: 'result', gaveUp: true });
+    expect(b.run.view()).toMatchObject({ kind: 'result', end: 'gaveUp' });
   });
   it('given up on the home screen before its first point it takes the way every run match leaves by, so nothing of the run stays on show (I)', async () => {
     const kv = memoryKv(), clock = { now: 1_000_000 }, a = page(kv, clock);

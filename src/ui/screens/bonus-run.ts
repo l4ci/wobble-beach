@@ -40,13 +40,14 @@ function bodyHtml(v: RunView, chosen: RunBonusId | null): string {
     case 'cards': return `<p class="br-lead">${esc(t('bonusRun.lead', { name: v.beaten, score: v.score, next: v.next }))}</p><div class="br-cards">${v.offer.map(id => cardHtml(id, v.picks, id === chosen)).join('')}</div>`;
     case 'due': return `${look(' big')}<p class="br-lead">${esc(v.again ? t('bonusRun.againText', { name: v.next.name, score: v.again }) : t('bonusRun.due', { name: v.next.name }))}</p>`;
     case 'result': return `<p class="br-wins"><b>${v.wins}</b> <span>${esc(t('bonusRun.wins'))}</span></p>
-      <p class="br-lead br-stop">${look()}<span>${esc(v.gaveUp ? t('bonusRun.gaveUp', { name: v.last.name }) : t('bonusRun.stopped', { name: v.last.name, score: v.score }))}</span></p>
+      ${v.xp || v.gold ? `<p class="br-pay"><span>${esc(t('screens.go.xp', { n: v.xp }))}</span> <span class="gold">${esc(t('screens.go.gold', { n: v.gold }))}</span></p>` : ''}
+      <p class="br-lead br-stop">${v.end === 'stopped' ? '' : look()}<span>${esc(v.end === 'stopped' ? t('bonusRun.ended') : v.end === 'gaveUp' ? t('bonusRun.gaveUp', { name: v.last.name }) : t('bonusRun.stopped', { name: v.last.name, score: v.score }))}</span></p>
       ${v.beaten.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.beat'))}</h2><div class="br-beaten" aria-hidden="true">${v.beaten.slice(-SHOWN).map(() => look()).join('')}</div></section>` : ''}
       ${v.picks.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.bonuses'))}</h2>${marksHtml(v.picks)}</section>` : ''}`;
   }
 }
 /** Who is on the canvases of a view, in their order. */
-const shownRivals = (v: RunView): readonly RunRivalView[] => v.kind === 'start' ? v.rivals : v.kind === 'due' ? [v.next] : v.kind === 'result' ? [v.last, ...v.beaten.slice(-SHOWN)] : [];
+const shownRivals = (v: RunView): readonly RunRivalView[] => v.kind === 'start' ? v.rivals : v.kind === 'due' ? [v.next] : v.kind === 'result' ? [...(v.end === 'stopped' ? [] : [v.last]), ...v.beaten.slice(-SHOWN)] : [];
 const goLabel = (v: RunView, chosen: RunBonusId | null): string =>
   v.kind === 'start' ? t('bonusRun.start') : v.kind === 'result' ? t('bonusRun.newRun') : v.kind === 'due' ? t(v.again ? 'bonusRun.playAgain' : 'bonusRun.resume')
     : chosen ? t('bonusRun.take', { name: bonusName(chosen) }) : t('bonusRun.tap');
@@ -80,7 +81,7 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
       figures = drawFigures([...body.querySelectorAll('canvas')], shownRivals(v).map(r => ({ skin: ctx.query.features.skins ? r.skin : plain, fill: COLORS[r.color][0], face: 'neutral', side: 0, colorEffects: ctx.query.features.skins })));
     }
     for (const card of body.querySelectorAll<HTMLElement>('.br-card')) card.setAttribute('aria-pressed', String(card.dataset.bonus === chosen));
-    yours.innerHTML = v.kind === 'start' || v.kind === 'result' ? (v.best ? `<span class="br-best">${esc(v.kind === 'result' && v.newBest ? t('bonusRun.newBest') : t('bonusRun.best', { n: v.best }))}</span>` : '')
+    yours.innerHTML = v.kind === 'start' || v.kind === 'result' ? (v.best ? `<span class="br-best">${esc(v.kind === 'result' && v.newBest ? `${t('bonusRun.newBest')}${v.before ? ` ${t('bonusRun.before', { n: v.before })}` : ''}` : t('bonusRun.best', { n: v.best }))}</span>` : '')
       : v.picks.length ? `<span>${esc(t('bonusRun.yours'))}</span>${marksHtml(v.picks)}` : '';
     go.textContent = goLabel(v, chosen);
     // Not `disabled`: the button keeps the focus of a keyboard or a pad and says what to do first.

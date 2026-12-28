@@ -9,6 +9,7 @@ import { drawBeach, globe, INK, robot, trophy, type BeachLayout, type BeachSky, 
 import { roundPostGradient } from './net';
 import { frontEyeCenter } from './skins/face';
 import { drawFigure } from './skins/figure';
+import { CROUCH_FLAT, MOVES_STANDARD } from '../config/moves';
 import { anchorFrames, blobGeometry } from './skins/geometry';
 import { loadSkinParts, resolveSkin } from './skins/registry';
 
@@ -19,7 +20,7 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
  * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
-export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'career' | '2p' | 'tournament' | 'crouch' | 'spike' | 'dive';
+export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'run' | 'career' | '2p' | 'tournament' | 'crouch' | 'spike' | 'dive';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
@@ -46,6 +47,8 @@ function footShadow(c: Ctx, x: number, rx: number): void {
   c.beginPath(); c.ellipse(x, FEET + 1, rx, 3.4, 0, 0, Math.PI * 2); c.fill();
 }
 
+/** A full crouch as a new match draws it. */
+const CROUCH = MOVES_STANDARD.crouchHeight / CROUCH_FLAT;
 const geometry = (p: Pose) => blobGeometry({ wob: p.wob ?? 0, wobT: 0, sway: p.sway ?? 0, shrinkT: 0, low: p.low, long: p.long }, 0, 0);
 
 function wobble(c: Ctx, p: Pose): void {
@@ -91,6 +94,16 @@ function block(c: Ctx, x: number, top: number, w: number, color: string, label =
   c.fillStyle = color; c.strokeStyle = INK; c.lineWidth = 2; c.lineJoin = 'round';
   c.beginPath(); c.roundRect(x - w / 2, top, w, SCENE_HEIGHT + 4 - top, 3); c.fill(); c.stroke();
   if (label) { c.fillStyle = INK; c.font = '400 19px "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(label, x, 96); }
+}
+
+/** A bonus card with a star in its group's colour. */
+function card(c: Ctx, x: number, y: number, turn: number, fill: string, star: string): void {
+  c.save(); c.translate(x, y); c.rotate(turn);
+  c.fillStyle = fill; c.strokeStyle = INK; c.lineWidth = 2.4;
+  c.beginPath(); c.roundRect(-14, -21, 28, 42, 5); c.fill(); c.stroke();
+  c.fillStyle = star; c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 4 : 9; c.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+  c.closePath(); c.fill(); c.restore();
 }
 
 function plus(c: Ctx, x: number, y: number, r: number): void {
@@ -164,6 +177,12 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
     robot(c, { x: 54, foot: FEET, size: 0.7, side: 1, lamp: '#5df2ff' });
     ball(c, 6, 20, 13);
   } },
+  // The three bonuses to choose from after a win (#2976).
+  run: { accent: 'solo', paint(c) {
+    footShadow(c, -58, 22);
+    wobble(c, { x: -58, size: 0.7, side: 0, color: 'Blau', face: 'cheer', gaze: UP_RIGHT });
+    card(c, -8, 54, -0.1, '#cfe4ff', '#2f7de0'); card(c, 62, 54, 0.1, '#cdeedb', '#1f9d63'); card(c, 27, 48, 0, '#ffd9cf', '#e0563b');
+  } },
   // Up the steps to the next opponent.
   career: { accent: 'solo', paint(c, look) {
     block(c, -72, 94, 34, '#f0c57e'); block(c, -40, 90, 34, '#e9b469'); block(c, 14, 86, 78, '#dfa255');
@@ -182,7 +201,7 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   // The three playtest moves (#2982), in the poses the match draws.
   crouch: { accent: 'solo', paint(c) {
     footShadow(c, 0, 34);
-    wobble(c, { x: 0, size: 0.8, side: 0, color: 'Orange', low: 1, gaze: -Math.PI / 2 });
+    wobble(c, { x: 0, size: 0.8, side: 0, color: 'Orange', low: CROUCH, gaze: -Math.PI / 2 });
     ball(c, 4, 36, 12); path(c, [[-24, 14], [-10, 30]], false); path(c, [[16, 28], [30, 18]], true);
   } },
   spike: { accent: 'solo', paint(c) {
@@ -193,7 +212,7 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   dive: { accent: 'solo', paint(c) {
     footShadow(c, -4, 36);
     dash(c, -48, 64, 1);
-    wobble(c, { x: -6, size: 0.8, side: 0, color: 'Orange', face: 'smash', low: 1, long: 1, gaze: 0 });
+    wobble(c, { x: -6, size: 0.8, side: 0, color: 'Orange', face: 'smash', low: CROUCH, long: 1, gaze: 0 });
     ball(c, 44, 66, 12); path(c, [[48, 50], [54, 26]], true);
   } },
 };

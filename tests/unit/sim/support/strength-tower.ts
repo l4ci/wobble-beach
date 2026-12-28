@@ -3,6 +3,7 @@ import { ballG } from '../../../../src/sim/ball';
 import { botControl, pickPlan } from '../../../../src/sim/bot';
 import { hypot } from '../../../../src/sim/math';
 import { restartMatch, stepMatch } from '../../../../src/sim/match';
+import { MOVES_STANDARD } from '../../../../src/config/moves';
 import { MOVES } from '../../../../src/sim/moves';
 import { installMoves } from '../../../../src/sim/moves-port';
 import { predict } from '../../../../src/sim/predict';
@@ -69,7 +70,7 @@ function scriptedPair(tower: boolean, side: Side, rng: Rng): Script {
  */
 export function towerWins(matches: number, seed0: number, { bots = false, tower = true } = {}): { wins: number; stood: number } {
   installMoves(MOVES);
-  const cfgs = ([0, 1] as const).map(side => teamConfig(bots ? [side === 1, side === 0, side === 1, side === 0] : PEOPLE, { moves: 1 }));
+  const cfgs = ([0, 1] as const).map(side => teamConfig(bots ? [side === 1, side === 0, side === 1, side === 0] : PEOPLE, { moves: MOVES_STANDARD }));
   let wins = 0, stood = 0, play = 0;
   for (let i = 0; i < matches; i++) {
     const side = (i % 2) as Side, cfg = cfgs[side]!, m = freshState(), rng = seededRng(seed0 + i), inputs = [IDLE, IDLE, IDLE, IDLE] as [InputFrame, InputFrame, ...InputFrame[]];

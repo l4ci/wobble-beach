@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { DIFF } from '../../../../src/config/difficulty';
 import { CUSTOM_DEFAULT } from '../../../../src/config/rules';
 import { newMatchState, restartMatch, stepMatch } from '../../../../src/sim/match';
+import { MOVES_STANDARD } from '../../../../src/config/moves';
 import { MOVES } from '../../../../src/sim/moves';
 import type { MovesSim } from '../../../../src/sim/moves-port';
 import { seededRng } from '../../../../src/sim/rng';
@@ -15,8 +16,8 @@ const MATCHES = 2000, MAX_TICKS = 60 * 60 * 20;
 function playMatch(level: number, seed: number, side: Side, used: Record<string, number>): boolean {
   const base = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level });
   // Seen as a person who presses nothing, the other bot runs and jumps as always and never asks for a move.
-  const plain: MatchConfig = { ...base, isBot: [false, false] };
-  const moves: MovesSim = { ...MOVES, control: (m, idx, cfg, ctl, input, rng, out) => MOVES.control(m, idx, idx === side ? cfg : plain, ctl, input, rng, out) };
+  const standard = MOVES.of(MOVES_STANDARD), plain: MatchConfig = { ...base, moves: standard, isBot: [false, false] };
+  const moves: MovesSim = { ...standard, control: (m, idx, cfg, ctl, input, rng, out) => standard.control(m, idx, idx === side ? cfg : plain, ctl, input, rng, out) };
   const cfg: MatchConfig = { ...base, moves };
   const m = newMatchState([['#ff7a1a', '#ffb066'], ['#2f8cff', '#8ac2ff']], ['A', 'B']), rng = seededRng(seed);
   restartMatch(m, cfg, rng);

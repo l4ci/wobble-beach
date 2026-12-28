@@ -63,7 +63,7 @@ interface UiContextInputs {
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'lazy' | 'watchView' | 'rankedChoice' | 'playtestScreen' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
+  profileScreens: Pick<ProfileScreens, 'lazy' | 'bonusRunScreen' | 'watchView' | 'rankedChoice' | 'playtestScreen' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen' | 'watchList'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -133,7 +133,13 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     }),
     referralOffer: h.account.referralOffer,
     weeklyEvent: weeklyEvent.ports,
-    openMatch: { view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch(), online: () => h.online.returns.at },
+    openMatch: {
+      run: {
+        view: () => h.match.bonusRun.now(), go: () => { h.profileScreens.bonusRunScreen.open(); },
+        // A failed load shows on the screen itself, and the run goes on.
+        stop: () => { void h.match.bonusRun.load().then(c => { c.stop(); }, () => undefined).then(() => { h.profileScreens.bonusRunScreen.open(); }); },
+      },
+      view: () => h.match.openMatches.view(), now: () => Date.now(), continue: () => h.match.session.continueOpenMatch(), giveUp: () => h.match.session.giveUpOpenMatch(), online: () => h.online.returns.at },
     // A career match (#1725) needs a profile and no Purist, and only the next or a beaten opponent of its progress starts.
     career: {
       start: id => {
@@ -173,7 +179,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     },
     bonusRun: {
       load: async () => { uiCtx.bonusRun!.course = await h.match.bonusRun.load(); },
-      playing: () => runMatch(S) !== null,
+      playing: () => runMatch(S) !== null, now: () => h.match.bonusRun.now(), open: () => { h.profileScreens.bonusRunScreen.open(); },
     },
     achievementRewards: h.account.achievementRewards,
     router: h.routing.router, home: h.routing.home, deviceEnv, accountNudge: h.account.accountNudge, replays: replayService,

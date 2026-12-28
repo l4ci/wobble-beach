@@ -41,6 +41,6 @@ Only in a match started from the Playtest card (#2982). Both players and the bot
 
 | Move | What it does | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- | --- |
-| Crouch | The Wobble gets flat and runs at 50 % speed; the ball keeps 50 % of the usual hit speed | hold S or ↓ | hold the crouch button; without a jump button pull the stick down | hold B, D-pad down or the stick down |
+| Crouch | The Wobble gets 30 % lower and runs at 50 % speed; the ball keeps 50 % of the usual hit speed | hold S or ↓ | hold the crouch button; without a jump button pull the stick down | hold B, D-pad down or the stick down |
 | Spike | A second jump press in the air, at most 8 ticks before the contact: 160 % hit speed, 55 % when it came too early; next try after 180 ticks | jump twice | tap twice | A twice, or X |
 | Dive | A slide of 200 px in 20 ticks, then 30 ticks without control | direction and crouch twice | direction and crouch button twice; without a jump button push the stick into a lower corner | direction and B twice |

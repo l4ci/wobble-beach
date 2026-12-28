@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOB_JUMP, GROUND, NET_W } from '../../../src/config/constants';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { blobBallCollision } from '../../../src/sim/collision';
 import type { SimEvent } from '../../../src/sim/events';
@@ -8,7 +9,7 @@ import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
 import { seededRng } from '../../../src/sim/rng';
 import { copyMatch, restoreMatch, snapshotMatch } from '../../../src/sim/snapshot';
-import type { InputFrame, Place } from '../../../src/sim/types';
+import type { BlobState, InputFrame, Place } from '../../../src/sim/types';
 import { freshState, IDLE, PEOPLE, soloConfig, start, TEAM_W, teamConfig } from './support/team';
 
 installMoves(MOVES);
@@ -34,6 +35,16 @@ function court(lower: 0 | 2 = 0) {
   return { m, cfg, rng, low, up, run, climb };
 }
 const height = (b: { y: number }) => GROUND - b.y;
+
+it('stands 30 % lower on a teammate who crouches with the standard numbers, where the head is drawn (#3063)', () => {
+  const cfg = teamConfig(PEOPLE, { moves: MOVES_STANDARD }), { m, rng } = start(cfg, 5), [low, , up] = m.blobs as [BlobState, BlobState, BlobState];
+  m.phase = 'point'; m.ball.x = 900; m.ball.y = 470; up.x = low.x;
+  const run = (ticks: number, a: InputFrame, b: InputFrame): void => { for (let i = 0; i < ticks; i++) { m.timer = 9999; stepMatch(m, cfg, [a, IDLE, b, IDLE], rng); } };
+  run(1, IDLE, JUMP); run(80, IDLE, IDLE);
+  expect(height(up)).toBe(HEAD);
+  run(10, CROUCH, IDLE);
+  expect(height(up)).toBeCloseTo(HEAD * 0.7, 6);
+});
 
 describe.each([0, 2] as const)('a tower on place %i (#3000)', lower => {
   it('stands: who lands on a teammate stays on the head (AC-2)', () => {
