@@ -77,7 +77,7 @@ export const PART_FILES: Readonly<Record<string, string>> = {
   farmerhat: 'farmer',
   farmeroveralls: 'farmer',
   farmerstraw: 'farmer',
-  feathercape: 'moon-owl',
+  feathercape: 'feather-cape',
   firehelmet: 'firehelmet',
   firejacket: 'firejacket',
   flamingobody: 'flamingo',
