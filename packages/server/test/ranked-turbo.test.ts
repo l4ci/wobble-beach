@@ -214,6 +214,17 @@ describe('2926 the hint that somebody waits in the other mode', () => {
     }
   });
 
+  it('says nothing more to a hinted player who was paired, and the other one waits on without a hint', () => {
+    const q = queues(), long = q.wait('long', 'turbo');
+    q.until(1_000);
+    const other = q.wait('other', 'classic');
+    q.until(10_000);
+    expect(long.told).toEqual([true]);
+    q.wait('opponent', 'turbo');
+    q.until(60_000);
+    expect([long.told, other.told]).toEqual([[true], []]);
+  });
+
   it('says nothing about a player on another build, and nothing to a player alone', () => {
     const q = queues(), a = q.wait('a', 'turbo'), b = q.wait('b', 'classic', 'b'.repeat(12));
     q.until(60_000);

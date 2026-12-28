@@ -15,6 +15,7 @@ import { ConnectError, type ConnectOptions, type PeerLink } from '../../../src/n
 import { connectingSignaling, fakeSignaling, type FakeSignaling } from '../net/fake-webrtc';
 import { handChannel } from '../net/fake-channel';
 import { marks } from './ticket-reply';
+import { statusModel } from '../../../src/ui/screens/online-status';
 
 /** The real seat; the test keeps its ports, so it can hand over the rating step the server sends after the match. */
 const seats = vi.hoisted(() => [] as { onRating?: (r: OnlineRating) => void }[]);
@@ -151,9 +152,7 @@ describe('ranked(): the search', () => {
       t.changed.mockClear();
       await vi.advanceTimersByTimeAsync(3_000);
       expect(t.changed).toHaveBeenCalledTimes(3);
-      rankedOf(t).onTicket(ticket(0));
-      t.attempts.at(-1)!.resolve(fakeLink());
-      await flush();
+      t.attempts.at(-1)!.opts.onNegotiating!();   // `peer-joined`: somebody came
     }
     t.changed.mockClear();
     await vi.advanceTimersByTimeAsync(3_000);
@@ -342,6 +341,51 @@ describe('2926 a search in a chosen mode', () => {
     expect(t.conn()).toMatchObject({ phase: 'waiting', rankedMode: 'classic', otherWaits: false });
     left.onOtherMode!(true);   // a late word on the search that was left
     expect(t.conn().otherWaits).toBe(false);
+  });
+
+  it('a found opponent takes both offers away at once, also when the link is slow and 30 s pass before it opens', async () => {
+    const t = setup(turboServer());
+    t.svc.ranked('turbo');
+    await flush();
+    rankedOf(t).onSeat('host', 'ABCD');
+    await vi.advanceTimersByTimeAsync(29_000);
+    rankedOf(t).onOtherMode!(true);
+    const card = () => statusModel(t.app.session.online, true, Date.now());
+    expect(card()).toMatchObject({ kind: 'waiting', switchTo: 'classic', canQuickInstead: false });
+    t.attempts.at(-1)!.opts.onNegotiating!();
+    const connecting = { kind: 'connecting', switchTo: null, canQuickInstead: false, busy: true };
+    expect(card()).toMatchObject(connecting);
+    rankedOf(t).onOtherMode!(true);   // sent before the server paired us, read after
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(card()).toMatchObject(connecting);
+    rankedOf(t).onTicket(turboTicket(0));
+    const link = fakeLink();
+    t.attempts.at(-1)!.resolve(link);
+    await flush();
+    expect(helloOf(link)!.rules).toMatchObject({ turbo: true });
+  });
+
+  it('a link that never opens after the pairing ends in the ranked error with its choices', async () => {
+    const t = setup(turboServer());
+    t.svc.ranked('turbo');
+    await flush();
+    rankedOf(t).onSeat('host', 'ABCD');
+    rankedOf(t).onOtherMode!(true);
+    t.attempts.at(-1)!.opts.onNegotiating!();
+    t.attempts.at(-1)!.reject(new ConnectError('timeout'));
+    await flush();
+    expect(statusModel(t.app.session.online, true, Date.now())).toMatchObject({ kind: 'failed', canRetry: true, switchTo: null });
+    expect(t.attempts).toHaveLength(1);
+  });
+
+  it('an unranked host that waits stays on its search card until the link opens, as before', async () => {
+    const t = setup(turboServer());
+    t.svc.quick();
+    await flush();
+    const opts = t.attempts.at(-1)!.opts as Extract<ConnectOptions, { role: 'quick' }>;
+    opts.quick.onSeat('host', 'ABCD');
+    opts.onNegotiating!();
+    expect(t.conn().phase).toBe('waiting');
   });
 
   it('Turbo: the host sends the Turbo rules in its hello, and a Classic ticket never runs', async () => {

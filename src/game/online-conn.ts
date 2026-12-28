@@ -74,7 +74,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
         case 'otherWaits': c.otherWaits = e.on; break;
         case 'seated': c.otherWaits = false; c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
         case 'roomCode': c.code = e.code; break;
-        case 'connecting': c.phase = 'connecting'; break;
+        case 'connecting': c.otherWaits = false; c.phase = 'connecting'; break;
         case 'found': c.phase = 'found'; break;
         case 'turnUnavailable': c.turnUnavailable = e.reason; break;
         case 'pairType': c.pairType = e.value; break;

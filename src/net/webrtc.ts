@@ -64,7 +64,7 @@ export interface ConnectCommon {
   /**
    * Called once when the negotiation with the other side begins: the host when the guest has arrived (not when the room was
    * made), a guest when the host's room answered, a quick or ranked seeker when the server paired it. Never for a rejoin.
-   * Only a clock mark: it must not throw or wait.
+   * For a clock mark and the state on the screen: it must not throw or wait.
    */
   onNegotiating?(): void;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
@@ -384,7 +384,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     /** Quick match: the 15 s clock starts when the server pairs us. */
     const startClock = () => { if (search && timer === undefined && !settled) timer = setTimeout(() => fail('timeout'), search.pairedTimeoutMs); };
     let negotiating = false;
-    const markNegotiating = () => { if (negotiating || rejoin) return; negotiating = true; try { onNegotiating?.(); } catch { /* a clock mark never changes the connect */ } };
+    const markNegotiating = () => { if (negotiating || rejoin) return; negotiating = true; try { onNegotiating?.(); } catch { /* what the caller marks or shows never changes the connect */ } };
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     /** Work on a connection that was replaced in the meantime has nothing left to say. */
     const guard = (work: Promise<void>) => { const at = pc; work.catch(() => { if (pc === at) fail('ice-failed'); }); };
