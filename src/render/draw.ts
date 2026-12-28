@@ -1,6 +1,7 @@
 import type { ArenaScene, drawArena } from './arenas';
 import type { BallDeformation } from '../fx/impact-motion';
-import { GROUND } from '../config/constants';
+import { GROUND, NET_X, W } from '../config/constants';
+import { TEAM_W } from '../config/tower';
 import { paletteFor } from '../data/colors';
 import type { Cloud, Glitter } from '../fx/clouds';
 import type { FxState } from '../fx/state';
@@ -55,6 +56,8 @@ export interface Scene extends HudScene {
   swing?: readonly [{ a: number; b: number }, { a: number; b: number }];
   /** Canvas court offset in CSS pixels; HUD and HTML overlays stay fixed. */
   impactShake?: { x: number; y: number };
+  /** Two against two (#3000): the court is wider and drawn smaller, and places 2 and 3 have their own looks. */
+  team?: { skins: readonly [Skin, Skin]; faces: readonly [FaceKind, FaceKind] };
   /** Emoji reaction bubble per side, drawn above the blob. */
   reactions?: readonly [BubbleView | null, BubbleView | null];
   /** Attract match behind onboarding (#1240): the scene runs without its HUD (no score, set markers or names). */
@@ -87,7 +90,14 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const shadow = arena ? arena.shadow : fx.shadows ? daytimeLook(scene.daytime).shadow : null;
   // A dead ball rolling on the ground passes behind the net post, so the post is drawn over it again later
   const ballBehind = (match.phase === 'point' || match.phase === 'setend' || match.phase === 'over') && ball.grounded;
-  if (!scene.noNet) drawNet(ctx, shadow, false, rules.netTop);
+  const { team } = scene;
+  if (team) { const k = W / TEAM_W; ctx.save(); ctx.translate(0, GROUND * (1 - k)); ctx.scale(k, k); }   // the sand stays where it is
+  const net = (post: boolean): void => {
+    if (team) { ctx.save(); ctx.translate(TEAM_W / 2 - NET_X, 0); }
+    drawNet(ctx, shadow, post, rules.netTop);
+    if (team) ctx.restore();
+  };
+  if (!scene.noNet) net(false);
   for (const p of particles) if (!p.sand) { ctx.globalAlpha = Math.min(1, p.life / 20); ctx.fillStyle = p.color; const d = 4 * (p.scale ?? 1); const dot = () => ctx.fillRect(p.x - d / 2, p.y - d / 2, d, d); if (p.scenery) inBackdrop(dot); else dot(); }
   ctx.globalAlpha = 1;
   const menuScene = match.phase === 'menu';
@@ -96,10 +106,14 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     colorEffects: scene.colorEffects, size: sizeOf(i), palette: paletteFor(blobs[i].color), skin: scene.skins[i], face: scene.faces[i], swing: scene.swing?.[i] });
   if (!scene.noFigures) drawBlob(ctx, blobs[0], 0, blobEnv(0));
   if (!menuScene && !scene.noFigures) drawBlob(ctx, blobs[1], 1, blobEnv(1));
+  if (team && !menuScene) for (const m of [0, 1] as const) {
+    const b = blobs[m + 2];
+    if (b) drawBlob(ctx, b, m, { ...blobEnv(m), palette: paletteFor(b.color), skin: team.skins[m], face: team.faces[m], swing: undefined });
+  }
   // Touch indicator below each figure (follows the blob)
   if (isMatchRunning(match.phase)) {
-    for (const s2 of [0, 1] as const) {
-      const b = blobs[s2], limit = rules.maxTouches + (rules.run?.touches[s2] ?? 0);
+    for (let p = 0; p < (team ? blobs.length : 2); p++) {
+      const s2 = (p & 1) as 0 | 1, b = blobs[p]!, limit = rules.maxTouches + (rules.run?.touches[s2] ?? 0);
       for (let i = 0; i < limit && limit <= 5; i++) {
         const x = b.x - 7 * (limit - 1) + i * 14, y = GROUND + 16;
         const on = i < match.touches[s2];
@@ -138,7 +152,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
     drawBall(ctx, prop.ball, prop.radius, shadow, prop.style, prop.ground);
     ctx.restore();
   }
-  if (ballBehind && !scene.noNet) drawNet(ctx, shadow, true, rules.netTop);
+  if (ballBehind && !scene.noNet) net(true);
   for (const c of confetti) {
     ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot); ctx.globalAlpha = Math.min(1, c.life / 40);
     ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore();
@@ -158,6 +172,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: Scene): void {
   }
   for (const p of particles) if (p.sand) { ctx.globalAlpha = Math.min(1, p.life / 12); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size! / 2, p.y - p.size! / 2, p.size!, p.size!); }
   ctx.globalAlpha = 1;
+  if (team) ctx.restore();
   if (arena) inBackdrop(arena.foreground);
   else drawSandGimmicks(ctx, decor.gimmicks, { frame: match.frame, enabled: fx.gimmicks });
   ctx.restore();

@@ -77,7 +77,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   const current = (): LineUp => seats ??= startLineUp(ownControl());
   const controlName = (c: TeamControl): string => isPad(c) ? `${t('screens.device.gamepad')}${port.pads() > 1 ? ` ${c.slice(3)}` : ''}`
     : c === 'touch' || c === 'tilt' ? t(`screens.device.${c}`) : c === 'wasd' ? 'WASD' : '← ↑ →';
-  const nameOf = (s: Seat | null): string => s ? port.look(s.person).name : t('menu.setup.bot');
+  const nameOf = (s: Seat | null): string => s ? port.look(s.person, 0).name : t('menu.setup.bot');
 
   function plate(s: Seat | null): string {
     if (!s) return `<b><span>${esc(t('menu.setup.bot'))}</span></b><small>${esc(t(diffKey(level)))}</small>`;
@@ -87,7 +87,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
     for (const o of drawn) o.disconnect();
     const canvases = ON_SCREEN.map(p => el.querySelector<HTMLCanvasElement>(`[data-place="${p}"] canvas`)!), people = ON_SCREEN.flatMap((p, i) => l[p] ? [i] : []);
     const figures = people.map((i): ResultFigure => {
-      const p = ON_SCREEN[i]!, look = port.look(l[p]!.person);
+      const p = ON_SCREEN[i]!, look = port.look(l[p]!.person, p);
       return { skin: look.skin, fill: COLORS[look.color][0], face: 'neutral', side: (p & 1) as 0 | 1, colorEffects: ctx.colorEffects?.() ?? true };
     });
     const robots = new ResizeObserver(entries => {

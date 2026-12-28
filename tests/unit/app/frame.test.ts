@@ -858,7 +858,7 @@ it('2301 squashes a confirmed wall contact outside the simulation', () => {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   const s = app.session; s.match.phase = 'play';
   Object.assign(s.match.ball, { x: s.ballR + 1, y: 120, vx: -18, vy: 0 });
-  const sinks = new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as EffectSinks;
+  const sinks = new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as unknown as EffectSinks;
   const frame = createFrame({ app, scenery: sceneryFixture(), rng: seededRng(2), ctx: {} as CanvasRenderingContext2D,
     visibleScreen: () => null, input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
     sinks, syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
@@ -872,7 +872,7 @@ it('2301 squashes a confirmed wall contact outside the simulation', () => {
 function impactFrameFixture() {
   const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
   let reduced = false;
-  const sinks = new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as EffectSinks;
+  const sinks = new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as unknown as EffectSinks;
   const frame = createFrame({ app, scenery: sceneryFixture(), rng: seededRng(2), ctx: {} as CanvasRenderingContext2D,
     reducedMotion: () => reduced, visibleScreen: () => null,
     input: { poll() {}, sample: () => [IDLE, IDLE], look: { x: 0, y: 0 } },
@@ -976,7 +976,7 @@ it('2302 quitting a paused match shows the menu figure and the wardrobe preview 
   const deps = {
     app, rng, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,
     input: { poll() {}, sample: () => [run, run] as const, look: { x: 0, y: 0 } },
-    sinks: new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as EffectSinks,
+    sinks: new Proxy({ hud: s.hud, faces: s.faces }, { get(target, prop) { return Reflect.get(target, prop) ?? (() => {}); } }) as unknown as EffectSinks,
     syncTiltUi() {}, renderGameOver() {}, renderOnlineOverlays() {},
   };
   const frame = createFrame(deps);

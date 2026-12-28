@@ -10,7 +10,7 @@ function setup() {
   let open: (doc: ReplayDoc) => void = () => {};
   const session: { replayPlayer: ReplayPlayer | null } = { replayPlayer: null }, state = { loading: false };
   const view = { show: vi.fn(), render: vi.fn(), started: vi.fn(), failed: vi.fn() };
-  const openShared = bindReplayOpener({ service: { setOpener: f => { open = f; } }, whenMounted: run => { run(); }, yieldFrame: async () => {}, session, state, ...view });
+  const openShared = bindReplayOpener({ service: { setOpener: f => { open = f; } }, whenMounted: run => { run(); }, yieldFrame: async () => {}, teamCode: async () => {}, session, state, ...view });
   return { openShared, openOwn: (doc: ReplayDoc) => { open(doc); }, session, state, view };
 }
 const { doc } = replayFixture(300, { mode: 'online' });

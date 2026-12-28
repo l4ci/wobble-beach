@@ -1,3 +1,4 @@
+import type { Place } from '../../sim/types';
 import type { TeamLook } from '../../profile/team-look';
 import type { LineUp } from '../screens/team-setup-model';
 
@@ -5,8 +6,8 @@ import type { LineUp } from '../screens/team-setup-model';
 export interface TeamPorts {
   /** Loads the simulation of four and its controls; the screen waits for it. */
   load(): Promise<void>;
-  /** How a person looks: 0 is the player of this device, 1 to 3 are guests. */
-  look(person: number): TeamLook;
+  /** How a person looks at a place: 0 is the player of this device, 1 to 3 are guests. */
+  look(person: number, place: Place): TeamLook;
   /** Connected gamepads. */
   pads(): number;
   /** Calls back when a gamepad was connected or removed. */

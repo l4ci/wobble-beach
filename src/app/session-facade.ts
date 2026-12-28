@@ -7,6 +7,7 @@ import type { Profile, SkinRef } from '../config/types';
 import type { Side } from '../sim/types';
 import { careerComplete, climbCareer } from '../game/career';
 import { isPlaytest, onlinePlaytest } from '../game/playtest';
+import { teamMatch } from '../game/team-match';
 import { runMatch, runOutcome, type RunOutcome, type RunRival } from '../game/run-match';
 import type { LocalTickets, StartNow } from './local-tickets';
 import { startGate } from './start-gate';
@@ -30,6 +31,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   /** After the main menu: show the menu blob in the colour of the next pick. */
   afterMainMenu(): void;
   /** A playtest match was left (#2982); `finished`: it was played to its end. */
+  /** A match of two against two was left (#3000). */
+  afterTeam?(): void;
   afterPlaytest?(finished: boolean, mode: 'bot' | 'online'): void;
   /** A match of a Bonus Run was left (#2976): the run goes on with this outcome. */
   afterRun?(outcome: RunOutcome): void;
@@ -233,10 +236,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const toMainMenu = (): void => {
     const online = leftOnline === app.session.matchIdentity, playtest = online || isPlaytest(app.session), finished = playtestDone || app.session.match.phase === 'over';
     playtestDone = false; leftOnline = null;
-    const run = runMatch(app.session) && runOutcome(app.session);
+    const run = runMatch(app.session) && runOutcome(app.session), team = teamMatch(app.session);
     endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
     if (playtest) d.afterPlaytest?.(finished, online ? 'online' : 'bot');
     if (run) d.afterRun?.(run);
+    if (team) d.afterTeam?.();
   };
   return {
     /** Before an online match is left or played again (#2982): remembers a playtest, and whether it was played to its end. */

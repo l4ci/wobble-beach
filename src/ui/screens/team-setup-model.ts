@@ -1,8 +1,8 @@
 import type { TeamRules } from '../../config/rules';
+import type { TeamControl, TeamSeats } from '../../config/team';
 import type { Place } from '../../sim/types';
 
-/** What one person plays a team match (#3000) with. Gamepads count in the order of the browser. */
-export type TeamControl = 'arrows' | 'wasd' | 'touch' | 'tilt' | `pad${1 | 2 | 3 | 4}`;
+export type { TeamControl } from '../../config/team';
 /** `person` 0 is the player of this device, 1 to 3 are guests. */
 export interface Seat { readonly person: number; readonly control: TeamControl }
 /** Who plays each place of the simulation; null = a bot. */
@@ -17,6 +17,8 @@ export function controlsFor(env: { phone: boolean; tilt: boolean; pads: number }
 }
 
 export const startLineUp = (control: TeamControl): LineUp => [null, null, { person: 0, control }, null];
+/** The control at each place, for the input layer. */
+export const seatsOf = (l: LineUp): TeamSeats => [l[0]?.control ?? null, l[1]?.control ?? null, l[2]?.control ?? null, l[3]?.control ?? null];
 export const lineUpOf = (l: LineUp): TeamRules['bots'] => [!l[0], !l[1], !l[2], !l[3]];
 
 /** Touch and tilt are one body: both belong to who holds one of them. */

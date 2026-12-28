@@ -4,7 +4,9 @@ import type { PadInfo, PadState } from './gamepad';
 import type { PadFallbackFacts, PadLossState } from '../profile/player-slots';
 import type { TouchJump } from '../config/types';
 import type { Bindings } from '../config/bindings';
-import type { InputFrame } from '../sim/types';
+import type { TeamSeats } from '../config/team';
+import type { InputFrame, PerPlace } from '../sim/types';
+import type { CreateTeamInput } from './team-port';
 import { IDLE } from '../sim/input-frame';
 
 export type TiltPermission = 'needed' | 'granted' | 'denied';
@@ -50,6 +52,8 @@ export interface InputHost {
   bindings(): Readonly<Bindings>;
   /** Saved pad side claim (#2571): the pad model name per side; absent until the first claim. */
   padClaims?(): readonly [string, string] | undefined;
+  /** The jump button of a gamepad went down in a menu (1 = the first one); true = the press is used up (#3000). */
+  padJump?(pad: number): boolean;
   /** A claimed pad was lost, came back or could not be matched in a local match (#2573): the pause screen redraws its pad line. */
   padLostChanged?(): void;
   canvas: HTMLCanvasElement;
@@ -111,10 +115,12 @@ export interface InputCore {
 }
 
 export interface InputApi {
-  /** Once per tick: snapshot of both sides, resets the `jumpPressed` edge. */
-  sample(): readonly [InputFrame, InputFrame];
+  /** Once per tick: snapshot of both sides, or of four places in a team match (#3000); resets the `jumpPressed` edge. */
+  sample(): Readonly<PerPlace<InputFrame>>;
   /** Installs the controls of the playtest moves (#2982), once. */
   installMoves(attach: AttachMoves, on: () => boolean): void;
+  /** Installs the input of four places (#3000), once. */
+  installTeam(create: CreateTeamInput, seats: () => TeamSeats | null): void;
   look: { x: number; y: number };
   /** The reaction menu input per local player; the app turns it into sends. */
   reactions: ReactionIntents;

@@ -2,7 +2,7 @@ import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../confi
 import * as R from '../config/rules';
 import { MOVES_VERSION } from '../sim/moves-port';
 import { TEAM_VERSION } from '../sim/tower-port';
-import { teamMatch } from './team-match';
+import { teamMatch, teamName } from './team-match';
 import { configFromRules, type ReplayRules } from '../sim/replay';
 import { playtestLevel } from './playtest';
 import { runMatch } from './run-match';
@@ -68,6 +68,8 @@ export function isBot(app: AppState, idx: number): boolean { const m = app.sessi
 export function nameOf(app: AppState, i: number): string {
   const { mode, tour, playerNames, online } = app.session;
   if (mode === 'online') return online.cosmetics[i].name;
+  const looks = teamMatch(app.session)?.looks;
+  if (looks) return teamName(looks, i);
   if (isBot(app, i) && app.session.botIdentities[i]) return app.session.botIdentities[i]!.name;
   return mode === 'tournament' ? (tour.cur ? tour.cur[i ? 'b' : 'a'].name : ['P1', 'P2'][i]) : mode === '2p' ? playerNames[i] : mode === 'bots' ? ['BOT 1', 'BOT 2'][i] : (i === 0 ? playerNames[0] : 'BOT');
 }

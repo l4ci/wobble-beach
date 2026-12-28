@@ -1,5 +1,5 @@
 import { playtestLevel } from './playtest';
-import { teamMatch } from './team-match';
+import { paintTeam, teamMatch } from './team-match';
 import { offRecord, runMatch, runOutcome, type RunOutcome } from './run-match';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
@@ -245,12 +245,13 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     // Career and weekly event start without the setup, so the pick can still be side 0's of a local two-player match (#2776).
     if (s.mode === 'bot') s.playerColor = deps.profileOf(0)?.color ?? s.playerColor;
     resolveColors(app, true, deps.rng);   // a rematch starts outside the menu phase
+    paintTeam(s);
   }
   // A profile renamed during the last match plays under its new name from here on (#2776); a guest keeps the typed name.
   if (s.mode === 'bot' || s.mode === '2p') for (const i of [0, 1] as const) s.playerNames[i] = deps.profileOf(i)?.name ?? s.playerNames[i];
   if (padDevices) for (const i of [0, 1] as const) if (padDevices[i] !== devs[i]) { s.padStandIn[i] = { chosen: devs[i], played: padDevices[i] }; devs[i] = padDevices[i]; }
   if (padNotices.length) deps.padFallbackNotice?.(padNotices);
-  resetFaces(s.faces);
+  resetFaces(s.faces); resetFaces(s.mateFaces);
   resetCamera(s.camera);   // no wardrobe zoom (and no tween back) in a match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.
   const ticket = isTicketMode(s.mode) && !s.attract && !team ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
@@ -287,6 +288,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     s.replayRecorder = recorder;
   } catch (error) { replayFailed(s, error); }
   restartMatch(s.match, matchConfig(app), s.localRng);
+  paintTeam(s);   // the teammates stand on the court from here on
   keepOpenMatch(app, deps.openMatch);   // a reload before the first point continues from here (#2407)
   return true;
 }
@@ -430,7 +432,7 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   // The countdown after a pause (#2966) holds the match. Its input goes nowhere: it is read each tick, so no jump waits for the start.
   if (app.session.mode !== 'online' && holdsLocal(app, deps.sinks, still)) { deps.controls(); return; }
   // HUD texts (zoom wobble, messages) and faces stand still during pause
-  if (match.phase !== 'paused' && !app.session.resume) { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); }
+  if (match.phase !== 'paused' && !app.session.resume) { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); tickFaces(app.session.mateFaces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
     app.session.replayRecorder = null; app.session.localRng = null; app.session.ticketLog = null;
@@ -486,7 +488,7 @@ export function startMatch(app: AppState, deps: StartMatchDeps): void {
 }
 /** Reset the menu figure: neutral face, active profile's skin on side 0, default on side 1, the picked colours. */
 function enterMenu(app: AppState, rng: Rng): void {
-  resetFaces(app.session.faces);
+  resetFaces(app.session.faces); resetFaces(app.session.mateFaces);
   assignMenuSkins(app, app.session.profile);
   applyColors(app, false, rng);
 }

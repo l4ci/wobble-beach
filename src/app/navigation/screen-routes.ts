@@ -148,6 +148,8 @@ export function createScreenRoutes(d: RouteDeps) {
     // Classic or Turbo (#2926): a server without both modes has nothing to choose, so its address leads to the play screen.
     if (path === screenPath('m-ranked')) { show(d.rankedModes() ? 'm-ranked' : 'm-sub'); return; }
     if (path === screenPath('m-playtest')) { show('m-playtest'); return; }
+    // Two against two (#3000): in test builds only until it is finished.
+    if (path === screenPath('m-team')) { show(__WB_DEBUG_HOOK__ || import.meta.env.DEV ? 'm-team' : 'm-sub'); return; }
     if (path === screenPath('m-bonus-run')) { show('m-bonus-run'); return; }
     if (path.startsWith('/play/')) {
       const mode = routeMode(path.slice(6));

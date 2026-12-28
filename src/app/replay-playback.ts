@@ -27,6 +27,7 @@ interface OpenerDeps {
   session: Pick<Session, 'replayPlayer'>;
   state: { loading: boolean };
   yieldFrame(): Promise<void>;
+  teamCode(): Promise<void>;
   show(): void;
   render(): void;
   started(): void;
@@ -39,6 +40,7 @@ export function bindReplayOpener(d: OpenerDeps): (doc: ReplayDoc) => void {
   return doc => { open(doc, true); };
 }
 async function play({ session: S, state, ...d }: OpenerDeps, doc: ReplayDoc, shared: boolean): Promise<void> {
+  if (doc.rules.team) try { await d.teamCode(); } catch { d.failed(); return; }   // the simulation of four loads late (#3000)
   const player = new ReplayPlayer(d.yieldFrame);
   S.replayPlayer = player; state.loading = true;
   d.show();
