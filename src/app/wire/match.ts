@@ -186,13 +186,13 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   });
   const debug = createDebugSession(location.search);
   const bots = createBotStream(createFxRng(debug.botSeed), matchDay.sets);
-  const deps = createDeps({ ...h, fxRng, bots, tickets, openMatches, unpaid: () => session.unpaid() });
+  const deps = createDeps({ ...h, fxRng, bots, seasons, tickets, openMatches, unpaid: () => session.unpaid() });
   const sinks = createSinks({ ...h, fxRng, deps, seasonCalendar, matchDay, session, lifecycle });
   installDebug({ ...h, debug, seasons, reducedMotion, seasonCalendar });
   return { matchAdmissionSlot, openMatches, fxSeed, fxRng, seasonCalendar, seasons, matchDay, reducedMotion, navigationSlot, navigation, session, tickets, lifecycle, debug, deps, sinks };
 }
 
-function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean }): SessionDeps {
+function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 'seasons'> & { tickets: ReturnType<typeof createLocalTickets>; bots: BotStream; unpaid(): boolean }): SessionDeps {
   const { S, fx, fxState, repo, buzz, replayService } = h.core.host;
   const { reportSave } = h.core.persistence;
   const { refreshQuests } = h.core.quests;
@@ -200,7 +200,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches'> &
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     weekendFactor: () => weekendBonusAt(h.online.eventNow()).factor,
-    rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: h.bots.next, pickPersonality,
+    rng: mathRng, profileOf: profileAt, serverEconomy: id => h.account.economy?.view(id) ?? null, publicIdOf: id => h.account.board.publicIdOf(id), generateBot: h.bots.next, seasons: h.seasons, pickPersonality,
     ruleWords: r => ruleChanges(r).map(p => p.label),
     replay: { meta: () => ({ id: newId(mathRng), createdAt: Date.now(), build: BUILD_ID }), save: doc => { if (!replayService.onMatchEnd(doc)) console.warn('Replay was not saved (size or storage limit)'); } },
     burstConfetti: (x, y, colors, n) => fxBurstConfetti(fxState, h.fxRng, fx.particles, x, y, colors, n),

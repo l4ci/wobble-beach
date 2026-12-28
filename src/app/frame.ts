@@ -276,7 +276,7 @@ export function createFrame(d: FrameDeps) {
     const opened = board ? 'tour' : screen === 'm-inventory' || screen && screenMeta(screen).emptyBeach ? screen : scene.lobby ? 'm-step1' : null;
     if (opened !== menuScene) { if (menuScene !== undefined) menuSceneChanged(); menuScene = opened; }
     if (id && art && (doc || isMatchPresent(scene.match.phase))) {
-      scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false, week: runningWeek(d.seasons?.()) };
+      scene.arena = { draw: art.drawArena, id, owner: fxState, identity: doc?.id ?? S.matchIdentity, reduced: d.reducedMotion?.() ?? false, week: runningWeek(doc ? doc.scenery?.seasons : d.seasons?.()) };
     } else if (opened && art && !homeArenaHeld()) {
       // The menus show one beach in the menu's own time of day. Art that came late waits for the next of them.
       scene.backdrop = beachView(board);
