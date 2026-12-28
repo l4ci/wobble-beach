@@ -4,7 +4,7 @@ import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky
 import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
 import { eventForWeek, isEventPlaylist, isObj, isPublicId, isSpectators, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist, type Spectators } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
-import { MOVES_VERSION } from '../sim/moves-port';
+import { isMovesRules } from '../config/moves';
 import type { Channel } from './channel';
 import { HandshakeError } from './connect-error';
 import { startDelayMs } from './clock-align';
@@ -43,10 +43,10 @@ const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as 
 /** Online rules from a hello, strict (a Bonus Run is never online): every Custom field present and one of its allowed values (the table in `@wobble/shared`). */
 export function parseRules(v: unknown): RuleInputs | null {
   if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom) || v.run !== undefined) return null;
-  if (v.moves !== undefined && v.moves !== MOVES_VERSION) return null;   // the playtest moves (#2982), only as this build plays them
+  if (v.moves !== undefined && !isMovesRules(v.moves)) return null;   // the playtest moves (#2982): a version this build plays, every number in its range (#3063)
   if (v.team !== undefined) return null;   // two against two (#3000) is not online yet: dropped, it would be played as one against one
   const custom = pickCustomRules(v.custom, false);
-  return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom, ...(v.moves === undefined ? {} : { moves: MOVES_VERSION }) };
+  return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom, ...(v.moves === undefined ? {} : { moves: typeof v.moves === 'object' ? { ...v.moves } : v.moves }) };
 }
 
 /** Ball IDs must exist; the name follows the shared player-name rule (stripped, refused when empty or too long); skin shape only: whether the skin id exists is `resolveSkin`'s call (D31). Returns a fresh copy, never the wire object. */

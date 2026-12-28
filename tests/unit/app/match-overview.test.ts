@@ -1,3 +1,5 @@
+import { COLORS } from '../../../src/data/colors';
+import { selectTeam } from '../../../src/game/team-match';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
 import { createFxState } from '../../../src/fx/state';
@@ -114,4 +116,12 @@ it('carries what each side wears in the match, for the figures on the result boa
   s.mode = '2p';
   s.skins = [{ id: 'spiky', parts: ['crown'] }, { id: 'bumps', parts: [] }];
   expect(matchOverview(app).participants.map(p => p.skin)).toEqual([{ id: 'spiky', parts: ['crown'] }, { id: 'bumps', parts: [] }]);
+});
+
+it('shows the person of each side of a team match, not the bot beside them (#3000)', () => {
+  const app = fixture(), s = app.session, look = (name: string, color: 'Blau' | 'Rot', part: string) => ({ name, color, skin: { id: 'default', parts: [part] } });
+  selectTeam(s, [true, true, false, false], 1, { looks: [look('Bot', 'Rot', 'robothead'), look('Bot', 'Rot', 'robothead'), look('Mika', 'Blau', 'cap'), look('Kim', 'Blau', 'crown')] });
+  expect(matchOverview(app).participants.map(p => [p.name, p.color, p.skin.parts[0], p.difficulty])).toEqual([['Bot + Mika', COLORS.Blau[0], 'cap', null], ['Bot + Kim', COLORS.Blau[0], 'crown', null]]);
+  selectTeam(s, [false, true, true, true], 1, { looks: [look('Mika', 'Blau', 'cap'), look('Bot', 'Rot', 'robothead'), look('Bot', 'Rot', 'robothead'), look('Bot', 'Rot', 'robothead')] });
+  expect(matchOverview(app).participants.map(p => p.skin.parts[0])).toEqual(['cap', 'robothead']);
 });

@@ -1,13 +1,14 @@
 import { BALL_G0, BALL_R0, BLOB_G0, BLOB_G_HOLD0, DEFAULT_MAX_TOUCHES, GROUND, NET_TOP, TICK_HZ } from './constants';
 import { CUSTOM_DEFAULT, type CustomRules, type TournamentFormat } from '@wobble/shared/protocol';
+import { sameMoves, type MovesRules } from './moves';
 import { RUN_POINTS, runValue, sameRun, type RunRules } from './run-bonuses';
 
 // Custom mode (local coop, bot, tournament and online): rules are free to choose. Fields, choosable values (the UI only adds labels)
 // and defaults live once in `@wobble/shared` (#1948).
 export { CUSTOM_CHOICES, CUSTOM_DEFAULT, type CustomRules } from '@wobble/shared/protocol';
 export type GameMode = 'bot' | '2p' | 'bots' | 'tournament' | 'online';
-/** `moves`: version of the playtest moves (#2982); absent in every match that is no playtest. `run`: step and bonuses of a Bonus Run match (#2976); absent in every other match. `team`: a match of two against two (#3000). */
-export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: number; run?: RunRules; team?: TeamRules }
+/** `moves`: the playtest moves (#2982) with the numbers of this match (#3063); absent in every match that is no playtest. `run`: step and bonuses of a Bonus Run match (#2976); absent in every other match. `team`: a match of two against two (#3000). */
+export interface RuleInputs { mode: GameMode; custom: CustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: MovesRules; run?: RunRules; team?: TeamRules }
 /** Line-up of a team match (#3000): `v` = version of the towers and team bots, `bots` = which of the four places a bot plays. Place `p` plays for side `p & 1`. */
 export interface TeamRules { readonly v: number; readonly bots: readonly [boolean, boolean, boolean, boolean] }
 
@@ -69,7 +70,7 @@ export type PlayRules = Pick<RuleInputs, 'custom' | 'turbo' | 'setsMode' | 'move
  * values; a field a stored ticket lacks counts as its default). The one rule comparison of tickets and the handshake (#1599): a new rule field is compared here or nowhere.
  */
 export function samePlayRules(a: PlayRules, b: PlayRules): boolean {
-  return a.turbo === b.turbo && a.setsMode === b.setsMode && a.moves === b.moves && sameRun(a.run, b.run)
+  return a.turbo === b.turbo && a.setsMode === b.setsMode && sameMoves(a.moves, b.moves) && sameRun(a.run, b.run)
     && a.team?.v === b.team?.v && `${a.team?.bots}` === `${b.team?.bots}`
     && (Object.keys(CUSTOM_DEFAULT) as (keyof CustomRules)[]).every(k => Object.is(a.custom[k] ?? CUSTOM_DEFAULT[k], b.custom[k] ?? CUSTOM_DEFAULT[k]));
 }

@@ -32,7 +32,7 @@ async function mount(): Promise<void> {
   installTextFit(document.getElementById('menu')!);
   if (whiteSheet) installSheet();
   document.getElementById('menubtn')?.addEventListener('click', () => emit({ name: 'fixture.menu-request' }));
-  const [{ loadLang, loadLateTexts, loadPlaytestTexts, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([
+  const [{ loadLang, loadLateTexts, loadPlaytestTexts, loadTeamTexts, setLang }, { applyI18n }, { findCase }, { isCompleteLang, DEFAULT_LANG }] = await Promise.all([
     import('../../src/i18n'), import('../../src/ui/i18n-dom'), import('./manifest'), import('../../src/i18n/registry'),
   ]);
   const requestedLocale = params.get('locale');
@@ -42,7 +42,7 @@ async function mount(): Promise<void> {
   await loadLang(locale);
   await skinParts;
   setLang(locale);
-  await Promise.all([loadLateTexts(), loadPlaytestTexts()]);   // a case mounts any screen at once
+  await Promise.all([loadLateTexts(), loadPlaytestTexts(), loadTeamTexts()]);   // a case mounts any screen at once
   document.documentElement.lang = locale; applyI18n(document);
   const selected = findCase(params.get('case'));
   if (!selected) throw new Error(`Unknown catalog case: ${params.get('case')}`);

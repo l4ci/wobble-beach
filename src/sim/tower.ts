@@ -1,5 +1,5 @@
 import { GROUND } from '../config/constants';
-import { HEAD_EDGE, HEAD_JUMP } from '../config/tower';
+import { HEAD_EDGE } from '../config/tower';
 import { wobble } from './blob';
 import type { SimEvent } from './events';
 import { STAND } from './moves-port';
@@ -41,7 +41,7 @@ function move(m: MatchState, cfg: MatchConfig, inputs: Readonly<PerPlace<InputFr
     // A held jump repeats at every landing on the sand; on a head it needs a new press, else nobody could stay there.
     const b = blobs[p]!, press = inputs[p]!.jumpPressed || !!b.mv?.press;
     b.y = headOf(m, (p ^ 2) as Place, cfg);
-    body(p, b.y, ctl => ({ ...ctl, jump: ctl.jump && press, lift: HEAD_JUMP }));
+    body(p, b.y, ctl => ({ ...ctl, jump: ctl.jump && press }));
   }
   for (const p of PLACES) {
     const b = blobs[p]!, low = mateOf(m, p)!, tw = b.tw!, top = headOf(m, (p ^ 2) as Place, cfg);

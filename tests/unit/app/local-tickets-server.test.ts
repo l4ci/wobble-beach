@@ -7,7 +7,7 @@ import { testApp } from '../../../packages/server/test/test-app';
 import { memoryLedgerStore } from '../../../packages/server/src/ledger';
 import { DECLARED, authDeps, login, origin, type Account } from '../../../packages/server/test/match-http';
 import { createAppState } from '../../../src/game/state';
-import { gameOver, newGame, tickGame, type SessionDeps } from '../../../src/game/session';
+import { gameOver, newGame, pauseGame, resumeGame, tickGame, type SessionDeps } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { mathRng, seededRng } from '../../../src/sim/rng';
 import { quantDrag } from '../../../src/sim/input-grid';
@@ -16,6 +16,7 @@ import { encodeInputBody } from '../../../src/storage/input-body';
 import { createTicketClient } from '../../../src/app/online/match-ticket';
 import { createAccountRequests } from '../../../src/app/account-request';
 import { createLocalTickets } from '../../../src/app/local-tickets';
+import { padPlayer } from '../game/pad-player';
 
 // #1346 slice 1 against the real match routes: a signed-in bot match takes a server ticket, plays on its seed and initial frame
 // through the real session code, uploads its log at game over, and the server books one shadow ledger row.
@@ -40,7 +41,8 @@ const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: fal
 const noop = () => {};
 
 describe('a signed-in bot match on a server ticket', () => {
-  it('plays on the ticket, uploads its log at game over and the server books one ledger row', async () => {
+  // #3066: a pause by a gamepad comes in the middle of a tick; the log must stay the match the server plays again.
+  it.each(['no pause', 'the pause button of a gamepad', 'a lost gamepad'] as const)('plays on the ticket, uploads its log at game over and the server books one ledger row: %s', async pause => {
     let now = 10_000_000;
     const ledger = memoryLedgerStore();
     const { store, auth: authStore } = memoryWorld(() => now, ledger);
@@ -93,17 +95,30 @@ describe('a signed-in bot match on a server ticket', () => {
     expect(marking).toHaveLength(1);
 
     let ticks = 0;
-    while (ended.length === 0 && ticks < MATCH_LOG_TICKS) { tickGame(state, { rng: mathRng, controls: () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle], updateDecor: noop, sinks }); ticks++; }
+    const player = padPlayer(state, () => pauseGame(state, deps));
+    const controls = pause === 'no pause' ? () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle] as const : player.controls;
+    const tick = () => tickGame(state, { rng: mathRng, controls, updateDecor: noop, sinks });
+    while (ended.length === 0 && ticks < MATCH_LOG_TICKS) {
+      if (pause !== 'no pause' && ticks === 300) {
+        if (pause === 'a lost gamepad') player.unplug(0); else player.start(true);
+        tick();
+        expect(s.match.phase).toBe('paused');
+        player.plug(); player.start(false); player.closeMenu(); resumeGame(state, deps);
+        while (s.resume) tick();   // the last of these ticks ends the countdown and plays
+        ticks++;
+      }
+      tick(); ticks++;
+    }
     expect(ended).toHaveLength(1);
     const end = ended[0]!;
     expect(end.id).toBe(grant!.id);
-    expect(end.frames.length).toBe(ticks);
-    expect(end.checksum).toBe(checksumMatch(s.match) >>> 0);
     const bytes = Buffer.byteLength(encodeInputBody(end.frames));
     console.log(`local ticket log: ${end.frames.length} ticks (limit ${MATCH_LOG_TICKS}), ${bytes} bytes (limit ${MATCH_LOG_BYTES})`);
     expect(bytes).toBeLessThan(MATCH_LOG_BYTES); expect(end.frames.length).toBeLessThan(MATCH_LOG_TICKS);
 
     await expect.poll(async () => (await app.inject({ method: 'GET', url: routePath(ROUTES.matchStatus.path, { id: grant!.id }), headers: a.headers })).json(), { timeout: 2_000 }).toMatchObject({ status: 'settled', verdict: { status: 'accepted' } });
+    expect(end.frames.length).toBe(ticks);
+    expect(end.checksum).toBe(checksumMatch(s.match) >>> 0);
     await expect.poll(() => logs.filter(l => l.includes('settled')), { timeout: 2_000 }).toHaveLength(1);
     const entries = (await ledger.entries(accountId)).filter(e => e.source === 'match');
     expect(entries).toHaveLength(1);

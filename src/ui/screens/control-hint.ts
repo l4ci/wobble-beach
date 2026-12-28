@@ -40,14 +40,17 @@ export function keyLegend(device: Device | null, bindings: Readonly<Bindings>): 
   return (legend ?? genericLegend)(bindings);
 }
 /** Hint side of a player by index (0 left, 1 right). */
-export type HintSides = readonly [Device | null, Device | null];
+export type HintSides = readonly [HintSide, HintSide];
+/** Two people of a team (#3000) share a side: one legend each. */
+export type HintSide = Device | null | readonly Device[];
 const row = (keys: string, caption: TextKey): string => `<div class="hintrow"><div class="keys">${keys}</div><span data-i18n="${caption}"></span></div>`;
 /**
  * Compact legend of one side when two people share the device (#2645): move and jump of the device that side steers
  * with, and nothing else. `auto` (every device steers) shows that side's default: WASD on the left, touch on the right.
  * A side nobody steers here (`null`) has no legend.
  */
-export function sideLegend(device: Device | null, side: 0 | 1, b: Readonly<Bindings>): string {
+export function sideLegend(device: HintSide, side: 0 | 1, b: Readonly<Bindings>): string {
+  if (typeof device === 'object' && device) return device.map(d => `<div class="hintset">${sideLegend(d, side, b)}</div>`).join('');
   if (device === null) return '';
   const d = device === 'auto' ? (side === 0 ? 'wasd' : 'touch') : device;
   if (d === 'wasd' || d === 'arrows') { const k = setLegend(b[d]); return row(k.left, 'menu.ctrl.move') + row(k.right, 'menu.ctrl.jump'); }
