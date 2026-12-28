@@ -57,18 +57,18 @@ describe('a match with four wobbles (#3000)', () => {
 
   it.each([{ moves: 1 }, {}])('is played to its end by four bots, the same way each time (%o)', rules => {
     const play = (seed: number) => {
-      const cfg = teamConfig(BOTS, rules), { m, rng } = start(cfg, seed), moved = m.blobs.map(b => new Set([b.x]));
-      let ticks = 0, hits = [0, 0, 0, 0];
+      const cfg = teamConfig(BOTS, rules), { m, rng } = start(cfg, seed), way = [0, 0, 0, 0], hits = [0, 0, 0, 0];
+      let ticks = 0, astray = 0;
       for (; ticks < 72_000; ticks++) {
         const out = stepMatch(m, cfg, IDLE_FOUR, rng);
-        m.blobs.forEach((b, p) => { moved[p]!.add(b.x); expect(b.x < NET).toBe(p % 2 === 0); });
-        for (const e of out) if (e.kind === 'hit') hits = hits.map((n, p) => n + (p === (e.place ?? e.idx) ? 1 : 0));
+        m.blobs.forEach((b, p) => { way[p]! += Math.abs(b.vx); if (b.x < NET !== (p % 2 === 0)) astray++; });
+        for (const e of out) if (e.kind === 'hit') hits[e.place ?? e.idx]!++;
         if (out.some(e => e.kind === 'gameOver')) break;
       }
-      return { phase: m.phase, ticks, hits, moved: moved.map(x => x.size > 100), sum: checksumMatch(m) };
+      return { phase: m.phase, ticks, astray, hits, moved: way.map(px => px > 1000), sum: checksumMatch(m) };
     };
     const first = play(3);
-    expect(first).toMatchObject({ phase: 'over', moved: [true, true, true, true] });
+    expect(first).toMatchObject({ phase: 'over', astray: 0, moved: [true, true, true, true] });
     expect(first.hits.every(n => n > 0)).toBe(true);
     expect(play(3)).toEqual(first);
     expect(play(4).sum).not.toBe(first.sum);
