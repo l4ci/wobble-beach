@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scoreBlockBox } from '../../../src/render/hud';
+import { scoreBlockBox, scoreBlockRows } from '../../../src/render/hud';
 import type { View } from '../../../src/render/view';
 
 /** The letterbox fit `setFit` computes for a window, as a plain view. */
@@ -28,5 +28,26 @@ describe('scoreBlockBox (#1719)', () => {
     const free = scoreBlockBox(v, 'phone', 3), pushed = scoreBlockBox(v, 'phone', 3, toolbar);
     expect(pushed.top).toBeGreaterThanOrEqual(toolbar.bottom + 8 - 1);
     expect(pushed.bottom - pushed.top).toBeCloseTo(free.bottom - free.top, 5);
+  });
+});
+
+describe('score block under the performance overlay (#3068)', () => {
+  const SIZES = [[320, 568], [390, 844], [568, 320], [844, 390], [1280, 800]] as const;
+  it('starts under the line on every size, with and without a set row, as one piece', () => {
+    for (const [w, h] of SIZES) for (const sets of [1, 3, 5]) for (const line of [20, 63]) {
+      const v = fit(w, h), box = scoreBlockBox(v, 'phone', sets, undefined, false, line), free = scoreBlockBox(v, 'phone', sets);
+      expect(box.top, `${w}x${h}, ${sets} sets, line ${line}`).toBeGreaterThan(line);
+      expect(scoreBlockRows(v, 'phone', sets, undefined, false, line)[0]!.top).toBeCloseTo(box.top, 5);
+      expect(box.bottom - free.bottom, 'no further than the line needs').toBeLessThanOrEqual(Math.max(0, line + 4 - free.top) + 1e-6);
+      expect([box.left, box.right]).toEqual([free.left, free.right]);
+    }
+  });
+  it('stays where it is without a line, and where the line has room above it', () => {
+    for (const [w, h] of SIZES) for (const sets of [1, 3]) expect(scoreBlockBox(fit(w, h), 'phone', sets, undefined, false, 0)).toEqual(scoreBlockBox(fit(w, h), 'phone', sets));
+    expect(scoreBlockBox(fit(1280, 800), 'compact', 1, undefined, false, 20)).toEqual(scoreBlockBox(fit(1280, 800), 'compact', 1));
+  });
+  it('still clears the toolbar when the line pushes the set row into it', () => {
+    const toolbar = { x: 0, y: 47, right: 320, bottom: 83 }, box = scoreBlockBox(fit(320, 568), 'phone', 3, toolbar, false, 63);
+    expect(box.top).toBeGreaterThan(toolbar.bottom);
   });
 });

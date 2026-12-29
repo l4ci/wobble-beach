@@ -1,6 +1,7 @@
 import { VISIT_MODES, type AdminAccounts, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
 import { isPublicId } from '@wobble/shared/protocol';
 import type { AdminUi } from '../contracts/admin';
+import type { PlaytestPorts } from '../contracts/playtest';
 import type { ScreenRouter } from '../router';
 import { tabRow } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
@@ -192,6 +193,7 @@ function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: b
 export interface AdminPorts {
   router: Pick<ScreenRouter, 'show'>;
   cloud?: { admin: AdminUi } | null;
+  playtest?: Pick<PlaytestPorts, 'trial'>;
 }
 
 /** No link for a hidden entry; absent fields keep the older UUID/time row. */
@@ -202,10 +204,10 @@ function accountName(a: AdminAccounts['accounts'][number]): string {
   return `<dd data-account-name>${name}${a.hidden ? ` <small data-account-hidden>(${esc(t('admin.accountList.hidden'))})</small>` : ''}</dd>`;
 }
 
-export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void): ScreenHandle & { show(): void } {
+export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void): ScreenHandle & { show(): void; /** A trial match (#3065) was left: back to the numbers, on the tab the admin came from. */ trialLeft(): void } {
   const el = insertCard(root, ADMIN_DEF.id, HTML);
   const connections = mountAdminConnections(() => ctx.cloud?.admin);
-  const playtest = mountAdminPlaytest(() => ctx.cloud?.admin);
+  const playtest = mountAdminPlaytest(() => ctx.cloud?.admin, () => ctx.playtest?.trial);
   let tab: AdminTab = 'home', period: 7 | 30 = 7, accountsLoaded = false, roomsTable = false;
   const modes = new Set<VisitMode>();
   let botLevel: BotLevelFilter = 'all';
@@ -296,5 +298,5 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }
   render();
-  return { el, def: ADMIN_DEF, render, show };
+  return { el, def: ADMIN_DEF, render, show, trialLeft() { ctx.router.show(ADMIN_DEF.id); render(); playtest.trialLeft(); } };
 }

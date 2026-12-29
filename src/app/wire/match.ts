@@ -33,6 +33,7 @@ import { late } from '../late';
 import { recordStartedPlay } from '../play-history';
 import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import * as G from '../../game/session';
+import { trialMatch } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
@@ -109,7 +110,7 @@ interface MatchInputs {
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
   /** Read when the career or the match setup opens (#1852): the screens are mounted after this group. */
-  profileScreens: Pick<ProfileScreens, 'career' | 'lazy' | 'playtestScreen' | 'teamScreen' | 'bonusRunScreen'>;
+  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'career' | 'lazy' | 'playtestScreen' | 'teamScreen' | 'bonusRunScreen'>;
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -163,6 +164,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // An online result is recorded as a replay at the settled game-over callback, beside the local recorder in G.gameOver.
     finish: winner => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); },
     rerollPicks: (kinds, opts) => { rerollRandomPicks(kinds, opts); }, releasePointer: releasePointerLock,
+    trial: () => trialMatch(S) !== null, trialChanged: () => { session.trialChanged(); },
   });
   const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), session: S, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets, notStored: toastOpenMatchNotStored });
   h.core.onProfileDeleted(id => openMatches.dropProfile(id));
@@ -184,7 +186,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterTeam: () => { h.profileScreens.teamScreen.open(); }, afterPlaytest: (finished, mode) => { h.profileScreens.playtestScreen.left(finished, mode); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterTeam: () => { h.profileScreens.teamScreen.open(); }, freshNumbers: () => h.profileScreens.playtestScreen.fresh(), afterPlaytest: (finished, mode, moves) => { h.profileScreens.playtestScreen.left(finished, mode, moves); }, afterTrial: () => { h.profileScreens.adminScreen.trialLeft(); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => { lifecycle.started(mode, how); if (runMatch(S)) h.profileScreens.bonusRunScreen.started(); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),

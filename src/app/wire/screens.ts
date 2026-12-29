@@ -1,7 +1,8 @@
 import { createMenuBrand } from '../../ui/components/menu-brand';
 import { mountMatchStatus } from '../../ui/components/match-status';
 import { mountMatchViewers } from '../../ui/components/match-viewers';
-import { mountLinkStatus, type LinkScoreBox } from '../../ui/components/link-status';
+import { mountLinkStatus } from '../../ui/components/link-status';
+import type { PerfLinePorts } from '../../ui/screens/perf-overlay';
 import { linkView } from '../online-link';
 import { mountAppControls } from '../../ui/components/app-controls';
 import { matchStatusView } from '../match-status';
@@ -188,8 +189,8 @@ export interface MatchScreens {
   onlineEnd: ReturnType<typeof mountOnlineEnd>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
   linkStatus: ReturnType<typeof mountLinkStatus>;
-  /** Where the canvas draws the score block, in CSS pixels; null without a match. */
-  scoreBox(): LinkScoreBox | null;
+  /** What the line of the performance overlay needs from the match screen. */
+  perfLine: Omit<PerfLinePorts, 'corner'>;
   /** The eye with the number of spectators, for the two players (#2895). */
   matchViewers: ReturnType<typeof mountMatchViewers>;
   onlinePause: ReturnType<typeof mountOnlinePause>;
@@ -289,7 +290,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const watchedMatch = lazy.part(() => import('../watched-match'));
   // Its players wear any part, like the podium's.
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
-  const playtestScreen = lazy.screen(PLAYTEST_DEF, () => Promise.all([import('../../ui/screens/playtest'), uiCtx.playtest?.load(), loadPlaytestTexts()]).then(([m]) => () => m.mountPlaytest(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
+  const playtestScreen = lazy.screen(PLAYTEST_DEF, () => Promise.all([import('../../ui/screens/playtest'), uiCtx.playtest?.load(), loadPlaytestTexts()]).then(([m]) => () => m.mountPlaytest(cardwrap, uiCtx)), { fresh: () => Promise.resolve() }, { onOpen: true }).handle;
   const teamScreen = lazy.screen(TEAM_DEF, () => Promise.all([import('../../ui/screens/team-setup'), uiCtx.team?.load(), loadTeamTexts()]).then(([m]) => () => m.mountTeamSetup(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
   const bonusRunScreen: LazyScreen<ReturnType<typeof mountBonusRun>> = lazy.screen(BONUS_RUN_DEF, () => Promise.all([import('../../ui/screens/bonus-run'), uiCtx.bonusRun?.load()]).then(([m]) => () => m.mountBonusRun(cardwrap, uiCtx)), {
     interrupted() {},
@@ -358,14 +359,15 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
     const phase = app.session.match.phase;
     const flags = ruleFlags(G.ruleInputs(app.session));
     const code = gameView.current();   // the HUD's code: there once a match or replay started (#2088)
-    return phase === 'menu' || phase === 'tourney' || !code ? null : { code, args: [fitView, hud.size(), G.effSets(app), appControls.bounds(), !!flags.timeLimit || flags.catchUp || flags.speedUp] as const };
+    return phase === 'menu' || phase === 'tourney' || !code ? null : { code, args: [fitView, hud.size(), G.effSets(app), appControls.bounds(), !!flags.timeLimit || flags.catchUp || flags.speedUp, hud.line()] as const };
   };
   const scoreBox = () => { const s = scoreArgs(); return s && s.code.scoreBlockBox(...s.args); };
   const quickBar = mountOnlineQuickBar({ ...uiCtx, scoreBox });
   const onlinePause = mountOnlinePause(uiCtx);
   const appControls = mountAppControls(document.body, uiCtx);
   const linkStatus = mountLinkStatus(document.body, () => linkView(app), scoreBox);
-  const matchViewers = mountMatchViewers(document.body, { controls: appControls.bounds, score: () => { const s = scoreArgs(); return s && s.code.scoreBlockRows(...s.args); } });
+  const matchViewers = mountMatchViewers(document.body, { controls: appControls.bounds, score: () => { const s = scoreArgs(); return s && s.code.scoreBlockRows(...s.args); }, line: hud.line });
   const rotateHint = mountRotateHint(document.body);
-  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, scoreBox, matchViewers, onlinePause, appControls, hud, showControlHint };
+  const perfLine: MatchScreens['perfLine'] = { limit: () => matchViewers.left() ?? appControls.bounds()?.x, moved: hud.setLine };
+  return { tournamentOverlay, controlHint, rotateHint, tiltHud, gameOver, onlineEnd, quickBar, linkStatus, perfLine, matchViewers, onlinePause, appControls, hud, showControlHint };
 }

@@ -5,13 +5,14 @@ import {
   isMatchCheckpoint, isMatchJoinRequest, isMatchPublicIdCheck, isMatchRankedPassRequest, isMatchSubmission, isMatchTicketRequest, isQuestVisitRequest, sameEventPlaylist, weeklyEventAt,
   type EventPlaylist, type MatchRankedPass, type MatchStartReply, type MatchTicketStatus,
 } from '@wobble/shared';
-import { CANONICAL_VERSION, careerOpponent, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
+import { CANONICAL_VERSION, careerOpponent, isMovesRules, LIVE_INPUT_BOUNDS, scanInputBody } from '@wobble/shared/match';
 import type { DepsOf } from '../app';
 import { matchDigest } from '../match-digest';
 import { storedRules, submitLog, withRating, type SubmitLogResult } from '../match-submit';
 import { DEFAULT_MATCH_LIMITS, MATCH_BUDGET_BUCKETS, createVerifier, type MatchLimits } from '../match-verifier';
 import { DEFAULT_ENDINGS, type EndingLimits } from '../match-endings';
 import { seatOf, storedVerdict, ticketOf, voidReasonOf, type StoredTicket } from '../match-store';
+import type { PlaytestSetStore } from '../playtest-sets';
 import { createRanked, type Ranked } from '../ranked';
 import { commandAdmission } from '../http/command-admission';
 import { careerRules } from '../career';
@@ -36,7 +37,7 @@ function statusOf(t: StoredTicket, now: number): MatchTicketStatus {
   return { status: t.status, verdict: storedVerdict(t) };
 }
 
-export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'rankedTurbo' | 'hashSecret', 'accounts' | 'matches' | 'quests' | 'ratings' | 'publicProfiles'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): Ranked | undefined {
+export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'rankedTurbo' | 'hashSecret', 'accounts' | 'matches' | 'quests' | 'ratings' | 'publicProfiles'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, sets: Pick<PlaytestSetStore, 'find'>): Ranked | undefined {
   const cfg = deps.matches;
   if (!cfg?.enabled) return undefined;
   const limits: MatchLimits = { ...DEFAULT_MATCH_LIMITS, ...cfg.limits };
@@ -80,7 +81,9 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
     if (!isMatchTicketRequest(req.body)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidTicket);
     const body = req.body;
     if (body.version !== serverVersion) return sendMatchError(reply, MATCH_ERROR_CODES.versionMismatch, { expected: serverVersion });
-    let rules = storedRules(body);
+    // Any set that was ever active: both sides agreed on it before the ticket, and an admin may have changed the numbers since (#3065).
+    const moves = body.rules.moves, saved = isMovesRules(moves) && moves !== 1 && await sets.find(moves) !== null;
+    let rules = storedRules(body, saved);
     if (!rules) return sendMatchError(reply, MATCH_ERROR_CODES.invalidTicket);
     // A career ticket (#1725) plays exactly its opponent's record: level, personality and rules; the store checks the step.
     if (body.career) {

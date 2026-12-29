@@ -206,6 +206,8 @@ export interface GuestOptions {
   admit?(preview: HandshakePreview): Promise<void>;
 }
 
+/** The rules a guest expects, with the host's numbers of the moves (#3065): an admin may have changed them between the two searches, and the host decides. `parseRules` has checked every range. Version 1 has no numbers, so it stays another match. */
+const hostNumbers = (expected: RuleInputs, host: RuleInputs): RuleInputs => typeof expected.moves === 'object' && typeof host.moves === 'object' ? { ...expected, moves: host.moves } : expected;
 const sameRules = (a: RuleInputs, b: RuleInputs): boolean => a.mode === b.mode && samePlayRules(a, b);
 
 export interface HandshakeGuest {
@@ -228,7 +230,7 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
       const v = validateHello(msg, o.build);
       if (!v.ok) { o.channel.send({ t: 'reject', reason: v.reason }); fail(v.reason); return; }
       if (o.expectPlaylist ? !sameEventPlaylist(o.expectPlaylist, v.preview.playlist) : v.preview.playlist !== undefined) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
-      if (o.expectRules && !sameRules(v.preview.rules, o.expectRules)) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
+      if (o.expectRules && !sameRules(v.preview.rules, hostNumbers(o.expectRules, v.preview.rules))) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
       const seen = accepted = v.preview;
       const welcome = () => {
         if (done || closed) return;

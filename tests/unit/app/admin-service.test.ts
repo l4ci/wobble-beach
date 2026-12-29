@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAdminService } from '../../../src/app/admin-service';
+import { MOVES_STANDARD } from '../../../src/config/moves';
 import type { AccountReply } from '../../../src/app/account-request';
 import type { AccountView } from '../../../src/ui/contracts/account';
 import { memoryAccount, replyOf } from './memory-account';
@@ -173,5 +174,38 @@ describe('2982 what players think of the playtest', () => {
       expect([service.view.playtest, service.view.playtestStatus], JSON.stringify(bad)).toEqual([null, 'error']);
     }
     queue.push(replyOf(403)); await service.loadPlaytest({}); expect(service.view.allowed).toBe(false);
+  });
+});
+
+describe('3065 the numbers of the playtest moves', () => {
+  const numbers = { ...MOVES_STANDARD }, votes = { crouch: { up: 1, down: 0 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 0 } };
+  const page = (no: number) => ({ asOf: stats.asOf, active: { no, numbers }, log: [{ set: no, numbers, at: stats.asOf, accountId: '00000000-0000-4000-8000-000000000001', name: null }], sets: [{ set: no, players: 1, moves: votes, matches: { bot: 2, online: 0 } }] });
+  it('AC-1 loads them, saves with the set the admin changed, and shows the answer at once', async () => {
+    const { service, queue, requests } = setup(); queue.push(reply(page(1)), reply(page(2)));
+    await service.loadPlaytestNumbers(); expect(service.view.playtestNumbers?.active.no).toBe(1);
+    expect(await service.savePlaytestNumbers(numbers, 1)).toBe('saved');
+    expect(service.view.playtestNumbers?.active.no).toBe(2);
+    expect(requests.map(r => [r.method, r.path, r.body])).toEqual([['GET', '/admin/playtest/numbers', null], ['PUT', '/admin/playtest/numbers', { numbers, from: 1 }]]);
+    expect(requests[1]!.auth).toEqual(SESSION_ONLY);
+  });
+  it.each([[409, 'conflict'], [400, 'failed'], [503, 'failed'], [0, 'failed'], [429, 'rate-limited']] as const)('a save answered with %s is %s and keeps the page', async (status, how) => {
+    const { service, queue } = setup(); queue.push(reply(page(1)), reply({}, status));
+    await service.loadPlaytestNumbers();
+    expect(await service.savePlaytestNumbers(numbers, 1)).toBe(how);
+    expect(service.view.playtestNumbers?.active.no).toBe(1); expect(service.view.playtestNumbersStatus).toBe('ready');
+  });
+  it('AC-1 a refused role closes the page, and a second save waits for the first', async () => {
+    const { service, queue, requests, later } = setup(), slow = later(); queue.push(reply(page(1)), slow.promise);
+    await service.loadPlaytestNumbers();
+    const first = service.savePlaytestNumbers(numbers, 1);
+    expect(await service.savePlaytestNumbers(numbers, 1)).toBe('failed'); expect(requests).toHaveLength(2);
+    slow.resolve(reply({}, 403)); expect(await first).toBe('failed');
+    expect(service.view.playtestNumbers).toBeNull(); expect(service.view.allowed).toBe(false);
+  });
+  it('a save that ends after the admin signed out changes nothing', async () => {
+    const { service, queue, account, later } = setup(), slow = later(); queue.push(reply(page(1)), slow.promise);
+    await service.loadPlaytestNumbers(); const save = service.savePlaytestNumbers(numbers, 1);
+    account.value = { ...account.value, session: null }; slow.resolve(reply(page(2)));
+    expect(await save).toBe('failed'); expect(service.view.playtestNumbers).toBeNull();
   });
 });

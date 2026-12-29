@@ -11,13 +11,17 @@ export function readHudSize(): HudSize {
   return hudSize({ width: vp?.width, height: vp?.height, finePointer, hover, anyCoarsePointer, maxTouchPoints: navigator.maxTouchPoints ?? 0 });
 }
 
-export interface HudPresentation { size(): HudSize; safeTop(): number; portrait(): boolean }
+export interface HudPresentation {
+  size(): HudSize; safeTop(): number; portrait(): boolean;
+  /** Lower edge of the performance overlay's line above the score (#3068), 0 while it is off; the overlay reports it. */
+  line(): number; setLine(bottom: number): void;
+}
 
 /** HUD size, top safe-area inset and portrait (viewport taller than wide, #2164), read once and again only after an event (#1873): otherwise the frame asks the browser
  *  every time. Safe-area changes come with resize or rotation; zoom is reported by `visualViewport` via resize. */
 export function createHudPresentation(): HudPresentation {
   type Read = { size: HudSize; safeTop: number; portrait: boolean };
-  let cached: Read | null = null;
+  let cached: Read | null = null, line = 0;
   const invalidate = (): void => { cached = null; };
   for (const event of ['resize', 'orientationchange', 'pageshow'] as const) addEventListener(event, invalidate);
   if (typeof visualViewport !== 'undefined') visualViewport?.addEventListener('resize', invalidate);
@@ -30,5 +34,5 @@ export function createHudPresentation(): HudPresentation {
     if (vp) cached = next;
     return next;
   };
-  return { size: () => read().size, safeTop: () => read().safeTop, portrait: () => read().portrait };
+  return { size: () => read().size, safeTop: () => read().safeTop, portrait: () => read().portrait, line: () => line, setLine: bottom => { line = bottom; } };
 }

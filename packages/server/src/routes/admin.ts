@@ -4,12 +4,13 @@ import type { FastifyInstance } from 'fastify';
 import type { DepsOf } from '../app';
 import { parseAdminAccountCursor } from '../admin-accounts';
 import { AuthError } from '../http/auth';
+import type { PlaytestSetMatches } from '../playtest-sets';
 import type { PlaytestStore } from '../playtest-store';
-import { summarizePlaytest, type PlaytestSummary } from '../playtest-summary';
+import { summarizePlaytest, votesOnSet, type PlaytestSummary } from '../playtest-summary';
 import { growthDays, withRegistrations } from '../admin-store';
 
 /** What the admin screen reads about the playtest (#2982). `votesOn`: the server takes votes now. */
-export interface AdminPlaytestSource { store: Pick<PlaytestStore, 'all'>; matches(): Promise<PlaytestSummary['matches']>; votesOn: boolean }
+export interface AdminPlaytestSource { store: Pick<PlaytestStore, 'all'>; matches(): Promise<PlaytestSummary['matches']>; /** The same matches per set of numbers (#3065). */ setMatches(): Promise<PlaytestSetMatches[]>; votesOn: boolean }
 
 /** Every read uses the same live account guard and budget as /account. */
 export function adminRoutes(app: FastifyInstance, deps: DepsOf<'auth', 'admin'>, roomStats: (now: number) => Promise<NonNullable<AdminStats['rooms']>>, trackingStats: (now: number) => Promise<NonNullable<AdminStats['tracking']>>, playtest: AdminPlaytestSource): void {
@@ -31,11 +32,15 @@ export function adminRoutes(app: FastifyInstance, deps: DepsOf<'auth', 'admin'>,
     reply.header('Cache-Control', 'no-store');
     const session = await app.accountGuard.requireSession(req);
     if (!session.isAdmin) throw new AuthError(403, 'forbidden');
-    const { controls, match, cursor } = req.query;
+    const { controls, match, cursor, set } = req.query;
     if ((controls !== undefined && !(PLAYTEST_DEVICES as readonly unknown[]).includes(controls)) || (match !== undefined && !(PLAYTEST_MATCHES as readonly unknown[]).includes(match))
+      || (set !== undefined && (typeof set !== 'string' || !/^\d{1,9}$/.test(set)))
       || (cursor !== undefined && (typeof cursor !== 'string' || !/^\d{1,15}-\d{1,6}$/.test(cursor)))) return reply.code(400).send({ error: 'invalid-query' });
     try {
-      const [rows, matches] = await Promise.all([playtest.store.all(), playtest.matches()]);
+      // `set=0`: version 1 of the moves, from before the sets (#3065).
+      const no = Number(set) || null;
+      const [all, matches] = await Promise.all([playtest.store.all(), set === undefined ? playtest.matches() : playtest.setMatches().then(of => { const m = of.find(x => x.set === no); return { bot: m?.bot ?? 0, online: m?.online ?? 0 }; })]);
+      const rows = set === undefined ? all : votesOnSet(all, no ?? undefined);
       // The same count as the report command, over the asked part of the votes.
       const asked = rows.filter(r => (controls === undefined || r.device === controls) && (match === undefined || r.mode === match));
       const { players, moves } = summarizePlaytest(asked, matches);

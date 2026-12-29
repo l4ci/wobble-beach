@@ -6,7 +6,8 @@ import { playtestStoreContract, vote, voteId } from './playtest-store-contract';
 let pool: pg.Pool;
 beforeAll(async () => { if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL required'); pool = createPool(process.env.DATABASE_URL); await migrate(pool); });
 afterAll(async () => { await pool.end(); });
-playtestStoreContract('postgres', async maxRows => { await pool.query('TRUNCATE playtest_votes'); return pgPlaytestStore(pool, maxRows); });
+const empty = async () => { await pool.query('TRUNCATE playtest_votes, playtest_sets CASCADE'); await pool.query(`INSERT INTO playtest_sets VALUES(1,'{"n":1}',now()),(2,'{"n":2}',now())`); };
+playtestStoreContract('postgres', async maxRows => { await empty(); return pgPlaytestStore(pool, maxRows); });
 describe('2982 postgres playtest table', () => {
   it('holds only the stated columns, and refuses values outside them even when written directly', async () => {
     expect((await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name='playtest_votes' ORDER BY ordinal_position")).rows.map(r => r.column_name))
@@ -18,10 +19,10 @@ describe('2982 postgres playtest table', () => {
     await expect(insert('touch', 'bot', 'maybe', '')).rejects.toThrow();
     await expect(insert('touch', 'bot', 'up', 'x'.repeat(301))).rejects.toThrow();
   });
-  it('keeps the limit when many devices write at once', async () => {
-    await pool.query('TRUNCATE playtest_votes');
+  it('keeps the limit when many devices write at once, on one set or another', async () => {
+    await empty();
     const store = pgPlaytestStore(pool, 3);
-    const taken = await Promise.all(Array.from({ length: 12 }, (_, i) => store.save(vote(i + 1), Date.UTC(2026, 11, 27))));
+    const taken = await Promise.all(Array.from({ length: 12 }, (_, i) => store.save(vote(i + 1, i % 2 ? { set: 1 } : {}), Date.UTC(2026, 11, 27))));
     expect(taken.filter(Boolean)).toHaveLength(3);
     expect(await store.all()).toHaveLength(3);
   });
