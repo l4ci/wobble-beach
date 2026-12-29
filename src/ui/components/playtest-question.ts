@@ -60,10 +60,11 @@ export function mountPlaytestQuestion(root: HTMLElement, port: NonNullable<Playt
     void port.send({ votes: { ...votes }, comment: text.value.trim() }).then(() => { draw(true); ok.focus(); }, () => { sent = true; draw(false); $('.pq-error').hidden = false; });   // the server may hold it now: an empty answer must go out too
   });
   return {
-    open(): void {
+    /** `byPlayer`: the player asked for it, so an empty answer may also take back an opinion on older numbers (#3065). */
+    open(byPlayer = false): void {
       if (dialog.open) return;
       const last = port.last();
-      votes = { ...last.votes }; text.value = last.comment; sent = Object.keys(votes).length > 0 || last.comment !== '';
+      votes = { ...last.votes }; text.value = last.comment; sent = Object.keys(votes).length > 0 || last.comment !== '' || (byPlayer && port.holds());
       applyI18n(dialog); $('.pq-error').hidden = true; draw(false);
       paintModeScenes(dialog, null);
       modal.show($('.pq-thumb'));

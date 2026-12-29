@@ -17,6 +17,7 @@ admin-bots composition
 admin-connections composition
 admin-figures composition
 admin-home composition
+admin-numbers composition
 admin-playtest composition
 admin-system composition
 admin-tile per-state-atom
@@ -387,6 +388,7 @@ tournament-podium composition
 tournament-rules-popup composition
 tournament-running composition
 tournament-setup composition
+trial-bar composition
 visibility-choice per-state-atom
 wardrobe-categories composition
 wardrobe-colors composition

@@ -58,7 +58,7 @@ export function attachKeyboard(core: InputCore): void {
     }
     if (host.menuOpen()) { host.menuKey(e); return; }
     // Native toolbar and search-indicator buttons own their keys even when no menu panel is open.
-    if (tg?.closest?.('#app-controls, #online-quick-bar')) return;
+    if (tg?.closest?.('#app-controls, #online-quick-bar, [data-over-match]')) return;
     if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') host.startOrRestart();   // Space/Enter: new round after game over
     for (const set of SETS) {
       if (e.code === keys(set).trigger && reactionsOn() && owner(set) >= 0) {

@@ -67,7 +67,7 @@ describe('#1512 deletion coverage guard', () => {
   it('finds account columns: cascade, the pending row purge() deletes, and retained numbers the FK unlinks', async () => {
     const columns = await accountColumns(db);
     expect(columns.length).toBeGreaterThan(20);
-    expect(columns.filter(c => !c.cascade).map(c => `${c.table}.${c.column}`)).toEqual(['account_numbers.account_id', 'accounts.id', 'pending_account_deletions.account_id', 'referral_codes.account_id', 'referrals.invitee_account_id']);
+    expect(columns.filter(c => !c.cascade).map(c => `${c.table}.${c.column}`)).toEqual(['account_numbers.account_id', 'accounts.id', 'pending_account_deletions.account_id', 'playtest_set_log.account_id', 'referral_codes.account_id', 'referrals.invitee_account_id']);
   });
 
   it('leaves no row of a deleted account in any table with an account column, and keeps the bystander rows', async () => {

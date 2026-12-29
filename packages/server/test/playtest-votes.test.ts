@@ -21,7 +21,7 @@ async function make(over: { enabled?: boolean; store?: PlaytestStore; requestLog
 describe('2982 playtest votes over http', () => {
   it('stores a vote without an account and answers 204', async () => {
     const { app, store, post } = await make();
-    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: true, online: true });
+    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toMatchObject({ votes: true, online: true });
     const r = await post(vote(1, { comment: 'Good' }));
     expect([r.statusCode, r.body]).toEqual([204, '']);
     expect(await store.all()).toEqual([{ device: 'touch', mode: 'bot', votes: { crouch: 'up', dive: 'down' }, comment: 'Good', at: clock }]);
@@ -83,7 +83,7 @@ describe('2982 playtest votes over http', () => {
   });
   it('takes nothing while the switch is off', async () => {
     const { app, store, post } = await make({ enabled: false });
-    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: false, online: true });
+    expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toMatchObject({ votes: false, online: true });
     expect((await post(vote(1))).statusCode).toBe(404);
     expect(await store.all()).toEqual([]);
     expect([loadPlaytestVotes({}), loadPlaytestVotes({ PLAYTEST_VOTES: 'off' })]).toEqual([true, false]);

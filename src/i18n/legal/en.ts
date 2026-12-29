@@ -175,11 +175,12 @@ In the playtest you can try new moves and rate them. This is voluntary. When you
 - your comment, if you write one (at most 300 characters),
 - the type of device (keyboard or mouse, touch or gamepad),
 - whether you played against the bot or online,
+- which setting of the moves you rated (a number; the settings are the same for all players),
 - a random number and the time of the last change.
 
-The game creates the number in your browser storage (local storage), only for this rating. With it each device counts once, and you can change your vote. I do not store your name, account or IP address with it. The server uses the IP address only in memory, to limit requests. Please do not write personal details in the comment.
+The game creates the number in your browser storage (local storage), only for this rating. With it each device counts once per setting, and you can change your vote. I do not store your name, account or IP address with it. The server uses the IP address only in memory, to limit requests. Please do not write personal details in the comment.
 
-The server deletes your rating 90 days after the last change. You can delete it earlier yourself: take back all thumbs, clear the comment and tap "Send". If you clear your browser storage, I can no longer match the rating to your device.
+The server deletes each rating 90 days after its last change. You can delete it earlier yourself: take back all thumbs, clear the comment and tap "Send". This deletes your ratings for all settings. If you clear your browser storage, I can no longer match the ratings to your device.
 
 Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve new moves with the opinion of the players.
 

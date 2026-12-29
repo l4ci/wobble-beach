@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.39.0 — 2026-12-29
+
+A new solo mode: win short matches, pick a bonus after each win and see how far you get.
+
+## New
+
+- Bonus Run is a new solo mode. You win short matches to 5 points and choose one of three bonuses after each win. There are 14 bonuses, for example a higher jump, a lower net or a slower ball.
+- You keep your bonuses for the whole run, but the rivals get stronger. Lose one match and the run is over.
+- Each point you score pays gold and XP, also in a match you lose.
+- The run is saved. You can close the game and go on later, and your best run stays on the tile.
+
+## Improved
+
+- Playtest: a crouched wobble is now about 30 % lower, not almost half, so it no longer looks flat.
+- The performance overlay is now one thin line above the score and no longer covers the court.
+
+## Fixed
+
+- A match against the bot that you paused with a gamepad now pays its gold and XP.
+- On a 4:3 screen, the key display for two players no longer runs off the bottom edge.
+- The Weekend Bonus medal comes back when it did not load the first time.
+- In Safari, the wardrobe keeps your place when you turn the phone.
+
+## Stats
+114 commits, 650 files changed, +8357 −1113 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.38.0...v0.39.0
+
 ## v0.38.0 — 2026-12-28
 
 Go back into an online match after a closed tab, try new moves in Playtest, and pick from 21 new costumes and 22 new balls.

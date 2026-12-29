@@ -22,6 +22,10 @@ export interface MatchLifecyclePorts {
   /** Draws the next Random pick (#577), so the next round, rematch and menu use it. */
   rerollPicks(kinds: ('ball' | 'color')[], opts: { matchOver: true }): void;
   releasePointer(): void;
+  /** Whether the match on court is a trial of the admin (#3065): the statistics never hear of it. */
+  trial(): boolean;
+  /** A match started, in any mode: the bar of a trial shows for a trial and goes for every other match. */
+  trialChanged(): void;
 }
 
 export interface MatchLifecycle {
@@ -35,20 +39,21 @@ export interface MatchLifecycle {
 export function createMatchLifecycle(p: MatchLifecyclePorts): MatchLifecycle {
   return {
     started(mode, how) {
+      p.trialChanged();
       if (how === 'attract') return;   // scenery: no play, no quest, no visit
-      if (how !== 'resume') p.recordPlay();
+      if (how !== 'resume' && !p.trial()) p.recordPlay();
       p.startQuests();
-      if (how !== 'auto') p.visitStart(mode);   // the automatic bot-vs-bot restart is not a visitor action (#948)
+      if (how !== 'auto' && !p.trial()) p.visitStart(mode);   // the automatic bot-vs-bot restart is not a visitor action (#948)
     },
     ended(winner, mode) {
       p.finish(winner);
       if (mode === 'bots') return;   // bot vs bot (attract included) restarts itself: no report, no reroll
-      p.visitEnd(mode);
+      if (!p.trial()) p.visitEnd(mode);
       p.rerollPicks(['ball', 'color'], { matchOver: true });
       p.releasePointer();
     },
     givenUp(mode) {
-      p.visitEnd(mode);
+      if (!p.trial()) p.visitEnd(mode);
       p.rerollPicks(['ball', 'color'], { matchOver: true });
       p.releasePointer();
     },
