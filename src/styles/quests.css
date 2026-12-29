@@ -33,6 +33,13 @@
 .quest-coin{width:14px;height:14px;flex:none}
 .quest-line :is(.quest-updated,.quest-event-ends){margin:0;padding:0 12px 8px}
 /* Phones: the progress moves under the name (bar from the name's left edge, numbers at its right end), so the name keeps more room. Same 700px rule as the other phone layouts. */
+/* Upright phones: the three tabs stay in one row in every language (#3085), so the number sits on the corner of its tab. */
+@media(max-width:480px){
+#goals-tabs{flex-wrap:nowrap;width:100%}
+#goals-tabs [role=tab]{flex:1 1 auto;min-width:0;padding-inline:4px;white-space:normal;line-height:1.1}
+#goals-tabs .tab-badge{position:absolute;top:-10px;right:2px;margin:0}
+}
+@media(max-width:359px){#goals-tabs [role=tab]{font-size:.8125rem}}
 @media(max-width:700px){
 .quest-line .quest-main{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:3px}
 .quest-main .quest-ico{grid-area:1/1}
@@ -45,9 +52,9 @@
 .quest-prog .quest-check,.quest-prog .quest-saving{position:static;order:1;flex:none}
 .quest-prog .quest-progress{order:2;flex:1 1 auto}
 .quest-prog .quest-count{order:3;min-width:3.4em;text-align:right}
-/* A card narrower than 14.5rem (a 320px phone's is wider at a 16px root) means a raised browser text size: the gold moves beside the
-   progress, so the name keeps its width (#1803). */
-@container (width < 14.5rem){
+/* A card narrower than 17rem (a 320px phone, or a raised browser text size, #1803): the gold moves beside the progress, so the name keeps its
+   width next to the help button. */
+@container (width < 17rem){
 .quest-line .quest-main{grid-template-columns:24px minmax(0,1fr) auto}
 .quest-main .quest-title{grid-area:1/2/2/4}
 .quest-main > :is(.quest-gold,.quest-claim){grid-area:2/3;justify-self:end}
