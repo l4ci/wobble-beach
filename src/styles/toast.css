@@ -4,6 +4,11 @@
    the board's notice row while a toast shows there (#2647); unset otherwise. */
 #toast{position:fixed;top:max(68px,calc(env(safe-area-inset-top) + 68px),var(--oq-end,0px),var(--result-score-end,0px));left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);width:min(320px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));display:flex;flex-direction:column;gap:6px;transform:translateX(-50%) translateY(-12px);opacity:0;z-index:30;transition:transform .15s ease-out,opacity .15s ease-out;pointer-events:none}
 #toast[hidden]{display:none}
+/* The home of an upright phone has its icons in a column below the cog (#3080): the stack takes the room left of it, 12 px from the
+   edge and 8 px from the column (12 px edge + 32 px icon), so every icon stays free. */
+@media (max-width:600px) and (orientation:portrait){
+  body:has(#menu:not(.hidden) #m-step1:not([hidden])) #toast{left:calc(50% - 20px + (env(safe-area-inset-left) - env(safe-area-inset-right))/2);width:min(320px,calc(100vw - 64px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+}
 /* #2726: in a match the stack grows by the menu's factor (#2584); the result board does not grow, so its toast keeps factor 1.
    Zoom multiplies the stack's own lengths, window units and safe areas too: those, and the lines from script, are divided by it. */
 body:has(#menubtn.in-match) #toast{zoom:var(--ui-scale,1);top:max(68px,calc(var(--safe-raw-top) / var(--ui-scale,1) + 68px),calc(var(--oq-end,0px) / var(--ui-scale,1)),calc(var(--result-score-end,0px) / var(--ui-scale,1)));left:calc(50% + (var(--safe-raw-left) - var(--safe-raw-right)) / 2 / var(--ui-scale,1));width:min(320px,calc(100vw / var(--ui-scale,1) - 24px - (var(--safe-raw-left) + var(--safe-raw-right)) / var(--ui-scale,1)))}
