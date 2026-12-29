@@ -22,7 +22,7 @@ export const MIN_TEXT = 13;
 const POPUP_CONTROL = '#toast > button.toast-item';
 const POPUP_STACK_GAP = 6;
 
-/** Every control kind. A tab row counts as one control; its tabs are measured through it. */
+/** Every control kind. A tab row counts as one control; its tabs are measured through it. The options of a joined strip take the height of the strip. */
 const CONTROLS = 'button, [role=tab], [role=switch], a[role=button], input:not([type=hidden]), select, textarea, .tabrow';
 /** The parts of the visibility choice in the Account window (#2888) join into one pill, so they keep no gap between each other. */
 const JOINED = ' in #account-vis ';
@@ -49,7 +49,7 @@ export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; 
   { selector: '#menu .pform-line :is(input, select, .btn), #account-form input', height: 46, reason: 'fields of the profile forms and the e-mail field of the Account window (#2888): fixed 46px in profile.css' },
   { selector: '#account-logout, #account-vis .chip', height: 44, reason: 'Log out and the visibility choice in the Account window (#2888): fixed 44px touch targets in profile.css' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, #inv-rarity-help > .helpbtn, #inv-buybar button, .inv-sw)', height: 44, reason: 'edge controls, item bar buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
-  { selector: '.menu-style :is(.tabrow, .btn, .chip, .dd-btn)', height: 40, reason: 'rule 9 of the menu style (#3074, docs/ui-library.md): 40px before the menu zoom; switches and help buttons keep 32px' },
+  { selector: ':is(.menu-style, .rule-set, .custom-rule-controls) :is(.tabrow, .btn, .chip, .dd-btn), .strip-opt, .menu-style .prow input, #m-play, #reset-cu-', height: 40, reason: 'rule 9 of the menu style (#3074, docs/ui-library.md): 40px before the menu zoom, a strip with its border; switches and help buttons keep 32px. The rule controls (#3075) bring that height into other screens, and the buttons of Match Setup stand in the foot outside its panel' },
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
   { selector: ':is(.rp-foot, .rp-acts) .btn', height: 'ctl-h', reason: 'replay Share, Delete and the delete confirmation (#2612, #2883): 36px with a mouse, 44px under a coarse pointer (the --ctl-h of the card foot)' },
@@ -62,7 +62,7 @@ export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[]
 /** Scenarios that truly show no menu control (a bare canvas). */
 export const NO_CONTROL_SCENARIOS = new Set<string>([]);
 
-export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean; height: number }
+export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean; height: number; strip: number }
 
 async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
@@ -146,7 +146,8 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       if (!visible(el)) continue;
       if (exempt.some(s => el.matches(s))) continue;
       if (covered(el)) { skipped.push(`covered: ${label(el)}`); continue; }
-      const r = el.getBoundingClientRect(), own = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+      const strip = el.matches('.strip-opt') ? el.closest('.strip') : null;
+      const r = el.getBoundingClientRect(), tall = (strip ?? el).getBoundingClientRect(), own = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
       const staged = stagedBy(el);
       // A skewed control (the home sub buttons) keeps its layout width for gap checks.
       const w = Math.abs(own.c) > 1e-3 ? (el as HTMLElement).offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
@@ -159,7 +160,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
         return copy.clientWidth <= 0 || copy.clientHeight <= 0 || copy.scrollWidth > copy.clientWidth + 1 || copy.scrollHeight > copy.clientHeight + 1
           || c.top < r.top - 1 || c.bottom > r.bottom + 1;
       });
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: r.height, x, y: r.y, w, h: r.height, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: tall.height, x, y: tall.y, w, h: tall.height, strip: strip ? [...document.querySelectorAll('.strip')].indexOf(strip) : -1, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
     }
     return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
   }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), ownHeight: OWN_HEIGHT.map(o => ({ selector: o.selector, height: o.height })), controlHeight: CONTROL_HEIGHT, stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });
@@ -176,7 +177,7 @@ export function problems(boxes: Box[]): { small: string[]; wrong: string[]; over
     // Neighbours in one row: share most of their height and sit closer than the gap token.
     const sameRow = dy > 0.5 * Math.min(a.h, b.h);
     const gap = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
-    const joined = a.label.includes(JOINED) && b.label.includes(JOINED);
+    const joined = (a.label.includes(JOINED) && b.label.includes(JOINED)) || (a.strip >= 0 && a.strip === b.strip);
     if (sameRow && !joined && gap >= -0.5 && gap < CTL_GAP - 0.5) tight.push(`${a.label} ${gap.toFixed(1)}px from ${b.label}`);
   }
   const small = boxes.filter(b => b.minText < MIN_TEXT).map(b => `${b.label} has ${b.minText}px text`);

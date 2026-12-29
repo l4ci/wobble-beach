@@ -206,6 +206,8 @@
 .rule-set,.custom-rule-controls{min-width:0;max-width:100%;--ctl-h:var(--menu-ctl-h)}
 :is(.cv:not(.menu-style),.board) .custom-rule-controls{--cv-pad:var(--space-6)}
 .custom-rule-controls[hidden],.custom-rule-controls [role=tabpanel][hidden]{display:none}
+/* Two lines in a strip fit its 40px. */
+.rule-set .strip-opt{padding-block:0}
 .strip.locked{opacity:.6;pointer-events:none;box-shadow:none}
 /* A name that finds no room in the bar moves to a second line and is never cut (#2986). */
 .custom-rule-controls .tabrow{flex-wrap:wrap;height:auto;min-height:var(--ctl-h);border-radius:1.25rem}
