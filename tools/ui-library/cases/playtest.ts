@@ -21,7 +21,7 @@ const act = (state: string) => (): void => { if (!show) throw new Error('No play
 
 const entryCase: LibraryCase = {
   ...decl('news-playtest'), title: 'News · Playtest entry', group: 'Screens', owners: ['m-news'],
-  description: `The invitation to the playtest of new moves (#2982) above every news post (#3082), present only while a playtest runs. A tap opens its card (emits playtest.open with the post on show, where Back returns). ${NOTE}`,
+  description: `The invitation to the playtest of new moves (#2982) above every news post (#3082), present only while a playtest runs. A tap opens its card (emits playtest.open). ${NOTE}`,
   sources: [src('news.ts', 'mountNews', '#m-news-playtest')], obligations: ['The way through the card to a match and back to the news is covered by tests/visual/playtest.spec.ts.'], capabilities: 'Real news factory.',
   expectations: [
     { state: 'running', selector: '#m-news > #m-news-playtest:not([hidden]):first-child strong', text: key('menu.mode.playtest'), act: act('running') },
@@ -30,7 +30,7 @@ const entryCase: LibraryCase = {
   ],
   mount: async fixture => {
     const [{ mountNews }, svc] = await Promise.all([import('../../../src/ui/screens/news'), service(fixture)]);
-    svc.ctx.actions.openPlaytest = news => fixture.emit({ name: 'playtest.open', value: news });
+    svc.ctx.actions.openPlaytest = () => fixture.emit({ name: 'playtest.open' });
     svc.ctx.playtest = ports(fixture);
     svc.ctx.session.newsRead.push(PLAYTEST_NEWS_ID, ...NEWS.map(e => e.id));   // already read: opening would otherwise render the home badge, which this frame does not mount
     const news = mountNews(cardRoot(), svc.ctx, catalogNewsTexts(new Map()));

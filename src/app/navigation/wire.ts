@@ -13,7 +13,8 @@ import type { Session } from '../../game/state';
 import type { Menu } from '../menu';
 import { $, replay } from '../../ui/dom';
 import { toast } from '../../ui/components/toast';
-import { historyBackSelector } from '../../config/screens';
+import { historyBackSelector, screenPath } from '../../config/screens';
+import { newsIdFromPath } from '../../data/news';
 import { t } from '../../i18n';
 import type { AccountGroup } from '../wire/account';
 import type { ProfileScreens, MenuScreens } from '../wire/screens';
@@ -40,7 +41,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: Destinations } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'accountScreen' | 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'newProfileScreen' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'playtestScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'accountScreen' | 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'newProfileScreen' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'openMatches' | 'session'> &
@@ -109,6 +110,10 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
   });
 }
 
+/** The news post that opened the playtest (#3082), over the matches and searches started from it; the home or the play screen ends that trail. */
+const playtestPost = (h: NavigationContext): string | null =>
+  newsIdFromPath(h.navigation.previous(route => route === screenPath('m-step1') || route === screenPath('m-sub') || newsIdFromPath(route) !== null) ?? '');
+
 /** The facts the destination step reads, once per event. */
 function facts(h: NavigationContext): NavFacts {
   const { S } = h.core.host;
@@ -116,7 +121,7 @@ function facts(h: NavigationContext): NavFacts {
     href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
     conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, cupInside: cupInside(h.uiCtx.cup?.view()), runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
-    from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: h.playtestScreen.from() },
+    from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: playtestPost(h) },
     initialReplay: h.replayLinksSlot.ref.waiting(),
   };
 }

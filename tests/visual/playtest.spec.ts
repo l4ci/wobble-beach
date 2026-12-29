@@ -3,7 +3,7 @@ import { installMenuPad } from '../support/menu-pad';
 import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
-import { NEWS } from '../../src/data/news';
+import { NEWS, newestFirst } from '../../src/data/news';
 import { settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
@@ -146,13 +146,54 @@ test('@desktop @mobile the entry is unread until the news was opened, and Back r
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-news-badge')).toBeHidden();
 });
-test('@desktop a direct address of the playtest leads back to the play screen, which has no entry', async ({ page }) => {
-  await boot(page);
-  await page.goto('/dist/en/index.html?wbdebug=1#/play/playtest');
-  await page.reload();
+const newestAddress = new RegExp(`#/news/${newestFirst(NEWS)[0].id}$`);
+/** Closes the playtest that knows no post: the newest one opens, with the way into the playtest. */
+async function backToNewest(page: Page): Promise<void> {
   await page.locator('#pt-back').click();
-  await expect(page.locator('#m-sub')).toBeVisible();
-  await expect(page.locator('#m-sub').getByText('Playtest')).toHaveCount(0);
+  await expect(page.locator('#m-news')).toBeVisible();
+  await expect(page).toHaveURL(newestAddress);
+  await expect(page.locator('#m-news-playtest')).toBeVisible();
+}
+test('@desktop without a known post Back opens the newest one: after a reload, a direct address, and an address typed at home', async ({ page }) => {
+  await boot(page);
+  await page.locator('#m-news-icon').click();
+  await page.locator('#m-news-prev').click();
+  await expect(page.locator('#m-news-next')).toBeEnabled();
+  await page.locator('#m-news-playtest').click();
+  await expect(page.locator('#m-playtest')).toBeVisible();
+  await page.reload();
+  await backToNewest(page);
+  await page.locator('#m-news-back').click();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+
+  // An older post opened the playtest before; the way home ends that trail.
+  await page.locator('#m-news-icon').click();
+  await page.locator('#m-news-prev').click();
+  await expect(page.locator('#m-news-next')).toBeEnabled();
+  await page.locator('#m-news-playtest').click();
+  await page.locator('#pt-back').click();
+  await expect(page).not.toHaveURL(newestAddress);
+  await page.locator('#m-news-back').click();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await page.evaluate(() => { location.hash = '#/play/playtest'; });
+  await expect(page.locator('#m-playtest')).toBeVisible();
+  await backToNewest(page);
+});
+test('@desktop a cancelled online search returns to the playtest, and Back from there to the post', async ({ page }) => {
+  await stubApi(page, { answer: (route, path) => path === '/api/playtest' ? route.fulfill({ json: { votes: true, online: true } }) : undefined });
+  await boot(page, {}, 'dist-cloud');
+  await page.locator('#m-news-icon').click();
+  await page.locator('#m-news-prev').click();
+  await expect(page.locator('#m-news-next')).toBeEnabled();
+  const address = page.url();
+  await page.locator('#m-news-playtest').click();
+  await page.locator('#pt-quick').click();
+  await expect(page.locator('#m-online-status')).toBeVisible();
+  await page.locator('#os-back').click();
+  await expect(page.locator('#m-playtest')).toBeVisible();
+  await page.locator('#pt-back').click();
+  await expect(page.locator('#m-news')).toBeVisible();
+  await expect(page).toHaveURL(address);
 });
 for (const input of ['keyboard', 'gamepad'] as const) test(`@desktop ${input}: the entry opens the playtest, and Back lands on it`, async ({ page }) => {
   const pad = input === 'gamepad' ? await installMenuPad(page) : null;

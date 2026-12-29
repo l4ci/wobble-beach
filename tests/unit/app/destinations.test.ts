@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NEWS, newestFirst } from '../../../src/data/news';
 import { addressRoom, type AccountLinks, createDestinations, initDestinations, replayViewerUrl, stepDestination, type DestinationState, type NavEffect, type NavEvent, type NavFacts } from '../../../src/app/navigation/destinations';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 
@@ -244,8 +245,8 @@ describe('Back', () => {
   it('the X of a tournament between devices returns to the play screen over the matches played in it (#2892)', () => {
     expect(parentOf('cup-back')).toBe('/play');
     expect(parentOf('cup-back', { cupInside: true }), 'the form and a room that waits lead to the list').toBe('/t');
-    expect(parentOf('pt-back'), 'over the playtest matches (#2982)').toBe('/play');
-    expect(parentOf('pt-back', { from: { ...base.from, playtest: 'v0-38-0' } }), 'opened from a post (#3082)').toBe('/news/v0-38-0');
+    expect(parentOf('pt-back', { from: { ...base.from, playtest: 'v0-38-0' } }), 'over its matches to the post that opened it (#3082)').toBe('/news/v0-38-0');
+    expect(parentOf('pt-back'), 'without a known post to the newest one').toBe(`/news/${newestFirst(NEWS)[0].id}`);
   });
   it('a match of a tournament keeps its connection while the player looks around; another one does not (#2892)', () => {
     const leaves = (bracketMatch: boolean) => kinds(step(state(), apply(at('#/profile')), { conn: waiting(), bracketMatch }).effects).includes('leave-room');

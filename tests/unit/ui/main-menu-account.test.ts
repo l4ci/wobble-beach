@@ -54,6 +54,12 @@ it('3082 a running playtest is one more unread item until the news was opened; a
   m.ctx.session.newsRead.push(PLAYTEST_NEWS_ID);
   m.handle.render();
   expect(badge.hidden).toBe(true);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-14T12:00:00Z'));
+  const both = mount({ enabled: false }), count = both.d.get('m-news-badge'), posts = Number(count.textContent);
+  expect(posts).toBeGreaterThan(1);
+  (both.ctx as { playtest?: object }).playtest = {};
+  both.handle.render();
+  expect(count.textContent).toBe(String(posts + 1));
   const waiting = mount({ enabled: true, ready: false });
   (waiting.ctx as { playtest?: object }).playtest = {};
   waiting.handle.render();

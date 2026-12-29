@@ -15,7 +15,7 @@ export const NEWS_UNREAD = 8;
 /** Ids the presets store as read for a news list: everything but its newest `NEWS_UNREAD` posts. */
 export const presetNewsRead = (entries: readonly NewsEntry[]): string[] =>
   entries.slice(0, Math.max(0, entries.length - NEWS_UNREAD)).map(e => e.id);
-/** The playtest entry (#3082) counts as read too, so a playtest that starts or ends moves no reference. */
+/** The playtest entry (#3082) counts as read too, so a playtest that starts or ends moves no badge. The entry itself still shows in `news-overlay`. */
 export const PRESET_NEWS_READ = [...presetNewsRead(NEWS), PLAYTEST_NEWS_ID];
 
 /** Fully unlocked wardrobe for behavior specs whose subject is buying or browsing the whole catalogue. */

@@ -134,9 +134,8 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
   }
   playtest.hidden = !ctx.playtest;
   playtest.addEventListener('click', () => {
-    if (!id) return;
     returnToEntry = true;
-    ctx.actions.openPlaytest(id);
+    ctx.actions.openPlaytest();
   });
   $('m-news-back').addEventListener('click', () => { id = null; wanted = null; ctx.home.to('m-step1'); });
   $('m-news-prev').addEventListener('click', () => step('prev'));

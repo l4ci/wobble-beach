@@ -1,4 +1,5 @@
 import { screenMeta, sessionGatedPath } from '../../config/screens';
+import { NEWS, newestFirst } from '../../data/news';
 import { isMatchPresent } from '../../sim/phase-class';
 import { roomFromSearch } from '../../ui/screens/online-status';
 import { roomCodeForAddress } from '../room-url';
@@ -160,7 +161,7 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
  * The list of live matches (#2895) returns to the play screen, over every match watched from it.
  * A tournament between devices (#2892) returns there too, over the matches played in it; its form and a room that waits return to its list.
  * The choice of the ranked mode (#2926) returns there as well, over the searches started from it.
- * The playtest (#2982) returns to the news post it was opened from (#3082), without one to the play screen.
+ * The playtest (#2982) returns to the news post it was opened from (#3082), without a known one to the newest post: the way into it is there.
  * So do the Bonus Run (#2976) and two against two (#3000), over the matches started from them.
  * Leaderboard Back opened from the home screen returns there, from a direct address to the lobby.
  */
@@ -169,9 +170,9 @@ function closeParent(button: string, s: DestinationState, f: NavFacts): string |
   const stats = f.from.stats;
   if (button === 'st-back') return stats === 'profile' ? '/profile' : stats === 'pause' ? `/match/${mode}/pause` : stats === 'card' ? OWN_CARD : '';
   if (button === 'm-news-back') return '';
-  if (button === 'pt-back' && f.from.playtest) return `/news/${f.from.playtest}`;
+  if (button === 'pt-back') return `/news/${f.from.playtest ?? newestFirst(NEWS)[0].id}`;
   if (button === 'cup-back' && f.cupInside) return '/t';
-  if (button === 'wl-back' || button === 'cup-back' || button === 'rk-back' || button === 'pt-back' || button === 'tm-back' || button === 'br-back') return screenMeta('m-sub').path;
+  if (button === 'wl-back' || button === 'cup-back' || button === 'rk-back' || button === 'tm-back' || button === 'br-back') return screenMeta('m-sub').path;
   if (button === 'lb-back') return f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;
   // Link, onboarding, Settings and live-match closes keep their own rules.
   if (button === 'pf-back' && profileCloseTarget(s, f) === 'opener') {

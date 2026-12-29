@@ -14,7 +14,7 @@ import { PLAYTEST_MOVES, type PlaytestMove, type PlaytestPorts } from '../contra
 import { esc, replay } from '../dom';
 import { localInputCapabilities } from '../device';
 import { applyI18n } from '../i18n-dom';
-import type { HomeReturn, ScreenRouter } from '../router';
+import type { ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
 import { PLAYTEST_DEF } from './defs';
 import { controlText, DEVICES, touchLayout, type Controls } from '../playtest-controls';
@@ -42,20 +42,17 @@ const HTML = `<div id="m-playtest" class="cv" hidden>
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PlaytestScreenPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
-  home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'openNews'>;
   session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile' | 'playtestNumbers'>;
   playtest?: PlaytestPorts;
 }
 
 /** The card of the running playtest (#2982): what is tested, how each device does it, and the ways into a match. */
-export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(news?: string): void; from(): string | null; fresh(): Promise<void>; left(finished: boolean, mode: 'bot' | 'online', moves: MovesRules): void } {
+export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(): void; fresh(): Promise<void>; left(finished: boolean, mode: 'bot' | 'online', moves: MovesRules): void } {
   const el = insertCard(root, PLAYTEST_DEF.id, HTML), port = ctx.playtest;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const question = port?.feedback ? mountPlaytestQuestion(document.body, port.feedback) : null;
   let level = ctx.session.level;
-  /** The news post the card was opened from (#3082); null after a direct address. It stays over the matches started here. */
-  let from: string | null = null;
   function render(): void {
     applyI18n(el);
     if (!el.hidden) { setCardTitle(t('menu.mode.playtest')); paintModeScenes(el, null); }
@@ -74,14 +71,15 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   $('pt-quick').addEventListener('click', () => port?.online?.quick());
   $('pt-friend').addEventListener('click', () => port?.online?.friend());
   $('pt-rate').addEventListener('click', () => question?.open(true));
-  $('pt-back').addEventListener('click', () => { if (from) ctx.actions.openNews(from); else ctx.home.to('m-sub'); });
+  // Navigation walks back to the post that opened the card (#3082); this runs without one and opens the newest.
+  $('pt-back').addEventListener('click', () => ctx.actions.openNews());
   /** The question by itself, when it is due and the card is what the player sees. */
   const askWhenDue = (): void => { if (question && ctx.router.visible() === PLAYTEST_DEF.id && port?.feedback?.due()) question.open(); };
   // Every visit asks the server again until it has answered, so a slow or missing first answer costs one visit and no reload.
   ctx.router.onShown(id => { if (id === PLAYTEST_DEF.id) void port?.feedback?.refresh().then(() => { render(); askWhenDue(); }); });
-  const open = (news?: string): void => { if (news) from = news; ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); askWhenDue(); };
+  const open = (): void => { ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); askWhenDue(); };
   return {
-    el, def: PLAYTEST_DEF, render, open, from: () => from, fresh: () => port?.feedback?.refresh() ?? Promise.resolve(),
+    el, def: PLAYTEST_DEF, render, open, fresh: () => port?.feedback?.refresh() ?? Promise.resolve(),
     /** Back from a playtest match: the card shows again, with the question when it is due. */
     left(finished, mode, moves) { if (finished) port?.feedback?.finished(mode, moves); open(); },
   };
