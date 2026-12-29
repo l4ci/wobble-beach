@@ -270,7 +270,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const inventory = lazy.screen(INVENTORY_DEF, () => withParts(import('../../ui/screens/inventory')).then(m => () => m.mountInventory(cardwrap, uiCtx)), { previewBall: null, previewColor: null }).handle;
   // The list plays each replay through to check it, so a match of two against two (#3000) needs its code first. Without it that card is grey.
   const teamReplays = (): Promise<void> | undefined => replayService.list().some(doc => doc.rules.team) ? uiCtx.team?.load().catch(() => undefined) : undefined;
-  const replays = lazy.screen(REPLAYS_DEF, () => Promise.all([import('../../ui/screens/replays'), teamReplays()]).then(([m]) => () => m.mountReplays(cardwrap, uiCtx)), {});
+  const replays = lazy.screen(REPLAYS_DEF, () => Promise.all([import('../../ui/screens/replays'), teamReplays()]).then(([m]) => () => m.mountReplays(cardwrap, uiCtx)), { forget: () => {} });   // every other screen calls `forget` when it shows, the home at the start too: that must not load this one
   // A replay draws the HUD, so the viewer waits for the game-view chunk too (#2088), and one without an arena shows the old beach (#3046).
   const replayViewer = lazy.screen(REPLAY_VIEWER_DEF, () => withParts(Promise.all([import('../../ui/screens/replay-viewer'), gameView.load(), loadOldVisitors()])).then(([m]) => () => m.mountReplayViewer(menuEl, uiCtx)), {});
   // The viewer is fetched with its first replay (#1878); until it is there the list stays on show. Once mounted it opens
