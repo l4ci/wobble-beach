@@ -51,7 +51,7 @@ export function eventRuleNotes(r: WeeklyEventDescriptor['rules']): string {
 export function mountWeeklyEventDialog(host: HTMLElement, ports: WeeklyEventPorts, opener: HTMLElement) {
   const pop = document.createElement('div'); pop.className = 'modal-pop event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
-  pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
+  pop.innerHTML = `<section class="event-board xhost"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
     ${closeButton('weekly-event-close', 'screens.common.close')}
     <div class="event-body" tabindex="0"><div class="event-head"><h3 data-event-name></h3><div class="rule-pills" data-event-pills></div></div><p data-event-notes></p><p class="event-quiet" data-event-format></p><p class="event-quiet" data-event-ends></p>
     <fieldset><legend data-event-difficulty></legend><div class="chips" data-event-levels></div></fieldset></div>
