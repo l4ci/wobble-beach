@@ -7,7 +7,7 @@ export const ctxOnline = {
   'watch.title': 'Spoken name of the view that shows a running match of other players. Keep under 24 characters.',
   'watch.none': 'First words of the line that stands there when nobody plays right now. Keep under 32 characters.',
   'watch.loading': 'Status while the list loads. Keep under 32 characters.',
-  'watch.failed': 'Status on the button when the server does not answer. Keep under 32 characters.',
+  'watch.failed': 'Title on the Live tab of Watch, in place of the matches, when the server does not answer. Keep under 32 characters.',
   'watch.viewers': 'Spoken label of the eye with a number: how many people watch this match; {n} is the number.',
   'online.title': 'Heading of the online screen (lobby with create room, join by code, quick match). Keep under 20 characters.',
   'online.create.title': 'Heading of the lobby card where a player hosts a private room. Keep under 24 characters.',

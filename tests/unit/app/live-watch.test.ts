@@ -76,6 +76,23 @@ describe('the list of running matches (#2895)', () => {
     const f = setup(); f.watch.want('list'); f.d.online.mockReturnValue(false); f.watch.connection(); await f.flush();
     expect(f.watch.list).toMatchObject({ state: 'off', matches: [] });
   });
+  it('asks for the main menu once a minute, and neither from a hidden page nor during an own match (#3081)', async () => {
+    const f = setup(); f.watch.want('home'); await f.flush();
+    await f.pass(59_000); expect(f.d.fetchList).toHaveBeenCalledTimes(1);
+    await f.pass(1_000); expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+    f.d.visible.mockReturnValue(false); for (let i = 0; i < 5; i++) await f.pass(60_000);
+    expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+    f.d.visible.mockReturnValue(true); f.watch.refresh(); await f.flush();
+    expect(f.d.fetchList).toHaveBeenCalledTimes(3);
+  });
+  it.each(['home', 'list'] as const)('does not keep asking a server without live watching for %s, only when a screen opens later (#3081)', async screen => {
+    const f = setup(async () => ({ status: 404, body: null })); f.watch.want(screen); await f.flush();
+    for (let i = 0; i < 5; i++) await f.pass(60_000);
+    f.watch.refresh(); await f.flush();
+    expect(f.d.fetchList).toHaveBeenCalledTimes(1);
+    f.watch.want(null); f.watch.want(screen); await f.flush();
+    expect(f.d.fetchList).toHaveBeenCalledTimes(2);
+  });
   it('stays without live matches when the device is back and the server has none to offer (#3081)', async () => {
     const f = setup(async () => ({ status: 404, body: null })); f.watch.want('list'); await f.flush();
     f.d.online.mockReturnValue(false); f.watch.connection(); f.d.online.mockReturnValue(true); f.watch.connection();

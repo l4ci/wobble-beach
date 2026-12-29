@@ -1,7 +1,7 @@
 import type { ReplayDoc, ReplayVerdict } from '../../storage/replay-codec';
 import { replayOwnSide } from '../../storage/replay-own-side';
 import type { SessionView, UiContext } from '../context';
-import type { LiveMatchesView } from '../contracts/live-watch';
+import type { LiveMatchesView, WatchTab } from '../contracts/live-watch';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -55,7 +55,7 @@ const HTML = `<div id="m-replays" class="cv" hidden>
 </div>`;
 export { REPLAYS_DEF } from './defs';
 /** `renderLive`: the running matches changed; the replays stay as they are. */
-export interface ReplaysHandle extends ScreenHandle { /** `on`: the tab for a way in that names it, such as the way out of a live match. */ open(on?: WatchTab): void; renderLive(): void }
+export interface ReplaysHandle extends ScreenHandle { /** `on`: the tab for a way in that names it, such as the way out of a live match. */ open(on?: WatchTab): void; /** Another screen than a match or replay opened from here is on show: the next way in starts anew. */ forget(): void; renderLive(): void }
 
 const newestFirst = (docs: readonly ReplayDoc[]): ReplayDoc[] => [...docs].sort((a, b) => b.createdAt - a.createdAt);
 const delId = (i: number): string => `rp-del-${i}`;
@@ -170,41 +170,51 @@ export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc)
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ReplaysPorts extends LivePanelPorts {
-  router: Pick<ScreenRouter, 'show' | 'visible'>;
+  router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   replays: UiContext['replays'];
   session: Pick<SessionView, 'profile'>;
 }
 
-export type WatchTab = 'live' | 'replays';
-/** The tab Watch opens on: Live while a match runs, else Replays. Chosen once, so a late answer never changes the tab under the player. */
+/** How long Watch waits for the first answer before it chooses its tab without one. */
+const CHOOSE_MS = 1_000;
+/** The tab Watch opens on: Live while a match runs, else Replays. Chosen once, at the first answer or after `CHOOSE_MS`, so a late one never changes the tab under the player. */
 export const watchTab = (list: Pick<LiveMatchesView, 'state' | 'running'> | undefined): WatchTab => list?.state === 'ready' && list.running > 0 ? 'live' : 'replays';
 
 /** Watch (#3081): the running matches of others and the player's own replays, each on its tab. Without live watching or offline there are only the replays, without tabs. */
 export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandle {
   const el = insertCard(root, REPLAYS_DEF.id, HTML);
   let tab: WatchTab = 'replays';
+  /** Runs while a cold load has no answer yet: the Live tab shows its loading line, and the tab is not chosen. */
+  let choosing: ReturnType<typeof setTimeout> | null = null, offeredBefore = false;
+  const offered = (): boolean => !!ctx.live && ctx.live.list.state !== 'off';
+  const stopChoosing = (): void => { if (choosing !== null) clearTimeout(choosing); choosing = null; };
+  /** Without live matches only the replays show; `tab` stays, so a short loss of the connection leads back to it. */
+  const shownTab = (): WatchTab => offered() ? tab : 'replays';
   /** The match or replay on show was opened from this card: the return shows its tab and puts the focus on it, once. */
   let openedFrom: { tab: WatchTab; id: string } | null = null;
   const live = ctx.live ? mountLivePanel(ctx, ctx.live, id => { openedFrom = { tab: 'live', id }; }) : null;
   function renderTabs(): void {
-    const list = ctx.live?.list, offered = !!list && list.state !== 'off', tabs = $('watch-tabs'), panel = $('wl-live'), own = $('rp-own');
-    if (!offered) tab = 'replays';
-    const held = !offered && (tabs.contains(document.activeElement) || panel.contains(document.activeElement));
+    const list = ctx.live?.list, on = offered(), tabs = $('watch-tabs'), panel = $('wl-live'), own = $('rp-own');
+    if (choosing !== null && list?.state !== 'loading') { stopChoosing(); tab = watchTab(list); }
+    // The player is on a replay when the live matches return: stay there.
+    if (on && !offeredBefore && own.contains(document.activeElement)) tab = 'replays';
+    offeredBefore = on;
+    const held = !on && (tabs.contains(document.activeElement) || panel.contains(document.activeElement));
     // The share panel takes the place of everything while it is open.
-    tabs.hidden = !offered || asked !== null;
-    panel.hidden = tab !== 'live'; own.hidden = tab !== 'replays';
-    if (!offered) { own.removeAttribute('role'); own.removeAttribute('aria-labelledby'); if (held) $('m-replays-back').focus({ preventScroll: true }); return; }
+    tabs.hidden = !on || asked !== null;
+    panel.hidden = shownTab() !== 'live'; own.hidden = shownTab() !== 'replays';
+    if (!on || !list) { own.removeAttribute('role'); own.removeAttribute('aria-labelledby'); if (held) $('m-replays-back').focus({ preventScroll: true }); return; }
     own.setAttribute('role', 'tabpanel'); own.setAttribute('aria-labelledby', 'watch-tab-replays');
     tabs.setAttribute('aria-label', t('menu.main.watch'));
     tabRow(tabs, [{ id: 'live', label: t('watch.live'), controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
-      id => { hideActions(); tab = id as WatchTab; renderLive(); });
+      id => { stopChoosing(); hideActions(); tab = id as WatchTab; renderLive(); });
     // The number stands beside the label, so a new one does not build the tabs again and the focus stays.
     let count = tabs.querySelector<HTMLElement>('.tab-count');
     if (!count) { count = document.createElement('span'); count.className = 'tab-count'; $('watch-tab-live').append(count); }
     count.hidden = !list.running; count.textContent = String(list.running);
   }
-  function renderLive(): void { renderTabs(); if (tab === 'live') live?.render(); }
+  function renderLive(): void { renderTabs(); if (shownTab() === 'live') live?.render(); }
   let shown: string[] = [];
   let drawn = '', sharedCard = '';
   let figures: ResizeObserver | null = null, sharedFigures: ResizeObserver | null = null;
@@ -212,7 +222,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   let acting: number | null = null, leaveActing: (() => void) | null = null;
   function showActions(i: number): void {
     hideActions();
-    acting = i;
+    acting = i; tab = 'replays';
     $(`rp-foot-${i}`).hidden = true; $(`rp-acts-${i}`).hidden = false;
     leaveActing = dismissStack.push({ seen: () => !el.hidden, close: () => { const seen = !el.hidden; hideActions(true); return seen; } });
     $(`rp-acts-${i}`).querySelector('button')?.focus();
@@ -355,15 +365,18 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     }, { onCancel: () => { if (acting === i) hideActions(true); else $(delId(i)).focus(); }, onToggle: asking => { if (asking) $(`${delId(i)}-cancel`).focus(); } }));
   }
   function open(on?: WatchTab): void {
-    const home = ctx.router.visible() === 'm-step1';
+    stopChoosing();
     ctx.router.show(REPLAYS_DEF.id);
     hideActions();
     asked = null; copyStatus = null;
     offStack();
-    // A viewer can also lead home: the way in from there starts anew.
-    const from = home ? null : openedFrom;
+    const from = on === undefined || on === openedFrom?.tab ? openedFrom : null;
     openedFrom = null;
     tab = from?.tab ?? on ?? watchTab(ctx.live?.list);
+    if (!from && !on && ctx.live?.list.state === 'loading') {
+      tab = 'live';
+      choosing = setTimeout(() => { choosing = null; tab = watchTab(ctx.live?.list); renderLive(); }, CHOOSE_MS);
+    }
     render();
     setCardTitle(t('menu.main.watch'));
     if (from) ([...$(from.tab === 'live' ? 'wl-live' : 'rp-own').querySelectorAll<HTMLElement>('[data-live-open],[data-replay-open]')].find(b => !b.hidden && (b.dataset.liveOpen ?? b.dataset.replayOpen) === from.id) ?? $('m-replays-back')).focus();
@@ -396,5 +409,5 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   $('rp-share-copy').addEventListener('click', () => { void copyLink(); });
   $('m-replays-back').addEventListener('click', () => ctx.home.to('m-step1'));
   render();
-  return { el, def: REPLAYS_DEF, render, open, renderLive };
+  return { el, def: REPLAYS_DEF, render, open, renderLive, forget: () => { openedFrom = null; stopChoosing(); } };
 }

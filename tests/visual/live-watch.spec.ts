@@ -12,7 +12,7 @@ import type { TourMatchView } from '@wobble/shared/protocol';
 const look = (name: string) => ({ name, country: 'DE', color: 'Orange', ball: 'ball:logo', skin: { id: 'bumps', parts: [] } });
 const match = (id: string) => ({ id, kind: 'quick', score: [0, 0], viewers: 1, full: false, looks: [look('Anna'), look('Ben')] });
 
-/** Returns once the main menu has the answer of the list, so Watch has its matches; with `late` the test answers itself. `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
+/** Returns once the main menu has the answer of the list, so Watch has its matches; with `late` the test answers itself, and Purist asks for none. `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
 async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean; search?: string; purist?: boolean; saved?: Record<string, string> } = {}) {
   const errors = collectErrors(page, m => /ERR_FAILED|WebSocket/.test(m.text())), opened: string[] = [];
   await page.route('**/watch/matches?sim=*', async route => {
@@ -21,7 +21,7 @@ async function boot(page: Page, options: { list?: () => Promise<object[] | numbe
   });
   await page.routeWebSocket(/\/watch$/, ws => { ws.onMessage(raw => { opened.push((JSON.parse(String(raw)) as { id: string }).id); options.socket?.(ws); }); });
   await seedPage(page, { preset: { ...(options.purist ? PRESETS.playerPurist : PRESETS.player), ...options.saved } });
-  const answered = options.late ? null : page.waitForResponse('**/watch/matches?sim=*').then(r => r.finished());
+  const answered = options.late || options.purist ? null : page.waitForResponse('**/watch/matches?sim=*').then(r => r.finished());
   await page.goto(`/dist/de/index.html${options.search ?? ''}${options.hash ?? ''}`);
   await answered;
   await finishAnimations(page);
@@ -75,6 +75,12 @@ test('a match without a free place leads back to the list with its notice, one X
   await page.click('#m-replays-back'); await shown(page, '#m-step1');
 });
 
+function savedReplays(): Record<string, string> {
+  const saved: Record<string, string> = {};
+  const store = new ReplayStore({ get: key => saved[key] ?? null, set: (key, value) => { saved[key] = value; }, remove: key => { delete saved[key]; } });
+  for (const doc of finishedReplays()) store.save(doc);
+  return saved;
+}
 const tabs = (page: Page) => page.locator('#watch-tabs'), own = (page: Page) => page.locator('#rp-own'), live = (page: Page) => page.locator('#wl-live');
 
 test('Watch opens on Live while a match runs, from every address it had, and Replays is one tap away (#3081) @desktop @mobile', async ({ page }) => {
@@ -83,8 +89,10 @@ test('Watch opens on Live while a match runs, from every address it had, and Rep
   await expect(page.locator('#watch-tab-live')).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('.tab-count')).toHaveText('3');
   await expect(page.locator('#wl-grid [data-live]')).toHaveCount(3); await expect(own(page)).toBeHidden();
   await page.click('#watch-tab-replays'); await expect(own(page)).toBeVisible(); await expect(live(page)).toBeHidden();
-  for (const hash of ['#/replays', '#/watch/match']) {
+  for (const hash of ['#/watch', '#/replays', '#/watch/match']) {
     await page.goto('about:blank'); await page.goto(`/dist/de/index.html${hash}`); await shown(page, '#m-replays'); await expect(page).toHaveURL(/#\/watch$/);
+    await expect(page.locator('#wl-grid [data-live]')).toHaveCount(3); await expect(page.locator('#watch-tab-live')).toHaveAttribute('aria-selected', 'true');
+    await expect(live(page)).toBeVisible(); await expect(own(page)).toBeHidden();
   }
 });
 
@@ -92,9 +100,60 @@ test('a late answer does not change the tab under the player (#3081) @desktop', 
   let release = (): void => {};
   const late = new Promise<void>(resolve => { release = resolve; });
   await boot(page, { hash: '#/watch', late: true, list: async () => { await late; return [match('m1')]; } });
-  await shown(page, '#m-replays'); await expect(own(page)).toBeVisible();
+  await shown(page, '#m-replays'); await expect(own(page)).toBeVisible();   // one second without an answer
   release(); await expect(page.locator('.tab-count')).toHaveText('1');
   await expect(own(page)).toBeVisible(); await expect(page.locator('#watch-tab-replays')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a cold load shows the loading line until the first answer, and a tab the player picked stays (#3081) @desktop', async ({ page }) => {
+  await page.clock.install();
+  let release = (): void => {};
+  const answer = () => new Promise<object[]>(resolve => { release = () => resolve([match('m1')]); });
+  await boot(page, { hash: '#/watch', late: true, list: answer }); await shown(page, '#m-replays');
+  await expect(page.locator('#wl-none [role="status"]')).toBeVisible(); await expect(own(page)).toBeHidden();
+  await page.click('#watch-tab-live'); await page.clock.runFor(1500);
+  await expect(live(page)).toBeVisible();
+  release(); await expect(page.locator('.tab-count')).toHaveText('1'); await expect(live(page)).toBeVisible();
+});
+
+test('a stale match address opens Live also when no match runs, a replay address without its replay opens Replays (#3081) @desktop', async ({ page }) => {
+  await boot(page, { hash: '#/watch/match', list: async () => [] }); await shown(page, '#m-replays');
+  await expect(page.locator('#wl-none')).toContainText('Gerade läuft kein Match'); await expect(own(page)).toBeHidden();
+  await page.unrouteAll(); await page.goto('about:blank');
+  await boot(page, { hash: '#/replays/view' }); await shown(page, '#m-replays'); await expect(page.locator('.tab-count')).toHaveText('3');
+  await expect(own(page)).toBeVisible();
+});
+
+test('a short loss of the connection leads back to the tab the player had (#3081) @desktop', async ({ page, context }) => {
+  await boot(page); await openWatch(page);
+  await context.setOffline(true); await expect(own(page)).toBeVisible();
+  await context.setOffline(false); await expect(page.locator('#wl-grid [data-live]')).toHaveCount(3); await expect(live(page)).toBeVisible();
+  await page.click('#watch-tab-replays');
+  await context.setOffline(true); await expect(tabs(page)).toBeHidden();
+  await context.setOffline(false); await expect(page.locator('.tab-count')).toHaveText('3'); await expect(own(page)).toBeVisible();
+});
+
+test('what the player opens on a replay without a connection stays when it returns (#3081) @desktop', async ({ page, context }) => {
+  const saved = savedReplays();
+  await boot(page, { saved }); await openWatch(page);
+  await context.setOffline(true); await page.click('#rp-more-0'); await expect(page.locator('#rp-acts-0')).toBeVisible();
+  await context.setOffline(false); await expect(page.locator('.tab-count')).toHaveText('3'); await expect(page.locator('#rp-acts-0')).toBeVisible();
+});
+
+for (const [name, purist, times] of [['Purist mode never asks for live matches', true, 0], ['a server without live watching is asked once', false, 1]] as const) test(`on the main menu ${name} (#3081) @desktop`, async ({ page }) => {
+  let asked = 0;
+  await page.clock.install();
+  await boot(page, { purist, list: async () => { asked++; return 404; } }); await shown(page, '#m-step1');
+  for (let i = 0; i < 3; i++) await page.clock.fastForward(61_000);
+  expect(asked).toBe(times);
+});
+
+test('leaving Watch another way than back forgets the card it was left from (#3081) @desktop', async ({ page }) => {
+  await boot(page, { saved: savedReplays() }); await openWatch(page); await page.click('#watch-tab-replays');
+  await page.locator('[data-replay-open]').first().click(); await shown(page, '#m-replay-viewer');
+  await page.evaluate(() => { location.hash = '#/credits'; }); await shown(page, '#m-credits');
+  await page.evaluate(() => { location.hash = '#/watch'; }); await shown(page, '#m-replays');
+  await expect(live(page)).toBeVisible(); await expect(page.locator('[data-replay-open]').first()).not.toBeFocused();
 });
 
 test('without live watching or a connection there are only the replays, without tabs (#3081) @desktop', async ({ page, context }) => {
@@ -129,10 +188,7 @@ test('Back from a live match shows its tab with the focus on its card, or on the
 });
 
 test('Back from a replay shows the Replays tab with the focus on its card, also while a match runs (#3081) @desktop', async ({ page }) => {
-  const saved: Record<string, string> = {};
-  const store = new ReplayStore({ get: key => saved[key] ?? null, set: (key, value) => { saved[key] = value; }, remove: key => { delete saved[key]; } });
-  for (const doc of finishedReplays()) store.save(doc);
-  await boot(page, { saved }); await openWatch(page); await expect(live(page)).toBeVisible();
+  await boot(page, { saved: savedReplays() }); await openWatch(page); await expect(live(page)).toBeVisible();
   await page.click('#watch-tab-replays');
   const opener = page.locator('[data-replay-open]').nth(1);
   for (const back of [() => page.click('#replay-close'), () => page.goBack()]) {

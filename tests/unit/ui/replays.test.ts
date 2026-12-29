@@ -20,7 +20,7 @@ function dom() {
 }
 function context(purist = false) {
   const openReplays = vi.fn(), show = vi.fn(), to = vi.fn();
-  const ctx = fakePorts<ReplaysPorts & MainMenuPorts>({ router: { show, visible: () => 'm-step1' }, home: { to }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
+  const ctx = fakePorts<ReplaysPorts & MainMenuPorts>({ router: { show }, home: { to }, session: { profile: null, stats: {} }, query: { features: visibleFeatures({ purist }) },
     actions: { openReplays }, replays: { list: () => [], verify: () => 'ok', remove: () => true }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   return { ctx, openReplays, show, to };
 }

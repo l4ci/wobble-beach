@@ -61,7 +61,7 @@ export interface LiveWatch extends LiveWatchUi {
  */
 export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   let list: LiveMatchesView = { state: 'loading', running: 0, matches: [], full: false };
-  /** The server answered that it has no live watching. */
+  /** The server answered that it has no live watching: only a screen that opens later asks again. */
   let absent = false;
   let wanted: keyof typeof REFRESH_MS | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
   let watched: WatchedMatch | null = null, pass: string | null = null, from: WatchFrom | null = null;
@@ -72,7 +72,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   function schedule(): void {
     if (timer !== null) d.clearTimeout(timer);
     timer = null;
-    if (!wanted || !d.online()) return;
+    if (!wanted || absent || !d.online()) return;
     timer = d.setTimeout(due, Math.max(0, REFRESH_MS[wanted] - (d.now() - loadedAt)));
   }
   function due(): void { timer = null; if (d.visible()) void load(); else timer = d.setTimeout(due, HIDDEN_MS); }
@@ -111,7 +111,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
       }
       refresh();
     },
-    refresh,
+    refresh() { if (!absent) refresh(); },
     connection() {
       if (timer !== null) d.clearTimeout(timer);
       timer = null; loadedAt = -Infinity; failures = 0;

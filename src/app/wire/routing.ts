@@ -126,7 +126,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     router, render: id => homeScreens[id]().render(),
     setTitle: text => { $('m-title').textContent = text; }, replay: id => replay($(id), true),
   });
-  const screenNav = createScreenNav({ home, inventory: { show: options => h.profileScreens.inventory.show(options) }, replays: { open: () => h.profileScreens.replays.open() }, features: () => visibleFeatures(S) });
+  const screenNav = createScreenNav({ home, inventory: { show: options => h.profileScreens.inventory.show(options) }, replays: { open: on => h.profileScreens.replays.open(on) }, features: () => visibleFeatures(S) });
   const setPurist = createSetPurist({
     session: S, menuPhase: () => match.phase === 'menu', saveSettings,
     assignMenuSkins: p => assignMenuSkins(app, p), assignSkins: () => assignSkins(app, profileAt),
@@ -159,7 +159,9 @@ function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | '
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
   if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
   if (id === 'm-step2') assignSkins(app, profileAt);
-  h.live.want(id === 'm-replays' ? 'list' : id === 'm-step1' ? 'home' : null);
+  // Purist hides Watch (#3081), so its main menu needs no number of running matches.
+  h.live.want(id === 'm-replays' ? 'list' : id === 'm-step1' && visibleFeatures(S).replays ? 'home' : null);
+  if (id !== 'm-replays' && id !== 'm-replay-viewer' && id !== 'm-watch-view') h.profileScreens.replays.forget();
   h.menuBrandSlot.ref.show(id);
   h.screenCamera.sync(id, S.match.phase);
   h.updateSettingsUiSlot.ref();

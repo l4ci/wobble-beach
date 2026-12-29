@@ -16,6 +16,7 @@ import type { NavigationSource } from './url-navigation';
 import { editorPath, statsPath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
+import type { WatchTab } from '../../ui/contracts/live-watch';
 import type { ShopTabId } from '../../profile/shop';
 import { FORMER_INVITE_PATH, screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
@@ -53,7 +54,7 @@ interface RouteDeps {
   openInventory(): void;
   openWardrobe(options: WardrobeOpenOptions): void;
   wardrobeStartTab(): ShopTabId;
-  openReplays(): void;
+  openReplays(on?: WatchTab): void;
   /** A match of others is on show (#2895). */
   watching(): boolean;
   /** The tournament between devices (#2892): the room on show, the list of rooms, and the way into another room. */
@@ -197,13 +198,13 @@ export function createScreenRoutes(d: RouteDeps) {
     if (path === screenPath('m-replay-viewer')) {
       if (!visibleFeatures(s).replays) { unavailable(); return; }
       if (s.replayPlayer && !s.replayPlayer.live) { show('m-replay-viewer'); return; }
-      d.menu.showContainer(); d.openReplays(); d.notice(t('screens.navigation.sessionExpired'));
+      d.menu.showContainer(); d.openReplays('replays'); d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
     // Watch (#3081). The former address of the replays becomes `/watch` through route(). A reload of a live match has no match any more: the list is where the next one is.
     if (path === screenPath('m-watch-view') && d.watching()) { show('m-watch-view'); return; }
     if (path === screenPath('m-replays') || path === '/replays' || path === screenPath('m-watch-view')) {
-      if (visibleFeatures(s).replays) { d.menu.showContainer(); d.openReplays(); } else unavailable();
+      if (visibleFeatures(s).replays) { d.menu.showContainer(); d.openReplays(path === screenPath('m-watch-view') ? 'live' : undefined); } else unavailable();
       return;
     }
     if (path === '/t') { d.cup.list(); show('m-cup'); return; }

@@ -94,6 +94,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   let visible: string | null = 'm-step1';
   let statsTab = 'stats', statsFrom = 'menu';
   const router = { visible: () => visible, show: (id: string) => { visible = id; } };
+  const openReplays = vi.fn((_on?: 'live' | 'replays') => { router.show('m-replays'); });
   const profileHandle = {
     from: vi.fn(() => 'step1'),
     show: vi.fn((_from: string) => { visible = 'm-profile'; }), leave: vi.fn(),
@@ -123,9 +124,9 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
     friends, signedIn: () => signedIn, watching: () => watching, cup: { room: () => cupRoom, list: () => { cupRoom = null; }, join: (room: string) => { cupRoom = room; } },
-    openReplays: () => { router.show('m-replays'); }, openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, rankedModes: () => rankedModes, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
+    openReplays, openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, rankedModes: () => rankedModes, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, offerRankedModes: () => { rankedModes = true; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { openReplays, account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, offerRankedModes: () => { rankedModes = true; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrSt-_';
@@ -404,6 +405,9 @@ describe('quests history routes (#2307)', () => {
     expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu');
     expect(f.visibleScreen()).toBe('m-quests-screen');
     expect(f.routes.route()).toBe('/quests');
+  });
+  it.each([['/watch', undefined], ['/replays', undefined], ['/watch/match', 'live'], ['/replays/view', 'replays']])('%s opens the tab %s; undefined leaves the choice to Watch (#3081)', (path, tab) => {
+    const f = routeFixture(); f.routes.apply(at(path), 'initial'); expect(f.openReplays.mock.calls.map(([on]) => on)).toEqual([tab]);
   });
   it.each(['/watch', '/replays', '/watch/match'])('opens Watch on %s and writes /watch; Purist hides it (#3081)', path => {
     const f = routeFixture(); f.routes.apply(at(path), 'initial');

@@ -1,6 +1,9 @@
 import type { WatchKind, WatchLook, WatchMatch } from '@wobble/shared/protocol';
 import type { Side } from '../../sim/types';
 
+/** The two tabs of Watch (#3081). */
+export type WatchTab = 'live' | 'replays';
+
 /** The running matches a player may watch (#2895). `off`: this server has no live watching, or the device is offline. */
 export interface LiveMatchesView {
   readonly state: 'loading' | 'ready' | 'failed' | 'off';
