@@ -629,8 +629,8 @@ export const SCENARIOS: Scenario[] = [
   { name: 'main-menu-history-mobile', preset: 'playerHistory', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   // #3083: the signpost with its three boards, by day and in the light of the night.
-  { name: 'main-menu-signpost', preset: 'playerPlayed', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
-  { name: 'main-menu-signpost-night', preset: 'playerPlayed', viewport: 'desktop', compare: 'ref', daytime: 'night', run: async page => {
+  { name: 'main-menu-signpost', preset: 'playerSignpost', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  { name: 'main-menu-signpost-night', preset: 'playerSignpost', viewport: 'desktop', compare: 'ref', daytime: 'night', run: async page => {
     // The time of day is pinned after the boot and the menu's clock stands still here: coming back from the settings draws the light.
     await click(page, '#settings-button'); await page.keyboard.press('Escape');
     await expect(page.locator('#m-sign')).toHaveAttribute('style', /--sign-tint: ?rgba/);

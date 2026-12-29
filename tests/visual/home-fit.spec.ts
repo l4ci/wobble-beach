@@ -32,7 +32,7 @@ const desktop = (width: number, height: number) => width >= 901 && height >= 501
 const BOARDS = ['#m-sign-event', '#m-sign-career', '#m-sign-quests'];
 async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'bots' | 'tournament' | null = 'bot', weekend = false, lang?: string): Promise<void> {
   await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
-  await seedPage(page, { preset: PRESETS.playerPlayed }, ({ mode, lang }) => {
+  await seedPage(page, { preset: PRESETS.playerSignpost }, ({ mode, lang }) => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...st, ...(lang && { lang }), lastPlayedMode: mode, playCounts: mode ? { [mode]: 5 } : {} }));
   }, { mode, lang });

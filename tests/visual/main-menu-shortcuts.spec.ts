@@ -20,7 +20,7 @@ async function lastMode(page: Page, mode: string, more: { devs?: [string, string
 test.use({ locale: 'de-DE' });
 
 test.beforeEach(async ({ page }) => {
-  await seedPage(page, { preset: PRESETS.playerPlayed, missing: 'bv.identities' });
+  await seedPage(page, { preset: PRESETS.playerSignpost, missing: 'bv.identities' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(BUILD);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });

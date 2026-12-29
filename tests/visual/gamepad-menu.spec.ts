@@ -333,7 +333,7 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
 test('signpost: the pad moves between the boards, A opens the career, B returns to its board @desktop', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-19T12:00:00Z'));
   await page.setViewportSize({ width: 1280, height: 800 });
-  const pad = await boot(page, PRESETS.playerPlayed);
+  const pad = await boot(page, PRESETS.playerSignpost);
   await page.locator('#m-sign-event').focus();
   await pad.tap(13);
   await expect(page.locator('#m-sign-career')).toBeFocused();

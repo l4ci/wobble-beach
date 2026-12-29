@@ -208,7 +208,7 @@ The wrong-icon ratios below were measured when these crops were introduced. The 
 | Dice mark | `.inv-tile:has(.inv-dice)` | `gold-wardrobe` | 0.042592 |
 | Award card (streak flame) | `#gameover .awline.streak` | bot match won (own run) | 0.031746 |
 | Toast icon | `#toast .toast-item .ic` | wardrobe purchase (own run) | 0.347578 |
-| Home row above the bar (event, Again) | `.home-quick` | `main-menu-history` | 0.003085 for Again, 0.005366 for the event (#3080; mobile 0.002393 and 0.004901; an Again arrow that only turns the other way stays near the limit, 0.0008 to 0.0012) |
+| Home row above the bar (Again; the event on phones, #3083) | `.home-quick` | `main-menu-history` | 0.003085 for Again, 0.005366 for the event (#3080; mobile 0.002393 and 0.004901; an Again arrow that only turns the other way stays near the limit, 0.0008 to 0.0012) |
 | Home icon row (replays, news) | `.home-rail` | `main-menu` | 0.020399 |
 
 Add a crop when a new icon surface is small against its screen. The streak crops run in chromium only (`chromiumOnly`): the bot match takes 2.7 minutes in webkit.

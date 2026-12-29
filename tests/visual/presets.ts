@@ -217,7 +217,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
   wardrobeSets: unlockedWardrobe(BASE_PRESETS.playerWardrobeSets),
   wardrobeSnowman: unlockedWardrobe(BASE_PRESETS.playerSnowman),
   wardrobeMetallic: unlockedWardrobe(BASE_PRESETS.metallicGold),
-  playerPlayed: playedPreset(),
+  playerSignpost: playedPreset(),
 };
 
 /**
