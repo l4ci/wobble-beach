@@ -116,3 +116,11 @@ test('a new tab starts at its top', async ({ page }) => {
   await page.click('#settings-tab-display');
   expect(await page.locator('#m-settings').evaluate(el => el.scrollTop)).toBe(0);
 });
+
+// The Numbers page of the admin area (#3065) uses the slider styles in its own narrower cards.
+for (const width of [390, 1280]) test(`the sliders of the admin numbers stay inside their cards at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await openCase(page, 'admin-numbers', { frame: true, query: '&locale=de&verify=off' });
+  await expect(page.locator('.an-row .range-number-controls').first()).toBeVisible();
+  expect(await page.locator('.an-row .range-number-controls').evaluateAll(all => all.map(el => Math.round(el.getBoundingClientRect().right - el.closest('.an-row')!.getBoundingClientRect().right)).filter(out => out > 0))).toEqual([]);
+});
