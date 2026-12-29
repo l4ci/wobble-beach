@@ -11,6 +11,7 @@ export const plBonusRun = {
   'bonusRun.step3': 'Następny rywal jest silniejszy.',
   'bonusRun.rule': 'Przegrany mecz kończy bieg.',
   'bonusRun.start': 'Start',
+  'bonusRun.fight': 'Walcz!',
   'bonusRun.resume': 'Dalej',
   'bonusRun.playAgain': 'Zagraj ponownie',
   'bonusRun.newRun': 'Nowy bieg',

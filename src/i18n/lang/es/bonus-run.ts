@@ -11,6 +11,7 @@ export const esBonusRun = {
   'bonusRun.step3': 'El siguiente rival es más fuerte.',
   'bonusRun.rule': 'Si pierdes un partido, se acaba la carrera.',
   'bonusRun.start': 'Empezar',
+  'bonusRun.fight': '¡A luchar!',
   'bonusRun.resume': 'Continuar',
   'bonusRun.playAgain': 'Jugar otra vez',
   'bonusRun.newRun': 'Nueva carrera',

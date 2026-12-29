@@ -79,12 +79,13 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
   const rivalAt = (of: number, n: number): RunRival => runRivalAt(of, n, d.session.profile?.color ?? d.session.playerColor);   // the match start takes the colour of the profile too
   const rival = (of: number, n: number): RunRivalView => { const { person, color } = rivalAt(of, n); return { name: t(person.nameKey), skin: person.skin, color }; };
   const rivals = (of: number, n: number): RunRivalView[] => Array.from({ length: n }, (_, i) => rival(of, i + 1));
+  /** The open match, when it is the one of the run that is due. */
+  const openDue = (r: RunState): OpenMatch | null => { const m = d.openRun(); return m && fits(r, m) ? m : null; };
   function play(): void {
     const r = own()?.run;
     if (!r || r.over || r.offer) return;
-    const open = d.openRun();
-    if (open && fits(r, open)) { d.continueOpen(); return; }
-    if (open) d.closeOpen(); else if (d.closed()) return;
+    if (openDue(r)) { d.continueOpen(); return; }
+    if (d.openRun()) d.closeOpen(); else if (d.closed()) return;
     selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: 1, step: step(r), picks: [...r.picks] }, rival: rivalAt(r.seed, step(r)) });
     d.startMatch();
   }
@@ -96,7 +97,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       const { run: r, last } = s, score = (last?.score ?? [0, 0]).join('\u00a0:\u00a0'), next = rival(r.seed, step(r)), { picks } = r;
       if (r.over) return { kind: 'result', wins: r.wins, beaten: rivals(r.seed, r.wins), last: next, end: last?.end === 'gaveUp' || last?.end === 'stopped' ? last.end : 'lost', score, picks, gold: s.gold, xp: s.xp, before: s.before, best: Math.max(s.before, r.wins), newBest: r.wins > s.before };
       if (r.offer) return { kind: 'cards', beaten: rival(r.seed, r.wins).name, score, next: next.name, offer: r.offer, picks };
-      return { kind: 'due', again: last?.end === 'lost' ? score : null, next, picks };
+      return { kind: 'due', again: last?.end === 'lost' ? score : null, open: openDue(r) !== null, next, picks };
     },
     start() {
       if (d.openRun()) d.closeOpen(); else if (d.closed()) return;
@@ -104,7 +105,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       seed = d.seed();
       play();
     },
-    take(id: RunBonusId) { const s = own(); if (!s) return; const run = runPick(s.run, id); if (run !== s.run) { save({ ...s, run }); play(); } },
+    take(id: RunBonusId) { const s = own(); if (!s) return; const run = runPick(s.run, id); if (run !== s.run) save({ ...s, run }); },
     match: () => { const r = own()?.run; return { step: r ? step(r) : 1, picks: r?.picks ?? [] }; },
     ended({ end, score }) {
       const s = own(), m = runMatch(d.session);
@@ -119,10 +120,5 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     running() { const r = own()?.run; return r && !r.over ? r : null; },
     stop() { const s = own(); if (s && !s.run.over && !d.openRun()) save({ ...s, run: runStopped(s.run), last: { end: 'stopped', score: [0, 0] } }); },
     rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, step(r)) : null; },
-    left({ end }) {
-      if (end !== 'won' || !counted || own()?.run.offer !== null) return false;
-      play();
-      return true;
-    },
   };
 }
