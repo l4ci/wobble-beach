@@ -1,6 +1,7 @@
 -- Won matches of the Bonus Run (#3101). The server counts them in counters.secret.runwins from #3099 on; the Bonus Run is public
 -- since version 0.39.0, so the wins between the two are only in the settled tickets. This sets the number of each profile from
 -- them. It sets and never adds: a win the server counted already is one of these tickets, so a second run gives the same rows.
+-- A server from before #3101 drops the number when it counts a match, so docs/deploy.md runs this file once more after such a server.
 -- Counted is what a settlement counts: a settled ticket of a run match on the profile's seat, won and not given up, and not issued
 -- before the open economy epoch (`issuedBeforeOpening`). A held seat cannot occur: only online pairs hold one, and a run match is
 -- a bot match with one seat. Tickets are never cleaned up, so every match since 0.39.0 is still here.

@@ -101,6 +101,14 @@ describe('the achievement for won run matches (#3101)', () => {
     }
     expect(st.runBest).toBe(7);
   });
+  it('shows the best run when a merge of two devices kept a smaller count, and still adds a win to that count', () => {
+    const st = newProfileStats(); st.runBest = 6; st.secret = { ...st.secret, runwins: 1 };
+    expect(value(st)).toBe(6);
+    play(st, 1, facts(5, 1));
+    expect([st.secret.runwins, value(st)]).toEqual([2, 6]);
+    st.secret.runwins = 9;
+    expect(value(st)).toBe(9);
+  });
   it.each(['settled first', 'best run noted first'])('counts the first win of a new player once (%s)', order => {
     const st = newProfileStats();
     if (order === 'settled first') { play(st, 1, facts(5, 1)); recordRunBest(st, 1); } else { recordRunBest(st, 1); play(st, 1, facts(5, 1)); }

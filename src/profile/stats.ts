@@ -3,7 +3,7 @@ import { RUN_WIN_STEP, runStart, type RunRules } from '../config/run-bonuses';
 import type { MatchStats } from '../sim/types';
 import type { ProfileStats } from '../config/types';
 import { CONTROL_HINT_GAME_LIMIT } from '../config/constants';
-import { runWins } from '../data/run-wins';
+import { runWinsCounted } from '../data/run-wins';
 
 export interface MatchResult {
   winner: 0 | 1;
@@ -146,7 +146,7 @@ export function recordRunSide(st: ProfileStats, r: MatchResult, run: RunRules, g
   if (won && run.step === RUN_WIN_STEP) st.wins++;
   if (!won && run.step <= RUN_WIN_STEP) st.losses++;
   addObservedCounters(st, 0, { ...r, points: [Math.max(0, r.points[0] - own), Math.max(0, r.points[1] - rival)], stats: { ...r.stats, longest: 0 } });
-  if (won) secret.runwins = runWins(st) + 1;
+  if (won) secret.runwins = runWinsCounted(st) + 1;
   if (gaveUp) return;
   if (r.arena) secret[`arena_${r.arena}`] = 1;
   if (r.hour < 5) secret.owl = 1;
@@ -159,7 +159,7 @@ export function recordRunSide(st: ProfileStats, r: MatchResult, run: RunRules, g
  */
 export function recordRunBest(st: ProfileStats, wins: number): boolean {
   if (wins <= (st.runBest ?? 0)) return false;
-  (st.secret ??= {}).runwins ??= runWins(st);
+  (st.secret ??= {}).runwins ??= runWinsCounted(st);
   st.runBest = wins;
   return true;
 }

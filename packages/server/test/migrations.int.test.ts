@@ -1253,7 +1253,12 @@ describe('migration 060 (won matches of the Bonus Run, #3101)', () => {
     const wins = async (a: string, profile = 'p1'): Promise<number | undefined> => checkedCounts(await readProgress(pool, a, profile), NOTHING_LOOKED_UP).runwins;
     const rows = async () => (await pool.query('SELECT * FROM achievement_progress ORDER BY account_id, profile_id')).rows;
     const script = async () => pool.query(await readFile(REAL + FILE, 'utf8'));
-    return { files, pool, account, match, wins, rows, script };
+    /** The step of docs/deploy.md after the old server has stopped: the same SQL, with settlements held back, in one transaction. */
+    const repeat = async () => {
+      const c = await pool.connect();
+      try { await c.query('BEGIN'); await c.query('LOCK TABLE achievement_progress IN SHARE ROW EXCLUSIVE MODE'); await c.query(await readFile(REAL + FILE, 'utf8')); await c.query('COMMIT'); } finally { c.release(); }
+    };
+    return { files, pool, account, match, wins, rows, script, repeat };
   }
 
   it('sets the number from the checked matches: each profile its own, and only wins of a run', async () => {
@@ -1311,5 +1316,42 @@ describe('migration 060 (won matches of the Bonus Run, #3101)', () => {
     expect(now[1]).toEqual({ ...was[1], counters: { games: 2, secret: { runwins: 1 } } });
     expect(now[2]).toEqual({ ...was[2], counters: { secret: { runwins: 1 } }, counted_through: '0', counted_through_id: '' });
     expect(now[3]).toEqual(was[3]);
+  });
+
+  it('brings the count back after the old server wrote the counters without it, and keeps what that server counted', async () => {
+    const db = await before(), a = await db.account('old-server');
+    for (let i = 0; i < 4; i++) await db.match(a, 'p1', 0);
+    await migrate(db.pool);
+    expect(await db.wins(a)).toBe(4);
+    // Version 0.39.0 settles one more won run match: it rebuilds `secret` from the keys it knows.
+    await db.match(a, 'p1', 0);
+    const old = { games: 9, wins: 8, streak: 3, secret: { arena_moon: 1, houserules: 2, zero: 0 } };
+    await db.pool.query("UPDATE achievement_progress SET counters=$2, counted_through=7000, counted_through_id='m5', updated_at=7001 WHERE account_id=$1", [a, JSON.stringify(old)]);
+    expect(await db.wins(a)).toBe(0);
+    const was = await db.rows();
+    await db.repeat();
+    const now = await db.rows();
+    expect(await db.wins(a)).toBe(5);
+    expect(now).toEqual([{ ...was[0], counters: { ...old, secret: { ...old.secret, runwins: 5 } } }]);
+    await db.repeat();
+    expect(await db.rows()).toEqual(now);
+  });
+
+  it('loses no win that settles while the step runs', async () => {
+    const db = await before(), a = await db.account('busy');
+    await db.match(a, 'p1', 0); await migrate(db.pool);
+    await db.match(a, 'p1', null);   // m2, settled below by the running server
+    const server = await db.pool.connect();
+    try {
+      await server.query('BEGIN');
+      await server.query("UPDATE match_tickets SET status='settled' WHERE id='m2'");
+      await server.query("INSERT INTO match_results SELECT 'm2', mode, version, winner, result, ticks, checksum, digest, verified_at FROM (SELECT * FROM match_results WHERE ticket_id='m1') r");
+      await server.query("UPDATE achievement_progress SET counters=jsonb_set(counters, '{secret,runwins}', '2') WHERE account_id=$1", [a]);
+      const step = db.repeat();
+      await new Promise(done => setTimeout(done, 200));
+      await server.query('COMMIT');
+      await step;
+    } finally { server.release(); }
+    expect(await db.wins(a)).toBe(2);
   });
 });
