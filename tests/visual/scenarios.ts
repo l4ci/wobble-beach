@@ -301,23 +301,23 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
     await expect(page.locator('#save-conflict[open]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // the home camera's 350ms tween must be over, or the poles stand wherever the tween was caught
-    await expect(page.locator('#m-ach1-badge')).toBeVisible();
-    await expect(page.locator('#m-ach1-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge')).toBeVisible();
+    await expect(page.locator('#m-quests-badge')).toHaveText('2');
   } },
   { name: 'save-conflict-economy-live', preset: 'playerConflict', api: 'conflict-live', run: async (page) => {
     await expect(page.locator('#save-conflict[open] .sc-note')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
-    await expect(page.locator('#m-ach1-badge')).toBeVisible();
-    await expect(page.locator('#m-ach1-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge')).toBeVisible();
+    await expect(page.locator('#m-quests-badge')).toHaveText('2');
   } },
   { name: 'save-conflict-confirm', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await click(page, '#save-conflict [data-keep="other"]');
     await expect(page.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
-    await expect(page.locator('#m-ach1-badge')).toBeVisible();
-    await expect(page.locator('#m-ach1-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge')).toBeVisible();
+    await expect(page.locator('#m-quests-badge')).toHaveText('2');
   } },
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
@@ -361,12 +361,12 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   }) },
 ];
 /**
- * The achievements from the main-menu trophy, or My profile with the statistics (#3076) through the profile button; `address` uses
+ * The achievements on their tab of Goals (#3085), or My profile with the statistics (#3076) through the profile button; `address` uses
  * the addresses, for the statistics the former one.
  */
 const openStats = async (page: Page, tab: 'stats' | 'ach', via: 'menu' | 'address' = 'menu') => {
   if (via === 'address') await page.evaluate(path => { location.hash = path; }, tab === 'ach' ? '#/profile/achievements' : '#/profile/stats');
-  else if (tab === 'ach') await click(page, '#m-ach1');
+  else if (tab === 'ach') { await click(page, '#m-quests'); await click(page, '#goals-tab-ach'); }
   else { await click(page, '#m-profile1'); await click(page, '#pm-me'); }
   await tick(page, 2);
   // The beach and the wobble load after the screen (#2881).
@@ -402,7 +402,7 @@ const openQuests = (plan: { daily: QuestShape[]; weekly: QuestShape[] }, tab: 'd
   await click(page, '#m-quests');
   await tick(page, 2);
   await expect(page.locator('#m-quests-screen .quest-line')).not.toHaveCount(0);
-  if (tab === 'weekly') { await click(page, '#m-quests-screen [role=tab]:not([aria-selected=true])'); await tick(page, 2); }
+  if (tab === 'weekly') { await click(page, '#goals-tab-weekly'); await tick(page, 2); }
 };
 /** Compact landscape and portrait phone sizes of the header scenarios, applied after opening the overlay. */
 const resizeTo = async (page: Page, layout: 'compact' | 'portrait') => {
@@ -672,7 +672,7 @@ export const SCENARIOS: Scenario[] = [
       await expectWholeTitles(page);
     },
   })),
-  // #1406: a claim button on a normal tiered row (games at tier 2, unclaimed) and the open-claim badge on the home entry.
+  // #1406: a claim button on a normal tiered row (games at tier 2, unclaimed) and the open-claim badge on Goals.
   ...(['desktop', 'mobile'] as const).flatMap((viewport): Scenario[] => [
     { name: 'stats-ach-claim', preset: 'player', viewport, compare: 'ref', run: async page => {
       await withOpenClaims(page); await openStats(page, 'ach');
@@ -681,7 +681,7 @@ export const SCENARIOS: Scenario[] = [
     } },
     { name: 'main-menu-ach-badge', preset: 'player', viewport, compare: 'ref', run: async page => {
       await withOpenClaims(page);
-      await expect(page.locator('#m-ach1-badge')).toBeVisible();
+      await expect(page.locator('#m-quests-badge')).toBeVisible();
       await settleMenuScene(page);
     } },
   ]),
@@ -697,9 +697,9 @@ export const SCENARIOS: Scenario[] = [
       } });
     },
     run: async page => {
-      await expect(page.locator('#m-ach1-badge')).toHaveText('1');
-      await expect(page.locator('#m-ach1-badge')).toBeVisible();
-      await expect(page.locator('#m-ach1')).toHaveAccessibleName(/1/);
+      await expect(page.locator('#m-quests-badge')).toHaveText('1');
+      await expect(page.locator('#m-quests-badge')).toBeVisible();
+      await expect(page.locator('#m-quests')).toHaveAccessibleName(/1/);
       await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');
       await expect(wins.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);

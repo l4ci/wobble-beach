@@ -37,7 +37,6 @@ const CARDS: Card[] = [
   { id: 'm-settings', open: byHash('#/settings'), x: 'm-settings-back', outside: true },
   { id: 'm-profile', open: byHash('#/profile'), x: 'pf-back', outside: true },
   { id: 'm-newprofile', open: byHash('#/profile/new'), x: 'np-back', outside: true },
-  { id: 'm-stats', open: byHash('#/profile/achievements'), x: 'st-back', outside: true },
   { id: 'm-me', open: byHash('#/me'), x: 'me-back', outside: true },
   { id: 'm-quests-screen', open: byClick('#m-quests'), x: 'quest-close', outside: true },
   { id: 'm-credits', open: byHash('#/credits'), x: 'm-credits-back', outside: true },
@@ -66,7 +65,7 @@ for (const card of CARDS) {
       const during = (await closed(page))[0]!;
       console.log(`EXIT ${card.id} via ${path}: closes; ribbon ${before.ribbon}->${during.ribbon}, padding ${before.pad}->${during.pad}, title "${before.title}"->"${during.title}"`);
       if (card.id === 'm-profile') expect(during.title, 'the editor keeps its title').toBe('Edit profile');
-      if (card.id === 'm-stats') expect(during.title, 'the achievements keep their title').toBe('Achievements');
+      if (card.id === 'm-quests-screen') expect(during.title, 'Goals keeps its title').toBe('Goals');
       expect(during.ribbon, 'ribbon').toBe(before.ribbon);
       expect(during.pad, 'padding-top').toBe(before.pad);
       expect(during.title, 'title').toBe(before.title);

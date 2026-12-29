@@ -49,8 +49,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:first-child > #m-inv1:first-child + #m-friends1:not([hidden]):last-child')).toBeVisible();
       await expect(page.locator('#m-friends1-badge:not([hidden]), #m-friends1-online:not([hidden])')).toHaveCount(0);
       expect(await visibleTiles(page)).toEqual({ left: 2, right: 2 });
-      await expect(page.locator('#m-step1 nav.home-nav #m-ach1')).toBeVisible();
-      await expect(page.locator(info.project.name.includes('mobile') ? '#m-step1 .home-rail > #m-news-icon + #m-replays1 + #m-board1' : '#m-step1 .home-rail > #m-replays1 + #m-board1 + #m-news-icon')).toBeVisible();
+      await expect(page.locator('#m-step1 nav.home-nav .home-nav-side:last-child > #m-quests + #m-board1:not([hidden])')).toBeVisible();
+      await expect(page.locator(info.project.name.includes('mobile') ? '#m-step1 .home-rail > #m-news-icon + #m-replays1' : '#m-step1 .home-rail > #m-replays1 + #m-news-icon')).toBeVisible();
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute('aria-label', /^.+ · .+ · /);
       await expect(button).toHaveAttribute('aria-label', guestLabel);
@@ -95,12 +95,12 @@ for (const locale of ['de-DE', 'en-US'] as const) {
   });
 }
 
-test('trophy opens the stats screen and disabled accounts leave the pill plain @desktop @mobile', async ({ page }) => {
+test('Goals opens from the bar and disabled accounts leave the pill plain @desktop @mobile', async ({ page }) => {
   await boot(page, false);
   const pill = page.locator('#m-profile1');
   await expect(pill).not.toHaveClass(/account-(signed-out|synced|warn)/);
   await expect(pill).toHaveAttribute('aria-label', /^[^·]+( · [^·]+)?$/);
   expect(await pill.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
-  await page.click('#m-ach1');
-  await expect(page.locator('#m-stats')).toBeVisible();
+  await page.click('#m-quests');
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
 });

@@ -114,7 +114,7 @@ for (const initial of ['en', 'de']) {
 const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
-  ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/profile/achievements', 'm-stats'],
+  ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/profile/achievements', 'm-quests-screen'],
   ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/watch', 'm-replays'],
 ] as const;
 
@@ -407,9 +407,9 @@ test('URL navigation: the own card, its editor and Back through history (#2325 T
   await page.click('#me-back');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   expect(await page.evaluate(() => history.length)).toBe(length);
-  await page.click('#m-ach1');
-  await expect(page).toHaveURL(/#\/profile\/achievements$/);
-  await page.click('#st-back');
+  await page.click('#m-quests');
+  await expect(page).toHaveURL(/#\/quests$/);
+  await page.click('#quest-close');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await page.click('#settings-button');
   await expect(page).toHaveURL(/#\/settings$/);

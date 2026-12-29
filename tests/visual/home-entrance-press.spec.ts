@@ -19,7 +19,7 @@ async function seed(page: Page) {
 // and the click went to their common ancestor, so the entry never opened (measured: a 90 ms click from the start delay to 140 ms into the slide, in
 // Chromium and WebKit; touch taps opened). The entrance is held 100 ms in and finished by hand between press and release, so the
 // entry moves away from the pointer without depending on real time.
-for (const [entry, screen] of [['#m-playbig', '#m-sub'], ['#m-inv1', '#m-inventory'], ['#m-ach1', '#m-stats'], ['#m-again', '#m-online-status']] as const) {
+for (const [entry, screen] of [['#m-playbig', '#m-sub'], ['#m-inv1', '#m-inventory'], ['#m-quests', '#m-quests-screen'], ['#m-again', '#m-online-status']] as const) {
   test(`a press during the home entrance opens ${entry} @desktop`, async ({ page }) => {
     await seed(page);
     const point = await page.locator(entry).evaluate(el => {

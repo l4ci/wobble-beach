@@ -45,18 +45,14 @@ async function boot(page: Page, purist = false) {
 async function stored(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}'));
 }
-/** The quest entry is a labelled bottom-bar button with an open-count badge since the Lobby home (#1126). */
+/** Goals is a labelled bottom-bar button; open quests alone give it no badge (#3085). */
 async function expectProfileQuestEntry(page: Page): Promise<void> {
   const opener = page.locator('#m-quests');
   await expect(opener).toBeVisible();
   await expect(page.locator('.home-nav #m-quests')).toHaveCount(1);
-  const state = (await stored(page)).quests;
-  const count = [...state.daily.quests, ...state.weekly.quests]
-    .filter((quest: { progress: number; target: number }) => quest.progress < quest.target).length;
-  const badge = page.locator('#m-quests-badge');
-  await expect(opener).toHaveAccessibleName(new RegExp(`quest.*${count}`, 'i'));
-  await expect(badge).toHaveText(String(count));
-  await expect(opener.locator('.nav-label')).toHaveText('Quests');
+  await expect(opener).toHaveAccessibleName('Goals');
+  await expect(page.locator('#m-quests-badge')).toBeHidden();
+  await expect(opener.locator('.nav-label')).toHaveText('Goals');
   const b = (await opener.boundingBox())!, viewport = page.viewportSize()!;
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(viewport.width);
@@ -80,7 +76,7 @@ test('quests persist their board and desktop progress across reload @desktop', a
   const menuUrl = page.url();
   await page.locator('#m-quests').click();
   await expect(page.locator('#cardwrap #m-quests-screen')).toBeVisible();
-  await expect(page.locator('#m-title')).toHaveText('Quests');
+  await expect(page.locator('#m-title')).toHaveText('Goals');
   await expect(page).toHaveURL(/#\/quests$/);
   expect(page.url()).not.toBe(menuUrl);
   await page.locator('#m-quests-screen [data-tab="daily"]').focus();
@@ -103,7 +99,7 @@ test('quests persist their board and desktop progress across reload @desktop', a
   await expect(page.locator('#m-title')).toHaveText('Wobble Beach');
   await page.goBack();
   await expect(page.locator('#m-quests-screen')).toBeVisible();
-  await expect(page.locator('#m-title')).toHaveText('Quests');
+  await expect(page.locator('#m-title')).toHaveText('Goals');
   await page.goBack();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-quests')).toBeFocused();
@@ -119,7 +115,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   const b = (await opener.boundingBox())!;
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(b.x + b.width).toBeLessThanOrEqual(320);
-  for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-profile1', '#m-playbig', '#m-inv1', '#m-ach1']) {
+  for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-profile1', '#m-playbig', '#m-inv1']) {
     for (const part of await page.locator(selector).all()) {
       const other = (await part.boundingBox())!;
       expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y, `quest entry must clear ${selector}`).toBe(true);
@@ -239,7 +235,7 @@ test('quests pay their gold once at the claim @desktop @mobile', async ({ page }
     await finishAnimations(page);
   }
   await expect(page.locator('#m-quests')).toBeVisible();
-  // The home badge counts the gold to claim before the open quests.
+  // The home badge counts the gold to collect.
   await expect(page.locator('#m-quests-badge')).toHaveText('1');
   await expect(page.locator('#m-quests')).toHaveAccessibleName(/1 reward to claim/);
   await page.click('#m-quests');
@@ -315,7 +311,7 @@ test('quests compact desktop entry leaves menu controls usable @desktop', async 
     expect(b.y).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(width);
     expect(b.y + b.height).toBeLessThanOrEqual(height);
-    for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-playbig', '#m-profile1', '#m-inv1', '#m-ach1', '.home-quick button:not([hidden])']) {
+    for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-playbig', '#m-profile1', '#m-inv1', '.home-quick button:not([hidden])']) {
       for (const part of await page.locator(selector).all()) {
         const other = (await part.boundingBox())!;
         expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y, `${width}x${height}: quest summary clears ${selector}`).toBe(true);

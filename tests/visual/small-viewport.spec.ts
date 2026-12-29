@@ -58,12 +58,12 @@ test.describe('overlays on a small viewport @desktop', () => {
   test('profile achievements: first achievement and save button reachable', async ({ page }) => {
     await load(page);
     await settleHome(page);
-    await page.click('#m-ach1');
+    await page.click('#m-quests'); await page.click('#goals-tab-ach');
     await reachable(page, '#pf-ach .achr');
     await visible(page, '#m-title');
-    await visible(page, '#st-back');
+    await visible(page, '#quest-close');
     await page.locator('#pf-ach .achr').last().scrollIntoViewIfNeeded();
-    await visible(page, '#st-back');
+    await visible(page, '#quest-close');
   });
 
   test('settings: headline and back button reachable', async ({ page }) => {

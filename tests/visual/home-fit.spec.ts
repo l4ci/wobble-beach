@@ -25,7 +25,7 @@ const SIZES = [
  */
 const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-11-22T12:00:00Z');
 const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
-const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
+const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#settings-button'];
 
 async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'bots' | 'tournament' | null = 'bot', weekend = false, lang?: string): Promise<void> {
   await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
@@ -43,7 +43,7 @@ async function openHome(page: Page, width: number, height: number, mode: 'bot' |
 }
 
 test('home #1096: landscape entries shrink from the unchanged portrait sizes @desktop @mobile', async ({ page }) => {
-  const selectors = ['#m-inv1', '#m-quests', '#m-ach1', '#m-playbig', '#m-event', '#m-again'];
+  const selectors = ['#m-inv1', '#m-quests', '#m-playbig', '#m-event', '#m-again'];
   const measure = () => page.evaluate(selectors => {
     const boxes = selectors.map(selector => document.querySelector(selector)!.getBoundingClientRect());
     const entriesHeight = Math.max(...boxes.map(b => b.bottom)) - Math.min(...boxes.map(b => b.top));
@@ -74,7 +74,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       const b = (await el.boundingBox())!;
       boxes.push({ id, x: b.x, y: b.y, w: b.width, h: b.height });
     }
-    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-ach1', '#m-news-icon', '#m-replays1', '#settings-button', '#m-event', '#m-again']));
+    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-quests', '#m-news-icon', '#m-replays1', '#settings-button', '#m-event', '#m-again']));
     for (const b of boxes) {
       expect(b.x, `${b.id} left`).toBeGreaterThanOrEqual(0);
       expect(b.y, `${b.id} top`).toBeGreaterThanOrEqual(0);
@@ -93,7 +93,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
 
   test(`home ${name}${label}: bottom-bar entries are at least 44px, top icons stay 32px, Spielen is centred @desktop`, async ({ page }) => {
     await openHome(page, width, height, 'bot', weekend);
-    for (const id of ['#m-inv1', '#m-quests', '#m-ach1']) {
+    for (const id of ['#m-inv1', '#m-quests']) {
       const b = await page.locator(id).boundingBox();
       if (!b) continue;
       expect(b.height, `${id} height`).toBeGreaterThanOrEqual(44);
@@ -191,12 +191,12 @@ for (const { name, width, height } of [...SIZES, { name: 'low landscape 568x320'
 
 test('home: a hidden entry closes up and Spielen stays centred; the wobble canvas keeps the stage @desktop', async ({ page }) => {
   await openHome(page, 390, 844);
-  await page.evaluate(() => { document.getElementById('m-quests')!.hidden = true; });
+  await page.evaluate(() => { document.getElementById('m-friends1')!.hidden = true; document.getElementById('m-board1')!.hidden = true; });
   const go = (await page.locator('#m-playbig').boundingBox())!;
   expect(Math.abs(go.x + go.width / 2 - 195)).toBeLessThanOrEqual(1);
-  const left = (await page.locator('#m-inv1').boundingBox())!, right = (await page.locator('#m-ach1').boundingBox())!;
+  const left = (await page.locator('#m-inv1').boundingBox())!, right = (await page.locator('#m-quests').boundingBox())!;
   expect(go.x - (left.x + left.width), 'wardrobe hugs Spielen').toBeLessThanOrEqual(8);
-  expect(right.x - (go.x + go.width), 'achievements hug Spielen').toBeLessThanOrEqual(8);
+  expect(right.x - (go.x + go.width), 'Goals hugs Spielen').toBeLessThanOrEqual(8);
 });
 
 test('home: Tab reaches every entry and the focus mark shows @desktop', async ({ page, browserName }) => {
@@ -209,7 +209,7 @@ test('home: Tab reaches every entry and the focus mark shows @desktop', async ({
     if (id) { seen.add(id); marks.set(id, await focusMark(page.locator(':focus'))); }
     await page.keyboard.press(tab);
   }
-  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'm-event', 'm-again', 'm-inv1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(marks.get(id), `${id} focus mark`).not.toBe('none'); }
+  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'm-event', 'm-again', 'm-inv1', 'm-playbig', 'm-quests']) { expect(seen.has(id), id).toBe(true); expect(marks.get(id), `${id} focus mark`).not.toBe('none'); }
 });
 
 
