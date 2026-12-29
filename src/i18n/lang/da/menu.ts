@@ -52,6 +52,8 @@ export const daMenu = {
   'menu.main.inventoryLockedToast': "Garderobe: opret først en profil.",
   'menu.main.watch': 'Se kampe',
   'menu.main.ranking': 'Rangliste',
+  'menu.sign.quests': 'Quests',
+  'menu.sign.questsDone': '{n} af {total} klaret',
   "menu.main.friends": "Venner",
   "menu.main.friendRequests": "{n} {n|venneanmodning|venneanmodninger}",
   "menu.main.friendsOnline": "{n} {n|ven online|venner online}",

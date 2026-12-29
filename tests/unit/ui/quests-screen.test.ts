@@ -47,6 +47,18 @@ it('reads the quest view for the opening tab, the tab numbers and the list only'
   expect(f.view).toHaveBeenCalledTimes(2);
 });
 
+it('a route back focuses the last opener, or the entry when the opener took no focus', () => {
+  const f = fixture(), entry = { focus: vi.fn() }, doc = document as unknown as { activeElement: unknown };
+  f.handle.open('menu', f.opener as unknown as HTMLElement);
+  f.handle.leave();
+  f.opener.focus.mockImplementation(() => { doc.activeElement = f.opener; });
+  f.handle.focusOpener(entry as unknown as HTMLElement);
+  expect(entry.focus).not.toHaveBeenCalled();
+  doc.activeElement = null; f.opener.focus.mockImplementation(() => {});   // hidden: the browser refuses the focus
+  f.handle.focusOpener(entry as unknown as HTMLElement);
+  expect(entry.focus).toHaveBeenCalledOnce();
+});
+
 it('leave restores the home title and clears a stale opener without navigating back', () => {
   const f = fixture();
   f.handle.open('pause', f.opener as unknown as HTMLElement);

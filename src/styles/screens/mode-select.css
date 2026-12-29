@@ -2,7 +2,7 @@
   /* A light veil over the home; it takes the tap beside the panel. The bar stays above it. */
   #m-sub:not([hidden]){position:absolute;inset:0;z-index:1;background:rgba(18,24,52,.18)}
   #m-step1.covered>.home-nav{z-index:2}
-  #m-step1.covered>:is(.home-quick,.open-match){visibility:hidden}
+  #m-step1.covered>:is(.home-quick,.home-sign,.open-match){visibility:hidden}
   .home-nav .home-go[aria-expanded=true]{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
   .play-board{--tile-h:118px;--rows:1;--gap:12px;--above-bar:32px;position:absolute;left:max(12px,var(--safe-area-left));right:calc(12px + var(--safe-area-right));bottom:calc(var(--nav-h) + var(--bar-lift,0px) + var(--safe-area-bottom) + var(--above-bar));
     box-sizing:border-box;max-width:700px;margin-inline:auto;padding:14px 16px 18px;color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));

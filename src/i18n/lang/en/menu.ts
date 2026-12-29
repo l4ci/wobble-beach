@@ -56,6 +56,8 @@ export const enMenu = {
   'menu.main.inventoryLockedToast': 'Wardrobe: create a profile first.',
   'menu.main.watch': 'Watch',
   'menu.main.ranking': 'Ranking',
+  'menu.sign.quests': 'Quests',
+  'menu.sign.questsDone': '{n} of {total} done',
   "menu.main.friends": "Friends",
   "menu.main.friendRequests": "{n} {n|friend request|friend requests}",
   "menu.main.friendsOnline": "{n} {n|friend online|friends online}",

@@ -1,7 +1,7 @@
 /* The weekend medal and its popup (#2992), loaded with ui/components/weekend-medal.ts on a UTC weekend only.
    The medal is 100 x 108 px and stands on the free sand beside the wobble; it takes no row of its own.
    The host-scoped selector outranks `.home-quick button`. */
-.home-quick > button.weekend-bonus{--wk-violet:#7a45f0;position:absolute;z-index:1;box-sizing:border-box;display:block;width:100px;height:108px;min-height:0;margin:0;padding:0;border:0;border-radius:24px;
+.home-quick > button.weekend-bonus{--wk-violet:#7a45f0;position:absolute;z-index:1;box-sizing:border-box;display:block;width:100px;max-width:none;height:108px;min-height:0;margin:0;padding:0;border:0;border-radius:24px;
   background:none;box-shadow:none;color:var(--ink);white-space:nowrap;cursor:pointer;pointer-events:auto;transition:translate .08s}
 .home-quick > button.weekend-bonus:active{transform:none;translate:0 2px}
 @media (hover:hover){.home-quick > button.weekend-bonus:hover:not(:active){translate:0 -2px}}

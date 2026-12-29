@@ -55,6 +55,8 @@ export const deMenu = {
   'menu.main.inventoryLockedToast': 'Umkleide: erst ein Profil anlegen.',
   'menu.main.watch': 'Zuschauen',
   'menu.main.ranking': 'Rangliste',
+  'menu.sign.quests': 'Quests',
+  'menu.sign.questsDone': '{n} von {total} fertig',
   "menu.main.friends": "Freunde",
   "menu.main.friendRequests": "{n} {n|Freundschaftsanfrage|Freundschaftsanfragen}",
   "menu.main.friendsOnline": "{n} {n|Freund online|Freunde online}",

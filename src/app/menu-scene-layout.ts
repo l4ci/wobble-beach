@@ -1,5 +1,6 @@
 import { cameraTransform, homeTarget, HOME_BLOB_X, type HomeViewport, type WardrobeViewport } from '../game/camera';
 import { screenMeta, type ScreenId } from '../config/screens';
+import { signpostPlacement, type SignpostPlacement } from '../render/menu-signpost';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
 
 /** The wobble keeps at least this share of the size it has at menu factor 1; the logo block and the bottom rows give way before it shrinks more (#2584). */
@@ -24,6 +25,10 @@ export function homeScale(k: number, m: { width: number; height: number }, brand
 /** In a lower upright window the pulled-up wardrobe leaves 26px of beach (wardrobe-upright.css, `max-height:599px`), no room for a figure (#2934). */
 const FIGURE_WINDOW = 600;
 
+/** What the signpost (#3083) keeps clear of, beside the logo's letters. The account hint is not here: it goes by itself and lies on top. */
+const SIGN_OBSTACLES = ['#m-step1 .home-top', '#m-step1 .week-flag', '#m-step1 > .open-match', '#m-step1 .home-quick', '#m-step1 .home-nav', '#m-purist'];
+interface SignRead { size: { width: number; height: number }; k: number; obstacles: Rect[] }
+
 /** DOM boundary for scene geometry; rendering and camera math only receive numbers. */
 /** `menuScale` is the menu's zoom factor (#2584); 1 for a window that keeps the phone-sized menu. */
 export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void, menuScale: () => number = () => 1) {
@@ -33,6 +38,11 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   let lowered: WardrobeViewport | undefined;   // the upright free area over the lowered sheet
   let homeStage: HomeViewport | undefined;
   let panelStage: HomeViewport | undefined;   // the part of it that the PLAY panel leaves (#3084)
+  let sign: SignpostPlacement | null = null, signZoom = 1;
+  // The styles hide a board or the event button before this code runs, and the browser then drops its focus: the last focused control is kept.
+  let focused: Element | null = null;
+  document.addEventListener('focusin', e => { focused = e.target as Element; });
+  document.addEventListener('pointerdown', e => { if (!focused?.contains(e.target as Node)) focused = null; });   // a press beside it ends the focus on purpose
   const observed = new WeakSet<Element>();
   // The canvas rect is read once per layout change; reading it every frame can force layout.
   let canvasRect: { el: HTMLCanvasElement; m: { width: number; height: number; left: number; top: number } } | undefined;
@@ -96,17 +106,48 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       if (k === null) el?.style.removeProperty('--home-k'); else el?.style.setProperty('--home-k', String(Math.round(k * 1000) / 1000));
     }
   };
+  const boxed = (r?: Rect | null): r is Rect => !!r && r.right > r.left && r.bottom > r.top;
+  /** The signpost's stylesheet size and what stands around it; null without a board or on a small window, where the styles hide it. */
+  function readSign(root: HTMLElement, m: { left: number; top: number }): SignRead | null {
+    const el = element('#m-sign'), box = el && rect(el, m);
+    const others = SIGN_OBSTACLES.map(selector => element(selector));   // observed even while no signpost stands: one that goes can make room
+    if (!boxed(box)) return null;
+    const k = Number.parseFloat(root.style.getPropertyValue('--home-k')) || menuScale(), drawn = k * signZoom;
+    // The logo's own blocks are as wide as the window; their letters are what the signpost must not cover.
+    const letters = [...document.querySelectorAll('#m-brand .logo .w, #m-brand .menu-subtitle')].map(line => { const r = document.createRange(); r.selectNodeContents(line); return r.getBoundingClientRect(); })
+      .map(r => ({ left: r.left - m.left, top: r.top - m.top, right: r.right - m.left, bottom: r.bottom - m.top }));
+    return { size: { width: (box.right - box.left) / drawn, height: (box.bottom - box.top) / drawn }, k, obstacles: [...others.flatMap(o => o ? [rect(o, m)] : []), ...letters].filter(boxed) };
+  }
+  /** Puts the signpost on the beach, or takes it away and lets the event button show (main-menu.css, `has-sign`). */
+  function placeSign(read: SignRead | null, stage: HomeViewport): void {
+    const next = read && signpostPlacement(stage.width, cameraTransform(stage.width, stage.height, homeTarget(HOME_BLOB_X, stage)), HOME_BLOB_X, read.size, read.k, read.obstacles);
+    const turned = !next !== !sign;
+    sign = next;
+    if (next && read) {
+      const el = element('#m-sign')!;
+      signZoom = next.scale / read.k;
+      el.style.setProperty('--sign-zoom', String(signZoom));
+      el.style.left = `${next.left / next.scale}px`; el.style.top = `${next.top / next.scale}px`;
+    }
+    if (!turned) return;
+    // The event has one button at a time: focus on the one that goes moves to the other.
+    const now = document.activeElement, active = !now || now === document.body ? focused : now, home = element('#m-step1')!;
+    const moves = next ? active?.id === 'm-event' : !!active?.closest('#m-sign');
+    home.classList.toggle('has-sign', !!next);
+    if (!moves) return;
+    const heir = element(next ? '#m-sign-event' : '#m-event');
+    (heir && !heir.hidden ? heir : element('#m-playbig'))?.focus();
+  }
   /** The free stage of the Lobby home: below the logo and the top bar, above the box of the row with the event and Again, whose height does not depend on its buttons (#1126, #3080). */
   function homeViewport(): HomeViewport {
     const m = metrics();
     if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;
     const brand = element('#m-brand .menu-brand'), quick = element('#m-step1 .home-quick'), root = element('#menu')!;
-    const read = () => withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m) })));
+    const read = () => withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m), sign: readSign(root, m) })));
     const k = menuScale();   // the rects are in window pixels, laid out `cur` times larger than at factor 1
     // A window back at factor 1 drops the inner factor before the read: the rects below are then the final ones, and the camera aims once.
     if (k <= 1 && homeKPublished) { publishHomeK(null); homeKPublished = false; }
     let { value: rects, probed } = read();
-    const boxed = (r?: Rect | null): r is Rect => !!r && r.bottom > r.top;
     if (k > 1 && boxed(rects.brand) && boxed(rects.quick)) {
       const cur = Number.parseFloat(root.style.getPropertyValue('--home-k')) || k;
       const fit = homeScale(k, m, rects.brand.bottom / cur, (m.height - rects.quick.top) / cur);
@@ -123,6 +164,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const clear = k > 1 && boxed(rects.brand) ? `${Math.ceil((rects.brand.bottom + 8) / k)}px` : '';
     if (clear) { root.style.setProperty('--brand-clear', clear); brandClearPublished = true; }
     else if (brandClearPublished) { root.style.removeProperty('--brand-clear'); brandClearPublished = false; }
+    placeSign(rects.sign, free);
     // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
     if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = free;
     return free;
@@ -174,14 +216,16 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       // Under the open panel the home is in view without its logo: nothing to unhide.
       const probe = open ? <T,>(read: () => T) => ({ value: read(), probed: false }) : withHomeLayout;
       const { value, probed } = probe(() => {
+        const free = stage();   // places the signpost, which the ball keeps clear of
         const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards
         const obstacles = settled(root, () => [open ? '#m-sub .play-board' : '#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
           const el = element(selector);
           const r = el && rect(el, m);
-          return r && r.right > r.left && r.bottom > r.top ? [r] : [];
+          return boxed(r) ? [r] : [];
         }));
+        if (sign && !open) obstacles.push(sign);   // hidden under the panel (mode-select.css)
         // The prop stands in the zoomed home view, next to the large wobble (#1126).
-        const view = cameraTransform(m.width, m.height, homeTarget(blobX, stage()));
+        const view = cameraTransform(m.width, m.height, homeTarget(blobX, free));
         const placement = homeBallPlacement(m.width, m.height, blobX, obstacles, view);
         return { placement, complete: !!homeStage && element('#m-step1 .home-nav')!.getBoundingClientRect().height > 0 };
       });

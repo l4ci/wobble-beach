@@ -40,6 +40,25 @@ describe('the weekly event is a dialog of the home screen (#3084 AC-11)', () => 
     expect(h.show).not.toHaveBeenCalled();
   });
 
+  it('opens from the board of the signpost, which gets the focus back (#3083)', () => {
+    const h = home();
+    h.d.get('m-sign-event').fire('click');
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(h.d.get('m-sign-event'));
+    expect(h.show).not.toHaveBeenCalled();
+  });
+
+  it('opened by the game, it belongs to the event control in view', () => {
+    const h = home();
+    h.handle.openEvent();
+    expect(dialog.open).toHaveBeenLastCalledWith(h.d.get('m-event'));
+    h.handle.el.classList.add('has-sign');
+    h.handle.openEvent();
+    expect(dialog.open).toHaveBeenLastCalledWith(h.d.get('m-sign-event'));
+    h.d.get('m-sign-event').hidden = true;   // a new player's signpost has no event board
+    h.handle.openEvent();
+    expect(dialog.open).toHaveBeenLastCalledWith(h.d.get('m-playbig'));
+  });
+
   it('opens for another button, which gets the focus back', () => {
     const h = home(), sign = h.d.get('m-week');
     h.handle.openEvent(sign as unknown as HTMLElement);

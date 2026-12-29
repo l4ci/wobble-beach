@@ -35,6 +35,8 @@ export interface QuestsHandle extends ScreenHandle {
   close(): void;
   /** Cleanup when a route or match transition hides this screen. Does not navigate or focus. */
   leave(): void;
+  /** Focus on the control that opened Goals last, for a route back; on `entry` when that control is gone or hidden (#3083). */
+  focusOpener(entry: HTMLElement): void;
 }
 export interface QuestsPorts extends QuestPorts, AchievementListPorts { session: QuestPorts['session'] & AchievementListPorts['session']; query: QuestPorts['query']; cloud?: QuestPorts['cloud']; router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title'> }
 
@@ -43,7 +45,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   const el = insertCard(root, QUESTS_DEF.id, HTML);
   const participants = $('quest-participants');
   let active = false;
-  let origin: HTMLElement | null = null;
+  let origin: HTMLElement | null = null, last: HTMLElement | null = null;
   let from: QuestsFrom = 'menu';
   let selectedId: string | null = null;
   const list = mountQuestList($('quest-content'), ctx, {
@@ -160,10 +162,14 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   applyI18n(el);
   return {
     el, def: QUESTS_DEF, render, close, leave,
+    focusOpener(entry) {
+      last?.focus();
+      if (!last || document.activeElement !== last) entry.focus();
+    },
     open(nextFrom, opener, nextTab) {
       if (!ctx.query.features.quests) return;
       active = true;
-      origin = opener; from = nextFrom; selectedId = profiles()[0]?.id ?? null;
+      origin = last = opener; from = nextFrom; selectedId = profiles()[0]?.id ?? null;
       ctx.router.show(QUESTS_DEF.id);
       achievementsOpened = false;
       tab = nextTab ?? openingTab(goalClaims(ctx, selected(), from === 'pause'));

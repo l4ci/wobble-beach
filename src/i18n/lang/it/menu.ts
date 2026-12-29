@@ -49,6 +49,8 @@ export const itMenu = {
   'menu.main.inventoryLockedToast': 'Guardaroba: prima crea un profilo.',
   'menu.main.watch': 'Guarda',
   'menu.main.ranking': 'Classifica',
+  'menu.sign.quests': 'Missioni',
+  'menu.sign.questsDone': '{n} di {total} fatte',
   "menu.main.friends": "Amici",
   "menu.main.friendRequests": "{n} {n|richiesta di amicizia|richieste di amicizia}",
   "menu.main.friendsOnline": "{n} {n|amico online|amici online}",

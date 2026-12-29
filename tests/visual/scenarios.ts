@@ -1,4 +1,4 @@
-import { showTile } from '../support/play-panel';
+import { EVENT_CONTROL, showTile } from '../support/play-panel';
 import { pickSetupInput } from './menu-entry';
 import { openReplayFixture, openReplayListFixture, finishedReplays } from './replay-viewer-helpers';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
@@ -556,14 +556,14 @@ export const SCENARIOS: Scenario[] = [
   ...headerScenarios,
   ...pauseCustomScenarios,
   ...(['desktop', 'portrait', 'landscape'] as const).map((size, level): Scenario => ({
-    name: `event-popup-${size}`, preset: 'player', viewport: size === 'desktop' ? 'desktop' : 'mobile', compare: 'ref', query: SCENE_QUERY,
+    name: `event-popup-${size}`, preset: size === 'desktop' ? 'playerSignpost' : 'player', viewport: size === 'desktop' ? 'desktop' : 'mobile', compare: 'ref', query: SCENE_QUERY,
     async run(page) {
       await page.routeWebSocket('**/api/signal', socket => {
         socket.onMessage(() => socket.send(JSON.stringify({ t: 'error', code: 'bad-request' })));
       });
       if (size !== 'desktop') await setViewport(page, size === 'portrait' ? { width: 320, height: 568 } : { width: 844, height: 390 });
       await settleScene(page);
-      await click(page, '#m-event');
+      await click(page, EVENT_CONTROL);
       await expect(page.locator('[data-event-status]')).toHaveText('Online nicht verfügbar oder Server-Update nötig. Bot bleibt verfügbar.');
       await click(page, `.event-body .chip[value="${level}"]`);
       await expect(page.locator(`.event-body .chip[value="${level}"]`)).toHaveAttribute('aria-pressed', 'true');
@@ -642,6 +642,16 @@ export const SCENARIOS: Scenario[] = [
   { name: 'main-menu-history', preset: 'playerHistory', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu-history-mobile', preset: 'playerHistory', viewport: 'mobile', compare: 'ref', run: settleMenuScene },
   { name: 'main-menu', preset: 'player', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  // #3083: the signpost with its three boards, by day and in the light of the night.
+  { name: 'main-menu-signpost', preset: 'playerSignpost', viewport: 'desktop', compare: 'ref', run: settleMenuScene },
+  { name: 'main-menu-signpost-night', preset: 'playerSignpost', viewport: 'desktop', compare: 'ref', daytime: 'night', run: async page => {
+    // The time of day is pinned after the boot and the menu's clock stands still here: coming back from the settings draws the light.
+    await click(page, '#settings-button'); await page.keyboard.press('Escape');
+    await expect(page.locator('#m-sign')).toHaveAttribute('style', /--sign-tint: ?rgba/);
+    await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); });
+    await page.mouse.move(640, 300);   // off the settings button, whose tooltip would show
+    await settleMenuScene(page);
+  } },
   { name: 'main-menu-signed-in', preset: 'player', viewport: 'desktop', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-signed-in-mobile', preset: 'player', viewport: 'mobile', compare: 'ref', cloud: true, signedIn: true, run: settleMenuScene },
   { name: 'main-menu-purist', preset: 'playerPurist', viewport: 'desktop', compare: 'ref', run: settleMenuScene },

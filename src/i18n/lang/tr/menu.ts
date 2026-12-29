@@ -49,6 +49,8 @@ export const trMenu = {
   "menu.main.inventoryLockedToast": "Gardırop: önce profil oluştur.",
   "menu.main.watch": "İzle",
   'menu.main.ranking': 'Sıralama',
+  'menu.sign.quests': 'Görevler',
+  'menu.sign.questsDone': '{n}/{total} tamam',
   "menu.main.friends": "Arkadaşlar",
   "menu.main.friendRequests": "{n} arkadaşlık isteği{n||}",
   "menu.main.friendsOnline": "{n} arkadaş çevrimiçi{n||}",

@@ -1,4 +1,4 @@
-import { clickTile, showTile } from '../support/play-panel';
+import { EVENT_CONTROL, clickTile, showTile } from '../support/play-panel';
 import { focusMark } from '../support/focus-mark';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
@@ -7,9 +7,9 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
 /** The built app with a player whose last match had `last` as its tile; the clock stands on a weekday. */
-async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash = '' } = {}): Promise<void> {
+async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash = '', preset = PRESETS.player } = {}): Promise<void> {
   await page.clock.setFixedTime(Date.parse('2026-11-19T12:00:00Z'));
-  await seedPage(page, { preset: PRESETS.player }, last => {
+  await seedPage(page, { preset }, last => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...st, lastPlayedMode: last ? 'bot' : null, lastPlayTile: last ?? undefined, playCounts: last ? { bot: 5 } : {} }));
   }, last);
@@ -26,7 +26,7 @@ test('#3084 AC-1/AC-12: PLAY opens the panel above the bar; the bar stays, the s
   await openPlay(page);
   await finishAnimations(page);
   await expect(page.locator('#m-playbig')).toHaveAttribute('aria-expanded', 'true');
-  for (const id of ['.home-quick', '#m-brand', '#m-event']) await expect(page.locator(id)).not.toBeVisible();
+  for (const id of ['.home-quick', '#m-brand', '#m-event', '#m-sign']) await expect(page.locator(id)).not.toBeVisible();
   const facts = await page.evaluate(() => {
     const board = document.querySelector('.play-board')!.getBoundingClientRect(), bar = document.querySelector('.home-nav')!.getBoundingClientRect();
     const hit = (id: string) => { const b = document.querySelector(id)!, r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
@@ -117,12 +117,12 @@ for (const hash of ['#/play', '#/play/ranked']) test(`#3084 AC-10: the address $
 });
 
 test('#3084 AC-11: the event button opens the details on the home screen; the panel has no entry of it @desktop @mobile', async ({ page }) => {
-  await boot(page);
-  await page.click('#m-event');
+  await boot(page, 'bot', { preset: PRESETS.playerSignpost });
+  await page.click(EVENT_CONTROL);
   await expect(page.locator('#weekly-event-details')).toBeVisible();
   await expect(panel(page)).toBeHidden();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#m-event')).toBeFocused();
+  await expect(page.locator(EVENT_CONTROL)).toBeFocused();
   await openPlay(page);
   await expect(page.locator('#m-sub [data-event-name], #weekly-event-toggle')).toHaveCount(0);
 });

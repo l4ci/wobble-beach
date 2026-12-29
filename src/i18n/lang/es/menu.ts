@@ -49,6 +49,8 @@ export const esMenu = {
   'menu.main.inventoryLockedToast': 'Vestuario: crea primero un perfil.',
   'menu.main.watch': 'Ver partidos',
   'menu.main.ranking': 'Ranking',
+  'menu.sign.quests': 'Misiones',
+  'menu.sign.questsDone': '{n} de {total} hechas',
   "menu.main.friends": "Amigos",
   "menu.main.friendRequests": "{n} {n|solicitud de amistad|solicitudes de amistad}",
   "menu.main.friendsOnline": "{n} {n|amigo en línea|amigos en línea}",

@@ -8,7 +8,7 @@ import { mountWeekendBonus } from '../components/weekend-bonus';
 import { goalClaims, goalClaimSum } from '../components/goal-claims';
 import type { EconomyPorts } from '../contracts/economy';
 import { againMode, firstMatchDue, type AgainMode } from '../../profile/play-history';
-import { startNextCareer, type CareerPorts } from './career-model';
+import { careerEntry, startNextCareer, type CareerPorts } from './career-model';
 import { twoPlayerLock } from '../device-lock';
 import type { TextKey } from '../../i18n';
 import { modeIcon } from '../components/mode-icons';
@@ -37,6 +37,9 @@ import { audioCtx } from '../../audio/context';
 import { NEWS, playtestUnread, unreadCount } from '../../data/news';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { eventRemaining, eventTimeLeft, mountWeeklyEventDialog, timeLeftHtml } from '../components/weekly-event-entry';
+import { careerState } from '../../profile/career';
+import { shownDaytime } from '../../profile/features';
+import { signTint } from '../../render/menu-signpost';
 import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 
@@ -60,6 +63,15 @@ const NAV_ICONS = {
 const AGAIN_ICON = ICON('', '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>');
 /** The modes as the Again button names them (#3080). */
 const AGAIN_NAMES: Record<AgainMode, TextKey> = { bot: 'menu.main.quickBot', online: 'menu.main.online', '2p': 'menu.mode.2p', tournament: 'menu.mode.tour', bots: 'menu.mode.bots', career: 'screens.career.title' };
+
+/** The wood of a board of the signpost (#3083): a plank that ends in an arrow. */
+const signWood = (plank: string): string => `<svg class="sign-wood" viewBox="0 0 232 52" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="sign-plank" d="${plank}"/><path class="sign-grain" d="M26 15q60-5 176 1M28 38q80 5 172-1M150 27q30-4 50 0"/><path class="sign-light" d="${plank}"/><path class="sign-edge" d="${plank}"/></svg>`;
+const POINTS_RIGHT = signWood('M3 4 210 2 230 26 209 50 4 48 1 26Z'), POINTS_LEFT = signWood('M22 2 229 4 231 25 228 49 23 50 2 26Z');
+const SIGN_HTML = `<div class="home-sign fly d1" id="m-sign" hidden><span class="sign-post" aria-hidden="true"></span>
+      <button type="button" class="sign-board" id="m-sign-event" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details" hidden>${POINTS_RIGHT}<span class="sign-icon">${modeIcon('weekly')}</span><span class="sign-text"><b id="m-sign-event-name" data-fit data-fit-min="11"></b><small class="sign-when">${timeLeftHtml('id="m-sign-event-time"')}<span id="m-sign-event-title"></span></small></span></button>
+      <button type="button" class="sign-board" id="m-sign-career" hidden>${POINTS_LEFT}<span class="sign-icon">${modeIcon('career')}</span><span class="sign-text"><b data-fit data-fit-min="11" data-i18n="screens.career.title"></b><small id="m-sign-career-next" data-fit data-fit-min="11"></small></span></button>
+      <button type="button" class="sign-board" id="m-sign-quests" hidden>${POINTS_RIGHT}<span class="sign-icon">${NAV_ICONS.quests}</span><span class="sign-text"><b data-fit data-fit-min="11" data-i18n="menu.sign.quests"></b><small id="m-sign-quests-done" data-fit data-fit-min="11"></small></span><span class="sign-dots" id="m-sign-dots" aria-hidden="true"></span></button>
+    </div>`;
 
 /**
  * Lobby home (#1126, #3080): one top row with the profile, the icons and the gold (an upright phone has the icons under the row), the
@@ -88,6 +100,7 @@ const HTML = `<div id="m-brand" hidden>
       </div>
     </div>
     <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
+    ${SIGN_HTML}
     <div class="home-quick fly d1">
       <button type="button" class="event-chip" id="m-event" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small>· <span class="event-chip-title"><span id="m-event-title"></span> · </span>${timeLeftHtml('id="m-event-time"')}</small></span></button>
       <button type="button" class="again" id="m-again" hidden>${AGAIN_ICON}<span id="m-again-text"></span></button>
@@ -142,7 +155,7 @@ export interface MainMenuPorts {
   actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons' | 'itemSeasonRemaining'>;
   screens: { modeSelect: ScreenHandle };
-  session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'lastPlayedMode' | 'firstMatch'>;
+  session: Pick<SessionView, 'daytime' | 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'lastPlayedMode' | 'firstMatch'>;
   /** Starts a new player's first match from PLAY; absent, Again never offers Career. */
   career?: CareerPorts;
   quests?: UiContext['quests'];
@@ -206,7 +219,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   }
   ctx.achievementRewards?.subscribe(() => renderGoals(false));
   $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
-  ctx.quests?.subscribe(() => renderGoals(false));
+  ctx.quests?.subscribe(() => { renderGoals(false); renderSign(); });
 
   const visible = () => !el.hidden && !root.hidden && !root.classList.contains('hidden');
   const rail = el.querySelector<HTMLElement>('.home-rail')!;
@@ -308,8 +321,17 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     quick: event => { backToEvent(); events.quick(event); },
     host: event => { backToEvent(); events.host(event); },
   }, eventOpener) : null;
-  function openEvent(opener: HTMLElement = $('m-event')): void { eventOpener = opener; eventDialog?.open(opener); }
-  $('m-event').addEventListener('click', () => openEvent());
+  /** The event has one button at a time: its board of the signpost (#3083) or the event button. A new player's signpost has no such board. */
+  const eventControl = (): HTMLElement => $(!el.classList.contains('has-sign') ? 'm-event' : $('m-sign-event').hidden ? 'm-playbig' : 'm-sign-event');
+  function openEvent(opener: HTMLElement = eventControl()): void { eventOpener = opener; eventDialog?.open(opener); }
+  $('m-event').addEventListener('click', () => openEvent($('m-event')));
+  $('m-sign-event').addEventListener('click', () => openEvent($('m-sign-event')));
+  $('m-sign-career').addEventListener('click', () => {
+    const closed = openMatchReason(ctx.openMatch);   // as the career in the PLAY panel: a match in progress closes it (#2407)
+    if (closed) { toast(closed); return; }
+    el.dataset.returnFocus = 'm-sign-career'; ctx.career?.open('menu');
+  });
+  $('m-sign-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-sign-quests'), 'daily'));
   // Again (#3080) repeats the last played mode at once. A cancelled search leads back to it.
   $('m-again').addEventListener('click', () => {
     const online = again() === 'online';
@@ -374,6 +396,35 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     $('m-event-time').textContent = eventTimeLeft(event.endsAt, now);
     chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${eventRemaining(event.endsAt, now)}`);
   }
+  const setText = (id: string, text: string): void => { if ($(id).textContent !== text) $(id).textContent = text; };
+  /**
+   * The signpost on the beach of a desktop (#3083): the weekly event, the next career opponent and today's quests. A new player, with no
+   * finished match, sees only the quests. The scene layout gives it its place, or shows the event button when there is no room.
+   */
+  function renderSign(): void {
+    const { features } = ctx.query, { profile, stats } = ctx.session, own = profile ? stats[profile.id] : undefined;
+    const step = own?.careerStep ?? 0, fresh = !!profile && features.quests && !own?.games && step === 0;
+    const ports = ctx.weeklyEvent, career = !!profile && features.career && !!ctx.career && !careerState(step).complete && !fresh;
+    if (ports && !fresh) {
+      const now = ports.now(), event = weeklyEventAt(now), name = t(event.nameKey);
+      setText('m-sign-event-name', name); setText('m-sign-event-title', `${t('event.title')} ·`); setText('m-sign-event-time', eventTimeLeft(event.endsAt, now));
+      $('m-sign-event').setAttribute('aria-label', `${name}, ${t('event.title')}, ${eventRemaining(event.endsAt, now)}`);
+    }
+    if (career) {
+      setText('m-sign-career-next', careerEntry(step).label);
+      $('m-sign-career').setAttribute('aria-disabled', String(openMatchReason(ctx.openMatch) !== null));
+    }
+    const quests = !!profile && features.quests, today = quests ? ctx.quests?.view(profile.id).state?.daily.quests : undefined;
+    // While the quests load, or cannot, the board has only its name.
+    const done = today?.map(quest => quest.progress >= quest.target).sort((a, b) => Number(b) - Number(a)) ?? [];
+    setText('m-sign-quests-done', today ? t('menu.sign.questsDone', { n: done.filter(Boolean).length, total: done.length }) : '');
+    const dots = done.map(on => on ? '<i class="on"></i>' : '<i></i>').join('');
+    if ($('m-sign-dots').innerHTML !== dots) $('m-sign-dots').innerHTML = dots;
+    const event = !!ports && !fresh, sign = $('m-sign');
+    // Written only on a change: each write wakes the observers that fit the labels.
+    for (const [node, on] of [[$('m-sign-event'), event], [$('m-sign-career'), career], [$('m-sign-quests'), quests], [sign, event || career || quests]] as const) if (node.hidden === on) node.hidden = !on;
+    if (!sign.hidden) sign.style.setProperty('--sign-tint', signTint(shownDaytime(ctx.session.daytime, features)));
+  }
   /**
    * The Friends tile (#2326) in the left half of the bar, after the wardrobe: on every build with accounts. A signed-out player's
    * tile opens the pitch (#2542) and carries no mark; without accounts the bar is unchanged. A signed-in player's mark counts the
@@ -413,6 +464,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     openMatch?.render();
     renderAgain();
     renderEvent(); eventDialog?.render();
+    renderSign();
     renderWeek();
     weekend.render();
     const { locked, title } = inventoryTile(ctx.session.profile);
@@ -486,8 +538,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     renderEvent(); eventDialog?.render(); weekend.render();
   }
   const doc = el.ownerDocument;
-  // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself.
-  doc?.defaultView?.setInterval(() => { if (el.isConnected) { renderWeek(); refreshMinute(); } }, 1000);
+  // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself. The signpost follows the clock and the light.
+  doc?.defaultView?.setInterval(() => { if (el.isConnected) { renderWeek(); refreshMinute(); if (visible()) renderSign(); } }, 1000);
   if (events) doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') { minute = -1; refreshMinute(); } });
   const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent };
   return handle;
