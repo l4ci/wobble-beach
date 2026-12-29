@@ -1,7 +1,8 @@
+import type { PlayTile } from '../config/play-tiles';
 import type { PlayHistoryMode, Settings } from '../config/types';
 import { visibleFeatures } from './features';
 
-type History = Pick<Settings, 'playCounts' | 'lastPlayedMode'>;
+type History = Pick<Settings, 'playCounts' | 'lastPlayedMode' | 'lastPlayTile'>;
 export type AgainMode = Exclude<PlayHistoryMode, 'event'>;
 
 /**
@@ -11,6 +12,14 @@ export type AgainMode = Exclude<PlayHistoryMode, 'event'>;
  */
 export function againMode({ lastPlayedMode: mode }: Pick<History, 'lastPlayedMode'>, { career = true, twoPlayers = true } = {}): AgainMode | null {
   return !mode || mode === 'event' || (mode === 'career' && !career) || (mode === '2p' && !twoPlayers) ? null : mode;
+}
+
+/**
+ * The tile the PLAY panel opens on (#3084): the one of the last start. A save from before it knows the mode only, and Online then reads as
+ * Quick match. The weekly event has no tile and leaves the one before it; null without any match.
+ */
+export function lastPlayTile({ lastPlayTile: tile, lastPlayedMode: mode }: Pick<History, 'lastPlayedMode' | 'lastPlayTile'>): PlayTile | null {
+  return tile ?? (mode === 'online' ? 'quick' : mode === 'event' ? null : mode);
 }
 
 /** A new player's first match (#2160): `due` after onboarding in this page session, `playing` from its start, null otherwise. */
@@ -25,8 +34,10 @@ export function firstMatchDue(s: Pick<Settings, 'purist'> & { readonly firstMatc
   return s.firstMatch === 'due' && !!s.profile && visibleFeatures(s).career;
 }
 
-/** Called once per actual match start; saturating avoids an invalid counter after a very long device lifetime. */
-export function recordPlay(history: History, mode: PlayHistoryMode): void {
+/** Called once per actual match start (`mode` null: a match outside the history that has a tile, the Bonus Run); saturating avoids an invalid counter after a very long device lifetime. */
+export function recordPlay(history: History, mode: PlayHistoryMode | null, tile: PlayTile | null): void {
+  if (tile) history.lastPlayTile = tile;
+  if (!mode) return;
   history.playCounts[mode] = Math.min(Number.MAX_SAFE_INTEGER, history.playCounts[mode] + 1);
   history.lastPlayedMode = mode;
 }

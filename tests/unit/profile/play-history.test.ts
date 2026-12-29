@@ -25,12 +25,12 @@ describe('again: the mode the home screen repeats (#3080)', () => {
 describe('play history', () => {
   it('counts starts in settings, survives reload, and saturates safely', () => {
     const st = defaultSettings();
-    recordPlay(st, 'online'); recordPlay(st, 'online'); recordPlay(st, 'event');
+    recordPlay(st, 'online', 'quick'); recordPlay(st, 'online', 'quick'); recordPlay(st, 'event', null);
     expect(st.lastPlayedMode).toBe('event');
     expect(st.playCounts).toMatchObject({ online: 2, event: 1, bot: 0 });
     expect(decodeSettings(encodeSettings(st), defaultSettings())).toEqual(st);
     st.playCounts.online = Number.MAX_SAFE_INTEGER;
-    recordPlay(st, 'online');
+    recordPlay(st, 'online', 'quick');
     expect(st.playCounts.online).toBe(Number.MAX_SAFE_INTEGER);
   });
 });

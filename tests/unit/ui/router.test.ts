@@ -78,4 +78,33 @@ describe('ScreenRouter', () => {
     r.show('m-sub');
     expect(el.b.hidden).toBe(false);
   });
+
+  describe('a screen that stands on another one (#3084)', () => {
+    const over = () => {
+      const r = new ScreenRouter(), home = fake(), panel = fake(), card = fake();
+      r.register({ id: 'm-step1', group: 'menu' }, home);   // registered first: the screen on top still wins
+      r.register({ id: 'm-sub', group: 'menu', over: 'm-step1' }, panel);
+      r.register({ id: 'm-step2', group: 'menu' }, card);
+      return { r, shown: () => [home, panel, card].map(h => !h.hidden) };
+    };
+    it('keeps the screen below in view and is the visible one', () => {
+      const { r, shown } = over();
+      r.show('m-step1'); r.show('m-sub');
+      expect(shown()).toEqual([true, true, false]);
+      expect(r.visible()).toBe('m-sub');
+    });
+    it('brings the screen below back from a card, and an address opens both', () => {
+      const { r, shown } = over();
+      r.show('m-step2'); expect(shown()).toEqual([false, false, true]);
+      r.show('m-sub');
+      expect(shown()).toEqual([true, true, false]);
+      expect(r.visible()).toBe('m-sub');
+    });
+    it('goes when the screen below is shown alone', () => {
+      const { r, shown } = over();
+      r.show('m-sub'); r.show('m-step1');
+      expect(shown()).toEqual([true, false, false]);
+      expect(r.visible()).toBe('m-step1');
+    });
+  });
 });

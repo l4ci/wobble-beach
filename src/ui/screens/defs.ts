@@ -22,6 +22,7 @@ export function screenDef(id: ScreenId): ScreenDef {
   return {
     id, group: meta.group,
     ...(primary ? { primary } : {}),
+    ...(meta.over ? { over: meta.over } : {}),
     ...(meta.backResolver ? { back: (root: HTMLElement) => root.querySelector<HTMLElement>('#ob-profile:not([hidden]) #ob-back, #ob-loginview:not([hidden]) #ob-login-back') } : {}),
   };
 }

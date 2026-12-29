@@ -58,7 +58,7 @@ describe('recording actual play starts', () => {
     recordStartedPlay(session, save);
     expect(session.playCounts).toMatchObject({ bot: 1, career: 2, event: 0 });
     expect(session.lastPlayedMode).toBe('career');
-    expect(save.mock.calls).toEqual([['career'], ['bot'], ['career']]);
+    expect(save.mock.calls).toEqual([['career', 'career'], ['bot', 'bot'], ['career', 'career']]);
   });
 });
 
@@ -74,7 +74,7 @@ it('persists only history, preserving preferences and tournament players across 
   const settings = { ...defaultSettings(), mode: 'tournament' as const, level: 2, playerColor: 'Rot' as const };
   const players = [{ name: 'Saved', color: 'Blau' as const, device: 'arrows' as const, profileId: null }];
   await repo.saveSettings(settings, players);
-  await Promise.all([persistStartedPlay(repo, 'online'), persistStartedPlay(repo, 'online'), persistStartedPlay(repo, 'event')]);
-  expect(await repo.loadSettings()).toEqual({ ...settings, playCounts: { ...settings.playCounts, online: 2, event: 1 }, lastPlayedMode: 'event' });
+  await Promise.all([persistStartedPlay(repo, 'online', 'ranked'), persistStartedPlay(repo, 'online', 'ranked'), persistStartedPlay(repo, 'event', null)]);
+  expect(await repo.loadSettings()).toEqual({ ...settings, playCounts: { ...settings.playCounts, online: 2, event: 1 }, lastPlayedMode: 'event', lastPlayTile: 'ranked' });
   expect(await repo.loadTourPlayers()).toEqual(players);
 });

@@ -1,0 +1,12 @@
+/** The tiles of the PLAY panel (#3084) by tab, in their order. A tile is finer than a play mode: Quick match and Ranked are both `online`. */
+export const PLAY_TABS = {
+  online: ['quick', 'ranked', 'friend', 'cup'],
+  solo: ['bot', 'career', 'run', 'bots'],
+  two: ['2p', 'tournament'],
+} as const;
+export type PlayTab = keyof typeof PLAY_TABS;
+export type PlayTile = typeof PLAY_TABS[PlayTab][number];
+
+export const PLAY_TILES: readonly PlayTile[] = Object.values(PLAY_TABS).flat();
+/** The tab that holds a tile. */
+export const tabOfTile = (tile: PlayTile): PlayTab => (Object.keys(PLAY_TABS) as PlayTab[]).find(tab => (PLAY_TABS[tab] as readonly PlayTile[]).includes(tile))!;

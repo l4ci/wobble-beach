@@ -8,6 +8,7 @@ import { BIND_SETS, DEFAULT_BINDINGS, KEY_ACTIONS, cloneBindings, type Bindings 
 import { validValue, validateBindings } from '../profile/bindings-rules';
 import { COLORS } from '../data/colors';
 import type { ColorName } from '../data/colors';
+import { PLAY_TILES } from '../config/play-tiles';
 import { PLAY_HISTORY_MODES, POINT_SOUND_STYLES } from '../config/types';
 import type { Device, FxFlags, Settings, TourPlayerSeed } from '../config/types';
 import { FALLBACK_PLAYER_NAME } from './profile-codec';
@@ -27,6 +28,7 @@ export function defaultSettings(): Settings {
     mode: 'bot',
     playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 },
     lastPlayedMode: null,
+    lastPlayTile: undefined, // Tile of the last start (#3084); absent like viewZoom, so old saves keep their bytes
     playerNames: ['', ''],
     tourFormat: 'single',
     coopProf: ['__active', null],
@@ -126,6 +128,7 @@ export function decodeSettings(raw: string | null, defaults: Settings): Settings
   if (MODES.includes(st.mode)) out.mode = st.mode;
   // Missing history is a migration to empty, independent of the old setup preference.
   out.lastPlayedMode = PLAY_HISTORY_MODES.includes(st.lastPlayedMode) ? st.lastPlayedMode : null;
+  out.lastPlayTile = PLAY_TILES.includes(st.lastPlayTile) ? st.lastPlayTile : undefined;
   for (const mode of PLAY_HISTORY_MODES) {
     const count: unknown = st.playCounts && typeof st.playCounts === 'object' && !Array.isArray(st.playCounts) ? st.playCounts[mode] : undefined;
     out.playCounts[mode] = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : 0;

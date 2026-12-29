@@ -7,6 +7,8 @@ export type ScreenGroup = 'menu' | 'overlay';
 export interface ScreenDef {
   id: ScreenId;
   group: ScreenGroup;
+  /** The screen this one stands on: it stays in view while this one shows. */
+  over?: ScreenId;
   /** id of the element to focus first, or a resolver receiving the screen root. */
   primary?: string | ((root: HTMLElement) => HTMLElement | null);
   /**
@@ -37,12 +39,14 @@ export class ScreenRouter {
     return this.entries.find(e => e.def.id === id);
   }
 
-  /** Shows `id`, hides every other screen of the same group. Other groups are untouched. */
+  /** Shows `id` (and the screen it stands on), hides every other screen of the same group. Other groups are untouched. */
   show(id: ScreenId): void {
     const target = this.find(id);
     if (!target) return;
+    const below = target.def.over ? this.find(target.def.over) : undefined;
     this.run(() => {
-      for (const e of this.entries) if (e !== target && e.def.group === target.def.group) e.host.hidden = true;
+      for (const e of this.entries) if (e !== target && e !== below && e.def.group === target.def.group) e.host.hidden = true;
+      if (below) below.host.hidden = false;
       target.host.hidden = false;
       this.onShow?.(id);
     });
@@ -66,9 +70,11 @@ export class ScreenRouter {
     return this.find(id)?.host.hidden === false;
   }
 
-  /** First non-hidden screen in registration order. */
+  /** The screen on top: the first non-hidden one in registration order that no other visible screen stands on. */
   visible(): ScreenId | null {
-    for (const e of this.entries) if (!e.host.hidden) return e.def.id;
+    for (const { def, host } of this.entries) {
+      if (!host.hidden && !this.entries.some(on => on.def.over === def.id && !on.host.hidden)) return def.id;
+    }
     return null;
   }
 
