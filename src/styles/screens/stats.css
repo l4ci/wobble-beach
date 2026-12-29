@@ -27,8 +27,6 @@
   /* The value shrinks with its length (--n, in characters) and stays on one line; .64em is a digit of the display face. */
   .st-tile b{display:block;font:400 min(1.375rem,calc(96 * var(--cqw) / (var(--n,1) * .64)))/1.2 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
   .st-tile span{display:block;hyphens:manual;overflow-wrap:anywhere;font-size:var(--text-smaller);font-weight:600;line-height:1.2;color:var(--text-hint)}
-  /* The achievements over the pause list open at the height of My profile, so its tabs stay in place. */
-  #menu:has(#m-stats:not([hidden]) > #st-tabs:not([hidden])){align-items:flex-start}
 
   /* The picture of an empty list: replays and tournaments between devices. */
   .st-hero{--fig:154px;height:178px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}

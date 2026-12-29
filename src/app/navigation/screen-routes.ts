@@ -9,7 +9,7 @@ import type { ProfileHandle } from '../../ui/screens/profile';
 import { enterScreen, type EnterableScreen } from '../../ui/screens/types';
 import type { LeaderboardFrom } from '../../ui/context';
 import type { QuestsFrom } from '../../ui/screens/quests';
-import type { StatsHandle } from '../../ui/screens/stats';
+import type { GoalsTab } from '../../ui/components/goal-claims';
 import type { OwnProfileHandle } from '../../ui/screens/own-profile';
 import type { SettingsHandle } from '../../ui/screens/settings';
 import type { OnlineStatusHandle } from '../../ui/screens/online-status';
@@ -19,10 +19,12 @@ import type { Menu } from '../menu';
 import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
 import type { WatchTab } from '../../ui/contracts/live-watch';
 import type { ShopTabId } from '../../profile/shop';
-import { FORMER_INVITE_PATH, screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
+import { FORMER_ACHIEVEMENTS_PATH, FORMER_INVITE_PATH, screenMeta, screenPath, type DynamicScreenRoute, type ScreenId } from '../../config/screens';
 import { NEWS, newsIdFromPath } from '../../data/news';
 import { isPublicId, isTourRoom } from '@wobble/shared/protocol';
 
+/** Goals, or the former address of the achievements, which are a tab of it (#3085). */
+const goalsPath = (path: string): boolean => path === screenPath('m-quests-screen') || path === FORMER_ACHIEVEMENTS_PATH;
 const modeName = (mode: GameMode): string => mode === '2p' ? 'local' : mode;
 const routeMode = (name: string): GameMode | null => name === 'local' ? '2p' : ['bot', 'bots', 'online', 'tournament'].includes(name) ? name as GameMode : null;
 interface RouteDeps {
@@ -33,7 +35,6 @@ interface RouteDeps {
   newProfile: { open(): void };
   /** The Account window (#2888). */
   account: { show(): void };
-  stats: Pick<StatsHandle, 'show' | 'from'>;
   /** The screen-leave table (#2105), shared with the direct show path. */
   leave: Pick<ScreenLeave, 'route'>;
   settings: Pick<SettingsHandle, 'target'>;
@@ -49,7 +50,7 @@ interface RouteDeps {
   /** Runs `run` once the screen is mounted: at once, or when a screen fetched on first open has arrived (#1878). */
   whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
-  openQuests(from: QuestsFrom): void;
+  openQuests(from: QuestsFrom, tab?: GoalsTab): void;
   /** Restore the quest entry after history leaves the card; leave() clears its saved opener. */
   focusQuests(from: QuestsFrom): void;
   openInventory(): void;
@@ -113,8 +114,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (screen) enterScreen(screen);
     if (id === 'm-step1') d.homeTitle();
   }
-  /** Whether `screen` is the pause list or one of the two screens it opens: My profile and the achievements. */
-  const overPause = (screen: ScreenId | null): boolean => screen === 'm-pause' || (screen === 'm-me' && d.ownProfile.from() === 'pause') || (screen === 'm-stats' && d.stats.from() === 'pause');
+  /** Whether `screen` is the pause list or My profile opened from it. */
+  const overPause = (screen: ScreenId | null): boolean => screen === 'm-pause' || (screen === 'm-me' && d.ownProfile.from() === 'pause');
   let returning = false;
   /** Address of the unknown route on the 404 screen; route() reports it so the address bar keeps it and a reload shows 404 again. */
   let missing = '';
@@ -168,16 +169,12 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (ownProfilePath(path)) { d.menu.showContainer(); d.ownProfile.open(opener); return; }
-    if (path === screenPath('m-stats')) {
-      if (!visibleFeatures(s).achievements) { unavailable(); return; }
-      d.menu.showContainer(); d.stats.show(opener);
-      return;
-    }
-    if (path === screenPath('m-quests-screen')) {
+    // The former address of the achievements becomes `/quests` through route().
+    if (goalsPath(path)) {
       if (!visibleFeatures(s).quests) { unavailable(); return; }
       const from = hasMatch() && paused() ? 'pause' : 'menu', back = returning;
       d.whenMounted('m-quests-screen', () => {
-        d.menu.showContainer(); d.openQuests(from); d.replayScreen('m-quests-screen', back);
+        d.menu.showContainer(); d.openQuests(from, path === FORMER_ACHIEVEMENTS_PATH ? 'ach' : undefined); d.replayScreen('m-quests-screen', back);
       });
       return;
     }
@@ -251,7 +248,7 @@ export function createScreenRoutes(d: RouteDeps) {
       const mode = routeMode(match[1])!;
       const owned = d.entryIdentity();
       if (hasMatch() && s.mode === mode && (owned === undefined || owned === s.matchIdentity)) {
-        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-stats' || previous === 'm-me') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
+        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-me') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
         else d.menu.closeMenu();
       } else if (mode === 'bot' && d.openMatchHeld()) show('m-step1');
       else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
@@ -266,10 +263,10 @@ export function createScreenRoutes(d: RouteDeps) {
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
     if (path === screenPath('m-settings') || (editorPath(path) && d.settings.target())) return false;
-    // My profile and the achievements over the paused match are the same kind of detour.
-    if ((ownProfilePath(path) || path === screenPath('m-stats')) && overPause(d.router.visible())) return false;
-    // Quests is a detour over the pause list; other departures still use Leave/Stay.
-    if (path === screenPath('m-quests-screen') && paused() && (d.router.visible() === 'm-pause' || d.router.visible() === 'm-quests-screen')) return false;
+    // My profile over the paused match is the same kind of detour.
+    if (ownProfilePath(path) && overPause(d.router.visible())) return false;
+    // Goals is a detour over the pause list; other departures still use Leave/Stay.
+    if (goalsPath(path) && paused() && (d.router.visible() === 'm-pause' || d.router.visible() === 'm-quests-screen')) return false;
     const identity = d.entryIdentity();
     const current = identity === undefined || identity === null || identity === s.matchIdentity;
     return !current || (path !== matchRoute() && path !== `${matchRoute()}/pause`);

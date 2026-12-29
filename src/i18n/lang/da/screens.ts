@@ -169,7 +169,6 @@ export const daScreens = {
   'screens.ach.claimAria': "Hent {gold} guld for {name}",
   'screens.ach.claimedTitle': "+{gold} guld",
   'screens.ach.rewardReady': "Belønning klar: {gold} guld",
-  'screens.ach.openClaims': "{n} {n|belønning|belønninger} at hente",
   'screens.shop.owned': "Ejes",
   'screens.shop.notOwned': 'Ikke ejet',
   'screens.shop.short': "Mangler {missing} guld",

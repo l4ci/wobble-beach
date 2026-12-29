@@ -2,7 +2,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { QuestInstance, QuestState } from '../../../src/config/quests';
 import { loadLang, setLang, t } from '../../../src/i18n';
 import { calendarAt } from '../../../src/profile/quest-calendar';
-import { questClaimCount, questLineRow, questOpenCount, questsAllCredited } from '../../../src/ui/components/quests';
+import { questLineRow } from '../../../src/ui/components/quests';
+import { questClaimCount } from '../../../src/ui/components/goal-claims';
 import { questHelpWhat, questParamName } from '../../../src/ui/components/quest-help';
 
 // One feature file, not the per-component quest suites (#1662): the W15 text, help and event-end cases share the event
@@ -53,14 +54,9 @@ describe('W15 row', () => {
 describe('ended quests in the counts', () => {
   const state = (...weekly: QuestInstance[]): QuestState => ({ schemaVersion: 1, settlementSequence: 0, zone: ZONE, archived: [],
     daily: { key: '2026-11-23', kind: 'daily', catalogueVersion: 1, quests: [] }, weekly: { key: '2026-11-23', kind: 'weekly', catalogueVersion: 2, quests: weekly } });
-  it('excludes an ended quest from open, claim and all-credited', () => {
-    const open = state(w15()), done = state(w15({ progress: 3 }));
-    expect(questOpenCount(open, during)).toBe(1);
-    expect(questOpenCount(open, after)).toBe(0);
-    expect(questClaimCount(done, during)).toBe(1);
-    expect(questClaimCount(done, after)).toBe(0);
-    const paid = w15({ id: 'p:W05:U', typeId: 'W05', slot: 'U', params: {}, progress: 1, receipt: 'r' } as Partial<QuestInstance>);
-    expect(questsAllCredited(state(w15(), paid), [], during)).toBe(false);
-    expect(questsAllCredited(state(w15(), paid), [], after)).toBe(true);
+  it('excludes an ended quest from the claims', () => {
+    const done = state(w15({ progress: 3 }));
+    expect(questClaimCount(done, 'weekly', during)).toBe(1);
+    expect(questClaimCount(done, 'weekly', after)).toBe(0);
   });
 });

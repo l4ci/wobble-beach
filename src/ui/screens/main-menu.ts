@@ -5,14 +5,10 @@ import { weekBall } from '../../data/balls';
 import { runningWeek } from '../../data/theme-weeks';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { mountWeekendBonus } from '../components/weekend-bonus';
-import { questSummary, questOpenCount, questClaimCount, questsAllCredited } from '../components/quests';
+import { goalClaims, goalClaimSum } from '../components/goal-claims';
 import type { EconomyPorts } from '../contracts/economy';
-import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import { againMode, firstMatchDue, type AgainMode } from '../../profile/play-history';
 import { startNextCareer, type CareerPorts } from './career-model';
-import { openClaimCount } from '../../profile/achievements';
-import { serverClaimCount } from '../../profile/server-achievements';
-import { ownedCounts } from '../../data/achievements';
 import { twoPlayerLock } from '../device-lock';
 import type { TextKey } from '../../i18n';
 import { modeIcon } from '../components/mode-icons';
@@ -43,7 +39,6 @@ import { weeklyEventAt } from '@wobble/shared/protocol';
 import { eventRemaining, eventTimeLeft, timeLeftHtml } from '../components/weekly-event-entry';
 import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
-import { escapeHtml as esc } from '@wobble/shared/text';
 
 /** The name on the menu flag of each open theme week (#2950). It is in the first load, so a week gets its name here only when it opens. */
 export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy' };
@@ -59,7 +54,7 @@ const NAV_ICONS = {
   wardrobe: ICON('<path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/>', '<path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/>'),
   quests: ICON('', '<path d="M9 5h11M9 12h11M9 19h11M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/>'),
   friends: ICON('<circle class="ic-fill" style="fill:#2ecc71" cx="9" cy="8" r="3.5"/>', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14a5 5 0 0 1 5.5 5"/>'),
-  achievements: ICON('<path class="ic-fill" style="fill:var(--sun)" d="M7 3h10v6a5 5 0 0 1-10 0z"/>', '<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3q0 4 5 4M17 5h4v3q0 4-5 4M12 14v5M8 21h8M9 19h6"/>'),
+  ranking: '<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M9 21V5h6v16z"/><path d="M9 21V5h6v16M3 21v-7h6M15 21V10h6v11M2 21h20"/></svg>',
 };
 
 const AGAIN_ICON = ICON('', '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>');
@@ -87,7 +82,6 @@ const HTML = `<div id="m-brand" hidden>
       <div class="home-tools">
         <div class="home-rail fly">
           <button class="home-icon" id="m-replays1" type="button" data-i18n-aria-label="menu.main.watch"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="2.5" y="6.5" width="19" height="13" rx="3"/><path d="m10 10 5 3-5 3zM8 2.5l4 4 4-4"/></svg></button>
-          <button class="home-icon" id="m-board1" type="button" data-i18n-aria-label="screens.title.leaderboard" hidden><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M9 21V5h6v16z"/><path d="M9 21V5h6v16M3 21v-7h6M15 21V10h6v11M2 21h20"/></svg></button>
           <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-dot" id="m-news-badge" aria-hidden="true" hidden></span></button>
         </div>
         <button type="button" class="gold-chip fly" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b><small id="m-gold-pending" hidden></small></button>
@@ -105,8 +99,8 @@ const HTML = `<div id="m-brand" hidden>
       </div>
       <button class="home-go" id="m-playbig" type="button"><span class="nav-label" data-fit data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
-      <button id="m-quests" type="button" hidden><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
-      <button id="m-ach1" type="button">${NAV_ICONS.achievements}<span class="nav-label" data-fit data-i18n="menu.main.achievements"></span><span id="m-ach1-badge" class="gold" hidden aria-hidden="true"></span></button>
+      <button id="m-quests" type="button" hidden>${NAV_ICONS.quests}<span class="nav-label" data-fit data-i18n="quests.title"></span><span id="m-quests-badge" class="gold" hidden aria-hidden="true"></span></button>
+      <button id="m-board1" type="button" hidden>${NAV_ICONS.ranking}<span class="nav-label" data-fit data-i18n="menu.main.ranking"></span></button>
       </div>
     </nav>
     <span class="sr-only" id="m-inv1-reason"></span>
@@ -145,7 +139,7 @@ export interface MainMenuPorts {
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showStats' | 'showQuests'>;
+  actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons' | 'itemSeasonRemaining'>;
   screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'lastPlayedMode' | 'firstMatch'>;
@@ -192,44 +186,20 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
     new MutationObserver(syncOffer).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   }
-  let questTriggerHtml = '';
-  /** The Quests entry: a gold count of quests to claim, else a red count of open quests, or a check once all are done (#1099, #1680); the list opens from the entry (#1128). */
-  function renderQuests(): void {
-    const trigger = $('m-quests');
-    trigger.hidden = !ctx.query.features.quests;
-    if (ctx.query.features.quests) {
-      const view = ctx.session.profile ? ctx.quests?.view(ctx.session.profile.id) : undefined;
-      const open = questOpenCount(view?.state ?? null);
-      // Gold to claim comes first (#1408): the badge counts claimable quests while there are any, else the open ones.
-      const claims = questClaimCount(view?.state ?? null) ?? 0;
-      const credited = questsAllCredited(view?.state ?? null, view?.pendingReceiptIds ?? []);
-      const saving = open === 0 && claims === 0 && !credited;
-      const count = claims > 0 ? t('quests.claimCount', { n: claims }) : open === 0 ? t(saving ? 'quests.pending' : 'quests.allDone') : t('quests.openCount', { n: open ?? 0 });
-      const summary = open === null ? t('quests.title') : `${questSummary(view?.state ?? null, view?.pendingReceiptIds ?? [])} · ${count}`;
-      trigger.setAttribute('aria-label', summary);
-      const badge = claims > 0 ? claims : open;
-      const html = `${NAV_ICONS.quests}<span class="nav-label" data-fit>${esc(t('quests.title'))}</span><span id="m-quests-badge" aria-hidden="true"${badge === null ? ' hidden' : badge === 0 ? ` class="${saving ? 'saving' : 'done'}"` : claims > 0 ? ' class="gold"' : ''}>${badge === 0 ? saving ? questSavingMark() : QUEST_CHECK : badge}</span>`;
-      if (questTriggerHtml !== html) {
-        trigger.innerHTML = html;
-        questTriggerHtml = html;
-      }
-    }
-  }
-  /** Achievements with claimable gold (#1406, #1871). Redraws reuse the tiers; account/economy events invalidate them. */
-  function renderAchClaims(refresh = true): void {
-    const profile = ctx.session.profile, st = profile ? ctx.session.stats[profile.id] : undefined;
-    if (refresh && profile && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id);
-    const reply = profile ? ctx.achievementRewards?.tiers(profile.id) : undefined;
-    const n = profile && st && ctx.query.features.progression ? reply === null ? 0 : reply ? serverClaimCount(st, ownedCounts(profile.inventory), reply) : openClaimCount(st, ownedCounts(profile.inventory)) : 0;
-    const badge = $('m-ach1-badge'), entry = $('m-ach1');
+  /** The Goals entry (#3085): the gold badge counts the quests and achievements with gold to collect. Redraws reuse the achievement tiers; account and economy events invalidate them. */
+  function renderGoals(refresh = true): void {
+    const entry = $('m-quests'), badge = $('m-quests-badge'), profile = ctx.session.profile, on = ctx.query.features.quests;
+    entry.hidden = !on;
+    if (refresh && profile && on && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id);
+    const n = on ? goalClaimSum(goalClaims(ctx, profile)) : 0;
     badge.hidden = n === 0;
     if (badge.textContent !== String(n)) badge.textContent = String(n);
-    if (n > 0) entry.setAttribute('aria-label', `${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n })}`);
+    if (n > 0) entry.setAttribute('aria-label', `${t('quests.title')} · ${t('quests.claimCount', { n })}`);
     else entry.removeAttribute('aria-label');
   }
-  ctx.achievementRewards?.subscribe(() => renderAchClaims(false));
+  ctx.achievementRewards?.subscribe(() => renderGoals(false));
   $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
-  ctx.quests?.subscribe(() => renderQuests());
+  ctx.quests?.subscribe(() => renderGoals(false));
 
   const visible = () => !el.hidden && !root.hidden && !root.classList.contains('hidden');
   const rail = el.querySelector<HTMLElement>('.home-rail')!;
@@ -245,8 +215,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   column?.addEventListener('change', orderRail);
   orderRail();
   const tooltips = [
-    ...(['m-replays1', 'm-board1', 'm-news-icon'] as const).map(id =>
-      mountIconTooltip($(id), { enabled: visible, placement: () => getComputedStyle(rail).flexDirection.startsWith('column') ? 'beside' : undefined, text: () => t(id === 'm-replays1' ? 'menu.main.watch' : id === 'm-board1' ? 'screens.title.leaderboard' : 'menu.news.icon') })),
+    ...(['m-replays1', 'm-news-icon'] as const).map(id =>
+      mountIconTooltip($(id), { enabled: visible, placement: () => getComputedStyle(rail).flexDirection.startsWith('column') ? 'beside' : undefined, text: () => t(id === 'm-replays1' ? 'menu.main.watch' : 'menu.news.icon') })),
     // The wardrobe entry has a visible label; only the lock reason needs a tooltip.
     mountIconTooltip($('m-inv1'), {
       enabled: () => visible() && inventoryTile(ctx.session.profile).locked,
@@ -325,7 +295,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   // Back from the leaderboard lands on its icon (one-shot, taken by `render`); any later click here starts something else.
   el.addEventListener('click', () => { delete el.dataset.returnFocus; }, true);
   $('m-board1').addEventListener('click', () => { el.dataset.returnFocus = 'm-board1'; ctx.actions.openLeaderboard('menu'); });
-  $('m-ach1').addEventListener('click', () => ctx.actions.showStats('menu', 'ach'));
   $('m-friends1').addEventListener('click', () => ctx.actions.openFriends());
   const profiles = mountProfileMenu(el, pill, ctx, render);
   $('m-news-icon').addEventListener('click', () => ctx.actions.openNews());
@@ -402,13 +371,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     else tile.removeAttribute('aria-label');
   }
   /** The dock is as wide as its shown entries (#2823): their number on each side of Play sizes it. With none Play stands
-   *  without a dock (`bare`); a single one (Purist with accounts: Friends) stands free beside Play on wide screens (`loose`). */
+   *  without a dock (`bare`). */
   function fitDock(): void {
     const dock = $('m-dock'), shown = (...ids: string[]) => ids.filter(id => !$(id).hidden && $(id).style.display !== 'none').length;
-    const left = shown('m-inv1', 'm-friends1'), right = shown('m-quests', 'm-ach1');
+    const left = shown('m-inv1', 'm-friends1'), right = shown('m-quests', 'm-board1');
     dock.style.setProperty('--dock-left', String(left)); dock.style.setProperty('--dock-right', String(right));
     dock.classList.toggle('bare', left + right === 0);
-    dock.classList.toggle('loose', left + right === 1);
   }
   /** Without an active profile the tile is locked (a click only shows the hint). */
   function render(): void {
@@ -446,7 +414,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       document.addEventListener('click', onClick, true);
       document.addEventListener('keydown', onKey, true);
     } else if (!nudge.hidden && nudge.textContent !== t('menu.main.accountNudge.saveProgress')) nudge.textContent = t('menu.main.accountNudge.saveProgress');
-    for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays], ['m-ach1', f.achievements]] as const) $(id).style.display = on ? '' : 'none';
+    for (const [id, on] of [['m-inv1', f.inventory], ['m-replays1', f.replays]] as const) $(id).style.display = on ? '' : 'none';
     $('m-board1').hidden = !enabled;   // the leaderboard reads the account service: without it there is no board to open
     // The gold balance belongs to the profile; without one (guest) the chip stays away.
     const gold = $('m-gold'), profile = ctx.session.profile;
@@ -464,8 +432,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
       // The name carries the visible balance and the wardrobe the button opens.
       gold.setAttribute('aria-label', `${t('screens.common.gold', { n })}${waiting ? `, ${waiting}` : ''}, ${t('menu.main.wardrobe')}`);
     }
-    renderAchClaims();
-    renderQuests();
+    renderGoals();
     renderFriends();
     fitDock();
     tooltips.forEach(tip => tip.refresh());

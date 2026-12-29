@@ -5,29 +5,40 @@ import type { ScreenHandle } from './types';
 import { closeButton, closeLabel } from '../components/close-button';
 import { insertCard, setCardTitle } from './types';
 import { mountQuestList } from '../components/quests';
+import { ACHIEVEMENT_LIST_HTML, mountAchievementList, type AchievementListPorts } from '../components/achievement-list';
+import { GOALS_TABS, goalClaims, openingTab, type GoalClaims, type GoalsTab } from '../components/goal-claims';
+import { tabHead } from '../components/setting-card';
+import { tabRow } from '../components/tab-row';
+import { applyI18n } from '../i18n-dom';
 import { refreshToasts, toast } from '../components/toast';
 import { questIconName } from '../components/quest-icons';
 import { $, esc } from '../dom';
 import { t } from '../../i18n';
 import { QUESTS_DEF } from './defs';
 
-const HTML = `<div id="m-quests-screen" class="cv" hidden>
+const TAB_LABELS = { daily: 'quests.daily', weekly: 'quests.weekly', ach: 'screens.profile.tabAch' } as const satisfies Record<GoalsTab, string>;
+const HTML = `<div id="m-quests-screen" class="cv menu-style" hidden>
+      ${tabHead('goals-tabs')}
       <div id="quest-participants"></div>
-      <div id="quest-content"></div>
+      <div id="quest-content" role="tabpanel"></div>
+      <div id="goals-ach" role="tabpanel" aria-labelledby="goals-tab-ach" hidden>
+        ${ACHIEVEMENT_LIST_HTML}
+      </div>
       ${closeButton('quest-close', 'screens.common.close')}
     </div>`;
 
 export { QUESTS_DEF } from './defs';
 export type QuestsFrom = 'menu' | 'pause';
 export interface QuestsHandle extends ScreenHandle {
-  open(from: QuestsFrom, opener: HTMLElement, period?: 'daily' | 'weekly'): void;
+  /** Without `tab` Goals opens on the first tab with gold to collect, else on Today. */
+  open(from: QuestsFrom, opener: HTMLElement, tab?: GoalsTab): void;
   close(): void;
   /** Cleanup when a route or match transition hides this screen. Does not navigate or focus. */
   leave(): void;
 }
-export interface QuestsPorts extends QuestPorts { router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title'> }
+export interface QuestsPorts extends QuestPorts, AchievementListPorts { session: QuestPorts['session'] & AchievementListPorts['session']; query: QuestPorts['query']; cloud?: QuestPorts['cloud']; router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title'> }
 
-/** The same card/title/close-X topology as Stats. Its own route returns to the menu or pause entry that opened it. */
+/** Goals (#3085): the quests of today and of this week, and the achievements, on three tabs. Its own route returns to the menu or pause entry that opened it. */
 export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
   const el = insertCard(root, QUESTS_DEF.id, HTML);
   const participants = $('quest-participants');
@@ -39,6 +50,32 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     profileId: () => selectedId,
     get pause() { return from === 'pause'; },
   });
+  let tab: GoalsTab = 'daily';
+  /** The achievements start a new opening when their tab is first shown, not when Goals opens: the reset drops the tiers the numbers read. */
+  let achievementsOpened = false;
+  const selected = (): Profile | null => profiles().find(p => p.id === selectedId) ?? null;
+  const achievements = mountAchievementList(ctx, { profile: selected, pause: () => from === 'pause', repaint: () => render() });
+  // A reply lands, possibly read for the home screen: repaint the open screen.
+  ctx.achievementRewards?.subscribe(() => render());
+
+  /** The shared tab row with the number of each tab. The number is added to the finished button, because a changed label would rebuild the row and drop the focus. */
+  function renderTabs(claims: GoalClaims): void {
+    const row = $('goals-tabs');
+    tabRow(row, GOALS_TABS.map(id => ({ id, label: t(TAB_LABELS[id]), controls: id === 'ach' ? 'goals-ach' : 'quest-content', elId: `goals-tab-${id}` })), tab, id => { tab = id as GoalsTab; render(); });
+    row.setAttribute('aria-label', t('quests.title'));
+    for (const id of GOALS_TABS) {
+      const button = $(`goals-tab-${id}`), n = claims[id];
+      let badge = button.querySelector<HTMLElement>('.tab-badge');
+      if (n === 0) { badge?.remove(); button.removeAttribute('aria-label'); continue; }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'tab-badge'; badge.setAttribute('aria-hidden', 'true');
+        button.append(badge);
+      }
+      if (badge.textContent !== String(n)) badge.textContent = String(n);
+      button.setAttribute('aria-label', `${t(TAB_LABELS[id])} · ${t('quests.claimCount', { n })}`);
+    }
+  }
 
   function profiles(): Profile[] {
     const choices = from === 'menu' ? [ctx.session.profile] : [ctx.query.profileAt(0), ctx.query.profileAt(1)];
@@ -52,7 +89,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     origin = null;
     from = 'menu';
     selectedId = null;
-    list.setPeriod('daily');
+    tab = 'daily';
     ctx.home.title();
   }
   function close(): void {
@@ -83,12 +120,23 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     const closeLabelText = t('screens.common.close');
     const closeText = closeLabel($('quest-close'));
     if (closeText.textContent !== closeLabelText) closeText.textContent = closeLabelText;
-    list.render();
+    renderTabs(goalClaims(ctx, selected(), from === 'pause'));
+    $('goals-ach').hidden = tab !== 'ach';
+    if (tab === 'ach') {
+      $('quest-content').hidden = true;
+      if (!achievementsOpened) { achievementsOpened = true; achievements.reset(); }
+      achievements.render();
+    } else {
+      $('quest-content').setAttribute('aria-labelledby', `goals-tab-${tab}`);
+      list.setPeriod(tab);
+      list.render();
+    }
   }
   $('quest-close').addEventListener('click', close);
   participants.addEventListener('change', event => {
     selectedId = (event.target as HTMLSelectElement).value;
-    list.render();
+    achievementsOpened = false;
+    render();
   });
   const announced = new Set<string>();
   ctx.quests?.subscribe(event => {
@@ -109,14 +157,16 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests, action: claim && { label: t('screens.common.noticeClaim'), run: claim }, sound: event.kind === 'credit' ? 'gold' : 'quest', merge: { kind: `${event.kind === 'credit' ? 'gold-credit' : 'quest-ready'}:${event.profileId}`, amount: event.gold, title: n => t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n }) } });
     }
   });
+  applyI18n(el);
   return {
     el, def: QUESTS_DEF, render, close, leave,
-    open(nextFrom, opener, period = 'daily') {
+    open(nextFrom, opener, nextTab) {
       if (!ctx.query.features.quests) return;
       active = true;
       origin = opener; from = nextFrom; selectedId = profiles()[0]?.id ?? null;
       ctx.router.show(QUESTS_DEF.id);
-      list.setPeriod(period);
+      achievementsOpened = false;
+      tab = nextTab ?? openingTab(goalClaims(ctx, selected(), from === 'pause'));
       render();
       const initial = el.querySelector<HTMLElement>('#quest-profile')
         ?? el.querySelector<HTMLElement>('[role=tab][aria-selected=true]')

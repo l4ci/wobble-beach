@@ -41,7 +41,7 @@ it('constructs an independent account group, retaining a consumed grant without 
     leaderboardScreen: { el: { hidden: true }, render() {} }, rankedChoice: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {}, open() {} },
     replays: { el: { hidden: true }, render: vi.fn() },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
-    inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+    inventory: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
   const inputs = { core, visits, menuScreens, profileScreens };
   const group = buildAccount(inputs);
@@ -67,7 +67,7 @@ it('repaints the open Ranked choice when the leaderboard changes, and leaves a c
     profileScreens: {
       career: closed(), profileScreen: { renderBoard() {} }, cupScreen: { el: { hidden: true }, render() {} }, accountScreen: closed(), playerScreen: closed(), ownProfileScreen: closed(), adminScreen: { render() {} },
       leaderboardScreen: closed(), rankedChoice, friendsScreen: { ...closed(), open() {} }, replays: closed(),
-      saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false }, inventory: closed(), statsScreen: closed(), questScreen: closed(),
+      saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false }, inventory: closed(), questScreen: closed(),
     },
   });
   group.leaderboard.select('global');
@@ -99,7 +99,7 @@ it('binds the later views before identity activation and resumes a deferred admi
     leaderboardScreen: { el: { hidden: true }, render() {} }, rankedChoice: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {}, open() {} },
     replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
-    inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+    inventory: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   });
   await group.identity.confirm(); await group.identity.settled();
   expect(registered).toHaveBeenCalledOnce();
@@ -141,7 +141,7 @@ it('passes the current UI language to each login email request', async () => {
       leaderboardScreen: { el: { hidden: true }, render() {} }, rankedChoice: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {}, open() {} },
       replays: { el: { hidden: true }, render() {} },
       saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
-      inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+      inventory: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
     },
   });
   try {
@@ -170,7 +170,7 @@ it('repaints visible account surfaces on connectivity and career confirmation', 
     leaderboardScreen: { el: { hidden: true }, render() {} }, rankedChoice: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {}, open() {} }, replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
     inventory,
-    statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+    questScreen: { el: { hidden: true }, render() {} },
   };
   const online = vi.fn();
   const wiredCore = { ...core, host: { ...core.host, accountCloud: { online, view: { scope: null, conflict: null } } }, profiles: { refreshProfileButton: vi.fn(), recordVerifiedCareerWin: vi.fn(() => true) } } as unknown as AppCore;
@@ -228,7 +228,7 @@ function bootScoped(account: (read: number, json: (body: unknown, status?: numbe
     profileScreen: { renderBoard() {} }, cupScreen: { el: { hidden: true }, render() {} }, accountScreen: { el: { hidden: false }, render() {} }, playerScreen: { el: { hidden: true }, render() {} }, ownProfileScreen: { el: { hidden: true } as HTMLElement, render() {} }, adminScreen: { render() {} },
     leaderboardScreen: { el: { hidden: true }, render() {} }, rankedChoice: { el: { hidden: true }, render() {} }, friendsScreen: { el: { hidden: true }, render() {}, open() {} }, replays: { el: { hidden: true }, render() {} },
     saveConflict: { open() {}, close() {}, render() {}, isOpen: () => false },
-    inventory: { el: { hidden: true }, render() {} }, statsScreen: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
+    inventory: { el: { hidden: true }, render() {} }, questScreen: { el: { hidden: true }, render() {} },
   };
   const group = buildAccount({ core: scopedCore, visits: { visits: { registered() {}, matchStart() {}, matchEnd() {} } }, menuScreens: { mainMenu: { el: { hidden: true }, render: renderMenu }, modeSelect: { el: { hidden: true }, render() {} } }, profileScreens });
   const started = startAccount(group, { core: scopedCore, mainMenu: { render: renderMenu }, resumeSession() {} });

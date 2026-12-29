@@ -81,7 +81,7 @@ export function padLossHtml(lost: readonly [PadLossState | null, PadLossState | 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PausePorts {
   padClaim: Pick<PadClaimPort, 'lost'>;
-  actions: Pick<UiActions, 'online' | 'resumeGame' | 'giveUp' | 'showSettings' | 'showStats' | 'showQuests' | 'toMainMenu'>;
+  actions: Pick<UiActions, 'online' | 'resumeGame' | 'giveUp' | 'showSettings' | 'showOwnProfile' | 'showQuests' | 'toMainMenu'>;
   query: Pick<SessionQuery, 'features' | 'matchOverview' | 'online' | 'phase'>;
   session: Pick<SessionView, 'mode' | 'pausedFrom'>;
 }
@@ -109,7 +109,7 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
   // While the question is open it steps back to the list, as Back does; otherwise it resumes the match.
   $('p-close').addEventListener('click', () => { if (asking) back(); else resume(); });
   $('p-settings').addEventListener('click', ctx.actions.showSettings);
-  $('p-stats').addEventListener('click', () => ctx.actions.showStats('pause', 'stats'));
+  $('p-stats').addEventListener('click', () => ctx.actions.showOwnProfile('pause'));
   $('p-main').addEventListener('click', () => {
     const { mode } = ctx.session;
     // Online (#2412): a running match is given up, both sides get the online end screen and the link stays. After the result, with the

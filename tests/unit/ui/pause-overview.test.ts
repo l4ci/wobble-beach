@@ -25,7 +25,7 @@ function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePo
   };
   nodes.set('m-title', { textContent: '', innerHTML: '', querySelectorAll: () => [], focus: vi.fn(), addEventListener() {}, click() {} });
   stubDocument({ getElementById: (id: string) => nodes.get(id) });
-  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showStats: vi.fn(), toMainMenu: vi.fn(), giveUp: vi.fn(), online: { leave: vi.fn(), giveUp: vi.fn(() => giveUpDone) } };
+  const actions = { resumeGame: vi.fn(), showSettings: vi.fn(), showOwnProfile: vi.fn(), toMainMenu: vi.fn(), giveUp: vi.fn(), online: { leave: vi.fn(), giveUp: vi.fn(() => giveUpDone) } };
   const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom }, actions, padClaim: { lost: () => lost },
     query: { features: { achievements: !purist }, online: { connectionAlive: linkUp }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
@@ -61,12 +61,12 @@ it('leaves the shared card ribbon alone: the board carries its own title', () =>
   f.screen.render();
   expect(f.nodes.get('m-title')!.textContent).toBe('Wobble Beach');
 });
-it('opens stats and achievements from the entry below Settings, hidden in purist mode', () => {
+it('opens the statistics from the entry below Settings, hidden in purist mode', () => {
   const f = fixture();
   f.screen.render();
   expect(f.nodes.get('p-stats')!.hidden).toBe(false);
   f.nodes.get('p-stats')!.click();
-  expect(f.actions.showStats).toHaveBeenCalledExactlyOnceWith('pause', 'stats');
+  expect(f.actions.showOwnProfile).toHaveBeenCalledExactlyOnceWith('pause');
   const purist = fixture('2p', true);
   purist.screen.render();
   expect(purist.nodes.get('p-stats')!.hidden).toBe(true);

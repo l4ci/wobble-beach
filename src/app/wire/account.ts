@@ -104,7 +104,6 @@ interface AccountInputs {
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
     inventory: { el: Pick<HTMLElement, 'hidden'>; render(): void };
-    statsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     questScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
   };
 }
@@ -230,7 +229,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
       if (S.profile) achievementRewards?.load(S.profile.id, 'reset');
       h.menuScreens.mainMenu.render(); h.core.profiles.refreshProfileButton();
       renderOwnCard();
-      for (const screen of [h.profileScreens.inventory, h.profileScreens.statsScreen, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
+      for (const screen of [h.profileScreens.inventory, h.profileScreens.questScreen]) if (!screen.el.hidden) screen.render();
       // The server's quests came with the read (#1549): the quest views repaint and a quest that turned claimable is told.
       if (S.profile) h.core.quests.questsServerChanged(S.profile.id);
     };

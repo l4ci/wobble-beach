@@ -72,7 +72,7 @@ interface RoutingInputs {
   match: Pick<MatchGroup, 'fxRng' | 'navigationSlot' | 'navigation' | 'deps' | 'reducedMotion'>;
   menu: Pick<MenuGroup, 'menu'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
-  profileScreens: Pick<ProfileScreens, 'inventory' | 'replays' | 'onboarding' | 'questScreen' | 'statsScreen' | 'ownProfileScreen' | 'profileScreen' | 'settingsScreen'>;
+  profileScreens: Pick<ProfileScreens, 'inventory' | 'replays' | 'onboarding' | 'questScreen' | 'ownProfileScreen' | 'profileScreen' | 'settingsScreen'>;
 }
 
 /** Router, menu scene, screen navigation and the re-render lists. Screens register later (`mountScreens`); every read is lazy. */
@@ -104,7 +104,6 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
     replay: { open: () => !!S.replayPlayer && !S.replayPlayer.live, close: () => replayViewer.close() },
     watch: { open: () => h.live.match !== null, close: () => h.live.close() },
     quests: { hidden: () => h.profileScreens.questScreen.el.hidden, leave: () => h.profileScreens.questScreen.leave() },
-    stats: { leave: () => h.profileScreens.statsScreen.leave() },
     ownProfile: { leave: () => h.profileScreens.ownProfileScreen.leave() },
     profile: { leave: () => h.profileScreens.profileScreen.leave() },
     // Inventory and Settings leave through their own Back: it drops the try-on preview, or returns the Settings transaction.

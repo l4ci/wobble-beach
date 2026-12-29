@@ -131,11 +131,11 @@ describe('t / tList', () => {
     expect(t('account.save.summary', { count: 1, names: 'A', games: 1, wins: 1, xp: 5, best: 1, career: 3, careerMax: 20 })).toContain('1 Profil: A · 1 Spiel · 1 Sieg');
   });
   it.each([
-    ['en', ['0 open quests', '1 open quest', '2 open quests']],
-    ['de', ['0 offene Quests', '1 offene Quest', '2 offene Quests']],
-  ] as const)('pluralises the open quest count in %s', (lang, labels) => {
+    ['en', ['0 rewards to claim', '1 reward to claim', '2 rewards to claim']],
+    ['de', ['0 Belohnungen abzuholen', '1 Belohnung abzuholen', '2 Belohnungen abzuholen']],
+  ] as const)('pluralises the claim count in %s', (lang, labels) => {
     setLang(lang);
-    labels.forEach((label, n) => expect(t('quests.openCount', { n })).toBe(label));
+    labels.forEach((label, n) => expect(t('quests.claimCount', { n })).toBe(label));
   });
   it('tries English before German when the chosen table lacks a key', () => {
     const key = 'test.only-en';
@@ -235,18 +235,18 @@ describe('dictionary parity', () => {
   });
 });
 
-it.each([['es', ['0 misiones pendientes', '1 misión pendiente', '2 misiones pendientes']], ['it', ['0 missioni aperte', '1 missione aperta', '2 missioni aperte']]] as const)('renders counted quests in unpublished %s', async (lang, expected) => {
+it.each([['es', ['0 recompensas por cobrar', '1 recompensa por cobrar', '2 recompensas por cobrar']], ['it', ['0 ricompense da riscuotere', '1 ricompensa da riscuotere', '2 ricompense da riscuotere']]] as const)('renders counted rewards in unpublished %s', async (lang, expected) => {
   await loadLang(lang); setLang(lang);
-  expected.forEach((text, n) => expect(t('quests.openCount', { n })).toBe(text));
+  expected.forEach((text, n) => expect(t('quests.claimCount', { n })).toBe(text));
 });
 
 
 it.each([
-  ['fr', ['0 quête restante', '1 quête restante', '2 quêtes restantes']],
-  ['pl', ['0 otwartych zadań', '1 otwarte zadanie', '2 otwarte zadania']],
-] as const)('renders counted quests in unpublished %s', async (lang, expected) => {
+  ['fr', ['0 récompense à prendre', '1 récompense à prendre', '2 récompenses à prendre']],
+  ['pl', ['0 nagród do odebrania', '1 nagroda do odebrania', '2 nagrody do odebrania']],
+] as const)('renders counted rewards in unpublished %s', async (lang, expected) => {
   await loadLang(lang); setLang(lang);
-  expected.forEach((text, n) => expect(t('quests.openCount', { n })).toBe(text));
+  expected.forEach((text, n) => expect(t('quests.claimCount', { n })).toBe(text));
 });
 
 it.each([
@@ -265,14 +265,12 @@ it.each([
 });
 
 it.each([
-  [1, '1 otwarte zadanie', '1 nagroda do odebrania', 'Gracze: 4 · 1 mecz', 'Zagraj 1 mecz w trybie Turbo i ukończ go bez poddania się.'],
-  [2, '2 otwarte zadania', '2 nagrody do odebrania', 'Gracze: 4 · 2 mecze', 'Zagraj 2 mecze w trybie Turbo i ukończ je bez poddania się.'],
-  [5, '5 otwartych zadań', '5 nagród do odebrania', 'Gracze: 4 · 5 meczów', 'Zagraj 5 meczów w trybie Turbo i ukończ je bez poddania się.'],
-] as const)('inflects Polish quests, rewards and tournament games at %i', async (n, open, claim, tournament, turbo) => {
+  [1, '1 nagroda do odebrania', 'Gracze: 4 · 1 mecz', 'Zagraj 1 mecz w trybie Turbo i ukończ go bez poddania się.'],
+  [2, '2 nagrody do odebrania', 'Gracze: 4 · 2 mecze', 'Zagraj 2 mecze w trybie Turbo i ukończ je bez poddania się.'],
+  [5, '5 nagród do odebrania', 'Gracze: 4 · 5 meczów', 'Zagraj 5 meczów w trybie Turbo i ukończ je bez poddania się.'],
+] as const)('inflects Polish rewards and tournament games at %i', async (n, claim, tournament, turbo) => {
   await loadLang('pl'); setLang('pl');
-  expect(t('quests.openCount', { n })).toBe(open);
   expect(t('quests.claimCount', { n })).toBe(claim);
-  expect(t('screens.ach.openClaims', { n })).toBe(claim);
   expect(t('menu.tour.doneSub', { n: 4, games: n })).toBe(tournament);
   expect(t('quests.help.D08', { n })).toBe(turbo);
 });

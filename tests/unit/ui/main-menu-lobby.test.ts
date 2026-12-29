@@ -36,7 +36,7 @@ describe('1126 Lobby home', () => {
   it('puts the five bottom-bar entries in order with Spielen in the centre', () => {
     const html = mount().d.html();
     const nav = section(html, '<nav class="home-nav');
-    const order = ['m-inv1', 'm-playbig', 'm-quests', 'm-ach1'].map(id => nav.indexOf(`id="${id}"`));
+    const order = ['m-inv1', 'm-friends1', 'm-playbig', 'm-quests', 'm-board1'].map(id => nav.indexOf(`id="${id}"`));
     expect(order.every(i => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
@@ -62,19 +62,19 @@ describe('1126 Lobby home', () => {
   });
   it.each([
     ['accounts', true, true, '2', '2', ''],
-    ['no accounts', true, false, '1', '2', ''],
-    ['purist with accounts', false, true, '1', '0', 'loose'],
+    ['no accounts', true, false, '1', '1', ''],
+    ['purist with accounts', false, true, '1', '1', ''],
     ['purist without accounts', false, false, '0', '0', 'bare'],
   ])('sizes the dock to its shown entries: %s (#2823)', (_name, on, accounts, left, right, dockless) => {
     const d = dom();
     const cloud = accounts ? { account: { view: { enabled: true, session: null } }, friends: { incoming: () => 0, online: () => 0, poll: () => {} } } : null;
     const handle = mountMainMenu(d.root, fakePorts<MainMenuPorts>({ cloud: cloud as unknown as MainMenuPorts['cloud'], session: { profile: null, stats: {} },
       query: { features: { inventory: on, replays: on, achievements: on, quests: on, progression: on } }, actions: {}, router: { show: vi.fn() }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) }));
-    // The fake DOM starts every node hidden; the markup hides neither of these two.
-    d.get('m-inv1').hidden = false; d.get('m-ach1').hidden = false; handle.render();
+    // The fake DOM starts every node hidden; the markup does not hide this one.
+    d.get('m-inv1').hidden = false; handle.render();
     const dock = d.get('m-dock');
     expect([dock.style['--dock-left'], dock.style['--dock-right']]).toEqual([left, right]);
-    expect(['bare', 'loose'].filter(c => dock.classList.contains(c)).join()).toBe(dockless);
+    expect(dock.classList.contains('bare') ? 'bare' : '').toBe(dockless);
   });
   it('opens the wardrobe New tab from the gold balance', () => {
     const m = mount(); m.d.get('m-gold').fire('click');
@@ -92,36 +92,16 @@ describe('1126 Lobby home', () => {
     expect(d.get('m-version').textContent).toBe('v9.9.9');
     expect(d.html().indexOf('id="m-version"')).toBeLessThan(d.html().indexOf('class="logo'));
   });
-  it('opens the quest list from the Quests entry', () => {
+  it('opens Goals from its entry', () => {
     const m = mount(); m.d.get('m-quests').fire('click');
     expect(m.showQuests).toHaveBeenCalledWith('menu', expect.anything());
   });
-  it('keeps the badge saving until every receipt is credited and updates on subscription', () => {
-    const state: QuestState = {
-      schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
-      daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: [{ id: 'q', typeId: 'D02', slot: 'A', progress: 10, target: 10, gold: 5, distinct: [], params: {}, receipt: 'quest:q' }] },
-      weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: [] },
-    };
-    let pending = ['quest:q'];
-    let update = () => {};
-    const m = mount({ id: 'p', inventory: [] }, {
-      view: () => ({ state, status: 'saved', pendingReceiptIds: pending }),
-      subscribe: listener => { update = () => listener(); return () => {}; },
-      refresh: async () => {}, retry: async () => {}, claim: async () => 0,
-    });
-    expect(m.d.get('m-quests').innerHTML).toContain('class="quest-saving"');
-    expect(m.d.get('m-quests').innerHTML).not.toContain('class="quest-check"');
-    pending = [];
-    update();
-    expect(m.d.get('m-quests').innerHTML).toContain('class="quest-check"');
-    expect(m.d.get('m-quests').innerHTML).not.toContain('class="quest-saving"');
-  });
-  it('colours the quests badge by meaning: gold for gold to collect, red for open quests, the check when all are paid (#1680)', () => {
+  it('counts quests and achievements with gold to collect in one gold badge, and shows none without any (#3085)', () => {
     const quest = (id: string, progress: number, receipt?: string) => ({ id, typeId: 'D02' as const, slot: 'A' as const, progress, target: 10, gold: 5, distinct: [], params: {}, ...(receipt ? { receipt } : {}) });
     const state: QuestState = {
       schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
       daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: [quest('a', 10), quest('b', 0)] },
-      weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: [] },
+      weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: [quest('c', 10)] },
     };
     let update = () => {};
     const m = mount({ id: 'p', inventory: [] }, {
@@ -129,26 +109,26 @@ describe('1126 Lobby home', () => {
       subscribe: listener => { update = () => listener(); return () => {}; },
       refresh: async () => {}, retry: async () => {}, claim: async () => 0,
     });
-    const badge = () => /<span id="m-quests-badge"[^>]*>[^<]*/.exec(m.d.get('m-quests').innerHTML)![0];
-    // One quest to collect while another is still open: gold, counting the claim.
-    expect(badge()).toMatch(/class="gold"[^>]*>1$/);
-    state.daily.quests[0] = quest('a', 10, 'quest:a');
+    const badge = m.d.get('m-quests-badge'), entry = m.d.get('m-quests');
+    expect([badge.hidden, badge.textContent]).toEqual([false, '2']);
+    const st = (m.ctx.session.stats as Record<string, ReturnType<typeof newProfileStats>>).p!;
+    st.wins = 1;
     update();
-    // Nothing to collect, one quest open: red (no class), counting the open quest.
-    expect(badge()).not.toContain('class=');
-    expect(badge()).toMatch(/>1$/);
-    state.daily.quests[1] = quest('b', 10, 'quest:b');
+    expect(badge.textContent).toBe('3');
+    expect(entry.attrs.get('aria-label')).toBe(`${t('quests.title')} · ${t('quests.claimCount', { n: 3 })}`);
+    state.daily.quests[0] = quest('a', 10, 'quest:a'); state.weekly.quests[0] = quest('c', 10, 'quest:c'); st.achClaims = { wins: 1 };
     update();
-    expect(badge()).toContain('class="done"');
+    // One quest is still open, but it has no gold to collect.
+    expect(badge.hidden).toBe(true);
+    expect(entry.attrs.has('aria-label')).toBe(false);
   });
 });
-
 
 describe('1406 achievement claims on the home entry', () => {
   it('badges the number of achievements with gold to claim and names it; hidden at 0, without a profile and in purist mode', () => {
     const m = mount();
     const st = (m.ctx.session.stats as Record<string, ReturnType<typeof newProfileStats>>).p!;
-    const badge = m.d.get('m-ach1-badge'), entry = m.d.get('m-ach1');
+    const badge = m.d.get('m-quests-badge'), entry = m.d.get('m-quests');
     m.handle.render();
     expect(badge.hidden).toBe(true);
     Object.assign(st, { wins: 20, games: 10 });   // wins and games each have open tiers
@@ -156,8 +136,8 @@ describe('1406 achievement claims on the home entry', () => {
     expect(badge.hidden).toBe(false);
     expect(badge.textContent).toBe('2');
     // The count is gold to collect, so the badge is gold (#1680).
-    expect(m.d.html()).toMatch(/<span id="m-ach1-badge" class="gold"/);
-    expect(entry.attrs.get('aria-label')).toBe(`${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n: 2 })}`);
+    expect(m.d.html()).toMatch(/<span id="m-quests-badge" class="gold"/);
+    expect(entry.attrs.get('aria-label')).toBe(`${t('quests.title')} · ${t('quests.claimCount', { n: 2 })}`);
     st.achClaims = { wins: 2 };
     m.handle.render();
     expect(badge.textContent).toBe('1');

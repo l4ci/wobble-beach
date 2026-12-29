@@ -10,7 +10,7 @@ const waiting = (code = 'ABCD', quick = false) => ({ phase: 'waiting', code, qui
 const base: NavFacts = {
   href: at(), hasProfile: true, accountEnabled: true, accountReady: true, sessionUnknown: false, conn: idle, runnerLive: false,
   visible: 'm-step1', route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
-  from: { stats: 'menu', ownProfile: 'menu', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
+  from: { ownProfile: 'menu', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
 };
 const doc = { version: 1 } as unknown as ReplayDoc;
 const state = (over: { -readonly [K in keyof DestinationState]?: DestinationState[K] } = {}): DestinationState => ({ ...initDestinations(NONE), ...over });
@@ -227,13 +227,12 @@ describe('Back', () => {
   });
   it('names the local match setup for two players', () => {
     expect(parentOf('pf-back', { mode: '2p', from: { ...base.from, profile: 'step2' } })).toBe('/play/local');
-    expect(parentOf('st-back', { mode: '2p', from: { ...base.from, stats: 'pause' } })).toBe('/match/local/pause');
+    expect(parentOf('me-back', { mode: '2p', from: { ...base.from, ownProfile: 'pause' } })).toBe('/match/local/pause');
   });
   it('keeps one-step Back when a profile close rule applies', () => {
     for (const f of [{ hasProfile: false }, { settingsTarget: true }, { matchPhase: 'play' }, { matchPhase: 'tourney' }]) expect(parentOf('pf-back', f)).toBeUndefined();
   });
-  it.each([['pause', '/match/bot/pause'], ['menu', '']] as const)('sends the X of the achievements and of My profile opened from %s to %s', (from, route) => {
-    expect(parentOf('st-back', { from: { ...base.from, stats: from } })).toBe(route);
+  it.each([['pause', '/match/bot/pause'], ['menu', '']] as const)('sends the X of My profile opened from %s to %s', (from, route) => {
     expect(parentOf('me-back', { from: { ...base.from, ownProfile: from } })).toBe(route);
   });
   it.each([['menu', ''], ['direct', '/play/online']] as const)('sends leaderboard Back opened from %s to %s', (leaderboard, route) => {

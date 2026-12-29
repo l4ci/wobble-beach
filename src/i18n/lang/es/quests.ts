@@ -2,9 +2,7 @@ import type { deQuests } from '../de/quests';
 import type { Msg } from '../../types';
 
 export const esQuests = {
-  'quests.title': 'Misiones',
-  'quests.openCount': '{n} {n|misión pendiente|misiones pendientes}',
-  'quests.allDone': 'Misiones completadas',
+  'quests.title': 'Objetivos',
   'quests.daily': 'Hoy',
   'quests.weekly': 'Esta semana',
   'quests.profile': 'Perfil',
@@ -56,7 +54,6 @@ export const esQuests = {
   'quests.help.W04': 'Juega {n} partidos contra bots de cualquier dificultad y termínalos sin abandonar.',
   'quests.help.W05': 'Termina {n} partidos sin abandonar.',
   'quests.help.W15': 'Termina con normalidad {n} partidos del evento de esta semana, {name}, contra un bot de cualquier nivel o en línea. No hace falta ganar. La misión acaba con el evento.',
-  'quests.summary': 'Misiones, hoy {daily} de 3, semana {weekly} de {weeklyTotal}',
   'quests.ready': "Misión completada: cobra {n} de oro",
   'quests.claimed': "+{n} de oro",
   'quests.claimAria': "Cobrar {n} de oro por {name}",

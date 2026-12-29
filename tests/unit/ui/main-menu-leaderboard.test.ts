@@ -26,11 +26,11 @@ function mount(opts: { accounts: boolean; signedIn?: boolean }) {
   return { d, openLeaderboard, menu };
 }
 
-describe('2588 home leaderboard icon', () => {
-  it('sits in the icon rail directly below Replays, with the leaderboard as its accessible name', () => {
+describe('2588 home Ranking entry', () => {
+  it('is the last entry of the bottom bar, with its short name (#3085)', () => {
     const { d } = mount({ accounts: true });
-    expect(d.html()).toMatch(/id="m-replays1"[^]*?<\/button>\s*<button class="home-icon" id="m-board1" type="button" data-i18n-aria-label="screens.title.leaderboard"/);
-    expect(t('screens.title.leaderboard')).toBeTruthy();
+    expect(d.html()).toMatch(/id="m-quests"[^]*?<\/button>\s*<button id="m-board1" type="button" hidden><svg[^]*?data-i18n="menu.main.ranking"><\/span><\/button>\s*<\/div>\s*<\/nav>/);
+    expect(t('menu.main.ranking')).toBeTruthy();
   });
   it('shows on a build with the account service, for a guest too, and opens the leaderboard from the home screen', () => {
     for (const signedIn of [false, true]) {

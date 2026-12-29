@@ -1,8 +1,6 @@
 import type { deQuests } from '../de/quests';
 export const itQuests = {
-  'quests.title': 'Missioni',
-  'quests.openCount': '{n} {n|missione aperta|missioni aperte}',
-  'quests.allDone': 'Tutte completate',
+  'quests.title': 'Traguardi',
   'quests.daily': 'Oggi',
   'quests.weekly': 'Questa settimana',
   'quests.profile': 'Profilo',
@@ -54,7 +52,6 @@ export const itQuests = {
   'quests.help.W04': 'Gioca {n} partite contro un bot di qualsiasi livello e concludile regolarmente.',
   'quests.help.W05': 'Concludi regolarmente {n} partite.',
   'quests.help.W15': 'Concludi normalmente {n} partite dell\'evento di questa settimana, {name}, contro un bot di qualsiasi livello o online. Non serve vincere. La missione termina con l\'evento.',
-  'quests.summary': 'Missioni, oggi {daily} su 3, settimana {weekly} su {weeklyTotal}',
   'quests.ready': "Missione completata: riscuoti {n} oro",
   'quests.claimed': "+{n} oro",
   'quests.claimAria': "Riscuoti {n} oro per {name}",

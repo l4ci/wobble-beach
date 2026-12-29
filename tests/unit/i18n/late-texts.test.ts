@@ -104,7 +104,6 @@ describe('texts of the late screens', () => {
     'src/ui/item-label.ts': 'defines itemLabel and variantName',
     'src/ui/cosmetic-tiles.ts': 'the tiles stand in the wardrobe only; other files take its icons and colours',
     'src/app/profile-feedback.ts': 'reads the name when a purchase starts, and only the wardrobe sells',
-    'src/ui/components/quest-help.ts': 'the quest card builds the rows; the main menu takes only the counts from its module',
     'src/ui/components/award-presenter.ts': 'the result board writes the names again when the late texts arrive',
   };
 

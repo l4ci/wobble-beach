@@ -36,6 +36,11 @@
   .achr.locked b{color:var(--text-hint)}
   .achr.locked .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
   .achr.locked .pbar{border-color:rgba(29,35,64,.5)}
+  /* In the card of Goals (#3085) an achievement is a row with a line above it, not a card of its own. */
+  .achlist.menu-card{gap:0}
+  .achlist[hidden]{display:none}
+  .menu-card > .achr{border:0;border-radius:0;box-shadow:0 -2px 0 var(--card-line);padding:10px 12px}
+  .menu-card > .achr.locked{background:none}
   /* Claim button (#1406): takes the mark's place on a row with gold to claim; a compact 32px control (coin and amount) so a phone row keeps the title whole. */
   .achr.claimable{align-items:center}
   .ach-claim{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:var(--ctl-h);padding:0 10px 0 5px;border:var(--edge-w) solid var(--ink);border-radius:var(--radius-pill);background:var(--sun);color:var(--ink);font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .1s ease-out,box-shadow .1s ease-out}
