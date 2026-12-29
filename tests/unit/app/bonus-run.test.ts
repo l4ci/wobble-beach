@@ -27,6 +27,17 @@ const take = (f: Setup, id: RunBonusId) => { f.run.take(id); f.run.play(); };
 const win = (f: Setup) => end(f, { end: 'won', score: [5, 3] });
 const cards = (f: Setup) => { const v = f.run.view(); if (v.kind !== 'cards') throw new Error(`expected cards, got ${v.kind}`); return v; };
 
+it('#3094 plays matches after 18 by the second rule version, and continues an open one of the first', () => {
+  const f = setup();
+  f.run.start();
+  for (let n = 1; n <= 18; n++) { expect(runMatch(f.session)!.rules).toMatchObject({ v: 1, step: n }); win(f); take(f, cards(f).offer[0]!); }
+  const { seed, rules } = runMatch(f.session)!;
+  expect(rules).toMatchObject({ v: 2, step: 19 });
+  f.f.open = stored({ seed, step: 19, picks: rules.picks });
+  f.run.play();
+  expect(f.continueOpen).toHaveBeenCalledOnce();
+});
+
 describe('#2976 the run on the screen', () => {
   it('starts with the rivals it showed, offers three bonuses after a win and waits with the next rival before it plays on (#3092)', () => {
     const f = setup(), before = f.run.view();

@@ -1,6 +1,6 @@
 /** Bonus Run (#2976): what the picked bonuses and the rival's step change in the match, per side. */
 import { describe, expect, it } from 'vitest';
-import { BLOB_JUMP, BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_SPEED, BLOB_UP_Y, GROUND } from '../../../src/config/constants';
+import { BLOB_JUMP, BLOB_LOW_Y, BLOB_R_LOW, BLOB_R_UP, BLOB_SPEED, BLOB_UP_Y, GROUND, NET_W, NET_X } from '../../../src/config/constants';
 import { DIFF } from '../../../src/config/difficulty';
 import { CUSTOM_DEFAULT, samePlayRules, type RuleInputs } from '../../../src/config/rules';
 import { ballG } from '../../../src/sim/ball';
@@ -204,7 +204,7 @@ describe('#2976 the rival of each step', () => {
   it('rivals 8 to 10 and all after them have a bigger body, the player keeps the own size', () => {
     expect([7, 8, 9, 10, 40].map(s => run([], s).run!.size)).toEqual([[1, 1], [1, 1.05], [1, 1.1], [1, 1.15], [1, 1.15]]);
   });
-  it('after rival 10 it starts with points and runs faster, both up to a limit', () => {
+  it('after rival 10 it starts with points and runs faster, in version 1 both up to a limit', () => {
     const start = (step: number) => { const m = fresh(); restartMatch(m, run([], step), seededRng(1)); return m.score; };
     expect([10, 11, 12, 13, 15, 17, 40, 999].map(s => start(s)[1])).toEqual([0, 1, 1, 2, 3, 4, 4, 4]);
     expect([11, 18, 19, 999].map(s => botProfileOf(run([], s), 1).speed / 1.1)).toEqual([1.03, 1.24, 1.24, 1.24].map(v => expect.closeTo(v)));
@@ -214,6 +214,44 @@ describe('#2976 the rival of each step', () => {
     restartMatch(m, run(times('start', 2), 17), seededRng(1));
     expect(m.score).toEqual([2, 4]);
   });
+});
+
+/** Every combination of net, ball and body the player can have at the end, with both forces on the ball. */
+const EXTREMES = [['net', 'net', 'ball', 'ball', 'body', 'body'], ['net', 'ball', 'body', 'body', 'body'], ['net', 'net', 'feather', 'feather', 'slow', 'slow'], []];
+it.each(EXTREMES.flatMap(picks => [19, 60, 999].map(step => [step, picks] as const)))('#3094 match %i with %j: nothing passes through the net or the ground, and the rival stays in its half', (step, picks) => {
+  const cfg = cfgFrom({ ...rules([...picks], step), mode: 'bots', run: { v: 2, step, picks: [...picks] } } as ReplayRules), k = cfg.run!.size[1];
+  expect(2 * BLOB_R_LOW * k / (NET_X - NET_W / 2)).toBeLessThan(0.25);
+  let ended = 0;
+  for (let seed = 0; seed < 4; seed++) {
+    const m = fresh(), rng = seededRng(seed), bad: string[] = [];
+    restartMatch(m, cfg, rng);
+    for (let f = 0; f < 40_000; f++) {
+      const { x, y } = m.ball, rally = m.phase === 'play';
+      const over = stepMatch(m, cfg, [IDLE, IDLE], rng).some(e => e.kind === 'gameOver');
+      if (rally && m.phase === 'play' && y > cfg.netTop && m.ball.y > cfg.netTop && (x < NET_X) !== (m.ball.x < NET_X)) bad.push(`ball through the net at ${f}`);
+      // A body can press the ball into the sand for one tick, in every kind of match; the next tick stops it there and gives the point
+      const floor = GROUND - cfg.ballR + 1e-9;
+      if (m.ball.y > floor && y > floor) bad.push(`ball stays in the ground at ${f}`);
+      if (m.blobs[1].y > GROUND || m.blobs[1].x - BLOB_R_LOW * k < NET_X + NET_W / 2 - 1e-9) bad.push(`rival out of its half at ${f}`);
+      if (over) { ended++; break; }
+    }
+    expect(bad).toEqual([]);
+  }
+  expect(ended).toBe(4);
+});
+
+/** Share of the ticks of one seeded match in which the rival of `step` turns round from one tick to the next. */
+function turns(step: number): number {
+  const m = fresh(), rng = seededRng(3), cfg = cfgFrom({ ...rules([], step), mode: 'bots', run: { v: step > 18 ? 2 : 1, step, picks: [] } } as ReplayRules);
+  restartMatch(m, cfg, rng);
+  for (let ticks = 1, n = 0; ; ticks++) {
+    const before = m.blobs[1].vx, over = stepMatch(m, cfg, [IDLE, IDLE], rng).some(e => e.kind === 'gameOver');
+    if (before * m.blobs[1].vx < 0) n++;
+    if (over) return n / ticks;
+  }
+}
+it.each([60, 999])('#3094 rival %i does not tremble: it turns round as rarely as rival 18', step => {
+  expect(turns(step)).toBeLessThan(turns(18) + 0.01);
 });
 
 it('#2976 a big body reaches down to the ground like a normal one', () => {
