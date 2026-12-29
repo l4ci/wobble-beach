@@ -110,15 +110,25 @@ describe('3065 a playtest starts with the active numbers', () => {
     const h = inputs(null), S = app.session; S.playtestNumbers = MOVES_STANDARD;
     Object.assign(h.routing, { router: { visible: () => page.shown } });
     Object.assign(h.menuScreens, { onlineStatus: { open() {} } });
+    const lazy = { ready: async (_id: string) => {} };
+    Object.assign(h.profileScreens, { lazy });
     Object.assign(h.match, { session: { openClosesStart: () => false, startMatch: () => { begun.push(['bot', ruleInputs(S).moves]); } } });
     Object.assign(h.online, { onlineActions: { quick: () => { begun.push(['quick', playtestRules(S).moves]); }, host: (rules: { moves?: unknown }) => { begun.push(['friend', rules.moves]); } } });
     const port = buildUiContext(h).uiCtx.playtest!;
     let answer = () => {};
     const refresh = vi.fn(() => new Promise<void>(resolve => { answer = () => { S.playtestNumbers = numbers; resolve(); }; }));
     port.feedback = { refresh } as never;
-    return { begun, numbers, page, refresh, answer: async () => { answer(); await new Promise(done => { setTimeout(done); }); },
+    return { begun, numbers, page, refresh, port, lazy, answer: async () => { answer(); await new Promise(done => { setTimeout(done); }); },
       press: (how: typeof starts[number]) => { if (how === 'bot') port.startBot(1); else port.online![how](); } };
   }
+  it.each(starts)('%s from the PLAY panel: the card is loaded before the match, so its way back finds the panel (#3084)', async how => {
+    const c = await card(), order: string[] = []; c.page.shown = 'm-sub';
+    c.lazy.ready = async id => { order.push(`${id} ${c.begun.length}`); };
+    c.port.load = async () => { order.push('code'); };
+    c.press(how); await new Promise(done => { setTimeout(done); }); await c.answer();
+    expect(order).toEqual(['m-playtest 0', 'code']);
+    expect(c.begun).toEqual([[how, c.numbers]]);
+  });
   it.each(starts)('%s: waits for the answer, plays its numbers, and a second tap starts nothing', async how => {
     const c = await card(); c.press(how); c.press(how);
     expect([c.refresh.mock.calls.length, c.begun]).toEqual([1, []]);

@@ -198,9 +198,9 @@ test('@desktop a cancelled online search returns to the playtest, and Back from 
 });
 /** The PLAY panel stands on the Playtest tab with this tile in yellow (#3084). */
 async function onTab(page: Page, tile: string): Promise<void> {
+  await expect(page.locator('#mg-playtest')).toBeVisible();
   await expect(page.locator('#play-tab-playtest')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#mg-playtest .modebtn.on')).toHaveId(tile);
-  await expect(page.locator('#mg-playtest')).toBeVisible();
 }
 const openTab = async (page: Page): Promise<void> => { await settleHome(page); await page.locator('#m-playbig').click(); await page.locator('#play-tab-playtest').click(); };
 test('@desktop @mobile #3084: a search, a room and the card opened from the Playtest tab of the panel lead back to it', async ({ page }) => {

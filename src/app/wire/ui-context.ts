@@ -132,7 +132,10 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     asking = true;
     const from = h.routing.router.visible();   // the card, or the PLAY panel (#3084), which opens without the code of the playtest
     try {
-      if (from === 'm-sub') await uiCtx.playtest?.load();
+      if (from === 'm-sub') {   // the card stands ready after the match: loaded only then, the home screen would show first and end the way back
+        await h.profileScreens.lazy.ready('m-playtest');
+        await uiCtx.playtest?.load();
+      }
       await uiCtx.playtest?.feedback?.refresh();
     } catch { loadFailed(() => { if (h.routing.router.visible() === from) void withActiveNumbers(start); }, false); return; } finally { asking = false; }
     if (h.routing.router.visible() === from) start();
