@@ -86,6 +86,7 @@ const achievementEmoji: Readonly<Record<string, string>> = {
   "reactions": "💬",
   "replays": "🎞",
   "onlinewins": "🌐",
+  "runwins": "📈",
   "goldearned": "💰",
   "wardrobe": "👒",
   "sets": "🧩",

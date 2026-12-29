@@ -3,13 +3,13 @@ import type { ProfileStats } from '../config/types';
 import { ACH_TIERS, achReported, achTier, achTierGold, type OwnedCounts } from '../data/achievement-tiers';
 
 /**
- * The achievements of a profile whose gold the server pays, as the server sees them (#2937). It measures seven of them without
+ * The achievements of a profile whose gold the server pays, as the server sees them (#2937). It measures some of them (`serverMeasured`) without
  * the game's numbers, so their progress on this device can be ahead: what is unlocked stays unlocked, only the gold follows the
  * server. This module is part of the first load; what only the achievements screen needs is in `server-counts.ts`.
  */
 
 /** Whether the server measures achievement `id` itself, whatever this device counted. */
-export const serverMeasured = (id: string): boolean => /^(rally|comebacks|clean|tours|goldearned|invites|rematch)$/.test(id);
+export const serverMeasured = (id: string): boolean => /^(rally|comebacks|clean|tours|goldearned|invites|rematch|runwins)$/.test(id);
 
 /** `kept`: the tier up to which each reported achievement pays its amount of before #2937, frozen for the profile at the cutover. */
 export type JoinedRewards = AchievementRewardTiers & { kept?: Record<string, number> };
@@ -22,7 +22,7 @@ export const serverClaimCount = (st: ProfileStats, owned: OwnedCounts, reply: Ac
   ACH_TIERS.filter(a => Math.min(reply.tiers[a.id] ?? 0, serverMeasured(a.id) ? Infinity : achTier(a, st, owned)) > Math.max(st.achClaims?.[a.id] ?? 0, reply.claimed?.[a.id] ?? 0)).length;
 
 /** Counted one by one: the match or tournament that just ended is not in the reply yet, but the server counts it too. */
-const ONE_MORE: readonly string[] = ['comebacks', 'clean', 'tours'];
+const ONE_MORE: readonly string[] = ['comebacks', 'clean', 'tours', 'runwins'];
 
 /**
  * The gold the server pays for a tier this device just reached, for the unlock notice; 0 when it pays none or is not known to.

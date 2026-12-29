@@ -11,6 +11,7 @@ export const caseDecls = [
   kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`)),
   kase('stats-achievements', 'achievements', 'tab-switch', 'order-claimable', 'order-progress', 'order-complete', 'order-untouched', 'order-undiscovered'),
   kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done', 'row-discoveries', 'row-not-in-run'),
+  kase('stats-achievement-run-wins', 'run-wins-none', 'run-wins-1', 'run-wins-10', 'run-wins-100'),
   kase('stats-achievement-no-gold', 'server-behind', 'mixed-gold', 'server-count', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'),
   kase('stats-achievement-claim', 'row-claimable', 'tier-gold', 'reported-gold', 'claimed', 'claim-focus', 'pause-no-claim'),
   kase('stats-achievement-claim-offline', 'claim-offline'),

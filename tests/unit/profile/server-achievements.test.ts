@@ -11,7 +11,7 @@ import { t } from '../../../src/i18n';
 // #2937: the list, the badge and the unlock notices of a profile the server pays show what the server really pays.
 const def = (id: string) => ACH.find(a => a.id === id)!;
 const NONE = { wardrobe: 0, sets: 0 };
-const counts = { rally: 12, comebacks: 0, clean: 24, tours: 0, goldearned: 480, invites: 2, rematch: 0 };
+const counts = { rally: 12, comebacks: 0, clean: 24, tours: 0, goldearned: 480, invites: 2, rematch: 0, runwins: 3 };
 const reply = (over: Partial<AchievementRewardTiers> = {}): JoinedRewards => joinReported({
   tiers: { rally: 1, clean: 1, comebacks: 0, sun: 0, reactions: 0, games: 1 }, payableTiers: { rally: 4, clean: 3, comebacks: 3, sun: 0, reactions: 0, games: 4 },
   reported: { sun: 1, reactions: 4 }, counts, claimed: {}, ...over,
@@ -20,7 +20,7 @@ const reply = (over: Partial<AchievementRewardTiers> = {}): JoinedRewards => joi
 const local = () => ({ ...newProfileStats(), longestRally: 60, comebacks: 20, cleanWins: 90, tournamentWins: 9, goldEarned: 30_000, linkJoins: ['a', 'b', 'c', 'd', 'e'], secret: { rematch: 1, sun: 10, reactions: 100 } });
 
 describe('2937 the server\'s counts', () => {
-  it('raise this device\'s numbers for exactly the seven the server measures, and leave the stored statistics alone', () => {
+  it('raise this device\'s numbers for exactly those the server measures, and leave the stored statistics alone', () => {
     const st = { ...newProfileStats(), secret: { sun: 10 } }, before = structuredClone(st), shown = asServerCounts(st, reply());
     expect(ACH.filter(a => serverMeasured(a.id)).map(a => a.id).sort()).toEqual(Object.keys(counts).sort());
     for (const [id, n] of Object.entries(counts)) expect(def(id).val(shown), id).toBe(n);
@@ -41,6 +41,14 @@ describe('2937 the server\'s counts', () => {
     expect(open(reply())).toBe(4);   // rally, clean, sun, reactions
     expect(open(reply({ claimed: { rally: 1, sun: 1 } }))).toBe(2);
     expect(serverClaimCount(newProfileStats(), NONE, reply()), 'expected the two the server measured on its own').toBe(2);
+  });
+
+  it('show the server\'s won run matches over the best run of this device, and name the gold of the next level at its last win (#3101)', () => {
+    const st = { ...newProfileStats(), runBest: 2 };
+    expect(def('runwins').val(asServerCounts(st, reply()))).toBe(3);
+    expect(def('runwins').val(asServerCounts({ ...st, runBest: 6 }, reply()))).toBe(6);
+    const at = (n: number) => serverUnlockGold('runwins', 2, reply({ counts: { ...counts, runwins: n } }));
+    expect([at(8), at(9)]).toEqual([0, 50]);
   });
 
   it('keep an older server\'s reply as it was', () => {

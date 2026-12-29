@@ -64,6 +64,8 @@ function goldEarned(st: ProfileStats): number {
   return Math.max((st.goldEarned ?? 0) - own, GOLD_EARNED[paidTier - 1] ?? 0);
 }
 const secret = (st: ProfileStats, key: string): number => (st.secret || {})[key] || 0;
+/** Won matches of the Bonus Run. Before the first counted one (#3099) it is the best run, the only trace of the wins since 0.39.0 on the device. */
+export const runWins = (st: Pick<ProfileStats, 'secret' | 'runBest'>): number => st.secret?.runwins ?? st.runBest ?? 0;
 
 export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('games', [10, 50, 200, 1000], st => st.games),
@@ -84,6 +86,7 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('reactions', [10, 100, 500, 2000], st => secret(st, 'reactions'), { reported: true }),
   tiers('replays', [1, 10, 50, 200], st => secret(st, 'replays'), { reported: true }),
   tiers('onlinewins', [1, 10, 50, 200], st => st.onlineWins ?? 0),
+  tiers('runwins', [1, 10, 100], runWins),
   tiers('goldearned', GOLD_EARNED, goldEarned),
   tiers('wardrobe', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe, { fromInventory: true }),
   tiers('sets', setTiers(SETS_ACHIEVEMENT_TOTAL), (_st, owned) => owned.sets, { fromInventory: true }),

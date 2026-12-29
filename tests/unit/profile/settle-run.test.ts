@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { RunRules } from '../../../src/config/run-bonuses';
-import { ACH_TIERS } from '../../../src/data/achievement-tiers';
+import { ACH_TIERS, achReported, achTierGold } from '../../../src/data/achievement-tiers';
 import { settleVerified, type VerifiedFacts } from '../../../src/profile/canonical-match';
 import { newProfileStats } from '../../../src/profile/model';
+import { recordRunBest } from '../../../src/profile/stats';
 import type { ProfileStats } from '../../../src/config/types';
 import type { ReplayRules } from '../../../src/sim/replay';
 
@@ -74,5 +75,35 @@ describe('a match of a Bonus Run in the records (#3099)', () => {
     const st = newProfileStats(), s = play(st, 4, facts(5, 1), ['start'])!;
     expect(s.award).toMatchObject({ goldPoints: 4, goldSets: 0, goldGame: 0 });
     expect(s.view?.firstWinGold).toBeUndefined(); expect(st.firstWinGold).not.toBe(true);
+  });
+});
+
+describe('the achievement for won run matches (#3101)', () => {
+  const ach = ACH_TIERS.find(a => a.id === 'runwins');
+  const value = (st: ReturnType<typeof newProfileStats>) => ach?.val(st);
+  it('has the levels 1, 10 and 100, paid 20, 50 and 100 gold, and the server counts it', () => {
+    expect(ach?.thresholds).toEqual([1, 10, 100]);
+    expect([1, 2, 3].map(tier => achTierGold(ach!, tier))).toEqual([20, 50, 100]);
+    expect(achReported('runwins')).toBe(false);
+  });
+  it('counts each won match over all runs, and no lost or given-up one', () => {
+    const st = newProfileStats();
+    for (const step of [1, 2, 3, 4]) play(st, step, facts(5, 1));
+    play(st, 5, facts(1, 5)); play(st, 1, facts(5, 1)); play(st, 2, facts(3, 0, { ending: 'giveup', giver: 0, sets: [0, 0], setScores: [] }));
+    expect(value(st)).toBe(5);
+  });
+  it.each(['settled first', 'best run noted first'])('starts at the best run of before, and every new win adds to it (%s)', order => {
+    const st = newProfileStats(); st.runBest = 6;
+    expect(value(st)).toBe(6);
+    for (const step of [1, 2, 3, 4, 5, 6, 7]) {
+      if (order === 'settled first') { play(st, step, facts(5, 1)); recordRunBest(st, step); } else { recordRunBest(st, step); play(st, step, facts(5, 1)); }
+      expect(value(st)).toBe(6 + step);
+    }
+    expect(st.runBest).toBe(7);
+  });
+  it.each(['settled first', 'best run noted first'])('counts the first win of a new player once (%s)', order => {
+    const st = newProfileStats();
+    if (order === 'settled first') { play(st, 1, facts(5, 1)); recordRunBest(st, 1); } else { recordRunBest(st, 1); play(st, 1, facts(5, 1)); }
+    expect(value(st)).toBe(1);
   });
 });

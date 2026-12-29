@@ -64,6 +64,9 @@ let live: ProfileStats | null = null;
 const painted = async (): Promise<void> => {
   while (document.querySelector('#pf-stats .beach canvas:not([data-ready])')) await new Promise(done => requestAnimationFrame(done));
 };
+/** The achievement list again, with `n` won matches of the Bonus Run. */
+const runWins = (n: number) => (): void => { live!.secret.runwins = n; handle!.show('menu', 'ach'); };
+const RUN_ROW = '#pf-ach .achr[data-ach="runwins"]';
 const numbers = (values: Partial<ProfileStats>) => async (): Promise<void> => {
   Object.assign(live!, newProfileStats(), values);
   handle!.show('card', 'stats');
@@ -99,6 +102,17 @@ export const stats: LibraryCase[] = [
         coconuts: 10, lanterns: 9, beacon: 1, radio: 1, cactus: 5, windows: 20,
       });
     }),
+  },
+  {
+    ...meta, ...decl('stats-achievement-run-wins'), title: 'Stats · achievement for the Bonus Run',
+    description: `#3101: the three levels of the Bonus Run wins, at 1, 10 and 100 won matches of all runs, with their titles and 20, 50 and 100 gold. The icon is the rising line of the Bonus Run tile. A player without a counted win starts at the best run. ${NOTE}`,
+
+    obligations: ['A tier whose gold waits for the server is shown by stats-achievement-no-gold.'], expectations: [
+      { state: 'run-wins-none', selector: `${RUN_ROW}.locked b`, text: () => t('ach.runwins.t0'), also: `${RUN_ROW} .ach-gold`, absent: `${RUN_ROW} .pips i.on`, act: runWins(0) },
+      { state: 'run-wins-1', selector: `${RUN_ROW}:not(.locked) b`, text: () => t('ach.runwins.t0'), also: `${RUN_ROW} [data-claim="runwins"]`, act: runWins(1) },
+      { state: 'run-wins-10', selector: `${RUN_ROW}:not(.locked) b`, text: () => t('ach.runwins.t1'), also: `${RUN_ROW} [data-claim="runwins"]`, act: runWins(10) },
+      { state: 'run-wins-100', selector: `${RUN_ROW}:not(.locked) b`, text: () => t('ach.runwins.t2'), also: `${RUN_ROW} .pips i.on:last-child`, absent: `${RUN_ROW} .pbar`, act: runWins(100) },
+    ], mount: fixture => mountStatsScreen(fixture, 'menu', 'ach', { openClaims: true }, stats => { live = stats; }),
   },
   {
     ...meta, ...decl('stats-achievement-claim'), title: 'Stats · achievement rewards to claim',
