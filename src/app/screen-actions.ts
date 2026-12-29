@@ -1,4 +1,5 @@
 import type { WardrobeOpenOptions } from '../ui/contracts/inventory';
+import type { WatchTab } from '../ui/contracts/live-watch';
 import { shouldAutoPause } from '../game/auto-pause';
 import { t } from '../i18n';
 import { screensWhere, type ScreenId } from '../config/screens';
@@ -10,7 +11,7 @@ import type { HomeReturn, ScreenRouter } from '../ui/router';
 export interface ScreenNavDeps {
   home: Pick<HomeReturn, 'to'>;
   inventory: { show(options?: WardrobeOpenOptions): void };
-  replays?: { open(): void };
+  replays?: { open(on?: WatchTab): void };
   features(): Pick<VisibleFeatures, 'inventory'> & Partial<Pick<VisibleFeatures, 'replays'>>;
 }
 
@@ -18,7 +19,7 @@ export interface ScreenNavDeps {
 export function createScreenNav(d: ScreenNavDeps) {
   const backToMainMenu = (): void => d.home.to('m-step1');
   return {
-    openReplays(): void { if (d.features().replays) d.replays?.open(); else backToMainMenu(); },
+    openReplays(on?: WatchTab): void { if (d.features().replays) d.replays?.open(on); else backToMainMenu(); },
     openWardrobe(options?: WardrobeOpenOptions): void { if (d.features().inventory) d.inventory.show(options); else backToMainMenu(); },
     openInventory(): void { if (d.features().inventory) d.inventory.show(); else backToMainMenu(); },
   };

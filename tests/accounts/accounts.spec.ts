@@ -1877,7 +1877,7 @@ test('2895 a friend of one player watches a private match from the friends list,
     expect(await command(ada, 'DELETE', `/account/friends/${cleoId}`)).toBe(204);
     await expect(cleo.locator('#wv-end-title')).toHaveText('No longer live', { timeout: 15_000 });
     await cleo.locator('#wv-list').click();
-    await expect(cleo.locator('#wl-none .st-none')).toBeVisible({ timeout: 25_000 });
+    await expect(cleo.locator('#wl-none .wl-line')).toBeVisible({ timeout: 25_000 });
     await expect(cleo.locator('#wl-grid [data-live]')).toHaveCount(0);
     for (const page of [ada, ben]) expect((await harness(page, h => h.online())).phase).toBe('playing');
   } finally { await Promise.all(contexts.map(c => c.close())); }

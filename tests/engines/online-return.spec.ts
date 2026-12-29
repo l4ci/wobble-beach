@@ -99,7 +99,7 @@ test('a spectator sees the match go on after the page that sends it came back', 
   await playFirstMatch(viewer.page);
   const [a, b] = await pair(browser), v = viewer.page;
   const tick = () => v.evaluate(() => { const p = window.__wbDebug!.session().replayPlayer; return p?.live && p.status === 'playing' ? p.tick : -1; });
-  await v.click('#m-playbig'); await v.click('#live-strip');
+  await v.click('#m-replays1'); await v.click('#watch-tab-live');
   await v.locator('#wl-grid [data-live] [data-live-open]').click({ timeout: 25_000 });
   await expect.poll(tick, { timeout: 25_000 }).toBeGreaterThan(0);
   await recorded(a.page);

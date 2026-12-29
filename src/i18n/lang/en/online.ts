@@ -6,7 +6,6 @@ export const enOnline = {
   'cup.toBracket': "To the tournament",
   'cup.waits': "Your next tournament match is ready.",
   'watch.title': 'Watch live',
-  'watch.running': '{n} {n|match|matches} running',
   'watch.none': 'No match is running',
   'watch.loading': 'Looking for matches …',
   'watch.failed': 'Not available right now',

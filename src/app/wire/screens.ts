@@ -39,7 +39,6 @@ import type { mountNewProfile } from '../../ui/screens/new-profile';
 import type { mountOwnProfile } from '../../ui/screens/own-profile';
 import type { mountReplays } from '../../ui/screens/replays';
 import type { mountReplayViewer } from '../../ui/screens/replay-viewer';
-import type { mountWatchList } from '../../ui/screens/watch-list';
 import type { mountWatchView } from '../../ui/screens/watch-view';
 import type { mountCup } from '../../ui/screens/cup';
 import type { mountBonusRun } from '../../ui/screens/bonus-run';
@@ -72,7 +71,7 @@ import { loadLateStyles } from '../late-styles';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_LIST_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, STATS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -144,7 +143,6 @@ export interface ProfileScreens {
   replays: ReturnType<typeof mountReplays>;
   replayViewer: ReturnType<typeof mountReplayViewer>;
   /** Running matches of others (#2895) and the one on show. */
-  watchList: ReturnType<typeof mountWatchList>;
   watchView: ReturnType<typeof mountWatchView>;
   /** What plays the match on it. */
   watchedMatch: LazyPart<typeof import('../watched-match')>;
@@ -284,7 +282,6 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     failed: () => { replays.handle.open(); toast(t('screens.replayViewer.failed')); },
   });
   lazy.part(loadOldVisitors);   // the stand-in for late arena art gets its visitors with the idle downloads
-  const watchList = lazy.screen(WATCH_LIST_DEF, () => withParts(import('../../ui/screens/watch-list')).then(m => () => m.mountWatchList(cardwrap, uiCtx)), {}).handle;
   // Like the replay viewer: the HUD and every part a player can wear come first.
   const watchView = lazy.screen(WATCH_VIEW_DEF, () => withParts(Promise.all([import('../../ui/screens/watch-view'), gameView.load()])).then(([m]) => () => m.mountWatchView(menuEl, uiCtx)), { tick: () => {} }).handle;
   const watchedMatch = lazy.part(() => import('../watched-match'));
@@ -318,7 +315,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchList, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, teamScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, statsScreen, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, teamScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */

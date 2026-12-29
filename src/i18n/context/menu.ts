@@ -43,7 +43,7 @@ export const ctxMenu = {
   'menu.main.wardrobe': 'Main menu button that opens the character wardrobe (dress-up screen). Keep under 14 characters.',
   'menu.main.inventoryLockedTitle': 'Tooltip on the disabled Wardrobe button; starts with the term Wardrobe when no profile exists yet. Keep under 40 characters.',
   'menu.main.inventoryLockedToast': 'Toast shown when the locked Wardrobe button is pressed; same message as the tooltip, with a full stop. Keep under 40 characters.',
-  'menu.main.replays': 'Main menu button that opens saved match replays. Keep under 14 characters.',
+  'menu.main.watch': 'Name of the main menu icon and title of the screen behind it: watch running matches of other players and the own replays. Keep under 14 characters.',
   'menu.main.nav': 'Accessible name of the bottom navigation bar on the home screen (Wardrobe, Shop, Play, Quests, Achievements). Two words.',
   'menu.main.achievements': 'Main menu button that opens the achievements list. Keep under 14 characters.',
   'menu.main.friends': "Main menu button that opens the friends list (bottom bar, signed-in players only). Keep under 14 characters.",

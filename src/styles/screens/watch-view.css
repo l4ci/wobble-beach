@@ -1,6 +1,15 @@
-/* Live matches of others (#2895): the list with the cards of replays.css, and the spectator's view. */
-/* List: the cards of the replays with the number on top. */
-#m-watch [hidden]{display:none}
+/* Live matches of others (#2895): their tab on Watch with the cards of replays.css, and the spectator's view. */
+/* Watch (#3081): two tabs. The number of running matches stands beside the name of the Live tab. */
+#watch-tabs[hidden],#wl-live[hidden],#wl-live [hidden],#rp-own[hidden]{display:none}
+.tab-count{display:inline-block;box-sizing:border-box;min-width:22px;margin-left:6px;padding:0 5px;border:2px solid var(--ink);border-radius:99px;background:#fff;font-size:13px;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.tab-count[hidden]{display:none}
+/* None running, loading or not reachable: one flat line. */
+.wl-line{display:flex;align-items:center;gap:8px 14px;padding:10px 14px;border:2px solid var(--ink);border-radius:16px;background:var(--panel-light);color:var(--ink)}
+.wl-line p{flex:1 1 0;min-width:0;margin:0;font-size:16px;line-height:1.25}
+.wl-line small{display:block;margin-top:2px;font-size:14px;line-height:1.3;color:var(--text-hint)}
+.wl-line .btn{flex:none}
+.wl-line .btn:disabled{opacity:.45;cursor:default}
+@media (max-width:420px){.wl-line:has(.btn){flex-wrap:wrap}.wl-line:has(.btn) p{flex-basis:100%}.wl-line .btn{flex:1 1 auto}}
 .live-pic{cursor:pointer}
 .live-pic .live-count{position:absolute;top:7px;left:50%;transform:translateX(-50%);padding:3px 10px;border:2px solid var(--ink);border-radius:99px;background:#fff}
 .live-pic .rp-score{bottom:13px;font-size:36px}
@@ -8,9 +17,7 @@
 @media (min-width:641px){#wl-grid:has(> :only-child){grid-template-columns:minmax(0,calc(50% - 7px));justify-content:center}}
 .rp-card[data-full] .rp-pic{filter:grayscale(1);opacity:.6}
 .rp-card [data-live-full]{opacity:.6}
-.wl-act{margin:14px 0 0;text-align:center}
-.wl-act .btn.primary,.live-end .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
-.wl-act .btn:disabled{opacity:.45;cursor:default}
+.wl-line .btn.primary,.live-end .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 /* Spectator: the court is free, only the corners carry something. */
 #m-watch-view:not([hidden]){position:absolute;inset:0}
 #m-watch-view [hidden]{display:none}

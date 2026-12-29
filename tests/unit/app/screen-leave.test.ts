@@ -123,7 +123,7 @@ describe('screen leave table', () => {
   it('ends watching a match when any other screen shows (#2895)', () => {
     const f = fixture({ watching: true, questsHidden: false });
     f.leave.show('m-watch-view'); expect(f.calls).toEqual([]);
-    f.leave.show('m-watch'); expect(f.calls).toEqual(['watch']);
+    f.leave.show('m-replays'); expect(f.calls).toEqual(['watch']);
   });
 
   it('leaving the viewer by a URL change while a replay loads runs the viewer close: player gone, loading false', () => {

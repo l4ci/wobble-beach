@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Setup and commands](../README.md)
 
-The home film icon opens [local replays](replays.md).
+The home screen icon Watch opens the running matches of others ([live watching](online.md)) and the own [replays](replays.md).
 
 ## Browser address
 

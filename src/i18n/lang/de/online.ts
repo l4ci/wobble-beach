@@ -5,7 +5,6 @@ export const deOnline = {
   'cup.toBracket': "Zum Turnier",
   'cup.waits': "Dein nächstes Turniermatch ist bereit.",
   'watch.title': 'Live ansehen',
-  'watch.running': '{n} {n|Match läuft|Matches laufen}',
   'watch.none': 'Gerade läuft kein Match',
   'watch.loading': 'Suche laufende Matches …',
   'watch.failed': 'Gerade nicht erreichbar',

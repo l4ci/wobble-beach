@@ -6,7 +6,6 @@ export const esOnline = {
   'cup.toBracket': "Ir al torneo",
   'cup.waits': "Tu próximo partido del torneo está listo.",
   'watch.title': 'Ver en directo',
-  'watch.running': '{n} {n|partido|partidos} en juego',
   'watch.none': 'No hay partidos en juego',
   'watch.loading': 'Buscando partidos …',
   'watch.failed': 'No disponible ahora',

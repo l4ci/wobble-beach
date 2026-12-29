@@ -311,7 +311,7 @@ export const ctxLateScreens = {
   'screens.common.noticeClaim': 'Button on a short notice (toast) about a finished quest: it collects the gold reward at once. Use the verb of the claim button on the quest row. One word if possible, max ~10 characters.',
   'screens.title.settings': TITLE + ' Here: settings, also main-menu button.',
   'screens.title.wardrobe': TITLE + ' Here: the screen where the player dresses the character (own cosmetics, not a shop).',
-  'screens.title.replays': TITLE + ' Here: list of saved match replays.',
+  'screens.title.replays': 'Tab with the saved match replays on the Watch screen. Keep under 24 characters.',
   'screens.title.credits': TITLE + ' Here: credits screen.',
   'screens.title.stats': TITLE + ' Here: statistics section.',
   'screens.title.achievements': TITLE + ' Here: achievements section (badges the player unlocks).',

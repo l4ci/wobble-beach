@@ -42,7 +42,7 @@ const iconTooltip: LibraryCase = {
       mountIconTooltip(button, { text: () => t(locked ? 'menu.main.inventoryLockedTitle' : 'menu.main.inventory') });
     }
     // Two stacked rail icons, as on the home rail: the tooltip sits beside, never over the neighbour.
-    for (const [index, key] of (['menu.news.icon', 'menu.main.replays'] as const).entries()) {
+    for (const [index, key] of (['menu.news.icon', 'menu.main.watch'] as const).entries()) {
       const button = document.createElement('button');
       button.id = index ? 'tooltip-rail-replays' : 'tooltip-rail-news';
       button.style.cssText = `position:absolute;top:${40 + index * 48}px;right:0`;

@@ -243,6 +243,7 @@ describe('Back', () => {
     expect(step(state({ discardRoomOnBack: true }), back('ol-back')).effects).toEqual([{ do: 'history-back', parent: undefined, fallback: 'click' }]);
   });
   it('the X of a tournament between devices returns to the play screen over the matches played in it (#2892)', () => {
+    expect(parentOf('m-replays-back'), 'Watch leads home over every match watched from it (#3081)').toBe('');
     expect(parentOf('cup-back')).toBe('/play');
     expect(parentOf('cup-back', { cupInside: true }), 'the form and a room that waits lead to the list').toBe('/t');
     expect(parentOf('pt-back', { from: { ...base.from, playtest: 'v0-38-0' } }), 'over its matches to the post that opened it (#3082)').toBe('/news/v0-38-0');
