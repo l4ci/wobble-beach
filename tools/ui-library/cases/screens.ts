@@ -9,6 +9,7 @@ import { getLang, t } from '../../../src/i18n';
 import { NEWS, type NewsEntry, type NewsText } from '../../../src/data/news';
 import { catalogNewsTexts, shownNewsText } from '../news-texts';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
+import { careerEntry } from '../../../src/ui/screens/career-model';
 import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } from '../news-contract';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
@@ -75,6 +76,12 @@ const again = (lastPlayedMode: AgainMode) => ({ lastPlayedMode, playCounts: { bo
 const OPEN_MATCH: OpenMatchPorts = { view: () => ({ state: 'open', opponent: 'Mia', sets: [1, 0], score: [7, 5], expiresAt: NEWS_CLOCK + 5 * 3_600_000 }), now: () => NEWS_CLOCK, continue() {}, giveUp() {} };
 const AGAIN_MODES = [['bot', 'menu.main.quickBot'], ['2p', 'menu.mode.2p'], ['bots', 'menu.mode.bots'], ['career', 'screens.career.title'], ['online', 'menu.main.online'], ['tournament', 'menu.mode.tour']] as const;
 const LARGE_HOME_SIZES = [['large-1280', 1280, 800], ['large-1920', 1920, 1080], ['large-2560', 2560, 1440], ['large-3840', 3840, 2160]] as const;
+const SIGN_CASES: readonly (readonly [string, string, string, ScreenOptions, string, Pick<StateExpectation, 'selector' | 'absent'>])[] = [
+  ['home-sign-new', 'Home · signpost of a new player', 'Before the first finished match the signpost has only the quest board.', { games: 0, questsDone: 0 }, 'sign-quests-only', { selector: '.has-sign #m-sign-quests:not([hidden])', absent: '#m-sign-event:not([hidden]), #m-sign-career:not([hidden])' }],
+  ['home-sign-career-done', 'Home · signpost with the career complete', 'With every opponent beaten the career board goes.', { careerStep: CAREER_OPPONENTS.length }, 'sign-no-career', { selector: '.has-sign #m-sign-event:not([hidden])', absent: '#m-sign-career:not([hidden])' }],
+  ['home-sign-purist', 'Home · signpost in Purist', 'Purist hides the career and the quests, so only the weekly event has a board.', { purist: true }, 'sign-event-only', { selector: '.has-sign #m-sign-event:not([hidden])', absent: '#m-sign-career:not([hidden]), #m-sign-quests:not([hidden])' }],
+  ['home-sign-night', 'Home · signpost at night', 'The wood takes the light of the hour from the scene; the text keeps its contrast.', { daytime: 'night' }, 'sign-night', { selector: '.has-sign #m-sign[style*="rgba("]' }],
+];
 const homeCases: LibraryCase[] = [
   // #1406: the Goals entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   {
@@ -108,7 +115,7 @@ const homeCases: LibraryCase[] = [
     expectations: [
       { state: 'pad-focus', selector: '#menu.kb #m-playbig', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-down')); } },
       { state: 'pointer-focus', selector: '#menu:not(.kb) #m-playbig', act: () => { menuRoot().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); } },
-      { state: 'pad-event', selector: '#m-event', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-event')); } },
+      { state: 'pad-event', selector: '#m-event, .sign-board', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-event')); } },
       { state: 'pad-again', selector: '#m-again', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-history-again')); } },
       { state: 'toolbar-pad-focus', selector: '#app-controls #settings-button', focused: true, act: () => { menuRoot().dispatchEvent(new Event('fixture-pad-toolbar')); } },
     ],
@@ -120,7 +127,11 @@ const homeCases: LibraryCase[] = [
       showToolbar(model.ctx);
       const keyboard = createMenuKeyboard(menuRoot(), router);
       menuRoot().addEventListener('fixture-pad-history-event', () => { document.getElementById('m-again')!.focus(); keyboard.menuAction('left'); });
-      menuRoot().addEventListener('fixture-pad-history-again', () => { document.getElementById('m-event')!.focus(); keyboard.menuAction('right'); });
+      menuRoot().addEventListener('fixture-pad-history-again', () => {
+        // A desktop has the signpost (#3083) in place of the event button.
+        for (const id of ['m-event', 'm-sign-quests']) document.getElementById(id)!.focus();
+        keyboard.menuAction('right');
+      });
       menuRoot().addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
       menuRoot().addEventListener('pointerdown', () => keyboard.noteInput('pointer'));
       menuRoot().addEventListener('fixture-pad-toolbar', () => { document.getElementById('settings-button')!.focus(); keyboard.menuAction('pause'); });
@@ -179,6 +190,22 @@ const homeCases: LibraryCase[] = [
     { profile: true, weeklyEvent: true }, [
       { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },
     ]),
+  // #3083: the signpost on the beach of a desktop. One frame for each window size; the frame places it with the game's own layout code.
+  ...SIGN_CASES.map(([id, title, description, options, state, expected]) => ({
+    ...home(id, title, description, { profile: true, weeklyEvent: true, questsDone: 2, careerStep: 0, ...options }, [{ state, ...expected }], false, true),
+    viewports: { [state]: { width: 1280, height: 800 } }, ...(options.daytime === 'night' && { daytime: 'night' as const }),
+  })),
+  {
+    ...home('home-sign', 'Home · signpost', 'A desktop has a signpost left of the wobble with the weekly event, the next career opponent and today\'s quests; it takes the place of the event button. It grows with the menu as far as the beach is wide enough. A desktop window without room for it keeps the event button, like phones.',
+      { profile: true, weeklyEvent: true, questsDone: 2 }, [
+        ...(['sign', 'sign-large'] as const).flatMap(state => [
+          { state, selector: '#m-step1.has-sign #m-sign-event #m-sign-event-time:not(:empty)' },
+          { state, selector: '#m-step1.has-sign #m-sign-career-next', text: () => careerEntry(0).label },
+          { state, selector: '#m-step1.has-sign #m-sign-quests-done', text: () => t('menu.sign.questsDone', { n: 2, total: 3 }) }]),
+        { state: 'sign-no-room', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)', absent: '.has-sign' },
+      ], false, true),
+    viewports: { sign: { width: 1280, height: 800 }, 'sign-large': { width: 1920, height: 1080 }, 'sign-no-room': { width: 940, height: 760 } },
+  },
   ...([['home-theme-week', 'Home · theme week', 80], ['home-theme-week-last-day', 'Home · theme week, last day', 9]] as const).map(([id, title, hours]) =>
     home(id, title, 'The violet flag under the profile chip in a theme week (#2950): the ball of the week, its name and its end in words. It opens the wardrobe at the week. Below 390 px width or 375 px height it shows only the ball. It hides in Purist, without a profile, and while the notice of a match in progress takes its place.',
       { profile: true, weeklyEvent: true, seasons: ['weekFairy'], seasonHours: hours }, id === 'home-theme-week'

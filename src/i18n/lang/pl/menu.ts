@@ -56,6 +56,8 @@ export const plMenu = {
   'menu.main.inventoryLockedToast': "Szatnia: najpierw utwórz profil.",
   'menu.main.watch': 'Oglądaj',
   'menu.main.ranking': 'Ranking',
+  'menu.sign.quests': 'Zadania',
+  'menu.sign.questsDone': '{n} z {total} gotowe',
   "menu.main.friends": "Znajomi",
   "menu.main.friendRequests": "{n} {n|zaproszenie do znajomych|zaproszenia do znajomych|zaproszeń do znajomych}",
   "menu.main.friendsOnline": "{n} {n|znajomy online|znajomych online|znajomych online}",

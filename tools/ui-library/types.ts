@@ -39,6 +39,8 @@ export interface LibraryCase {
    * safe-area insets, at the bottom and at both sides, the frame sets through the `--safe-raw-*` tokens. States not listed take the selected viewport.
    */
   viewports?: Readonly<Record<string, StateViewport>>;
+  /** The hour of the backdrop behind a composition; noon without it. */
+  daytime?: 'night';
   /** Initial CSS height of a state frame (default 160); frames grow to their content. Fixed-position specimens need room. */
   cellHeight?: number;
   /** Contextual limits of this case (what the fixture shows and what it does not prove); shown, never faked. */

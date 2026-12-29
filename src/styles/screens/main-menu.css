@@ -89,11 +89,50 @@
   @media (min-width:390px) and (max-width:600px) and (min-height:375px){#menu:has(#m-week:not([hidden])) .menu-brand .menu-subtitle{max-width:200px}}
   @media (max-width:389px),(max-height:374px){.week-flag{width:58px;padding:6px 4px 20px}.week-flag span{display:none}}
 
+  /* The signpost on the beach of a desktop (#3083). menu-scene-layout.ts gives it its place and factor and sets `has-sign`; without room it stays
+     invisible but keeps its size, which the layout measures. The boards take the light of the hour (`--sign-tint`) at the share of
+     SIGN_LIGHT_SHARE in render/menu-signpost.ts, so the ink text stays readable at night. */
+  .home-sign{display:none}
+  @media (min-width:901px) and (min-height:501px){
+    .home-sign:not([hidden]){position:absolute;left:0;top:0;zoom:var(--sign-zoom,1);box-sizing:border-box;width:256px;min-height:150px;padding:16px 0 40px;display:flex;flex-direction:column;gap:10px;isolation:isolate;visibility:hidden;pointer-events:none}
+    .has-sign>.home-sign{visibility:visible}
+    .has-sign #m-event{display:none}
+  }
+  .sign-post{position:absolute;left:114px;top:0;bottom:0;box-sizing:border-box;width:16px;border:3px solid var(--ink);border-radius:6px 6px 2px 2px;background:linear-gradient(var(--sign-tint,transparent),var(--sign-tint,transparent)),linear-gradient(90deg,#a06a3e,#6b4023)}
+  /* A shadow at the foot, behind the post: it fits the beach at every time of day. */
+  .sign-post::after{content:"";position:absolute;left:-31px;bottom:-9px;z-index:-1;width:72px;height:15px;border-radius:50%;background:rgba(90,45,30,.28)}
+  .sign-board{position:relative;box-sizing:border-box;flex:none;width:232px;height:52px;margin:0 0 0 20px;padding:0 24px 0 12px;display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font:700 15px/1.15 Fredoka,"Fredoka Fallback",sans-serif;text-align:left;white-space:nowrap;cursor:pointer;pointer-events:auto;rotate:-1deg;filter:drop-shadow(0 4px 0 var(--ink));transition:translate .08s,rotate .12s}
+  .sign-board[hidden]{display:none}
+  #m-sign-event{margin-left:24px;rotate:-2deg}
+  #m-sign-career{margin-left:0;padding:0 12px 0 26px;rotate:1.5deg}
+  .sign-wood{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .sign-plank{fill:#eec88b}
+  #m-sign-event .sign-plank{fill:#ffb066}
+  .sign-grain{fill:none;stroke:#7a4a20;stroke-opacity:.28;stroke-width:1.5}
+  .sign-light{fill:var(--sign-tint,transparent);opacity:.6}
+  .sign-edge{fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+  .sign-icon{position:relative;flex:none;display:grid;place-items:center;width:24px;height:24px;font-size:24px}
+  .sign-icon .dock-icon{width:22px;height:22px}
+  .sign-text{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .sign-text>*{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .sign-text small{font-weight:600;font-size:13px;line-height:1.25}
+  /* The time comes first in the markup and stands last: a title too long for the line wraps below it, out of sight as a whole. */
+  .sign-text .sign-when{display:flex;flex-flow:row-reverse wrap;justify-content:flex-end;gap:0 4px;width:100%;height:1.25em}
+  .sign-dots{position:relative;flex:none;display:flex;gap:3px}
+  .sign-dots i{box-sizing:border-box;width:11px;height:11px;border:2px solid var(--ink);border-radius:50%;background:#fff}
+  .sign-dots .on{background:#35c780}
+  @media (hover:hover){.sign-board:hover{rotate:0deg}}
+  .sign-board:is(:active,.pressed){translate:0 3px}
+  /* The plank's edge is the border of the button: it takes the focus colour, like every bordered control (focus.css). */
+  .sign-board:is(#menu :is(:focus-visible,.focus),#menu.kb :focus){outline:none}
+  .sign-board:is(#menu :is(:focus-visible,.focus),#menu.kb :focus) .sign-edge{stroke:var(--focus)}
+
   /* The row above the bar: the weekly event and Again (#3080). Two that do not fit side by side stand one above the other. Its height holds when it is empty. */
   /* The camera reads the top edge of this box as the end of the wobble's stage (menu-scene-layout.ts). So the box has a fixed height for each window
      and its buttons stand on its bottom edge: one line or two, the wobble and the beach behind the cards stay in place. `--row-h` is the room above the
      buttons' old bottom edge, `--row-drop` how much lower the buttons stand now. In width it hugs the buttons. */
-  .home-quick{--row-h:90px;--row-drop:4px;height:calc(var(--row-h) + var(--row-drop));position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));width:fit-content;margin:0 auto;bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;align-content:flex-end;justify-content:center}
+  /* `min-width`: the row keeps its box without a button (#3083); the camera and the weekend medal stand on it. */
+  .home-quick{--row-h:90px;--row-drop:4px;min-width:1px;height:calc(var(--row-h) + var(--row-drop));position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));width:fit-content;margin:0 auto;bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;align-content:flex-end;justify-content:center}
   .home-quick button{box-sizing:border-box;min-height:40px;max-width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 13px 0 9px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 14px/1.1 Fredoka,"Fredoka Fallback",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .home-quick button[hidden]{display:none}
   .again .dock-icon{width:20px;height:20px;flex:none}

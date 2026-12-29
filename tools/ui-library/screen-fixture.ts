@@ -1,3 +1,4 @@
+import type { Daytime } from '../../src/config/sky';
 import { NEWS } from '../../src/data/news';
 import type { BonusRunPorts, RunNow } from '../../src/ui/contracts/bonus-run';
 import type { AccountSaveView, AccountUi } from '../../src/ui/contracts/account';
@@ -29,6 +30,11 @@ import type { FixtureContext, Mutable } from './types';
 
 export interface ScreenOptions {
   profile?: boolean;
+  /** Progress for the signpost (#3083): finished matches (42 without it), career step, and how many of today's three quests are done. */
+  games?: number;
+  careerStep?: number;
+  questsDone?: number;
+  daytime?: Daytime;
   playHistory?: Pick<Settings, 'playCounts' | 'lastPlayedMode'>;
   purist?: boolean;
   mode?: GameMode;
@@ -142,8 +148,13 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   Object.assign(session, {
     profile, profiles: profile ? [profile] : [], stats: profile ? { [profile.id]: demoStats(options.gold ?? 120, options.xp) } : {},
     purist: !!options.purist, mode: options.mode ?? 'bot', devs: options.devs ?? ['wasd', 'arrows'], playerNames: options.names ?? ['Ada', 'Bo'],
-    coopProf: [null, null], newsRead: [], ...options.playHistory,
+    coopProf: [null, null], newsRead: [], ...options.playHistory, daytime: options.daytime ?? 'noon',
   });
+  if (profile) Object.assign(session.stats[profile.id]!, { ...(options.games !== undefined && { games: options.games }), ...(options.careerStep !== undefined && { careerStep: options.careerStep }) });
+  if (options.questsDone !== undefined) {
+    const { questsToday } = await import('./quests-today');
+    ctx.quests = questsToday(options.questsDone);
+  }
   for (const [i, other] of (profile ? options.otherProfiles ?? [] : []).entries()) {
     session.profiles.push({ ...demoProfile(), ...other }); session.stats[other.id] = demoStats(0, 300 + i * 900);
   }

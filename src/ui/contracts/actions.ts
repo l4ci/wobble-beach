@@ -9,6 +9,7 @@ import type { Bindings } from '../../config/bindings';
 import type { OnboardDraft } from '../screens/onboarding';
 import type { ItemSlot } from '../../data/items';
 import type { OnlineActions } from './online';
+import type { GoalsTab } from '../components/goal-claims';
 
 /** Opener of the profile editor: a direct address (`step1`), a setup screen, or Edit on the own card. */
 export type ProfileFrom = 'step1' | 'step2' | 'tour' | 'card';
@@ -34,8 +35,8 @@ export interface UiActions {
   openNewProfile(): void;
   /** The own profile card (#2325 T4), opened from the home profile menu. */
   showOwnProfile(from?: 'menu' | 'pause'): void;
-  /** Quests as a card view; Close returns to `from` and focuses `opener`. */
-  showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
+  /** Goals as a card view; Close returns to `from` and focuses `opener`. Without `tab` it opens where gold waits. */
+  showQuests(from: 'menu' | 'pause', opener: HTMLElement, tab?: GoalsTab): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;

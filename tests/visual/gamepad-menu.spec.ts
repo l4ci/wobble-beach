@@ -6,8 +6,8 @@ import { openPlay, settleHome, openSetup } from './menu-entry';
 import { focusMark } from '../support/focus-mark';
 import { installMenuPad, type MenuPad } from '../support/menu-pad';
 
-async function boot(page: Page): Promise<MenuPad> {
-  await seedPage(page, { preset: PRESETS.player });
+async function boot(page: Page, preset = PRESETS.player): Promise<MenuPad> {
+  await seedPage(page, { preset });
   const pad = await installMenuPad(page);
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
@@ -328,6 +328,24 @@ for (const [width, height] of [[390, 844], [844, 390]] as const) for (const inpu
     expect(all).toEqual(['m-sub-back', ...(day === 'weekend' ? ['m-sub-weekend'] : []), 'weekly-event-toggle', 'oc-quick', 'oc-friend', 'oc-cup', 'mode-bot', 'mode-run', 'mode-career', 'mode-bots', 'mode-2p', 'mode-tournament']);
   });
 }
+
+// #3083: the pad walks the signpost of a desktop from board to board, and A opens the one in focus.
+test('signpost: the pad moves between the boards, A opens the career, B returns to its board @desktop', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-19T12:00:00Z'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const pad = await boot(page, PRESETS.playerSignpost);
+  await page.locator('#m-sign-event').focus();
+  await pad.tap(13);
+  await expect(page.locator('#m-sign-career')).toBeFocused();
+  await pad.tap(13);
+  await expect(page.locator('#m-sign-quests')).toBeFocused();
+  await pad.tap(12);
+  await expect(page.locator('#m-sign-career')).toBeFocused();
+  await pad.tap(0);
+  await expect(page.locator('#m-career')).toBeVisible();
+  await pad.tap(1);
+  await expect(page.locator('#m-sign-career')).toBeFocused();
+});
 
 // #1968: on a UTC weekend the home and play screens carry the Weekend Bonus badge; the pad reaches it, A opens its popup, B closes it.
 test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the focus @desktop', async ({ page }) => {

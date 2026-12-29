@@ -140,6 +140,11 @@ home-large composition
 home-profile composition
 home-purist composition
 home-purist-no-accounts composition
+home-sign composition
+home-sign-career-done composition
+home-sign-new composition
+home-sign-night composition
+home-sign-purist composition
 icon-ink-comparison single-sheet-atom
 icon-set single-sheet-atom
 icon-tooltip per-state-atom

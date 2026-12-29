@@ -3,7 +3,7 @@ import { cameraTransform, homeTarget, HOME_BLOB_X } from '../../src/game/camera'
 import { homeBallPlacement } from '../../src/render/menu-ball';
 
 /** Mirrors `createMenuSceneLayout` in src/app/menu-scene-layout.ts: obstacle list, free home stage, home camera view and ball placement. */
-export const HOME_OBSTACLES = ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav'];
+export const HOME_OBSTACLES = ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav', '#m-step1.has-sign #m-sign'];
 
 export async function homeLayout(page: Page) {
   const dom = await page.evaluate(selectors => {

@@ -25,11 +25,14 @@ const SIZES = [
  */
 const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-11-22T12:00:00Z');
 const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
-const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#settings-button'];
+const CONTROLS = ['#m-sign-event', '#m-sign-career', '#m-sign-quests', '#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#settings-button'];
 
+/** A desktop window has the signpost (#3083) in place of the event button. */
+const desktop = (width: number, height: number) => width >= 901 && height >= 501;
+const BOARDS = ['#m-sign-event', '#m-sign-career', '#m-sign-quests'];
 async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'bots' | 'tournament' | null = 'bot', weekend = false, lang?: string): Promise<void> {
   await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
-  await seedPage(page, { preset: PRESETS.playerGold }, ({ mode, lang }) => {
+  await seedPage(page, { preset: PRESETS.playerSignpost }, ({ mode, lang }) => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...st, ...(lang && { lang }), lastPlayedMode: mode, playCounts: mode ? { [mode]: 5 } : {} }));
   }, { mode, lang });
@@ -74,7 +77,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       const b = (await el.boundingBox())!;
       boxes.push({ id, x: b.x, y: b.y, w: b.width, h: b.height });
     }
-    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-quests', '#m-news-icon', '#m-replays1', '#settings-button', '#m-event', '#m-again']));
+    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-quests', '#m-news-icon', '#m-replays1', '#settings-button', ...(desktop(width, height) ? BOARDS : ['#m-event']), '#m-again']));
     for (const b of boxes) {
       expect(b.x, `${b.id} left`).toBeGreaterThanOrEqual(0);
       expect(b.y, `${b.id} top`).toBeGreaterThanOrEqual(0);
@@ -106,7 +109,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       expectPx(b.width, 32, zoom, `${id} width`); expectPx(b.height, 32, zoom, `${id} height`);   // measured at 1280x800: 38.390625 for 32 x 1.2
     }
     // The event and Again are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
-    for (const id of ['#m-event', '#m-again']) {
+    for (const id of desktop(width, height) ? ['#m-again'] : ['#m-event', '#m-again']) {
       const b = (await page.locator(id).boundingBox())!;
       expect(b.height, `${id} height`).toBeGreaterThanOrEqual(height <= 450 ? 36 : 40);   // phones in landscape get the smaller chips (#1096)
       expect(b.height, `${id} height`).toBeLessThanOrEqual(56);
@@ -179,7 +182,7 @@ for (const { name, width, height } of [...SIZES, { name: 'low landscape 568x320'
       return { feet: c.top + v.oy + 512 * v.s, event: box(document.querySelector('#m-event')!), again: box(document.querySelector('#m-again')!), nav: box(document.querySelector('#m-playbig')!), text: box(text), ink: ink.getBoundingClientRect().width };
     });
     expect(row.ink, 'no cut text').toBeLessThanOrEqual(row.text.right - row.text.left + 0.5);
-    for (const chip of [row.event, row.again]) {
+    for (const chip of desktop(width, height) ? [row.again] : [row.event, row.again]) {
       expect(chip.top, 'below the wobble and its shadow').toBeGreaterThanOrEqual(row.feet);
       expect(chip.left).toBeGreaterThanOrEqual(0); expect(chip.right).toBeLessThanOrEqual(width);
       expect(chip.bottom, 'above PLAY').toBeLessThanOrEqual(row.nav.top);
@@ -216,7 +219,7 @@ test('home: Tab reaches every entry and the focus mark shows @desktop', async ({
 for (const { name, width, height } of SIZES) for (const { label, weekend } of CLOCKS) {
   test(`home row above the bar fits ${name}${label}: event and the longest Again, bounded heights and no overlap @desktop`, async ({ page }) => {
     await openHome(page, width, height, 'tournament', weekend);
-    const selectors = ['#m-event', '#m-again'];
+    const selectors = desktop(width, height) ? ['#m-again'] : ['#m-event', '#m-again'];
     await expect(page.locator('.home-quick button:not(.weekend-bonus)')).toHaveCount(2);
     const boxes = [];
     for (const selector of selectors) {
