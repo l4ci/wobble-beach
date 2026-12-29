@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openCase } from './open-case';
+import { openVerifiedFrame } from './verified-frame';
 
 // The one menu style (#3074), first on Settings; the rules are in docs/ui-library.md.
 const TABS = ['general', 'input', 'display', 'sound'] as const;
@@ -197,3 +198,35 @@ for (const [locale, width, percent] of [['de', 320, 100], ['pl', 320, 130], ['fr
     }
   });
 }
+
+// A label that wraps inside a strip must not make the strip higher than 40px, in any language and on every screen with rule strips.
+const STRIP_SCREENS = [['setup-bot', 'bot', ''], ['setup-custom-rules', 'custom-rules', 'cu-'], ['tournament-setup', 'rules-custom', 'tcu-'], ['online-lobby', 'default', ''], ['online-lobby', 'custom-rules', 'olcu-']] as const;
+for (const [id, state, prefix] of STRIP_SCREENS) test(`rule strips keep 40px in all 8 languages at 320 and 390 px (${id}, ${state})`, async ({ page }) => {
+  test.setTimeout(120_000);
+  const wrong: string[] = [], wrapped: string[] = [];
+  for (const locale of ['da', 'de', 'en', 'es', 'fr', 'it', 'pl', 'tr']) for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await openVerifiedFrame(page, id, state, 'noon', { locale });
+    const measure = async () => {
+      const strips = await page.locator('.strip:visible').evaluateAll(all => all.map(el => {
+        const lines = Math.max(...[...el.children].map(option => { const range = document.createRange(); range.selectNodeContents(option); return Math.round(range.getBoundingClientRect().height / parseFloat(getComputedStyle(option).lineHeight)); }));
+        const broken = [...el.children].filter(option => { const range = document.createRange(); range.selectNodeContents(option); return Math.round(range.getBoundingClientRect().height / parseFloat(getComputedStyle(option).lineHeight)) > option.textContent!.trim().split(/\s+/).length; }).map(option => option.textContent);
+        const box = el.getBoundingClientRect(), out = [...el.children].some(option => option.getBoundingClientRect().right > box.right + 0.5);
+        return { id: el.closest('[id]')!.id, height: (el as HTMLElement).offsetHeight, lines, broken, out };
+      }));
+      expect(strips.length, `${locale} ${width}`).toBeGreaterThan(0);
+      for (const strip of strips) {
+        const line = `${locale} ${width} ${strip.id}: ${strip.lines} lines, ${strip.height}px`;
+        if (strip.height !== 40 || strip.out) wrong.push(line);
+        for (const label of strip.broken) wrong.push(`${line}, "${label}" breaks inside a word`);
+        if (strip.lines > 1) wrapped.push(line);
+      }
+    };
+    await measure();
+    if (prefix === 'tcu-') { await page.locator('#t-rules-edit').click(); await measure(); }
+    // The basic tab holds Sets and Lead; the other tabs have no strip.
+    if (prefix) await expect(page.locator(`#${prefix}deuce .strip, #${prefix}deuce.strip`)).toBeVisible();
+  }
+  await test.info().attach('wrapped strips', { body: wrapped.join('\n'), contentType: 'text/plain' });
+  expect([...new Set(wrong)]).toEqual([]);
+});
