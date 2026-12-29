@@ -94,7 +94,7 @@ test('main tooltip touch never sticks after a tap @mobile', async ({ page }) => 
   await boot(page);
   const icon = page.locator('#m-replays1');
   await icon.focus();
-  await expect(page.getByRole('tooltip')).toHaveText('Replays');
+  await expect(page.getByRole('tooltip')).toHaveText('Zuschauen');
   await settleHome(page);
   await icon.tap();
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);

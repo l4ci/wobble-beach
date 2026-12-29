@@ -41,7 +41,6 @@ export const LEADERBOARD_DEF: ScreenDef = screenDef('m-leaderboard');
 export const STATS_DEF: ScreenDef = screenDef('m-stats');
 export const REPLAYS_DEF: ScreenDef = screenDef('m-replays');
 export const REPLAY_VIEWER_DEF: ScreenDef = screenDef('m-replay-viewer');
-export const WATCH_LIST_DEF: ScreenDef = screenDef('m-watch');
 export const WATCH_VIEW_DEF: ScreenDef = screenDef('m-watch-view');
 export const RANKED_DEF: ScreenDef = screenDef('m-ranked');
 export const PLAYTEST_DEF: ScreenDef = screenDef('m-playtest');

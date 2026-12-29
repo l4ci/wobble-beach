@@ -10,10 +10,10 @@
 .pclose > .x-label{position:absolute;inset:0}
 
 @media (pointer:coarse){
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab]){position:relative}
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn){position:relative}
   /* The home's top row; `:where` keeps the weight of the list below. The gear only on the home: elsewhere other controls sit close. */
   :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button){position:relative}
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.x-label,
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn,.x-label,
     :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button))::before{
     /* Per axis: max(cap, min(44 px term, fill)). Unset half gap: the cap is out of reach and the fill is the border box, so the
        44 px term decides. Set: cap and fill both equal it. */
@@ -21,11 +21,19 @@
     --hit-y:max(calc(-1 * (var(--hit-b,3px) + var(--hit-half-y,99px))),min(calc((100% - 44px) / 2),calc(-1 * (var(--hit-b,3px) + var(--hit-half-y,0px)))));
     content:"";position:absolute;top:var(--hit-top,var(--hit-y));bottom:var(--hit-bottom,var(--hit-y));left:var(--hit-x);right:var(--hit-x)
   }
+  /* An input has no `::before`: a slider in the menu style is 44 px high itself and takes no more room than before. Only its track and
+     thumb are painted, and they stay in the middle. */
+  #menu .menu-style .range-number input[type=range]{height:44px;margin-block:calc((var(--ctl-h) - 44px) / 2)}
   /* Borderless controls: the gap counts from the padding box. */
-  :is(.legal-links a,.tabrow [role=tab]){--hit-b:0px}
+  :is(.legal-links a,.tabrow [role=tab],.strip-opt){--hit-b:0px}
+  /* The options of a joined strip touch each other. */
+  .strip{--hit-half-x:0px}
   /* Dense layouts: half the gap between their controls. Rows (.row, 6 px apart) stack in settings and profile, and a control's
      place in its row follows its label's length, so every row control stops at the midpoint to the next row. */
   .row{--hit-half-y:3px}
+  /* A card row (#3074) is higher than 44 px, so its controls need no limit. Wrapped buttons below a name are 8 px apart. */
+  .row.card-row{--hit-half-y:initial}
+  .card-row .chips{--hit-half-y:4px}
   /* Home (#3080): profile, gold, icons and the settings gear sit 8 px apart in one row and reach 44 px high. */
   :is(.home-top,.home-rail){--hit-half-x:4px}
   #settings-button{--hit-half-x:4px}
@@ -34,8 +42,6 @@
   :is(.chips,.chip-row){--hit-half-x:calc(var(--ctl-gap) / 2)}
   /* The category chip row scrolls sideways with 4 px padding above: a taller extender would let it scroll vertically too. */
   .chip-row{--hit-half-y:4px}
-  /* Settings: the legal links sit 12 px under the Credits button (row gap plus their own margin). */
-  .row .legal-links a{--hit-half-y:6px}
   /* The translation note under the links has opacity, so it paints above the links' extenders without this. */
   .legal-links a::before{z-index:1}
   /* Onboarding ends each view with the links, 6 px under its buttons (#2317): an extender below them would make the card scroll
@@ -44,12 +50,6 @@
   /* In the profile and login footers the buttons sit at the right, so nothing touches the links from above: they reach down
      through the footer's bottom padding to its edge, which is the card's clip edge. */
   #m-onboard .ob-body > .actions > .legal-links a{--hit-bottom:calc(-1 * var(--ob-foot-pad, var(--space-5)))}
-  /* One side only (--hit-top, --hit-bottom: the inset from the padding box). Settings tabs in two rows (settings.css): the rows
-     touch, so each row extends away from the other only. */
-  @container (width < 21rem){
-    #m-settings .tabrow [role=tab]:nth-child(-n+2){--hit-bottom:0px}
-    #m-settings .tabrow [role=tab]:nth-child(n+3){--hit-top:0px}
-  }
   /* The tab row clipped its tabs on both axes; clip only sideways so the tabs' extenders reach above and below the row. */
   .tabrow{overflow:visible;overflow-x:clip}
 }

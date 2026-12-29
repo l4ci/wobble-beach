@@ -95,7 +95,10 @@ foundation-links per-state-atom
 foundation-mode-icons per-state-atom
 foundation-motion per-state-atom
 foundation-range-number per-state-atom
+foundation-choice-strip per-state-atom
+foundation-section-heading per-state-atom
 foundation-selection per-state-atom
+foundation-setting-card per-state-atom
 foundation-text per-state-atom
 friend-challenge composition
 friends composition
@@ -109,6 +112,7 @@ home-account-signed-in composition
 home-account-signed-out composition
 home-ach-claims composition
 home-ach-claims-none composition
+home-news-playtest composition
 home-theme-week composition
 home-theme-week-last-day composition
 home-event composition
@@ -168,8 +172,6 @@ modal-popup composition
 mode-select composition
 mode-select-career-complete composition
 mode-select-event-long-name composition
-mode-select-live composition
-mode-select-playtest composition
 mode-select-purist composition
 mode-select-ranked composition
 mode-select-two-player-locked composition
@@ -178,6 +180,7 @@ navigation-leave per-state-atom
 news composition
 news-long composition
 news-newest composition
+news-playtest composition
 news-short composition
 news-steps composition
 not-found composition

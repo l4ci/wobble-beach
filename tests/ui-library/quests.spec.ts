@@ -77,7 +77,7 @@ for (const viewport of ['320x568', '1280x800']) {
     await expect(nudge).toBeHidden();
     await expect(pill).toBeFocused();
     await pill.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    // The top row in reading order (#3080): Replays, Ranking, News in the row, News first on an upright phone, then the gold balance, a button that opens the wardrobe showcase (#2296).
+    // The top row in reading order (#3080): Watch, Ranking, News in the row, News first on an upright phone, then the gold balance, a button that opens the wardrobe showcase (#2296).
     const icons = viewport === '320x568' ? ['#m-news-icon', '#m-replays1', '#m-board1'] : ['#m-replays1', '#m-board1', '#m-news-icon'];
     for (const id of [...icons, '#m-gold']) {
       await expect(frame.locator(id)).toBeFocused();

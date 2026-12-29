@@ -50,7 +50,7 @@ export const daMenu = {
   'menu.main.wardrobe': "Garderobe",
   'menu.main.inventoryLockedTitle': "Garderobe: opret først en profil",
   'menu.main.inventoryLockedToast': "Garderobe: opret først en profil.",
-  'menu.main.replays': "Replays",
+  'menu.main.watch': 'Se kampe',
   'menu.main.achievements': "Præstationer",
   "menu.main.friends": "Venner",
   "menu.main.friendRequests": "{n} {n|venneanmodning|venneanmodninger}",

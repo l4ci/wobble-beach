@@ -53,10 +53,10 @@ const SCREEN_META = {
   'm-credits': { group: 'menu', primary: { back: true }, path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
   // Opened from the play screen (#1725), like the leaderboard: no logo behind it.
   'm-career': { group: 'menu', primary: { resolve: 'career' }, path: '/career', backButton: 'career-back', zoom: true, emptyBeach: true, rerender: true },
-  'm-replays': { group: 'menu', primary: { back: true }, path: '/replays', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
+  // Watch (#3081): the running matches of others, then the player's replays. `/replays` was its address before.
+  'm-replays': { group: 'menu', primary: { back: true }, path: '/watch', backButton: 'm-replays-back', brand: true, zoom: true, rerender: true },
   'm-replay-viewer': { group: 'menu', primary: 'replay-toggle', path: '/replays/view', backButton: 'replay-close', rerender: true },
-  // Running matches of others (#2895), opened from the play screen, and the one on show; its court is the background.
-  'm-watch': { group: 'menu', primary: { back: true }, path: '/watch', backButton: 'wl-back', zoom: true, emptyBeach: true, rerender: true },
+  // The running match of others on show (#2895); its court is the background.
   'm-watch-view': { group: 'menu', primary: { back: true }, path: '/watch/match', backButton: 'wv-back', emptyBeach: true, rerender: true },
   // Classic or Turbo before a ranked search (#2926), opened by the Ranked tile while the server has both modes.
   'm-ranked': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play/ranked', backButton: 'rk-back', zoom: true, emptyBeach: true, rerender: true },

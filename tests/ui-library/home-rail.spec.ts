@@ -2,12 +2,12 @@ import { openCase } from './open-case';
 import { expect, test } from '@playwright/test';
 import { homeFactor, expectPx } from './scale';
 
-// #2588: the leaderboard icon is the round icon beside Replays in the row at the top right (#3080); on an upright phone the icons are a column, news on top.
+// #2588: the leaderboard icon is the round icon beside Watch in the row at the top right (#3080); on an upright phone the icons are a column, news on top.
 const SIZES = ['320x568', '375x667', '390x844', '568x320', '640x360', '667x375', '844x390', '1280x800'];
 const OTHERS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
 for (const viewport of SIZES) {
-  test(`Home rail #2588: leaderboard icon beside Replays, 32px, over nothing at ${viewport}`, async ({ page }) => {
+  test(`Home rail #2588: leaderboard icon beside Watch, 32px, over nothing at ${viewport}`, async ({ page }) => {
     await openCase(page, 'home-account-signed-in', { query: `&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     await frame.locator('#m-board1').evaluate(async el => {

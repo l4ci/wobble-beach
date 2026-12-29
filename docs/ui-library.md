@@ -111,6 +111,32 @@ pnpm build:ui-library
 
 Playwright starts the dedicated server without opening a desktop browser. Results and representative screenshots are ignored under `tests/visual/__out__/ui-library/`; catalog build output is below that directory too, leaving normal `dist/` intact. Catalog files live outside `src/`, so they do not enter the production multiplayer build hash (the package version remains unchanged). Run `pnpm check` and the project's visual/engine gates serially with other repository verification. This tracer does not regenerate production references.
 
+## Menu style
+
+Every menu panel follows these rules. Settings is the first screen that uses them (#3074); the other screens follow in #3075 to #3078. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings.
+
+1. Rows sit in a cream card with a line between them. The name is on the left, the help button directly after it, the control on the right. Parts: `cardRow` and `settingCard` in `src/ui/components/setting-card.ts`, case `foundation-setting-card`.
+2. Row names use Fredoka. The comic font is for panel titles and section headings.
+3. Section headings are plain dark comic text without a pill or an outline. Part: `sectionHeading`, case `foundation-section-heading`.
+4. The selected option and a switch that is on are blue.
+5. Tabs are a small centred bar; the selected tab is yellow. The bar stays at the top of the panel while the rows scroll, also when the names need two lines. Rows vanish below it, a focused row stops below it, and a new tab starts at its top. Part: `tabHead` in `src/ui/components/setting-card.ts`, a direct child of the panel, filled with `tabRow`.
+6. One choice of two or three options is a joined strip (`choiceStrip` in `src/ui/components/choice-strip.ts`, case `foundation-choice-strip`). More options are a dropdown. On and off is a switch. Buttons that can be on together, such as Graphics, stay separate and sit below the name.
+7. The main button is yellow, on the right or on top.
+8. Cards have 16 px corners (`--card-corner`). Only a card the player can tap has a dark lower edge.
+9. Buttons, text fields, dropdowns, strips and tabs are 40 px high (`--menu-ctl-h`) on every device, before the menu zoom. The touch area is at least 44 px.
+10. A destructive button is white with red text. The button that confirms it is filled red.
+11. Badges have one size: 24 px high (`--badge-h`) with 13 px text (`--badge-font`).
+12. Panels open at the same height, and the logo is hidden while a panel is open. In a match the panel keeps clear of the menu button.
+13. Small text has three fixed sizes, listed below. Names in the wardrobe wrap to two lines.
+
+| Name | CSS value | Size |
+| --- | --- | --- |
+| small | `--text-small` | 14 px (0.875rem) |
+| smaller | `--text-smaller` | 13 px (0.8125rem) |
+| smallest | `--text-smallest` | 12 px (0.75rem) |
+
+The shared values are in `:root` in `src/styles/base.css`.
+
 ## Library-first contribution workflow
 
 Choose the production source first. A new member of an existing registry appears automatically. Search for its stable ID and check the artwork or playback before handoff.

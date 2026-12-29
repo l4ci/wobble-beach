@@ -1,3 +1,4 @@
+import { NEWS } from '../../src/data/news';
 import type { BonusRunPorts, RunNow } from '../../src/ui/contracts/bonus-run';
 import type { AccountSaveView, AccountUi } from '../../src/ui/contracts/account';
 import { cloudOf } from './cloud-fixture';
@@ -52,6 +53,8 @@ export interface ScreenOptions {
   lastRankedMode?: RankedMode;
   /** The friends port (#2326): `view()` returns this object, so a case may mutate it and re-render; reads and actions emit `friends.*` events and change nothing (a request answers `sent`). */
   friends?: FriendsView;
+  /** A playtest runs and every news post is read, so only its entry is unread (#3082). */
+  playtest?: boolean;
   /** Seasons of the day (#2950) and the hours left of each. */
   seasons?: readonly SeasonId[];
   seasonHours?: number;
@@ -148,6 +151,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };
+  if (options.playtest) { ctx.playtest = { load: () => Promise.resolve(), startBot: level => emit('playtest.bot', level) }; session.newsRead.push(...NEWS.map(e => e.id)); }
   const q = query as Mutable<typeof query>;
   q.phase = options.paused ? 'paused' : 'menu'; q.menuMode = options.paused ? 'pause' : 'start';
   q.twoHumans = () => twoHumans({ session } as AppState);
@@ -270,7 +274,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     const view = options.friends;
     const done = (name: string) => async (publicId: string) => { emit(`friends.${name}`, publicId); return { ok: true, result: 'done' } as const; };
     cloudOf(ctx).friends = {
-      view: () => view, refresh: async () => emit('friends.refresh'), poll: () => emit('friends.poll'),
+      view: () => view, search: async q => { emit('friends.search', q); return { state: 'found', players: [] }; }, refresh: async () => emit('friends.refresh'), poll: () => emit('friends.poll'),
       incoming: () => view.reply?.incoming.length ?? 0,
       send: async publicId => { emit('friends.send', publicId); return { ok: true, result: 'sent' }; },
       accept: done('accept'), decline: done('decline'), withdraw: done('withdraw'), remove: done('remove'),

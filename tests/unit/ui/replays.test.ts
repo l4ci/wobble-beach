@@ -78,7 +78,7 @@ it('refreshes on open, handles an empty list and returns to the main menu', () =
   docs = [doc('new', Date.UTC(2026, 10, 4), 'Latest')];
   screen.open(); expect(c.show).toHaveBeenCalledWith('m-replays');
   expect(d.get('replays-list').innerHTML).toContain('Latest'); expect(d.get('replays-keeps').hidden).toBe(false);
-  expect(d.get('m-title').textContent).toBe('Replays');
+  expect(d.get('m-title').textContent).toBe('Zuschauen');
   d.get('m-replays-back').fire('click'); expect(c.to).toHaveBeenCalledExactlyOnceWith('m-step1');
   expect(screen.def.primary).toBe('m-replays-back');
 });

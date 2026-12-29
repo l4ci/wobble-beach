@@ -1,4 +1,5 @@
 import type { WardrobeOpenOptions } from './inventory';
+import type { WatchTab } from './live-watch';
 import type { InputSelection } from '../../profile/input-selection';
 import type { SettingsReturnTarget } from '../settings-return';
 import type { Lang } from '../../i18n';
@@ -48,7 +49,8 @@ export interface UiActions {
   openPlayer(publicId: string): void;
   /** The friends list (#2326) through its address; only a signed-in player reaches it. */
   openFriends(): void;
-  openReplays(): void;
+  /** Watch (#3081). `on`: the tab for a way in that names it; else Watch chooses. */
+  openReplays(on?: WatchTab): void;
   /** The choice between Ranked Classic and Turbo (#2926). */
   openRankedChoice(): void;
   /** Opens the card of the running playtest (#2982). */

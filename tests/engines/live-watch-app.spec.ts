@@ -21,18 +21,16 @@ const watched = (page: Page) => page.evaluate(() => {
   return p?.live ? { status: p.status, tick: p.tick, waiting: p.length - p.tick } : null;
 });
 
-// #2895 AC-1, AC-2, AC-12: a guest opens a running quick match of two others from the play screen, sees it, and has the end panel when it ends.
-test('a guest watches a running quick match of two others, from the strip to its end', async ({ browser }, info) => {
+// #2895 AC-1, AC-2, AC-12: a guest opens a running quick match of two others from Watch, sees it, and has the end panel when it ends.
+test('a guest watches a running quick match of two others, from Watch to its end', async ({ browser }, info) => {
   test.setTimeout(150_000);
   const [host, guest, viewer] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
   await Promise.all([host, guest, viewer].map(s => playFirstMatch(s.page)));
   const v = viewer.page;
   // The performance overlay is on for the spectator and for one player (#3068).
   for (const page of [v, host.page]) { await display(page); await toggle(page); await page.keyboard.press('Escape'); }
-  await v.click('#m-playbig');
-  await expect(v.locator('#live-strip small')).toHaveText('Gerade läuft kein Match');
-  await v.click('#live-strip');
-  await expect(v.locator('#wl-none .st-none')).toHaveText('Gerade läuft kein Match');
+  await v.click('#m-replays1'); await v.click('#watch-tab-live');
+  await expect(v.locator('#wl-none .wl-line b')).toHaveText('Gerade läuft kein Match');
 
   await host.page.click('#m-playbig'); await host.page.click('#oc-quick');
   await expect(host.page.locator('#os-title')).toBeVisible();
@@ -79,7 +77,7 @@ test('a guest watches a running quick match of two others, from the strip to its
   await expect(v.locator('#wv-end-title')).toHaveText('Match beendet');
   expect(await saved()).toBe(before);
   await v.click('#wv-list');
-  await expect(v.locator('#m-watch')).toHaveJSProperty('hidden', false);
+  await expect(v.locator('#m-replays')).toHaveJSProperty('hidden', false);
   expect(viewer.errors).toEqual([]);
 });
 
@@ -102,7 +100,7 @@ test('a spectator follows the rematch, also when the player who sends the inputs
   await guest.page.click('#m-playbig'); await guest.page.click('#oc-quick');
   for (const s of [host, guest]) await expect.poll(() => phase(s.page), { timeout: 30_000 }).toBe('playing');
   await play(host.page, 0); await play(guest.page, 5);
-  await v.click('#m-playbig'); await v.click('#live-strip');
+  await v.click('#m-replays1'); await v.click('#watch-tab-live');
   await v.locator('#wl-grid [data-live] [data-live-open]').click({ timeout: 25_000 });
   await expect.poll(async () => (await watched(v))?.status, { timeout: 25_000 }).toBe('playing');
 

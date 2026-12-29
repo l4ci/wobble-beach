@@ -47,7 +47,7 @@ export const trMenu = {
   "menu.main.wardrobe": "Gardırop",
   "menu.main.inventoryLockedTitle": "Gardırop: önce profil oluştur",
   "menu.main.inventoryLockedToast": "Gardırop: önce profil oluştur.",
-  "menu.main.replays": "Replay",
+  "menu.main.watch": "İzle",
   "menu.main.achievements": "Başarılar",
   "menu.main.friends": "Arkadaşlar",
   "menu.main.friendRequests": "{n} arkadaşlık isteği{n||}",

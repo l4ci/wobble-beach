@@ -154,7 +154,7 @@ The switch in Settings, Display (stored as `fx.fps`) shows the frame rate everyw
 
 ## Live watching (#2895)
 
-A player can watch a running quick, ranked or event match of others, and a private match (room code, challenge) when a friend plays in it, at least 5 seconds late. The entry is the strip in the Online section of the play screen. Whether it is there is decided when that screen opens, from what the server last answered (the main menu asks once), so nothing on the open screen moves. The strip leads to the list (`#/watch`) and from there to the match (`#/watch/match`). The friends list has the button Watch in the place of Challenge while a friend plays a match the player can watch. The players of a tournament between devices can watch its running matches from the bracket ([below](#watching-a-tournament)). The server does not see the inputs of a match, so the players send them.
+A player can watch a running quick, ranked or event match of others, and a private match (room code, challenge) when a friend plays in it, at least 5 seconds late. The list is the tab Live of Watch (`#/watch`, #3081), beside the player's replays, and leads to the match (`#/watch/match`). The main menu asks for it once a minute, so that Watch knows on which tab to open; it does not ask in Purist mode, and not again after a server without live watching answered. Watch opens on Live while a match runs, else on Replays. When it opens before the first answer, for example after a reload, it shows the loading line for one second at most and then chooses once. After a short loss of the connection the player's tab is back. Without live watching on the server, or without a connection, there are no tabs, only the replays. Purist hides Watch completely. The friends list has the button Watch in the place of Challenge while a friend plays a match the player can watch. The players of a tournament between devices can watch its running matches from the bracket ([below](#watching-a-tournament)). The server does not see the inputs of a match, so the players send them.
 
 What the players send, over the signalling socket:
 
@@ -188,7 +188,7 @@ What the spectator's device does:
 - `game/live-player.ts` simulates the match from its first input, like a replay, and then follows the inputs that arrive. It keeps about 1.5 seconds in reserve, runs up to 10 % faster to catch up, and jumps when it is far behind.
 - After the end it shows the result and, while a rematch is possible, says so; the rematch replaces the result by itself.
 - Watching starts no reward, statistic, quest, replay or "in a match" status. The court sounds and the background of the arena play as in a match.
-- `app/live-watch.ts` reads the list every 10 seconds while it shows, and every 30 seconds for the number on the strip. It does not ask while the page is hidden or an own match runs, and asks at once after that. The start of an own match ends watching.
+- `app/live-watch.ts` reads the list every 10 seconds while it shows. It does not ask while the page is hidden or an own match runs, and asks at once after that. The start of an own match ends watching.
 
 <a id="watching-a-tournament"></a>
 In a tournament between devices:

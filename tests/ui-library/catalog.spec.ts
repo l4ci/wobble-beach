@@ -366,7 +366,7 @@ test('tracer Settings production composition, permission and paused participants
   await expect(preview(page).locator('#settings-player-inputs')).toBeVisible();
   await expect(preview(page).locator('#r-settings-device')).toBeHidden();
   await expect(preview(page).locator('#l-settings-dev1')).toHaveText('Ada');
-  await expect(preview(page).locator('#c-settings-dev1 button:disabled')).not.toHaveCount(0);
+  await expect(preview(page).locator('#c-settings-dev1 [role=option][aria-disabled=true]')).not.toHaveCount(0);
   await preview(page).locator('#m-settings-back').click();
   // The pause is a board on the game overlay host (#1204); Settings returns to it with Resume focused.
   await expect(preview(page).locator('#m-pause')).not.toHaveAttribute('hidden');
@@ -376,101 +376,43 @@ test('tracer Settings production composition, permission and paused participants
   await expect(page.locator('#events')).toContainText('settings.return: \"pause\"');
 });
 
-test('Settings effects volume has a named number input synchronized with its slider', async ({ page }) => {
+test('Settings effects volume shows the value of its slider and has no number field (#3074)', async ({ page }) => {
   const frame = await openCase(page, 'settings-default', { query: '&verify=off' });
   await frame.locator('#settings-tab-sound').click();
   const row = frame.locator('.volume-row');
-  const slider = row.locator('input[type=range]');
-  const number = row.getByRole('spinbutton', { name: 'Effekt-Lautstärke', exact: true });
-  await expect(number).toHaveCount(1);
-  await expect(number).toHaveValue(await slider.inputValue());
+  const slider = row.getByRole('slider', { name: 'Effekt-Lautstärke', exact: true });
+  await expect(row.locator('output')).toHaveText(await slider.inputValue());
   await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
-  await expect(number).toHaveValue('1');
-  for (const [raw, normalized] of [['3.6', '4'], ['-2', '0'], ['99', '10']]) {
-    await number.fill(raw);
-    await expect(number).toHaveValue(raw);
-    await expect(slider).toHaveValue(normalized);
-    await number.press('Tab');
-    await expect(number).toHaveValue(normalized);
-  }
+  await expect(row.locator('output')).toHaveText('1');
+  await expect(row.getByRole('spinbutton')).toHaveCount(0);
   await expect(page.locator('#events')).toContainText('settings.save');
 });
 
-for (const [selector, fallback] of [['.volume-row', '10'], ['#settings-tilt', '5']]) {
-  test(`Settings numeric editing preserves keystrokes and defers empty fallback: ${selector}`, async ({ page }) => {
-    const frame = await openCase(page, 'settings-tilt-permission', { query: '&verify=off' });
-    await frame.locator(selector === '.volume-row' ? '#settings-tab-sound' : '#settings-tab-input').click();
-    const row = frame.locator(selector);
-    const slider = row.getByRole('slider');
-    const number = row.getByRole('spinbutton');
-    await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
-    const previous = await slider.inputValue();
-    // Each range key emits input and change; their save events reach the parent asynchronously.
-    await expect(page.locator('#events li')).toHaveText(Array<string>(4).fill('settings.save'));
-    await number.focus(); await number.selectText();
-    const saves = await page.locator('#events li').count();
-    await number.press('Backspace');
-    await expect(number).toHaveValue('');
-    await expect(slider).toHaveValue(previous);
-    await expect(page.locator('#events li')).toHaveCount(saves);
-    await number.press('Tab');
-    await expect(number).toHaveValue(fallback);
-    await expect(slider).toHaveValue(fallback);
-    await number.focus(); await number.selectText(); await number.press('Backspace');
-    await number.pressSequentially('3.');
-    await expect(slider).toHaveValue('3');
-    await number.pressSequentially('6');
-    await expect(number).toHaveValue('3.6');
-    await expect(slider).toHaveValue('4');
-    await number.press('Tab');
-    await expect(number).toHaveValue('4');
-    await expect(slider).toHaveValue('4');
-  });
-}
-
-test('range and number atom shows each complete pair in its own state frame', async ({ page }) => {
+test('slider row atom shows each slider with its value in its own state frame', async ({ page }) => {
   await openCase(page, 'foundation-range-number');
-  for (const state of ['volume', 'tilt']) {
+  for (const [state, value] of [['volume', '10'], ['tilt', '5']]) {
     const frame = page.locator(`figure[data-state="${state}"]`).frameLocator('iframe');
     await expect(frame.getByRole('slider')).toBeVisible();
-    await expect(frame.getByRole('spinbutton')).toBeVisible();
+    await expect(frame.locator(`#example-${state}-row output`)).toHaveText(value);
     await expect(frame.locator(`#example-${state}-row label`)).toBeVisible();
   }
   const english = page.locator('figure[data-state="locale-en"]').frameLocator('iframe');
-  for (const label of ['Effects volume', 'Tilt sensitivity']) {
-    await expect(english.getByRole('slider', { name: label, exact: true })).toBeVisible();
-    await expect(english.getByRole('spinbutton', { name: label, exact: true })).toBeVisible();
-  }
-  await expect(page.locator('figure[data-state="tilt"]').frameLocator('iframe').getByRole('spinbutton', { name: 'Neigungssensibilität', exact: true })).toBeVisible();
+  for (const label of ['Effects volume', 'Tilt sensitivity']) await expect(english.getByRole('slider', { name: label, exact: true })).toBeVisible();
 });
 
 for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
-  test(`Settings slider pairs stay together at ${viewport}`, async ({ page }) => {
+  test(`Settings slider and value stay beside the name at ${viewport}`, async ({ page }) => {
     const frame = await openCase(page, 'settings-tilt-permission', { query: `&viewport=${viewport}&verify=off` });
     for (const selector of ['.volume-row', '#settings-tilt']) {
       await frame.locator(selector === '.volume-row' ? '#settings-tab-sound' : '#settings-tab-input').click();
       const row = frame.locator(selector);
       await row.scrollIntoViewIfNeeded();
-      const label = (await row.locator('.rl').boundingBox())!;
-      const slider = (await row.locator('input[type=range]').boundingBox())!;
-      const number = (await row.locator('input[type=number]').boundingBox())!;
-      const bounds = (await row.boundingBox())!;
-      expect(number.x).toBeGreaterThanOrEqual(slider.x + slider.width);
-      expect(Math.abs(number.y + number.height / 2 - slider.y - slider.height / 2)).toBeLessThan(1);
-      expect(slider.x).toBeGreaterThanOrEqual(bounds.x);
-      expect(number.x + number.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
-      if (viewport === '1280x800' || viewport === '844x390') {
-        expect(Math.abs(label.y + label.height / 2 - slider.y - slider.height / 2)).toBeLessThan(1);
-        // Even at a desktop viewport, a constrained row wraps the entire pair together.
-        await row.evaluate(node => { node.style.width = '280px'; });
-        const wrappedLabel = (await row.locator('.rl').boundingBox())!;
-        const wrappedSlider = (await row.locator('input[type=range]').boundingBox())!;
-        const wrappedNumber = (await row.locator('input[type=number]').boundingBox())!;
-        expect(wrappedSlider.y).toBeGreaterThanOrEqual(wrappedLabel.y + wrappedLabel.height);
-        expect(Math.abs(wrappedNumber.y + wrappedNumber.height / 2 - wrappedSlider.y - wrappedSlider.height / 2)).toBeLessThan(1);
-      } else {
-        expect(slider.y).toBeGreaterThanOrEqual(label.y + label.height);
-      }
+      const label = (await row.locator('.rl').boundingBox())!, slider = (await row.locator('input[type=range]').boundingBox())!;
+      const value = (await row.locator('output').boundingBox())!, bounds = (await row.boundingBox())!;
+      expect(slider.x).toBeGreaterThanOrEqual(label.x + label.width);
+      expect(value.x).toBeGreaterThanOrEqual(slider.x + slider.width);
+      expect(value.x + value.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      for (const box of [label, value]) expect(Math.abs(box.y + box.height / 2 - slider.y - slider.height / 2)).toBeLessThan(1);
     }
   });
 }

@@ -37,7 +37,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/shop` | Old alias of `#/inventory`, starting on New, the first active season or Sets; the address is rewritten to `#/inventory` |
 | `#/credits` | Credits |
 | `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
-| `#/replays` | Replay library when enabled |
+| `#/watch` | Watch: running matches of others and the replay library on two tabs, when enabled; the former `#/replays` opens it too |
 | `#/replays/view` | Current in-memory replay viewer; fresh load replaces with the library |
 | `#/account` | Old alias of `#/profile/account`; the address is rewritten to it |
 | `#/leaderboard` | Leaderboard when the account service is enabled |
@@ -84,7 +84,7 @@ viewer it sits on the playback bar's corner and hides with the bar. Escape and p
 activate the visible screen's X, so Back plays its sound once. The onboarding start
 view has no Back.
 
-Quests, Achievements, My profile, the profile editor, New profile, Account, Replays, News and Settings use the centred home
+Quests, Achievements, My profile, the profile editor, New profile, Account, Watch, News and Settings use the centred home
 scene when opened in the menu, including direct addresses. Credits keeps the
 camera and scene of its opener. Play screens, leaderboard and career keep the
 court view; Settings over a paused match keeps that match behind it.

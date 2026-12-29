@@ -78,6 +78,8 @@ export interface MemoryAuthState {
  auth:AuthStore;
  isSessionLive(hash:string,accountId:string,now:number):boolean;
  deletion:MemoryDeletionAuth;
+ /** The player number the account already has; never gives one out. */
+ numberOf(accountId:string):number|null;
 }
 /** An auth-only store. Paired auth/document callers use `memoryWorld()` instead. */
 export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0,drawTag?:TagDraw):AuthStore {
@@ -219,5 +221,5 @@ export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:
    g.done=true;return 'done';
   },
  };
- return {auth,isSessionLive:live,deletion:memoryDeletion};
+ return {auth,isSessionLive:live,deletion:memoryDeletion,numberOf:id=>numbers.get(id)};
 }

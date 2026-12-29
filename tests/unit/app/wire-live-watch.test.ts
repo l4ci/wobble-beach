@@ -8,10 +8,10 @@ it('loads an old list as soon as the browser says that the page shows again (#28
   const page = Object.assign(new EventTarget(), { hidden: false });
   const fetched = vi.fn(async () => new Response(JSON.stringify({ running: 0, matches: [] })));
   vi.stubGlobal('document', page); vi.stubGlobal('fetch', fetched);
-  vi.stubGlobal('location', new URL('https://game.test/'));
+  vi.stubGlobal('addEventListener', () => {}); vi.stubGlobal('navigator', { onLine: true }); vi.stubGlobal('location', new URL('https://game.test/'));
   const live = buildLiveWatch({
-    core: { host: { S: {} } }, match: { debug: {} }, menu: { menu: { menuOpen: () => true } }, menuScreens: { modeSelect: { renderLive: () => {} } },
-    profileScreens: { watchList: { el: { hidden: true } }, watchView: { el: { hidden: true } } },
+    core: { host: { S: {} } }, match: { debug: {} }, menu: { menu: { menuOpen: () => true } },
+    profileScreens: { replays: { el: { hidden: true } }, watchView: { el: { hidden: true } } },
   } as unknown as Parameters<typeof buildLiveWatch>[0]);
   const turn = (hidden: boolean) => { page.hidden = hidden; page.dispatchEvent(new Event('visibilitychange')); };
   live.want('list'); await vi.advanceTimersByTimeAsync(0);
@@ -24,10 +24,28 @@ it('loads an old list as soon as the browser says that the page shows again (#28
   live.want(null);
 });
 
+it('shows the end and the return of the connection on Watch, and asks again (#3081)', async () => {
+  const page = new EventTarget(), device = { onLine: true }, renderLive = vi.fn();
+  const fetched = vi.fn(async () => new Response(JSON.stringify({ running: 0, matches: [] })));
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false })); vi.stubGlobal('fetch', fetched);
+  vi.stubGlobal('addEventListener', page.addEventListener.bind(page)); vi.stubGlobal('navigator', device); vi.stubGlobal('location', new URL('https://game.test/'));
+  const live = buildLiveWatch({
+    core: { host: { S: {} } }, match: { debug: {} }, menu: { menu: { menuOpen: () => true } },
+    profileScreens: { replays: { el: { hidden: false }, renderLive }, watchView: { el: { hidden: true } } },
+  } as unknown as Parameters<typeof buildLiveWatch>[0]);
+  live.want('list'); await vi.advanceTimersByTimeAsync(0);
+  expect(live.list.state).toBe('ready');
+  device.onLine = false; renderLive.mockClear(); page.dispatchEvent(new Event('offline'));
+  expect(live.list.state).toBe('off'); expect(renderLive).toHaveBeenCalled(); expect(fetched).toHaveBeenCalledTimes(1);
+  device.onLine = true; page.dispatchEvent(new Event('online')); await vi.advanceTimersByTimeAsync(0);
+  expect(live.list.state).toBe('ready'); expect(fetched).toHaveBeenCalledTimes(2);
+  live.want(null);
+});
+
 describe('a match whose code still loads when something else takes the screen (#2895)', () => {
   /** The two loads of the view, answered by hand. */
   function setup() {
-    vi.stubGlobal('document', new EventTarget()); vi.stubGlobal('location', new URL('https://game.test/'));
+    vi.stubGlobal('document', new EventTarget()); vi.stubGlobal('addEventListener', () => {}); vi.stubGlobal('navigator', { onLine: true }); vi.stubGlobal('location', new URL('https://game.test/'));
     const loads: (() => void)[] = [], show = vi.fn(), start = vi.fn();
     const live = buildLiveWatch({
       core: { host: { S: {} } }, match: { debug: {} }, router: () => ({ show }),

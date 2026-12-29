@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FRIEND_REQUESTS_IN_LIST_MAX, isFriendsReply, type FriendPlayer, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 import type { ChallengesUi } from '../../../src/ui/contracts/challenges';
-import { friendRow, friendsBody, friendsTabs, mountFriends, type FriendsPorts } from '../../../src/ui/screens/friends';
+import { friendRow, friendsBody, friendsTabs, mountFriends, searchBody, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { icon } from '../../../src/ui/components/icon';
 import { registry as actions } from '../../../src/render/icons/action-registry';
 import { t } from '../../../src/i18n';
@@ -157,6 +157,29 @@ describe('2326 friends body', () => {
     expect(tabs.map(x => x.id)).toEqual(['friends', 'requests']);
     expect(tabs[1].label).toBe(t('screens.friends.requestsCount', { n: 2 }));
     expect(friendsTabs(ready(reply()))[1].label).toBe(t('screens.friends.requests'));
+  });
+});
+
+describe('3067 search body', () => {
+  const found = (...players: [FriendPlayer, 'none' | 'friend' | 'outgoing' | 'incoming'][]) => ({ text: 'x', status: 'ready' as const, players: players.map(([player, relation]) => ({ player, relation })) });
+  it('AC-3 one fitting action for each relation', () => {
+    const html = (relation: 'none' | 'friend' | 'outgoing' | 'incoming', pending: string[] = []) => searchBody(found([p('Ada', A), relation]), pending);
+    expect(html('none')).toContain(`data-act="add" data-id="${A}">${t('screens.friends.add')}`);
+    expect(html('incoming')).toContain(`data-act="accept" data-id="${A}">${t('screens.friends.accept')}`);
+    expect(html('outgoing')).toContain(`data-wait aria-disabled="true">${t('screens.friends.sent')}`);
+    expect(html('none', [A])).toContain('data-wait');
+    expect(html('friend')).toContain(t('screens.friends.mark'));
+    expect(html('friend')).not.toContain('<button');
+  });
+  it('AC-7 each other state has its line; only no connection has Retry', () => {
+    const line = (status: 'short' | 'loading' | 'ready' | 'limited' | 'offline') => searchBody({ text: 'x', status, players: [] }, []);
+    expect(line('short')).toContain(t('screens.friends.search.hint'));
+    expect(line('loading')).toContain(t('screens.friends.search.loading'));
+    expect(line('ready')).toContain(t('screens.friends.search.none'));
+    expect(line('limited')).toContain(t('screens.friends.search.limited'));
+    expect(line('offline')).toContain(t('screens.friends.search.offline'));
+    for (const s of ['short', 'loading', 'ready', 'limited'] as const) expect(line(s)).not.toContain('fr-search-retry');
+    expect(line('offline')).toContain('id="fr-search-retry"');
   });
 });
 

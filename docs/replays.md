@@ -4,7 +4,7 @@
 
 ## Recordings
 
-The home screen's film icon, in the icon rail below News, opens completed matches as rows under day headings, playable ones newest first, then those that cannot play any more. A row shows both looks as worn, the names, time, length, mode and final score, with win or loss when the own side is known, else a trophy on the winner's name. Tournament and bot-v-bot matches record separately; round/match numbers distinguish same-round tournament games. Pauses record no input and disappear in playback.
+Watch, the TV icon in the icon rail of the home screen, holds completed matches on its tab Replays (#3081), as rows under day headings, playable ones newest first, then those that cannot play any more. A row shows both looks as worn, the names, time, length, mode and final score, with win or loss when the own side is known, else a trophy on the winner's name. Tournament and bot-v-bot matches record separately; round/match numbers distinguish same-round tournament games. Pauses record no input and disappear in playback.
 
 Devices retain up to five matches, replacing the oldest. Sampled mouse/touch/tilt/gamepad input rounds to a fixed grid (whole-pixel mouse positions, 1/1024 axes), stored as compact changes. A roughly 10-minute tournament match (36,000 ticks), even moving every tick, needs at most about 0.85 MB, usually half; each replay allows 512 KiB of JSON (about 1 MB in device storage). Oversize recordings, scarce or blocked storage prevent saving. The list shows a warning until the next successful save. Under storage pressure, older replays disappear earlier or new recordings are discarded to protect profiles/saves. Recording failures never interrupt play, results or rewards.
 
@@ -37,7 +37,7 @@ Signed-in accounts retain up to 20 replays. Failed uploads stay local, retrying 
 
 **Share** on a playable entry opens a panel in place of the list. It names the match and says what becomes public: anyone with the link can watch, the replay shows the recorded names and looks, and the link works for 30 days, also after the replay or the account is deleted. **Cancel**, Escape or gamepad B returns to the list and publishes nothing; the close button leaves the Replays screen, also without publishing. **Create link** creates a separate public copy, shows `https://wobble-beach.gg/#replay=<shareId>` as selectable text and copies it to the clipboard. Sharing requires configured cloud service and a device key.
 
-If the browser refuses the clipboard, the panel says that the link exists and keeps it on screen. **Copy link** copies the same link again; it never publishes a second copy. While the Replays screen stays loaded, **Share** on the same entry shows that link again instead of creating a new one.
+If the browser refuses the clipboard, the panel says that the link exists and keeps it on screen. **Copy link** copies the same link again; it never publishes a second copy. While Watch stays loaded, **Share** on the same entry shows that link again instead of creating a new one.
 
 A refused publication closes the panel with a message: JSON over 512 KiB shows **Too large to share**; after ten requests/device/hour **Please try again later**; any other fault says the link could not be created.
 

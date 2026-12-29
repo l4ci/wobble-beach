@@ -1,4 +1,5 @@
 import { screenMeta, sessionGatedPath } from '../../config/screens';
+import { NEWS, newestFirst } from '../../data/news';
 import { isMatchPresent } from '../../sim/phase-class';
 import { roomFromSearch } from '../../ui/screens/online-status';
 import { roomCodeForAddress } from '../room-url';
@@ -57,7 +58,7 @@ export interface NavFacts {
   attract: boolean;
   mode: string;
   settingsTarget: boolean;
-  from: { stats: string; profile: ProfileFrom; leaderboard: LeaderboardFrom };
+  from: { stats: string; profile: ProfileFrom; leaderboard: LeaderboardFrom; /** The news post that opened the playtest (#3082). */ playtest: string | null };
   /** A replay token captured at boot still waits to open. */
   initialReplay: boolean;
 }
@@ -157,19 +158,21 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
 /**
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
  * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
- * The list of live matches (#2895) returns to the play screen, over every match watched from it.
- * A tournament between devices (#2892) returns there too, over the matches played in it; its form and a room that waits return to its list.
+ * Watch (#3081) returns to the home entry, over every match and replay watched from it.
+ * A tournament between devices (#2892) returns to the play screen, over the matches played in it; its form and a room that waits return to its list.
  * The choice of the ranked mode (#2926) returns there as well, over the searches started from it.
- * So do the playtest (#2982), the Bonus Run (#2976) and two against two (#3000), over the matches started from them.
+ * The playtest (#2982) returns to the news post it was opened from (#3082), without a known one to the newest post: the way into it is there.
+ * So do the Bonus Run (#2976) and two against two (#3000), over the matches started from them.
  * Leaderboard Back opened from the home screen returns there, from a direct address to the lobby.
  */
 function closeParent(button: string, s: DestinationState, f: NavFacts): string | undefined {
   const mode = f.mode === '2p' ? 'local' : f.mode;
   const stats = f.from.stats;
   if (button === 'st-back') return stats === 'profile' ? '/profile' : stats === 'pause' ? `/match/${mode}/pause` : stats === 'card' ? OWN_CARD : '';
-  if (button === 'm-news-back') return '';
+  if (button === 'm-news-back' || button === 'm-replays-back') return '';
+  if (button === 'pt-back') return `/news/${f.from.playtest ?? newestFirst(NEWS)[0].id}`;
   if (button === 'cup-back' && f.cupInside) return '/t';
-  if (button === 'wl-back' || button === 'cup-back' || button === 'rk-back' || button === 'pt-back' || button === 'tm-back' || button === 'br-back') return screenMeta('m-sub').path;
+  if (button === 'cup-back' || button === 'rk-back' || button === 'tm-back' || button === 'br-back') return screenMeta('m-sub').path;
   if (button === 'lb-back') return f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;
   // Link, onboarding, Settings and live-match closes keep their own rules.
   if (button === 'pf-back' && profileCloseTarget(s, f) === 'opener') {

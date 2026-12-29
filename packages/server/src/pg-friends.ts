@@ -1,9 +1,10 @@
 import type pg from 'pg';
-import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendRequestRow, type FriendRow } from '@wobble/shared';
+import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_SEARCH_RESULTS_MAX, type FriendPlayer, type FriendRequestRow, type FriendRow, type FriendSearchRow } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
 import { withTransaction } from './pg-transaction';
 import { liveAccount } from './pg-read-fence';
 import { storedLook } from './pg-board-entry-store';
+import { FINDS, findableSql, foldNameSql, nameRankSql, readFriendSearch } from './friend-search';
 import { byName, canRequest, friendsLimit, noScore, sendRule, type FriendsStore, type RoomHost } from './friends';
 
 interface PlayerRow { public_id: string; name: string; country: string; look: unknown; xp: string | null; at?: string }
@@ -75,6 +76,32 @@ const RELATION = `SELECT
  (SELECT answered_at FROM friend_requests WHERE sender_account_id = $1 AND receiver_account_id = $2 AND state = 'declined') AS declined_at,
  COALESCE((SELECT allow_requests FROM board_entries WHERE account_id = $2), true) AS allows,
  EXISTS (SELECT 1 FROM board_entries WHERE account_id = $1 AND name IS NOT NULL) AND ${liveAccount('$1::uuid')} AS viewer_published`;
+
+interface SearchDbRow extends PlayerRow { relation: Exclude<FriendSearchRow['relation'], 'none'> | null }
+/** Whoever $1 is friends with or has an open request with, each once; the order of `relation` settles a pair with more than one row. */
+const KNOWN = `known AS (SELECT DISTINCT ON (other) other, relation FROM (
+ SELECT CASE WHEN account_lo = $1 THEN account_hi ELSE account_lo END AS other, 'friend' AS relation, 0 AS ord FROM friendships WHERE account_lo = $1 OR account_hi = $1
+ UNION ALL SELECT receiver_account_id, 'outgoing', 1 FROM friend_requests WHERE sender_account_id = $1 AND state = 'open'
+ UNION ALL SELECT sender_account_id, 'incoming', 2 FROM friend_requests WHERE receiver_account_id = $1 AND state = 'open') r ORDER BY other, ord)`;
+/** The entries the search of $1 may find (#3067, `findable`) with the visibilities $2 of its form, joined to the XP of the profile. */
+const FOUND = `LEFT JOIN known k ON k.other = e.account_id
+LEFT JOIN ledger_balances b ON b.account_id = e.account_id AND b.profile_id = e.profile_id
+WHERE e.name IS NOT NULL AND e.account_id <> $1 AND ${liveAccount('e.account_id')} AND ${findableSql('e', 'k.relation', '$2')}`;
+/**
+ * The search by the name $3. It reads every entry: over 10,000 of them it takes 34 ms on a busy machine, so it has no index.
+ * `wanted` and `named` are materialized so each name is folded once.
+ */
+const SEARCH_NAME = `WITH ${KNOWN}, wanted AS MATERIALIZED (SELECT ${foldNameSql('$3::text')} AS name),
+named AS MATERIALIZED (SELECT account_id, ${foldNameSql('name')} AS folded FROM board_entries WHERE name IS NOT NULL),
+ranked AS (SELECT n.account_id, n.folded, ${nameRankSql('n.folded', 'w.name')} AS rank FROM named n CROSS JOIN wanted w)
+SELECT e.public_id, e.name, e.country, e.look, b.xp, k.relation
+FROM ranked m JOIN board_entries e ON e.account_id = m.account_id AND m.rank IS NOT NULL ${FOUND}
+ORDER BY m.rank, m.folded COLLATE "C", e.public_id COLLATE "C" LIMIT ${FRIEND_SEARCH_RESULTS_MAX}`;
+/** The search by the number $4, with the whole name $3 when the text had one: at most one player. The same query runs whether the number exists or not. */
+const SEARCH_NUMBER = `WITH ${KNOWN}
+SELECT e.public_id, e.name, e.country, e.look, b.xp, k.relation
+FROM account_numbers n JOIN board_entries e ON e.account_id = n.account_id ${FOUND}
+AND n.number = $4 AND ($3::text IS NULL OR ${foldNameSql('e.name')} = ${foldNameSql('$3::text')})`;
 
 /**
  * Friends (#2326) on PostgreSQL (migration 052). Each command is one transaction that first takes a transaction-level advisory
@@ -186,6 +213,15 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       if (relation !== 'friend') return { relation, canRequest: can };
       const s = (await pool.query<{ won: number; lost: number }>(PAIR_SCORE, [viewer, target])).rows[0];
       return { relation, canRequest: can, score: s ? { won: s.won, lost: s.lost } : noScore() };
+    },
+    async search(viewer, q) {
+      const search = readFriendSearch(q);
+      if (!search) return [];
+      const { name, tag } = search;
+      const tagged = tag ? (await pool.query<SearchDbRow>(SEARCH_NUMBER, [viewer, FINDS[tag.form], tag.name, tag.number])).rows : [];
+      const named = name === null ? [] : (await pool.query<SearchDbRow>(SEARCH_NAME, [viewer, FINDS.name, name])).rows;
+      const rows = [...tagged, ...named.filter(n => !tagged.some(t => t.public_id === n.public_id))].slice(0, FRIEND_SEARCH_RESULTS_MAX);
+      return rows.map(r => ({ player: player(r), relation: r.relation ?? 'none' }));
     },
     async purgeDeclined(now) {
       // The cooldown's end as `inCooldown` reads it: a decline at `now - FRIEND_DECLINE_COOLDOWN_MS` no longer blocks. No lock: a send

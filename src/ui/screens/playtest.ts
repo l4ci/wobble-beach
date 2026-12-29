@@ -9,12 +9,12 @@ import { deviceIcon } from '../components/device-icons';
 import { icon } from '../components/icon';
 import { modeScene, paintModeScenes } from '../components/mode-icons';
 import { mountPlaytestQuestion } from '../components/playtest-question';
-import type { SessionView } from '../context';
+import type { SessionView, UiActions } from '../context';
 import { PLAYTEST_MOVES, type PlaytestMove, type PlaytestPorts } from '../contracts/playtest';
 import { esc, replay } from '../dom';
 import { localInputCapabilities } from '../device';
 import { applyI18n } from '../i18n-dom';
-import type { HomeReturn, ScreenRouter } from '../router';
+import type { ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
 import { PLAYTEST_DEF } from './defs';
 import { controlText, DEVICES, touchLayout, type Controls } from '../playtest-controls';
@@ -42,7 +42,7 @@ const HTML = `<div id="m-playtest" class="cv" hidden>
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface PlaytestScreenPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
-  home: Pick<HomeReturn, 'to'>;
+  actions: Pick<UiActions, 'openNews'>;
   session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile' | 'playtestNumbers'>;
   playtest?: PlaytestPorts;
 }
@@ -71,7 +71,8 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   $('pt-quick').addEventListener('click', () => port?.online?.quick());
   $('pt-friend').addEventListener('click', () => port?.online?.friend());
   $('pt-rate').addEventListener('click', () => question?.open(true));
-  $('pt-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
+  // Navigation walks back to the post that opened the card (#3082); this runs without one and opens the newest.
+  $('pt-back').addEventListener('click', () => ctx.actions.openNews());
   /** The question by itself, when it is due and the card is what the player sees. */
   const askWhenDue = (): void => { if (question && ctx.router.visible() === PLAYTEST_DEF.id && port?.feedback?.due()) question.open(); };
   // Every visit asks the server again until it has answered, so a slow or missing first answer costs one visit and no reload.

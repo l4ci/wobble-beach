@@ -115,7 +115,7 @@ const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
   ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
-  ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/replays', 'm-replays'],
+  ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/watch', 'm-replays'],
 ] as const;
 
 test('URL navigation stable destinations: direct, reload, guarded fallbacks and history @desktop', async ({ page }) => {
@@ -163,7 +163,7 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
 test('URL navigation stateful replay viewer falls back to the library on fresh load @desktop', async ({ page }) => {
   await boot(page, '#/replays/view');
   await expect(page.locator('#m-replays')).toHaveJSProperty('hidden', false);
-  await expect(page).toHaveURL(/#\/replays$/);
+  await expect(page).toHaveURL(/#\/watch$/);
 });
 
 test('URL navigation live match: Back pauses, Stay cancels and Leave returns to setup @desktop', async ({ page }) => {
@@ -260,11 +260,11 @@ test('URL navigation replay viewer Back disposes playback and Forward falls back
   await expect(page).toHaveURL(/#\/replays\/view$/);
   await page.goBack();
   await expect(page.locator('#m-replays')).toBeVisible();
-  await expect(page).toHaveURL(/#\/replays$/);
+  await expect(page).toHaveURL(/#\/watch$/);
   await page.goForward();
   await expect(page.locator('#m-replays')).toBeVisible();
   await expect(page.locator('#m-replay-viewer')).not.toBeVisible();
-  await expect(page).toHaveURL(/#\/replays$/);
+  await expect(page).toHaveURL(/#\/watch$/);
 });
 
 test('URL navigation local setup on a phone keeps the device explanation and opens mode selection @mobile', async ({ page }) => {

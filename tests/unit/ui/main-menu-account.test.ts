@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
-import { NEWS } from '../../../src/data/news';
+import { NEWS, PLAYTEST_NEWS_ID } from '../../../src/data/news';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
 import type { MainMenuPorts } from '../../../src/ui/screens/main-menu';
@@ -42,6 +42,28 @@ it('942 hides the news badge until identity resolves, then uses the account visi
   m.handle.render();
   expect(m.d.get('m-news-icon').attrs.get('aria-label')).toContain(String(NEWS.filter(e => e.date >= '2026-11-11').length));
   expect(badge.hidden).toBe(false);
+});
+
+it('3082 a running playtest is one more unread item until the news was opened; an unresolved identity still hides it', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2030-01-01T12:00:00Z'));   // no post is recent
+  const m = mount({ enabled: false }), badge = m.d.get('m-news-badge');
+  expect(badge.hidden).toBe(true);
+  (m.ctx as { playtest?: object }).playtest = {};
+  m.handle.render();
+  expect(badge.hidden).toBe(false);
+  m.ctx.session.newsRead.push(PLAYTEST_NEWS_ID);
+  m.handle.render();
+  expect(badge.hidden).toBe(true);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-14T12:00:00Z'));
+  const both = mount({ enabled: false }), unread = () => Number(/\d+/.exec(both.d.get('m-news-icon').attrs.get('aria-label')!)![0]), posts = unread();
+  expect(posts).toBeGreaterThan(1);
+  (both.ctx as { playtest?: object }).playtest = {};
+  both.handle.render();
+  expect(unread()).toBe(posts + 1);   // the dot carries no number (#3080): the accessible name does
+  const waiting = mount({ enabled: true, ready: false });
+  (waiting.ctx as { playtest?: object }).playtest = {};
+  waiting.handle.render();
+  expect(waiting.d.get('m-news-badge').hidden).toBe(true);
 });
 
 describe('523 account state on the profile pill', () => {

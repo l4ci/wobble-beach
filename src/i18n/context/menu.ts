@@ -44,7 +44,7 @@ export const ctxMenu = {
   'menu.main.wardrobe': 'Main menu button that opens the character wardrobe (dress-up screen). Keep under 14 characters.',
   'menu.main.inventoryLockedTitle': 'Tooltip on the disabled Wardrobe button; starts with the term Wardrobe when no profile exists yet. Keep under 40 characters.',
   'menu.main.inventoryLockedToast': 'Toast shown when the locked Wardrobe button is pressed; same message as the tooltip, with a full stop. Keep under 40 characters.',
-  'menu.main.replays': 'Main menu button that opens saved match replays. Keep under 14 characters.',
+  'menu.main.watch': 'Name of the main menu icon and title of the screen behind it: watch running matches of other players and the own replays. Keep under 14 characters.',
   'menu.main.nav': 'Accessible name of the bottom navigation bar on the home screen (Wardrobe, Shop, Play, Quests, Achievements). Two words.',
   'menu.main.achievements': 'Main menu button that opens the achievements list. Keep under 14 characters.',
   'menu.main.friends': "Main menu button that opens the friends list (bottom bar, signed-in players only). Keep under 14 characters.",
@@ -53,7 +53,7 @@ export const ctxMenu = {
 
   // mode selection
   'menu.mode.title': 'Heading of the mode selection screen, phrased as a question. Keep under 30 characters.',
-  'menu.mode.playtest': 'Wide entry on the play screen and title of its card: a test of new game mechanics with the players. A name; keep "Playtest" where it is understood. Keep under 14 characters.',
+  'menu.mode.playtest': 'Wide entry above the posts in the news and title of the card it opens: a test of new game mechanics with the players. A name; keep "Playtest" where it is understood. Keep under 14 characters.',
   'menu.mode.playtestSub': 'Line beside the Playtest entry: what is tested now. A "move" is something a player does in a match. Keep under 34 characters.',
   'menu.mode.groupSolo': 'Play menu group heading over the modes for one player (against a bot, bot vs bot). Keep under 16 characters.',
   'menu.mode.groupLocal': 'Play menu group heading over the modes for two people sharing one device (2 players, tournament). Keep under 26 characters: it shares half the width in landscape.',

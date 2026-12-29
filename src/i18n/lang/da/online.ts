@@ -6,7 +6,6 @@ export const daOnline = {
   'cup.toBracket': "Til turneringen",
   'cup.waits': "Din næste turneringskamp er klar.",
   'watch.title': 'Se live',
-  'watch.running': '{n} {n|kamp|kampe} i gang',
   'watch.none': 'Ingen kampe i gang',
   'watch.loading': 'Leder efter kampe …',
   'watch.failed': 'Ikke tilgængelig lige nu',

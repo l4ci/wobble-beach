@@ -53,7 +53,7 @@ export const deMenu = {
   'menu.main.wardrobe': 'Umkleide',
   'menu.main.inventoryLockedTitle': 'Umkleide: erst ein Profil anlegen',
   'menu.main.inventoryLockedToast': 'Umkleide: erst ein Profil anlegen.',
-  'menu.main.replays': 'Replays',
+  'menu.main.watch': 'Zuschauen',
   'menu.main.achievements': 'Erfolge',
   "menu.main.friends": "Freunde",
   "menu.main.friendRequests": "{n} {n|Freundschaftsanfrage|Freundschaftsanfragen}",

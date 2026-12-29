@@ -5,9 +5,10 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 33;
 const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'session-loading', 'session-failed', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden', 'watch-match', 'friends-long', 'menu-open'];
+const SEARCH_STATES = ['search-short', 'search-loading', 'search-results', 'search-phone', 'search-none', 'search-limited', 'search-offline'] as const;
 const CHALLENGE_STATES = ['incoming-crossed-guarded', 'incoming-guarded', 'rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'idle', 'sending', 'waiting', 'incoming-standard', 'incoming-expiring', 'accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable'];
 export const caseDecls = [
-  kase('friends', ...SCREEN_STATES),
+  kase('friends', ...SCREEN_STATES, ...SEARCH_STATES),
   kase('friend-challenge', ...CHALLENGE_STATES),
   kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'friend-online', 'friend-match', 'friend-offline', 'request'),
 ];
@@ -38,6 +39,12 @@ export const obligations: readonly Obligation[] = [
   // The friends list (#2326): tabs Friends and Requests over the shared player rows.
   at(F, 'ui-module', 'screen module', ['friends-list'], ['friends']),
   at('src/ui/screens/defs.ts', 'screen:m-friends', 'friends screen', SCREEN_STATES, ['friends']),
+  at(`${C}player-search.ts`, 'ui-module', 'player search (#3067)', SEARCH_STATES, ['friends']),
+  ...([['idle', 'friends-list'], ['short', 'search-short'], ['loading', 'search-loading'], ['ready', 'search-results'], ['limited', 'search-limited'], ['offline', 'search-offline']] as const).map(([st, state]) => at(`${C}player-search.ts`, `state:PlayerSearchView.status.${st}`, 'player search', [state], ['friends'])),
+  at(F, 'control:input#fr-search-text', 'player search field', ['friends-list', ...SEARCH_STATES], ['friends']),
+  at(F, 'control:button#fr-search-clear', 'empties the search field', SEARCH_STATES, ['friends']),
+  at(F, 'control:button#fr-find-', 'action on a found player', ['search-results', 'search-phone'], ['friends']),
+  at(F, 'control:button#fr-search-retry', 'searches again', ['search-offline'], ['friends']),
   at(F, 'control:button#fr-retry', 'retry button', ['offline'], ['friends']),
   at(F, 'control:button#fr-signin', 'sign-in button of the pitch', ['signed-out'], ['friends']),
   at(F, 'control:button.btn', 'row action button', ['requests', 'remove-confirm'], ['friends']),

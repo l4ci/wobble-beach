@@ -99,7 +99,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
 
 test('bottom bar follows profile and Purist through settings and menu returns; inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
   await expect(page.locator('#m-shop1')).toHaveCount(0);
-  // Tab order is DOM order: Umkleide, Spielen, (Quests), Erfolge. Replays moved to the top rail, before them.
+  // Tab order is DOM order: Umkleide, Spielen, (Quests), Erfolge. Watch moved to the top rail, before them.
   const chain = ['#m-playbig', ...(await page.locator('#m-quests').isVisible() ? ['#m-quests'] : []), '#m-ach1'];
   await page.locator('#m-inv1').focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';

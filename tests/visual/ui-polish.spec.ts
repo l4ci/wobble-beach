@@ -245,7 +245,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
       return { height: box.height, iconWidth: drawing.width, iconHeight: drawing.height };
     });
     const zoom = await zoomAt(keyboard);
-    expectPx(geometry.height, 32, zoom, 'keyboard button height'); expectPx(geometry.iconWidth, 24, zoom, 'keyboard icon width'); expectPx(geometry.iconHeight, 20, zoom, 'keyboard icon height');   // measured at 1280x800: 38.390625 for 32 x 1.2 (0.01 px)
+    expectPx(geometry.height, 40, zoom, 'keyboard button height'); expectPx(geometry.iconWidth, 24, zoom, 'keyboard icon width'); expectPx(geometry.iconHeight, 20, zoom, 'keyboard icon height');
   }
 });
 

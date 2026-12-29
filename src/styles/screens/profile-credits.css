@@ -211,6 +211,16 @@
   /* News overlay (#1127): the beach board at a fixed height (the design's .board.news: 640 px wide, 600 px high, capped to the room). The post scrolls inside it; Older at the left and Newer at the right of the footer. */
   #menu:has(#m-news:not([hidden])) .cardwrap{width:min(640px,100%);height:600px}
   .news-article{padding:var(--space-4) 0 var(--space-2)}
+  /* The invitation to the running playtest (#3082): one wide banner above every post, in the news' own scroll. */
+  .news-playtest{display:flex;align-items:center;gap:var(--space-3);box-sizing:border-box;width:100%;min-height:48px;margin:var(--space-3) 0 5px;padding:5px var(--space-3);color:#fff;font:inherit;text-align:left;cursor:pointer;
+    background:linear-gradient(#3f86e0,var(--ribbon-end));border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+  .news-playtest[hidden]{display:none}
+  .news-playtest-mark{flex:none;display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);font-weight:700}
+  .news-playtest strong{flex:none;padding-top:3px;font:400 16px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+  .news-playtest small{flex:1 1 0;min-width:0;font-weight:700;font-size:14px;line-height:1.2}
+  @media (hover:hover){.news-playtest:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink)}}
+  .news-playtest:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  @media (prefers-reduced-motion:reduce){.news-playtest{transition:none}}
   .news-date{margin:0 0 4px;font:600 13px/1.3 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:.04em;color:var(--text-hint)}
   .news-article h2{margin:0 0 var(--space-3);font:400 25px/1.08 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;color:var(--ink);text-wrap:balance}
   .news-article h2:focus{outline:none}

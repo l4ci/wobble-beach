@@ -70,6 +70,7 @@ export const caseDecls = [
   kase('panel-fade', 'fade-top', 'fade-mid', 'fade-end'),
   kase('panel-transition', 'open', 'opening', 'closing', 'dim-in', 'dim-out', 'reduced-motion'),
   kase('home-news', 'news-icon-badge'),
+  kase('home-news-playtest', 'playtest-unread'),
   kase('home-news-loading', 'news-loading'),
   kase('home-news-account', 'news-account-count')
 ];
@@ -95,7 +96,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   // #2326: the Friends tile, signed in only, with and without the request mark.
-  // #2588: the leaderboard icon under Replays, where the account service is on; the Online card no longer links there.
+  // #2588: the leaderboard icon beside Watch, where the account service is on; the Online card no longer links there.
   at(`${U}main-menu.ts`, 'control:button#m-board1', 'dock icon', ['leaderboard-icon', 'leaderboard-icon-absent'], ['home-account-signed-out', 'home-account-signed-in', 'home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-free'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
@@ -159,7 +160,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}link-icon.ts`, 'ui-module', 'link icon module', ['default'], ['credits']),
   at(`${C}link-icon.ts`, 'control:a.link-icon', 'credits link icon', ['default'], ['credits']),
   at(`${U}not-found.ts`, 'screen:m-notfound', '404 screen', ['default'], ['not-found']),
-  at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge', 'news-loading', 'news-account-count'], ['home-news', 'home-news-loading', 'home-news-account']),
+  at(`${U}main-menu.ts`, 'control:button#m-news-icon', 'dock icon', ['news-icon-badge', 'playtest-unread', 'news-loading', 'news-account-count'], ['home-news', 'home-news-playtest', 'home-news-loading', 'home-news-account']),
   at(`${U}defs.ts`, 'screen:m-news', 'news screen', ['default', 'newest-post', 'long-post', 'short-post'], ['news', 'news-newest', 'news-long', 'news-short']),
   at(`${U}news.ts`, 'control:button#m-news-prev', 'button', ['prev-disabled', 'default'], ['news', 'news-steps']),
   at(`${U}news.ts`, 'control:button#m-news-next', 'button', ['next-disabled', 'default'], ['news', 'news-newest', 'news-steps']),

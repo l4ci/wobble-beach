@@ -1,4 +1,5 @@
 import { dismissDueFullscreenOffer } from '../support/first-match';
+import { NEWS, newsBacklog, unreadCount } from '../../src/data/news';
 import { seedPage } from './boot-page';
 import { dismissFullscreenOffer, settleHome } from './menu-entry';
 import { finishAnimations } from './scenarios';
@@ -360,8 +361,11 @@ for (const { locale, languages, country } of [{ locale: 'fr-FR', languages: null
       await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#ob-lang')).toBeHidden();
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities') ?? '[]')[0]?.country)).toBe(country);
-      const badge = page.locator('#m-news-badge');
-      if (await badge.isVisible()) await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', /1/);
+      // The newest post while it is recent, and the running playtest (#3082).
+      const posts = unreadCount(NEWS, newsBacklog(NEWS), await page.evaluate(() => Date.now()));
+      expect(posts).toBeLessThanOrEqual(1);
+      await expect(page.locator('#m-news-badge')).toBeVisible();
+      await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', new RegExp(`\\b${posts + 1}\\b`));
     });
   });
 }

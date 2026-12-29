@@ -54,7 +54,7 @@ export const enMenu = {
   'menu.main.wardrobe': 'Wardrobe',
   'menu.main.inventoryLockedTitle': 'Wardrobe: create a profile first',
   'menu.main.inventoryLockedToast': 'Wardrobe: create a profile first.',
-  'menu.main.replays': 'Replays',
+  'menu.main.watch': 'Watch',
   'menu.main.achievements': 'Achievements',
   "menu.main.friends": "Friends",
   "menu.main.friendRequests": "{n} {n|friend request|friend requests}",

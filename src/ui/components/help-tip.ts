@@ -111,7 +111,8 @@ function clipAncestor(el: HTMLElement): HTMLElement | null {
     if (pos === 'fixed') return null;
     // An absolutely placed box escapes the scrollers between it and its containing block, such as the shop header on the ribbon (#1238).
     const up: HTMLElement | null = pos === 'absolute' ? n.offsetParent as HTMLElement | null : n.parentElement;
-    if (up && getComputedStyle(up).overflowY !== 'visible') return up;
+    // The setting card (#3074) only rounds its corners: the scrolling card around it bounds the tip.
+    if (up && !up.matches('.menu-card') && getComputedStyle(up).overflowY !== 'visible') return up;
     n = up;
   }
   return null;
