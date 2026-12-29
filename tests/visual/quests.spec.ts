@@ -178,7 +178,9 @@ async function finishParticipationQuest(page: Page): Promise<void> {
     const { questDefinition } = await import(cataloguePath);
     const st = S.stats[S.profile!.id];
     // One payable participation row; other rows require a second match or Turbo.
-    const q = structuredClone(st.quests) as Record<'daily' | 'weekly', { quests: { id: string; slot: string }[] }>;
+    const q = structuredClone(st.quests) as Record<'daily' | 'weekly', { catalogueVersion: number; quests: { id: string; slot: string }[] }>;
+    // The rows below hold no Bonus Run quest, so the lists must not keep the version 3 of a drawn one (#3100).
+    q.daily.catalogueVersion = q.weekly.catalogueVersion = 1;
     q.daily.quests = q.daily.quests.map((old: {
       id: string;
       slot: string;
