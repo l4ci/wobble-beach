@@ -58,7 +58,7 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
   if (run && req.runSeed !== undefined && !(runPicksFollow(req.runSeed, run.step, run.picks as RunBonusId[]) && (personality?.[1] ?? 'classic') === runStyleAt(req.runSeed, run.step))) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
-    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: 1, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),
+    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),
   };
 }
 

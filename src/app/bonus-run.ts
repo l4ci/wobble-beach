@@ -1,4 +1,4 @@
-import { RUN_MAX_STEP, type RunBonusId } from '../config/run-bonuses';
+import { RUN_MAX_STEP, runVersion, type RunBonusId } from '../config/run-bonuses';
 import { newRun, runAfterMatch, runBack, runGivenUp, runPick, runRivalAt, runStep, runStopped, type RunState } from '../game/run';
 import { runMatch, selectRunMatch, type RunOutcome, type RunRival } from '../game/run-match';
 import type { Session } from '../game/state';
@@ -89,7 +89,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     if (openDue(r)) { d.continueOpen(); return; }
     if (d.openRun()) d.closeOpen(); else if (d.closed()) return;
     const next = rivalAt(r.seed, step(r));
-    selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: 1, step: step(r), picks: [...r.picks], arena: next.arena }, rival: next });
+    selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: runVersion(step(r)), step: step(r), picks: [...r.picks], arena: next.arena }, rival: next });
     d.startMatch();
   }
   return {
