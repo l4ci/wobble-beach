@@ -54,8 +54,9 @@ export interface QuestInstance {
 export interface QuestPeriod {
   key: string;
   kind: 'daily' | 'weekly';
-  /** 1: the catalogue before #1586. 2: a weekly board drawn with an event (`QuestActivation.event`), where W15 can be drawn. */
-  catalogueVersion: 1 | 2;
+  /** 1: the catalogue before #1586. 2: a weekly board drawn with an event (`QuestActivation.event`), where W15 can be drawn.
+   *  3: a daily or weekly list that holds a quest about the Bonus Run (#3100). */
+  catalogueVersion: 1 | 2 | 3;
   quests: QuestInstance[];
 }
 

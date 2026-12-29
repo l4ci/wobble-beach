@@ -31,7 +31,7 @@ describe('quest codec', () => {
         expect(parseQuestState(JSON.parse(JSON.stringify(state)))).toEqual(state);
       }
     }
-    expect(ids.size).toBe(32);
+    expect(ids.size).toBe(36);
   });
   it('allows a receipt only at the target, and only the matching one', () => {
     const s = board(), q = s.daily.quests[0]!;
@@ -240,8 +240,9 @@ describe('quest codec', () => {
       ['rows with different days left', t => { Object.assign(t.weekly.quests[1]!, oldWeeklyRow('p', t.weekly.key, 'W05', 3, 10)); }],
       ['bad key', t => { t.weekly.key = '2026-11-10'; }],
       ['bad kind', t => { t.weekly.kind = 'daily' as 'weekly'; }],
-      // Version 2 (#1586) is a valid weekly version; 3 is no catalogue yet.
-      ['bad catalogue version', t => { t.weekly.catalogueVersion = 3 as 1; }],
+      // Version 2 (#1586) is a valid weekly version, 3 (#3100) only with a run quest; 4 is no catalogue yet.
+      ['version 3 without a run quest', t => { t.weekly.catalogueVersion = 3; }],
+      ['bad catalogue version', t => { t.weekly.catalogueVersion = 4 as 1; }],
     ];
     expect(parseQuestState(oldBoard())).not.toBeNull();
     for (const [name, mutate] of mutations) {

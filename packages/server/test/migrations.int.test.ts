@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import type pg from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
 import { migrate, MigrationError } from '../src/db';
+import { NOTHING_LOOKED_UP, checkedCounts } from '../src/achievement-progress';
 import { LEDGER_SOURCES } from '../src/ledger';
 import { leaderboardReader, type LeaderboardStore } from '../src/leaderboard';
+import { readProgress } from '../src/pg-achievement-progress';
 import { pgLeaderboardStore } from '../src/pg-leaderboard';
 import { throwawaySchemas } from './throwaway-schema';
 
@@ -1229,5 +1231,127 @@ describe('migration 056 (ranked modes, #2926)', () => {
     await pool.query('DELETE FROM accounts WHERE id=$1', [ids[1]]);
     expect(await one(pool, 'SELECT count(*)::int AS n FROM turbo_ratings')).toEqual({ n: 0 });
     expect(await migrate(pool)).toEqual([]);
+  });
+});
+
+describe('migration 060 (won matches of the Bonus Run, #3101)', () => {
+  const FILE = '060_run_wins.sql';
+  const OPENED = 1000;
+  async function before() {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '060')));
+    await pool.query('INSERT INTO economy_epochs(epoch,opened_at,boundary_id) VALUES(1,$1,0)', [OPENED]);
+    let n = 0;
+    const account = async (name: string): Promise<string> => (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [`${name}@example.com`])).id;
+    /** One ticket of a run match; `winner` null: it never settled. */
+    const match = async (a: string, profile: string | null, winner: 0 | 1 | null, over: { rules?: object; result?: object; status?: string; at?: number } = {}): Promise<void> => {
+      const id = `m${++n}`, at = over.at ?? OPENED + n;
+      await pool.query("INSERT INTO match_tickets(id,account_id,profile_id,mode,rules,seed,version,status,issued_at,expires_at,declared_loadout,declared_quest_period) VALUES($1,$2,$3,'bot',$4,1,'v',$5,$6,$7,'{}','{}')",
+        [id, a, profile, JSON.stringify(over.rules ?? { run: { v: 1, step: 1, picks: [] } }), over.status ?? (winner === null ? 'open' : 'settled'), at, at + 1]);
+      if (winner !== null) await pool.query("INSERT INTO match_results(ticket_id,mode,version,winner,result,ticks,checksum,digest,verified_at) VALUES($1,'bot','v',$2,$3,1,1,'\\x00',$4)", [id, winner, JSON.stringify(over.result ?? {}), at + 5]);
+    };
+    const wins = async (a: string, profile = 'p1'): Promise<number | undefined> => checkedCounts(await readProgress(pool, a, profile), NOTHING_LOOKED_UP).runwins;
+    const rows = async () => (await pool.query('SELECT * FROM achievement_progress ORDER BY account_id, profile_id')).rows;
+    const script = async () => pool.query(await readFile(REAL + FILE, 'utf8'));
+    /** The step of docs/deploy.md after the old server has stopped: the same SQL, with settlements held back, in one transaction. */
+    const repeat = async () => {
+      const c = await pool.connect();
+      try { await c.query('BEGIN'); await c.query('LOCK TABLE achievement_progress IN SHARE ROW EXCLUSIVE MODE'); await c.query(await readFile(REAL + FILE, 'utf8')); await c.query('COMMIT'); } finally { c.release(); }
+    };
+    return { files, pool, account, match, wins, rows, script, repeat };
+  }
+
+  it('sets the number from the checked matches: each profile its own, and only wins of a run', async () => {
+    const db = await before(), a = await db.account('several'), b = await db.account('none');
+    for (const winner of [0, 0, 0, 1] as const) await db.match(a, 'p1', winner);
+    await db.match(a, 'p2', 0);
+    // None of these is a won run match that counts.
+    await db.match(a, 'p1', null); await db.match(a, 'p1', null, { status: 'void' });
+    await db.match(a, 'p1', 0, { rules: {} }); await db.match(a, 'p1', 0, { rules: { moves: {} } });
+    await db.match(a, 'p1', 0, { result: { ending: 'giveup', giver: 0 } });
+    await db.match(a, 'p1', 0, { at: OPENED - 1 }); await db.match(a, null, 0);
+    await db.match(b, 'p1', 0, { rules: {} }); await db.match(b, 'p1', 1);
+    expect(await migrate(db.pool)).toEqual(db.files.filter(f => f >= '060'));
+    expect(db.files).toContain(FILE);
+    expect([await db.wins(a), await db.wins(a, 'p2'), await db.wins(b)]).toEqual([3, 1, 0]);
+    expect((await db.rows()).map(r => r.account_id), 'expected no row for an account without a won run match').toEqual([a, a]);
+  });
+
+  it('counts the win issued at the very moment of the opening, and every win before any opening', async () => {
+    const db = await before(), a = await db.account('edge');
+    await db.match(a, 'p1', 0, { at: OPENED }); await db.match(a, 'p1', 0, { at: OPENED - 1 });
+    await migrate(db.pool);
+    expect(await db.wins(a)).toBe(1);
+    await db.pool.query('DELETE FROM economy_epochs'); await db.script();
+    expect(await db.wins(a)).toBe(2);
+  });
+
+  it('changes nothing on a second start, neither through migrate nor as a script', async () => {
+    const db = await before(), a = await db.account('twice');
+    await db.match(a, 'p1', 0); await db.match(a, 'p1', 0);
+    await migrate(db.pool);
+    const once = await db.rows();
+    expect(await migrate(db.pool)).toEqual([]);
+    await db.script(); await db.script();
+    expect(await db.rows()).toEqual(once);
+    expect(await db.wins(a)).toBe(2);
+  });
+
+  it('sets the number of a profile that was already counted and leaves its other counters, its streak mark and its baseline alone', async () => {
+    const db = await before(), a = await db.account('counted');
+    for (let i = 0; i < 3; i++) await db.match(a, 'p1', 0);
+    await db.match(a, 'p2', 0); await db.match(a, 'p3', 0);
+    const insert = (profile: string, counters: object | null, through: number | null, baseline: object | null) => db.pool.query(
+      `INSERT INTO achievement_progress(account_id,profile_id,counters,counted_through,counted_through_id,baseline_stats,baseline_inventory,baseline_claims,baseline_at,updated_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,9000)`, [a, profile, counters && JSON.stringify(counters), through, through === null ? null : 'x9', baseline && JSON.stringify(baseline), baseline && '[]', baseline && '{}', baseline && 900]);
+    await insert('p1', { games: 7, streak: 4, bestStreak: 5, secret: { runwins: 1, arena_moon: 1 } }, 1500, { games: 20 });
+    await insert('p2', { games: 2 }, 1600, null);
+    await insert('p3', null, null, { games: 8 });
+    await insert('p4', { games: 1, secret: { zero: 1 } }, 1700, null);
+    const was = await db.rows();
+    await migrate(db.pool);
+    const now = await db.rows();
+    expect(await Promise.all(['p1', 'p2', 'p3', 'p4'].map(p => db.wins(a, p)))).toEqual([3, 1, 1, 0]);
+    expect(now[0]).toEqual({ ...was[0], counters: { ...was[0].counters, secret: { runwins: 3, arena_moon: 1 } } });
+    expect(now[1]).toEqual({ ...was[1], counters: { games: 2, secret: { runwins: 1 } } });
+    expect(now[2]).toEqual({ ...was[2], counters: { secret: { runwins: 1 } }, counted_through: '0', counted_through_id: '' });
+    expect(now[3]).toEqual(was[3]);
+  });
+
+  it('brings the count back after the old server wrote the counters without it, and keeps what that server counted', async () => {
+    const db = await before(), a = await db.account('old-server');
+    for (let i = 0; i < 4; i++) await db.match(a, 'p1', 0);
+    await migrate(db.pool);
+    expect(await db.wins(a)).toBe(4);
+    // Version 0.39.0 settles one more won run match: it rebuilds `secret` from the keys it knows.
+    await db.match(a, 'p1', 0);
+    const old = { games: 9, wins: 8, streak: 3, secret: { arena_moon: 1, houserules: 2, zero: 0 } };
+    await db.pool.query("UPDATE achievement_progress SET counters=$2, counted_through=7000, counted_through_id='m5', updated_at=7001 WHERE account_id=$1", [a, JSON.stringify(old)]);
+    expect(await db.wins(a)).toBe(0);
+    const was = await db.rows();
+    await db.repeat();
+    const now = await db.rows();
+    expect(await db.wins(a)).toBe(5);
+    expect(now).toEqual([{ ...was[0], counters: { ...old, secret: { ...old.secret, runwins: 5 } } }]);
+    await db.repeat();
+    expect(await db.rows()).toEqual(now);
+  });
+
+  it('loses no win that settles while the step runs', async () => {
+    const db = await before(), a = await db.account('busy');
+    await db.match(a, 'p1', 0); await migrate(db.pool);
+    await db.match(a, 'p1', null);   // m2, settled below by the running server
+    const server = await db.pool.connect();
+    try {
+      await server.query('BEGIN');
+      await server.query("UPDATE match_tickets SET status='settled' WHERE id='m2'");
+      await server.query("INSERT INTO match_results SELECT 'm2', mode, version, winner, result, ticks, checksum, digest, verified_at FROM (SELECT * FROM match_results WHERE ticket_id='m1') r");
+      await server.query("UPDATE achievement_progress SET counters=jsonb_set(counters, '{secret,runwins}', '2') WHERE account_id=$1", [a]);
+      const step = db.repeat();
+      await new Promise(done => setTimeout(done, 200));
+      await server.query('COMMIT');
+      await step;
+    } finally { server.release(); }
+    expect(await db.wins(a)).toBe(2);
   });
 });

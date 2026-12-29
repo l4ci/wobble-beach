@@ -1,7 +1,7 @@
 import { CUSTOM_KEYS, eventForWeek, readCustomChoice, type CustomField } from '@wobble/shared/protocol';
 import type { QuestInstance, QuestPeriod, QuestSlot, QuestState, QuestTypeId } from '../config/quests';
 import { civilDay, dayKey } from '../profile/quest-calendar';
-import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, QUEST_CATALOGUE_VERSION, customQuestModifier, eventFitsWeek, questDefinition, questTier, WEEKLY_SLOTS } from '../profile/quest-catalogue';
+import { DAILY_SLOTS, LEGACY_WEEKLY_SLOTS, QUEST_EVENT_VERSION, QUEST_RUN_VERSION, customQuestModifier, eventFitsWeek, isRunQuest, questDefinition, questTier, WEEKLY_SLOTS } from '../profile/quest-catalogue';
 
 const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
@@ -89,11 +89,11 @@ function instance(raw: unknown, kind: QuestPeriod['kind'], key: string, slot: Qu
 }
 /**
  * Frame of a period: kind, catalogue version, a quest list and a valid key (a Monday for a weekly one). Version 2 (#1586) is a
- * weekly board only; the daily catalogue did not change.
+ * weekly board only. Version 3 (#3100) is a list with a run quest, which `rows` checks.
  */
 function frame(raw: unknown, kind: QuestPeriod['kind']): raw is Record<string, unknown> & { quests: unknown[] } {
   if (!record(raw) || raw.kind !== kind || !Array.isArray(raw.quests)) return false;
-  if (raw.catalogueVersion !== 1 && !(kind === 'weekly' && raw.catalogueVersion === QUEST_CATALOGUE_VERSION)) return false;
+  if (raw.catalogueVersion !== 1 && raw.catalogueVersion !== QUEST_RUN_VERSION && !(kind === 'weekly' && raw.catalogueVersion === QUEST_EVENT_VERSION)) return false;
   const day = date(raw.key);
   return day !== null && (kind === 'daily' || ((day + 3) % 7 + 7) % 7 === 0);
 }
@@ -107,6 +107,8 @@ function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestP
   const version = raw.catalogueVersion as number;
   // One quest per type, as every draw makes it; the event quest is the one type a later catalogue adds, so it is checked here.
   if (raw.quests.filter(q => record(q) && q.typeId === 'W15').length > 1) return false;
+  // Exactly one run quest on a version-3 list, none on any other.
+  if (raw.quests.filter(q => record(q) && isRunQuest(q.typeId as QuestTypeId)).length !== (version === QUEST_RUN_VERSION ? 1 : 0)) return false;
   return !!slots && slots.every(slot => {
     const matches = raw.quests.filter(q => record(q) && q.slot === slot);
     return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, version, scaled, anyEvent);

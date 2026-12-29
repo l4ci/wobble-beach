@@ -297,6 +297,10 @@ quests-help-completed per-state-atom
 quests-help-custom per-state-atom
 quests-help-event per-state-atom
 quests-help-points per-state-atom
+quests-help-run per-state-atom
+quests-help-run-week per-state-atom
+quests-help-run-week-wins per-state-atom
+quests-help-run-wins per-state-atom
 quests-help-standard per-state-atom
 quests-home composition
 quests-home-badge composition
@@ -373,6 +377,7 @@ stats-achievement-claim composition
 stats-achievement-filter composition
 stats-achievement-filter-empty composition
 stats-achievement-rows composition
+stats-achievement-run-wins composition
 stats-achievements composition
 stats-icons single-sheet-atom
 stats-origin composition

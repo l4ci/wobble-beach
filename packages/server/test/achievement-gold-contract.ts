@@ -11,7 +11,7 @@ import { claimEntry, type ClaimInput } from '../src/achievement-claims';
 import type { LedgerEntry } from '../src/ledger';
 import { profileViews } from '../src/economy-fence';
 
-// Gold for every achievement (#2937): seven more the server measures itself, and 19 only the game can report, which pay less and
+// Gold for every achievement (#2937): more of them the server measures itself (`MEASURED`), and 19 only the game can report, which pay less and
 // at most 505 gold per account. Every tier pays once per account. Runs on memory (achievement-gold.test.ts) and PostgreSQL
 // (achievement-gold.int.test.ts).
 type Harness = Awaited<ReturnType<typeof accountHarness>>;
@@ -21,7 +21,7 @@ const REPORTED: Readonly<Record<string, readonly number[]>> = {
   reactions: [10, 10, 10, 10], replays: [10, 10, 10, 10], newsreader: [10], coconuts: [10, 10, 10], lanterns: [10, 10, 10], screensaver: [10, 10, 10],
   ...Object.fromEntries(['sun', 'logoball', 'turtle', 'fish', 'post', 'deadball', 'owl', 'credits', 'polyglot', 'beacon', 'radio', 'cactus', 'windows'].map(id => [id, [25]])),
 };
-const SEVEN = ['rally', 'comebacks', 'clean', 'tours', 'goldearned', 'invites', 'rematch'];
+const MEASURED = ['rally', 'comebacks', 'clean', 'tours', 'goldearned', 'invites', 'rematch', 'runwins'];
 /** Statistics far past every tier of the seven, as a changed game could send them. */
 const FORGED = { longestRally: 99, comebacks: 99, cleanWins: 999, tournaments: 99, tournamentWins: 99, goldEarned: 999_999, linkJoins: Array.from({ length: 16 }, (_, i) => `h${i}`), secret: { rematch: 9 } };
 
@@ -133,7 +133,7 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
     it('pays none of the seven on uploaded numbers from the game', async () => {
       const f = await make();
       await withDocs(f, { stats: FORGED });
-      for (const id of SEVEN) expect(await send(f, claim(id)), id).toEqual({ kind: 'unreached' });
+      for (const id of MEASURED) expect(await send(f, claim(id)), id).toEqual({ kind: 'unreached' });
       expect(await paid(f)).toBe(0);
     });
 
@@ -246,7 +246,7 @@ export function achievementGoldContract(name: string, make: () => Promise<Harnes
         expect(res.statusCode).toBe(200);
         const body = res.json() as Record<'tiers' | 'payableTiers' | 'reported' | 'counts' | 'claimed', Record<string, number>>;
         expect(body.counts).toMatchObject({ rally: 12, comebacks: 1, clean: 1, tours: 0, invites: 0, rematch: 0 });
-        expect(Object.keys(body.counts).sort()).toEqual([...SEVEN].sort());
+        expect(Object.keys(body.counts).sort()).toEqual([...MEASURED].sort());
         expect(body.tiers, 'expected the tiers of the frozen baseline to stay').toMatchObject({ rally: 4, comebacks: 3, clean: 3, tours: 3, goldearned: 0, sun: 1, reactions: 0 });
         expect(body.payableTiers).toMatchObject({ rally: 4, goldearned: 4, rematch: 1, sun: 1, reactions: 0 });
         expect(body.reported).toEqual(Object.fromEntries(Object.entries(REPORTED).map(([id, golds]) => [id, golds.length])));
