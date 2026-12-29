@@ -50,7 +50,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('#m-friends1-badge:not([hidden]), #m-friends1-online:not([hidden])')).toHaveCount(0);
       expect(await visibleTiles(page)).toEqual({ left: 2, right: 2 });
       await expect(page.locator('#m-step1 nav.home-nav #m-ach1')).toBeVisible();
-      await expect(page.locator('#m-step1 .home-rail > #m-replays1 + #m-board1 + #m-news-icon')).toBeVisible();
+      await expect(page.locator(info.project.name.includes('mobile') ? '#m-step1 .home-rail > #m-news-icon + #m-replays1 + #m-board1' : '#m-step1 .home-rail > #m-replays1 + #m-board1 + #m-news-icon')).toBeVisible();
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute('aria-label', /^.+ · .+ · /);
       await expect(button).toHaveAttribute('aria-label', guestLabel);

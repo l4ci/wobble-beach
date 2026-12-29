@@ -189,14 +189,26 @@ test('Again starts the last mode in one tap and counts the match; a tournament o
   await expect(page.locator('#weekly-event-details')).toBeVisible();
 });
 
-test('Again: 2 Players starts the match in one tap; with one key set for both it opens the setup, which names the conflict @desktop', async ({ page }) => {
+declare global { interface Window { againPads: number } }
+/** Connected controllers at rest, `count` of them after every load. */
+async function fakePads(page: Page, count: number): Promise<void> {
+  await page.addInitScript(count => {
+    window.againPads = count;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => Array.from({ length: window.againPads }, (_, index) => ({
+      index, connected: true, id: `Again pad ${index}`, mapping: 'standard', timestamp: 0, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    })) });
+  }, count);
+}
+
+test('Again: 2 Players starts the match in one tap; with two controllers and no sides yet it opens the setup, which names the conflict @desktop', async ({ page }) => {
   await lastMode(page, '2p', { devs: ['wasd', 'arrows'] });
   await page.locator('#m-again').click();
   await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts['2p'])).toBe(2);
   await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
   await page.goto(BUILD); await settleHome(page);
-  await lastMode(page, '2p', { devs: ['wasd', 'wasd'] });
+  await fakePads(page, 2);
+  await lastMode(page, '2p', { devs: ['gamepad', 'gamepad'] });
   await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
   await page.reload(); await settleHome(page);
   await page.locator('#m-again').click();
@@ -206,14 +218,8 @@ test('Again: 2 Players starts the match in one tap; with one key set for both it
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts['2p']), 'no match started').toBe(1);
 });
 
-declare global { interface Window { againPads: number } }
 test('Again: 2 Players on a phone comes and goes with a controller, and a refused tap says why @mobile', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.againPads = 0;
-    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => Array.from({ length: window.againPads }, (_, index) => ({
-      index, connected: true, id: `Again pad ${index}`, mapping: 'standard', timestamp: 0, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
-    })) });
-  });
+  await fakePads(page, 0);
   const pads = (n: number, event?: string) => page.evaluate(({ n, event }) => { window.againPads = n; if (event) dispatchEvent(new Event(event)); }, { n, event });
   await lastMode(page, '2p');
   const again = page.locator('#m-again');

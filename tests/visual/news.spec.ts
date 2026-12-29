@@ -86,7 +86,7 @@ test.describe('news icon on the home', () => {
     expect(overlaps).toEqual([]);
   });
 
-  test('the icon follows the profile chip and precedes the dock in tab order @desktop @mobile', async ({ page }) => {
+  test('the icon follows the profile chip and precedes the dock in tab order @desktop @mobile', async ({ page }, info) => {
     await boot(page);
     const order = await page.evaluate(() => {
       const all = [...document.querySelectorAll('#m-step1 button')];
@@ -94,7 +94,7 @@ test.describe('news icon on the home', () => {
       return { profile: at('m-profile1'), icon: at('m-news-icon'), replays: at('m-replays1'), dock: at('m-inv1') };
     });
     expect(order.icon).toBeGreaterThan(order.profile);
-    expect(order.icon).toBeGreaterThan(order.replays);
+    expect(order.icon < order.replays, 'News stands above Replays on an upright phone, after it in the row (#3080)').toBe(info.project.name.includes('mobile'));
     expect(order.icon).toBeLessThan(order.dock);
   });
 
