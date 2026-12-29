@@ -174,6 +174,7 @@
   .item-bar .item-bar-buy{grid-area:2/-2}
   .item-bar .item-bar-cancel{grid-area:2/2}
   .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  @container app-viewport (max-width:480px){.item-bar .item-bar-row button{padding-inline:12px}}   /* room for the colour swatches beside two buttons */
   .item-bar .item-bar-row button:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .item-bar .item-bar-row button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .item-bar .item-bar-row button:disabled{opacity:.55;cursor:default}
@@ -269,6 +270,7 @@
   /* The input on a phone is one joined strip (#3077). */
   #ob-dev.strip{--ctl-h:var(--menu-ctl-h)}
   #ob-dev > .strip-opt.off{opacity:.45}
+  #ob-dev > .strip-opt{padding-block:0}   /* the icon stands above the word on a phone; the strip stays 40 px high */
   @container app-viewport (max-width:360px){#ob-dev > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}
   /* Profile rows (#2317): more room between them. The name row stays one line on a phone, the dice on the input's line. */
   #ob-profile > .row{margin-block:10px}

@@ -39,6 +39,7 @@ for (const [id, state, host] of [['profile-board', 'board-visible', '#account-vi
       return lines !== 1 || option.scrollWidth > option.clientWidth;
     }).map(option => option.textContent)), `${width}`).toEqual([]);
     expect(await strip.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    expect(await strip.evaluate((el: HTMLElement) => el.offsetHeight), `${width}`).toBe(40);
   }
   await page.close();
 });
