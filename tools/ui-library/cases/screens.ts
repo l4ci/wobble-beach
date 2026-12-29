@@ -189,6 +189,10 @@ const homeCases: LibraryCase[] = [
      [
       { state: 'news-icon-badge', selector: '#m-news-icon #m-news-badge:not([hidden])', text: HOME_NEWS_UNREAD },
     ], true),
+  home('home-news-playtest', 'Home · unread playtest', 'Every post is read and a playtest runs (#3082): its entry in the news counts as unread until the news was opened once.', { playtest: true },
+     [
+      { state: 'playtest-unread', selector: '#m-news-icon #m-news-badge:not([hidden])', text: '1' },
+    ], true),
   home('home-news-loading', 'Home · news awaiting identity', 'The news badge stays hidden while the initial account lookup is unresolved.', { account: 'loading' },
      [
       { state: 'news-loading', selector: '#m-news-badge[hidden]' },
@@ -285,7 +289,7 @@ const modeCases: LibraryCase[] = [
     obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
     capabilities: 'Real mode-select factory with a fixture weekly event port.',
     expectations: [
-      { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-online + #mg-solo + #mg-local + #playtest-strip:last-child' },
+      { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-online + #mg-solo + #mg-local:last-child' },
       { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
       ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
       { state: 'career', selector: '#mg-solo > .tiles > #mode-run + #mode-career[data-mode="career"]:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
@@ -336,7 +340,7 @@ const modeCases: LibraryCase[] = [
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
-      { state: 'default', selector: '#m-sub .cards > #mg-online:first-child + #mg-solo + #mg-local + #playtest-strip:last-child' },
+      { state: 'default', selector: '#m-sub .cards > #mg-online:first-child + #mg-solo + #mg-local:last-child' },
       { state: 'default', selector: '#oc-quick.modebtn > .mode-scene[aria-hidden="true"][data-ready]' },
       { state: 'default', selector: '#oc-ranked.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-fit]' },
       { state: 'default', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby])' },

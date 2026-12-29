@@ -37,7 +37,7 @@ const open = async (browser: Browser, name: string, nth: number): Promise<Side> 
   await playFirstMatch(side.page);
   return side;
 };
-const card = async (page: Page) => { await page.click('#m-playbig'); await page.click('#playtest-strip'); await expect(page.locator('#pt-quick')).toBeVisible(); };
+const card = async (page: Page) => { await page.click('#m-news-icon'); await page.click('#m-news-playtest'); await expect(page.locator('#pt-quick')).toBeVisible(); };
 async function bothMove(...pages: Page[]): Promise<void> {
   for (const p of pages) { await record(p); await play(p); }
   const all = { crouch: [true, true], dive: [true, true], spike: [true, true] };

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountNews, type NewsPorts, type NewsTexts } from '../../../src/ui/screens/news';
-import { NEWS, newestFirst, type NewsText } from '../../../src/data/news';
+import { NEWS, newestFirst, PLAYTEST_NEWS_ID, type NewsText } from '../../../src/data/news';
 import { stubDom } from '../../support/dom-stub';
 import { stubDocument } from './fake-dom';
 
@@ -8,15 +8,15 @@ afterEach(() => vi.unstubAllGlobals());
 const text = (id: string, lang: string): NewsText => ({ headline: `${id} ${lang}`, extract: '', body: `Body of ${id}.` });
 /** Texts at once unless a spec holds them. */
 const atOnce: NewsTexts = (id, lang, then) => { then(text(id, lang)); };
-function mount(texts: NewsTexts = atOnce) {
+function mount(texts: NewsTexts = atOnce, playtest?: object) {
   const d = stubDom();
   stubDocument({ ...(document as object), activeElement: null, getElementById: d.get });
   const scrollTo = vi.fn();
   (d.get('m-news') as unknown as { scrollTo: typeof scrollTo }).scrollTo = scrollTo;
-  const show = vi.fn(), to = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), newsRead: string[] = [];
+  const show = vi.fn(), to = vi.fn(), saveSettings = vi.fn(), render = vi.fn(), secret = vi.fn(), openPlaytest = vi.fn(), newsRead: string[] = [];
   const session = { newsRead, profile: { id: 'p1' }, stats: {} } as unknown as NewsPorts['session'];
-  const ctx: NewsPorts = { router: { show }, home: { to }, actions: { saveSettings, secret }, screens: { mainMenu: { render } as never }, session };
-  return { d, scrollTo, show, to, saveSettings, render, secret, newsRead, session, screen: mountNews(d.root, ctx, texts) };
+  const ctx: NewsPorts = { router: { show }, home: { to }, actions: { saveSettings, secret, openPlaytest }, screens: { mainMenu: { render } as never }, session, playtest };
+  return { d, scrollTo, show, to, saveSettings, render, secret, openPlaytest, newsRead, session, screen: mountNews(d.root, ctx, texts) };
 }
 
 it('opens the newest entry, marks it read and refreshes the badge', () => {
@@ -95,4 +95,22 @@ it('paging keeps the shown post until the next one arrived; only the last post a
   expect(held.asked.map(a => a.id)).toEqual([newest.id, older.id, oldest.id, newest.id]);
   expect(m.d.get('m-news-headline').textContent).toBe(`${newest.id} de`);
   expect(m.screen.current()).toBe(newest.id);
+});
+
+// #3082: the invitation to the running playtest stands above the post.
+it('shows the playtest entry only while a playtest runs, and it opens the playtest', () => {
+  expect((mount(), document.getElementById('m-news-playtest')!.hidden)).toBe(true);
+  const m = mount(atOnce, {}), [, older] = newestFirst(NEWS);
+  expect(m.d.get('m-news-playtest').hidden).toBe(false);
+  m.screen.open(older.id);
+  m.d.get('m-news-playtest').fire('click');
+  expect(m.openPlaytest).toHaveBeenCalledOnce();
+});
+it('opening the news once marks the playtest read with the post, in one save', () => {
+  const m = mount(atOnce, {}), [newest, older] = newestFirst(NEWS);
+  m.screen.open();
+  expect(m.newsRead).toEqual([newest.id, PLAYTEST_NEWS_ID]);
+  expect(m.saveSettings).toHaveBeenCalledTimes(1); expect(m.render).toHaveBeenCalledTimes(1);
+  m.screen.open(older.id);
+  expect(m.newsRead).toEqual([newest.id, PLAYTEST_NEWS_ID, older.id]);
 });

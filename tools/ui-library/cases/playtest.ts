@@ -1,7 +1,10 @@
+import { NEWS, PLAYTEST_NEWS_ID } from '../../../src/data/news';
 import { t, type TextKey } from '../../../src/i18n';
 import type { PlaytestFeedback, PlaytestPorts } from '../../../src/ui/contracts/playtest';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import { serviceModel } from '../net-fixture';
+import { NEWEST_NEWS } from '../news-contract';
+import { catalogNewsTexts } from '../news-texts';
 import type { FixtureContext, LibraryCase } from '../types';
 import { decl } from './playtest.decl';
 export { order } from './playtest.decl';
@@ -17,21 +20,22 @@ let show: ((state: string) => void) | null = null;
 const act = (state: string) => (): void => { if (!show) throw new Error('No playtest fixture is mounted'); show(state); };
 
 const entryCase: LibraryCase = {
-  ...decl('mode-select-playtest'), title: 'Mode select · Playtest entry', group: 'Screens', owners: ['m-sub'],
-  description: `The entry to the playtest of new moves (#2982), present only while a playtest runs. A tap opens its card (emits playtest.open). ${NOTE}`,
-  sources: [src('mode-select.ts', 'mountModeSelect', '#playtest-strip')], obligations: ['The way through the card to a match is covered by tests/visual/playtest.spec.ts.'], capabilities: 'Real mode-select factory.',
+  ...decl('news-playtest'), title: 'News · Playtest entry', group: 'Screens', owners: ['m-news'],
+  description: `The invitation to the playtest of new moves (#2982) above every news post (#3082), present only while a playtest runs. A tap opens its card (emits playtest.open). ${NOTE}`,
+  sources: [src('news.ts', 'mountNews', '#m-news-playtest')], obligations: ['The way through the card to a match and back to the news is covered by tests/visual/playtest.spec.ts.'], capabilities: 'Real news factory.',
   expectations: [
-    { state: 'running', selector: '#playtest-strip:not([hidden]) strong', text: key('menu.mode.playtest'), act: act('running') },
-    { state: 'off', selector: '#m-sub .modebtn[data-mode="bot"] .mode-name', text: key('menu.mode.bot'), absent: '#playtest-strip:not([hidden])', act: act('off') },
+    { state: 'running', selector: '#m-news > #m-news-playtest:not([hidden]):first-child strong', text: key('menu.mode.playtest'), act: act('running') },
+    { state: 'running', selector: '#m-news-playtest small', text: key('menu.mode.playtestSub') },
+    { state: 'off', selector: '#m-news-headline', absent: '#m-news-playtest:not([hidden])', act: act('off') },
   ],
   mount: async fixture => {
-    const [{ mountModeSelect }, svc] = await Promise.all([import('../../../src/ui/screens/mode-select'), service(fixture)]);
-    const root = document.getElementById('menu')!;
+    const [{ mountNews }, svc] = await Promise.all([import('../../../src/ui/screens/news'), service(fixture)]);
     svc.ctx.actions.openPlaytest = () => fixture.emit({ name: 'playtest.open' });
     svc.ctx.playtest = ports(fixture);
-    const modes = mountModeSelect(root, svc.ctx);
-    svc.ctx.router.register(modes.def, modes.el); svc.ctx.router.show('m-sub'); modes.render();
-    show = state => { modes.el.querySelector<HTMLElement>('#playtest-strip')!.hidden = state === 'off'; };
+    svc.ctx.session.newsRead.push(PLAYTEST_NEWS_ID, ...NEWS.map(e => e.id));   // already read: opening would otherwise render the home badge, which this frame does not mount
+    const news = mountNews(cardRoot(), svc.ctx, catalogNewsTexts(new Map()));
+    svc.ctx.router.register(news.def, news.el); news.open(NEWEST_NEWS.id);
+    show = state => { document.getElementById('m-news-playtest')!.hidden = state === 'off'; };
   },
 };
 

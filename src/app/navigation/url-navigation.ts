@@ -170,6 +170,11 @@ export function createUrlNavigation(d: NavigationDeps) {
       if (target >= 0) { d.traverse?.(); d.history.go(target - index); }
       else { suppressed(fallback); write(true); }
     },
+    /** The route of the nearest entry before this one that `wanted` picks. A reload forgets the entries before it. */
+    previous(wanted: (route: string) => boolean): string | undefined {
+      const at = Math.max(-1, ...Array.from(routes, ([known, route]) => known < index && wanted(route) ? known : -1));
+      return routes.get(at);
+    },
     get applying() { return applying; },
   };
 }

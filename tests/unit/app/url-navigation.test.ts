@@ -305,12 +305,27 @@ describe('route parsing and history transactions', () => {
   });
 });
 
+describe('the nearest earlier entry of a kind (#3082)', () => {
+  const opener = (f: ReturnType<typeof fixture>) => f.nav.previous(route => route === '/home' || route.startsWith('/news/'));
+  it('finds the post over the entries between, and stops at a home entry', () => {
+    const f = fixture(); f.visit('#/news/a'); f.visit('#/play/playtest'); f.visit('#/match'); f.visit('#/play/playtest');
+    expect(opener(f)).toBe('/news/a');
+    f.visit('#/home'); f.visit('#/play/playtest');
+    expect(opener(f)).toBe('/home');
+  });
+  it('ignores later entries and knows nothing after a reload', () => {
+    const f = fixture(); f.visit('#/play/playtest'); f.visit('#/news/a'); f.history.go(-1); f.flush(f.nav);
+    expect(opener(f)).toBe('/home');
+    expect(opener(fixture(false, undefined, 'https://wobble.test/de/#/play/playtest'))).toBeUndefined();
+  });
+});
+
 /** The Back rules themselves are tables in destinations.test.ts; here the profile parent drives the history walk. */
 describe('profile Close parent', () => {
   const facts: NavFacts = {
     href: 'https://wobble.test/', hasProfile: true, accountEnabled: true, accountReady: true, sessionUnknown: false, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
     visible: 'm-profile', route: '/profile', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
-    from: { stats: 'home', profile: 'step1', leaderboard: 'direct' }, initialReplay: false,
+    from: { stats: 'home', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
   };
   const profileParent = (): string | undefined => {
     const fx = stepDestination(initDestinations({ login: null, deletion: null, hint: null }), { kind: 'back', button: 'pf-back' }, facts).effects.at(-1);

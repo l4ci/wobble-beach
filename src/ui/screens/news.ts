@@ -6,11 +6,12 @@ import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { NEWS_DEF } from './defs';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t } from '../../i18n';
-import { NEWS, newsLang, neighbours, newestFirst, type NewsEntry, type NewsText } from '../../data/news';
+import { NEWS, newsLang, neighbours, newestFirst, PLAYTEST_NEWS_ID, type NewsEntry, type NewsText } from '../../data/news';
 import { renderMarkdown } from '../markdown';
 import { newsDate } from '../news-format';
 
 const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news.title">
+      <button type="button" class="news-playtest" id="m-news-playtest"><span class="news-playtest-mark" aria-hidden="true">!</span><strong data-i18n="menu.mode.playtest"></strong><small data-i18n="menu.mode.playtestSub"></small><svg class="news-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3l5 5-5 5"/></svg></button>
       <article id="m-news-article" class="news-article" aria-labelledby="m-news-headline">
         <p class="news-date"><time id="m-news-date"></time></p>
         <h2 id="m-news-headline" tabindex="-1"></h2>
@@ -44,9 +45,11 @@ export interface NewsHandle extends ScreenHandle {
 export interface NewsPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'saveSettings' | 'secret'>;
+  actions: Pick<UiActions, 'saveSettings' | 'secret' | 'openPlaytest'>;
   screens: Pick<ScreenRegistry, 'mainMenu'>;
   session: Pick<SessionView, 'newsRead' | 'profile' | 'stats'>;
+  /** Present while a playtest runs (#2982): its entry stands above every post (#3082). */
+  playtest?: object;
 }
 
 /**
@@ -60,6 +63,9 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
   let id: string | null = null;
   /** The post whose text is on its way; a newer request replaces it, so only the last one asked for is shown. */
   let wanted: string | null = null;
+  /** The playtest was opened from here: the next return puts the focus on its entry, as the play screen does for its tiles. */
+  let returnToEntry = false;
+  const playtest = $('m-news-playtest');
   const handle: NewsHandle = { el, def: NEWS_DEF, render, open, current: () => (el.hidden ? null : id) };
 
   function fill(entry: NewsEntry, text: NewsText): void {
@@ -88,10 +94,11 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
     const entry = NEWS.find(e => e.id === id);
     if (entry) withText(entry, text => { fill(entry, text); });
   }
+  /** Marks the post read, and the playtest entry above it. */
   function markRead(entryId: string): void {
-    const read = ctx.session.newsRead;
-    if (read.includes(entryId)) return;
-    read.push(entryId);
+    const read = ctx.session.newsRead, seen = [entryId, ...(ctx.playtest ? [PLAYTEST_NEWS_ID] : [])].filter(e => !read.includes(e));
+    if (!seen.length) return;
+    read.push(...seen);
     ctx.actions.saveSettings();
     ctx.screens.mainMenu.render();   // the unread badge
   }
@@ -107,7 +114,9 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
   function open(entryId?: string): boolean {
     const target = NEWS.find(e => e.id === (entryId ?? newestFirst(NEWS)[0]?.id));
     if (!target) return false;
-    show(target, () => { ctx.router.show('m-news'); });
+    const back = returnToEntry && !!entryId;   // the way back from the playtest names its post
+    returnToEntry = false;
+    show(target, () => { ctx.router.show('m-news'); }, () => { if (back) playtest.focus(); });
     const s = ctx.session;
     if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).newsread) ctx.actions.secret('newsread');
     return true;
@@ -123,6 +132,11 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
       if (hadFocus && pager.some(b => (b as HTMLButtonElement).disabled && b.contains(document.activeElement) || !el.contains(document.activeElement))) $('m-news-headline').focus();
     });
   }
+  playtest.hidden = !ctx.playtest;
+  playtest.addEventListener('click', () => {
+    returnToEntry = true;
+    ctx.actions.openPlaytest();
+  });
   $('m-news-back').addEventListener('click', () => { id = null; wanted = null; ctx.home.to('m-step1'); });
   $('m-news-prev').addEventListener('click', () => step('prev'));
   $('m-news-next').addEventListener('click', () => step('next'));
