@@ -18,21 +18,23 @@ const FULL_HEIGHT: Record<string, string[]> = {
 };
 // A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links);
 // `wait` lets the screen's own refresh run first (the weekend popup rewrites its texts every second).
-const CASES: Array<string | { id: string; click?: string; wait?: number }> = ['settings-default', ...['input', 'display', 'sound'].map(tab => ({ id: 'settings-default', click: `#settings-tab-${tab}` })),
+type Case = string | { id: string; click?: string; wait?: number };
+const GOALS: Case[] = ['quests-daily-claimable-mobile', 'goals-tabs', { id: 'goals-tabs', click: '#goals-tab-ach' }];
+const CASES: Case[] = ['settings-default', ...['input', 'display', 'sound'].map(tab => ({ id: 'settings-default', click: `#settings-tab-${tab}` })),
   // Tilt slider, touch jump strip and Recalibrate.
   { id: 'settings-tilt-permission', click: '#settings-tab-input' },
-  'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links',
-  'quests-daily-claimable-mobile', 'goals-tabs', { id: 'goals-tabs', click: '#goals-tab-ach' },
+  'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links', ...GOALS,
   'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
-const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }];
+// On the smallest phone the gold to collect moves to the second line of a quest, below the help button.
+const VIEWPORTS = [{ width: 390, height: 844, cases: CASES }, { width: 844, height: 390, cases: CASES }, { width: 320, height: 568, cases: GOALS }];
 
 interface Box { left: number; top: number; right: number; bottom: number }
 interface InView { visible: Box; hit: Box; clip: Box }
 interface Measured { name: string; listed: boolean; half: { x: number; y: number }; visible: Box; hit: Box; inView?: InView; probes: Array<{ x: number; y: number; ok: boolean; at: string }> }
 
-for (const viewport of VIEWPORTS) test.describe(`touch hit areas ${viewport.width}x${viewport.height}`, () => {
+for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas ${viewport.width}x${viewport.height}`, () => {
   test.use({ hasTouch: true, viewport });
-  for (const entry of CASES) { const title = typeof entry === 'string' ? entry : `${entry.id} ${entry.click ?? `after ${entry.wait} ms`}`; test(title, async ({ page }) => {
+  for (const entry of cases) { const title = typeof entry === 'string' ? entry : `${entry.id} ${entry.click ?? `after ${entry.wait} ms`}`; test(title, async ({ page }) => {
     const { id, click, wait } = typeof entry === 'string' ? { id: entry, click: undefined, wait: undefined } : entry;
     await openCase(page, id, { frame: true, query: '&verify=off' });
     if (click) await page.locator(click).click();
@@ -176,4 +178,21 @@ for (const viewport of VIEWPORTS) test.describe(`touch hit areas ${viewport.widt
     expect(scrollers, 'cards that scroll by less than 20 px (an extender past the end)').toEqual([]);
     expect(problems, `${id} ${viewport.width}x${viewport.height}`).toEqual([]);
   }); }
+});
+
+test('the filter of the achievements looks the same with and without touch (#3088)', async ({ browser, baseURL }) => {
+  const shots: Buffer[] = [], sizes: number[] = [];
+  for (const hasTouch of [false, true]) {
+    const context = await browser.newContext({ baseURL, hasTouch, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), page = await context.newPage();
+    await openCase(page, 'goals-tabs', { frame: true, query: '&verify=off' });
+    await page.locator('#goals-tab-ach').click();
+    await page.mouse.move(0, 0);
+    const row = (await page.locator('.ach-head').boundingBox())!;
+    sizes.push((await page.locator('#pf-achfilter').boundingBox())!.height);
+    shots.push(await page.screenshot({ clip: { x: row.x - 4, y: row.y - 4, width: row.width + 8, height: row.height + 8 } }));
+    await test.info().attach(`touch-${hasTouch}`, { body: shots.at(-1)!, contentType: 'image/png' });
+    await context.close();
+  }
+  expect(sizes[1]! - sizes[0]!, 'the control itself is higher on touch').toBeGreaterThan(0);
+  expect(shots[1]!.equals(shots[0]!), 'same pixels').toBe(true);
 });

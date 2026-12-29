@@ -10,10 +10,10 @@
 .pclose > .x-label{position:absolute;inset:0}
 
 @media (pointer:coarse){
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn){position:relative}
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.ach-claim,.menu-style .btn){position:relative}
   /* The home's top row; `:where` keeps the weight of the list below. The gear only on the home: elsewhere other controls sit close. */
   :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button){position:relative}
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn,.x-label,
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.ach-claim,.menu-style .btn,.x-label,
     :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button))::before{
     /* Per axis: max(cap, min(44 px term, fill)). Unset half gap: the cap is out of reach and the fill is the border box, so the
        44 px term decides. Set: cap and fill both equal it. */
@@ -24,6 +24,11 @@
   /* An input has no `::before`: a slider in the menu style is 44 px high itself and takes no more room than before. Only its track and
      thumb are painted, and they stay in the middle. */
   #menu .menu-style .range-number input[type=range]{height:44px;margin-block:calc((var(--ctl-h) - 44px) / 2)}
+  /* A select has no `::before` either. The filter of the achievements (#3088) is 44 px high itself: a transparent border around the painted
+     pill, taken back by the margin. The pill keeps its 40 px, so its ink edge is an inner shadow and its padding includes that edge. */
+  #menu #pf-achfilter{height:44px;margin:calc((var(--ctl-h) - 44px) / 2);border:calc((44px - var(--ctl-h)) / 2) solid transparent;padding:0 calc(2rem + 3px) 0 calc(.875rem + 3px);background-clip:padding-box;background-position:right 15px center;box-shadow:inset 0 0 0 3px var(--ink)}
+  /* Focus recolours the painted edge, as on every bordered control (focus.css); the third ID outweighs the rule there. */
+  #menu#menu #pf-achfilter:is(:focus-visible,.focus),#menu#menu.kb #pf-achfilter:focus{border-color:transparent;box-shadow:inset 0 0 0 3px var(--focus)}
   /* Borderless controls: the gap counts from the padding box. */
   :is(.legal-links a,.tabrow [role=tab],.strip-opt){--hit-b:0px}
   /* The options of a joined strip touch each other. */

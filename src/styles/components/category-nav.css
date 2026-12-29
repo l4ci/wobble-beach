@@ -4,6 +4,8 @@
 /* 4.2, not 4.5: with the chosen button in the middle, 4.5 ends exactly between two buttons. */
 @media (max-width:360px){.cat-nav{--cat-w:calc((100% - 3.2 * var(--cat-gap)) / 4.2)}}
 .cat-nav .chip{flex:none;flex-direction:column;justify-content:center;gap:0;box-sizing:border-box;width:var(--cat-w);min-width:max-content;height:var(--cat-h);padding:0 4px;border-width:2.5px;border-radius:13px;box-shadow:0 2px 0 var(--ink);font-size:11px;line-height:13px}
+/* The lower edge is 2px, not the 4px of other chips: a pressed button sinks 1px and covers nothing below it (#3088). */
+.cat-nav .chip:is(:active,.pressed){transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}
 /* A wide row holds all twelve: a short name gives room to a long one. */
 @media (min-width:600px){.cat-nav{--cat-h:54px;--cat-w:clamp(44px,calc((100% - 11 * var(--cat-gap)) / 12),84px);justify-content:safe center}.cat-nav .chip{flex:0 1 var(--cat-w)}}
 .cat-nav .ci{min-width:32px;display:flex;align-items:center;justify-content:center;height:26px;font-size:20px}
