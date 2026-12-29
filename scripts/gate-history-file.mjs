@@ -17,10 +17,10 @@ export function historyPath(root, env = process.env, run = defaultRun) {
   return `${root}/tests/visual/__out__/gate-history.jsonl`;
 }
 
-/** HEAD sha (short) and branch name (or "detached") of the tree; "unknown" when git fails. */
+/** HEAD sha (short), its tree and branch name (or "detached") of the tree; "unknown" when git fails. */
 export function gitIdentity(root, run = defaultRun) {
   const git = (...a) => { try { return run('git', a, root); } catch { return ''; } };
-  return { sha: git('rev-parse', '--short', 'HEAD') || 'unknown', branch: git('symbolic-ref', '--quiet', '--short', 'HEAD') || 'detached' };
+  return { sha: git('rev-parse', '--short', 'HEAD') || 'unknown', tree: git('rev-parse', 'HEAD^{tree}') || 'unknown', branch: git('symbolic-ref', '--quiet', '--short', 'HEAD') || 'detached' };
 }
 
 /** Appends one record as a JSON line. Never throws: a failure returns the warning text instead. */
