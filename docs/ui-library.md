@@ -137,6 +137,8 @@ Every menu panel follows these rules. Settings (#3074), Match Setup with the cus
 
 The shared values are in `:root` in `src/styles/base.css`.
 
+A pressed control sinks into its own lower edge: the edge gets shorter by the distance the control moves, so nothing below is covered. A wardrobe item moves as a whole card. A tab has no edge of its own and gets darker instead. `tests/ui-library/press-feedback.spec.ts` checks this with a mouse and on touch screens (#3088).
+
 The custom rules are one implementation for five places: Match Setup, the tournament popup, the online room, the tournament room and the friend challenge. A screen places `customRuleRowsHtml(prefix)` in its content and `resetButtonHtml(prefix)` in its bottom row, before the main button, and shows both with `showCustomRules`. A strip or switch that is locked in the pause can be read but not changed.
 
 ## Library-first contribution workflow
