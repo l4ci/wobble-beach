@@ -18,7 +18,9 @@ test.beforeEach(async ({ page }) => {
 async function drag(page: Page, target: Locator, dx: number, dy: number): Promise<void> {
   const box = (await target.boundingBox())!;
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  expect(await target.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), { x, y }), 'drag starts on the requested surface').toBe(true);
+  // The contents of a button take no pointer events (#3088): over its drawing or name the finger meets the button itself.
+  expect(await target.evaluate((el, { x, y }) => { const hit = document.elementFromPoint(x, y); return !!hit && (el.contains(hit) || hit === el.closest('button')); }, { x, y }),
+    'drag starts on the requested surface').toBe(true);
   const session = await page.context().newCDPSession(page);
   try {
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
