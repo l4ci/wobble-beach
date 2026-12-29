@@ -66,9 +66,17 @@ function readRuns(all: readonly RunPlaceTicket[]) {
 /** The place of match `at` among the other tickets `all` of the profile's runs, in the order of their settlement. */
 export const runPlace = (at: RunPlaceOf, all: readonly RunPlaceTicket[]): RunPlace => readRuns(all).placeOf(at);
 
-/** The last match on the way to `at` that can be played, for a client whose run is ahead of the server; null when the run is over. */
+/**
+ * The last match on the way to `at` that can be played now, for a client whose run is ahead of the server; without one, the last that
+ * waits for the match before it. Null when the run is over.
+ */
 export function runBackTo(at: RunPlaceOf, all: readonly RunPlaceTicket[]): number | null {
   const { placeOf, known } = readRuns(all);
-  for (let step = Math.min(at.step - 1, known + 1); step >= 1; step--) if (placeOf({ ...at, step, picks: at.picks.slice(0, step - 1) }) !== 'refused') return step;
-  return null;
+  let waiting: number | null = null;
+  for (let step = Math.min(at.step - 1, known + 1); step >= 1; step--) {
+    const place = placeOf({ ...at, step, picks: at.picks.slice(0, step - 1) });
+    if (place === 'follows') return step;
+    if (place === 'waits') waiting ??= step;
+  }
+  return waiting;
 }

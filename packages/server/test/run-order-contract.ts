@@ -109,6 +109,16 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
       expect((await issue(2, { seed: null })).res).toMatchObject({ kind: 'run-order' });
       expect((await issue(3)).res).toMatchObject({ kind: 'ok' });
     });
+    it('settles a run match after every earlier run result, also one with a higher number', async () => {
+      const { issue, start, send, m, f } = await setup();
+      const settle = async (step: number, seed: number, now: number) => {
+        const { id } = await issue(step, { seed }); await start(id); await send(id, 'won', now);
+        return (await m.read(f.proof, f.device, id))?.closedAt;
+      };
+      expect(await settle(1, 41, 900)).toBe(900);
+      expect(await settle(2, 41, 900)).toBe(901);
+      expect(await settle(1, 42, 300)).toBe(902);
+    });
     it('books nothing for a match after one that turned out lost', async () => {
       const { issue, start, send, booked, m, f } = await setup();
       const a = await issue(1); await start(a.id);

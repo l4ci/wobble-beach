@@ -109,4 +109,10 @@ describe('the place of a match in its run (#3118)', () => {
     expect(runBackTo(at(4), [])).toBe(1);
     expect(runBackTo(at(2), [t(at(1), 'lost')])).toBeNull();
   });
+  it('names a match that can be played now, not one that waits', () => {
+    expect(runBackTo(at(5), [t(at(1), 'won'), t(at(2), 'open')])).toBe(2);
+    expect(runBackTo(at(5), [t(at(1), 'open')])).toBe(1);
+    // Only the match before is under way and nothing else is open: the run is not over.
+    expect(runBackTo(at(5), [t(at(1), 'won'), t(at(2), 'lost'), t(old(2), 'open')])).toBe(3);
+  });
 });

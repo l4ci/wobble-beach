@@ -39,7 +39,7 @@ export function inRunOrder(step: CommitStep, t: StoredTicket, rows: readonly Run
   if (place === 'waits') return { act: 'reply', result: { kind: 'waits' } };
   if (place === 'follows') {
     if (step.act !== 'write' || step.patch.status !== 'settled') return step;
-    // `now` is from before the wait for the account's lock, so another result of the run can carry a later time.
+    // Two results can come in the same millisecond, and the clock can step back: a result still stands after every earlier one.
     return { ...step, patch: { ...step.patch, closedAt: rows.reduce((at, r) => r.status === 'settled' ? Math.max(at, (r.closedAt ?? 0) + 1) : at, now) } };
   }
   // `disagree` is a reason that clients before #3118 can read.
