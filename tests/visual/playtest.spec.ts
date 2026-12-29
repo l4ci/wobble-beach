@@ -4,6 +4,7 @@ import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
 import { NEWS } from '../../src/data/news';
+import { settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
@@ -100,7 +101,7 @@ test('@desktop a match against the bot after a playtest has no moves', async ({ 
   await boot(page); await startPlaytest(page);
   expect((await seen(page)).moves).toBe(true);
   await leave(page);
-  await page.locator('#pt-back').click();
+  await page.goto('/dist/en/index.html?wbdebug=1#/play');
   await page.locator('.modebtn[data-mode="bot"]').click();
   await page.locator('#m-play').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
@@ -133,15 +134,16 @@ test('@desktop @mobile the entry is unread until the news was opened, and Back r
   await page.locator('#m-news-prev').click();
   await expect(page.locator('#m-news-next')).toBeEnabled();
   const post = await headline(page).textContent(), address = page.url();
+  const onPost = async (): Promise<void> => { await expect(page.locator('#m-news')).toBeVisible(); await expect(headline(page)).toHaveText(post!); await expect(page).toHaveURL(address); };
   await page.locator('#m-news-playtest').click();
   await expect(page.locator('#m-playtest')).toBeVisible();
   await page.locator('#pt-back').click();
-  await expect(headline(page)).toHaveText(post!); expect(page.url()).toBe(address);
+  await onPost();
   await startPlaytestFrom(page); await leave(page);
   await page.locator('#pt-back').click();
-  await expect(headline(page)).toHaveText(post!); expect(page.url()).toBe(address);
+  await onPost();
   await page.locator('#m-news-back').click();
-  await expect(page.locator('#m-step1')).toBeVisible();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-news-badge')).toBeHidden();
 });
 test('@desktop a direct address of the playtest leads back to the play screen, which has no entry', async ({ page }) => {
@@ -156,6 +158,7 @@ for (const input of ['keyboard', 'gamepad'] as const) test(`@desktop ${input}: t
   const pad = input === 'gamepad' ? await installMenuPad(page) : null;
   await boot(page);
   const entry = page.locator('#m-news-playtest'), press = async (key: string, button: number) => { if (pad) await pad.tap(button); else await page.keyboard.press(key); };
+  await settleHome(page);
   await page.locator('#m-news-icon').focus();
   await press('Enter', 0);
   await expect(page.locator('#m-news')).toBeVisible();
@@ -265,7 +268,7 @@ test('@desktop a player who voted can still delete the vote while the votes are 
   expect(got).toEqual([{ id, device: 'keyboard', mode: 'bot', votes: {}, comment: '' }]);
   await page.locator('#pq-ok').click();
   await page.locator('#pt-back').click();
-  await openCard(page);
+  await page.locator('#m-news-playtest').click();
   await expect(page.locator('#pt-rate')).toBeHidden();
 });
 

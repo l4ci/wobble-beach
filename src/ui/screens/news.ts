@@ -63,6 +63,9 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
   let id: string | null = null;
   /** The post whose text is on its way; a newer request replaces it, so only the last one asked for is shown. */
   let wanted: string | null = null;
+  /** The playtest was opened from here: the next return puts the focus on its entry, as the play screen does for its tiles. */
+  let returnToEntry = false;
+  const playtest = $('m-news-playtest');
   const handle: NewsHandle = { el, def: NEWS_DEF, render, open, current: () => (el.hidden ? null : id) };
 
   function fill(entry: NewsEntry, text: NewsText): void {
@@ -111,8 +114,9 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
   function open(entryId?: string): boolean {
     const target = NEWS.find(e => e.id === (entryId ?? newestFirst(NEWS)[0]?.id));
     if (!target) return false;
-    if (!entryId) delete el.dataset.returnFocus;   // opened afresh, not on the way back from the playtest
-    show(target, () => { ctx.router.show('m-news'); });
+    const back = returnToEntry && !!entryId;   // the way back from the playtest names its post
+    returnToEntry = false;
+    show(target, () => { ctx.router.show('m-news'); }, () => { if (back) playtest.focus(); });
     const s = ctx.session;
     if (s.profile && !((s.stats[s.profile.id] || {}).secret || {}).newsread) ctx.actions.secret('newsread');
     return true;
@@ -128,11 +132,10 @@ export function mountNews(root: HTMLElement, ctx: NewsPorts, texts: NewsTexts): 
       if (hadFocus && pager.some(b => (b as HTMLButtonElement).disabled && b.contains(document.activeElement) || !el.contains(document.activeElement))) $('m-news-headline').focus();
     });
   }
-  const playtest = $('m-news-playtest');
   playtest.hidden = !ctx.playtest;
   playtest.addEventListener('click', () => {
     if (!id) return;
-    el.dataset.returnFocus = 'm-news-playtest';   // Back from the playtest lands on its entry (`primary`)
+    returnToEntry = true;
     ctx.actions.openPlaytest(id);
   });
   $('m-news-back').addEventListener('click', () => { id = null; wanted = null; ctx.home.to('m-step1'); });

@@ -1,6 +1,6 @@
 /** Screen registry: one row per view; all lookup tables (route, Esc, mark, zoom, ...) derive from it. */
 export type DynamicScreenRoute = 'mode' | 'stats' | 'pause' | 'missing' | 'news' | 'player' | 'cup';
-export type PrimaryResolver = 'mode-select' | 'news' | 'onboarding' | 'career';
+export type PrimaryResolver = 'mode-select' | 'onboarding' | 'career';
 
 export interface ScreenMeta {
   readonly group: 'menu' | 'overlay';
@@ -79,7 +79,7 @@ const SCREEN_META = {
   'm-stats': { route: 'stats', group: 'menu', primary: { back: true }, backButton: 'st-back', brand: true, zoom: true, rerender: true },
   // The pause board's X resumes (#1204); Escape and pad B click it. Resuming is no history step.
   'm-pause': { route: 'pause', group: 'menu', primary: 'p-resume', backButton: 'p-close', directBack: true },
-  'm-news': { route: 'news', group: 'menu', primary: { resolve: 'news' }, backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
+  'm-news': { route: 'news', group: 'menu', primary: { back: true }, backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
   'm-notfound': { route: 'missing', group: 'menu', primary: { back: true }, backButton: 'm-notfound-back', directBack: true, rerender: true },
   'gameover': { group: 'overlay', primary: null },
   'online-end': { group: 'overlay', primary: null },
