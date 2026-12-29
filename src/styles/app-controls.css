@@ -1,5 +1,7 @@
 /* #294 makes body the visible-viewport containing block, including after rotation. */
 #app-controls{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:22;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+/* On the home screen the cog ends the icon row (#3080): it grows with the row, by the inner factor of the home (menu-scene-layout). */
+body:has(#menu:not(.hidden) #m-step1:not([hidden])) #app-controls{--k:var(--home-k,var(--ui-scale,1));zoom:var(--k);top:max(12px,calc(var(--safe-raw-top) / var(--k)));right:max(12px,calc(var(--safe-raw-right) / var(--k)))}
 /* The play screen's Back X takes the top-right corner (#2309): the shared controls step left by the X (32 px at factor 1) and the controls' own 8 px gap. */
 body:has(#m-sub:not([hidden])) #app-controls{right:calc(max(12px * var(--ui-scale,1),env(safe-area-inset-right)) + 32px * var(--ui-scale,1) + 8px)}   /* the X is a zoomed menu control (#2584): its corner offset and width grow with the factor, the gear's gap does not */
 #app-controls > button{box-sizing:border-box;min-width:var(--ctl-h);min-height:var(--ctl-h);pointer-events:auto;cursor:pointer;animation:none;transition:none}
@@ -36,7 +38,7 @@ body:has(#menu:not(.hidden) #m-pause:not([hidden])) #app-controls #menubtn{displ
 .offline-status{position:relative;display:block;pointer-events:auto}
 .offline-status:has(#offline-indicator[hidden]){display:none}
 body:has(#menu.hidden) .offline-status{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
-body:has(#offline-indicator:not([hidden])) .home-top .gold-chip{margin-right:calc(2 * (var(--ctl-h) + 8px))}
+body:has(#offline-indicator:not([hidden])) #m-step1{--gear:calc(2 * (var(--ctl-h) + 8px))}
 #offline-indicator{display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff4cc;color:var(--ink);box-shadow:0 4px 0 var(--ink);cursor:pointer}
 #offline-indicator[hidden]{display:none}
 #offline-indicator svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

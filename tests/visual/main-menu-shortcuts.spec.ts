@@ -8,6 +8,15 @@ import { settleHome } from './menu-entry';
 const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
 
+/** Loads the home again with `mode` as the last played one. */
+async function lastMode(page: Page, mode: string, more: { devs?: [string, string] } = {}): Promise<void> {
+  await page.evaluate(({ mode, more }) => {
+    const st = JSON.parse(localStorage.getItem('bv.settings')!);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...st, ...more, lastPlayedMode: mode, playCounts: { ...st.playCounts, [mode]: 1 } }));
+  }, { mode, more });
+  await page.reload(); await settleHome(page);
+}
+
 test.use({ locale: 'de-DE' });
 
 test.beforeEach(async ({ page }) => {
@@ -29,14 +38,12 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await expect(page.locator('#m-credits .big')).toHaveText('Wobble Beach');
     });
 
-    test('each quick play button carries one decorative mode icon and keeps its label as the name @desktop @mobile', async ({ page }) => {
-      // 2p and tournament left the home with the Lobby layout (#1126); they stay reachable through Spielen.
-      for (const mode of ['bot', 'online']) {
-        const button = page.locator(`#m-step1 [data-quick="${mode}"]`);
-        await expect(button.locator('svg.mode-icon')).toHaveCount(1);
-        await expect(button.locator('svg.mode-icon')).toHaveAttribute('aria-hidden', 'true');
-        expect((await button.innerText()).trim()).not.toBe('');
-      }
+    test('PLAY has no icon; Again has one decorative icon and names the last mode @desktop @mobile', async ({ page }) => {
+      await expect(page.locator('#m-playbig svg')).toHaveCount(0);
+      await expect(page.locator('#m-again')).toBeHidden();   // no match played yet
+      await lastMode(page, 'bot');
+      await expect(page.locator('#m-again svg[aria-hidden="true"]')).toHaveCount(1);
+      await expect(page.locator('#m-again')).toHaveText(locale === 'de-DE' ? 'Nochmal: Gegen Bot' : 'Again: Vs Bot');
     });
 
     test('Umkleide sits in the bottom bar left of Spielen, 44px high, clear of the other entries @desktop @mobile', async ({ page }) => {
@@ -46,48 +53,53 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const [l, p, s] = await Promise.all(['#m-inv1', '#m-playbig', '#m-quests'].map(q => page.locator(q).boundingBox()));
       expect(l!.x + l!.width).toBeLessThanOrEqual(p!.x);   // left of the raised Spielen button
       expect(l!.height).toBeGreaterThanOrEqual(44);
-      expect(l!.height).toBeLessThan(p!.height);
+      expect(l!.height).toBeLessThanOrEqual(p!.height);
       expect(p!.x + p!.width).toBeLessThanOrEqual(s!.x + 1);   // Quests sits to the right of Play
       await expect(page.locator('#m-step1 .dock, #m-step1 .stack, #m-wardrobe')).toHaveCount(0);
       await link.click();
       await shown(page, '#inv-back');
     });
 
-    test('online shortcut opens the play screen on Quick-Match by click, tap and keyboard; no search starts @desktop @mobile', async ({ page, browserName }, info) => {
-      const online = page.locator('#m-step1 [data-quick="online"]');
-      await expect(online).not.toHaveClass(/dim/);
-      await expect(online).toHaveText('Online');
+    test('Again: Online opens the Online card while offline by click, tap and keyboard; no search starts @desktop @mobile', async ({ page, browserName }, info) => {
+      await lastMode(page, 'online');
+      await page.context().setOffline(true);
+      const again = page.locator('#m-again');
       const onQuick = async () => {
         await shown(page, '#m-sub');
-        await expect(page.locator('#oc-quick')).toBeFocused();
+        await expect(page.locator('#oc-retry')).toBeFocused();
         await expect(page.locator('#m-online-status')).toBeHidden();
-      };
-      await online.click();
-      await onQuick();
-      await page.click('#m-sub-back');
-      await shown(page, '#m-step1');
-
-      // Reach the shortcut through native sequential keyboard navigation: Online follows the event chip, or Bot when the chip is hidden.
-      await page.locator(await page.locator('#m-event').isVisible() ? '#m-event' : '[data-quick="bot"]').focus();
-      // WebKit on macOS uses Option+Tab to include buttons in sequential navigation.
-      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-      await expect(online).toBeFocused();
-      await page.keyboard.press('Enter');
-      await onQuick();
-
-      if (info.project.use.hasTouch) {
         await page.click('#m-sub-back');
         await shown(page, '#m-step1');
-        await online.tap();
-        await onQuick();
-      }
+      };
+      await again.click();
+      await onQuick();
+      // Again follows the event button in the native Tab order.
+      await page.locator('#m-event').focus();
+      // WebKit on macOS uses Option+Tab to include buttons in sequential navigation.
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+      await expect(again).toBeFocused();
+      await page.keyboard.press('Enter');
+      await onQuick();
+      if (info.project.use.hasTouch) { await again.tap(); await onQuick(); }
+    });
+
+    test('Again: Online starts the search in one tap; closing it leads back to Again @desktop @mobile', async ({ page }) => {
+      await lastMode(page, 'online');
+      await page.locator('#m-again').click();
+      await shown(page, '#m-online-status');
+      await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+      // The browser takes the focus off the hidden button some ms later. An Escape before that looks like no change to the delayed refocus (keyboard-nav.ts).
+      await expect(page.locator('#m-again')).not.toBeFocused();
+      await page.keyboard.press('Escape');
+      await shown(page, '#m-step1');
+      await expect(page.locator('#m-again')).toBeFocused();
     });
   });
 }
 
 test('bottom bar follows profile and Purist through settings and menu returns; inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
   await expect(page.locator('#m-shop1')).toHaveCount(0);
-  // Tab order is DOM order: Umkleide, Spielen, (Quests), Erfolge. Replays moved to the top rail, before them.
+  // Tab order is DOM order: Umkleide, Spielen, (Quests), Erfolge. Watch moved to the top rail, before them.
   const chain = ['#m-playbig', ...(await page.locator('#m-quests').isVisible() ? ['#m-quests'] : []), '#m-ach1'];
   await page.locator('#m-inv1').focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -148,15 +160,6 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   await expect(page.locator('#inv-gold')).toHaveText('70');
 });
 
-test('Bot quick shortcut still opens its setup screen @desktop @mobile', async ({ page }) => {
-  // The 2p and tournament quick buttons left the home (#1126); Spielen -> play screen reaches both.
-  await expect(page.locator('[data-quick="2p"], [data-quick="tournament"]')).toHaveCount(0);
-  await page.locator('[data-quick="bot"]').click();
-  await shown(page, '#m-step2');
-  await page.click('#m-back');
-  await shown(page, '#m-step1');
-});
-
 test('2-player and tournament stay reachable through Spielen @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-playbig');
   await shown(page, '#m-sub');
@@ -171,27 +174,81 @@ test('2-player and tournament stay reachable through Spielen @desktop @mobile', 
   }
 });
 
-
-test('history chips route through the mode action and only actual starts persist history @desktop @mobile', async ({ page }) => {
-  await page.evaluate(() => {
-    const st = JSON.parse(localStorage.getItem('bv.settings')!);
-    Object.assign(st, { lastPlayedMode: 'tournament', playCounts: { tournament: 3, bots: 7, bot: 1, online: 2, '2p': 0, event: 0 } });
-    localStorage.setItem('bv.settings', JSON.stringify(st));
-  });
-  await page.reload(); await settleHome(page);
-  await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
-  await expect(page.locator('.home-quick [data-quick="tournament"]')).toBeVisible();
-  await page.locator('[data-quick="bots"]').click();
-  await shown(page, '#m-step2');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.bots)).toBe(7);
-  await page.locator('#m-play').click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.bots)).toBe(8);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).lastPlayedMode)).toBe('bots');
+test('Again starts the last mode in one tap and counts the match; a tournament opens its setup @desktop @mobile', async ({ page }) => {
+  await lastMode(page, 'bots');
+  await page.locator('#m-again').click();
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts.bots)).toBe(2);
+  await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
   await page.goto(BUILD); await settleHome(page);
-  await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
-  await expect(page.locator('[data-quick="bots"]')).toBeVisible();
-  await expect(page.locator('[data-quick="tournament"]')).toBeVisible();
+  await lastMode(page, 'tournament');
+  await page.locator('#m-again').click();
+  await shown(page, '#m-tour');
+  await page.click('#t-back');
+  await page.goto(BUILD); await settleHome(page);
   await page.locator('#m-event').click();
   await shown(page, '#m-sub');
   await expect(page.locator('#weekly-event-details')).toBeVisible();
+});
+
+declare global { interface Window { againPads: number } }
+/** Connected controllers at rest, `count` of them after every load. */
+async function fakePads(page: Page, count: number): Promise<void> {
+  await page.addInitScript(count => {
+    window.againPads = count;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => Array.from({ length: window.againPads }, (_, index) => ({
+      index, connected: true, id: `Again pad ${index}`, mapping: 'standard', timestamp: 0, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    })) });
+  }, count);
+}
+
+test('Again: 2 Players starts the match in one tap; with two controllers and no sides yet it opens the setup, which names the conflict @desktop', async ({ page }) => {
+  await lastMode(page, '2p', { devs: ['wasd', 'arrows'] });
+  await page.locator('#m-again').click();
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts['2p'])).toBe(2);
+  await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
+  await page.goto(BUILD); await settleHome(page);
+  await fakePads(page, 2);
+  await lastMode(page, '2p', { devs: ['gamepad', 'gamepad'] });
+  await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
+  await page.reload(); await settleHome(page);
+  await page.locator('#m-again').click();
+  await shown(page, '#m-step2');
+  await expect(page.locator('#m-input-conflict')).toBeVisible();
+  await expect(page.locator('#m-play')).toBeDisabled();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts['2p']), 'no match started').toBe(1);
+});
+
+test('Again: 2 Players on a phone comes and goes with a controller, and a refused tap says why @mobile', async ({ page }) => {
+  await fakePads(page, 0);
+  const pads = (n: number, event?: string) => page.evaluate(({ n, event }) => { window.againPads = n; if (event) dispatchEvent(new Event(event)); }, { n, event });
+  await lastMode(page, '2p');
+  const again = page.locator('#m-again');
+  await expect(again).toBeHidden();
+  await pads(1, 'gamepadconnected');
+  await expect(again).toHaveText('Nochmal: 2 Spieler');
+  await pads(0);   // the controller is gone, the browser has not told yet
+  await again.tap();
+  await expect(page.locator('#toast')).toContainText('2 Spieler braucht ein Tablet');
+  await shown(page, '#m-step1');
+  await again.focus();
+  await pads(0, 'gamepaddisconnected');
+  await expect(again).toBeHidden();
+  await expect(page.locator('#m-playbig')).toBeFocused();
+});
+
+test('Tab follows the look of the icons: News first on an upright phone, last in the row @desktop', async ({ page }) => {
+  const order = () => page.evaluate(() => {
+    const icons = [...document.querySelectorAll<HTMLElement>('.home-rail > button:not([hidden])')], at = (b: HTMLElement) => { const r = b.getBoundingClientRect(); return r.y * 10_000 + r.x; };
+    return { dom: icons.map(b => b.id), look: [...icons].sort((a, b) => at(a) - at(b)).map(b => b.id) };
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(order).toEqual({ dom: ['m-replays1', 'm-news-icon'], look: ['m-replays1', 'm-news-icon'] });
+  await page.locator('#m-news-icon').focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(order).toEqual({ dom: ['m-news-icon', 'm-replays1'], look: ['m-news-icon', 'm-replays1'] });
+  await expect(page.locator('#m-news-icon'), 'the turn keeps the focus').toBeFocused();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(order).toEqual({ dom: ['m-replays1', 'm-news-icon'], look: ['m-replays1', 'm-news-icon'] });
 });

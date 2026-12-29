@@ -14,7 +14,7 @@ function menu(state: { seasons: SeasonId[]; remaining?: number; inventory?: bool
   const ticks: (() => void)[] = [], view = { setInterval: (tick: () => void) => { ticks.push(tick); } };
   const d = fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div'), isConnected: true, ownerDocument: { defaultView: view } }) }), openWardrobe = vi.fn();
   const features = { inventory: state.inventory ?? true, replays: true, achievements: true };
-  const ctx = fakePorts<MainMenuPorts>({
+  const ctx = fakePorts<MainMenuPorts>({ deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     router: { show: vi.fn() }, session: { profile: state.profile === undefined ? { id: 'p' } : state.profile, stats: {} }, actions: { openWardrobe },
     query: { features, itemSeasons: () => state.seasons, itemSeasonRemaining: () => state.remaining },
   });

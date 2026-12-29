@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
-import { openPlay, settleHome } from './menu-entry';
+import { openPlay, settleHome, openSetup } from './menu-entry';
 import { focusMark } from '../support/focus-mark';
 import { installMenuPad, type MenuPad } from '../support/menu-pad';
 
@@ -122,7 +122,7 @@ test('A activates the focus once while held @desktop', async ({ page }) => {
 test('Start pauses and resumes without held A activating the pause menu @desktop', async ({ page }) => {
   const pad = await boot(page);
   await settleHome(page);
-  await page.click('[data-quick="bot"]');
+  await openSetup(page);
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
   await pad.set([0, 9]);
@@ -145,7 +145,7 @@ for (const cause of ['pointer lock loss', 'pad disconnect'] as const) {
     await page.click('#settings-tab-input');
     await page.locator('#c-devs').getByRole('button', { name: cause === 'pad disconnect' ? /Gamepad/ : /Maus|Mouse/ }).click();
     await page.click('#m-settings-back');
-    await page.click('[data-quick="bot"]');
+    await openSetup(page);
     await page.click('#m-play');
     await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
     if (cause === 'pad disconnect') await pad.disconnect();

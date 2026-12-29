@@ -7,13 +7,15 @@ import { openCase } from './open-case';
  * never overlaps it. Hit areas are measured from geometry (border box plus the `::before` extender) and confirmed by
  * hit tests just inside each edge, so an ancestor clip that eats the extender fails too.
  */
-const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,.menu-style .btn,.menu-style input[type=range]';
+const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,.menu-style .btn,.menu-style input[type=range],.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button';
+/** The home's top row (#3080): each of these reaches the full 44 px height, not only a neighbour's edge. */
+const HOME_ROW = ['#m-profile1', '#m-gold', '#settings-button'];
 // A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links);
 // `wait` lets the screen's own refresh run first (the weekend popup rewrites its texts every second).
 const CASES: Array<string | { id: string; click?: string; wait?: number }> = ['settings-default', ...['input', 'display', 'sound'].map(tab => ({ id: 'settings-default', click: `#settings-tab-${tab}` })),
   // Tilt slider, touch jump strip and Recalibrate.
   { id: 'settings-tilt-permission', click: '#settings-tab-input' },
-  'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'news-steps', 'legal-links',
+  'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links',
   'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }];
 
@@ -110,6 +112,10 @@ for (const viewport of VIEWPORTS) test.describe(`touch hit areas ${viewport.widt
     const listed = items.filter(item => item.listed);
     expect(listed.length, `${id}: listed controls on screen`).toBeGreaterThan(0);
     const problems: string[] = [], short: string[] = [];
+    if (id === 'home-pad-navigation') for (const control of HOME_ROW) {
+      const hit = listed.find(item => item.name.includes(control))?.inView?.hit;
+      expect(hit ? hit.bottom - hit.top : 0, `${control} touch height`).toBeGreaterThanOrEqual(43.5);
+    }
     for (const item of listed) {
       for (const p of item.probes) if (!p.ok) problems.push(`${item.name}: hit test at ${p.x.toFixed(1)},${p.y.toFixed(1)} misses the control (hits ${p.at})`);
       for (const other of items) {

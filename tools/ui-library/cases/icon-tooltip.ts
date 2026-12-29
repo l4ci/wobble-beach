@@ -49,7 +49,7 @@ const iconTooltip: LibraryCase = {
       button.className = 'chip'; button.textContent = index ? 'R' : 'N';
       button.setAttribute('aria-label', t(key));
       root.append(button);
-      mountIconTooltip(button, { placement: 'beside', text: () => t(key) });
+      mountIconTooltip(button, { placement: () => 'beside', text: () => t(key) });
     }
   },
 };

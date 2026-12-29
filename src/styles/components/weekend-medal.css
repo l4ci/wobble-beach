@@ -22,7 +22,8 @@
 @keyframes wk-shine{0%,78%{left:-60%}96%,100%{left:130%}}
 
 /* Home: at the right edge on an upright phone, right of the wobble on a wide screen; on a very wide one the wobble outgrows the menu, so the medal keeps its distance. */
-.home-quick > button.weekend-bonus{right:8px;bottom:calc(100% + 6px)}
+/* 20 px from the window's right edge: the row hugs its buttons (#3080), so the place counts from its middle. */
+.home-quick > button.weekend-bonus{right:calc(50% - 50 * var(--vw) + 20px);bottom:calc(100% + 6px)}
 @media (min-width:601px){.home-quick > button.weekend-bonus{right:auto;left:calc(50% + 60px);bottom:calc(100% + 2px)}}
 @media (min-width:601px) and (min-height:501px){.home-quick > button.weekend-bonus{bottom:calc(100% + 6px)}}
 @media (min-width:1000px) and (min-height:600px){.home-quick > button.weekend-bonus{left:calc(50% + max(90px,calc(6.5 * var(--vw))));scale:1.25;transform-origin:0 100%}}

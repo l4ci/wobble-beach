@@ -210,13 +210,18 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   }
   expect(shapes.some(shape => shape.palette)).toBe(true);
 
-  // Tab order is DOM order: news and replays at the top (credits live in the settings, #1233); Umkleide, Spielen, Erfolge in the bar.
+  // Tab follows the look (#3080): Watch then News in the row at the top, News then Watch from top to bottom in the column of an upright phone
+  // (credits live in the settings, #1233); Umkleide, Spielen, Erfolge in the bar.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await page.locator('#m-news-icon').focus();
-  for (const next of ['#m-replays1']) {
-    await page.keyboard.press(tab);
-    await expect(page.locator(next)).toBeFocused();
-  }
+  await settleHome(page);   // the entrance turns the icons a little, and the places are measured
+  const watch = page.locator('#m-replays1'), news = page.locator('#m-news-icon');
+  const column = await page.evaluate(() => matchMedia('(max-width:600px) and (orientation:portrait)').matches);
+  const [first, second] = column ? [news, watch] : [watch, news];
+  const [a, b] = [(await first.boundingBox())!, (await second.boundingBox())!];
+  expect(column ? b.y - (a.y + a.height) : b.x - (a.x + a.width), 'the first in Tab order stands before the second').toBeGreaterThan(0);
+  await first.focus();
+  await page.keyboard.press(tab);
+  await expect(second).toBeFocused();
   await inventory.focus();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-playbig')).toBeFocused();
@@ -517,7 +522,7 @@ test.describe('menu motion', () => {
   test('a return to the menu flies in shorter than a first open @desktop', async ({ page }) => {
     await startMenu(page);
     expect((await firstFly(page, '#m-step1')).duration).toBe('0.5s');
-    expect(await page.locator('#m-step1 .home-rail').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.08s');
+    expect(await page.locator('#m-step1 .home-quick').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.08s');
     expect(await page.locator('#m-step1 .home-nav').evaluate(el => getComputedStyle(el).animationDelay)).toBe('0.16s');
     await page.click('#settings-button');
     await shown(page, '#m-settings');

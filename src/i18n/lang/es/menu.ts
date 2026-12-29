@@ -37,6 +37,7 @@ export const esMenu = {
   'menu.main.play': 'JUGAR',
   'menu.main.nav': 'Menú principal',
   'menu.main.quickBot': 'Contra bot',
+  'menu.main.again': 'Otra vez: {mode}',
   'menu.main.online': 'En línea',
   'menu.main.puristEdition': 'Edición purista',
   'menu.news.icon': 'Noticias',

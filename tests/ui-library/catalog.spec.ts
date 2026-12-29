@@ -116,7 +116,7 @@ test('a label re-rendered inside the same box still refits on resize', async ({ 
 
 test('home-pad-navigation uses the production focus ring and pointer dismissal', async ({ page }) => {
   await openCase(page, 'home-pad-navigation');
-  for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most']) {
+  for (const state of ['pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-event', 'pad-again']) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
   }
 });

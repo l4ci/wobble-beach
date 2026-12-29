@@ -13,8 +13,6 @@ import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confir
 import { renderCountrySelect, showFlagPreview } from '../components/country-select';
 import { profileFigure } from '../components/beach-picture';
 import { mountProfileFace, profileFormHtml } from '../components/profile-form';
-import { flagOf } from '../components/slot';
-import { levelRing } from '../components/level-ring';
 import { closeButton, closeLabel } from '../components/close-button';
 import { enterScreen, insertCard, setCardTitle, type ScreenHandle } from './types';
 import { referralDate } from './referral';
@@ -33,13 +31,13 @@ const HTML = `<div id="m-profile" class="cv" hidden>
 
 export const PROFILE_DEF: ScreenDef = screenDef('m-profile');
 
-/** Main-menu profile button and the `--p`/`--pl` accent colours; `xp` null = no level ring (purist mode). */
+/** Main-menu profile button (colour, name, level, progress to the next level) and the `--p`/`--pl` accent colours; `xp` null = no level (purist mode). */
 export function updateProfileButton(profile: Profile | null, xp: number | null): void {
   if (!profile) return;
-  const pill = $('m-profile1');
-  pill.innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span>${esc(profile.name)} ${flagOf(profile.country)}</span>${xp === null ? '' : levelRing(xp)}`;
+  const pill = $('m-profile1'), progress = xp === null ? null : levelProgress(xp);
+  pill.innerHTML = `<i style="background:${COLORS[profile.color][0]}"></i><span class="pf-name">${esc(profile.name)}</span>${progress ? `<b class="pf-level">${progress.level}</b><span class="pf-xp" aria-hidden="true"><u style="width:${Math.floor(100 * progress.into / progress.span)}%"></u></span>` : ''}`;
   // Plain-text name for the accessible label; the main menu appends the account state to it.
-  const label = xp === null ? profile.name : `${profile.name} · ${t('screens.profile.level', { level: levelProgress(xp).level })}`;
+  const label = progress ? `${profile.name} · ${t('screens.profile.level', { level: progress.level })}` : profile.name;
   pill.dataset.label = label;
   pill.setAttribute('aria-label', label + (pill.dataset.accountState ?? ''));
   document.documentElement.style.setProperty('--p', COLORS[profile.color][0]);

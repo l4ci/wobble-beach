@@ -41,6 +41,26 @@ test('two taps switch the profile and end on the home screen @desktop @mobile', 
   await expect(page.locator('#pm-board [data-pick="prof0001"]')).toContainText('Volker');
 });
 
+// #3080: on an upright phone the icon column stands where the card ends.
+for (const [width, height] of [[390, 844], [320, 568]] as const) {
+  test(`the open menu covers the icon column at ${width}x${height} @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await boot(page, {});
+    await page.click('#m-profile1');
+    await expect(page.locator('#pm-me')).toBeVisible();
+    await finishAnimations(page);
+    const onTop = await page.evaluate(() => {
+      document.querySelector<HTMLElement>('#m-step1 .home-top')!.inert = false;   // the menu makes it inert, and a hit test skips that: here only the layers count
+      const at = (id: string) => {
+        const b = document.getElementById(id)!.getBoundingClientRect(), hit = document.elementsFromPoint(b.left + 4, b.top + b.height / 2).find(e => !e.closest('#toast'))!;
+        return !b.width ? 'hidden' : hit.closest('#m-profiles') ? 'menu' : hit.closest('.home-top') ? 'top row' : `${hit.tagName}#${hit.id}.${hit.className}`;
+      };
+      return Object.fromEntries(['m-news-icon', 'm-replays1', 'm-board1', 'm-gold'].map(id => [id, at(id)]));
+    });
+    expect(onTop).toEqual({ 'm-news-icon': 'menu', 'm-replays1': 'menu', 'm-board1': 'menu', 'm-gold': 'top row' });
+  });
+}
+
 for (const build of ['dist', 'dist-cloud'] as const) {
   test(`a switch and an input choice survive an immediate reload while another tab holds the storage lock (${build}) @desktop`, async ({ page: other, context }) => {
     await other.goto('/dist/404.html');

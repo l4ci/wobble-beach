@@ -364,7 +364,8 @@ for (const { locale, languages, country } of [{ locale: 'fr-FR', languages: null
       // The newest post while it is recent, and the running playtest (#3082).
       const posts = unreadCount(NEWS, newsBacklog(NEWS), await page.evaluate(() => Date.now()));
       expect(posts).toBeLessThanOrEqual(1);
-      await expect(page.locator('#m-news-badge')).toHaveText(String(posts + 1));
+      await expect(page.locator('#m-news-badge')).toBeVisible();
+      await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', new RegExp(`\\b${posts + 1}\\b`));
     });
   });
 }

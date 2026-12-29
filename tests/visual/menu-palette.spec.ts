@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { settleHome } from './menu-entry';
 
-// #343: the menu palette comes from the logo. Only the XP ring, the XP bar and the profile pill dot follow the wobble colour (`--p`).
-const KEPT = ['.lvring circle', '.pfpill i', '.me-xp i'];
+// #343: the menu palette comes from the logo. Only the level bar, the XP bar and the profile pill dot follow the wobble colour (`--p`).
+const KEPT = ['.pf-xp u', '.pfpill i', '.me-xp i'];
 
 /** Menu elements whose painted colours change when `--p` changes, split into the kept ones and all others, for the screen showing now. */
 async function followers(page: Page): Promise<{ kept: string[]; other: string[] }> {
@@ -27,7 +27,7 @@ async function followers(page: Page): Promise<{ kept: string[]; other: string[] 
   }, KEPT);
 }
 
-test('changing the profile colour only changes XP ring, XP bar and profile dot @desktop', async ({ page }) => {
+test('changing the profile colour only changes the level bar, XP bar and profile dot @desktop', async ({ page }) => {
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
@@ -39,7 +39,7 @@ test('changing the profile colour only changes XP ring, XP bar and profile dot @
     kept.forEach((k) => seen.add(k));
   };
 
-  await settleHome(page);   // the ring is drawn with the home screen, not with the page
+  await settleHome(page);   // the level bar is drawn with the home screen, not with the page
   await check('main menu');
   await page.click('#m-profile1'); await page.click('#pm-me');
   await check('own card');
@@ -48,7 +48,7 @@ test('changing the profile colour only changes XP ring, XP bar and profile dot @
 
   // The kept elements really still follow the colour: the check covers every screen in the DOM, hidden ones included.
   const text = [...seen].join('\n');
-  expect(text).toMatch(/circle/);
+  expect(text).toMatch(/pf-xp > u/);
   // The pill dot takes the colour inline from profile.ts, so it follows the profile colour without `--p`.
   await expect(page.locator('#m-profile1 i')).toHaveAttribute('style', /background/);
   expect(text).toMatch(/me-xp > i/);

@@ -222,11 +222,11 @@ export function ratingLine(r: RatingRead, mode: RankedMode | null = null): strin
 /** The Ranked search a rating belongs to (its start time); null while no Ranked search waits. */
 const rankedSearch = (v: OnlineView): number | null => (v.conn.policy.rated && v.conn.phase === 'waiting' ? v.conn.searchSince : null);
 
-/** Where a search started: the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`: host, join, a room link). */
-export type OnlineStatusOrigin = Extract<CardOrigin, 'play' | 'lobby'>;
+/** Where a search started: the home screen (`m-step1`: Again), the play screen (`m-sub`: Online card, weekly event) or the lobby (`m-online`: host, join, a room link). */
+export type OnlineStatusOrigin = Extract<CardOrigin, 'menu' | 'play' | 'lobby'>;
 
 /**
- * How the board opens (#1666). `play` and `lobby` start a search there: the origin is recorded and the card flies in.
+ * How the board opens (#1666). `menu`, `play` and `lobby` start a search there: the origin is recorded and the card flies in.
  * `again` starts the next search from the online end overlay (Ranked again, new room): the card flies in, and the origin of
  * the search that led to the match stays, so Back still lands where that search began.
  * `resume` shows the board again over its search (Settings closed, the menu reopened): it was in place, so no animation.
@@ -253,7 +253,7 @@ export function createStatusEntry(d: StatusEntryDeps): StatusEntry {
   let origin: OnlineStatusOrigin = 'lobby';
   return {
     open(how) {
-      if (how === 'play' || how === 'lobby') origin = how;
+      if (how === 'menu' || how === 'play' || how === 'lobby') origin = how;
       d.router.show(ONLINE_STATUS_DEF.id); d.render();
       if (how !== 'resume') d.replay(how === 'history');
     },

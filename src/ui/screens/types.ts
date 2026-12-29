@@ -5,6 +5,8 @@ import { $ } from '../dom';
 export interface ScreenHandle { el: HTMLElement; def: ScreenDef; render(): void }
 /** A screen that settles session values once on entry (`prepare`) so that `render` only reads them (#2217). */
 export interface PreparedScreenHandle extends ScreenHandle { prepare(): void }
+/** The match setup: `startNow` starts the prepared match with the saved settings, or answers false when a control must be chosen first (#3080). */
+export interface MatchSetupHandle extends PreparedScreenHandle { startNow(): boolean }
 /** Any screen a caller can open: `prepare` is present only on screens that settle session values on entry. */
 export type EnterableScreen = Pick<ScreenHandle, 'render'> & { prepare?(): void };
 /** Opens a screen: prepare, then render. Every entry path uses it; a redraw of a visible screen calls `render` alone (#2217). */

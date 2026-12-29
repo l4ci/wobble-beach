@@ -25,17 +25,14 @@ const SIZES = [
  */
 const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-11-22T12:00:00Z');
 const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
-const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '[data-quick="bot"]', '#m-event', '[data-quick="online"]', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
+const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
-async function openHome(page: Page, width: number, height: number, history: boolean | 'reverse' = false, weekend = false): Promise<void> {
+async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'bots' | 'tournament' | null = 'bot', weekend = false, lang?: string): Promise<void> {
   await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
-  await seedPage(page, { preset: PRESETS.playerGold }, ({ history }) => {
-    if (history) {
-      const st = JSON.parse(localStorage.getItem('bv.settings')!);
-      Object.assign(st, history === 'reverse' ? { lastPlayedMode: 'online', playCounts: { bot: 12, online: 3 } } : { lastPlayedMode: 'tournament', playCounts: { tournament: 5, '2p': 12, online: 3, bots: 2, bot: 1, event: 8 } });
-      localStorage.setItem('bv.settings', JSON.stringify(st));
-    }
-  }, { history });
+  await seedPage(page, { preset: PRESETS.playerGold }, ({ mode, lang }) => {
+    const st = JSON.parse(localStorage.getItem('bv.settings')!);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...st, ...(lang && { lang }), lastPlayedMode: mode, playCounts: mode ? { [mode]: 5 } : {} }));
+  }, { mode, lang });
   await page.setViewportSize({ width, height });
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);
@@ -46,7 +43,7 @@ async function openHome(page: Page, width: number, height: number, history: bool
 }
 
 test('home #1096: landscape entries shrink from the unchanged portrait sizes @desktop @mobile', async ({ page }) => {
-  const selectors = ['#m-inv1', '#m-quests', '#m-ach1', '#m-playbig', '[data-quick="bot"]', '#m-event', '[data-quick="online"]'];
+  const selectors = ['#m-inv1', '#m-quests', '#m-ach1', '#m-playbig', '#m-event', '#m-again'];
   const measure = () => page.evaluate(selectors => {
     const boxes = selectors.map(selector => document.querySelector(selector)!.getBoundingClientRect());
     const entriesHeight = Math.max(...boxes.map(b => b.bottom)) - Math.min(...boxes.map(b => b.top));
@@ -54,7 +51,7 @@ test('home #1096: landscape entries shrink from the unchanged portrait sizes @de
   }, selectors);
   await openHome(page, 390, 844);
   const portrait = await measure();
-  expect(portrait.heights, 'portrait retains the Lobby home sizes').toEqual([58, 58, 58, 78, 40, 40, 40]);
+  expect(portrait.heights, 'portrait retains the Lobby home sizes').toEqual([58, 58, 58, 58, 40, 40]);
   for (const [width, height] of [[844, 390], [740, 360], [640, 360]]) {
     await openHome(page, width, height);
     const landscape = await measure();
@@ -69,7 +66,7 @@ test('home #1096: landscape entries shrink from the unchanged portrait sizes @de
 
 for (const { name, width, height } of SIZES) for (const { label, weekend } of CLOCKS) {
   test(`home fits ${name}${label}: every control inside the screen and none over another @desktop`, async ({ page }) => {
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     const boxes: { id: string; x: number; y: number; w: number; h: number }[] = [];
     for (const id of CONTROLS) {
       const el = page.locator(id).first();
@@ -77,7 +74,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       const b = (await el.boundingBox())!;
       boxes.push({ id, x: b.x, y: b.y, w: b.width, h: b.height });
     }
-    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-ach1', '#m-news-icon', '#m-replays1', '#settings-button', '[data-quick="bot"]', '[data-quick="online"]']));
+    expect(boxes.map(b => b.id), 'the controls a profile sees').toEqual(expect.arrayContaining(['#m-profile1', '#m-playbig', '#m-inv1', '#m-ach1', '#m-news-icon', '#m-replays1', '#settings-button', '#m-event', '#m-again']));
     for (const b of boxes) {
       expect(b.x, `${b.id} left`).toBeGreaterThanOrEqual(0);
       expect(b.y, `${b.id} top`).toBeGreaterThanOrEqual(0);
@@ -95,7 +92,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
   });
 
   test(`home ${name}${label}: bottom-bar entries are at least 44px, top icons stay 32px, Spielen is centred @desktop`, async ({ page }) => {
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     for (const id of ['#m-inv1', '#m-quests', '#m-ach1']) {
       const b = await page.locator(id).boundingBox();
       if (!b) continue;
@@ -108,8 +105,8 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       const zoom = await page.locator(id).evaluate(el => { let z = 1; for (let n: Element | null = el; n; n = n.parentElement) z *= Number.parseFloat(getComputedStyle(n).zoom) || 1; return z; });
       expectPx(b.width, 32, zoom, `${id} width`); expectPx(b.height, 32, zoom, `${id} height`);   // measured at 1280x800: 38.390625 for 32 x 1.2
     }
-    // The quick-play chips are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
-    for (const id of ['[data-quick="bot"]', '#m-event', '[data-quick="online"]']) {
+    // The event and Again are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
+    for (const id of ['#m-event', '#m-again']) {
       const b = (await page.locator(id).boundingBox())!;
       expect(b.height, `${id} height`).toBeGreaterThanOrEqual(height <= 450 ? 36 : 40);   // phones in landscape get the smaller chips (#1096)
       expect(b.height, `${id} height`).toBeLessThanOrEqual(56);
@@ -119,7 +116,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
   });
 
   test(`home ${name}${label}: the quest entry stays clear of the brand @desktop`, async ({ page }) => {
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     const quest = (await page.locator('#m-quests').boundingBox())!;
     const brand = await page.evaluate(() => {   // the glyphs of the logo words and the tagline, not their full-width blocks
       const ink = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
@@ -133,12 +130,12 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
 
 /** #1687: 871x553 is the iPhone Duo inner display in landscape with the browser bars shown (34 px bottom safe area, round 28 reading). */
 for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 0 })), { name: 'wide low 871x553', width: 871, height: 553, inset: 34 }]) for (const { label, weekend } of CLOCKS) {
-  test(`home ${name}${label}: the wobble stands on the line above the quick-play row, below the brand @desktop`, async ({ page, browserName }) => {
+  test(`home ${name}${label}: the wobble stands on the line above the row with the event and Again, below the brand @desktop`, async ({ page, browserName }) => {
     if (inset && browserName === 'chromium') {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
     }
-    await openHome(page, width, height, false, weekend);
+    await openHome(page, width, height, 'bot', weekend);
     const figure = () => page.evaluate(() => {
       const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView();
       const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return { top: r.top - c.top, bottom: r.bottom - c.top }; };
@@ -148,12 +145,47 @@ for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 
     });
     await expect.poll(async () => { const f = await figure(); return Math.round(f.ground - (f.quick - 8)); }, { message: 'camera settles with the ground line on the stage bottom' }).toBe(0);
     const f = await figure();
-    expect(f.ground, 'the wobble stands clear of the quick-play row').toBeLessThanOrEqual(f.quick);
-    // The stage runs from 4 px below the brand to 8 px above the quick-play row with an 80 px floor (menu-scene-layout);
+    expect(f.ground, 'the wobble stands clear of the row').toBeLessThanOrEqual(f.quick);
+    // The stage runs from 4 px below the brand to 8 px above the row's box with an 80 px floor (menu-scene-layout);
     // the brand leaves it that much at every size, also on phones in landscape below 701 px width (#1739).
     expect(f.quick - 8 - (f.brand + 4), 'the brand leaves the stage its 80 px floor').toBeGreaterThanOrEqual(80);
     expect(f.tagline, 'the wobble stays below the tagline').toBeLessThanOrEqual(f.top);
     expect(f.top, 'the wobble stays below the brand').toBeGreaterThanOrEqual(f.brand);
+  });
+}
+
+/** The longest Again labels: 27 characters in Polish, 23 in French. The row has two lines there on an upright phone, one without Again. */
+const LONGEST = [{ lang: 'pl', label: 'Jeszcze raz: Bot kontra bot' }, { lang: 'fr', label: 'Encore\u00a0: Bot contre bot' }];
+for (const { name, width, height } of [...SIZES, { name: 'low landscape 568x320', width: 568, height: 320 }]) for (const { lang, label } of LONGEST) {
+  test(`home ${name} ${lang}: the longest Again fits, and the wobble stands where it stands without Again @desktop`, async ({ page }) => {
+    const camera = () => page.evaluate(() => { const c = window.__wbDebug!.session().camera; return { zoom: c.cur.zoom, y: c.cur.y, ay: c.cur.ay }; });
+    const settled = async () => {   // the same camera twice, 400 ms apart: longer than the home tween
+      let last = await camera();
+      await expect.poll(async () => { await page.waitForTimeout(400); const now = await camera(), same = JSON.stringify(now) === JSON.stringify(last); last = now; return same; }).toBe(true);
+      return last;
+    };
+    await openHome(page, width, height, null, false, lang);
+    await expect(page.locator('#m-again')).toBeHidden();
+    const alone = await settled();
+    const other = await page.context().newPage();
+    await openHome(other, width, height, 'bots', false, lang);
+    page = other;
+    await expect(page.locator('#m-again')).toHaveText(label);
+    expect(await settled(), 'one line or two: the same camera').toEqual(alone);
+    const row = await page.evaluate(() => {
+      const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+      const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView(), text = document.querySelector('#m-again-text')!, ink = document.createRange();
+      ink.selectNodeContents(text);
+      return { feet: c.top + v.oy + 512 * v.s, event: box(document.querySelector('#m-event')!), again: box(document.querySelector('#m-again')!), nav: box(document.querySelector('#m-playbig')!), text: box(text), ink: ink.getBoundingClientRect().width };
+    });
+    expect(row.ink, 'no cut text').toBeLessThanOrEqual(row.text.right - row.text.left + 0.5);
+    for (const chip of [row.event, row.again]) {
+      expect(chip.top, 'below the wobble and its shadow').toBeGreaterThanOrEqual(row.feet);
+      expect(chip.left).toBeGreaterThanOrEqual(0); expect(chip.right).toBeLessThanOrEqual(width);
+      expect(chip.bottom, 'above PLAY').toBeLessThanOrEqual(row.nav.top);
+    }
+    const { event, again } = row;
+    expect(event.right <= again.left || again.right <= event.left || event.bottom <= again.top || again.bottom <= event.top, 'apart').toBe(true);
   });
 }
 
@@ -173,20 +205,19 @@ test('home: Tab reaches every entry and the focus mark shows @desktop', async ({
   const seen = new Set<string>(), marks = new Map<string, string>();
   await page.keyboard.press(tab);
   for (let i = 0; i < 30; i++) {
-    const id = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el ? el.id || el.dataset.quick || '' : ''; });
+    const id = await page.evaluate(() => { const el = document.activeElement as HTMLElement | null; return el ? el.id : ''; });
     if (id) { seen.add(id); marks.set(id, await focusMark(page.locator(':focus'))); }
     await page.keyboard.press(tab);
   }
-  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'bot', 'm-event', 'online', 'm-inv1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(marks.get(id), `${id} focus mark`).not.toBe('none'); }
+  for (const id of ['m-profile1', 'm-news-icon', 'm-replays1', 'm-event', 'm-again', 'm-inv1', 'm-playbig', 'm-quests', 'm-ach1']) { expect(seen.has(id), id).toBe(true); expect(marks.get(id), `${id} focus mark`).not.toBe('none'); }
 });
 
 
 for (const { name, width, height } of SIZES) for (const { label, weekend } of CLOCKS) {
-  test(`home history fits ${name}${label}: three chips, bounded heights and no overlap @desktop`, async ({ page }) => {
-    await openHome(page, width, height, true, weekend);
-    await expect(page.locator('.home-quick [data-quick]')).toHaveCount(2);
-    const selectors = ['[data-quick="tournament"]', '#m-event', '[data-quick="2p"]'];
-    await expect(page.locator('.home-quick button:not(.weekend-bonus)')).toHaveCount(3);
+  test(`home row above the bar fits ${name}${label}: event and the longest Again, bounded heights and no overlap @desktop`, async ({ page }) => {
+    await openHome(page, width, height, 'tournament', weekend);
+    const selectors = ['#m-event', '#m-again'];
+    await expect(page.locator('.home-quick button:not(.weekend-bonus)')).toHaveCount(2);
     const boxes = [];
     for (const selector of selectors) {
       const b = (await page.locator(selector).boundingBox())!;
@@ -212,27 +243,11 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
   });
 }
 
-
-test('home history: Tab follows last, event, most played @desktop', async ({ page, browserName }) => {
-  await openHome(page, 844, 390, true);
-  await page.locator('[data-quick="tournament"]').focus();
-  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await page.keyboard.press(tab);
-  await expect(page.locator('#m-event')).toBeFocused();
-  await page.keyboard.press(tab);
-  await expect(page.locator('[data-quick="2p"]')).toBeFocused();
-});
-
-
-for (const { label, weekend } of CLOCKS) test(`home reversed history${label}: Online, event, Bot share visual and Tab order @desktop`, async ({ page, browserName }) => {
-  await openHome(page, 844, 390, 'reverse', weekend);
-  const selectors = ['[data-quick="online"]', '#m-event', '[data-quick="bot"]'];
-  const boxes = await Promise.all(selectors.map(selector => page.locator(selector).boundingBox()));
-  expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
-  expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x);
-  await page.locator(selectors[0]).focus();
-  for (const selector of selectors.slice(1)) {
-    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    await expect(page.locator(selector)).toBeFocused();
-  }
+for (const { label, weekend } of CLOCKS) test(`home row above the bar${label}: event, then Again, in visual and Tab order @desktop`, async ({ page, browserName }) => {
+  await openHome(page, 844, 390, 'tournament', weekend);
+  const [event, again] = await Promise.all(['#m-event', '#m-again'].map(selector => page.locator(selector).boundingBox()));
+  expect(event!.x + event!.width).toBeLessThanOrEqual(again!.x);
+  await page.locator('#m-event').focus();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.locator('#m-again')).toBeFocused();
 });
