@@ -40,7 +40,8 @@ for (const [screen, chip, dropdown, scroller] of [
     const offset = () => page.locator(scroller).evaluate(el => el.scrollTop);
     for (const index of [1, 0]) {
       const button = page.locator(`${chip} button`).nth(index);
-      await button.scrollIntoViewIfNeeded();
+      // Clear of the tab bar and the bottom row, so that the click itself does not scroll.
+      await button.evaluate(el => { el.scrollIntoView({ block: 'center' }); });
       const before = await offset();
       expect(before, 'chip starts more than 100 px from the top').toBeGreaterThan(100);
       console.log('SCROLL-START', screen, 'chip', index, before);
