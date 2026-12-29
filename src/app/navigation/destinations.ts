@@ -1,4 +1,4 @@
-import { screenMeta, sessionGatedPath } from '../../config/screens';
+import { FORMER_ACHIEVEMENTS_PATH, screenMeta, sessionGatedPath } from '../../config/screens';
 import { NEWS, newestFirst } from '../../data/news';
 import { isMatchPresent } from '../../sim/phase-class';
 import { roomFromSearch } from '../../ui/screens/online-status';
@@ -7,6 +7,7 @@ import { splitReplayLink } from '../account-service';
 import type { takeAccountLinks } from '../account-service';
 import type { OnlineView } from '../../config/online-view';
 import type { LeaderboardFrom, ProfileFrom } from '../../ui/context';
+import type { OwnProfileFrom } from '../../ui/screens/own-profile';
 import type { ReplayDoc } from '../../storage/replay-codec';
 import type { TextKey } from '../../i18n';
 import type { NavigationSource } from './url-navigation';
@@ -58,7 +59,7 @@ export interface NavFacts {
   attract: boolean;
   mode: string;
   settingsTarget: boolean;
-  from: { stats: string; profile: ProfileFrom; leaderboard: LeaderboardFrom; /** The news post that opened the playtest (#3082). */ playtest: string | null };
+  from: { ownProfile: OwnProfileFrom; profile: ProfileFrom; leaderboard: LeaderboardFrom; /** The news post that opened the playtest (#3082). */ playtest: string | null };
   /** A replay token captured at boot still waits to open. */
   initialReplay: boolean;
 }
@@ -128,8 +129,8 @@ export function addressRoom(s: DestinationState): string | null {
 }
 
 const NO_LINKS: AccountLinks = { login: null, deletion: null, hint: null };
-const KEEPS_ROOM = ['/settings', '/account', '/profile/account', '/play/online/status', '/quests'];
-/** Edit and Statistics on the own card (#2325 T4) close back to the card. */
+const KEEPS_ROOM = ['/settings', '/account', '/profile/account', '/play/online/status', '/quests', FORMER_ACHIEVEMENTS_PATH];
+/** Edit on My profile (#2325 T4) closes back to it. */
 const OWN_CARD = screenMeta('m-me').path;
 
 /** The address names the live code room: not idle, not failed, not a quick seat. */
@@ -157,7 +158,7 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
 
 /**
  * The route a Close button returns to, jumping over sibling tabs. `undefined` keeps the one-step browser Back.
- * Stats Close returns to its opener; news Close to the home entry; profile Close to the entry that opened the profile.
+ * The achievements and My profile return to their opener, home or the pause list; news Close to the home entry; profile Close to the entry that opened the profile.
  * Watch (#3081) returns to the home entry, over every match and replay watched from it.
  * A tournament between devices (#2892) returns to the play screen, over the matches played in it; its form and a room that waits return to its list.
  * The choice of the ranked mode (#2926) returns there as well, over the searches started from it.
@@ -167,8 +168,7 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
  */
 function closeParent(button: string, s: DestinationState, f: NavFacts): string | undefined {
   const mode = f.mode === '2p' ? 'local' : f.mode;
-  const stats = f.from.stats;
-  if (button === 'st-back') return stats === 'profile' ? '/profile' : stats === 'pause' ? `/match/${mode}/pause` : stats === 'card' ? OWN_CARD : '';
+  if (button === 'me-back') return f.from.ownProfile === 'pause' ? `/match/${mode}/pause` : '';
   if (button === 'm-news-back' || button === 'm-replays-back') return '';
   if (button === 'pt-back') return `/news/${f.from.playtest ?? newestFirst(NEWS)[0].id}`;
   if (button === 'cup-back' && f.cupInside) return '/t';
@@ -312,7 +312,7 @@ function back(s: Draft, button: string, f: NavFacts, out: NavEffect[]): void {
     s.offeredRoom = null; s.pendingDestination = null; s.discardRoomOnBack = true;
     out.push({ do: 'leave-room' }, { do: 'clear-room-address' });
   }
-  // Stats Close leaves the whole overlay: it returns to the entry it was opened from (profile or home), not to a sibling tab chip.
+  // Over the pause list the X of My profile and of the achievements jumps over the other tab.
   out.push({ do: 'history-back', parent: closeParent(button, s, f), fallback: 'click' });
 }
 

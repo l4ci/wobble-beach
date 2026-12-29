@@ -131,7 +131,8 @@ const board = () => activateQuests(undefined, { profileId: 'p', now: Date.UTC(20
 it('loads a save from before the claim button: a finished quest with its receipt is credited and shows no claim button', async () => {
   const { parseQuestState } = await import('../../../src/storage/quest-codec');
   const { claimQuest } = await import('../../../src/profile/quest-model');
-  const { questLineRow, questClaimCount } = await import('../../../src/ui/components/quests');
+  const { questLineRow } = await import('../../../src/ui/components/quests');
+  const { questClaimCount } = await import('../../../src/ui/components/goal-claims');
   // The stored shape of a pre-#1408 save: paid at completion, so every finished quest carries `quest:<id>`.
   const old = board(), q = old.daily.quests[0]!;
   q.progress = q.target;
@@ -142,7 +143,7 @@ it('loads a save from before the claim button: a finished quest with its receipt
   const row = questLineRow(loaded.daily.quests[0]!, []);
   expect(row).toContain('data-quest-status="credited"');
   expect(row).not.toContain('data-quest-claim');
-  expect(questClaimCount(loaded)).toBe(0);
+  expect(questClaimCount(loaded, 'daily') + questClaimCount(loaded, 'weekly')).toBe(0);
   expect(claimQuest(loaded, q.id, Date.UTC(2026, 10, 9, 12)).gold).toBe(0);
 });
 

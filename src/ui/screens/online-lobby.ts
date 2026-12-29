@@ -4,6 +4,7 @@ import type { SpectatorsUi } from '../components/spectator-choice';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
+import { resetButtonHtml } from '../components/custom-rule-controls';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../config/net';
 import { $ } from '../dom';
 import { keepControlFocus } from '../components/chips';
@@ -18,7 +19,7 @@ const HTML = `<div id="m-online" class="cv" hidden>
       <div class="olcard" id="ol-create-card">
         <div class="label" data-i18n="online.create.title"></div>
         ${ruleControlsHtml('ol-', 'olcu-')}
-        <button class="btn primary" id="ol-create" data-i18n="online.create.go"></button>
+        <div class="ol-go" id="ol-go">${resetButtonHtml('olcu-')}<button class="btn primary" id="ol-create" data-i18n="online.create.go"></button></div>
       </div>
       <div class="olcard" id="ol-join-card">
         <div class="label" data-i18n="online.join.title"></div>
@@ -54,7 +55,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const custom = rules.custom;
 
   const drawRules = mountRuleControls('ol-', 'olcu-', rules, render);
-  const drawSpectators = ctx.spectators?.mountRow($('ol-create'), render);
+  const drawSpectators = ctx.spectators?.mountRow($('ol-go'), render);
 
   /** Picks rebuild the controls; keep keyboard/pad focus on the same control. */
   function render(): void { keepControlFocus(el, draw); }

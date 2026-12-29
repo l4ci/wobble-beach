@@ -179,7 +179,6 @@ export const plScreens = {
   'screens.ach.claimAria': "Odbierz {gold} złota za {name}",
   'screens.ach.claimedTitle': "+{gold} złota",
   'screens.ach.rewardReady': "Nagroda czeka: {gold} złota",
-  'screens.ach.openClaims': "{n} {n|nagroda|nagrody|nagród} do odebrania",
 
   // ----- shop, wardrobe -----
   'screens.shop.owned': "Posiadasz",

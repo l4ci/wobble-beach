@@ -37,7 +37,6 @@ const CARDS: Card[] = [
   { id: 'm-settings', open: byHash('#/settings'), x: 'm-settings-back', outside: true },
   { id: 'm-profile', open: byHash('#/profile'), x: 'pf-back', outside: true },
   { id: 'm-newprofile', open: byHash('#/profile/new'), x: 'np-back', outside: true },
-  { id: 'm-stats', open: byHash('#/profile/stats'), x: 'st-back', outside: true },
   { id: 'm-me', open: byHash('#/me'), x: 'me-back', outside: true },
   { id: 'm-quests-screen', open: byClick('#m-quests'), x: 'quest-close', outside: true },
   { id: 'm-credits', open: byHash('#/credits'), x: 'm-credits-back', outside: true },
@@ -66,7 +65,7 @@ for (const card of CARDS) {
       const during = (await closed(page))[0]!;
       console.log(`EXIT ${card.id} via ${path}: closes; ribbon ${before.ribbon}->${during.ribbon}, padding ${before.pad}->${during.pad}, title "${before.title}"->"${during.title}"`);
       if (card.id === 'm-profile') expect(during.title, 'the editor keeps its title').toBe('Edit profile');
-      if (card.id === 'm-stats') expect(during.title, 'Stats keeps its title').toBe('Stats');
+      if (card.id === 'm-quests-screen') expect(during.title, 'Goals keeps its title').toBe('Goals');
       expect(during.ribbon, 'ribbon').toBe(before.ribbon);
       expect(during.pad, 'padding-top').toBe(before.pad);
       expect(during.title, 'title').toBe(before.title);
@@ -83,17 +82,16 @@ test('a link from one card to another keeps the panel open @desktop @mobile', as
   await page.evaluate(() => { location.hash = '#/profile'; });
   await settle(page, 'm-profile');
   await watch(page);
-  // The profile has no link to stats any more (#1235); the address change is the card-to-card link.
   await page.evaluate(() => { location.hash = '#/profile/stats'; });
-  await settle(page, 'm-stats');
+  await settle(page, 'm-me');   // the former address of the statistics (#3076)
   // Positive signal after the change: the panel is open, not closing, and shows the new card.
   const linked = await page.evaluate(() => ({ closing: document.getElementById('cardwrap')!.classList.contains('is-closing'), open: [...document.querySelectorAll('.cv:not([hidden])')].map(card => card.id) }));
   expect(linked.closing, 'card to card does not mark the panel closing').toBe(false);
-  expect(linked.open).toEqual(['m-stats']);
+  expect(linked.open).toEqual(['m-me']);
   expect(await closed(page), 'the watcher recorded no close').toEqual([]);
-  console.log('EXIT m-profile via link to m-stats: panel stays open, no close');
+  console.log('EXIT m-profile via link to m-me: panel stays open, no close');
   // Control, same setup: the watcher does record a real close when the cards give way to the home screen.
-  await page.locator('#st-back').click();
+  await page.locator('#me-back').click();
   await expect.poll(async () => (await closed(page)).length, { timeout: BOOT_TIMEOUT_MS, message: 'the watcher sees a real close' }).toBe(1);
 });
 

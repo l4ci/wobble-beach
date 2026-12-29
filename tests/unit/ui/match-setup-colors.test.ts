@@ -59,8 +59,7 @@ describe('match setup: saved colors after bot vs bot', () => {
     expect([s.playerColor, s.botColorChoice]).toEqual(['Blau', 'Rot']);
 
     s.mode = 'bots'; screen.render(); saveSettings();
-    expect(dom.get('c-col1').parentElement!.style.display).toBe('none');
-    expect(dom.get('c-col2').parentElement!.style.display).toBe('none');
+    expect([dom.get('r-col1').hidden, dom.get('r-col2').hidden, dom.get('m-colors').hidden]).toEqual([true, true, true]);
     if (play) dom.get('m-play').click();
     expect(startMatch).toHaveBeenCalledTimes(play ? 1 : 0);
     s.mode = '2p'; screen.render(); saveSettings();

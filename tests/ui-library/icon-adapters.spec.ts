@@ -141,7 +141,7 @@ test('rule chip boxes retain height and normalize former emoji advances', async 
     const { ruleLabel } = await import(rulesPath);
     const { renderChipLabel } = await import(chipsPath);
     return [
-      ['menu.setup.custom', '🛠'], ['menu.setup.speed.0', '🐢'], ['menu.setup.speed.2', '⚡'],
+      ['menu.setup.speed.0', '🐢'], ['menu.setup.speed.2', '⚡'],
       ['menu.setup.speed.3', '🚀'], ['menu.setup.gravity.moon', '🌙'], ['menu.setup.gravity.jupiter', '🪐'],
       ['menu.setup.ball.huge', '🏀'], ['menu.setup.ball.mini', '🫧'],
     ].map(([key, emoji]) => {
@@ -153,7 +153,7 @@ test('rule chip boxes retain height and normalize former emoji advances', async 
       return { key, base: { width: base.width, height: base.height }, branch: { width: branch.width, height: branch.height } };
     });
   });
-  expect(measurements).toHaveLength(8);
+  expect(measurements).toHaveLength(7);
   await test.info().attach('rule-chip-boxes', { body: JSON.stringify(measurements, null, 2), contentType: 'application/json' });
   for (const item of measurements) {
     expect(item.branch.height, item.key).toBe(item.base.height);

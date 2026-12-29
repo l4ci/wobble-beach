@@ -41,9 +41,9 @@ const screens = [
   // Online status is a board card too (#1623): the ribbon heads it, the held Quick-Match search opens on the ball spinner.
   { mode: 'status', root: '#cardwrap', title: '.ptitle', content: '#m-online-status', first: '#os-spinner .ws-ball', last: '#os-title', back: '#os-back' },
   // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
-  { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-diff', back: '#m-back' },
+  { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-speed', back: '#m-back' },
   { mode: '2p', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#m-slots .slot:last-child', back: '#m-back' },
-  { mode: 'tournament', root: '#cardwrap', title: '#t-head', content: '#m-tour', first: '.tour-rules', last: '#t-players .slot:last-child', back: '#t-back' },
+  { mode: 'tournament', root: '#cardwrap', title: '#t-head', content: '#m-tour', first: '#m-tour .rule-set', last: '#t-players .slot:last-child', back: '#t-back' },
 ];
 
 for (const mode of ['bot', '2p', 'tournament']) {
@@ -85,16 +85,9 @@ for (const mode of ['bot', '2p', 'tournament']) {
       expect(geometry.height).toBeGreaterThanOrEqual(120);
       expect(geometry.scrollHeight).toBeGreaterThan(geometry.height);
       const sets = root.locator(mode === 'tournament' ? '#t-sets' : '#c-sets');
-      if (mode === 'tournament') {
-        const combo = sets.getByRole('combobox');
-        await revealAndCheck(combo);
-        await combo.click(); await sets.getByRole('option', { name: 'Best of 5', exact: true }).click();
-        await expect(combo).toContainText('Best of 5');
-      } else {
-        const optionText = await sets.locator('button:not(.on)').last().innerText();
-        const option = sets.getByRole('button', { name: optionText, exact: true });
-        await revealAndCheck(option); await option.click(); await expect(option).toHaveClass(/\bon\b/);
-      }
+      const optionText = await sets.locator('button[aria-pressed=false]').last().innerText();
+      const option = sets.getByRole('button', { name: optionText, exact: true });
+      await revealAndCheck(option); await option.click(); await expect(option).toHaveAttribute('aria-pressed', 'true');
       const last = root.locator(`${mode === 'tournament' ? '#t-players' : ':scope > :is(.sect,.slots)'} button:visible:enabled:not([aria-disabled="true"])`).last();
       const players = await root.locator('#t-players > .slot:not(.add)').count();
       await revealAndCheck(last);
@@ -123,7 +116,7 @@ for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online l
   await openPlay(page);
   await page.click('#oc-friend');
   await settle(page);
-  const buttons = await page.locator('#m-online .olcard .btn').evaluateAll(els => els.map(el => {
+  const buttons = await page.locator('#m-online .olcard .btn:visible').evaluateAll(els => els.map(el => {
     const r = el.getBoundingClientRect(), frame = el.closest('#m-online')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return {

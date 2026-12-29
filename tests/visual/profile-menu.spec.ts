@@ -55,9 +55,9 @@ for (const [width, height] of [[390, 844], [320, 568]] as const) {
         const b = document.getElementById(id)!.getBoundingClientRect(), hit = document.elementsFromPoint(b.left + 4, b.top + b.height / 2).find(e => !e.closest('#toast'))!;
         return !b.width ? 'hidden' : hit.closest('#m-profiles') ? 'menu' : hit.closest('.home-top') ? 'top row' : `${hit.tagName}#${hit.id}.${hit.className}`;
       };
-      return Object.fromEntries(['m-news-icon', 'm-replays1', 'm-board1', 'm-gold'].map(id => [id, at(id)]));
+      return Object.fromEntries(['m-news-icon', 'm-replays1', 'm-gold'].map(id => [id, at(id)]));
     });
-    expect(onTop).toEqual({ 'm-news-icon': 'menu', 'm-replays1': 'menu', 'm-board1': 'menu', 'm-gold': 'top row' });
+    expect(onTop).toEqual({ 'm-news-icon': 'menu', 'm-replays1': 'menu', 'm-gold': 'top row' });
   });
 }
 
@@ -121,7 +121,6 @@ test('New profile makes nothing until Create, then plays with it on the home scr
 const PANELS = [
   { name: 'My profile', path: ['#pm-me'], id: 'm-me', x: '#me-back', back: 'm-step1' },
   { name: 'Edit', path: ['#pm-me', '#me-edit'], id: 'm-profile', x: '#pf-back', back: 'm-me' },
-  { name: 'Statistics', path: ['#pm-me', '#me-stats'], id: 'm-stats', x: '#st-back', back: 'm-me' },
   { name: 'New profile', path: ['#pm-new'], id: 'm-newprofile', x: '#np-back', back: 'm-step1' },
   { name: 'Account', path: ['#pm-account'], id: 'm-account', x: '#ac-back', back: 'm-step1' },
 ];

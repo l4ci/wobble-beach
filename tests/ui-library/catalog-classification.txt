@@ -110,6 +110,7 @@ help-tip per-state-atom
 help-tip-upward per-state-atom
 home-account-signed-in composition
 home-account-signed-out composition
+goals-tabs composition
 home-ach-claims composition
 home-ach-claims-none composition
 home-news-playtest composition
@@ -297,15 +298,12 @@ quests-help-event per-state-atom
 quests-help-points per-state-atom
 quests-help-standard per-state-atom
 quests-home composition
-quests-home-all-done composition
 quests-home-badge composition
 quests-home-claims composition
 quests-home-long-name composition
 quests-home-no-profile composition
 quests-home-nudge composition
-quests-home-pending composition
 quests-home-purist composition
-quests-home-unknown composition
 quests-icons per-state-atom
 quests-loading composition
 quests-no-profile composition

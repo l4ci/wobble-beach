@@ -76,14 +76,14 @@ const OPEN_MATCH: OpenMatchPorts = { view: () => ({ state: 'open', opponent: 'Mi
 const AGAIN_MODES = [['bot', 'menu.main.quickBot'], ['2p', 'menu.mode.2p'], ['bots', 'menu.mode.bots'], ['career', 'screens.career.title'], ['online', 'menu.main.online'], ['tournament', 'menu.mode.tour']] as const;
 const LARGE_HOME_SIZES = [['large-1280', 1280, 800], ['large-1920', 1920, 1080], ['large-2560', 2560, 1440], ['large-3840', 3840, 2160]] as const;
 const homeCases: LibraryCase[] = [
-  // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
+  // #1406: the Goals entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   {
     ...home('home-ach-claims', 'Home · achievement rewards to claim', 'The badge and accessible name count claimable rows. Server rewards cap the count; unknown or unpaid tiers hide it.',
       { profile: true, openClaims: true }, [
-        { state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' },
-        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '1' },
+        { state: 'claims-open', selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '16' },
+        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '1' },
         // Unknown comes last: its failed-read cooldown must not mask a later fixture reply.
-        ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' })),
+        ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-quests:not([aria-label])', absent: '#m-quests-badge:not([hidden])' })),
       ]),
     async mount(fixture) { await mountHome(fixture, { profile: true, openClaims: true }, false, false, { tiers: undefined }); },
   },
@@ -93,12 +93,12 @@ const homeCases: LibraryCase[] = [
       { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '300' },
       { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-pending:not([hidden])', text: () => t('screens.menu.goldPending', { n: 12 }) },
     ]),
-  home('home-ach-claims-none', 'Home · no achievement rewards to claim', 'Every reached tier claimed: the Achievements entry shows no badge and only its visible label names it.',
-    { profile: true }, [{ state: 'claims-none', selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' }]),
+  home('home-ach-claims-none', 'Home · no achievement rewards to claim', 'Every reached tier claimed: the Goals entry shows no badge and only its visible label names it.',
+    { profile: true }, [{ state: 'claims-none', selector: '#m-quests:not([aria-label])', absent: '#m-quests-badge:not([hidden])' }]),
   home('home-locale-review', 'Home · locale review', 'Select any language in the catalog toolbar to review the home screen translation at desktop and phone sizes.',
     { profile: true }, [{ state: 'locale-review', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') },
       // #1338: a bottom-bar label too long for its button shrinks its own font (text-fit); review it in Danish or Polish at 390×844.
-      { state: 'label-fit', selector: '#m-ach1 .nav-label[data-fit]', text: () => t('menu.main.achievements') }]),
+      { state: 'label-fit', selector: '#m-quests .nav-label[data-fit]', text: () => t('quests.title') }]),
   {
     ...decl('home-pad-navigation'), title: 'Home · gamepad focus', group: 'Screens',
     description: 'The existing focus ring and spatial navigation on the production home screen.',
@@ -146,7 +146,7 @@ const homeCases: LibraryCase[] = [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-synced):not(.account-warn):not(.account-signed-out)' },
-      // #2588: without the account service there is no leaderboard to open, so it has no icon.
+      // #2588: without the account service there is no leaderboard to open, so there is no Ranking.
       { state: 'leaderboard-icon-absent', selector: '.home-rail > #m-replays1', absent: '#m-board1:not([hidden])' },
     ]),
   // #2584 / #2613: the logo block (version line, logo, tagline) and the home on large windows, one frame per window size. The frame publishes the same `--ui-scale` and `--home-k` as the game.
@@ -164,11 +164,11 @@ const homeCases: LibraryCase[] = [
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-chip', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '120' }, { state: 'version-above-logo', selector: '.menu-brand > #m-version.menu-version:not(:empty) + .logo' },
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
     ], false, true),
-  home('home-purist', 'Home · Purist', 'Purist hides wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings. With accounts Friends stays: on wide screens it stands free beside Play with no dock (#2823); a phone keeps its full-width bar.',
+  home('home-purist', 'Home · Purist', 'Purist hides wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings. With accounts Friends stays, and Ranking, so Play has one entry on each side (#3085).',
     { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, [
       { state: 'gold-hidden', selector: '#m-gold[hidden]' }, { state: 'purist-label', selector: '#m-purist:not([hidden])', text: () => t('menu.main.puristEdition') },
       { state: 'purist-dock-reduced', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
-      { state: 'purist-friends-free', selector: '.home-nav.loose #m-friends1:not([hidden])', also: '#m-playbig' },
+      { state: 'purist-friends-ranking', selector: '.home-nav:not(.bare) #m-friends1:not([hidden])', also: '#m-board1:not([hidden])', absent: '#m-quests:not([hidden])' },
     ], false, true),
   // #2823: with accounts the Friends tile stays in Purist (home-purist); without accounts no entry is left, so there is no dock.
   home('home-purist-no-accounts', 'Home · Purist without accounts', 'Purist on a build without accounts: no entry is left beside Play, so Play stands on the sand with no dock (#2823).',
@@ -206,10 +206,10 @@ const homeCases: LibraryCase[] = [
       { state: 'account-signed-out', selector: '#m-profile1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
       { state: 'account-nudge-dismissed', selector: '#m-account-nudge[hidden]', act: () => key(document.body, 'x') },
       // A guest on a build with accounts still has the leaderboard (it reads the public board).
-      { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' },
+      { state: 'leaderboard-icon', selector: '.home-nav-side:last-child > #m-quests + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' },
     ]),
   home('home-account-signed-in', 'Home · account signed in', 'Signed in and in sync: the check on the profile pill (#2888), no nudge.', { profile: true, account: 'signed-in', nudgeDue: true },
-     [{ state: 'account-signed-in', selector: '#m-profile1.account-synced' }, { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' }]),
+     [{ state: 'account-signed-in', selector: '#m-profile1.account-synced' }, { state: 'leaderboard-icon', selector: '.home-nav-side:last-child > #m-quests + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' }]),
   // #2326: the Friends tile after the wardrobe in the left half of the bar, signed in only; its mark counts the received requests.
   home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A quieter green mark counts the friends online or in a match (#2327), hidden while none is. The signed-out tile is home-friends-signed-out. The fixture friends port emits friends.poll on each render and friends.open on a click.',
     { profile: true, account: 'signed-in', friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] } }, [
@@ -520,7 +520,7 @@ const setupCases: LibraryCase[] = [
      [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'bot', selector: '#m-vs [data-icon="achievement:robot"] > svg' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' }, { state: 'profile-slot', selector: '#pf-chip1 .flag-icon img[alt]:not([alt=""])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
-      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary.big' },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary:not(.big)' },
       { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
       // #1815: no personality row; every bot match draws one at random and never shows it.
       { state: 'bot', selector: '#m-step2 #r-diff', absent: '#r-pers, #c-pers, #m-pers-hint' },
@@ -549,10 +549,10 @@ const setupCases: LibraryCase[] = [
     [{ state: 'pads-claimed', selector: '#m-pad-claim[data-phase=idle] .pad-claim-name[title]', also: '#m-play:not(:disabled)' }]),
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows. In a run that started with Custom rules (#1667) the step shows the run\'s copy of the seven rules, locked, never Sets and Tempo from the settings.', { mode: 'tournament' },
     [{ state: 'tournament-match', selector: '#m-vs' },
-      { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([style*="none"])',
+      { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([hidden])',
         act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.7 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
-  setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
+  setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two or three options are a joined strip, on and off is a switch, and Reset stands in the bottom row.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
       { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
       { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
@@ -566,8 +566,8 @@ const setupCases: LibraryCase[] = [
       { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); document.getElementById('tab-cu-basic')!.click(); } },
       // Reset to defaults (#1965): disabled while every rule is standard, enabled after a change, disabled in a locked panel.
       // Acts run in order in one frame: reset-enabled leaves the pause that locked-controls entered.
-      { state: 'reset-disabled', selector: '#reset-cu-:disabled', text: () => t('menu.setup.resetRules') },
-      { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.resetRules'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'start'; api.render(); } },
+      { state: 'reset-disabled', selector: '#reset-cu-:disabled', text: () => t('menu.setup.reset') },
+      { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.reset'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'start'; api.render(); } },
       { state: 'reset-locked', selector: '#reset-cu-:disabled', also: '#cu-points [role=combobox]:disabled', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'pause'; api.render(); } },
       { state: 'arena-preview', selector: '#pv-cu-arena > canvas[data-shows="1/4"]', act: () => showArena(1, 4) },
       { state: 'arena-preview-night', selector: '#pv-cu-arena > canvas[data-shows="4/5"]', act: () => showArena(4, 5) },
@@ -585,7 +585,7 @@ const setupCases: LibraryCase[] = [
   { ...setup('setup-vs-two-names', 'Setup · VS bar, two long names', 'Two players with long names: each stays on one line inside its plate and ends in an ellipsis instead of wrapping.', { mode: '2p', devs: ['wasd', 'arrows'] },
      [{ state: 'vs-two-names', selector: '#m-vs .pl:last-child .pname b', text: 'Asynchroner Praktikant' }]),
     mount: fixture => mountSetup(fixture, { mode: '2p', devs: ['wasd', 'arrows'] }, api => { api.ctx.session.playerNames[0] = 'BeachVolleyPlayerX'; api.ctx.session.playerNames[1] = 'Asynchroner Praktikant'; api.render(); }) },
-  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
+  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule strips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
      [{ state: 'paused-resume', selector: '#c-sets.locked' },
       { state: 'custom-locked', selector: '#cu-points [role=combobox]:disabled', also: '#l-cu-points .lockmark svg', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); } },
       { state: 'close-to-pause', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.setup.backToPause') }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
@@ -619,12 +619,11 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
     { state: 'setup-flow', selector: '#m-tour > .actions #t-start' },
-    { state: 'turbo', selector: '#t-speed .on [data-icon="achievement:bolt"] svg', attribute: ['aria-hidden', 'true'], act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
-    { state: 'sets-open', selector: '#t-sets [role=listbox]:not([hidden])', act: () => click('#t-sets [role=combobox]') },
+    { state: 'turbo', selector: '#t-speed .strip-opt:last-child[aria-pressed=true]', act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
     { state: 'input-open', selector: '#t-slot-device-0 [role=listbox]:not([hidden])', act: async () => { const button = document.querySelector<HTMLElement>('#t-slot-device-0 [role=combobox]')!; button.scrollIntoView({ block: 'center' }); await wait(0); button.click(); } },
     { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); } },
-    { state: 'rules-standard', selector: '#t-rules .chip.on', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([style*="none"]) #t-speed', absent: '#t-pills:not([hidden])' },
-    { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[style*="none"]',
+    { state: 'rules-standard', selector: '#t-rules .strip-opt[aria-pressed=true]', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([hidden]) #t-speed', absent: '#t-pills:not([hidden])' },
+    { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[hidden]',
       act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
     // #2670: three players in single elimination give one seat a bye, so its champion can end below the award's won matches.
     { state: 'award-hint', selector: '#t-award-hint:not([hidden])', text: () => t('menu.tsetup.awardWins', { n: PODIUM_MIN_WINS }),

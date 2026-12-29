@@ -49,7 +49,7 @@ const lobby: LibraryCase = {
   capabilities: 'Real lobby factory; typing and Enter are native.',
   expectations: [
     { state: 'default', selector: '#cardwrap #m-online.cv > #ol-back.pclose' },
-    { state: 'default', selector: '#ol-sets [role="combobox"]' },
+    { state: 'default', selector: '#ol-sets .strip-opt:nth-child(3)' },
     { state: 'default', selector: '#ol-create-card #ol-create', absent: '#ol-quick, #ol-ranked, #ol-leaderboard' },
     { state: 'join-disabled', selector: '#ol-join:disabled' },
     { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row .inline-icon svg[aria-hidden="true"]', act: customOn },

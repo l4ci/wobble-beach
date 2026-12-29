@@ -26,10 +26,10 @@ test('settings return preserves Play, unfinished setup and tournament bracket @d
   await openPlay(page); await finishAnimations(page);
   await settingsRoundTrip(page, '#m-sub');
   await page.click('[data-mode="bot"]'); await finishAnimations(page);
-  await page.locator('#c-sets .chip').last().click();
-  const format = await page.locator('#c-sets .chip.on').textContent();
+  await page.locator('#c-sets button').last().click();
+  const format = await page.locator('#c-sets [aria-pressed=true]').textContent();
   await settingsRoundTrip(page, '#m-step2');
-  await expect(page.locator('#c-sets .chip.on')).toHaveText(format!);
+  await expect(page.locator('#c-sets [aria-pressed=true]')).toHaveText(format!);
   await expect(page.locator('#m-play')).toBeVisible();
   await page.click('#m-back'); await finishAnimations(page);
   await page.click('[data-mode="tournament"]'); await finishAnimations(page);

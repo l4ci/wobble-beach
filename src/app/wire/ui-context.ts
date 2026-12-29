@@ -68,7 +68,7 @@ interface UiContextInputs {
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'lazy' | 'bonusRunScreen' | 'watchView' | 'rankedChoice' | 'playtestScreen' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'statsScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen'>;
+  profileScreens: Pick<ProfileScreens, 'lazy' | 'bonusRunScreen' | 'watchView' | 'rankedChoice' | 'playtestScreen' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'questScreen' | 'credits' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -326,7 +326,7 @@ function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLang
     return (await saveSettings()).ok;
   };
   return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearMatchVariant(S); h.menu.menu.applyModeDefaults(); h.match.matchDay.begin(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
-    showProfile: from => h.profileScreens.profileScreen.show(from), openNewProfile: () => h.profileScreens.newProfileScreen.open(), showOwnProfile: () => h.profileScreens.ownProfileScreen.open(), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showStats: (from, tab) => h.profileScreens.statsScreen.show(from, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
+    showProfile: from => h.profileScreens.profileScreen.show(from), openNewProfile: () => h.profileScreens.newProfileScreen.open(), showOwnProfile: from => h.profileScreens.ownProfileScreen.open(from), showQuests: (from, opener) => h.profileScreens.questScreen.open(from, opener), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
     openCredits: () => h.profileScreens.credits.open(), openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openPlayer: id => h.profileScreens.playerScreen.open(id), openFriends: () => h.profileScreens.friendsScreen.open(), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, openRankedChoice: () => { h.profileScreens.rankedChoice.open(); }, openPlaytest: () => { h.profileScreens.playtestScreen.open(); }, openWatchList: () => { h.live.others(); }, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,
     applyProfileToPlayer1, secret, newGame, leaveTournament, newRound: startOrRestart, exitToMenu: toMainMenu, giveUp, online: h.online.onlineActions };

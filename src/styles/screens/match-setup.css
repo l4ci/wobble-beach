@@ -18,7 +18,7 @@
   #menu.kb .slot:focus-within{box-shadow:0 6px 0 var(--ink),0 0 0 4px var(--sun)}
 
   /* Match setup is a card in #cardwrap (#1441): VS bar, plain rows, footer with Play; the X closes it. */
-  #m-step2 .vsbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}
+  #m-step2 .vsbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:var(--card-corner);background:var(--panel-light);border:3px solid var(--ink)}
   #m-step2 .pl{display:flex;align-items:center;gap:6px;min-width:0;font:700 16px/1.2 Fredoka,"Fredoka Fallback",sans-serif;color:var(--ink)}
   /* Two lines by design: mark + name on the first (one line, a long name ends in an ellipsis), level or difficulty on the second. */
   #m-step2 .pl .pn{display:flex;flex-direction:column;min-width:0}
@@ -26,48 +26,33 @@
   #m-step2 .pl .pname{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;white-space:nowrap}
   #m-step2 .pl .pname .inline-icon{flex:none;vertical-align:0}
   #m-step2 .pl .pname b{min-width:0;overflow:hidden;text-overflow:ellipsis}
-  #m-step2 .pl small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:700;color:var(--text-hint)}
+  #m-step2 .pl small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--text-smaller);font-weight:700;color:var(--text-hint)}
   #m-step2 .pl:first-child{justify-content:flex-end;text-align:right}
   #m-step2 .pl .dot{flex:none;width:16px;height:16px;margin:0}
   #m-step2 .vsx{font:400 20px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--p-text);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
-  #m-step2 .label{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
-  #m-step2 .sect:first-of-type > .label{margin-top:0}
-  /* Board rows as in the mockup (16px labels); one label column wide enough for the long rule names, and a wider gap before the controls. */
-  #m-step2 .row{gap:var(--space-2) var(--space-3)}
-  #m-step2 .rl{display:inline-flex;align-items:center;gap:4px;font-size:16px;min-width:120px}
-  #m-step2 .lockmark{display:inline-flex;width:18px;height:18px}
+  #m-step2 .menu-card + .menu-card{margin-top:10px}
+  /* A card without a shown row, such as Rules and bot level in a tournament match, does not stand there empty. */
+  #m-step2 .menu-card:not(:has(> .row:not([hidden]),> .arena-rows)){display:none}
+  #m-step2 .who{display:flex;flex:0 1 auto;align-items:center;gap:var(--ctl-gap);min-width:0;margin-left:auto}
+  #m-step2 .who .btn{flex:none}
+  #m-step2 .who input{box-sizing:border-box;flex:0 1 14rem;min-width:0;height:var(--ctl-h);padding:0 var(--ctl-pad);border:var(--edge-w) solid var(--edge);border-radius:var(--radius-pill);background:var(--surface-fill);color:var(--ink);font:700 16px Fredoka,"Fredoka Fallback",sans-serif}
+  /* Stacked, Play is on top. */
+  #m-step2 > .actions{flex-wrap:wrap-reverse}
+  #m-step2 .lockmark{display:inline-flex;width:18px;height:18px;margin-left:4px;vertical-align:-3px}
   #m-step2 :is(.lockmark,.ic) svg{display:block;width:100%;height:100%}
   #m-step2 .ic{display:inline-flex;flex:none;width:1.15em;height:1.15em}
-  #m-step2 .hint{margin:0 0 var(--space-2);color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+  #m-step2 .hint{margin:0 0 var(--space-2);color:var(--text-hint);font:600 var(--text-smaller)/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   #m-step2 .slots{display:grid;grid-template-columns:1fr;gap:12px;margin:var(--space-2) 0}
-  #m-step2 .slot{max-width:none}
-  #m-step2 #m-input-conflict{display:flex;gap:8px;align-items:flex-start;width:auto;margin:var(--space-2) 0 0;padding:8px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 13.5px/1.35 Fredoka,"Fredoka Fallback",sans-serif;text-align:left}
+  #m-step2 .slot{max-width:none;border-radius:var(--card-corner);background:var(--panel-light);box-shadow:none}
+  #menu.kb #m-step2 .slot:focus-within{box-shadow:0 0 0 4px var(--sun)}
+  #m-step2 #m-input-conflict{display:flex;gap:8px;align-items:flex-start;width:auto;margin:var(--space-2) 0 0;padding:8px 12px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:600 var(--text-small)/1.35 Fredoka,"Fredoka Fallback",sans-serif;text-align:left}
   #m-step2 #m-input-conflict[hidden]{display:none}
   #m-step2 #m-input-conflict .ic{width:20px;height:20px;margin-top:1px}
-
-/* The picture of the chosen arena (#2815) stands beside the arena and light rows; on a phone in portrait and in the narrow
-   column of the online lobby it lies above them. */
-.custom-rule-controls .arena-preview{width:100%;height:120px;border-width:3px;border-radius:14px}
-@media(min-width:601px){
-  .custom-rule-controls:not(#rules-olcu-) [id$=environment]{grid-template-columns:auto minmax(0,1fr)}
-  .custom-rule-controls:not(#rules-olcu-) [id$=environment]>.row.cu{grid-column:1/-1}
-  /* As high as the two rows and the gap between them, so no row moves. */
-  .custom-rule-controls:not(#rules-olcu-) [id$=environment]>.arena-preview{grid-column:1;grid-row:1/span 2;width:120px;height:72px;margin-right:12px}
-  .custom-rule-controls:not(#rules-olcu-) [id$=environment]>.arena-preview~.row.cu:nth-of-type(-n+2){grid-column:2}
-}
-/* A phone in landscape shows one row above the fade: the picture stands beside the arena row alone. */
-@media(min-width:601px) and (max-height:500px){
-  .custom-rule-controls:not(#rules-olcu-) [id$=environment]>.arena-preview{grid-row:1;align-self:start;width:76px;height:30px;border-width:2px;border-radius:8px}
-  .custom-rule-controls:not(#rules-olcu-) [id$=environment]>.arena-preview~.row.cu:nth-of-type(2){grid-column:1/-1}
-}
 
 /* Tournament setup uses the shared board and player-card factory (#1620). */
 .cardwrap:has(> #m-tour:not([hidden])){width:min(980px,100%)}
 #m-tour .hint{margin:0 0 var(--space-3);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",sans-serif}
-#m-tour .tour-rules{display:grid;grid-template-columns:1fr;gap:0 var(--space-4)}
 #m-tour #t-pills{justify-content:flex-start;margin:var(--space-2) 0 0}
-#m-tour .row{gap:var(--space-2) var(--space-3)}
-#m-tour .rl{font-size:16px;min-width:100px}
 #m-tour .label{margin:var(--space-3) 0 var(--space-2);font-size:20px}
 #m-tour .slots{display:grid;grid-template-columns:1fr;gap:var(--space-3);margin:var(--space-2) 0 var(--space-4)}
 #m-tour .slot{max-width:none;box-sizing:border-box;padding:12px;border-radius:16px;background:rgba(255,255,255,.55);box-shadow:0 3px 0 var(--ink)}
@@ -85,8 +70,5 @@
 #m-tour .rules-pop{position:fixed}
 #m-tour .rules-pop .board{max-height:100%}
 @media(min-width:760px){
-  #m-tour .tour-rules{grid-template-columns:1fr 1fr}
-  #m-tour .tour-rules > .row{grid-column:1}
-  #m-tour .tour-rules > #t-format-row{grid-column:2;grid-row:1 / span 3}
   #m-tour .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

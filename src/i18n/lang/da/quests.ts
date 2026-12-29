@@ -2,9 +2,7 @@ import type { deQuests } from '../de/quests';
 import type { Msg } from '../../types';
 
 export const daQuests = {
-  'quests.title': "Missioner",
-  'quests.openCount': "Åbent: {n} {n|mission|missioner}",
-  'quests.allDone': "Alle missioner klaret",
+  'quests.title': 'Mål',
   'quests.daily': "I dag",
   'quests.weekly': "Denne uge",
   'quests.profile': "Profil",
@@ -56,7 +54,6 @@ export const daQuests = {
   'quests.help.W04': "Spil {n} kampe mod en bot, uanset niveau, og afslut dem normalt.",
   'quests.help.W05': "Afslut {n} kampe normalt.",
   'quests.help.W15': 'Afslut {n} kampe i ugens begivenhed {name} normalt, mod en bot på et hvilket som helst niveau eller online. Du behøver ikke vinde. Missionen slutter med begivenheden.',
-  'quests.summary': "Missioner, i dag {daily} af 3, uge {weekly} af {weeklyTotal}",
   'quests.ready': "Mission klaret: hent {n} guld",
   'quests.claimed': "+{n} guld",
   'quests.claimAria': "Hent {n} guld for {name}",

@@ -4,7 +4,6 @@ import type { ChipOption } from './chips';
 
 /** Drawing metadata is code-owned; translated labels always remain plain text. */
 const RULE_ICONS = {
-  'menu.setup.custom': 'rule:custom',
   'menu.setup.speed.0': 'achievement:turtle',
   'menu.setup.speed.2': 'achievement:bolt',
   'menu.setup.speed.3': 'rule:rocket',

@@ -5,9 +5,7 @@ const GOAL = 'Quest name shown as the bold title of a quest row (daily or weekly
 const MODE = 'Quest modifier name inserted as {modifier} into other quest sentences (help popup). Noun phrase in the form it takes after "Stelle ein:" / "Zählt nur mit …:", keep under 24 characters.';
 
 export const ctxQuests = {
-  'quests.title': 'Heading of the Quests screen/panel (daily and weekly goals that pay gold). "Quest" may stay as a loanword. Keep under 16 characters.',
-  'quests.openCount': 'Badge or tab count of unfinished quests. {n} is a number; plural {n|Quest|Quests} picks singular for 1, plural otherwise. Keep under 22 characters.',
-  'quests.allDone': 'Takes the place of quests.openCount in the summary of the home quest button (accessible name and label text, after the progress and a "·") when no quest is open; the button then shows a check badge. Short statement, keep under 22 characters.',
+  'quests.title': 'Name of the Goals screen, in the bottom bar and as its heading: quests of today and this week, and the achievements. The word must differ from the word for achievements. Keep under 11 characters.',
   'quests.daily': 'Tab label: quests that reset every day ("today"). Keep under 14 characters.',
   'quests.weekly': 'Tab label: quests that reset every week ("this week"). Keep under 16 characters.',
   'quests.profile': 'Label of the profile selector in the quests panel (which player profile the quests belong to). Keep under 16 characters.',
@@ -59,11 +57,10 @@ export const ctxQuests = {
   'quests.help.W04': HELP + ' Weekly quest: play {n} games against any bot and finish them normally.',
   'quests.help.W05': HELP + ' Weekly quest: finish {n} games normally.',
   'quests.help.W15': HELP.replace('110', '170') + ' Weekly quest: finish {n} games of this week\'s event {name} (the event name) normally ({n} is 3), against a bot of any level or online; winning is not needed. The quest ends with the event.',
-  'quests.summary': 'Screen-reader summary of quest progress for the menu button. {daily} of 3 daily and {weekly} of {weeklyTotal} weekly quests are done; 3 is fixed, {weeklyTotal} is 5 (2 in a week assigned before the change). Spoken text, keep under 60 characters.',
   'quests.ready': "Toast shown during or after a game when a quest is completed: its gold now waits to be claimed with the button on the quest row. {n} is the gold amount; \"Gold\" is the in-game currency. Keep under 45 characters.",
   'quests.claimed': "Toast title after the player claimed the gold of a finished quest, e.g. \"+50 gold\". {n} is the gold paid; \"Gold\" is the in-game currency. Keep under 14 characters.",
   'quests.claimAria': "Aria label (not visible) of the claim button on a finished quest row; the button shows only a coin and the amount. {n} is the gold amount, {name} the quest goal.",
-  'quests.claimCount': "Accessible name suffix of the home Quests entry, after a \"\u00b7\": how many finished quests have gold to claim. {n} is a number; plural {n|one|other} picks singular for 1. Max ~26 characters.",
+  'quests.claimCount': 'Accessible name suffix of the home Goals entry and of a tab of Goals, after a "·": how many quests and achievements have gold to collect; {n} is that number.',
   'quests.refused.unfinished': "Toast title when the server refused a quest claim because the server does not count the quest as finished. States a fact; must not ask to try again. Max ~32 characters.",
   'quests.refused.ended': "Toast title when the server refused a quest claim because the quest's day or week is over. Max ~32 characters.",
   'quests.refused.profile': "Toast title when the server refused a quest claim because the profile is not on the signed-in account. Max ~32 characters.",

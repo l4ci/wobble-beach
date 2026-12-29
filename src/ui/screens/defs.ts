@@ -38,7 +38,6 @@ export const ACCOUNT_DEF: ScreenDef = screenDef('m-account');
 export const INVENTORY_DEF: ScreenDef = screenDef('m-inventory');
 export const ADMIN_DEF: ScreenDef = screenDef('m-admin');
 export const LEADERBOARD_DEF: ScreenDef = screenDef('m-leaderboard');
-export const STATS_DEF: ScreenDef = screenDef('m-stats');
 export const REPLAYS_DEF: ScreenDef = screenDef('m-replays');
 export const REPLAY_VIEWER_DEF: ScreenDef = screenDef('m-replay-viewer');
 export const WATCH_VIEW_DEF: ScreenDef = screenDef('m-watch-view');

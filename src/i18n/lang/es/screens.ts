@@ -169,7 +169,6 @@ export const esScreens = {
   'screens.ach.claimAria': "Cobrar {gold} de oro por {name}",
   'screens.ach.claimedTitle': "+{gold} de oro",
   'screens.ach.rewardReady': "Recompensa lista: {gold} de oro",
-  'screens.ach.openClaims': "{n} {n|recompensa|recompensas} por cobrar",
   'screens.shop.owned': 'Ya lo tienes',
   'screens.shop.notOwned': 'No lo tienes',
   'screens.shop.short': 'Faltan {missing} de oro',

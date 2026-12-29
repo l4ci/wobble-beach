@@ -11,7 +11,7 @@ import { itemLabel } from '../../src/ui/item-label';
 import { questGoalKey } from '../../src/ui/text-keys';
 
 // Kept apart from quests.spec.ts: this file measures the layout of the library cases at phone and desktop width, quests.spec.ts drives the quest behaviour.
-// #1128: desktop shows each quest on one 36px line; at 700px and below the progress moves under the name.
+// #3085: desktop shows each quest as one 54px row of the card; at 700px and below the progress moves under the name.
 async function open(page: Page, id: string, viewport: string, locale?: Lang) {
   await navigateCase(page, id, { query: `&verify=on&viewport=${viewport}${locale ? `&locale=${locale}` : ''}` });
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
@@ -35,13 +35,13 @@ const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => f
 }));
 
 for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
-  test(`desktop: every quest is one line: ${id}`, async ({ page }) => {
+  test(`desktop: every quest is one row: ${id}`, async ({ page }) => {
     const frame = await open(page, id, '1280x800');
     const facts = await measure(frame), k = await menuScale(frame);
     expect(facts.length).toBeGreaterThan(0);
     for (const f of facts) {
-      // The 36px line of #1128, times the menu factor (#2725).
-      expectPx(f.line, 36, k, f.text);
+      // The row of the menu style, times the menu factor (#2725).
+      expectPx(f.line, 54, k, f.text);
       // Sub-pixel layout can move a centre by up to 1px; more means a part has left the line.
       expect(f.spread).toBeLessThanOrEqual(1);
       expect(f.under, 'progress stays on the line').toBe(false);
@@ -59,20 +59,19 @@ const scaleOf = (frame: ReturnType<Page['frameLocator']>): Promise<Scale> => fra
   const font = (s: string) => parseFloat(getComputedStyle(card.querySelector(s)!).fontSize) * z, height = (s: string) => card.querySelector(s)!.getBoundingClientRect().height;
   return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, tab: font('[role=tab]'), name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-help .helpbtn'), reset: font('.quest-reset') };
 });
-// The sizes at factor 1: name 15px, numbers 12.5px, bar 6px, gold 13px, help button 32px, tabs 15px, reset line 13px, card 720px.
-const BASE = { name: 15, count: 12.5, bar: 6, gold: 13, help: 32, tab: 15, reset: 13, width: 720 } as const;
-test('desktop: the quest screen takes the menu factor and matches the achievement popup', async ({ page }) => {
+// The sizes at factor 1: name 16px, numbers 12.5px, bar 6px, gold 13px, help button 32px, tabs 15px, reset line 13px, card 720px.
+const BASE = { name: 16, count: 12.5, bar: 6, gold: 13, help: 32, tab: 15, reset: 13, width: 720 } as const;
+test('desktop: the quest screen takes the menu factor and matches the achievements tab', async ({ page }) => {
   await page.setViewportSize({ width: 2700, height: 1600 });
   for (const [viewport, factor] of [['1280x800', 1.2], ['1920x1080', 1.48], ['2560x1440', 1.8]] as const) {
-    const other = await (await open(page, 'stats-achievements', viewport)).locator('#m-stats').evaluate(card => {
-      const claim = card.querySelector('.ach-claim')!, z = Number.parseFloat(getComputedStyle(card.closest('#menu')!).zoom) || 1;
-      return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, name: parseFloat(getComputedStyle(claim).fontSize) * z, help: claim.getBoundingClientRect().height };
+    const other = await (await open(page, 'stats-achievements', viewport)).locator('#m-quests-screen').evaluate(card => {
+      return { width: card.closest('#cardwrap')!.getBoundingClientRect().width };
     });
     const frame = await open(page, 'quests-daily-in-progress-mobile', viewport);
     const at = await scaleOf(frame);
     expect(await menuScale(frame), `factor at ${viewport}`).toBeCloseTo(factor, 3);
     for (const key of Object.keys(BASE) as (keyof typeof BASE)[]) expect.soft(at[key], `${key} at ${viewport}`).toBeCloseTo(BASE[key] * factor, 1);
-    for (const key of ['width', 'name', 'help'] as const) expect.soft(at[key], `${key} at ${viewport} against the achievement popup`).toBeCloseTo(other[key], 1);
+    expect.soft(at.width, `width at ${viewport} against the achievements tab`).toBeCloseTo(other.width, 1);
   }
 });
 test('quest rows are whole and clear of each other on the smallest phone and the largest window', async ({ page }) => {
@@ -101,7 +100,7 @@ test('desktop: the refusal of a claim scales with the lines', async ({ page }) =
     const offline = await open(page, 'quests-claim-offline', viewport);
     await expect(page.locator('#viewport')).toHaveValue(viewport);
     const claim = offline.locator('#m-quests-screen button.ach-claim:disabled').first();
-    expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(32 * unit, 1);
+    expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(40 * unit, 1);
     expect(await claim.evaluate(el => parseFloat(getComputedStyle(el).fontSize) * (Number.parseFloat(getComputedStyle(el.closest('#menu')!).zoom) || 1)), `offline claim text at ${viewport}`).toBeCloseTo(15 * unit, 1);
   }
 });
@@ -137,12 +136,12 @@ for (const viewport of ['1280x800', '2560x1440']) {
           if (id === 'quests-normal-names') expect(f.clipped, `${locale}: ${f.text} is cut at ${f.font}px`).toBe(false);
           else if (f.clipped) expect(f.font, `${locale} ${id}: ${f.text} cut before it shrank`).toBe(12);
         }
-        const tabs = await frame.locator('#m-quests-screen [data-quest-tabs] [role=tab]').evaluateAll(els => els.map(el => {
+        const tabs = await frame.locator('#m-quests-screen #goals-tabs [role=tab]').evaluateAll(els => els.map(el => {
           const range = document.createRange(); range.selectNodeContents(el);
           const row = el.closest('.tabrow')!.getBoundingClientRect(), card = el.closest('.cv')!.getBoundingClientRect(), box = el.getBoundingClientRect();
           return { text: el.textContent, fits: el.scrollWidth <= el.clientWidth && range.getBoundingClientRect().width <= box.width + 0.25, inside: box.left >= row.left - 0.5 && box.right <= row.right + 0.5 && row.left >= card.left && row.right <= card.right };
         }));
-        expect(tabs, `${locale} ${id}`).toHaveLength(2);
+        expect(tabs, `${locale} ${id}`).toHaveLength(3);
         for (const tab of tabs) expect(tab, `${locale} ${id}`).toMatchObject({ fits: true, inside: true });
       }
     }
@@ -158,7 +157,7 @@ for (const viewport of ['390x844', '320x568']) {
         expect(f.under, `${f.text}: progress is the second line`).toBe(true);
         expect(Math.abs(f.barLeft - f.nameLeft) <= 1 || f.barLeft > f.nameLeft, 'the bar starts at the name, not under the icon').toBe(true);
         expect(f.countRight, 'numbers end at the right end of the bar').toBeCloseTo(f.progRight, 0);
-        expect(f.spread).toBeLessThanOrEqual(1);
+        if (viewport === '390x844') expect(f.spread).toBeLessThanOrEqual(1);   // at 320px the gold stands beside the progress (#3085)
         expect(f.outside).toBe(false);
         expect(f.hidden).toBe('true');
         expect(f.ellipsis).toBe('ellipsis');

@@ -35,16 +35,16 @@ test('clickHomeEntry presses a home entry only after the entrance that follows o
       document.head.append(style);
     });
     addEventListener('pointerdown', e => {
-      const fly = (e.target as Element).closest('#m-ach1')?.closest('.fly');
+      const fly = (e.target as Element).closest('#m-quests')?.closest('.fly');
       if (fly) (window as Probe).flyDoneAtPress = fly.getAnimations().every(a => a.playState === 'finished');
     }, true);
   });
   await page.goto('/dist/index.html');
   await expectBooted(page, '#m-onboard');
   await onboard(page, 'Fresh start');
-  await clickHomeEntry(page, '#m-ach1');
+  await clickHomeEntry(page, '#m-quests');
   expect(await page.evaluate(() => (window as Probe).flyDoneAtPress)).toBe(true);
-  await expect(page.locator('#pf-ach')).toBeVisible();   // the achievements, without a tab row (#2325 T4)
+  await expect(page.locator('#goals-tabs')).toBeVisible();
 });
 
 // Under gate load WebKit once left the home nav's 660 ms fly-in unfinished for the whole 5 s expect budget, so

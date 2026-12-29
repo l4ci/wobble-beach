@@ -6,8 +6,6 @@ import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
 import { toast } from '../../../src/ui/components/toast';
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-// The replay fixture omits quest content; dedicated browser cases exercise the quest screen.
-vi.mock('../../../src/ui/components/quests', () => ({ questSummary: () => 'Quests', questOpenCount: () => null, questClaimCount: () => null, questsAllCredited: () => false }));
 import { setLang, t } from '../../../src/i18n';
 import { fakeDom } from './fake-dom';
 import { dismissStack } from '../../../src/ui/dismiss-stack';

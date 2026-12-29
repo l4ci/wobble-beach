@@ -369,7 +369,7 @@ test('a link from card to card keeps the carried dim level @desktop @mobile', as
     pauseAt100();
     const carried = { level: level(), prop: menu.style.getPropertyValue('--dim-level') };
     location.hash = '#/profile/stats';   // card to card
-    await wait(() => !document.getElementById('m-stats')!.hidden);
+    await wait(() => !document.getElementById('m-me')!.hidden);
     return { carried, after: { level: level(), prop: menu.style.getPropertyValue('--dim-level') } };
   });
   expect(result.carried.prop, 'the dim carries the level of the closing dim').not.toBe('');

@@ -11,27 +11,26 @@ async function environmentTab(page: Page, width: number, height: number): Promis
 }
 const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
 
-test('the preview adds no height on a desktop: all eight rows show without scrolling', async ({ page }) => {
+test('the preview adds no height on a desktop: all eight rows keep even steps', async ({ page }) => {
   await environmentTab(page, 1280, 800);
-  const rows = page.locator('#panel-cu-environment > .row');
+  const rows = page.locator('#panel-cu-environment .card-row');
   await expect(rows).toHaveCount(8);
   const tops = await rows.evaluateAll(list => list.map(row => row.getBoundingClientRect().top));
-  // The rows keep the even steps they have without a picture, so the last one ends where it did.
   const step = tops[7] - tops[6];
   for (let i = 1; i < 8; i++) expect(Math.abs(tops[i] - tops[i - 1] - step), `row ${i}`).toBeLessThan(.5);
-  const last = await box(page, '#r-cu-jump'), fade = await box(page, '.cardwrap > .scroll-fade-edge[data-edge=b]');
-  // The last row touches the clear end of the fade by 3.4 px, as it does without the picture.
-  expect(last.y + last.height - fade.y).toBeLessThan(4);
 });
 
-test('the whole preview shows beside the arena row on a phone in landscape', async ({ page }) => {
+test('the whole preview shows beside its two rows on a phone in landscape', async ({ page }) => {
   await environmentTab(page, 844, 390);
-  const preview = await box(page, '#pv-cu-arena'), arena = await box(page, '#r-cu-arena'), tabs = await box(page, '#tabs-cu-');
-  const fade = await box(page, '.cardwrap > .scroll-fade-edge[data-edge=b]');
+  await page.locator('#cu-arena .dd-btn').evaluate(el => { el.scrollIntoView({ block: 'nearest' }); });
+  await page.locator('#cu-daytime .dd-btn').evaluate(el => { el.scrollIntoView({ block: 'nearest' }); });
+  const preview = await box(page, '#pv-cu-arena'), arena = await box(page, '#r-cu-arena'), daytime = await box(page, '#r-cu-daytime');
+  const tabs = await box(page, '#tabs-cu-'), actions = await box(page, '#m-step2 > .actions');
   expect(preview.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
-  expect(preview.y + preview.height).toBeLessThanOrEqual(fade.y);
+  expect(preview.y + preview.height).toBeLessThanOrEqual(actions.y);
   expect(preview.x + preview.width).toBeLessThanOrEqual(arena.x);
-  expect(Math.abs(preview.y + preview.height / 2 - arena.y - arena.height / 2)).toBeLessThanOrEqual(2);
+  expect(preview.y).toBeGreaterThanOrEqual(arena.y);
+  expect(preview.y + preview.height).toBeLessThanOrEqual(daytime.y + daytime.height);
 });
 
 for (const [width, height] of [[1280, 800], [844, 390]]) test(`the narrow lobby column keeps the preview above its rows at ${width}x${height}`, async ({ page }) => {

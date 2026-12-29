@@ -513,15 +513,16 @@ for (const [width, height, touch] of [[1280, 800, false], [768, 1024, true], [32
 
 test('online-lobby keeps separate rule drafts and emits the selected room rules', async ({ page }) => {
   const frame = await openCase(page, 'online-lobby', { query: pristine });
-  const sets = frame.locator('#ol-sets').getByRole('combobox');
-  await sets.focus(); await sets.press('Enter'); await sets.press('End'); await sets.press('Enter');
+  const sets = frame.locator('#ol-sets').getByRole('button', { name: 'Best of 5' });
+  await sets.focus(); await sets.press('Enter');
   await expect(sets).toBeFocused();
-  await expect(sets).toContainText('Best of 5');
+  await expect(sets).toHaveAttribute('aria-pressed', 'true');
   await frame.locator('#ol-rules button').last().click();
   const custom = frame.locator('#ol-custom');
-  await expect(custom.getByRole('combobox', { includeHidden: true })).toHaveCount(13);
-  await expect(custom.locator('.chips .chip')).toHaveCount(8);
-  await expect(custom.locator('#reset-olcu-')).toHaveCount(1);
+  await expect(custom.getByRole('combobox', { includeHidden: true })).toHaveCount(12);
+  await expect(custom.locator('.strip-opt')).toHaveCount(5);
+  await expect(custom.locator('.swt')).toHaveCount(3);
+  await expect(frame.locator('#ol-go > #reset-olcu-')).toBeVisible();
   const points = custom.getByRole('combobox', { name: /Punkte/ });
   await points.focus(); await points.press('Enter'); await points.press('Home'); await points.press('Enter');
   await expect(points).toContainText('bis 5');
@@ -529,7 +530,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await expect(points).toHaveAttribute('aria-expanded', 'false');
   await expect(frame.locator('#m-online')).toBeVisible();
   await frame.locator('#ol-rules button').first().click();
-  await expect(frame.locator('#ol-sets [role=combobox]')).toContainText('Best of 5');
+  await expect(sets).toHaveAttribute('aria-pressed', 'true');
   await frame.locator('#ol-rules button').last().click();
   await expect(custom.getByRole('combobox', { name: /Punkte/ })).toContainText('bis 5');
   // Keyboard, not a click: with seventeen custom rows the button lies below the catalog page's own viewport.
@@ -537,7 +538,7 @@ test('online-lobby keeps separate rule drafts and emits the selected room rules'
   await event(page, /online.host:.*"setsMode":5.*"on":true.*"points":5/);
 });
 
-// Shared custom editor: dropdowns align within a tab, stacking below labels on narrow cards.
+// Shared custom editor: dropdowns align within a tab and never cover their label.
 for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (const viewport of ['1280x800', '844x390', '390x844', '320x568']) {
   test(`online-lobby: rule dropdowns align within each tab (${locale} ${viewport})`, async ({ page }) => {
     const frame = await openCase(page, 'online-lobby', { query: `${pristine}&locale=${locale}&viewport=${viewport}` });
@@ -549,20 +550,17 @@ for (const locale of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr']) for (cons
       const rows = await root.locator('[role=tabpanel]:visible .row').evaluateAll(els => els.flatMap(row => {
         const box = row.querySelector('[role=combobox]');
         if (!box) return [];
-        const label = row.querySelector('.rule-label')!.getBoundingClientRect(), control = box.getBoundingClientRect();
-        return [{ left: control.left, width: control.width, labelLeft: label.left, labelBottom: label.bottom, top: control.top }];
+        const label = row.querySelector('.row-name')!.getBoundingClientRect(), control = box.getBoundingClientRect();
+        return [{ left: control.left, width: control.width, labelRight: label.right, labelBottom: label.bottom, top: control.top }];
       }));
       total += rows.length;
       for (const row of rows) {
         expect(row.left).toBeCloseTo(rows[0].left, 0);
         expect(row.width).toBeCloseTo(rows[0].width, 0);
-        if (Number(viewport.split('x')[0]) <= 600) {
-          expect(row.left).toBeCloseTo(row.labelLeft, 0);
-          expect(row.top).toBeGreaterThanOrEqual(row.labelBottom);
-        }
+        expect(row.left >= row.labelRight || row.top >= row.labelBottom, 'the control stands beside or below its label').toBe(true);
       }
     }
-    expect(total).toBe(13);
+    expect(total).toBe(12);
   });
 }
 

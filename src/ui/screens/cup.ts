@@ -16,6 +16,7 @@ import { chips, keepControlFocus } from '../components/chips';
 import { closeButton } from '../components/close-button';
 import { createPodium } from '../components/podium';
 import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
+import { resetButtonHtml } from '../components/custom-rule-controls';
 import { tourRuleLine, tourRulePills } from '../components/rule-pills';
 import { toast } from '../components/toast';
 import type { SessionQuery } from '../context';
@@ -296,7 +297,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     form.hidden = !making; top.hidden = making || offered() !== null; main.hidden = making;
     $('cup-link').hidden = making || listing || v.linked || (v.phase !== 'room' && v.phase !== 'running');
     if (v.phase !== 'over') { showPodium([], false); setPrize(null); }
-    if (making) { drawForm(); writeFoot(editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>${button('save', 'cup.save', 'primary')}` : button('open', 'cup.openRoom', 'primary')); return; }
+    // The foot first: the rules draw their reset button in it.
+    if (making) { writeFoot(`${editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>` : ''}${resetButtonHtml('cupcu-')}${editing ? button('save', 'cup.save', 'primary') : button('open', 'cup.openRoom', 'primary')}`); drawForm(); return; }
     if (listing) { drawList(v); return; }
     if (inviting && invites) { drawInvites(invites); return; }
     switch (v.phase) {

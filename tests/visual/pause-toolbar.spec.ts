@@ -76,21 +76,19 @@ test('Settings sits in the pause list and returns to the paused match @desktop',
 });
 
 for (const how of ['button', 'Escape'] as const) {
-  test(`Stats & achievements sits below Settings, keeps the match paused and returns via ${how} @desktop`, async ({ page }) => {
+  test(`Statistics sits below Settings, keeps the match paused and returns via ${how} @desktop`, async ({ page }) => {
     await boot(page);
     await startBotMatch(page);
     await page.click('#menubtn'); await finishAnimations(page);
-    await expect(page.locator('#p-stats')).toHaveText('Stats & achievements');
+    await expect(page.locator('#p-stats')).toHaveText('Statistics');
     await page.click('#p-stats');
-    await expect(page.locator('#m-stats')).toBeVisible();
-    await expect(page.locator('#st-tabs button')).toHaveCount(2);
-    // Switching chips does not change where Back goes.
-    await page.click('#st-tab-ach');
-    await page.click('#st-tab-stats');
+    await expect(page.locator('#m-me')).toBeVisible();
+    // Edit and Public profile would leave the match.
+    await expect(page.locator('#me-actions')).toBeHidden();
     expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
-    if (how === 'button') await page.click('#st-back'); else await page.keyboard.press('Escape');
+    if (how === 'button') await page.click('#me-back'); else await page.keyboard.press('Escape');
     await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('#m-stats')).toBeHidden();
+    await expect(page.locator('#m-me')).toBeHidden();
     await expect(page.locator('#p-stats')).toBeFocused();
     expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
     await page.click('#p-resume');
@@ -98,28 +96,33 @@ for (const how of ['button', 'Escape'] as const) {
   });
 }
 
-// #2325 T4: only the pause list keeps both chips; X leaves both tabs for the pause list in one step, not via the sibling tab.
-test('Stats over a paused match: X skips the sibling tab and returns to the pause list @desktop @mobile', async ({ page }) => {
+// #3085: the statistics and the achievements are two entries of the pause list; each X leads back to its own entry.
+test('My profile and Goals over a paused match return to the pause list @desktop @mobile', async ({ page }) => {
   const errors = collectPageErrors(page);
   await boot(page);
   await startBotMatch(page);
   await page.click('#menubtn'); await finishAnimations(page);
   const pause = page.url();
   await page.click('#p-stats');
-  await expect(page.locator('#m-stats')).toBeVisible();
-  await page.click('#st-tab-ach');
-  await expect(page).toHaveURL(/#\/profile\/achievements$/);
-  await page.click('#st-tab-stats');
-  await expect(page).toHaveURL(/#\/profile\/stats$/);
-  await page.goBack();
-  await expect(page).toHaveURL(/#\/profile\/achievements$/);
-  await expect(page.locator('#st-tabs')).toBeVisible();   // still over the pause list
-  await page.goForward();
-  await expect(page).toHaveURL(/#\/profile\/stats$/);
-  const length = await page.evaluate(() => history.length);
-  await page.click('#st-back');
+  await expect(page.locator('#m-me')).toBeVisible();
+  await expect(page.locator('#m-me [role=tablist]')).toHaveCount(0);
+  await page.click('#me-back');
+  await expect(page.locator('#p-stats')).toBeFocused();
+  // The former address of the achievements opens their tab of Goals, still over the pause list.
+  await page.evaluate(() => { location.hash = '/profile/achievements'; });
+  await expect(page).toHaveURL(/#\/quests$/);
+  await expect(page.locator('#goals-tab-ach')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#pf-ach .achr').first()).toBeVisible();
+  await expect(page.locator('#pf-ach .ach-claim')).toHaveCount(0);   // a running preview pays nothing
+  await page.click('#quest-close');
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#m-stats')).toBeHidden();
+  await expect(page.locator('#p-quests')).toBeFocused();
+  await page.click('#p-stats');
+  await expect(page).toHaveURL(/#\/me$/);
+  const length = await page.evaluate(() => history.length);
+  await page.click('#me-back');
+  await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-me')).toBeHidden();
   expect(page.url()).toBe(pause);
   expect(await page.evaluate(() => history.length)).toBe(length);
   expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');

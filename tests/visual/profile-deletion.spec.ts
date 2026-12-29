@@ -34,19 +34,17 @@ async function confirmDeletion(page: Page): Promise<void> {
 
 for (const lang of ['de', 'en']) test(`stats and achievements keep navigation without a reset (${lang}) @desktop @mobile`, async ({ page }) => {
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.player['bv.settings']), lang }) });
-  // #2325 T4: the statistics open from the own card, the achievements from the home entry.
+  // The statistics are on My profile (#3076), the achievements open from the home entry.
   await settleHome(page);
   await page.click('#m-profile1'); await page.click('#pm-me');
-  await page.click('#me-stats');
-  await expect(page.locator('#pf-stats .beach')).toBeVisible();
+  await expect(page.locator('#pf-stats [data-stat="games"]')).toBeVisible();
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await expect(page.locator('#pf-del')).toBeHidden();
-  await page.click('#st-back');
   await page.click('#me-back');
-  await page.click('#m-ach1');
+  await page.click('#m-quests'); await page.click('#goals-tab-ach');
   await expect(page.locator('#pf-ach .achr')).not.toHaveCount(0);
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
-  await page.click('#st-back');
+  await page.click('#quest-close');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 
@@ -105,9 +103,8 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
   await clickHomeEntry(page, '#m-profile1'); await page.click('#pm-me');
-  await page.click('#me-stats');
-  await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no match yet: the empty screen (#2881)
-  await expect(page.locator('#pf-stats [data-stat]')).toHaveCount(0);
+  await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no match yet (#2881)
+  await expect(page.locator('#pf-stats [data-stat="points"] b')).toHaveText('0 : 0');
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
   if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);

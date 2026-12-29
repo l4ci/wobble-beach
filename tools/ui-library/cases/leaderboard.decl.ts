@@ -43,7 +43,8 @@ export const obligations: readonly Obligation[] = [
   // The own profile card (#2325 T4), opened by the home profile pill: signed in, inactive, guest, Purist.
   at(`${U}own-profile.ts`, 'ui-module', 'screen module', ['public', 'guest'], ['own-profile']),
   at('src/ui/screens/defs.ts', 'screen:m-me', 'own profile screen', ['public', 'inactive', 'guest', 'long-name', 'purist'], ['own-profile']),
-  at(`${U}own-profile.ts`, 'control:button', 'Edit, Statistics and Public profile', ['public', 'guest'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-edit', 'Edit', ['public', 'guest'], ['own-profile']),
+  at(`${U}own-profile.ts`, 'control:button#me-public', 'Public profile', ['public', 'guest'], ['own-profile']),
   at(`${C}profile-rank.ts`, 'ui-module', 'rank in words', ['public', 'inactive'], ['own-profile']),
   // The own public page (#2888): its link, and who sees it.
   at(`${U}player.ts`, 'control:button#pl-share', 'share link button', ['own-public', 'own-friends', 'own-private'], ['player-own']),

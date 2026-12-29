@@ -110,7 +110,7 @@ test('settings: the admin entry and the version number live in the settings (#11
 
 test('home: Purist hides inventory, replays and achievements docks and the account nudge', async ({ page }) => {
   const frame = await openCase(page, 'home-purist');
-  for (const id of ['m-inv1', 'm-replays1', 'm-ach1']) await expect(frame.locator(`#${id}`), id).toBeHidden();
+  for (const id of ['m-inv1', 'm-replays1', 'm-quests']) await expect(frame.locator(`#${id}`), id).toBeHidden();
   await expect(frame.locator('#m-account-nudge')).toBeHidden();
   await expect(frame.locator('#m-playbig')).toBeVisible();
   await expect(frame.locator('#m-gold')).toBeHidden();
@@ -333,7 +333,7 @@ for (const viewport of ['844x390', '740x360', '640x360']) {
         }
       });
       await expect(frame.locator('.home-quick button:visible')).toHaveCount(id === 'home-again-none' ? 1 : 2);
-      for (const selector of ['#m-inv1', '#m-quests', '#m-ach1']) {
+      for (const selector of ['#m-inv1', '#m-quests']) {
         await expect(frame.locator(selector)).toHaveCSS('height', '48px');
       }
       await expect(frame.locator('#m-playbig')).toHaveCSS('height', '48px');
@@ -506,17 +506,15 @@ test('credits: shared title, native anchors and branded background', async ({ pa
   await expect(frame.locator('#m-title')).not.toHaveText('');
 });
 
-test('stats: the home entry shows achievements only, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {
+test('achievements: they are the third tab of Goals and Close reports its opener; Purist keeps the statistics on My profile', async ({ page }) => {
   let frame = await openCase(page, 'stats-achievements', { query: '&verify=off' });
-  await expect(frame.locator('.sect[data-sec="ach"]')).toBeVisible();
-  await expect(frame.locator('.sect[data-sec="stats"]')).toBeHidden();
-  // #2325 T4: the statistics open from the own card; the tab switch over the pause list is the case's tab-switch state.
-  await expect(frame.locator('#st-tabs')).toBeHidden();
-  await frame.locator('#st-back').click();
-  await expect(page.locator('#events')).toContainText('stats.back');
+  await expect(frame.locator('#pf-ach .achr').first()).toBeVisible();
+  await expect(frame.locator('#goals-tab-ach')).toHaveAttribute('aria-selected', 'true');
+  await frame.locator('#quest-close').click();
+  await expect(page.locator('#events')).toContainText('goals.back');
   frame = await openCase(page, 'stats-purist', { query: '&verify=off' });
-  await expect(frame.locator('#st-tab-ach')).toBeHidden();
-  await expect(frame.locator('#pf-stats')).toBeVisible();
+  await expect(frame.locator('#m-me [role=tablist]')).toHaveCount(0);
+  await expect(frame.locator('#pf-stats .st-tile')).toHaveCount(9);
 });
 
 for (const viewport of ['390x844', '844x390', '1280x800']) {
@@ -902,12 +900,12 @@ for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-u
   test(`achievement home badge follows claimable rows: ${state}`, async ({ page }) => {
     await loadLang('en'); setLang('en');
     await openVerifiedFrame(page, 'home-ach-claims', state, 'noon', { locale: 'en' });
-    const badge = page.locator('#m-ach1-badge'), entry = page.locator('#m-ach1');
+    const badge = page.locator('#m-quests-badge'), entry = page.locator('#m-quests');
     const count = state === 'claims-open' ? 16 : state === 'claims-server' ? 1 : 0;
     if (count) {
       await expect(badge).toBeVisible();
       await expect(badge).toHaveText(String(count));
-      await expect(entry).toHaveAccessibleName(`${t('menu.main.achievements')} · ${t('screens.ach.openClaims', { n: count })}`);
+      await expect(entry).toHaveAccessibleName(`${t('quests.title')} · ${t('quests.claimCount', { n: count })}`);
     } else {
       await expect(badge).toBeHidden();
       await expect(entry).not.toHaveAttribute('aria-label');

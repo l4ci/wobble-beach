@@ -6,8 +6,7 @@ import { finishAnimations } from './scenarios';
 
 const MENUS: { name: string; button: string; row?: string; id: string; path: string; back: string }[] = [
   { name: 'Play', button: '#m-playbig', id: 'm-sub', path: '/play', back: '#m-sub-back' },
-  { name: 'Quests', button: '#m-quests', id: 'm-quests-screen', path: '/quests', back: '#quest-close' },
-  { name: 'Achievements', button: '#m-ach1', id: 'm-stats', path: '/profile/achievements', back: '#st-back' },
+  { name: 'Goals', button: '#m-quests', id: 'm-quests-screen', path: '/quests', back: '#quest-close' },
   { name: 'Profile', button: '#m-profile1', row: '#pm-me', id: 'm-me', path: '/me', back: '#me-back' },   // through the first row of the profile menu
   { name: 'Watch', button: '#m-replays1', id: 'm-replays', path: '/watch', back: '#m-replays-back' },
   { name: 'News', button: '#m-news-icon', id: 'm-news', path: '', back: '#m-news-back' },
@@ -80,7 +79,7 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   await settle(page);
   expect((await camera(page)).cur, 'entry from court').toEqual(home);
   await page.evaluate(() => { location.hash = '/profile/achievements'; });
-  await expect(page.locator('#m-stats')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-quests-screen')).toHaveJSProperty('hidden', false);
   await settle(page);
   expect((await camera(page)).cur, 'sibling screen').toEqual(home);
   await page.evaluate(() => { location.hash = ''; });

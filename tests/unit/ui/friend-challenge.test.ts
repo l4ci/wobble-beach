@@ -184,11 +184,11 @@ describe('2328 friend challenge dialog', () => {
     s.port.confirm = vi.fn(rules => { s.view.rules = rules; s.view.state = 'waiting'; });
     try {
       d.q('fc-rule-speed').querySelectorAll('button')[1].fire('click');
-      d.q('fc-rule-sets').querySelectorAll('[role="option"]')[2].fire('click');
+      d.q('fc-rule-sets').querySelectorAll('button')[2].fire('click');
       d.q('fc-rule-rules').querySelectorAll('button')[1].fire('click');
       d.q('fccu-points').querySelectorAll('[role="option"]')[0].fire('click');
       d.q('fc-rule-rules').querySelectorAll('button')[0].fire('click');
-      expect(d.q('fc-rule-speed').querySelectorAll('button')[1].classList.contains('on')).toBe(true);
+      expect(d.q('fc-rule-speed').querySelectorAll('button')[1].getAttribute('aria-pressed')).toBe('true');
       d.q('fc-rule-rules').querySelectorAll('button')[1].fire('click');
       expect(s.port.confirm).not.toHaveBeenCalled();
       d.q('fc-send').fire('click');

@@ -3,7 +3,7 @@ import { SCREEN_IDS, type ScreenId } from '../../../src/config/screens';
 import { createScreenLeave } from '../../../src/app/navigation/screen-leave';
 import { createReplayPlayback } from '../../../src/app/replay-playback';
 
-type Call = 'replay' | 'watch' | 'quests' | 'stats' | 'profile' | 'inventory' | 'settings';
+type Call = 'replay' | 'watch' | 'quests' | 'ownProfile' | 'profile' | 'inventory' | 'settings';
 
 function fixture(state: { replayOpen?: boolean; watching?: boolean; questsHidden?: boolean; settingsTarget?: boolean } = {}) {
   const calls: Call[] = [];
@@ -12,7 +12,7 @@ function fixture(state: { replayOpen?: boolean; watching?: boolean; questsHidden
     replay: { open: () => player, close: () => { calls.push('replay'); player = false; } },
     watch: { open: () => state.watching ?? false, close: () => { calls.push('watch'); } },
     quests: { hidden: () => state.questsHidden ?? true, leave: () => { calls.push('quests'); } },
-    stats: { leave: () => { calls.push('stats'); } },
+    ownProfile: { leave: () => { calls.push('ownProfile'); } },
     profile: { leave: () => { calls.push('profile'); } },
     inventory: { close: () => { calls.push('inventory'); } },
     settings: { target: () => state.settingsTarget ? 'pause' : null, close: () => { calls.push('settings'); } },
@@ -21,7 +21,7 @@ function fixture(state: { replayOpen?: boolean; watching?: boolean; questsHidden
 }
 
 // Every address route intake distinguishes, plus one it does not know.
-const PATHS = ['', '/onboarding', '/settings', '/play', '/play/bot', '/play/online/status', '/profile', '/profile/account', '/account',
+const PATHS = ['', '/me', '/onboarding', '/settings', '/play', '/play/bot', '/play/online/status', '/profile', '/profile/account', '/account',
   '/profile/invite', '/profile/stats', '/profile/achievements', '/inventory', '/replays', '/replays/view', '/watch', '/watch/match', '/credits', '/career',
   '/news/n1', '/leaderboard', '/p/AbCdEfGhIjKlMnOpQrSt-_', '/admin', '/tournament', '/match/bot', '/match/bot/pause', '/nope'];
 
@@ -30,7 +30,7 @@ const PATHS = ['', '/onboarding', '/settings', '/play', '/play/bot', '/play/onli
  * profile (`/p/<id>`) opened from the leaderboard keeps the profile under it, like the leaderboard does; and #2373: a player
  * profile opened from a name in the replay viewer keeps the replay under it until the way leads elsewhere.
  * #2888: no panel keeps the profile editor or the statistics under it any more, the Account panel belongs to the Settings transaction
- * like the editor, and `/profile/invite` leads to Friends.
+ * like the editor, and `/profile/invite` leads to Friends. #3076: `/profile/stats` is the former address of My profile.
  */
 function routeBefore(previous: ScreenId | null, path: string, settingsTarget: boolean): { calls: Call[]; returned: boolean } {
   const editor = ['/settings', '/account', '/profile', '/profile/account'].includes(path);
@@ -38,7 +38,7 @@ function routeBefore(previous: ScreenId | null, path: string, settingsTarget: bo
   if ((previous === 'm-replay-viewer' || previous === 'm-player') && path !== '/replays/view' && !path.startsWith('/p/')) calls.push('replay');
   if (previous === 'm-watch-view' && path !== '/watch/match') calls.push('watch');
   if (previous === 'm-quests-screen') calls.push('quests');
-  if (previous === 'm-stats' && path !== '/profile/stats' && path !== '/profile/achievements') calls.push('stats');
+  if (previous === 'm-me' && path !== '/me' && path !== '/profile/stats') calls.push('ownProfile');
   if (previous === 'm-profile' && path !== '/profile') calls.push('profile');
   if (previous === 'm-inventory' && path !== '/inventory') calls.push('inventory');
   const settings = (previous === 'm-settings' || previous === 'm-profile' || previous === 'm-account') && !editor && settingsTarget;
@@ -133,7 +133,7 @@ describe('screen leave table', () => {
     const playback = createReplayPlayback(S, replayState);
     const leave = createScreenLeave({
       replay: { open: () => !!S.replayPlayer, close: () => playback.close() }, watch: { open: () => false, close: vi.fn() },
-      quests: { hidden: () => true, leave: vi.fn() }, stats: { leave: vi.fn() }, profile: { leave: vi.fn() },
+      quests: { hidden: () => true, leave: vi.fn() }, ownProfile: { leave: vi.fn() }, profile: { leave: vi.fn() },
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     });
     leave.route('m-replay-viewer', '/replays');

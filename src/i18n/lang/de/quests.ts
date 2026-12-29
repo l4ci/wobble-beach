@@ -1,8 +1,6 @@
 import type { Msg } from '../../types';
 export const deQuests = {
-  "quests.title": "Quests",
-  "quests.openCount": "{n} offene {n|Quest|Quests}",
-  "quests.allDone": "Alle Quests erledigt",
+  "quests.title": 'Ziele',
   "quests.daily": "Heute",
   "quests.weekly": "Diese Woche",
   "quests.profile": "Profil",
@@ -54,7 +52,6 @@ export const deQuests = {
   "quests.help.W04": "Spiele {n} Matches gegen einen Bot, die Stufe ist egal, und beende sie regulär.",
   "quests.help.W05": "Beende {n} Matches regulär.",
   "quests.help.W15": "Beende {n} Matches des Wochen-Events {name} regulär, gegen einen Bot jeder Stufe oder online. Ein Sieg ist nicht nötig. Die Quest endet mit dem Event.",
-  "quests.summary": "Quests, heute {daily} von 3, Woche {weekly} von {weeklyTotal}",
   "quests.ready": "Quest geschafft: {n} Gold abholen",
   "quests.claimed": "+{n} Gold",
   "quests.claimAria": "{n} Gold für {name} holen",

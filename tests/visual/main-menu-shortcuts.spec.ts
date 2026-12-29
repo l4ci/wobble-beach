@@ -99,8 +99,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
 
 test('bottom bar follows profile and Purist through settings and menu returns; inventory buys and equips @desktop @mobile', async ({ page, browserName }) => {
   await expect(page.locator('#m-shop1')).toHaveCount(0);
-  // Tab order is DOM order: Umkleide, Spielen, (Quests), Erfolge. Watch moved to the top rail, before them.
-  const chain = ['#m-playbig', ...(await page.locator('#m-quests').isVisible() ? ['#m-quests'] : []), '#m-ach1'];
+  // Tab order is DOM order: Umkleide, Spielen, Ziele. Watch moved to the top rail, before them.
+  const chain = ['#m-playbig', '#m-quests'];
   await page.locator('#m-inv1').focus();
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   for (const next of chain) {
@@ -117,7 +117,7 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
   await page.click('#m-settings-back');
   await expect(page.locator('#m-inv1')).toBeHidden();
   await expect(page.locator('#m-replays1')).toBeHidden();
-  await expect(page.locator('#m-ach1')).toBeHidden();
+  await expect(page.locator('#m-quests')).toBeHidden();
   await expect(page.locator('#m-playbig')).toBeVisible();   // Spielen stays when the entries around it go
   await page.click('#settings-button');
   await page.locator('#c-purist .swt').click();

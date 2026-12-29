@@ -28,9 +28,9 @@ test('change rules opens the popup with the seventeen rules; a change shows at o
   await expect(dialog, "expected dialog 'Regeln' to be visible").toBeVisible();
   await expect(edit).toHaveAttribute('aria-expanded', 'true');
   // The same seventeen controls as the solo setup: speed, sets, points, lead, gravity, ball, touches, net height, bounce, wobble size, golden point, time limit, catch-up, speed-up rally, jump power, arena and time of day.
-  await expect(dialog.locator('.row.cu')).toHaveCount(17);
-  await expect(dialog.locator('[role=combobox]')).toHaveCount(13);
-  await expect(dialog.locator('#tcu-deuce .chip')).toHaveCount(2);
+  await expect(dialog.locator('.card-row')).toHaveCount(17);
+  await expect(dialog.locator('[role=combobox]')).toHaveCount(12);
+  await expect(dialog.locator('#tcu-deuce .strip-opt')).toHaveCount(2);
   await expect(dialog.locator('#tcu-points [role=combobox]')).toContainText('bis 21');
   await pick(page, '#tcu-points', 'bis 10');
   await expect(page.locator('#t-pills .pill').nth(2), "expected pill 'bis 10'").toHaveText(/bis 10/);
@@ -94,7 +94,7 @@ test('below 15 points the setup says this tournament pays no tournament prize; a
   await pick(page, '#tcu-points', 'bis 5');
   await page.keyboard.press('Escape');
   await expect(hint).toBeVisible();
-  await page.locator('#t-rules .chip').first().click();   // Standard
+  await page.locator('#t-rules .strip-opt').first().click();   // Standard
   await expect(hint).toBeHidden();
   await expect(page.locator('#t-rules-edit')).toBeHidden();
 });
@@ -106,9 +106,9 @@ test('three players in single elimination: the setup says the prize needs two wi
   const hint = page.locator('#t-award-hint');
   await expect(hint).toBeVisible();
   await expect(hint).toHaveText('Der Turnierpreis braucht 2 Siege. Ein Freilos zählt nicht.');
-  await page.locator('#t-format .chip').nth(1).click();   // Double
+  await page.locator('#t-format .strip-opt').nth(1).click();   // Double
   await expect(hint).toBeHidden();
-  await page.locator('#t-format .chip').first().click();   // Single
+  await page.locator('#t-format .strip-opt').first().click();   // Single
   await expect(hint).toBeVisible();
   await page.locator('#t-players > .slot.add').click();   // four players: no bye
   await expect(page.locator('#t-players > .slot:not(.add)')).toHaveCount(4);
@@ -139,7 +139,7 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
     await open(page, locale, size);
     // Points 10: the hint shows too.
     await page.evaluate(() => { const api = Reflect.get(window, '__wbSetup') as { ctx: { session: { custom: { points: number } } }; render(): void }; api.ctx.session.custom.points = 10; api.render(); });
-    for (const selector of ['#t-rules .chip', '#t-pills .pill', '#t-rules-edit', '#t-noprize', '#t-format .chip']) {
+    for (const selector of ['#t-rules .strip-opt', '#t-pills .pill', '#t-rules-edit', '#t-noprize', '#t-format .strip-opt']) {
       for (const node of await page.locator(selector).all()) {
         await node.scrollIntoViewIfNeeded();
         const box = (await node.boundingBox())!;
@@ -149,6 +149,7 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
     }
     await page.locator('#t-rules-edit').click();
     await settled(page, '#t-rules-pop');
+    await page.mouse.move(0, 0);   // a help button that scrolls under the resting mouse opens its tip over the rows
     const facts = await page.locator('#t-rules-pop .board').evaluate(el => {
       const box = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       const body = el.querySelector<HTMLElement>('.board-body')!;
@@ -156,14 +157,15 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
     });
     expect(facts.inside, `${where}: popup inside the viewport`).toBe(true);
     expect(facts.wide, `${where}: popup body has no sideways scroll`).toBe(false);
-    for (const control of await page.locator('#t-rules-pop :is([role=combobox], .chip, .pclose)').all()) {
+    for (const control of await page.locator('#t-rules-pop :is([role=combobox], .strip-opt, .swt, .pclose)').all()) {
       await control.evaluate(el => { const panel = el.closest('[role=tabpanel]'); if (panel) document.querySelector<HTMLButtonElement>(`[aria-controls="${panel.id}"]`)!.click(); });
-      await control.scrollIntoViewIfNeeded();
+      // The way the arrow keys and the gamepad scroll: a control behind the tab bar comes out below it.
+      await control.evaluate(el => { el.scrollIntoView({ block: 'nearest' }); });
       await expect(control, `${where}: control in view`).toBeInViewport({ ratio: 1 });
       expect(await control.evaluate(el => {
-        const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      }), `${where}: control hit target`).toBe(true);
+        const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return el.contains(hit) ? '' : `${el.closest('[id]')?.id} at ${Math.round(r.top)}-${Math.round(r.bottom)} is under ${hit?.closest('[id]')?.id} .${hit?.className}`;
+      }), `${where}: control hit target`).toBe('');
     }
     expect(await page.locator('#t-rules-pop-title').evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${where}: popup title not cut`).toBe(true);
     for (const label of await page.locator('#t-rules-pop .rl').all()) {
@@ -172,7 +174,7 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
   }
 });
 
-// A locked rule chip (the pause, a running bracket) takes the keyboard focus but never writes: pointer-events:none only stops the
+// A locked rule option (the pause, a running bracket) takes the keyboard focus but never writes: pointer-events:none only stops the
 // mouse, so Enter and Space reached the pick handler before.
 test('Enter and Space on a locked rule chip in the pause leave the rules unchanged', async ({ page }) => {
   await openVerifiedFrame(page, 'setup-paused', 'custom-locked');
@@ -180,18 +182,18 @@ test('Enter and Space on a locked rule chip in the pause leave the rules unchang
   const rules = () => page.evaluate(() => { const s = (Reflect.get(window, '__wbSetup') as Api).ctx.session; return JSON.stringify([s.custom, s.setsMode, s.turbo, s.level]); });
   const before = await rules();
   for (const host of ['#c-rules', '#cu-deuce']) {
-    const chips = page.locator(`${host}.locked .chip`);
+    const chips = page.locator(`${host}.locked .strip-opt`);
     await expect(chips).toHaveCount(2);
     for (const key of ['Enter', 'Space']) {
       for (let i = 0; i < 2; i++) { await chips.nth(i).focus(); await page.keyboard.press(key); }
       expect(await rules(), `${host} ${key}`).toBe(before);
     }
   }
-  // Sets, Tempo and the bot level are locked chips of the same kind (shown with Custom off).
+  // Sets, Tempo and the bot level are locked strips of the same kind (shown with Custom off).
   await page.evaluate(() => { const api = Reflect.get(window, '__wbSetup') as Api & { render(): void }; api.ctx.session.custom.on = false; api.render(); });
   const standard = await rules();
   for (const host of ['#c-sets', '#c-speed', '#c-diff']) {
-    const chips = page.locator(`${host}.locked .chip`);
+    const chips = page.locator(`${host}.locked .strip-opt`);
     const n = await chips.count();
     expect(n, host).toBeGreaterThan(1);
     for (const key of ['Enter', 'Space']) {

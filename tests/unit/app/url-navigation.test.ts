@@ -325,7 +325,7 @@ describe('profile Close parent', () => {
   const facts: NavFacts = {
     href: 'https://wobble.test/', hasProfile: true, accountEnabled: true, accountReady: true, sessionUnknown: false, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
     visible: 'm-profile', route: '/profile', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
-    from: { stats: 'home', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
+    from: { ownProfile: 'menu', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
   };
   const profileParent = (): string | undefined => {
     const fx = stepDestination(initDestinations({ login: null, deletion: null, hint: null }), { kind: 'back', button: 'pf-back' }, facts).effects.at(-1);

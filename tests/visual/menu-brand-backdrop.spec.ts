@@ -22,7 +22,7 @@ test('logo stays behind the scrim without replaying while home-backed cards open
   await page.evaluate(() => { (window as any).__brandStarts = 0; document.addEventListener('animationstart', e => { if ((e.target as HTMLElement).closest('#m-brand')) (window as any).__brandStarts++; }, true); });
   const home = await brandState(page);
   expect(home.hidden).toBe(false);
-  for (const [open, card, close] of [['#settings-button #settings-credits', '#m-credits', '#m-credits-back'], ['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-ach1', '#m-stats', '#st-back'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
+  for (const [open, card, close] of [['#settings-button #settings-credits', '#m-credits', '#m-credits-back'], ['#m-replays1', '#m-replays', '#m-replays-back'], ['#m-quests', '#m-quests-screen', '#quest-close'], ['#settings-button', '#m-settings', '#m-settings-back']] as const) {
     for (const step of open.split(' ')) await page.click(step);   // the credits open from the settings (#1233)
     await expect(page.locator(card)).toHaveJSProperty('hidden', false);
     if (card === '#m-credits') {
@@ -43,7 +43,7 @@ test('logo stays behind the scrim without replaying while home-backed cards open
     expect(behind).toMatchObject({ hidden: false, inert: true, count: 1 });
     expect(behind.box).toEqual(home.box);
     // A screen in the menu style hides the logo while its panel is open (#3074); it keeps its place for the way back.
-    for (const part of ['.logo', '.menu-subtitle']) await expect(page.locator(`#m-brand ${part}`)).toBeVisible({ visible: card !== '#m-settings' });
+    for (const part of ['.logo', '.menu-subtitle']) await expect(page.locator(`#m-brand ${part}`)).toBeVisible({ visible: card !== '#m-settings' && card !== '#m-quests-screen' });
     await expect(page.locator('#m-brand .menu-version')).toHaveCount(1);   // the version stays above the logo (#1232)
     await expect(page.locator('#version')).toBeHidden();
     // #menu must not scroll sideways: the rotated logo overflows it by a few px on narrow screens (focus would scroll it)

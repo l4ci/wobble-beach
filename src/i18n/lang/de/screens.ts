@@ -178,7 +178,6 @@ export const deScreens = {
   'screens.ach.claimAria': "{gold} Gold für {name} holen",
   'screens.ach.claimedTitle': "+{gold} Gold",
   'screens.ach.rewardReady': "Belohnung bereit: {gold} Gold",
-  'screens.ach.openClaims': "{n} {n|Belohnung|Belohnungen} abzuholen",
 
   // ----- Shop, wardrobe -----
   'screens.shop.owned': 'Im Besitz',

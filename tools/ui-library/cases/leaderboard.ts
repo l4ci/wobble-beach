@@ -352,9 +352,9 @@ async function mountOwnCase(fixture: FixtureContext, view: LeaderboardView = { s
     ...ctx,
     cloud: { ...cloudOf(ctx), account: { get view() { return state.guest ? { ...ctx.cloud!.account.view, session: null } : ctx.cloud!.account.view; } } },
     query: { get features() { return { ...ctx.query.features, progression: !state.purist }; } },
-    actions: { showProfile: from => fixture.emit({ name: 'own.edit', value: from }), showStats: (from, tab) => fixture.emit({ name: 'own.stats', value: `${from}:${tab}` }), openPlayer: id => fixture.emit({ name: 'own.public', value: id }) },
-    home: { to: () => fixture.emit({ name: 'own.back' }) },
-  });
+    actions: { showProfile: from => fixture.emit({ name: 'own.edit', value: from }), openPlayer: id => fixture.emit({ name: 'own.public', value: id }) },
+    home: { to: id => fixture.emit({ name: 'own.home', value: id }) },
+  }, from => fixture.emit({ name: 'own.back', value: from }));
   ctx.router.register(handle.def, handle.el);
   state.render = handle.render;
   own = state;
@@ -381,20 +381,20 @@ const ownModesCase: LibraryCase = {
 };
 const ownCase: LibraryCase = {
   ...decl('own-profile'), title: 'My profile · every state', group: 'Screens', owners: ['m-me'],
-  description: 'The active player (#2888), opened from the menu under the home profile button: the beach with the wobble in the equipped look, name with flag, level, leaderboard rank and the XP bar, then Edit, Statistics and Public profile as one strip. Public profile is only there for the profile a signed-in account shows. An inactive player reads why there is no rank. Purist: name and flag only.',
+  description: 'The active player (#2888), opened from the menu under the home profile button: the beach with the wobble in the equipped look, name with flag, level, leaderboard rank and the XP bar, then the statistics (#3076, every state in stats-stats, stats-empty and stats-numbers) and Public profile and Edit in the bottom row. Public profile is only there for the profile a signed-in account shows. An inactive player reads why there is no rank. Purist: name and flag only.',
   sources: [{ file: 'src/ui/screens/own-profile.ts', symbol: 'mountOwnProfile / ownHeroHtml', selector: '#m-me' }, { file: 'src/ui/components/profile-rank.ts', symbol: 'profileRank / rankLabel', selector: '.me-rank' }],
-  obligations: ['Which profile has a public page is covered by tests/unit/ui/own-profile.test.ts; the #/me route and the statistics opened from the card by tests/unit/app/screen-routes.test.ts.'],
+  obligations: ['Which profile has a public page is covered by tests/unit/ui/own-profile.test.ts; the #/me route and the former address of the statistics by tests/unit/app/screen-routes.test.ts.'],
   capabilities: 'Real screen factory, the game\'s wobble renderer, flags and close X; account, board and leaderboard ports are the fixture ones, the actions are emitted as events.',
   expectations: [
     { state: 'public', selector: '#m-me .me-name', text: () => own!.model.ctx.session.profile!.name, also: '#m-me .me-hero canvas[data-ready]' },
     { state: 'public', selector: '#m-me .me-rank', text: key('screens.profile.rank', { rank: 3 }), also: '#m-me .me-xp', absent: '#m-me .pcard-stats' },
     { state: 'public', selector: '#me-edit', role: 'button', text: key('screens.ownProfile.edit') },
-    { state: 'public', selector: '#me-stats', role: 'button', text: key('screens.ownProfile.allStats') },
+    { state: 'public', selector: '#pf-stats .st-tile', absent: '#me-stats' },
     { state: 'public', selector: '#me-public:not([hidden])', role: 'button', text: key('screens.ownProfile.public') },
     { state: 'public', selector: '#cardwrap > .ptitle #m-title', text: key('screens.ownProfile.title'), also: '#me-back.pclose' },
     { state: 'inactive', selector: '#m-me .me-rank[title]', text: key('screens.profile.rankInactive'), act: ownState(o => { (o.model.ctx.cloud!.leaderboard.view() as Mutable<LeaderboardView>).reply = reply({ state: 'inactive', rating: 1500, games: 30, provisional: false, hidden: false }); }) },
     { state: 'guest', selector: '#m-me .me-name', absent: '#me-public:not([hidden]), #m-me .me-rank', act: ownState(o => { o.guest = true; }) },
-    { state: 'guest', selector: '#me-edit', also: '#me-stats' },
+    { state: 'guest', selector: '#me-edit' },
     { state: 'long-name', selector: '#m-me .me-name', text: 'WWWWWWWWWWWWWW', act: ownState(o => { o.guest = false; o.model.ctx.session.profile!.name = 'WWWWWWWWWWWWWW'; }) },
     { state: 'purist', selector: '#m-me .me-name', absent: '#m-me :is(.me-tag, .me-xp)', act: ownState(o => { o.purist = true; }) },
   ],

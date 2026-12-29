@@ -152,8 +152,8 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expectBooted(page, '#m-onboard');
   const home = page.locator('#m-step1');
   // The Lobby home (#1126): icons in the bottom bar and the top-right rail; the bar entries show their label, the rail icons rely on a tooltip.
-  // Guests and players see Wardrobe, Play, Quests and Achievements in the dock.
-  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(4);
+  // Guests and players see Wardrobe, Play and Goals in the dock without the account service.
+  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(3);
   const inventory = page.locator('#m-inv1');
   await expect(page.locator('#m-shop1')).toHaveCount(0);
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
@@ -165,7 +165,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await shown(page, '#m-step1');
   await expect(page.locator('#m-admin1')).toHaveCount(0);   // the admin entry moved to Settings
   await expect(page.locator('#m-shop1')).toHaveCount(0);
-  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(4);
+  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(3);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('#m-inv1-reason')).toHaveText('');
   await expect(inventory).toHaveCSS('opacity', '1');
@@ -173,7 +173,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expect(page.locator('#m-news-icon')).toHaveAccessibleName(/^News/);   // the name adds the unread count, so the tooltip text differs from it
 
   const names = async (labels: readonly string[]) => {
-    for (const [index, id] of ['settings-button', 'm-inv1', 'm-replays1', 'm-ach1'].entries()) {
+    for (const [index, id] of ['settings-button', 'm-inv1', 'm-replays1', 'm-quests'].entries()) {
       const button = page.locator(`#${id}`);
       await expect(button).toHaveAccessibleName(labels[index]!);
       // Icon-only buttons carry the name as aria-label; bar entries take it from their visible label.
@@ -183,13 +183,13 @@ test('home icon set inherits CSS color and keeps translated action names and sta
     }
     await expect(page.locator('#m-shop1')).toHaveCount(0);
   };
-  await names(['Einstellungen', 'Umkleide', 'Zuschauen', 'Erfolge']);
+  await names(['Einstellungen', 'Umkleide', 'Zuschauen', 'Ziele']);
   await page.click('#settings-button');
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
   // The language change unlocks the hidden polyglot achievement, so its tier gold is open to claim and the entry name carries the count (#1406).
-  await names(['Settings', 'Wardrobe', 'Watch', 'Achievements · 1 reward to claim']);
+  await names(['Settings', 'Wardrobe', 'Watch', 'Goals · 1 reward to claim']);
   await expectIconTooltip(page, 'm-replays1', 'Watch');
 
   // Exercise CSS inheritance on every painted dock and rail shape.
@@ -211,7 +211,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   expect(shapes.some(shape => shape.palette)).toBe(true);
 
   // Tab follows the look (#3080): Watch then News in the row at the top, News then Watch from top to bottom in the column of an upright phone
-  // (credits live in the settings, #1233); Umkleide, Spielen, Erfolge in the bar.
+  // (credits live in the settings, #1233); Umkleide, Spielen, Ziele in the bar.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   await settleHome(page);   // the entrance turns the icons a little, and the places are measured
   const watch = page.locator('#m-replays1'), news = page.locator('#m-news-icon');
@@ -225,9 +225,9 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await inventory.focus();
   await page.keyboard.press(tab);
   await expect(page.locator('#m-playbig')).toBeFocused();
-  await page.locator('#m-ach1').focus();
+  await page.locator('#m-quests').focus();
   await page.keyboard.press('Enter');
-  await shown(page, '#m-stats');
+  await shown(page, '#m-quests-screen');
 });
 
 test.describe('language', () => {
@@ -415,7 +415,7 @@ test.describe('smoke', () => {
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
 
-    // give up -> main menu -> profile menu -> own card -> all statistics: no finished game yet
+    // give up -> main menu -> profile menu -> own card with the statistics: no finished game yet
     await page.click('#p-main');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
@@ -425,16 +425,11 @@ test.describe('smoke', () => {
     await page.click('#me-edit');
     await shown(page, '#m-profile');
     await expect(page.locator('#pf-stats')).toHaveCount(1);
-    await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // stats is its own screen (#520)
+    await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // the statistics are on the own card (#3076)
     await expect(page.locator('#pf-stats-open')).toHaveCount(0);   // the profile has no stats entry (#1235)
     await page.click('#pf-back');   // profile -> own card
     await shown(page, '#m-me');
-    await page.click('#me-stats');
-    await shown(page, '#m-stats');
-    await expect(page.locator('#st-tabs')).toBeHidden();   // statistics only from the card (#2325 T4)
-    await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no finished match: the empty screen (#2881)
-    await page.click('#st-back');   // stats -> own card
-    await shown(page, '#m-me');
+    await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no finished match (#2881)
     await page.click('#me-back');   // own card -> menu
     await shown(page, '#m-step1');
 

@@ -18,13 +18,5 @@
 .friend-challenge .btn{min-height:44px}
 
 /* The chooser uses the canonical rule controls inside the same scrolling modal body. */
-#fc-editor{display:grid;gap:12px;min-width:0}
-#fc-editor[hidden],#fc-rules[hidden],#fc-rule-custom[hidden]{display:none}
-#fc-editor > .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0}
-#fc-editor > .row[hidden]{display:none}
-#fc-editor .rl{min-width:0;font:700 16px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
-#fc-editor > .row > .rl{flex:1 1 80px}
-#fc-rule-rules{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
-#fc-rule-sets{max-width:100%}
-#fc-rule-sets .dd{display:block;width:min(180px,100%)}
-#fc-rule-sets .dd-btn{width:100%}
+#fc-editor{min-width:0}
+#fc-editor[hidden],#fc-rules[hidden]{display:none}

@@ -71,9 +71,8 @@ for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
 }
 // #3080: on an upright phone the icons are a column at the right edge, where a full-width stack would lie over them.
 for (const [width, height] of [[390, 844], [320, 568]]) {
-  for (const id of ['settings-button', 'm-news-icon', 'm-replays1', 'm-board1']) test(`#${id} takes a tap beside three messages at ${width}x${height} @mobile`, async ({ page }) => {
+  for (const id of ['settings-button', 'm-news-icon', 'm-replays1']) test(`#${id} takes a tap beside three messages at ${width}x${height} @mobile`, async ({ page }) => {
     await page.setViewportSize({ width, height }); await boot(page);
-    if (id === 'm-board1') await page.evaluate(() => { document.getElementById('m-board1')!.hidden = false; });   // shown with the account service only
     await notify(page, 4, true);
     await expect(page.locator('#toast .toast-item')).toHaveCount(3);
     await finishAnimations(page);

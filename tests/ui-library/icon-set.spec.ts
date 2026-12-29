@@ -57,6 +57,7 @@ for (const viewport of ['320x568', '844x390']) {
       const [width, height] = viewport.split('x').map(Number);
       await page.setViewportSize({ width, height });
       await openVerifiedFrame(page, id, state);
+      if (id === 'online-lobby') await page.locator('#olcu-speed [role=combobox]').click();   // the lobby's icons stand in the options of its dropdowns
       await expect(page.locator('.inline-icon svg[aria-hidden="true"]:visible').first()).toBeVisible();
       await page.screenshot({ path: test.info().outputPath(`${id}-${state}-${viewport}.png`) });
     });

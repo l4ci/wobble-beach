@@ -15,10 +15,10 @@ describe('brandAfterShow: logo behind cards opened from the main menu (#454)', (
     expect(brandAfterShow(true, 'm-onboard')).toEqual(hidden);
   });
   it('cards from the main menu keep the logo, including Settings → Account and profile switch', () => {
-    for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings', 'm-credits'] as const) expect(brandAfterShow(true, id)).toEqual(behind);
+    for (const id of ['m-replays', 'm-profile', 'm-settings', 'm-credits'] as const) expect(brandAfterShow(true, id)).toEqual(behind);
   });
   it('cards from setup, pause or direct entry get no logo', () => {
-    for (const id of ['m-replays', 'm-profile', 'm-stats', 'm-settings', 'm-credits'] as const) expect(brandAfterShow(false, id)).toEqual(hidden);
+    for (const id of ['m-replays', 'm-profile', 'm-settings', 'm-credits'] as const) expect(brandAfterShow(false, id)).toEqual(hidden);
   });
   it('all other views hide it, even from the main menu', () => {
     for (const id of ['m-sub', 'm-step2', 'm-pause', 'm-inventory', 'm-admin'] as const) expect(brandAfterShow(true, id)).toEqual(hidden);
