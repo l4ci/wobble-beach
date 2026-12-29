@@ -88,6 +88,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await page.locator('#m-again').click();
       await shown(page, '#m-online-status');
       await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
+      // The browser takes the focus off the hidden button some ms later. An Escape before that looks like no change to the delayed refocus (keyboard-nav.ts).
+      await expect(page.locator('#m-again')).not.toBeFocused();
       await page.keyboard.press('Escape');
       await shown(page, '#m-step1');
       await expect(page.locator('#m-again')).toBeFocused();
