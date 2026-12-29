@@ -1,6 +1,7 @@
   .sect{margin-bottom:6px}
   /* Only the button itself is hit. A pressed button moves, so another part of its drawing or text comes under the pointer: WebKit
-     then ends `:active` and the button came up again under a held mouse button (#3088). */
+     then ends `:active` and the button came up again under a held mouse button (#3088). On touch the label of a close X
+     takes them back: it carries the touch area (touch-hit.css). */
   :where(button) *{pointer-events:none}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
   .row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}

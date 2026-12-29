@@ -77,6 +77,17 @@ for (const layout of LAYOUTS) test.describe(layout.name, () => {
     for (const id of ['#m-replays1', '#m-news-icon', '#m-gold']) sinks(await press(page, page.locator(id)));
   });
 
+  // WebKit lost the press on the X only at some points (4 of 50), so this checks the cause: which element the pointer meets.
+  test('the pointer meets the close X itself, not its label', async ({ page }) => {
+    await openCase(page, 'settings-default', { frame: true, query: 'verify=off' });
+    const touch = await page.evaluate(() => matchMedia('(pointer:coarse)').matches);
+    const hit = await page.locator('#m-settings-back').evaluate(el => {
+      const r = el.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2 - 12);   // above the drawn X, which is the button's own
+      return at === el ? 'button' : at?.className;
+    });
+    expect(hit).toBe(touch ? 'x-label' : 'button');   // on touch the label carries the 44 px area
+  });
+
   test('a tab that is not selected shows the press, the selected one stays as it is', async ({ page }) => {
     await openCase(page, 'goals-tabs', { frame: true, query: 'verify=off' });
     const other = page.locator('#goals-tabs [aria-selected=false]').first();

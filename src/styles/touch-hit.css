@@ -10,6 +10,7 @@
 .pclose > .x-label{position:absolute;inset:0}
 
 @media (pointer:coarse){
+  .pclose > .x-label{pointer-events:auto}
   :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.ach-claim,.menu-style .btn){position:relative}
   /* The home's top row; `:where` keeps the weight of the list below. The gear only on the home: elsewhere other controls sit close. */
   :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button){position:relative}
