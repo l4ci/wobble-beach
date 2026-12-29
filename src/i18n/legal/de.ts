@@ -175,11 +175,12 @@ Im Playtest kannst du neue Spielzüge ausprobieren und bewerten. Das ist freiwil
 - deinen Kommentar, wenn du einen schreibst (höchstens 300 Zeichen),
 - die Geräteart (Tastatur oder Maus, Touch oder Gamepad),
 - ob du gegen den Bot oder online gespielt hast,
+- welche Einstellung der Spielzüge du bewertet hast (eine Nummer; die Einstellungen sind für alle Spieler gleich),
 - eine zufällige Nummer und den Zeitpunkt der letzten Änderung.
 
-Die Nummer erzeugt das Spiel in deinem Browser-Speicher (Local Storage), nur für diese Bewertung. Damit zählt jedes Gerät einmal, und du kannst deine Stimme ändern. Name, Konto und IP-Adresse speichere ich nicht dazu. Die IP-Adresse nutzt der Server nur im Arbeitsspeicher, um Anfragen zu begrenzen. Bitte schreibe keine persönlichen Angaben in den Kommentar.
+Die Nummer erzeugt das Spiel in deinem Browser-Speicher (Local Storage), nur für diese Bewertung. Damit zählt jedes Gerät einmal je Einstellung, und du kannst deine Stimme ändern. Name, Konto und IP-Adresse speichere ich nicht dazu. Die IP-Adresse nutzt der Server nur im Arbeitsspeicher, um Anfragen zu begrenzen. Bitte schreibe keine persönlichen Angaben in den Kommentar.
 
-Der Server löscht deine Bewertung 90 Tage nach der letzten Änderung. Du kannst sie vorher selbst löschen: Nimm alle Daumen zurück, leere den Kommentar und tippe auf „Senden“. Wenn du deinen Browser-Speicher leerst, kann ich die Bewertung deinem Gerät nicht mehr zuordnen.
+Der Server löscht jede Bewertung 90 Tage nach ihrer letzten Änderung. Du kannst sie vorher selbst löschen: Nimm alle Daumen zurück, leere den Kommentar und tippe auf „Senden“. Das löscht deine Bewertungen zu allen Einstellungen. Wenn du deinen Browser-Speicher leerst, kann ich die Bewertungen deinem Gerät nicht mehr zuordnen.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, neue Spielzüge anhand der Meinung der Spieler zu verbessern.
 

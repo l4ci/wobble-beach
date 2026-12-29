@@ -46,14 +46,14 @@ function recorder() {
   return { ctx: recordingCanvas({ state: target }).ctx, marker, tips };
 }
 
-interface Setup { sets: number; names: [string, string]; rules?: Partial<HudScene['rules']>; toolbar?: HudScene['hudObstruction']; zoom?: number; safeTop?: number; camera?: typeof IDENTITY }
+interface Setup { sets: number; names: [string, string]; rules?: Partial<HudScene['rules']>; toolbar?: HudScene['hudObstruction']; zoom?: number; safeTop?: number; line?: number; camera?: typeof IDENTITY }
 
 function draw(width: number, height: number, size: HudSize, ballX: (v: typeof view) => number, setup: Setup) {
   setFit(width, height, 1); setCourtZoom(setup.zoom ?? 1); applyCamera(setup.camera ?? IDENTITY);
   const match = newMatchState([['#ef7600', '#fff'], ['#1a7fd4', '#fff']], setup.names);
   match.phase = 'play'; match.score = [12, 13]; match.ball.x = ballX(view); match.ball.y = view.y0 - 200;
   const scene: HudScene & { hudView: typeof hudView } = {
-    ballStyle: BALL_STYLES['ball:logo'], match, view: { ...view }, hudView: { ...hudView }, hudSize: size, hudObstruction: setup.toolbar, hudSafeTop: setup.safeTop,
+    ballStyle: BALL_STYLES['ball:logo'], match, view: { ...view }, hudView: { ...hudView }, hudSize: size, hudObstruction: setup.toolbar, hudSafeTop: setup.safeTop, hudLine: setup.line,
     rules: { mode: '2p', ballR: 28, sets: setup.sets, twoHumans: true, levelName: '', level: 1, ...setup.rules },
     hud: createHud(), names: setup.names, levels: [4, 12], countries: ['DE', 'FR'], showLevel: true, streak: undefined, rng: { next: () => 0.5 },
   };
@@ -69,6 +69,7 @@ const SETUPS: [string, Setup][] = [
   ['clock and catch-up line', { sets: 3, names: NAMES, rules: { timeLimit: 7200, catchUp: true } }],
   ['court zoomed out', { sets: 3, names: NAMES, zoom: 0.7 }],
   ['safe-area inset', { sets: 3, names: NAMES, safeTop: 30 }],
+  ['line of the performance overlay under the inset (#3068)', { sets: 3, names: NAMES, safeTop: 30, line: 46 }],
   ['replay camera, zoomed in and moved', { sets: 3, names: NAMES, camera: { x: W / 2 + 60, y: H / 2, zoom: 1.4, ax: 0.5, ay: 0.5 } }],
 ];
 
@@ -78,7 +79,7 @@ describe.each([[1280, 800, 'compact'], [844, 390, 'phone'], [320, 568, 'phone']]
     for (const obstruction of [undefined, toolbar]) for (let step = 0; step <= 200; step++) {
       const { marker, tips, ballCss } = draw(width, height, size, v => v.x0 + (v.x1 - v.x0) * step / 200, { ...setup, toolbar: obstruction });
       expect(marker).toHaveLength(2);   // the ball in its circle and the height text
-      expect(marker[0]!.top, `step ${step}`).toBeCloseTo(setup.safeTop ?? 0);
+      expect(marker[0]!.top, `step ${step}`).toBeCloseTo(setup.line ?? setup.safeTop ?? 0);
       expect(tips).toHaveLength(1);
       expect(Math.abs(tips[0]! - ballCss)).toBeLessThanOrEqual(2 * view.s + 1e-9);   // 2 court units in from the outer edge
     }

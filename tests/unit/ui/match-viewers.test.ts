@@ -45,9 +45,9 @@ function mounted() {
   const attrs = new Map<string, string>(), number = { textContent: '0' }, asked = { score: 0 };
   const count = { querySelector: () => number, getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => { attrs.set(k, v); } };
   const el = { hidden: true, querySelector: () => count, style: { setProperty: (k: string, v: string) => { attrs.set(k, v); } } };
-  let controls = { x: 346, y: 12, right: 378, bottom: 48 };
-  const eye = mountMatchViewers({ insertAdjacentHTML() {}, lastElementChild: el } as unknown as HTMLElement, { controls: () => controls, score: () => { asked.score++; return []; } });
-  return { eye, el, number, attrs, asked, resize: (x: number) => { controls = { ...controls, x }; } };
+  let controls = { x: 346, y: 12, right: 378, bottom: 48 }, line = 0;
+  const eye = mountMatchViewers({ insertAdjacentHTML() {}, lastElementChild: el } as unknown as HTMLElement, { controls: () => controls, score: () => { asked.score++; return line ? [{ left: 200, right: 400, top: 20, bottom: 90 }] : []; }, line: () => line });
+  return { eye, el, number, attrs, asked, resize: (x: number) => { controls = { ...controls, x }; }, line: (bottom: number) => { line = bottom; } };
 }
 
 describe('the eye while the match runs (#2895)', () => {
@@ -65,5 +65,14 @@ describe('the eye while the match runs (#2895)', () => {
     const m = mounted();
     m.eye.render(3); m.eye.render(0); m.eye.render(3);
     expect(m.asked.score).toBe(2);
+  });
+  it('takes a new place when the line of the performance overlay moves the score, and says where it ends beside the toolbar (#3068)', () => {
+    const m = mounted();
+    expect(m.eye.left()).toBeNull();
+    m.eye.render(3); expect(m.eye.left()).toBe(346 - 8 - 84);
+    m.line(20); m.eye.render(3);
+    expect(m.attrs.get('--mv-top')).toBe('112px'); expect(m.eye.left()).toBeNull();
+    m.line(0); m.eye.render(3); expect(m.eye.left()).toBe(254);
+    m.eye.render(0); expect(m.eye.left()).toBeNull();
   });
 });

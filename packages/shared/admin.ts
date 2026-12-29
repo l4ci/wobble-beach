@@ -1,4 +1,4 @@
-import type { PlaytestDevice, PlaytestMatch, PlaytestThumbs, PlaytestVoteMove } from './src/protocol/playtest';
+import type { PlaytestDevice, PlaytestMatch, PlaytestSet, PlaytestThumbs, PlaytestVoteMove } from './src/protocol/playtest';
 import type { MatchBotPersonality } from './src/protocol/match';
 import type { VisitMode } from './src/protocol/visit';
 
@@ -107,7 +107,19 @@ export interface AdminPlaytest {
   moves: Record<PlaytestVoteMove, { up: number; down: number }>;
   /** Finished matches of signed-in players, whatever was asked: a ticket does not know the controls. */
   matches: Record<PlaytestMatch, number>;
-  /** Newest first. Text of strangers. */
-  comments: { day: string; device: PlaytestDevice; mode: PlaytestMatch; votes: PlaytestThumbs; comment: string }[];
+  /** Newest first. Text of strangers. `set`: the numbers it is about; absent for version 1 of the moves. */
+  comments: { set?: number; day: string; device: PlaytestDevice; mode: PlaytestMatch; votes: PlaytestThumbs; comment: string }[];
   nextCursor: string | null;
 }
+
+/** The numbers of the playtest moves (#3065), for admins only: the active set, who changed it, and what players think of each set. */
+export interface AdminPlaytestNumbers {
+  asOf: string;
+  active: PlaytestSet;
+  /** The newest changes, newest first. `accountId` is null once the account is deleted; `name` is its public name, if it has one. */
+  log: { set: number; numbers: PlaytestSet['numbers']; at: string; accountId: string | null; name: string | null }[];
+  /** Sets with a vote or a finished match, and the active one; newest first. `set` null: version 1 of the moves, from before the sets. */
+  sets: { set: number | null; players: number; moves: AdminPlaytest['moves']; matches: AdminPlaytest['matches'] }[];
+}
+/** `from`: the active set the admin changed. The server refuses the change when another one is active by now. */
+export interface AdminPlaytestNumbersWrite { numbers: PlaytestSet['numbers']; from: number }

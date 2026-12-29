@@ -1,5 +1,5 @@
 import '../../styles/screens/playtest.css';
-import { MOVES_STANDARD } from '../../config/moves';
+import { MOVES_STANDARD, type MovesRules } from '../../config/moves';
 import { TICK_HZ } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
 import { preferredInputs } from '../../profile/input-selection';
@@ -44,12 +44,12 @@ export interface PlaytestScreenPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'openNews'>;
-  session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile'>;
+  session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile' | 'playtestNumbers'>;
   playtest?: PlaytestPorts;
 }
 
 /** The card of the running playtest (#2982): what is tested, how each device does it, and the ways into a match. */
-export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(news?: string): void; from(): string | null; left(finished: boolean, mode: 'bot' | 'online'): void } {
+export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): ScreenHandle & { open(news?: string): void; from(): string | null; fresh(): Promise<void>; left(finished: boolean, mode: 'bot' | 'online', moves: MovesRules): void } {
   const el = insertCard(root, PLAYTEST_DEF.id, HTML), port = ctx.playtest;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const question = port?.feedback ? mountPlaytestQuestion(document.body, port.feedback) : null;
@@ -60,9 +60,10 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
     applyI18n(el);
     if (!el.hidden) { setCardTitle(t('menu.mode.playtest')); paintModeScenes(el, null); }
     const touchJump = touchLayout(ctx.session.touchJump, preferredInputs(ctx.session.inputPreferences, ctx.session.profile?.id ?? null, localInputCapabilities()));
+    const numbers = ctx.session.playtestNumbers, cooldown = (numbers === null || numbers === 1 ? MOVES_STANDARD : numbers).spikeCooldown;
     for (const move of PLAYTEST_MOVES) {
       const row = $(`pt-${move}`), how: TextKey = `playtest.${move}How`;
-      row.querySelector('.pt-how')!.textContent = t(how, { seconds: MOVES_STANDARD.spikeCooldown / TICK_HZ });
+      row.querySelector('.pt-how')!.textContent = t(how, { seconds: cooldown / TICK_HZ });
       for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump }));
     }
     chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });
@@ -72,7 +73,7 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   $('pt-bot').addEventListener('click', () => port?.startBot(level));
   $('pt-quick').addEventListener('click', () => port?.online?.quick());
   $('pt-friend').addEventListener('click', () => port?.online?.friend());
-  $('pt-rate').addEventListener('click', () => question?.open());
+  $('pt-rate').addEventListener('click', () => question?.open(true));
   $('pt-back').addEventListener('click', () => { if (from) ctx.actions.openNews(from); else ctx.home.to('m-sub'); });
   /** The question by itself, when it is due and the card is what the player sees. */
   const askWhenDue = (): void => { if (question && ctx.router.visible() === PLAYTEST_DEF.id && port?.feedback?.due()) question.open(); };
@@ -80,8 +81,8 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   ctx.router.onShown(id => { if (id === PLAYTEST_DEF.id) void port?.feedback?.refresh().then(() => { render(); askWhenDue(); }); });
   const open = (news?: string): void => { if (news) from = news; ctx.router.show(PLAYTEST_DEF.id); render(); replay(el); askWhenDue(); };
   return {
-    el, def: PLAYTEST_DEF, render, open, from: () => from,
+    el, def: PLAYTEST_DEF, render, open, from: () => from, fresh: () => port?.feedback?.refresh() ?? Promise.resolve(),
     /** Back from a playtest match: the card shows again, with the question when it is due. */
-    left(finished, mode) { if (finished) port?.feedback?.finished(mode); open(); },
+    left(finished, mode, moves) { if (finished) port?.feedback?.finished(mode, moves); open(); },
   };
 }

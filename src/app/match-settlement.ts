@@ -1,5 +1,5 @@
 import { ruleInputs } from '../game/session';
-import { isPlaytest } from '../game/playtest';
+import { isPlaytest, trialMatch } from '../game/playtest';
 import { isLive, onlineProfileAt, onlineView, quitDeparture } from '../game/online-match';
 import { newProfileStats } from '../profile/model';
 import { hasAfkReceipt } from '../profile/stats';
@@ -118,6 +118,7 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
 
   /** The seats an end settles, after its claim; or why it settles nothing. Never awaits: the claim and the settle stay in one step. */
   function admit(e: MatchEnd): readonly SeatResult[] | 'duplicate' | 'not-counted' {
+    if (trialMatch(S)) return 'not-counted';   // numbers nobody saved (#3065): no gold, no XP, nothing written
     if (e.kind === 'played') return claim() ? deps.playedSeats(e.winner, e.stats) : 'duplicate';
     if (e.kind === 'giveup') return claim() ? deps.givenUpSeats(e.giver, e.stats) : 'duplicate';
     if (S.mode !== 'online') return 'not-counted';

@@ -6,6 +6,8 @@ import { memoryVisitStore } from '../src/visit-store';
 import { loadAuthPolicy } from '../src/auth-config';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+/** The token a changing request of a signed-in account sends with `x-csrf-token`. */
+export const CSRF = 'admin-fixture-csrf';
 /** An app on memory stores with a settable server clock; `signIn` activates the account at the current time. */
 export async function adminFixture(start: number, extra: Partial<AppDeps> = {}) {
   let time = start;
@@ -18,7 +20,7 @@ export async function adminFixture(start: number, extra: Partial<AppDeps> = {}) 
     const secret = email + ':session';
     const redeem = async (accountId: string | null) => {
       await auth.issue({ hash: email, email, accountId, expiresAt: time + 1000, requestHash: 'r' }, time);
-      return (await auth.redeem(email, { hash: hash(secret), csrfHash: 'csrf', now: time, idleMs: 60_000, absoluteMs: 60_000, requestHash: 'r' }))!;
+      return (await auth.redeem(email, { hash: hash(secret), csrfHash: hash(CSRF), now: time, idleMs: 60_000, absoluteMs: 60_000, requestHash: 'r' }))!;
     };
     const account = await redeem(null);
     if (admin) { await auth.setRole(account.accountId, true); await redeem(account.accountId); }

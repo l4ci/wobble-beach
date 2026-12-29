@@ -17,11 +17,12 @@ export function installPlaytest(input: Pick<InputApi, 'installMoves'>, on: () =>
 }
 
 /** The way to give an opinion, or null in a build without a server. */
-export function playtestFeedback(s: Pick<Session, 'inputPreferences' | 'profile'>): PlaytestFeedbackPort | null {
+export function playtestFeedback(s: Pick<Session, 'inputPreferences' | 'profile' | 'playtestNumbers'>): PlaytestFeedbackPort | null {
   const origin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
   if (origin === null) return null;
   return createPlaytestVotes({
     origin, kv: localStorageKv(), fetch: (url, init) => fetch(url, { referrerPolicy: 'no-referrer', ...init }), newId: () => crypto.randomUUID(), offline: () => !navigator.onLine,
+    time: () => performance.now(), useNumbers: numbers => { s.playtestNumbers = numbers; },
     device: () => preferredInputs(s.inputPreferences, s.profile?.id ?? null, localInputCapabilities())[0],
   });
 }
