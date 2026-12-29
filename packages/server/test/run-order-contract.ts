@@ -81,7 +81,7 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
       await play(n + 1); await play(n + 2, 'lost');
       expect((await issue(n + 2)).res).toMatchObject({ kind: 'run-order' });
     });
-    it.each<[string, { seed?: null; v?: 1 }]>([['of the same version', {}], ['of a client that sends version 1 and no seed', { seed: null, v: 1 }]])('goes from version 1 to 2 after match 18, with the Second Chance at match 19 and a repeat %s', async (_name, repeat) => {
+    it.each<[string, { seed?: null; v?: 1 }]>([['of the same version', {}], ['on a ticket issued with version 1', { v: 1 }], ['of a client that sends version 1 and no seed', { seed: null, v: 1 }]])('goes from version 1 to 2 after match 18, with the Second Chance at match 19 and a repeat %s', async (_name, repeat) => {
       const { issue, play } = await setup();
       for (let step = 1; step <= 18; step++) await play(step);
       expect((await issue(20)).res).toEqual({ kind: 'run-order', from: 19 });

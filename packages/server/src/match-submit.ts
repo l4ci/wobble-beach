@@ -1,5 +1,5 @@
 import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
-import { DIFF, MOVES_STANDARD, ONLINE_LEVEL, idleSides, isBotPersonality, isMovesRules, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, runBotLevel, runPicksFollow, runRulesFit, runStyleAt, sameMoves, scanInputBody, type RunBonusId, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { DIFF, MOVES_STANDARD, ONLINE_LEVEL, idleSides, isBotPersonality, isMovesRules, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, runBotLevel, runPicksFollow, runRulesFit, runStyleAt, runVersion, sameMoves, scanInputBody, type RunBonusId, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
@@ -56,6 +56,8 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
     && runRulesFit({ mode: 'bot', custom, turbo: req.rules.turbo, setsMode: req.rules.setsMode, run }) && level === runBotLevel(run.step))) return null;
   // The run it names (#3118) must offer these bonuses and this rival; its place in the run is the store's check.
   if (run && req.runSeed !== undefined && !(runPicksFollow(req.runSeed, run.step, run.picks as RunBonusId[]) && (personality?.[1] ?? 'classic') === runStyleAt(req.runSeed, run.step))) return null;
+  // A client that names its run also knows the rule version of the later matches; an older one names none (#3094).
+  if (run?.v === 1 && req.runSeed !== undefined && runVersion(run.step) !== 1) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
     custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),

@@ -77,4 +77,8 @@ it('3118 keeps the seed beside the version of a later match', () => {
   const run = { v: 2 as const, step: 19, picks }, req = { version: CANONICAL_VERSION, declared: DECLARED, mode: 'bot', level: 2, profileId: 'p1', runSeed: 41, personality: ['classic', runStyleAt(41, 19)],
     rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, run } } as unknown as MatchTicketRequest;
   expect(storedRules(req)?.run).toEqual({ ...run, seed: 41 });
+  // Every client that names its run also knows version 2; one that names none may still send version 1 (#3094).
+  const first = { ...req, rules: { ...req.rules, run: { ...run, v: 1 as const } } }, { runSeed: _, ...unnamed } = first;
+  expect(storedRules(first)).toBeNull();
+  expect(storedRules(unnamed)?.run).toEqual({ ...run, v: 1 });
 });
