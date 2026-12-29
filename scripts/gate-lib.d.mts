@@ -1,11 +1,12 @@
 export interface GateStep {
   name: string; scripts: string[]; chain?: 'shared' | 'production'; always?: boolean; browser?: boolean; builds?: boolean;
   needs?: string[]; after?: string[]; ports?: number; portEnv?: string; portsOf?: string; seconds: number;
+  remote?: { lane: number; workers: number };
 }
 export const GATE_STEPS: GateStep[];
 export const STEPS: string[];
 export const BROWSER: string[];
-export interface GateGroup { name: string; commands: string[]; needs: string[]; env: Record<string, string> }
+export interface GateGroup { name: string; commands: string[]; needs: string[]; env: Record<string, string>; suite?: string; away?: boolean }
 export function gateGroups(steps: string[], script: (name: string) => string, ports: ReturnType<typeof portPlan>): GateGroup[];
 export interface GateRule { name: string; test: (path: string) => boolean; steps: string[]; small?: string }
 export const RULES: GateRule[];
@@ -28,7 +29,7 @@ export function driftSummaryLines(drift: DriftCompare[], cap?: number): string[]
 export interface StepCounts { passed: number; failed: number; flaky: number; skipped: number }
 export interface StepResult { exit: number; seconds: number; counts: StepCounts | null; failed: string[]; flaky: string[] }
 export interface HistoryRecord {
-  time: string; sha: string; branch: string; steps: string[]; ok: boolean; wallSeconds: number;
+  time: string; sha: string; tree?: string; branch: string; steps: string[]; ok: boolean; wallSeconds: number;
   changed: boolean; jobs: number; load1: number; cpus: number; results: Record<string, StepResult>;
   /** Drifted pixel compares of the run; absent in lines written before the field existed. */
   drift?: { scenario: string; project: string; cluster: number }[];
@@ -43,8 +44,8 @@ export function stripAnsi(text: string): string;
 export function failedCommand(log: string): string | null;
 export function parseStepLog(log: string, exitCode?: number): { counts: StepCounts | null; failed: string[]; flaky: string[] };
 export function historyRecord(input: {
-  time: string; sha: string; branch: string; steps: string[]; wallMs: number; changed: boolean; jobs: number; load1: number; cpus: number;
-  groups: { name: string; ok: boolean; code?: number; ms: number; log: string }[];
+  time: string; sha: string; tree?: string; branch: string; steps: string[]; wallMs: number; changed: boolean; jobs: number; load1: number; cpus: number;
+  groups: { name: string; ok: boolean; code?: number; ms: number; log: string; machine?: string }[];
 }): HistoryRecord;
 export function parseHistory(text: string): HistoryRecord[];
 export function aggregateHistory(records: HistoryRecord[], options?: { since?: string }): HistoryReport;
