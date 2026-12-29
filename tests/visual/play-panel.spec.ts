@@ -106,6 +106,14 @@ for (const hash of ['#/play', '#/play/ranked']) test(`#3084 AC-10: the address $
   await page.click('#m-playbig');
   await expect(panel(page)).toBeHidden();
   await expect(page.locator('.home-quick')).toBeVisible();
+  // No entry lies before an address: each other way closes the panel too.
+  for (const close of [() => page.keyboard.press('Escape'), () => page.mouse.click(640, 80), () => page.click('#m-sub-back')]) {
+    await page.goto(`/dist/en/index.html${hash}`); await page.reload();
+    await expect(panel(page)).toBeVisible();
+    await finishAnimations(page);
+    await close();
+    await expect(panel(page)).toBeHidden();
+  }
 });
 
 test('#3084 AC-11: the event button opens the details on the home screen; the panel has no entry of it @desktop @mobile', async ({ page }) => {

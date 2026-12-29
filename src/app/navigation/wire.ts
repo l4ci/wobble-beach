@@ -170,7 +170,8 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'settings-back': h.settingsUi.backFromPlayer(); return;
     case 'close-profile': (h.router.visible() === 'm-account' ? h.accountScreen : h.profileScreen).close(); return;
     case 'history-back':
-      h.navigation.back(fx.fallback === 'close-profile' ? () => h.closePlayer() : () => { h.dest.dispatch({ kind: 'back-fallback' }); button?.click(); }, fx.parent);
+      // Dispatched, not `click()`: Escape, pad B and PLAY press the button with `click()`, and a second one inside it does nothing.
+      h.navigation.back(fx.fallback === 'close-profile' ? () => h.closePlayer() : () => { h.dest.dispatch({ kind: 'back-fallback' }); button?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }, fx.parent);
       return;
     case 'forget-offer': h.dest.dispatch({ kind: 'offer-dropped' }); return;
   }
