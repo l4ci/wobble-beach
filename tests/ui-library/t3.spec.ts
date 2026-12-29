@@ -92,7 +92,7 @@ test('home: guest locks the wardrobe and hides gold, a profile unlocks them; sho
   await expect(frame.locator('#m-shop1')).toHaveCount(0);   // removed from every home state
   await expect(frame.locator('#m-gold')).toBeVisible();
   await expect(frame.locator('.home-quick [data-quick]')).toHaveCount(0);   // the mode buttons went with Again (#3080)
-  frame = await openCase(page, 'home-event');
+  frame = await openCase(page, 'home-event', { query: '&viewport=390x844' });   // on a desktop the signpost names the event (#3083)
   await expect(frame.locator('#m-event')).toBeVisible();
   await expect(frame.locator('#m-event-name')).not.toBeEmpty();
 });

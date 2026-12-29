@@ -18,12 +18,20 @@ export function restingMenuBall(x: number, ground = GROUND): MenuBallPlacement {
 /** Static home prop: choose the nearest free sand patch using settled CSS-pixel bounds. */
 /** In the zoomed Lobby view the prop is drawn smaller than the world scale, so it fits beside the large wobble (#1126). */
 export const HOME_BALL_SCALE = 0.7;
+/** World distance from the wobble to the ball beside it. */
+const BALL_BESIDE = 94;
+export interface HomeView { s: number; ox: number; oy: number }
+/** Where the ball lies in the zoomed home view while nothing pushes it away, in CSS pixels. */
+export function homeBallSpot({ s, ox, oy }: HomeView, blobX: number): Rect {
+  const x = ox + (blobX - BALL_BESIDE) * s, bottom = oy + GROUND * s, radius = BALL_R0 * s * HOME_BALL_SCALE;
+  return { left: x - radius, right: x + radius, top: bottom - 2 * radius, bottom };
+}
 
-export function homeBallPlacement(width: number, height: number, blobX: number, obstacles: readonly Rect[], camera?: { s: number; ox: number; oy: number }): MenuBallPlacement {
+export function homeBallPlacement(width: number, height: number, blobX: number, obstacles: readonly Rect[], camera?: HomeView): MenuBallPlacement {
   // The Lobby home zooms the camera onto the wobble (#1126): the prop then stands in that view, at its scale.
   const s = camera?.s ?? Math.min(width / W, height / H), ox = camera?.ox ?? (width - W * s) / 2, oy = camera?.oy ?? (height - H * s) / 2;
   const k = camera ? HOME_BALL_SCALE : 1, radius = BALL_R0 * s * k, gap = 8;
-  const preferredX = ox + (blobX - 94) * s, ground = oy + GROUND * s;
+  const preferredX = ox + (blobX - BALL_BESIDE) * s, ground = oy + GROUND * s;
   const preferredY = ground - radius;
   const figure = { left: ox + (blobX - 54) * s, right: ox + (blobX + 54) * s,
     top: oy + (GROUND - 158) * s, bottom: ground + 12 * s };

@@ -49,6 +49,8 @@ export const frMenu = {
   "menu.main.inventoryLockedToast": "Vestiaire : crée d’abord un profil.",
   "menu.main.watch": "Regarder",
   'menu.main.ranking': 'Classement',
+  'menu.sign.quests': 'Quêtes',
+  'menu.sign.questsDone': '{n} sur {total} finies',
   "menu.main.friends": "Amis",
   "menu.main.friendRequests": "{n} {n|demande d'ami|demandes d'ami}",
   "menu.main.friendsOnline": "{n} {n|ami en ligne|amis en ligne}",
