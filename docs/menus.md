@@ -4,6 +4,8 @@
 
 The home screen icon Watch opens the running matches of others ([live watching](online.md)) and the own [replays](replays.md).
 
+On a desktop window (from 901 by 501 pixels) a signpost stands left of the wobble. Its boards open the weekly event, the next career opponent and today's quests. They replace the event button above the bar. A player without a finished match sees only the quests, Purist shows only the event, and a complete career has no board. Phones, and windows without room for the signpost, keep the event button. `signpostPlacement` (`src/render/menu-signpost.ts`) finds the place; `menu-scene-layout.ts` measures what it must not cover.
+
 ## Browser address
 
 A language path such as `/de/` or `/en/` selects one of the eight languages; fragments such as `#/play/local` and `#/settings` select views. [URL mapping](navigation.md) covers direct entry, Back/Forward, room links and confirmation before leaving matches.

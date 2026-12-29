@@ -24,7 +24,7 @@ beforeEach(() => {
   FakeResizeObserver.all = [];
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
   const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [] };
-  vi.stubGlobal('document', { querySelector: () => empty });
+  vi.stubGlobal('document', { addEventListener: () => {}, querySelector: () => empty });
   canvas = makeCanvas();
 });
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -66,13 +66,13 @@ describe('wardrobe viewport (#1122)', () => {
   const rectOf = (left: number, top: number, right: number, bottom: number) => ({ getBoundingClientRect: () => ({ left, top, right, bottom }), getAnimations: () => [] });
   const place = (panel: ReturnType<typeof rectOf>, ribbon: ReturnType<typeof rectOf>) => {
     const parts: Record<string, unknown> = { '#cardwrap': panel, '.cardwrap > .ptitle': ribbon };
-    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+    vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => parts[s] ?? null });
   };
   /** The upright sheet (#2934): its top edge, the arrow 22px above it, and whether it is pulled up. */
   const sheet = (top: number, height: number, tall: boolean) => {
     const flags = (...on: string[]) => ({ classList: { contains: (name: string) => on.includes(name) } });
     const parts: Record<string, unknown> = { '#cardwrap': { ...rectOf(0, top, 390, height), ...flags() }, '#inv-pull': rectOf(163, top - 22, 227, top + 22), '#m-inventory': flags(...tall ? ['inv-tall'] : []) };
-    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+    vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => parts[s] ?? null });
   };
   it('portrait: the free scene reaches from the top edge to the arrow on the sheet, at both heights', () => {
     box = { width: 390, height: 844, left: 0, top: 0 };
@@ -110,7 +110,7 @@ describe('menu scene layout home stage', () => {
   const stubDom = (quick: { top: number; bottom: number }) => {
     const el = (r: { left: number; top: number; right: number; bottom: number }) => ({ getBoundingClientRect: () => r, getAnimations: () => [] });
     const empty = el({ left: 0, top: 0, right: 0, bottom: 0 });
-    vi.stubGlobal('document', { querySelector: (s: string) => s === '#m-step1 .home-quick' ? el({ left: 0, top: quick.top, right: 800, bottom: quick.bottom }) : empty });
+    vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => s === '#m-step1 .home-quick' ? el({ left: 0, top: quick.top, right: 800, bottom: quick.bottom }) : empty });
   };
 
   it('does not keep a fallback read before the home chrome has boxes', () => {
@@ -138,7 +138,7 @@ it('measures the real home stage while a card hides Home, then restores visibili
     '#m-brand .menu-brand': { getBoundingClientRect: () => ({ left: 0, top: 30, right: 800, bottom: brandHost.hidden ? 30 : 170 }) },
     '#m-step1 .home-quick': { getBoundingClientRect: () => ({ left: 0, top: home.hidden ? 0 : 500, right: 800, bottom: home.hidden ? 0 : 540 }) },
   };
-  vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? empty });
+  vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => parts[s] ?? empty });
   const layout = createMenuSceneLayout(() => canvas, () => {});
   expect(layout.home().stage).toEqual({ left: 0, top: 174, right: 800, bottom: 492 });
   expect(home.hidden).toBe(true);
@@ -161,7 +161,7 @@ it('reads a hidden home once per layout, so menu frames wake no hidden observer 
     // A layout whose nav has no box even when shown (a narrow phone row): the placement is never "complete".
     '#m-step1 .home-nav': empty,
   };
-  vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? empty });
+  vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => parts[s] ?? empty });
   const layout = createMenuSceneLayout(() => canvas, () => {});
   layout.ball('m-quests-screen', 100);
   const probe = writes.length;
@@ -183,7 +183,7 @@ describe('layout observer (#2584)', () => {
   it('reports a changed layout in a task after the callback, not inside it', () => {
     let panelLeft = 400;
     const parts: Record<string, unknown> = { '#cardwrap': rectOf(() => ({ left: panelLeft, top: 0, right: 800, bottom: 600 })), '.cardwrap > .ptitle': rectOf(() => ({ left: 0, top: 0, right: 0, bottom: 0 })) };
-    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+    vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => parts[s] ?? null });
     const changed = vi.fn();
     const layout = createMenuSceneLayout(() => canvas, changed);
     layout.wardrobe();
@@ -198,7 +198,7 @@ describe('layout observer (#2584)', () => {
     const still = (top: number, bottom: number) => ({ getBoundingClientRect: () => ({ left: 0, top, right: 400, bottom }), getAnimations: () => [], style: { getPropertyValue: () => '', setProperty: () => {}, removeProperty: () => {} }, hidden: false });
     let quickTop = 500;
     const parts: Record<string, unknown> = { '#m-brand .menu-brand': still(10, 120), '#m-step1 .home-quick': { ...still(0, 0), getBoundingClientRect: () => ({ left: 0, top: quickTop, right: 400, bottom: quickTop + 48 }) }, '#menu': still(0, 600), '#m-step1': still(0, 600) };
-    vi.stubGlobal('document', { querySelector: (s: string) => parts[s] ?? null });
+    vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => parts[s] ?? null });
     const changed = vi.fn();
     const layout = createMenuSceneLayout(() => canvas, changed);
     layout.home();
@@ -209,6 +209,69 @@ describe('layout observer (#2584)', () => {
     fire();
     vi.runAllTimers();
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('signpost on the home (#3083)', () => {
+  type Box = { left: number; top: number; right: number; bottom: number };
+  /** A 1600x800 home at menu factor 1 with a signpost of 256x232; `flag` is the theme week's flag. */
+  function home(o: { sign?: boolean; flag?: Box } = {}) {
+    box = { width: 1600, height: 800, left: 0, top: 0 };
+    const none: Box = { left: 0, top: 0, right: 0, bottom: 0 }, classes = new Set<string>(), focused: string[] = [];
+    let flag = o.flag ?? none, sign = o.sign ?? true;
+    const style = () => { const s: Record<string, unknown> = { getPropertyValue: () => '', setProperty: (k: string, v: string) => { s[k] = v; }, removeProperty: () => {} }; return s; };
+    const el = (id: string, get: () => Box) => ({ id, hidden: false, style: style(), getBoundingClientRect: get, getAnimations: () => [], focus: () => { focused.push(id); }, closest: (s: string) => s === '#m-sign' && id.startsWith('m-sign') ? {} : null,
+      classList: { toggle: (name: string, on: boolean) => { if (on) classes.add(name); else classes.delete(name); } } });
+    const parts: Record<string, ReturnType<typeof el>> = {
+      '#menu': el('menu', () => none), '#m-step1': el('m-step1', () => none), '#m-brand .menu-brand': el('brand', () => ({ left: 0, top: 60, right: 1600, bottom: 215 })),
+      '#m-step1 .home-top': el('top', () => ({ left: 12, top: 12, right: 1588, bottom: 48 })), '#m-step1 .home-quick': el('quick', () => ({ left: 730, top: 620, right: 870, bottom: 672 })),
+      '#m-step1 .home-nav': el('nav', () => ({ left: 510, top: 696, right: 1090, bottom: 776 })), '#m-step1 .week-flag': el('flag', () => flag),
+      '#m-sign': el('m-sign', () => sign ? { left: 0, top: 0, right: 256, bottom: 232 } : none), '#m-event': el('m-event', () => none), '#m-sign-event': el('m-sign-event', () => none), '#m-playbig': el('m-playbig', () => none),
+    };
+    const heard: Record<string, (e: { target: unknown }) => void> = {};
+    const doc = { body: {}, addEventListener: (type: string, fn: (e: { target: unknown }) => void) => { heard[type] = fn; }, activeElement: null as unknown, querySelector: (s: string) => parts[s] ?? null, querySelectorAll: () => [] };
+    vi.stubGlobal('document', doc);
+    const layout = createMenuSceneLayout(() => canvas, () => {});
+    return { layout, parts, classes, focused, doc, heard, setFlag: (next: Box) => { flag = next; layout.invalidate(); }, setSign: (next: boolean) => { sign = next; layout.invalidate(); } };
+  }
+  const WALL: Box = { left: 0, top: 0, right: 800, bottom: 800 };
+
+  it('places it and lets it replace the event button', () => {
+    const { layout, parts, classes } = home();
+    layout.home();
+    expect(classes.has('has-sign')).toBe(true);
+    const { style } = parts['#m-sign'];
+    expect(Number.parseFloat(style.left as string)).toBeGreaterThan(0.118 * 1600);
+    expect(Number.parseFloat(style.top as string)).toBeGreaterThan(48);
+    expect(style['--sign-zoom']).toBe('1');
+  });
+  it('shows the event button again when something takes the room, and back', () => {
+    const { layout, classes, setFlag, setSign } = home({ flag: WALL });
+    layout.home(); expect(classes.has('has-sign')).toBe(false);
+    setFlag({ left: 0, top: 0, right: 0, bottom: 0 }); layout.home(); expect(classes.has('has-sign')).toBe(true);
+    setSign(false); layout.home(); expect(classes.has('has-sign'), 'no board, no signpost').toBe(false);
+  });
+  it('moves the focus also when the browser already dropped it from the hidden control', () => {
+    const { layout, parts, focused, doc, heard, setFlag } = home();
+    layout.home();
+    heard.focusin({ target: parts['#m-sign-event'] }); doc.activeElement = doc.body;
+    setFlag(WALL); layout.home();
+    expect(focused).toEqual(['m-event']);
+    const other = home(); other.layout.home();
+    other.heard.focusin({ target: { id: 'm-playbig', closest: () => null } }); other.doc.activeElement = other.doc.body;
+    other.setFlag(WALL); other.layout.home();
+    expect(other.focused, 'another control had the focus').toEqual([]);
+  });
+  it('moves the focus between the board and the event button', () => {
+    const { layout, parts, focused, doc, setFlag } = home();
+    doc.activeElement = parts['#m-event']; layout.home();
+    expect(focused).toEqual(['m-sign-event']);
+    doc.activeElement = parts['#m-sign-event']; setFlag(WALL); layout.home();
+    expect(focused).toEqual(['m-sign-event', 'm-event']);
+  });
+  it('leaves the ball where it lies without the signpost', () => {
+    const place = (sign: boolean) => home({ sign }).layout.ball('m-step1', HOME_BLOB_X);
+    expect(place(true)).toEqual(place(false));
   });
 });
 

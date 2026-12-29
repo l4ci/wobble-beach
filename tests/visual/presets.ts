@@ -201,6 +201,11 @@ const BASE_PRESETS: Record<string, Record<string, string>> = {
 };
 
 
+/** A player with finished matches, whose signpost (#3083) has every board; the plain presets are new players with the quest board alone. */
+export function playedPreset(preset = BASE_PRESETS.playerGold, careerStep = 0): Record<string, string> {
+  return editProfiles(preset, p => ({ ...p, stats: { ...(p.stats as object), games: 12, wins: 7, losses: 5, careerStep } }));
+}
+
 /** Opt-in unlocked fixtures; original presets retain their low-level progression for other scenarios. */
 export const PRESETS: Record<string, Record<string, string>> = {
   ...BASE_PRESETS,
@@ -212,6 +217,7 @@ export const PRESETS: Record<string, Record<string, string>> = {
   wardrobeSets: unlockedWardrobe(BASE_PRESETS.playerWardrobeSets),
   wardrobeSnowman: unlockedWardrobe(BASE_PRESETS.playerSnowman),
   wardrobeMetallic: unlockedWardrobe(BASE_PRESETS.metallicGold),
+  playerPlayed: playedPreset(),
 };
 
 /**
