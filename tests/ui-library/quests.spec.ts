@@ -77,8 +77,8 @@ for (const viewport of ['320x568', '1280x800']) {
     await expect(nudge).toBeHidden();
     await expect(pill).toBeFocused();
     await pill.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    // The top row in reading order (#3080): Replays, News, then the gold balance, a button that opens the wardrobe showcase (#2296).
-    for (const id of ['#m-replays1', '#m-news-icon', '#m-gold']) {
+    // The top row in reading order (#3080): Replays, Ranking, News, then the gold balance, a button that opens the wardrobe showcase (#2296).
+    for (const id of ['#m-replays1', '#m-board1', '#m-news-icon', '#m-gold']) {
       await expect(frame.locator(id)).toBeFocused();
       if (id !== '#m-gold') await frame.locator(id).press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     }
