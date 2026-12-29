@@ -482,6 +482,7 @@ const openSavingQuests = async (page: Page) => {
   for (let elapsed = 0; elapsed < 4000 && await page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden); elapsed += 100) await tick(page, 100);
   await expectShown(page, '#gameover');
   await click(page, '#go-exit'); await tick(page, 2);
+  await page.addStyleTag({ content: '#toast{visibility:hidden}' });   // the messages of the match lie over the tabs for some seconds
   await click(page, '#m-quests'); await tick(page, 2);
   await expect(page.locator('.quest-line').first()).toHaveAttribute('data-quest-status', 'claimable');
   await page.evaluate(() => new Promise<void>(acquired => {
