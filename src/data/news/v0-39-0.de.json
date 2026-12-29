@@ -1,0 +1,25 @@
+{
+  "headline": "Version 0.39.0: Bonuslauf",
+  "extract": "Ein neuer Modus für dich allein: Gewinne kurze Matches, wähle nach jedem Sieg einen Bonus und schau, wie weit du kommst.",
+  "body": [
+    "## Neu",
+    "",
+    "- Der Bonuslauf ist ein neuer Modus für dich allein. Du gewinnst kurze Matches bis 5 Punkte und wählst nach jedem Sieg einen von drei Boni. Es gibt 14 Boni, zum Beispiel einen höheren Sprung, ein niedrigeres Netz oder einen langsameren Ball",
+    "- Deine Boni behältst du für den ganzen Lauf, aber die Gegner werden stärker. Verlierst du ein Match, ist der Lauf vorbei",
+    "- Jeder Punkt, den du machst, bringt Gold und XP, auch in einem verlorenen Match",
+    "- Der Lauf wird gespeichert. Du kannst das Spiel schließen und später weitermachen, und dein bester Lauf steht auf der Kachel",
+    "",
+    "## Verbessert",
+    "",
+    "- Playtest: Geduckte Wobbles sind jetzt rund 30 % niedriger statt fast halb so hoch und sehen nicht mehr platt aus",
+    "- Die Leistungsanzeige ist jetzt eine schmale Zeile über dem Spielstand und verdeckt das Feld nicht mehr",
+    "",
+    "## Behoben",
+    "",
+    "- Ein Match gegen den Bot, das du mit dem Gamepad pausiert hast, bringt jetzt sein Gold und seine XP",
+    "- Auf einem 4:3-Bildschirm ragt die Tastenanzeige für zwei Spieler nicht mehr unten aus dem Bild",
+    "- Die Medaille für den Wochenendbonus erscheint wieder, wenn sie beim ersten Mal nicht geladen wurde",
+    "- In Safari bleibt die Garderobe an ihrer Stelle, wenn du das Handy drehst",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
