@@ -109,6 +109,23 @@ Retention: every deployment writes a dump. After this run's dump is checked (bef
 
 `api` still runs `migrate()` at start; after the script it finds nothing to do. If the script was skipped and a migration fails, the log shows `migration <file>: failed, rolled back: …. The API does not start until this is fixed.`. `unless-stopped` then keeps restarting the container, deliberately: `on-failure` would not bring `api` back after a host reboot.
 
+### Repeat migration 060 after an older server (#3101)
+
+Migration 060 sets the number of won Bonus Run matches of each profile. A server from before #3101 (version 0.39.0 and older) does not know this number: each match it counts for a profile removes the number of that profile. The old server still runs between `deploy/migrate.sh` and the new `api` container, and again after a rollback.
+
+So run the SQL of 060 once more:
+
+- after the first deployment with migration 060, when `deploy/deploy.sh` has ended without an error, so the new `api` is healthy and the old one has stopped
+- after every later deployment that follows a rollback to such an older server
+
+```sh
+cd /srv/wobble-beach/repo
+docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -v ON_ERROR_STOP=1 -1 \
+  -c 'LOCK TABLE achievement_progress IN SHARE ROW EXCLUSIVE MODE' -f - < packages/server/migrations/060_run_wins.sql
+```
+
+Good: `LOCK TABLE`, then `INSERT 0 <number of profiles>`. The command sets the number from the settled matches and never adds to it, so a second run is harmless. Its lock holds matches back that settle at that moment, so none is lost. After an error nothing has changed; run it again. Do not run it while the older server is still up.
+
 Migration 015 (`015_drop_account_snapshots.sql`) is destructive and forward only: it dropped the table `account_snapshots` with all rows. Older API images expect this table, so a rollback to an image from before 015 is impossible.
 
 Rollback: an old image runs on the new schema as long as the release rule was kept (exception: migration 015, see above). A data rollback from a dump loses all writes since the dump. Before a restore, follow the steps in `docs/account-operations.md` (stop the application, keep the current journal, restore only the database).
