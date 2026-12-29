@@ -279,7 +279,12 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       const counters = async () => (await s.progress(f.proof.accountId, 'p1')).progress?.counters;
       expect(await counters()).toMatchObject({ games: 0, wins: 1, streak: 0, secret: { runwins: 1, arena_moon: 1 } });
       await play(f, 'p1', true, base + 1);
-      expect(await counters()).toMatchObject({ games: 1, wins: 2, streak: 1, bestStreak: 1 });
+      expect(await counters()).toMatchObject({ games: 1, wins: 2, streak: 1, bestStreak: 1, secret: { runwins: 1 } });
+      // #3101: the won run match pays its first level once, and nothing above it.
+      const runWins = (tier: number, requestId: string) => s.claim(f.proof, f.device, claim({ id: 'runwins', tier, requestId }));
+      expect(await runWins(1, 'run-1')).toMatchObject({ kind: 'ok', claim: { gold: 20 } });
+      expect(await runWins(1, 'run-2')).toMatchObject({ kind: 'claimed' });
+      expect(await runWins(2, 'run-3')).toMatchObject({ kind: 'unreached' });
     });
 
     it('keeps the streak over an open local ticket never marked started (#2779): a spare lost with its tab; an open online ticket still breaks it', async () => {

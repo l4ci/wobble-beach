@@ -10,8 +10,8 @@ import type { HeldSeats } from './ending-counts';
  *   at the same trust as the opening gold balance. Empty until then.
  * - counters of the verified tickets settled since (since the baseline once it exists), counted with the client's own rules
  *   (`settleVerified`), so a verified match moves each counter exactly as it moves the client's statistics.
- * An achievement the server counts (`COUNTED`) reaches baseline + counters. The seven of `CHECKED` (#2937) never read the baseline,
- * for their count, because its numbers came from the game: rally, comebacks and clean count from the release on, the others from the
+ * An achievement the server counts (`COUNTED`) reaches baseline + counters. Those of `CHECKED` (#2937) never read the baseline,
+ * for their count, because its numbers came from the game: rally, comebacks and clean count from the release on, won run matches (#3101) from version 0.39.0 on, the others from the
  * server's own tables (`LookedUp`). A tier the server already paid on the frozen baseline stays claimable (`keptTier`). Wardrobe and sets read the baseline inventory plus the items the ledger booked as purchases. The
  * achievements only the game can report (`achReported`) have no other server tier; `achievement-claims.ts` pays them on its word.
  */
@@ -52,6 +52,7 @@ export const NOTHING_LOOKED_UP: LookedUp = { tours: 0, goldearned: 0, invites: 0
 /** The achievements whose value is only the server's own (#2937), with that value. */
 const CHECKED: Readonly<Record<string, (counted: Stats, found: LookedUp) => number>> = {
   rally: st => st.longestRally, comebacks: st => st.comebacks, clean: st => st.cleanWins,
+  runwins: st => st.secret.runwins ?? 0,
   tours: (_, f) => f.tours, goldearned: (_, f) => f.goldearned, invites: (_, f) => f.invites, rematch: (_, f) => f.rematch,
 };
 /** The server's value of each achievement in `CHECKED`: what the list shows and what a claim is measured on. */
@@ -126,11 +127,11 @@ export function breaksStreak(p: AchievementProgress | null, t: Pick<StoredTicket
 
 /**
  * The tier of achievement `id` the statistics of a frozen baseline reach, outside the counted ones: until #2937 the server paid these tiers on the
- * baseline alone, so they stay claimable at the amounts of then. 0 for lifetime gold, which paid nothing.
+ * baseline alone, so they stay claimable at the amounts of then. 0 for lifetime gold and won run matches (#3101), which paid nothing then.
  */
 export function keptTier(frozen: Stats | undefined, id: string): number {
   const a = ACH_TIERS.find(x => x.id === id);
-  if (!a || !frozen || id === 'goldearned' || !(achReported(id) || Object.hasOwn(CHECKED, id))) return 0;
+  if (!a || !frozen || id === 'goldearned' || id === 'runwins' || !(achReported(id) || Object.hasOwn(CHECKED, id))) return 0;
   const value = a.val(frozen);
   return a.thresholds.filter(n => value >= n).length;
 }

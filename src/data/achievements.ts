@@ -60,6 +60,7 @@ export const ACH: readonly AchievementDef[] = [
   def('reactions', 'achievement:bubble'),
   def('replays', 'achievement:film'),
   def('onlinewins', 'achievement:globe'),
+  def('runwins', 'achievement:run'),
   def('goldearned', 'achievement:coin'),
   def('wardrobe', 'achievement:hat'),
   // Titles: t0 the first set, t1 five sets, t2 the last step (`SETS_ACHIEVEMENT_TOTAL`).

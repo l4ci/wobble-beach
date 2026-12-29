@@ -377,6 +377,7 @@ stats-achievement-claim composition
 stats-achievement-filter composition
 stats-achievement-filter-empty composition
 stats-achievement-rows composition
+stats-achievement-run-wins composition
 stats-achievements composition
 stats-icons single-sheet-atom
 stats-origin composition
