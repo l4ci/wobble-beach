@@ -480,7 +480,7 @@ A guest receipt accepted by save selection is retained as a zero-gold row with t
 A ticket request for a match of a Bonus Run may carry `runSeed`, the seed of the run (bot with `rules.run` only, else `400 invalid-ticket`). The server checks the place of the match in its run twice, under the account's lock:
 
 - At issue: a match that does not follow answers `409 run-order`. `reason` holds the number of the match the run goes on from; it is absent when the run is over. While the match before is started but undecided, the ticket is issued.
-- At settlement: while the match before is undecided, the log gets `503 verifier-busy` and the client sends it again. A match that does not follow closes as rejected with the reason `disagree` and books no gold, progress or quest.
+- At settlement: while the match before is undecided, the log gets `503 verifier-busy` and the client sends it again. This ends when the ticket of the match before expires. A match that does not follow closes as rejected with the reason `disagree` and books no gold, progress or quest.
 
 The state comes from the stored tickets of the profile, so there is no table for runs. The response never contains the seed. Servers before #3118 ignore `runSeed`.
 

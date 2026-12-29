@@ -11,44 +11,64 @@ export interface RunPlaceTicket extends RunPlaceOf { readonly state: 'won' | 'lo
 /** `waits`: the match before is not decided yet. */
 export type RunPlace = 'follows' | 'waits' | 'refused';
 
-const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((p, i) => p === b[i]);
-const begins = (a: readonly string[], b: readonly string[]): boolean => a.length <= b.length && a.every((p, i) => p === b[i]);
 /** The picks in the match before: one less, or the same ones when no bonus was left. Null for picks no run has at this step. */
 function picksBefore({ step, picks }: RunPlaceOf): readonly string[] | null {
   if (picks.length === step - 1) return picks.slice(0, -1);
   return picks.length < step - 1 && !RUN_BONUS_IDS.some(id => runPicksAllowed([...picks, id])) ? picks : null;
 }
 
-/** The place of match `at` among the other tickets `all` of the profile's runs. */
-export function runPlace(at: RunPlaceOf, all: readonly RunPlaceTicket[]): RunPlace {
-  const { step, picks, seed } = at, before = picksBefore(at);
-  if (!before) return 'refused';
-  const isBefore = (t: RunPlaceTicket): boolean => t.step === step - 1 && same(t.picks, before);
-  /** `wins`: how many runs may play this match; `pool`: the tickets that may have done so. */
-  const decide = (wins: number, pool: readonly RunPlaceTicket[]): boolean => {
-    let ended = 0, repeats = 0;
-    for (const t of pool) {
-      if (t.state === 'playing' || t.state === 'none') continue;
-      const second = t.state === 'lost' && t.picks.includes('second') && begins(t.picks, picks);
-      if (second && t.step <= step) repeats++;
-      // A win, a give-up or a last loss after the same win: that win has had its match.
-      else if (t.step === step && step < RUN_MAX_STEP) { const b = picksBefore(t); if (b && same(b, before)) ended++; }
-    }
-    return ended < wins && repeats <= wins;
+/** An open place for one match. `used`: the run has had its Second Chance. */
+interface Place { readonly seed: number | undefined; readonly used: boolean; taken?: boolean }
+/** Match `step` after a match with the picks `before`: the same for each run that has come this far with them. */
+const placeKey = (step: number, before: readonly string[]): string => `${step}|${before.join()}`;
+const top = (places: Place[] | undefined): Place | undefined => { while (places?.at(-1)?.taken) places.pop(); return places?.at(-1); };
+
+/** The open places of one key, the latest first. */
+function placePool() {
+  const all: Place[] = [], bySeed = new Map<number | undefined, Place[]>();
+  return {
+    add(p: Place): void { all.push(p); const own = bySeed.get(p.seed); if (own) own.push(p); else bySeed.set(p.seed, [p]); },
+    /** One of the same run, else one that names no run. Only a match that names no run may take any other. */
+    find: (seed: number | undefined): Place | undefined => top(bySeed.get(seed)) ?? top(bySeed.get(undefined)) ?? (seed === undefined ? top(all) : undefined),
   };
-  const own = seed === undefined ? [] : all.filter(t => t.seed === seed);
-  if (step === 1) return seed === undefined || decide(1, own) ? 'follows' : 'refused';
-  if (own.some(t => isBefore(t) && t.state === 'won')) return decide(1, own) ? 'follows' : 'refused';
-  // The match before names no run. One that names a run and has its own match before is no part of this count.
-  const loose = seed === undefined ? all : all.filter(t => t.seed === undefined
-    || !all.some(u => u.seed === t.seed && u.state === 'won' && u.step === t.step - 1 && same(u.picks, picksBefore(t) ?? [])));
-  const isOpenTo = (t: RunPlaceTicket): boolean => isBefore(t) && (seed === undefined || t.seed === undefined || t.seed === seed);
-  if (decide(loose.filter(t => isOpenTo(t) && t.state === 'won').length, loose)) return 'follows';
-  return all.some(t => isOpenTo(t) && t.state === 'playing') ? 'waits' : 'refused';
 }
+
+/**
+ * Reads the tickets once, in the order of their settlement. A win opens one place for the next match, and each result takes one. A
+ * result without a place takes none: the match before it had no ticket. The Second Chance opens the place of a lost match again, once.
+ */
+function readRuns(all: readonly RunPlaceTicket[]) {
+  const pools = new Map<string, ReturnType<typeof placePool>>(), started = new Set<number>(), playing = new Map<string, Set<number | undefined>>();
+  let known = 0;
+  const add = (key: string, place: Place): void => { let pool = pools.get(key); if (!pool) pools.set(key, pool = placePool()); pool.add(place); };
+  for (const { step, picks, seed, state } of all) {
+    if (state === 'none') continue;
+    known = Math.max(known, step);
+    const next = placeKey(Math.min(step + 1, RUN_MAX_STEP), picks);
+    if (state === 'playing') { const seeds = playing.get(next); if (seeds) seeds.add(seed); else playing.set(next, new Set([seed])); continue; }
+    const before = picksBefore({ step, picks }), key = before && placeKey(step, before), place = key === null ? undefined : pools.get(key)?.find(seed);
+    if (step === 1 && seed !== undefined) started.add(seed);
+    if (place) place.taken = true;
+    if (state === 'won') add(next, { seed, used: place?.used ?? false });
+    else if (state === 'lost' && key !== null && place && !place.used && picks.includes('second')) add(key, { seed: seed ?? place.seed, used: true });
+  }
+  const placeOf = ({ step, picks, seed }: RunPlaceOf): RunPlace => {
+    const before = picksBefore({ step, picks });
+    if (!before) return 'refused';
+    if (step === 1) return seed === undefined || !started.has(seed) ? 'follows' : 'refused';
+    const key = placeKey(step, before), seeds = playing.get(key);
+    if (pools.get(key)?.find(seed)) return 'follows';
+    return seeds && (seed === undefined || seeds.has(seed) || seeds.has(undefined)) ? 'waits' : 'refused';
+  };
+  return { placeOf, known };
+}
+
+/** The place of match `at` among the other tickets `all` of the profile's runs, in the order of their settlement. */
+export const runPlace = (at: RunPlaceOf, all: readonly RunPlaceTicket[]): RunPlace => readRuns(all).placeOf(at);
 
 /** The last match on the way to `at` that can be played, for a client whose run is ahead of the server; null when the run is over. */
 export function runBackTo(at: RunPlaceOf, all: readonly RunPlaceTicket[]): number | null {
-  for (let step = at.step - 1; step >= 1; step--) if (runPlace({ ...at, step, picks: at.picks.slice(0, step - 1) }, all) !== 'refused') return step;
+  const { placeOf, known } = readRuns(all);
+  for (let step = Math.min(at.step - 1, known + 1); step >= 1; step--) if (placeOf({ ...at, step, picks: at.picks.slice(0, step - 1) }) !== 'refused') return step;
   return null;
 }

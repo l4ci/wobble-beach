@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CANONICAL_VERSION, runStyleAt } from '@wobble/shared/match';
+import { CANONICAL_VERSION, runPlace, runStyleAt } from '@wobble/shared/match';
 import { ROUTES } from '@wobble/shared/protocol';
 import { RUN_BONUS_IDS } from '../../../src/config/run-bonuses';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { runOffer } from '../../../src/game/run-offer';
 import type { AppDeps } from '../src/app';
+import { runTicketsOf, type RunRow } from '../src/run-order';
 import { DECLARED, TICKETS, authDeps, fixtureOf, login, resultUrl, startUrl, submissionOf } from './match-http';
 import { testApp } from './test-app';
 import { accountHarness } from './account-saves-contract';
@@ -56,4 +57,14 @@ describe('3118 the ticket routes', () => {
   it.each([['a seed that is no whole number', { runSeed: 1.5 }], ['a seed out of range', { runSeed: 2 ** 32 }], ['a seed without a run', { rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } }]])('refuses %s', async (_name, over) => {
     expect((await (await setup()).ask(1, [], over)).statusCode).toBe(400);
   });
+});
+
+it('3118 reads tickets settled at the same time by number and then by id, whatever order they come in', () => {
+  const row = (id: string, step: number, closedAt = 500) => ({ id, rules: { run: { v: 1, step, picks: ['feet', 'jump'].slice(0, step - 1), seed: 41 } }, status: 'settled', startedAt: 1, expiresAt: 9999, closedAt, result: { winner: 0 } }) as unknown as RunRow;
+  const rows = [row('c', 1), row('a', 2), row('b', 2), row('d', 1, 400)], want = [[1, 'd'], [1, 'c'], [2, 'a'], [2, 'b']].map(([step]) => step);
+  for (const input of [rows, [...rows].reverse()]) {
+    const read = runTicketsOf(input, 600);
+    expect(read.map(t => t.step)).toEqual(want);
+    expect(runPlace({ step: 2, picks: ['feet'], seed: 41 }, runTicketsOf(input.filter(r => r.id === 'c' || r.id === 'a'), 600))).toBe('refused');
+  }
 });

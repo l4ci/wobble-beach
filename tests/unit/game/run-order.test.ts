@@ -90,7 +90,7 @@ describe('the place of a match in its run (#3118)', () => {
     const all = Array.from({ length: n }, (_, i) => new Proxy(t(i % 3 ? at(1 + i % 2, undefined, 1000 + i) : old(1 + i % 2), 'won'),
       { get: (o, k) => { if (++reads > most) throw new Error('too many reads'); return Reflect.get(o, k) as unknown; } }));
     expect(runPlace(far, all)).toBe('refused');
-    expect(runBackTo(far, all)).toBe(2);
+    expect(runBackTo(far, all)).toBe(1);   // each win of a first match has its next match
   });
   it('goes on with a run from before the seed was sent, once', () => {
     const before = [t(old(1), 'won'), t(old(2), 'won')];

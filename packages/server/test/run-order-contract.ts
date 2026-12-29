@@ -92,6 +92,23 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
       expect(await send(b.id)).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
       expect(await booked(b.id)).toBeGreaterThan(0);
     });
+    it('takes no match after the one before has expired undecided', async () => {
+      const { issue, start, send, booked } = await setup();
+      const a = await issue(1); await start(a.id);
+      const b = await issue(2, { at: 5000 }); await start(b.id, 5100);
+      expect(await send(b.id, 'won', 100 + DAY - 1)).toEqual({ kind: 'waits' });
+      expect(await send(b.id, 'won', 100 + DAY + 1)).toMatchObject({ kind: 'verdict', verdict: { status: 'rejected' } });
+      expect(await booked(b.id)).toBe(0);
+    });
+    it.each([[200, 200], [900, 300]])('keeps a win before its next match when they are settled at %i and %i', async (first, second) => {
+      const { issue, start, send } = await setup();
+      const a = await issue(1); await start(a.id); await send(a.id, 'won', first);
+      const b = await issue(2); await start(b.id);
+      expect(await send(b.id, 'won', second)).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect((await issue(2)).res).toEqual({ kind: 'run-order', from: null });
+      expect((await issue(2, { seed: null })).res).toMatchObject({ kind: 'run-order' });
+      expect((await issue(3)).res).toMatchObject({ kind: 'ok' });
+    });
     it('books nothing for a match after one that turned out lost', async () => {
       const { issue, start, send, booked, m, f } = await setup();
       const a = await issue(1); await start(a.id);

@@ -13,7 +13,7 @@ import type { ProgressCreditor, TicketGap } from './achievement-progress';
 import { logRatingSkip, type RatingBooker } from './rating';
 import type { EndingCounter } from './ending-counts';
 import type { QuestCreditor } from './quest-ledger';
-import { inRunOrder, needsRunPlace, runAdmission, runPlaceOf, runTicketOf } from './run-order';
+import { inRunOrder, needsRunPlace, runAdmission, runTicketsOf, type RunRow } from './run-order';
 import { ticketClosing } from './ticket-closing';
 import { isConnectionFault, isLockConflict } from './store-faults';
 import {
@@ -297,13 +297,13 @@ export const neverPlayable = (t: Pick<StoredTicket, 'status' | 'mode' | 'started
 export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
   t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;
 const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? t.digest0 : t.digest1);
-/** What a seat reads of its ticket. */
 /** The rules as a client knows them: one from before #3118 refuses a run with a field it does not know. */
 function sentRules(rules: MatchStoredRules): MatchStoredRules {
   if (rules.run?.seed === undefined) return rules;
   const { seed: _, ...run } = rules.run;
   return { ...rules, run };
 }
+/** What a seat reads of its ticket. */
 export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
   weekendFactor: weekendBonusAt(t.issuedAt).factor,
   // A local ticket's seed goes out only with its start mark (#2706, `startMarkStep`): no log can be played before it.
@@ -696,8 +696,8 @@ export function memoryMatchStore(
     .filter(u => (u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
     .map(u => ({ id: u.id, issuedAt: u.issuedAt, status: u.status, reason: u.reason, mode: u.mode, startedAt: u.startedAt, playtest: offRecordRules(u.rules) }));
   /** The run tickets of (account, profile) but `except` (#3118). */
-  const runsOf = (accountId: string | null, profileId: string | null, now: number, except?: string): RunPlaceTicket[] => [...tickets.values()]
-    .filter(u => u.id !== except && u.accountId === accountId && u.profileId === profileId && u.rules.run).map(u => runTicketOf(u, now));
+  const runsOf = (accountId: string | null, profileId: string | null, except?: string): RunRow[] => [...tickets.values()]
+    .filter(u => u.id !== except && u.accountId === accountId && u.profileId === profileId && u.rules.run);
   /**
    * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
    * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step; the
@@ -738,7 +738,7 @@ export function memoryMatchStore(
       profilesOwned: profiles.every(([owner, id]) => id === null || holdsProfile(collectionOf(owner), id)),
       bracketUnpaid: !!bracket && bracket.accountId === accountId && !bracket.paid,
       careerStep: t.career && t.profileId !== null ? careerStepOf(savedCareerStep(collection, t.profileId), careerWins(accountId, t.profileId)) : 0,
-      runs: t.rules.run ? runsOf(accountId, t.profileId, t.issuedAt) : [], open, maxOpen,
+      runs: t.rules.run ? runTicketsOf(runsOf(accountId, t.profileId), t.issuedAt) : [], open, maxOpen,
     }, t);
     if (admitted.kind !== 'ok') return admitted;
     const row = issuedRow(accountId, t, admitted.career, guest);
@@ -848,7 +848,7 @@ export function memoryMatchStore(
         if (!t || seat === null) return { kind: 'not-found' };
         version(t, input.now, input.serverVersion, input.endings);
         const plain = commitStep(t, seat, input);
-        const step = needsRunPlace(t, plain) ? inRunOrder(plain, runPlaceOf(t, runsOf(t.accountId, t.profileId, input.now, t.id)), seat, input) : plain;
+        const step = needsRunPlace(t, plain) ? inRunOrder(plain, t, runsOf(t.accountId, t.profileId, t.id), seat, input) : plain;
         if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
         if (step.act === 'write') write(t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;
