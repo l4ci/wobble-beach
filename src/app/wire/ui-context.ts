@@ -160,6 +160,11 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         const feedback = m.playtestFeedback(S);
         if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
       },
+      trial: {
+        start: (trial, wanted) => h.match.session.startTrial(trial, { load: () => loadPlaytestCode(h.input.inputApi, S), wanted }),
+        leave: () => { h.match.session.leaveTrial(); },
+        watch: show => { h.match.session.watchTrial(show); },
+      },
       startBot: level => {
         if (h.match.session.openClosesStart()) return;
         selectPlaytest(S, level);

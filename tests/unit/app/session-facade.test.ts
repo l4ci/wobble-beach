@@ -1,5 +1,6 @@
 import { QUICK_RULES } from '../../../src/config/rules';
-import { selectPlaytest } from '../../../src/game/playtest';
+import { MOVES_STANDARD } from '../../../src/config/moves';
+import { selectPlaytest, selectTrial } from '../../../src/game/playtest';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -89,6 +90,14 @@ describe('session facade', () => {
     s.match.phase = 'play'; facade.toMainMenu();
     s.match.phase = 'over'; facade.toMainMenu();
     expect(left).toEqual([true, false, true]);
+  });
+  it('3065 a trial match leads back to the numbers and asks for no vote', () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) }), left: string[] = [], s = app.session;
+    const game = { toMainMenu: () => { s.match.phase = 'menu'; s.matchVariant = null; } } as unknown as SessionOps;
+    const facade = createSessionFacade({ app, deps: () => ({} as never), navigation: () => ({ changed() {} }), game, rerollAfterQuit() {}, afterMainMenu() {}, afterPlaytest: () => { left.push('vote'); }, afterTrial: () => { left.push('numbers'); } });
+    selectTrial(s, { typed: MOVES_STANDARD, now: MOVES_STANDARD, plays: 'typed' }); s.match.phase = 'over'; facade.toMainMenu();
+    selectPlaytest(s, 1); s.match.phase = 'over'; facade.toMainMenu();
+    expect(left).toEqual(['numbers', 'vote']);
   });
   it('asks after an online playtest too: leaving clears its state first, and a finished one before a rematch counts (#2982)', () => {
     const app = createAppState({ createFxState, rng: seededRng(1) }), left: unknown[] = [], s = app.session;

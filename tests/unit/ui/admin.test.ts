@@ -8,6 +8,8 @@ import type { AdminView } from '../../../src/ui/contracts/admin';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
 import type { AdminPorts } from '../../../src/ui/screens/admin';
+// The fake DOM parses no markup, and the Numbers page looks up its rows: tests/visual/admin.spec.ts tests it in a browser.
+vi.mock('../../../src/ui/screens/admin-numbers', () => ({ ADMIN_NUMBERS_HTML: '', mountAdminNumbers: () => ({ show() {}, render() {}, trialLeft() {} }) }));
 const stats = { asOf: '2026-11-03T00:00:00.000Z', accounts: { total: 4, new7Days: 0, new30Days: 2, unknownCreatedAt: 1 }, devices: { guests: 3, new7Days: 1, new30Days: 2 }, storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 } };
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
 function dom() {

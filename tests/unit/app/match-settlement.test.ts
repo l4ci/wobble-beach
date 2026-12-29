@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import type { ScoredAfk } from '../../../src/game/online-terminal';
 import { levelFor, levelRewards } from '../../../src/profile/economy';
+import { MOVES_STANDARD } from '../../../src/config/moves';
+import { selectPlaytest, selectTrial } from '../../../src/game/playtest';
 import { createMatchSettlement, type MatchEnd } from '../../../src/app/match-settlement';
 import type { ScoredDeparture } from '../../../src/game/online-terminal';
 import { createSettlement } from '../../../src/app/settlement';
@@ -774,6 +776,18 @@ describe('#2443 an unpaid bot match gives no quest credit and counts no stats', 
     f.S.mode = 'bot'; f.S.match.score = [15, 10]; f.S.match.sets = [1, 0];
     return f;
   }
+
+  it('3065 a trial of numbers nobody saved settles nothing: no gold, no XP, no quest, no statistics', async () => {
+    const { S, mine, settlement, afterPlayed } = bot();
+    selectTrial(S, { typed: { ...MOVES_STANDARD, spikePower: 1.2 }, now: MOVES_STANDARD, plays: 'typed' });
+    const before = structuredClone(S.stats[mine.id]);
+    expect(await settlement.end({ kind: 'played', winner: 0, stats })).toBe('not-counted');
+    expect(await settlement.end({ kind: 'giveup', giver: 0, stats } as MatchEnd)).toBe('not-counted');
+    expect(afterPlayed).not.toHaveBeenCalled();
+    expect(S.stats[mine.id]).toEqual(before);
+    selectPlaytest(S, 1);   // an ordinary playtest pays as before
+    expect(await settlement.end({ kind: 'played', winner: 0, stats })).toBe('settled');
+  });
 
   it('an unpaid played end credits no quest and leaves the stats as they were', async () => {
     const { S, mine, settlement, afterPlayed } = bot();

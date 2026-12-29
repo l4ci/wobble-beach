@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { playFirstMatch } from '../support/first-match';
 import { closeOpenedPages, openApp } from './online-player';
+import { display, expectLine, SIZES, toggle } from './perf-line';
 import { test } from './signaling';
 
 test.afterEach(closeOpenedPages);
@@ -21,11 +22,13 @@ const watched = (page: Page) => page.evaluate(() => {
 });
 
 // #2895 AC-1, AC-2, AC-12: a guest opens a running quick match of two others from Watch, sees it, and has the end panel when it ends.
-test('a guest watches a running quick match of two others, from Watch to its end', async ({ browser }) => {
+test('a guest watches a running quick match of two others, from Watch to its end', async ({ browser }, info) => {
   test.setTimeout(150_000);
   const [host, guest, viewer] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
   await Promise.all([host, guest, viewer].map(s => playFirstMatch(s.page)));
   const v = viewer.page;
+  // The performance overlay is on for the spectator and for one player (#3068).
+  for (const page of [v, host.page]) { await display(page); await toggle(page); await page.keyboard.press('Escape'); }
   await v.click('#m-replays1'); await v.click('#watch-tab-live');
   await expect(v.locator('#wl-none .wl-line b')).toHaveText('Gerade läuft kein Match');
 
@@ -49,6 +52,16 @@ test('a guest watches a running quick match of two others, from Watch to its end
   // Both players see the same number, from their own server connection.
   for (const s of [host, guest]) await expect(s.page.locator('#match-viewers b')).toHaveText('1');
   await expect(v.locator('#wv-status')).toBeHidden();
+  for (const [name, page] of [['spectator', v], ['player', host.page]] as const) {
+    const shown = page.viewportSize()!;
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(700);   // real wait: the display reads twice a second
+      await expectLine(page, `${name} at ${width}x${height}`, name === 'spectator');
+      await page.screenshot({ path: info.outputPath(`${name}-${width}x${height}.png`) });
+    }
+    await page.setViewportSize(shown);
+  }
   // Ten seconds of play: the state is compared with the players' checksums every 2 seconds, and another state ends the watching.
   const from = (await watched(v))!.tick;
   await expect.poll(async () => (await watched(v))!.tick - from, { timeout: 30_000 }).toBeGreaterThan(600);
