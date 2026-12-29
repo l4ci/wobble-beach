@@ -47,6 +47,7 @@ export function questEligible(q: QuestInstance, match: QuestMatchCapture): boole
   const bot = match.rules.mode === 'bot';
   const id = q.typeId;
   if (def.restriction === 'event') return eventMatch(q, match);
+  if (def.restriction === 'run') return bot && match.rules.run !== undefined;
   if (def.restriction === 'standard' && !mildCustom(match.rules)) {
     return false;
   }
@@ -100,9 +101,11 @@ function eventMatch(q: QuestInstance, match: QuestMatchCapture): boolean {
 /**
  * The match of a Bonus Run in which a quest counts (#3099): the run as a whole is one match, counted with its first one, and one
  * win, counted with its third; null: each match of the run counts for itself. D04 is one of these although it counts matches: its
- * bot level may come only later in the run, and one match is all it asks for.
+ * bot level may come only later in the run, and one match is all it asks for. D20 (#3100) asks for two wins in the run, so its
+ * second one counts. A Second Chance comes only after the third win, so none of these matches is played twice.
  */
 export function questRunStep(typeId: QuestInstance['typeId']): number | null {
+  if (typeId === 'D20') return 2;
   const metric = questDefinition(typeId)?.metric;
   return metric === 'matches' && typeId !== 'D04' ? 1 : metric === 'wins' || metric === 'sets' ? RUN_WIN_STEP : null;
 }

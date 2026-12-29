@@ -51,12 +51,13 @@ describe('W15 event quest (#1586)', () => {
     expect(questDefinition('W15')).toMatchObject({ slot: 'V', gold: 150, targets: [3], metric: 'matches' });
   });
 
-  it('is drawn into a 150-gold slot of a version-2 weekly board, at most once, naming the running event', () => {
+  it('is drawn into a 150-gold slot of a weekly board drawn with an event, at most once, naming the running event', () => {
     let drawn = 0;
     for (let n = 0; n < 300; n++) {
       const s = board(`d${n}`);
-      expect(s.daily.catalogueVersion).toBe(1);
-      expect(s.weekly.catalogueVersion).toBe(2);
+      // 3 when the list holds a run quest (#3100), W15 or not.
+      expect([1, 3]).toContain(s.daily.catalogueVersion);
+      expect([2, 3]).toContain(s.weekly.catalogueVersion);
       const rows = s.weekly.quests.filter(q => q.typeId === 'W15');
       expect(rows.length).toBeLessThanOrEqual(1);
       if (!rows[0]) continue;
@@ -69,9 +70,9 @@ describe('W15 event quest (#1586)', () => {
     expect(drawn).toBeGreaterThan(30);
   });
 
-  it('draws the version-1 board unchanged without an event', () => {
+  it('draws no W15 and no version-2 board without an event', () => {
     const s = board('plain', { event: null });
-    expect(s.weekly.catalogueVersion).toBe(1);
+    expect(s.weekly.catalogueVersion).not.toBe(2);
     expect(w15(s)).toBeUndefined();
     expect(board('plain', { event: undefined })).toEqual(s);
   });

@@ -30,6 +30,6 @@ export function oldWeeklyRow(profile: string, key: string, typeId: QuestTypeId, 
 /** Replaces both weekly rows of `state` by old-shape rows with `r` days left; `types` and `targets` pick the rows. */
 export function withOldWeek(state: QuestState, r: number, types: [QuestTypeId, QuestTypeId] = ['W04', 'W05'], targets: [number, number] = [questDefinition(types[0])!.targets[0]!, questDefinition(types[1])!.targets[0]!]): QuestState {
   const profile = state.weekly.quests[0]!.id.split(':weekly:')[0]!;
-  const weekly: QuestPeriod = { ...state.weekly, quests: [oldWeeklyRow(profile, state.weekly.key, types[0], r, targets[0]), oldWeeklyRow(profile, state.weekly.key, types[1], r, targets[1])] };
+  const weekly: QuestPeriod = { ...state.weekly, catalogueVersion: 1, quests: [oldWeeklyRow(profile, state.weekly.key, types[0], r, targets[0]), oldWeeklyRow(profile, state.weekly.key, types[1], r, targets[1])] };
   return { ...state, weekly };
 }

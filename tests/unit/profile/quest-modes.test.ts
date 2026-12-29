@@ -51,8 +51,9 @@ const RUN: Record<string, string> = {
 };
 
 describe('quest help rules follow the progress rules', () => {
-  // W01 counts in no game, W15 only in the matches of its event (#1586, tests/unit/profile/quest-event.test.ts): both list nothing.
-  it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15'))('$id crosses exactly the modes where no match counts', def => {
+  // W01 counts in no game, W15 only in the matches of its event (#1586, tests/unit/profile/quest-event.test.ts), a run quest only in a
+  // Bonus Run (#3100, tests/unit/profile/quest-run-types.test.ts): they list nothing.
+  it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15' && d.restriction !== 'run'))('$id crosses exactly the modes where no match counts', def => {
     const q = instance(def.id);
     const crossed = QUEST_MODES.filter(mode => !(['off', 'low', 'ok'] as const).some(custom => counts(q, mode, custom)));
     expect(questModeRules(q).crossed).toEqual(crossed);
@@ -63,7 +64,7 @@ describe('quest help rules follow the progress rules', () => {
   });
 
   it('describes its Custom rules behaviour as the progress rules apply it', () => {
-    for (const def of QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15')) {
+    for (const def of QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15' && d.restriction !== 'run')) {
       const q = instance(def.id);
       const any = (custom: 'off' | 'low' | 'ok' | 'blocked') => (['bot', '2p', 'online'] as const).some(mode => counts(q, mode, custom));
       const kind = questModeRules(q).custom;
@@ -91,6 +92,6 @@ describe('quest help rules follow the progress rules', () => {
     expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'mild', run: 'crossed' });   // #1946: Custom speed 1.25 is Turbo
     expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'mild', run: 'crossed' });
     expect(questModeRules(instance('W09'))).toEqual({ crossed: ['bots'], custom: 'required', run: 'crossed' });
-    expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 2);
+    expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 6);
   });
 });
