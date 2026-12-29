@@ -3,6 +3,8 @@ import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { collectErrors } from './errors';
+import { ReplayStore } from '../../src/storage/replay-store';
+import { finishedReplays } from './replay-viewer-helpers';
 import { SIM_VERSION } from '../../src/sim/version';
 import type { TourMatchView } from '@wobble/shared/protocol';
 
@@ -11,14 +13,14 @@ const look = (name: string) => ({ name, country: 'DE', color: 'Orange', ball: 'b
 const match = (id: string) => ({ id, kind: 'quick', score: [0, 0], viewers: 1, full: false, looks: [look('Anna'), look('Ben')] });
 
 /** Returns once the main menu has the answer of the list, so Watch has its matches; with `late` the test answers itself. `list`: the matches or a status; `socket`: what the server does once a spectator names a match. */
-async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean; search?: string; purist?: boolean } = {}) {
+async function boot(page: Page, options: { list?: () => Promise<object[] | number>; socket?: (ws: WebSocketRoute) => void; hash?: string; late?: boolean; search?: string; purist?: boolean; saved?: Record<string, string> } = {}) {
   const errors = collectErrors(page, m => /ERR_FAILED|WebSocket/.test(m.text())), opened: string[] = [];
   await page.route('**/watch/matches?sim=*', async route => {
     const got = await (options.list ?? (async () => [match('m1'), match('m2'), match('m3')]))();
     await route.fulfill(typeof got === 'number' ? { status: got, json: {} } : { json: { running: got.length, matches: got } });
   });
   await page.routeWebSocket(/\/watch$/, ws => { ws.onMessage(raw => { opened.push((JSON.parse(String(raw)) as { id: string }).id); options.socket?.(ws); }); });
-  await seedPage(page, { preset: options.purist ? PRESETS.playerPurist : PRESETS.player });
+  await seedPage(page, { preset: { ...(options.purist ? PRESETS.playerPurist : PRESETS.player), ...options.saved } });
   const answered = options.late ? null : page.waitForResponse('**/watch/matches?sim=*').then(r => r.finished());
   await page.goto(`/dist/de/index.html${options.search ?? ''}${options.hash ?? ''}`);
   await answered;
@@ -124,6 +126,20 @@ test('Back from a live match shows its tab with the focus on its card, or on the
   list = [match('m1')];
   await expect(page.locator('[data-live="m2"]')).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator('#m-replays-back')).toBeFocused();
+});
+
+test('Back from a replay shows the Replays tab with the focus on its card, also while a match runs (#3081) @desktop', async ({ page }) => {
+  const saved: Record<string, string> = {};
+  const store = new ReplayStore({ get: key => saved[key] ?? null, set: (key, value) => { saved[key] = value; }, remove: key => { delete saved[key]; } });
+  for (const doc of finishedReplays()) store.save(doc);
+  await boot(page, { saved }); await openWatch(page); await expect(live(page)).toBeVisible();
+  await page.click('#watch-tab-replays');
+  const opener = page.locator('[data-replay-open]').nth(1);
+  for (const back of [() => page.click('#replay-close'), () => page.goBack()]) {
+    await opener.click(); await shown(page, '#m-replay-viewer');
+    await back(); await shown(page, '#m-replays');
+    await expect(page.locator('#watch-tab-replays')).toHaveAttribute('aria-selected', 'true'); await expect(opener).toBeFocused();
+  }
 });
 
 test('after the way home from a watched match Watch starts anew (#3081) @desktop', async ({ page }) => {
