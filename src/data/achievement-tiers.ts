@@ -3,6 +3,7 @@ import type { ProfileStats } from '../config/types';
 import { completeSets } from './cosmetic-sets';
 import { ACH_HIDDEN_GOLD, ACH_REPORTED_HIDDEN_GOLD, ACH_REPORTED_TIER_GOLD, ACH_TIER_GOLD } from './economy';
 import { WARDROBE_PAID_TOTAL, wardrobeOwned } from './items';
+import { runWins } from './run-wins';
 
 /**
  * The achievement tier table without text or icons (#1409): ids, thresholds, the value each reads and the gold of a tier. Free
@@ -64,8 +65,6 @@ function goldEarned(st: ProfileStats): number {
   return Math.max((st.goldEarned ?? 0) - own, GOLD_EARNED[paidTier - 1] ?? 0);
 }
 const secret = (st: ProfileStats, key: string): number => (st.secret || {})[key] || 0;
-/** Won matches of the Bonus Run. Before the first counted one (#3099) it is the best run, the only trace of the wins since 0.39.0 on the device. */
-export const runWins = (st: Pick<ProfileStats, 'secret' | 'runBest'>): number => st.secret?.runwins ?? st.runBest ?? 0;
 
 export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('games', [10, 50, 200, 1000], st => st.games),

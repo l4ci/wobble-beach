@@ -3,7 +3,7 @@ import { RUN_WIN_STEP, runStart, type RunRules } from '../config/run-bonuses';
 import type { MatchStats } from '../sim/types';
 import type { ProfileStats } from '../config/types';
 import { CONTROL_HINT_GAME_LIMIT } from '../config/constants';
-import { runWins } from '../data/achievement-tiers';
+import { runWins } from '../data/run-wins';
 
 export interface MatchResult {
   winner: 0 | 1;
