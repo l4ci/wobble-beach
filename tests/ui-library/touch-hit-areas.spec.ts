@@ -7,15 +7,22 @@ import { openCase } from './open-case';
  * never overlaps it. Hit areas are measured from geometry (border box plus the `::before` extender) and confirmed by
  * hit tests just inside each edge, so an ancestor clip that eats the extender fails too.
  */
-const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,.menu-style .btn,.menu-style input[type=range],.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button';
-/** The home's top row (#3080): each of these reaches the full 44 px height, not only a neighbour's edge. */
-const HOME_ROW = ['#m-profile1', '#m-gold', '#settings-button'];
+const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,.menu-style .btn,.menu-style input[type=range],.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button,.ach-claim,#pf-achfilter';
+/** Per test title: controls that reach the full 44 px height, not only a neighbour's edge. The home's top row (#3080), Credits,
+    the gold to collect and the filter of the achievements (#3088). */
+const FULL_HEIGHT: Record<string, string[]> = {
+  'home-pad-navigation': ['#m-profile1', '#m-gold', '#settings-button'],
+  'settings-default': ['#settings-credits'],
+  'quests-daily-claimable-mobile': ['.ach-claim'],
+  'goals-tabs #goals-tab-ach': ['.ach-claim', '#pf-achfilter'],
+};
 // A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links);
 // `wait` lets the screen's own refresh run first (the weekend popup rewrites its texts every second).
 const CASES: Array<string | { id: string; click?: string; wait?: number }> = ['settings-default', ...['input', 'display', 'sound'].map(tab => ({ id: 'settings-default', click: `#settings-tab-${tab}` })),
   // Tilt slider, touch jump strip and Recalibrate.
   { id: 'settings-tilt-permission', click: '#settings-tab-input' },
   'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links',
+  'quests-daily-claimable-mobile', 'goals-tabs', { id: 'goals-tabs', click: '#goals-tab-ach' },
   'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }];
 
@@ -25,7 +32,7 @@ interface Measured { name: string; listed: boolean; half: { x: number; y: number
 
 for (const viewport of VIEWPORTS) test.describe(`touch hit areas ${viewport.width}x${viewport.height}`, () => {
   test.use({ hasTouch: true, viewport });
-  for (const entry of CASES) test(typeof entry === 'string' ? entry : `${entry.id} ${entry.click ?? `after ${entry.wait} ms`}`, async ({ page }) => {
+  for (const entry of CASES) { const title = typeof entry === 'string' ? entry : `${entry.id} ${entry.click ?? `after ${entry.wait} ms`}`; test(title, async ({ page }) => {
     const { id, click, wait } = typeof entry === 'string' ? { id: entry, click: undefined, wait: undefined } : entry;
     await openCase(page, id, { frame: true, query: '&verify=off' });
     if (click) await page.locator(click).click();
@@ -112,9 +119,10 @@ for (const viewport of VIEWPORTS) test.describe(`touch hit areas ${viewport.widt
     const listed = items.filter(item => item.listed);
     expect(listed.length, `${id}: listed controls on screen`).toBeGreaterThan(0);
     const problems: string[] = [], short: string[] = [];
-    if (id === 'home-pad-navigation') for (const control of HOME_ROW) {
-      const hit = listed.find(item => item.name.includes(control))?.inView?.hit;
-      expect(hit ? hit.bottom - hit.top : 0, `${control} touch height`).toBeGreaterThanOrEqual(43.5);
+    for (const control of FULL_HEIGHT[title] ?? []) {
+      const heights = listed.filter(item => item.name.includes(control)).map(({ inView }) => inView!.hit.bottom - inView!.hit.top);
+      expect(heights.length, `${control} on screen`).toBeGreaterThan(0);
+      expect(Math.min(...heights), `${control} touch height`).toBeGreaterThanOrEqual(43.5);
     }
     for (const item of listed) {
       for (const p of item.probes) if (!p.ok) problems.push(`${item.name}: hit test at ${p.x.toFixed(1)},${p.y.toFixed(1)} misses the control (hits ${p.at})`);
@@ -167,5 +175,5 @@ for (const viewport of VIEWPORTS) test.describe(`touch hit areas ${viewport.widt
       .filter(el => el.scrollHeight > el.clientHeight && el.scrollHeight - el.clientHeight < 20).map(el => `${el.id}: ${el.scrollHeight}/${el.clientHeight}`));
     expect(scrollers, 'cards that scroll by less than 20 px (an extender past the end)').toEqual([]);
     expect(problems, `${id} ${viewport.width}x${viewport.height}`).toEqual([]);
-  });
+  }); }
 });
