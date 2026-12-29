@@ -1,4 +1,4 @@
-import { offRecord } from '../game/run-match';
+import { offRecord, runMatch } from '../game/run-match';
 import { itemSeasons } from './seasons';
 import { statsIn } from '../profile/model';
 import { settleEarlyEnd, settleGame, type EarlyEndOutcome, type Outcome, type Settlement } from '../profile/settle';
@@ -98,7 +98,7 @@ export function endUnpaid(session: Pick<Session, 'matchIdentity' | 'lastAwards'>
 export function createSettlement(d: SettlementDeps) {
   const S = d.session;
   function settleSeat(p: Profile, side: Side, input: SettleInput, seasons: ReturnType<typeof itemSeasons>, unpaid: boolean): Settlement {
-    const st = statsIn(S.stats, p.id), ctx = { weekendFactor: S.weekendFactor, hour: d.hour(), inventory: p.inventory, seasons, playtest: offRecord(S) };
+    const st = statsIn(S.stats, p.id), ctx = { weekendFactor: S.weekendFactor, hour: d.hour(), inventory: p.inventory, seasons, playtest: offRecord(S), run: runMatch(S)?.rules };
     const name = p.name;
     switch (input.kind) {
       case 'afk': case 'departure': return d.economy.settle(p, st, () => settleEarlyEnd(st, { ...input, name, side }, ctx));

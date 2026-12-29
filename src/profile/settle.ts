@@ -2,6 +2,7 @@ import { BOT_FACTOR, FIRST_WIN_GOLD } from '../data/economy';
 import { RARITY_LEVEL, type Rarity } from '../data/rarity';
 import { ownedCounts } from '../data/achievements';
 import type { GameMode, RuleInputs } from '../config/rules';
+import type { RunRules } from '../config/run-bonuses';
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import type { QuestMatchResult } from '../config/quests';
@@ -10,7 +11,7 @@ import { mutateWithUnlocks, type AchievementUnlock } from './achievements';
 import { afkBase, applyAward, departureBase, fullMatchOf, levelFor, pointPlayed, levelRewards, milestoneItemsUpTo, type Award, type EarlyEnd, type GameAwardView } from './economy';
 import { nextRewardStreak, setRewardStreak, streakAward, streakEligible, type StreakAward } from './reward-streak';
 import { careerAdvance } from './career';
-import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordGiveUpSide, recordOnlineWin, recordProfileSide, type MatchResult } from './stats';
+import { addAfkReceipt, bumpSecret, recordAfkSide, recordForfeitSide, recordGiveUpSide, recordOnlineWin, recordProfileSide, recordRunSide, type MatchResult } from './stats';
 
 /**
  * One finished game for one profile, by how it ended. The kinds differ as follows (each difference is named in `settleGame`):
@@ -102,11 +103,11 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  * `ctx.unpaid` true (an unverified bot match of a signed-in player, #2443): count nothing. No stats, so no achievement progress,
  * and no rewards, reward streak or career progression, the same as the server, which credits only verified matches.
  * `ctx.playtest` true (#2982, and a match of a Bonus Run, #2976): gold and XP as usual, no stats, streak, first-win bonus or career step.
- * The gold raises the lifetime gold, so `goldearned` moves.
+ * The gold raises the lifetime gold, so `goldearned` moves. With `ctx.run`, the rules of the run match, it also moves the records of `recordRunSide` (#3099).
  * `ctx.careerProgress` false: hold the step until a verified win is confirmed.
  * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; careerProgress?: boolean; firstWinGold?: boolean; unpaid?: boolean; playtest?: boolean }): Settlement {
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; careerProgress?: boolean; firstWinGold?: boolean; unpaid?: boolean; playtest?: boolean; run?: RunRules }): Settlement {
   const mode = modeOf(o), counts = !ctx.playtest, streaming = counts && streakEligible(mode, o.full);
   const winner = winnerOf(o), won = winner === o.side;
 
@@ -123,7 +124,8 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
 
       if (ctx.unpaid) return { award: null, view: null };
       const xpBefore = st.xp;
-      if (!counts) { /* a playtest leaves the records alone */ }
+      if (ctx.run && (o.kind === 'game' || o.kind === 'giveup')) recordRunSide(st, { ...o.result, hour: ctx.hour }, ctx.run, o.kind === 'giveup');
+      else if (!counts) { /* a playtest leaves the records alone */ }
       else if (o.kind === 'game') recordProfileSide(st, o.side, { ...o.result, hour: ctx.hour });
       else if (o.kind === 'giveup') { if (o.counted) recordGiveUpSide(st, o.side, o.result); }
       else recordAfkSide(st, o.side, { winner: o.winner, points: o.points, stats: o.stats, playSeconds: o.playSeconds });

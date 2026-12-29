@@ -175,6 +175,7 @@ export const enScreens = {
   'screens.ach.goldAgain': 'Do it again to get the gold',
   'screens.ach.goldKeepPlaying': 'Keep playing to get the gold',
   'screens.ach.noGold': 'No gold',
+  "screens.ach.notInRun": "Does not count in the Bonus Run",
   'screens.ach.claimAria': "Claim {gold} gold for {name}",
   'screens.ach.claimedTitle': "+{gold} gold",
   'screens.ach.rewardReady': "Reward ready: {gold} gold",

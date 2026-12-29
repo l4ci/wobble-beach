@@ -26,7 +26,7 @@ function hero(st: ProfileStats): string {
   const size = String(st.wins).length + 0.3 + word.length * 0.9;
   return beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'st-hero', content: `<div class="st-main">`
     + `<p class="st-wins" data-stat="wins" style="--n:${size.toFixed(2)}"><b>${st.wins}</b> <span>${esc(word)}</span></p>${bar(st)}`
-    + `<p class="st-key"><span>${esc(t('screens.stats.won', { pct: st.games ? Math.round(100 * st.wins / st.games) : 0 }))}</span>`
+    + `<p class="st-key"><span>${esc(t('screens.stats.won', { pct: st.games ? Math.min(100, Math.round(100 * st.wins / st.games)) : 0 }))}</span>`
     + `<span>${esc(t('screens.stats.lost', { n: st.losses }))}</span></p></div>` });
 }
 

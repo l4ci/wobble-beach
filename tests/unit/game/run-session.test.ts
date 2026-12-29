@@ -1,4 +1,5 @@
 import { onlineMatch } from '../../../src/game/online-match';
+import type { Profile } from '../../../src/config/types';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import { fakeLink } from '../net/fake-channel';
 import { describe, expect, it, vi } from 'vitest';
@@ -49,12 +50,13 @@ describe('#2976 a run match in the session', () => {
     expect(() => matchConfig(app)).not.toThrow();
     expect(s.match.score).toEqual([1, 0]);
   });
-  it('counts nowhere, saves no replay, and is kept to go on after a reload', () => {
+  it('stays out of the history and the win streak, saves no replay, and is kept to go on after a reload', () => {
     const { app, s } = due(), d = deps(), save = vi.fn(), saveStreak = vi.fn();
     s.streaks[1] = { cur: 4, best: 6 };
     newGame(app, d);
     expect(vi.mocked(d.openMatch!.write).mock.lastCall![0]).toMatchObject({ variant: { kind: 'run', seed: 9, step: 4 }, ticketId: null });
-    expect(questParticipants(s, () => { throw new Error('no profile is read'); })).toEqual([]);
+    const p = { id: 'p1', color: 'Blau', skin: { id: 'plain', parts: [] } } as unknown as Profile;
+    expect(questParticipants(s, side => side === 0 ? p : null)).toMatchObject([{ profileId: 'p1', side: 0, botLevel: 1, rules: { mode: 'bot', run: { step: 4 } } }]);   // quests count it (#3099)
     recordStartedPlay(s, save);
     expect(save).not.toHaveBeenCalled();
     gameOver(app, 1, s.match.stats!, { burstConfetti() {}, buzz() {}, recordProfileGame() {}, saveStreak } as unknown as GameOverDeps);

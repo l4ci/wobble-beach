@@ -76,7 +76,7 @@ export type MoveNumbers = { readonly [K in typeof MOVE_NUMBER_NAMES[number]]: nu
 export type MatchMovesRules = 1 | (MoveNumbers & { readonly v: 2 });
 /** `moves` is absent in every match without the playtest moves. */
 /** Which match of a Bonus Run it is (#2976), and the bonuses in it. The shape only: the ticket route checks them against the match rules (`isRunRules`). */
-export interface MatchRunRules { v: 1; step: number; picks: readonly string[] }
+export interface MatchRunRules { v: 1; step: number; picks: readonly string[]; /** Where it is played (#3099); clients before it send none. */ arena?: string }
 export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: MatchMovesRules; run?: MatchRunRules }
 /**
  * A bot personality (#1724), as the client's `BotPersonalityId` (`src/config/bot-personality.ts`): the wire contract cannot import
@@ -304,8 +304,9 @@ const isPair = (v: unknown): v is [number, number] => Array.isArray(v) && v.leng
 
 const isCustom = (v: unknown): v is MatchCustomRules => isCustomShape(v, isNum);
 
-const isRunShape = (v: unknown): v is MatchRunRules => isObj(v) && hasOnly(v, ['v', 'step', 'picks']) && v.v === 1 && isInt(v.step, 1, 999)
-  && Array.isArray(v.picks) && v.picks.length < v.step && v.picks.length <= 64 && v.picks.every(p => typeof p === 'string' && p.length > 0 && p.length <= 16);
+const isRunShape = (v: unknown): v is MatchRunRules => isObj(v) && hasOnly(v, ['v', 'step', 'picks', ...('arena' in v ? ['arena'] : [])]) && v.v === 1 && isInt(v.step, 1, 999)
+  && Array.isArray(v.picks) && v.picks.length < v.step && v.picks.length <= 64 && v.picks.every(p => typeof p === 'string' && p.length > 0 && p.length <= 16)
+  && (!('arena' in v) || (typeof v.arena === 'string' && v.arena.length > 0 && v.arena.length <= 16));
 const isMovesShape = (v: unknown): v is MatchMovesRules => v === 1 || (isObj(v) && hasOnly(v, ['v', ...MOVE_NUMBER_NAMES]) && v.v === 2 && MOVE_NUMBER_NAMES.every(k => isNum(v[k])));
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5)

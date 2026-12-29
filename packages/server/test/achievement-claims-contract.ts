@@ -254,7 +254,7 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await s.progress(f.proof.accountId, 'p1')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
     });
 
-    it.each([['a playtest (#2982)', { moves: MOVES_STANDARD }], ['a match of a Bonus Run (#2976)', { run: { v: 1 as const, step: 1, picks: [] } }]])('keeps the streak over %s that never settled or was lost, and a normal loss still ends it', async (_name, special) => {
+    it.each([['a playtest (#2982)', { moves: MOVES_STANDARD }, 0], ['a match of a Bonus Run (#2976), which counts as a match (#3099)', { run: { v: 1 as const, step: 1, picks: [] } }, 1]] as const)('keeps the streak over %s that never settled or was lost, and a normal loss still ends it', async (_name, special, more) => {
       const f = await make(), s = f.store.achievements, m = f.store.matches, base = AT - 430_000;
       await withDocs(f);
       const playtest = (id: string, at: number): NewTicket => { const t = ticketAt(id, 'p1', at); return { ...t, rules: { ...t.rules, ...special } }; };
@@ -264,11 +264,22 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await m.markStarted(f.proof, f.device, 'pt-open', base + 2, CANONICAL_VERSION)).toMatchObject({ kind: 'ok' });
       expect(await m.issue(f.proof, f.device, playtest('pt-lost', base + 3), limits)).toMatchObject({ kind: 'ok' });
       expect(await m.commit(f.proof, f.device, 'pt-lost', input(251, { ok: true, result: result('pt-lost', false), end: null }, base + 103))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
-      expect(await counters()).toMatchObject({ games: 2, wins: 2, streak: 2 });
+      expect(await counters()).toMatchObject({ games: 2 + more, wins: 2, streak: 2 });
       await play(f, 'p1', true, base + 4);
-      expect(await counters()).toMatchObject({ games: 3, wins: 3, streak: 3, bestStreak: 3 });
+      expect(await counters()).toMatchObject({ games: 3 + more, wins: 3, streak: 3, bestStreak: 3 });
       await play(f, 'p1', false, base + 5);
-      expect(await counters()).toMatchObject({ games: 4, wins: 3, streak: 0, bestStreak: 3 });
+      expect(await counters()).toMatchObject({ games: 4 + more, wins: 3, streak: 0, bestStreak: 3 });
+    });
+
+    it('stores the counters of a profile whose first counted match is one of a Bonus Run, and starts its streak with the next (#3099)', async () => {
+      const f = await make(), s = f.store.achievements, m = f.store.matches, base = AT - 440_000, t = ticketAt('run-first', 'p1', base);
+      await withDocs(f);
+      expect(await m.issue(f.proof, f.device, { ...t, rules: { ...t.rules, run: { v: 1, step: 3, picks: [], arena: 'moon' } } }, limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.commit(f.proof, f.device, 'run-first', input(252, { ok: true, result: result('run-first', true), end: null }, base + 100))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      const counters = async () => (await s.progress(f.proof.accountId, 'p1')).progress?.counters;
+      expect(await counters()).toMatchObject({ games: 0, wins: 1, streak: 0, secret: { runwins: 1, arena_moon: 1 } });
+      await play(f, 'p1', true, base + 1);
+      expect(await counters()).toMatchObject({ games: 1, wins: 2, streak: 1, bestStreak: 1 });
     });
 
     it('keeps the streak over an open local ticket never marked started (#2779): a spare lost with its tab; an open online ticket still breaks it', async () => {
