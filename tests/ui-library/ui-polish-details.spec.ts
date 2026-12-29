@@ -80,7 +80,7 @@ test('running text wraps pretty and short headings balance', async ({ page }) =>
     expect(new Set(styles), selector).toEqual(new Set([style]));
   }
   await openVerifiedFrame(page, 'settings-zoom', 'disabled');
-  expect(new Set(await wrapStyle(page, '#m-settings .hint'))).toEqual(new Set(['pretty']));
+  expect(new Set(await wrapStyle(page, '#m-settings .row-note'))).toEqual(new Set(['pretty']));
   await openVerifiedFrame(page, 'fullscreen-offer', 'shown');
   expect(await wrapStyle(page, '#fullscreen-offer-body')).toEqual(['pretty']);
   await openVerifiedFrame(page, 'mode-select', 'all-modes');

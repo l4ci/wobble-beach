@@ -8,7 +8,7 @@ interface N {
   id: string; className: string; textContent: string; innerHTML: string; type: string; tabIndex: number; focused: boolean; children: N[];
   setAttribute(k: string, v: string): void; attr(k: string): string | undefined;
   addEventListener(e: string, fn: (ev?: unknown) => void): void; fire(e: string, ev?: unknown): void;
-  appendChild(c: N): void; focus(): void;
+  appendChild(c: N): void; focus(): void; closest(selector: string): { parentElement: { scrollTop: number } } | null;
 }
 function node(): N {
   const listeners = new Map<string, (e?: unknown) => void>();
@@ -18,7 +18,7 @@ function node(): N {
     id: '', className: '', textContent: '', innerHTML: '', type: '', tabIndex: 0, focused: false, children,
     setAttribute: (k: string, v: string) => { attrs.set(k, v); }, attr: (k: string) => attrs.get(k),
     addEventListener: (e: string, fn: (ev?: unknown) => void) => { listeners.set(e, fn); }, fire: (e: string, ev?: unknown) => listeners.get(e)?.(ev),
-    appendChild: (c: N) => { children.push(c); }, focus() { this.focused = true; },
+    appendChild: (c: N) => { children.push(c); }, focus() { this.focused = true; }, closest: () => null,
   };
 }
 const TABS = [{ id: 'a', label: 'A', elId: 'tab-a', controls: 'pane-a' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }];
@@ -45,6 +45,14 @@ describe('tabRow', () => {
     expect(f.tabs()[0].id).toBe('tab-a');
     expect(f.tabs()[0].attr('aria-controls')).toBe('pane-a');
     expect(f.tabs()[1].attr('aria-controls')).toBeUndefined();
+  });
+  it('a new tab in a fixed bar starts at the top of its panel; the open tab keeps the place (#3074)', () => {
+    const f = mount('b'), panel = { scrollTop: 60 };
+    f.tabs()[0].closest = selector => selector === '.tab-head' ? { parentElement: panel } : null;
+    f.tabs()[1].fire('click');
+    expect(panel.scrollTop).toBe(60);
+    f.tabs()[2].fire('click');
+    expect(panel.scrollTop).toBe(0);
   });
   it('a click selects and reports the id', () => {
     const f = mount();

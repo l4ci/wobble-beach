@@ -49,6 +49,7 @@ export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; 
   { selector: '#menu .pform-line :is(input, select, .btn), #account-form input', height: 46, reason: 'fields of the profile forms and the e-mail field of the Account window (#2888): fixed 46px in profile.css' },
   { selector: '#account-logout, #account-vis .chip', height: 44, reason: 'Log out and the visibility choice in the Account window (#2888): fixed 44px touch targets in profile.css' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, #inv-rarity-help > .helpbtn, #inv-buybar button, .inv-sw)', height: 44, reason: 'edge controls, item bar buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
+  { selector: '.menu-style :is(.tabrow, .btn, .chip, .dd-btn)', height: 40, reason: 'rule 9 of the menu style (#3074, docs/ui-library.md): 40px before the menu zoom; switches and help buttons keep 32px' },
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
   { selector: ':is(.rp-foot, .rp-acts) .btn', height: 'ctl-h', reason: 'replay Share, Delete and the delete confirmation (#2612, #2883): 36px with a mouse, 44px under a coarse pointer (the --ctl-h of the card foot)' },

@@ -8,5 +8,5 @@
   .label{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
   /* Not the page title: its ribbon has room for one line, and `text-wrap` would undo its `nowrap` (#1377). */
   .head,.label,.slot .sh,.news-body h3,.mode-group-title{text-wrap:balance}
-  .helppanel,#toast .ts,#account-status,#account-del-text,.news-body :is(p,li),#m-settings .hint,#fullscreen-offer-body{text-wrap:pretty}
+  .helppanel,#toast .ts,#account-status,#account-del-text,.news-body :is(p,li),.card-row .row-note,.row.card-row.row-note,#fullscreen-offer-body{text-wrap:pretty}
   .match-score{text-align:right;font-size:.75rem;opacity:.7;font-variant-numeric:tabular-nums}
