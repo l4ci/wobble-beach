@@ -88,6 +88,7 @@ export const daMenu = {
   'menu.setup.game': "Kamp",
   'menu.setup.rules': "Regler",
   'menu.setup.resetRules': 'Nulstil til standard',
+  'menu.setup.reset': 'Nulstil',
   'menu.setup.sets': "Sæt",
   'menu.setup.speed': "Tempo",
   'menu.setup.points': "Point",

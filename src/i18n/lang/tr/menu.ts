@@ -83,6 +83,7 @@ export const trMenu = {
   "menu.setup.game": "Maç",
   "menu.setup.rules": "Kurallar",
   "menu.setup.resetRules": "Varsayılana sıfırla",
+  "menu.setup.reset": "Sıfırla",
   "menu.setup.sets": "Set",
   "menu.setup.speed": "Hız",
   "menu.setup.points": "Puan",

@@ -1,6 +1,8 @@
 import { MATCH_SETUP_DEF } from './defs';
 import { dropdown } from '../components/dropdown';
-import { ruleLabel, setsChoices } from '../components/rule-icons';
+import { setsChoices } from '../components/rule-icons';
+import { rulesChoices, speedChoices } from '../components/rule-controls';
+import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
@@ -13,7 +15,7 @@ import { padClaimShown, prepareSetup, setupConflict, setupSides, setupView } fro
 import { padClaimRow } from '../components/pad-claim';
 import { $, esc } from '../dom';
 import { chips, keepControlFocus } from '../components/chips';
-import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls } from '../components/custom-rule-controls';
+import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls, resetButtonHtml, ruleStrip, showCustomRules } from '../components/custom-rule-controls';
 import { ownedColors } from '../../profile/colors';
 import { shownEconomy } from '../../profile/economy';
 import type { EconomyPorts } from '../contracts/economy';
@@ -30,42 +32,43 @@ import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { insertCard, setCardTitle, type MatchSetupHandle } from './types';
 
-/** The chip rows of the "Game" section: row id, chips id, label key. The fifteen Custom rows (`custom-rule-controls`, prefix `cu-`) sit between Tempo and the bot level and replace Sets and Tempo in custom mode. Locked, each label carries the lock mark. */
-const GAME_ROWS: readonly (readonly [row: string, chipsId: string, label: TextKey])[] = [
-  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'], ['r-diff', 'c-diff', 'menu.setup.bot'],
+/** The strips of the "Match" section: row id, control id, label key. Rules and bot level share the first card; Sets and Tempo are the card of the standard game, which the Custom rules (`custom-rule-controls`, prefix `cu-`) replace. Locked, each label carries the lock mark. */
+const GAME_ROWS: readonly (readonly [row: string, controlId: string, label: TextKey])[] = [
+  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-diff', 'c-diff', 'menu.setup.bot'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'],
 ];
 const rowLabelId = (row: string): string => 'l-' + row.slice(2);
-const gameRow = ([row, chipsId]: (typeof GAME_ROWS)[number]): string => `<div class="row" id="${row}"><span class="rl" id="${rowLabelId(row)}"></span><span class="chips" id="${chipsId}"></span></div>`;
+const gameRow = ([row, controlId]: (typeof GAME_ROWS)[number]): string => cardRow({ id: row, nameId: rowLabelId(row), layout: 'wraps', control: `<span id="${controlId}"></span>` });
+const chipRow = (id: string, nameId: string, chipsId: string, cls = 'chips'): string => cardRow({ id, nameId, layout: 'below', control: `<span class="${cls}" id="${chipsId}"></span>` });
 const mark = (id: 'mark:warning', cls = 'ic'): string => `<span class="${cls}" aria-hidden="true">${icon(id, marks)}</span>`;
 
-const HTML = `<div id="m-step2" class="cv" hidden>
+const HTML = `<div id="m-step2" class="cv menu-style" hidden>
     <div class="vsbar" id="m-vs"></div>
     <div class="sect" id="m-game">
-      <div class="label" data-i18n="menu.setup.game"></div>
+      ${sectionHeading('menu.setup.game')}
       <p class="hint" id="m-locked-hint" hidden></p>
-      ${[...GAME_ROWS.slice(0, 3).map(gameRow), customRuleRowsHtml('cu-'), gameRow(GAME_ROWS[3])].join('\n      ')}
+      ${settingCard(...GAME_ROWS.slice(0, 2).map(gameRow))}
+      ${settingCard(...GAME_ROWS.slice(2).map(gameRow))}
+      ${customRuleRowsHtml('cu-')}
     </div>
     <div class="sect" id="m-names">
-      <div class="label" data-i18n="menu.setup.players"></div>
-      <div class="row" id="r-prof1"><span class="rl" id="l-prof1"></span><span class="pfchip" id="pf-chip1"></span><button class="chip" id="pf-edit1" data-i18n="screens.slot.edit"></button></div>
-      <div class="row prow" id="r-name1" hidden><span class="rl" id="l-name1"></span><input id="n-name1" aria-labelledby="l-name1" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.common.name"><button class="chip" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
+      ${sectionHeading('menu.setup.players')}
+      ${settingCard(
+        cardRow({ id: 'r-prof1', nameId: 'l-prof1', layout: 'wraps', control: '<span class="who"><span class="pfchip" id="pf-chip1"></span><button type="button" class="btn" id="pf-edit1" data-i18n="screens.slot.edit"></button></span>' }),
+        cardRow({ id: 'r-name1', hidden: true, nameId: 'l-name1', layout: 'wraps', control: `<span class="who"><input id="n-name1" aria-labelledby="l-name1" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.common.name"><button type="button" class="btn" id="n-rnd1" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></span>` }),
+      )}
     </div>
     <div class="slots" id="m-slots" hidden></div>
     <div class="row" id="m-pad-claim" hidden></div>
     <div class="sect" id="m-input">
-      <div class="label" data-i18n="screens.common.input"></div>
-      <div class="row"><span class="rl" id="l-dev1"></span><span class="chips" id="c-dev1"></span></div>
-      <div class="row" id="r-dev2"><span class="rl">P2</span><span class="chips" id="c-dev2"></span></div>
+      ${sectionHeading('screens.common.input')}
+      ${settingCard(chipRow('r-dev1', 'l-dev1', 'c-dev1'), chipRow('r-dev2', 'l-dev2', 'c-dev2'))}
     </div>
-    <div class="sect">
-      <div class="label" data-i18n="menu.setup.colors"></div>
-      <div class="row"><span class="rl" id="l-col1"></span><span class="chips sw" id="c-col1"></span></div>
-      <div class="row"><span class="rl" id="l-col2">Bot</span><span class="chips sw" id="c-col2"></span></div>
+    <div class="sect" id="m-colors">
+      ${sectionHeading('menu.setup.colors')}
+      ${settingCard(chipRow('r-col1', 'l-col1', 'c-col1', 'chips sw'), chipRow('r-col2', 'l-col2', 'c-col2', 'chips sw'))}
     </div>
     <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
-    <div class="actions">
-      <button class="primary big" id="m-play" aria-describedby="m-input-conflict"></button>
-    </div>
+    <div class="actions">${resetButtonHtml('cu-')}<button type="button" class="primary" id="m-play" aria-describedby="m-input-conflict"></button></div>
     ${closeButton('m-back', 'menu.back')}
   </div>`;
 
@@ -156,16 +159,16 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchS
     backLabel.textContent = t(backKey);
     // Custom mode (local co-op and bot); in a tournament match the rules of the run, locked
     const custom = s.custom, rules = runRules ?? custom;
-    $('r-rules').style.display = layout.rulesSwitch ? '' : 'none';
-    chips($('c-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], rules.on, v => { custom.on = v; saveAndRender(); }, rulesLocked);
+    const pick = <const T>(id: string, options: readonly { value: T; label: string }[], value: T, set: (v: T) => void, off = locked): void => { ruleStrip($('c-' + id), options, value, v => { set(v); saveAndRender(); }, 'l-' + id, off); };
     const cuOn = layout.customRows;
-    $('rules-cu-').hidden = !cuOn;
-    $('r-sets').style.display = cuOn ? 'none' : ''; $('r-speed').style.display = cuOn ? 'none' : '';
+    $('r-rules').hidden = !layout.rulesSwitch; $('r-diff').hidden = !layout.botLevel;
+    $('r-sets').hidden = $('r-speed').hidden = cuOn;
+    pick('rules', rulesChoices(), rules.on, v => { custom.on = v; }, rulesLocked);
+    pick('diff', DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => { s.level = v; });
+    pick('sets', setsChoices(), s.setsMode, v => { s.setsMode = v; });
+    pick('speed', speedChoices(), s.turbo, v => { s.turbo = v; });
+    showCustomRules('cu-', cuOn);
     if (cuOn) renderCustomRuleControls('cu-', rules, rulesLocked, saveAndRender);
-    chips($('c-sets'), setsChoices(), s.setsMode, v => { s.setsMode = v; saveAndRender(); }, locked);
-    chips($('c-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => { s.turbo = v; saveAndRender(); }, locked);
-    $('r-diff').style.display = layout.botLevel ? '' : 'none';
-    chips($('c-diff'), DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => { s.level = v; saveAndRender(); }, locked);
     // Input rows: only in a tournament match (in co-op they sit in the slots, vs bot in the profile settings)
     $('m-input').style.display = layout.inputRows ? '' : 'none';
     $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs bot: device and player come from profile/settings
@@ -213,10 +216,10 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchS
       }
     }
     $('l-dev1').textContent = tn ? tn.a.name : two ? s.playerNames[0] : t('screens.common.input');
-    $('r-dev2').querySelector('.rl')!.textContent = tn ? tn.b.name : s.playerNames[1];
+    $('l-dev2').textContent = tn ? tn.b.name : s.playerNames[1];
     $('l-col1').textContent = two ? s.playerNames[0] : botsM ? n0.text : t('menu.you');
     $('l-col2').textContent = two ? s.playerNames[1] : bot1 ? n1.text : 'Bot';
-    $('r-dev2').style.display = layout.secondInput ? '' : 'none';
+    $('r-dev2').hidden = !layout.secondInput;
     const mode = s.mode;
     const concretePicker = (side: 0 | 1) => deviceSelectionChips($('c-dev' + (side + 1)), ctx, deviceOptions(ctx, side), s.devs[side], v => {
       s.devs[side] = v;
@@ -229,9 +232,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchS
     } else concretePicker(0);
     concretePicker(1);
     // Colours: prepare() takes the profile colour and the random solo bot colour; bot vs bot rolls at game start (applyColors).
-    $('c-col1').parentElement!.style.display = layout.colorRow1 ? '' : 'none';          // row of player 1
-    $('c-col2').parentElement!.style.display = layout.colorRow2 ? '' : 'none';     // row of player 2 / bot
-    $('c-col1').parentElement!.parentElement!.style.display = layout.colorSection ? '' : 'none';   // the whole colours section (co-op: in the slots)
+    $('r-col1').hidden = !layout.colorRow1; $('r-col2').hidden = !layout.colorRow2;   // player 1; player 2 or the bot
+    $('m-colors').hidden = !layout.colorSection;   // co-op: in the slots
     $('m-step2').style.display = '';
     chips($('c-col1'), colorOptions(pool, s.botColorChoice), s.playerColor, v => { s.playerColor = v; a.applyColors(false); saveAndRender(); });
     chips($('c-col2'), colorOptions(pool, s.playerColor), s.botColorChoice, v => { s.botColorChoice = v; a.applyColors(false); saveAndRender(); });

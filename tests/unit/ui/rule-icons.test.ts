@@ -7,7 +7,6 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 const initialLang = getLang();
 afterEach(() => setLang(initialLang));
 const mappings = [
-  ['menu.setup.custom', 'rule:custom'],
   ['menu.setup.speed.0', 'achievement:turtle'],
   ['menu.setup.speed.2', 'achievement:bolt'],
   ['menu.setup.speed.3', 'rule:rocket'],

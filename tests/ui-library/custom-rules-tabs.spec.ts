@@ -12,7 +12,7 @@ const screens = [
 
 test('solo help coverage has seventeen explanations', async ({ page }) => {
   await openVerifiedFrame(page, 'setup-custom-rules', 'custom-rules');
-  const facts = await page.locator('#m-game').evaluate(el => ({ tips: el.querySelectorAll('.cu .helpbtn').length, tabs: el.querySelectorAll('[role=tab]').length }));
+  const facts = await page.locator('#m-game').evaluate(el => ({ tips: el.querySelectorAll('.custom-rule-controls .helpbtn').length, tabs: el.querySelectorAll('[role=tab]').length }));
   console.log('BASE/BRANCH RULE COVERAGE', facts);
   expect(facts.tips).toBe(17);
 });
@@ -36,8 +36,8 @@ for (const [screen, id, state, prefix] of screens) {
     await root.getByRole('tab', { name: /^Special/ }).click();
     await expect(root.locator('[role=tabpanel]:visible .row')).toHaveCount(4);
     const help = page.locator(`#r-${prefix}catchup .helpbtn`);
-    const toggle = page.locator(`#${prefix}catchup .chip.on`);
-    const before = await toggle.textContent();
+    const toggle = page.locator(`#${prefix}catchup .swt`);
+    const before = await toggle.getAttribute('aria-checked');
     await help.hover(); await expect(root.getByRole('tooltip', { includeHidden: false })).toBeVisible();
     await page.mouse.move(0, 0);
     await help.press('Enter');
@@ -45,7 +45,7 @@ for (const [screen, id, state, prefix] of screens) {
     await expect(root.getByRole('tooltip', { includeHidden: false })).toContainText('leading');
     await help.press('Escape');
     await expect(help).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toHaveText(before!);
+    await expect(toggle).toHaveAttribute('aria-checked', before!);
     await basic.click(); await expect(points).toContainText('25');
   });
 }

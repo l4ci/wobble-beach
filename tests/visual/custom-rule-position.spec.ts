@@ -30,24 +30,25 @@ for (const [screen, chip, dropdown, scroller] of [
     const tabs = page.locator('[role=tab]:visible');
     await expect(tabs).toHaveCount(3);
     const help = page.locator(`${chip}`).locator('..').locator('.helpbtn');
-    const selectedBefore = await page.locator(`${chip} .on`).textContent();
+    const selectedBefore = await page.locator(`${chip} [aria-pressed=true]`).textContent();
     if (info.project.use.hasTouch) await help.tap(); else await help.click();
     await expect(help).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('[role=tooltip]:visible')).toBeVisible();
     if (info.project.use.hasTouch) await help.tap(); else await help.press('Escape');
     await expect(help).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator(`${chip} .on`)).toHaveText(selectedBefore!);
+    await expect(page.locator(`${chip} [aria-pressed=true]`)).toHaveText(selectedBefore!);
     const offset = () => page.locator(scroller).evaluate(el => el.scrollTop);
     for (const index of [1, 0]) {
       const button = page.locator(`${chip} button`).nth(index);
-      await button.scrollIntoViewIfNeeded();
+      // Clear of the tab bar and the bottom row, so that the click itself does not scroll.
+      await button.evaluate(el => { el.scrollIntoView({ block: 'center' }); });
       const before = await offset();
       expect(before, 'chip starts more than 100 px from the top').toBeGreaterThan(100);
       console.log('SCROLL-START', screen, 'chip', index, before);
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
       expect(await offset()).toBe(before);
       await expect(button).toBeFocused();
-      await expect(button).toHaveClass(/on/);
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
     }
     const combo = page.locator(`${dropdown} [role=combobox]`);
     await combo.scrollIntoViewIfNeeded();
@@ -89,13 +90,13 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
     await expect(tabs.nth(2)).toBeFocused();
     const prefix = screen === 'solo' ? 'cu-' : screen === 'tournament' ? 'tcu-' : 'olcu-';
     const help = page.locator(`#r-${prefix}catchup .helpbtn`);
-    const before = await page.locator(`#${prefix}catchup .on`).textContent();
+    const before = await page.locator(`#${prefix}catchup .swt`).getAttribute('aria-checked');
     await help.focus(); await pad.tap(0);
     await expect(help).toHaveAttribute('aria-expanded', 'true');
     await expect(help).toBeFocused(); await pad.tap(1);
     await expect(help).toHaveAttribute('aria-expanded', 'false');
     await expect(help).toBeFocused();
-    await expect(page.locator(`#${prefix}catchup .on`)).toHaveText(before!);
+    await expect(page.locator(`#${prefix}catchup .swt`)).toHaveAttribute('aria-checked', before!);
     if (screen === 'tournament') await expect(page.locator('#t-rules-pop')).toBeVisible();
   });
 }

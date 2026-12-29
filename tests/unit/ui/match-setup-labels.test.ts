@@ -81,18 +81,18 @@ describe('match setup as a board', () => {
 
 
 describe('Custom setup dropdowns (#1204 T4)', () => {
-  const ids = ['cu-speed', 'cu-sets', 'cu-points', 'cu-grav', 'cu-ball', 'cu-touch'];
+  const ids = ['cu-speed', 'cu-points', 'cu-grav', 'cu-ball', 'cu-touch'];
   const combobox = (dom: ReturnType<typeof mounted>, id: string) => dom.get(id).descendants().find(n => n.getAttribute('role') === 'combobox');
-  it('uses a labelled combobox for each custom choice with at least three options; keeps binary rules as chips', () => {
+  it('uses a labelled combobox for each custom choice with more than three options, and strips for the others', () => {
     const dom = mounted(false, 'start', [], true);
     for (const id of ids) {
       expect(combobox(dom, id), id).toBeDefined();
       expect(combobox(dom, id)?.getAttribute('aria-labelledby'), id).toContain('l-' + id);
     }
+    expect(combobox(dom, 'cu-sets')).toBeUndefined();
     expect(combobox(dom, 'cu-deuce')).toBeUndefined();
     expect(combobox(dom, 'c-rules')).toBeUndefined();
     expect(dom.get('cu-deuce').children).toHaveLength(2);
-    // Standard sets and bot difficulty remain chips, even though they offer three values.
     expect(combobox(dom, 'c-sets')).toBeUndefined();
     expect(combobox(dom, 'c-diff')).toBeUndefined();
   });
@@ -104,7 +104,7 @@ describe('Custom setup dropdowns (#1204 T4)', () => {
     expect(dom.session.custom.points).toBe(21);
     expect(options[3].getAttribute('aria-selected')).toBe('true');
   });
-  it('disables all six custom comboboxes when opened from the pause and retains their lock labels', () => {
+  it('disables all custom comboboxes when opened from the pause and retains their lock labels', () => {
     const dom = mounted(false, 'pause', [], true);
     for (const id of ids) {
       expect(combobox(dom, id)?.disabled, id).toBe(true);

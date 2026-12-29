@@ -84,7 +84,8 @@ export const ctxMenu = {
   // match setup
   'menu.setup.game': 'Heading of the match section of match setup (sets, speed, points). Keep under 16 characters.',
   'menu.setup.rules': 'Heading of the rules section of match setup. Keep under 16 characters.',
-  'menu.setup.resetRules': 'Button under the Custom rules tabs: sets every rule back to its standard value (Custom stays on). Disabled while all rules are standard. Keep under 26 characters.',
+  'menu.setup.resetRules': 'Accessible name of the reset button of the Custom rules: sets every rule back to its standard value (Custom stays on). Starts with or contains the text of menu.setup.reset. Keep under 26 characters.',
+  'menu.setup.reset': 'Short text of the reset button in the bottom row, left of the play button: sets the Custom rules back to standard. Must be contained in menu.setup.resetRules. Keep under 14 characters.',
   'menu.setup.sets': 'Row label for match length in volleyball sets: 1 set, best of 3, best of 5. Keep under 16 characters.',
   'menu.setup.speed': 'Label of the row choosing game speed (slow, normal, turbo, hyper). Keep under 16 characters.',
   'menu.setup.points': 'Label of the row choosing the target score per set. "Punkte" are rally points scored, not skill points. Keep under 16 characters.',
@@ -105,7 +106,7 @@ export const ctxMenu = {
   'menu.setup.lockedHint': 'Hint above the locked rule rows of match setup when it is opened from the pause menu; a lock icon marks each locked row. One short sentence.',
   'menu.setup.backToPause': 'Accessible name of the close X on match setup opened from the pause menu; it returns to the pause. Not shown as text. Keep under 24 characters.',
   'menu.setup.standard': 'Preset button on match setup: default rules. Keep under 14 characters.',
-  'menu.setup.custom': 'Preset button on match setup that reveals custom rule rows. Use plain text; a drawn icon appears beside the label. Keep under 20 characters.',
+  'menu.setup.custom': 'Preset button on match setup that reveals custom rule rows. Also the heading above the custom rules. Keep under 20 characters.',
   'menu.setup.speed.0': 'Speed option button: slowest. Use plain text; a drawn icon appears beside the label. Keep under 14 characters.',
   'menu.setup.speed.1': 'Speed option button: normal speed. Keep under 14 characters.',
   'menu.setup.speed.2': 'Speed option button: fast. Use plain text; a drawn icon appears beside the label. Keep under 14 characters.',

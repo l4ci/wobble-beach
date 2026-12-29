@@ -83,6 +83,7 @@ export const esMenu = {
   'menu.setup.game': 'Partido',
   'menu.setup.rules': 'Reglas',
   'menu.setup.resetRules': 'Restaurar predeterminados',
+  'menu.setup.reset': 'Restaurar',
   'menu.setup.sets': 'Sets',
   'menu.setup.speed': 'Velocidad',
   'menu.setup.points': 'Puntos',

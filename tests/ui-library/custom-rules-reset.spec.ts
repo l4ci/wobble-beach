@@ -3,7 +3,7 @@ import { openVerifiedFrame } from './verified-frame';
 
 test.describe.configure({ mode: 'parallel' });
 
-// #1965: one button in the shared Custom rules panel sets every modifier back to its standard value.
+// #1965: one button in the bottom row of the screen sets every modifier back to its standard value.
 const screens = [
   ['solo', 'setup-custom-rules', 'custom-rules', 'cu-'],
   ['tournament', 'tournament-rules-popup', 'open', 'tcu-'],
@@ -16,20 +16,20 @@ for (const [screen, id, state, prefix] of screens) {
     const root = page.locator(`#rules-${prefix}`);
     const reset = page.locator(`#reset-${prefix}`);
     await expect(reset).toBeVisible();
-    await expect(reset).toHaveText('Reset to defaults');
+    await expect(reset).toHaveText('Reset');
     // Change one row of each tab, then reset with the keyboard.
     const points = page.locator(`#${prefix}points [role=combobox]`);
     await points.press('Enter'); await points.press('End'); await points.press('Enter');
     await expect(points).toContainText('25');
     await root.getByRole('tab', { name: /^Special/ }).click();
-    await page.locator(`#${prefix}catchup .chip`).last().click();
+    await page.locator(`#${prefix}catchup .swt`).click();
     await expect(root.getByRole('tab', { name: /^Special/ })).toHaveAttribute('data-changed', 'true');
     if (screen === 'tournament') await expect(page.locator('#t-pills')).toContainText('25');
     await expect(reset).toBeEnabled();
     await reset.focus();
     await reset.press('Enter');
     for (const tab of await root.getByRole('tab').all()) await expect(tab).toHaveAttribute('data-changed', 'false');
-    await expect(page.locator(`#${prefix}catchup .chip.on`)).toHaveText('Off');
+    await expect(page.locator(`#${prefix}catchup .swt`)).toHaveAttribute('aria-checked', 'false');
     await root.getByRole('tab', { name: /^Basic/ }).click();
     await expect(points).toContainText('15');
     if (screen === 'tournament') await expect(page.locator('#t-pills')).not.toContainText('25');

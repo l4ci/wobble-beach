@@ -23,10 +23,10 @@ for (const locale of LANGS) test(`online lobby: no rule control covers a help bu
     }), { message: `${viewport}: the join button stands beside the code field`, timeout: 1500 }).toBe(true);
     for (const tab of await rules.getByRole('tab').all()) {
       await tab.click();
-      const found = await rules.locator('[role=tabpanel]:visible .row.cu').evaluateAll(els => els.map(row => {
+      const found = await rules.locator('[role=tabpanel]:visible .card-row').evaluateAll(els => els.map(row => {
         const box = (el: Element) => el.getBoundingClientRect(), inside = box(row);
         const label = row.querySelector('.rl')!, help = box(row.querySelector('.helpbtn')!);
-        const controls = [...row.querySelectorAll('.dd-btn, .chip')].map(box);
+        const controls = [...row.querySelectorAll('.dd-btn, .strip, .swt')].map(box);
         const hits = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.1;
         const brokenWord = (el: Element) => {
           const text = el.firstChild as Text;

@@ -176,8 +176,8 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
       const frame = page, k = await menuScale(page);
       const dimensions = await frame.locator('html').evaluate(el => [innerWidth, innerHeight, el.scrollWidth - el.clientWidth]);
       expect(dimensions).toEqual([...viewport.split('x').map(Number), 0]);
-      const controls = frame.locator('#m-game .cu [role=combobox]');
-      await expect(controls).toHaveCount(13);
+      const controls = frame.locator('#rules-cu- [role=combobox]');
+      await expect(controls).toHaveCount(12);
       await page.screenshot({ path: testInfo.outputPath('custom-closed.png') });
       for (const button of await controls.all()) {
         await button.evaluate(el => { const panel = el.closest('[role=tabpanel]')!; document.querySelector<HTMLButtonElement>(`[aria-controls="${panel.id}"]`)!.click(); });
@@ -189,7 +189,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
         });
         expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(r.width);
         expect(r.top).toBeGreaterThanOrEqual(0); expect(r.bottom).toBeLessThanOrEqual(r.height);
-        expectPx((await button.boundingBox())?.height, 32, k, 'combobox height');
+        expectPx((await button.boundingBox())?.height, 40, k, 'combobox height');
         if (await button.evaluate(el => el.closest('#cu-grav') !== null)) await page.screenshot({ path: testInfo.outputPath('gravity-open.png') });
         await button.press('Escape');
       }
@@ -248,7 +248,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
   for (const daytime of ['noon', 'night'] as const) test(`tournament-setup board and dropdowns fit ${width}x${height} ${daytime}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const { openVerifiedFrame } = await import('./verified-frame');
-    for (const state of ['default', 'two-players', 'populated', 'long-names', 'sets-open', 'input-open', 'input-conflict']) {
+    for (const state of ['default', 'two-players', 'populated', 'long-names', 'input-open', 'input-conflict']) {
       await openVerifiedFrame(page, 'tournament-setup', state, daytime);
       await expect(page.locator('#cardwrap > #m-tour.cv')).toBeVisible();
       await expect(page.locator('#t-back.pclose')).toBeVisible();
@@ -257,8 +257,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
       await expect(page.locator('#t-players > .slot:not(.add)')).toHaveCount(expected);
       if (expected === 2) await expect(page.locator('#t-start')).toBeDisabled();
       else await expect(page.locator('#t-start')).toBeEnabled();
-      await expect(page.locator('#t-sets [role=option]')).toHaveCount(3);
-      await expect(page.locator('#t-sets [data-icon="quest:sets"]')).toHaveCount(4);
+      await expect(page.locator('#t-sets > button')).toHaveCount(3);
       await expect(page.locator('#t-speed > button')).toHaveCount(2);
       await expect(page.locator('#t-format > button')).toHaveCount(2);
       await expect(page.locator('#t-players .rm')).toHaveCount(expected > 2 ? expected : 0);
@@ -276,12 +275,12 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
   });
 }
 
-test('tournament-setup sets and device dropdowns pick with keys; add and remove retain the minimum', async ({ page }) => {
+test('tournament-setup sets strip and device dropdown pick with keys; add and remove retain the minimum', async ({ page }) => {
   await navigateCase(page, 'tournament-setup', { query: '&verify=off&viewport=390x844' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
-  const sets = frame.locator('#t-sets [role=combobox]');
-  await sets.press('Enter'); await sets.press('End'); await sets.press('Enter');
-  await expect(sets).toContainText('Best of 5');
+  const sets = frame.locator('#t-sets button').last();
+  await sets.press('Enter');
+  await expect(sets).toHaveAttribute('aria-pressed', 'true');
   const device = frame.locator('#t-slot-device-0 [role=combobox]');
   await device.press('Enter'); await device.press('Home'); await device.press('Enter');
   await expect(frame.locator('#t-slot-device-0 [role=combobox]')).toContainText('Maus');
@@ -319,7 +318,7 @@ for (const [screen, id, state, root, chip, dropdown] of [
     await button.click();
     expect(await scroll(), 'chip keeps every scroll offset').toEqual(before);
     await expect(button).toBeFocused();
-    await expect(button).toHaveClass(/on/);
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
 
     const select = page.locator(`${dropdown} [role=combobox]`);
     await select.scrollIntoViewIfNeeded();

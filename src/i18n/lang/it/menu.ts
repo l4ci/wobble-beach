@@ -83,6 +83,7 @@ export const itMenu = {
   'menu.setup.game': 'Partita',
   'menu.setup.rules': 'Regole',
   'menu.setup.resetRules': 'Ripristina predefiniti',
+  'menu.setup.reset': 'Ripristina',
   'menu.setup.sets': 'Set',
   'menu.setup.speed': 'Velocità',
   'menu.setup.points': 'Punti',

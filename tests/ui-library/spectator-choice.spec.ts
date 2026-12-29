@@ -18,7 +18,7 @@ for (const locale of LANGS) test(`the row and the pill fit every size (${locale}
   for (const viewport of VIEWPORTS) {
     await resize(page, viewport);
     faults.push(...(await page.locator('#ol-watch').evaluate(row => {
-      const box = (el: Element) => el.getBoundingClientRect(), card = box(row.closest('.olcard')!), create = box(document.getElementById('ol-create')!), reset = box(document.getElementById('reset-olcu-')!);
+      const box = (el: Element) => el.getBoundingClientRect(), card = box(row.closest('.olcard')!), create = box(document.getElementById('ol-create')!), rules = box(document.getElementById('ol-custom')!);
       const parts = [row.querySelector('.rl')!, ...row.querySelectorAll('.chip')], chips = parts.slice(1);
       const label = box(parts[0]!);
       return [
@@ -27,7 +27,7 @@ for (const locale of LANGS) test(`the row and the pill fit every size (${locale}
         chips.some(c => box(c).height > 60) ? 'breaks a chip into lines' : '',
         chips.some(c => box(c).left < label.right && box(c).right > label.left && box(c).top < label.bottom && box(c).bottom > label.top) ? 'covers its label' : '',
         box(chips[0]!).top !== box(chips[1]!).top ? 'puts the choices on two lines' : '',
-        box(row).top < reset.bottom || box(row).bottom > create.top ? 'touches a neighbour' : '',
+        box(row).top < rules.bottom || box(row).bottom > create.top ? 'touches a neighbour' : '',
       ].filter(Boolean);
     })).map(fault => `${viewport} row ${fault}`));
   }
@@ -49,7 +49,7 @@ test('the host picks with mouse and keyboard; Reset leaves the choice alone and 
   await expect(chips.nth(0)).toHaveClass(/\bon\b/);
   await expect(chips.nth(0), 'the redraw keeps the focus').toBeFocused();
   await chips.nth(1).click();
-  await page.locator('#olcu-deuce .chip').nth(1).click();
+  await page.locator('#olcu-deuce button').nth(1).click();
   await page.locator('#reset-olcu-').click();
   await expect(chips.nth(1)).toHaveClass(/\bon\b/);
   await page.locator('#ol-rules button').first().click();

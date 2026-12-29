@@ -25,7 +25,7 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     });
     expect(order).toEqual({ afterHeading: true, beforeSpeed: true });
     await page.locator('#ol-speed button').last().click();
-    await pickSetupInput(page.locator('#ol-sets'), new RegExp(`^Best of ${format}$`));
+    await page.locator('#ol-sets').getByRole('button', { name: `Best of ${format}` }).click();
     await selector.scrollIntoViewIfNeeded();
     const position = (await selector.boundingBox())!.y - (await page.locator('#ol-create-card').boundingBox())!.y;
     await custom.focus();
@@ -47,10 +47,9 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     await expect(standard).toBeFocused();
     await expect(page.locator('#ol-speed').locator('..')).toBeVisible();
     await expect(page.locator('#ol-sets').locator('..')).toBeVisible();
-    const turbo = page.locator('#ol-speed .on');
+    const turbo = page.locator('#ol-speed [aria-pressed=true]');
     await expect(turbo).toHaveText(lang === 'de' ? 'Turbo · bis 10' : 'Turbo · to 10');
-    await expect(turbo.locator('[data-icon="achievement:bolt"] svg')).toHaveAttribute('aria-hidden', 'true');
-    await expect(page.locator('#ol-sets .dd-val')).toHaveText(`Best of ${format}`);
+    await expect(page.locator('#ol-sets [aria-pressed=true]')).toHaveText(`Best of ${format}`);
     await custom.focus();
     await page.keyboard.press('Enter');
     await expect(points.locator('.dd-val')).toHaveText(lang === 'de' ? 'bis 5' : 'to 5');
