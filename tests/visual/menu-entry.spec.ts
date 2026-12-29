@@ -79,6 +79,7 @@ for (const entry of ['#m-inv1', '#m-profile1', '#m-playbig']) {
     await page.locator(entry).tap();
     expect(await page.evaluate(() => (window as Probe).flyDoneAtPress)).toBe(true);
     if (entry === '#m-profile1') await expect(page.locator('#m-profiles')).toBeVisible();   // its menu opens over the home screen
+    else if (entry === '#m-playbig') await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);   // the PLAY panel stands on the home screen (#3084)
     else await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
   });
 }

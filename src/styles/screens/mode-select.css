@@ -4,7 +4,7 @@
   #m-step1.covered>.home-nav{z-index:2}
   #m-step1.covered>:is(.home-quick,.open-match){visibility:hidden}
   .home-nav .home-go[aria-expanded=true]{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
-  .play-board{--tile-h:118px;--rows:1;--gap:12px;--above-bar:32px;position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));bottom:calc(var(--nav-h) + var(--bar-lift,0px) + var(--safe-area-bottom) + var(--above-bar));
+  .play-board{--tile-h:118px;--rows:1;--gap:12px;--above-bar:32px;position:absolute;left:max(12px,var(--safe-area-left));right:calc(12px + var(--safe-area-right));bottom:calc(var(--nav-h) + var(--bar-lift,0px) + var(--safe-area-bottom) + var(--above-bar));
     box-sizing:border-box;max-width:700px;margin-inline:auto;padding:14px 16px 18px;color:var(--ink);background:linear-gradient(var(--panel-fill),var(--panel-shade));
     border:var(--edge-w-card) solid var(--edge);border-radius:var(--panel-radius);box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3);animation:panel-lift var(--motion-panel) cubic-bezier(.3,1.3,.5,1) backwards}
   /* The tiles of the open tab: every tab has the height of the fullest one, so the panel never moves. */

@@ -63,7 +63,7 @@ test('#3084 AC-8: PLAY, the close button, Escape, Back and a tap beside the pane
     await finishAnimations(page);
     await close();
     await expect(panel(page), name).toBeHidden();
-    await expect(page.locator('#m-step1'), name).toBeVisible();
+    await expect(page.locator('#m-step1'), name).toHaveJSProperty('hidden', false);
     await expect(page.locator('#m-playbig'), name).toBeFocused();
     await expect(page.locator('#m-playbig'), name).toHaveAttribute('aria-expanded', 'false');
   }
@@ -101,7 +101,7 @@ test('#3084 AC-9: the browser\'s Back from a setup opens the panel on its tab, a
 for (const hash of ['#/play', '#/play/ranked']) test(`#3084 AC-10: the address ${hash} opens the panel over the home screen @desktop`, async ({ page }) => {
   await boot(page, 'bot', { hash });
   await expect(panel(page)).toBeVisible();
-  await expect(page.locator('#m-step1')).toBeVisible();
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#m-playbig')).toHaveAttribute('aria-expanded', 'true');
   await page.click('#m-playbig');
   await expect(panel(page)).toBeHidden();

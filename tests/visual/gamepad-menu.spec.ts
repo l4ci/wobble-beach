@@ -323,10 +323,13 @@ for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) fo
       while (queue.length) {
         const from = queue.shift()!;
         for (const move of moves) {
+          // An arrow on the tab row changes the tab; the walk goes on in its own.
+          if (await page.locator(`#play-tab-${tab}`).getAttribute('aria-selected') !== 'true') await page.locator(`#play-tab-${tab}`).click();
           await page.locator(select(from)).focus();
           if (typeof move === 'string') await page.keyboard.press(move); else await pad.tap(move);
           const to = await idOf();
-          if (via.includes(to) && !reached.has(to)) { reached.add(to); queue.push(to); }
+          // The other buttons of the bar are steps on the way to PLAY.
+          if ((via.includes(to) || await page.locator(`.home-nav #${to || 'none'}`).count()) && !reached.has(to)) { reached.add(to); queue.push(to); }
         }
       }
       // Arrows inside the tab bar choose the tab (the shared tab row), so the walk may end on another tab; the next round sets its own.

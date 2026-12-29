@@ -30,7 +30,7 @@ test('focused mode cards retain their shape and interrupt hover transitions @des
   });
   expect.soft(focused.radius).toBe('16px');
   expect.soft(focused.opacity).toBe('1');
-  expect.soft(focused.fill).toBe('backwards');
+  expect.soft(focused.fill).toBe('none');   // the panel moves in, not each tile (#3084)
   expect.soft(focused.transition).toBe('0.15s, 0.15s');
   expect.soft(focused.easing).toBe('ease-out, ease-out');
   // The hover transition lasts 0.15 s, shorter than one round trip on a loaded machine (#1328). So an

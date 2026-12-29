@@ -41,19 +41,21 @@ async function settledBox(page: Page, selector: string) {
 }
 
 async function readable(page: Page, selector: string): Promise<void> {
+  // A tab's touch area reaches past its box (touch-hit.css), so its height says nothing about the text; `textFits` does.
+  const tab = selector.startsWith('#play-tab-');
   const copy = page.locator(selector);
   await expect(copy).toBeVisible();
   // Measure after the entrance animation ended; the bounds checks below stay exact (#1070).
   await settledBox(page, selector);
-  const bounds = await copy.evaluate(el => {
+  const bounds = await copy.evaluate((el, tab) => {
     const r = el.getBoundingClientRect();
     const range = document.createRange(); range.selectNodeContents(el);
     const text = range.getBoundingClientRect();
     return { left: r.left, right: r.right, top: r.top, bottom: r.bottom,
-      width: innerWidth, height: innerHeight, fits: el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+      width: innerWidth, height: innerHeight, fits: el.scrollWidth <= el.clientWidth && (tab || el.scrollHeight <= el.clientHeight),
       textRect: { left: text.left, right: text.right, top: text.top, bottom: text.bottom },
       textFits: text.left >= r.left - 1 && text.right <= r.right + 1 && text.top >= r.top - 1 && text.bottom <= r.bottom + 1 };
-  });
+  }, tab);
   expect(bounds.fits).toBe(true);
   expect(bounds.textFits).toBe(true);
   // The copy sits in the tilted, full-width brand: on a short landscape its box may overshoot the viewport by a pixel or two while

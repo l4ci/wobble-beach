@@ -217,8 +217,9 @@ test('@desktop a match left and given up before its first point leaves nothing o
   await expect(page.locator('#m-bonus-run')).toHaveAttribute('data-view', 'due');
   await expect(page.locator('#br-go')).toHaveText('Continue');
   await page.locator('#br-back').click();
-  await page.locator('#m-sub [data-om-giveup]').click();
-  await page.locator('#m-sub [data-om-sure] button').filter({ hasText: /give up/i }).click();
+  await page.locator('#m-sub-back').click();   // the notice stands on the home screen only (#3084)
+  await page.locator('#m-step1 [data-om-giveup]').click();
+  await page.locator('#m-step1 [data-om-sure] button').filter({ hasText: /give up/i }).click();
   await expect(page.locator('#m-bonus-run')).toBeVisible();
   await expect(page.locator('#run-strip')).toBeHidden();
   await expect(page.locator('#p-run')).toHaveCount(0);
@@ -290,6 +291,7 @@ test('@desktop @mobile from the tile through a run: one card shows it at home, a
   await notes.locator('[data-om-continue]').click();
   await expect(card).toHaveAttribute('data-view', 'cards');
   await page.locator('#br-back').click();
+  await page.locator('#m-sub-back').click();
   await notes.locator('[data-om-giveup]').click();
   await notes.locator('[data-om-cancel]').click();
   await expect(notes).toHaveCount(1);

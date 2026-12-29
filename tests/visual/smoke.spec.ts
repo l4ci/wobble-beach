@@ -526,19 +526,19 @@ test.describe('menu motion', () => {
     await shown(page, '#m-step1');
     expect(await firstFly(page, '#m-step1')).toEqual({ duration: '0.25s', delay: '0s' });
   });
-  test('mode select opens in 300 ms and keeps its shorter return @desktop', async ({ page }) => {
+  test('the PLAY panel lifts in 200 ms, also on the way back from a lobby @desktop', async ({ page }) => {
     const card = () => page.locator('#m-sub .play-board').evaluate(e => {
       const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
     });
     await startMenu(page);
     await openPlay(page);
     await shown(page, '#m-sub');
-    expect(await card()).toEqual({ duration: '0.3s', delay: '0s' });
+    expect(await card()).toEqual({ duration: '0.2s', delay: '0s' });
     await clickTile(page, '#oc-friend');
     await shown(page, '#m-online');
     await page.click('#ol-back');
     await shown(page, '#m-sub');
-    expect(await card()).toEqual({ duration: '0.25s', delay: '0s' });
+    expect(await card()).toEqual({ duration: '0.2s', delay: '0s' });
   });
   test('reduced motion lands the menu at once @desktop', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });

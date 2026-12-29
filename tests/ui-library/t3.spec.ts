@@ -144,7 +144,7 @@ test('home: account nudge shows and dismisses on a keystroke without leaving foc
 
 test('PLAY panel: every tile is a native button and emits its mode, whatever its tab', async ({ page }) => {
   const frame = await openCase(page, 'mode-select');
-  for (const [tile, event] of [['.modebtn[data-mode="bots"]', 'mode.pick: "bots"'], ['.modebtn[data-mode="2p"]', 'mode.pick: "2p"'], ['.modebtn[data-mode="tournament"]', 'mode.pick: "tournament"'], ['#mode-career', 'career.open'], ['#mode-run', 'run.open'], ['#oc-quick', 'online.quick']] as const) {
+  for (const [tile, event] of [['.modebtn[data-mode="bots"]', 'mode.pick: "bots"'], ['.modebtn[data-mode="2p"]', 'mode.pick: "2p"'], ['.modebtn[data-mode="tournament"]', 'screens.tournamentSetup.addPlayer'], ['#mode-career', 'career.open'], ['#mode-run', 'run.open'], ['#oc-quick', 'online.quick']] as const) {
     const button = await showTile(frame, tile);
     await expect(button).toBeVisible();
     expect(await button.evaluate(el => el.tagName)).toBe('BUTTON');

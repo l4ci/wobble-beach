@@ -62,13 +62,13 @@ for (const [selector, event] of [
   });
 }
 
-test('Play entrance #1898: reduced motion keeps its near-instant tile override', async ({ page }) => {
+test('Play entrance #1898: reduced motion fades the panel in without a move, as every card', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const frame = await open(page);
   const times = await frame.locator('#m-sub .play-board').evaluateAll(tiles => tiles.map(el => {
     const style = getComputedStyle(el);
-    return { duration: parseFloat(style.animationDuration) * 1000, delay: style.animationDelay };
+    return { name: style.animationName, delay: style.animationDelay };
   }));
   expect(times.length).toBeGreaterThan(0);
-  for (const time of times) { expect(time.duration).toBeLessThanOrEqual(0.01); expect(time.delay).toBe('0s'); }
+  for (const time of times) expect(time).toEqual({ name: 'panel-fade', delay: '0s' });
 });
