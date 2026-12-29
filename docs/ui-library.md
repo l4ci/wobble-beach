@@ -113,13 +113,13 @@ Playwright starts the dedicated server without opening a desktop browser. Result
 
 ## Menu style
 
-Every menu panel follows these rules. Settings is the first screen that uses them (#3074); the other screens follow in #3075 to #3078. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings.
+Every menu panel follows these rules. Settings (#3074) and Match Setup with the custom rules (#3075) use them; the other screens follow in #3076 to #3078. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on both.
 
 1. Rows sit in a cream card with a line between them. The name is on the left, the help button directly after it, the control on the right. Parts: `cardRow` and `settingCard` in `src/ui/components/setting-card.ts`, case `foundation-setting-card`.
 2. Row names use Fredoka. The comic font is for panel titles and section headings.
 3. Section headings are plain dark comic text without a pill or an outline. Part: `sectionHeading`, case `foundation-section-heading`.
 4. The selected option and a switch that is on are blue.
-5. Tabs are a small centred bar; the selected tab is yellow. The bar stays at the top of the panel while the rows scroll, also when the names need two lines. Rows vanish below it, a focused row stops below it, and a new tab starts at its top. Part: `tabHead` in `src/ui/components/setting-card.ts`, a direct child of the panel, filled with `tabRow`.
+5. Tabs are a small centred bar; the selected tab is yellow. The bar stays at the top of the panel while the rows scroll, also when the names need two lines. Rows vanish below it, a focused row stops below it, and a new tab starts at its top. Part: `tabHead` in `src/ui/components/setting-card.ts`, a direct child of the panel, filled with `tabRow`. The custom rules have their bar in the middle of a panel; `custom-rule-controls.ts` gives that bar the same behavior.
 6. One choice of two or three options is a joined strip (`choiceStrip` in `src/ui/components/choice-strip.ts`, case `foundation-choice-strip`). More options are a dropdown. On and off is a switch. Buttons that can be on together, such as Graphics, stay separate and sit below the name.
 7. The main button is yellow, on the right or on top.
 8. Cards have 16 px corners (`--card-corner`). Only a card the player can tap has a dark lower edge.
@@ -136,6 +136,8 @@ Every menu panel follows these rules. Settings is the first screen that uses the
 | smallest | `--text-smallest` | 12 px (0.75rem) |
 
 The shared values are in `:root` in `src/styles/base.css`.
+
+The custom rules are one implementation for five places: Match Setup, the tournament popup, the online room, the tournament room and the friend challenge. A screen places `customRuleRowsHtml(prefix)` in its content and `resetButtonHtml(prefix)` in its bottom row, before the main button, and shows both with `showCustomRules`. A strip or switch that is locked in the pause can be read but not changed.
 
 ## Library-first contribution workflow
 
