@@ -32,6 +32,8 @@ export const itQuests = {
   'quests.help.customMin': 'Con regole personalizzate, la partita conta da 15 punti per set.',
   'quests.help.customMild': "Con regole personalizzate contano solo queste modifiche: Set, 15+ punti, Turbo, rete alta, Rimonta, Scambio rapido, Salto lunare.",
   'quests.help.customAny': "Contano anche le regole personalizzate, con qualsiasi impostazione.",
+  "quests.help.runMatch": "Una Corsa bonus conta come una partita, dopo la sua prima partita.",
+  "quests.help.runWin": "Una Corsa bonus conta come una vittoria, dopo la tua terza vittoria.",
   'quests.help.customReq': 'Conta solo con regole personalizzate: {modifier}, almeno 15 punti per set.',
   'quests.help.D01': 'Concludi regolarmente una partita.',
   'quests.help.points': 'Segna {n} punti. Contano solo le partite concluse regolarmente.',

@@ -175,6 +175,7 @@ export const plScreens = {
   'screens.ach.goldAgain': 'Zrób to jeszcze raz po złoto',
   'screens.ach.goldKeepPlaying': 'Graj dalej po złoto',
   'screens.ach.noGold': 'Bez złota',
+  "screens.ach.notInRun": "Nie liczy się w Biegu bonusów",
   'screens.ach.claimAria': "Odbierz {gold} złota za {name}",
   'screens.ach.claimedTitle': "+{gold} złota",
   'screens.ach.rewardReady': "Nagroda czeka: {gold} złota",

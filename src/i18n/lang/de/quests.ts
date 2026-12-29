@@ -32,6 +32,8 @@ export const deQuests = {
   "quests.help.customMin": "Mit Custom-Regeln zählt das Match ab 15 Punkten pro Satz.",
   "quests.help.customMild": "Mit Custom-Regeln zählt es nur mit diesen Änderungen: Sätze, ab 15 Punkten, Turbo, hohes Netz, Aufholhilfe, Rallye-Tempo, Mondsprung.",
   "quests.help.customAny": "Custom-Regeln zählen auch, mit beliebigen Einstellungen.",
+  "quests.help.runMatch": "Ein Bonuslauf zählt als ein Match, nach seinem ersten Match.",
+  "quests.help.runWin": "Ein Bonuslauf zählt als ein Sieg, nach deinem dritten Sieg darin.",
   "quests.help.customReq": "Zählt nur mit Custom-Regeln: {modifier}, mindestens 15 Punkte pro Satz.",
   "quests.help.D01": "Spiele ein Match regulär zu Ende.",
   "quests.help.points": "Sammle {n} Punkte. Es zählen nur regulär beendete Matches.",

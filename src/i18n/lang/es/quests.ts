@@ -34,6 +34,8 @@ export const esQuests = {
   'quests.help.customMin': 'Con Reglas propias, el partido cuenta a partir de 15 puntos por set.',
   'quests.help.customMild': "Con Reglas propias solo cuentan estos cambios: Sets, 15+ puntos, Turbo, red alta, Remontada, Rally veloz, Salto lunar.",
   'quests.help.customAny': "Las Reglas propias también cuentan, con cualquier ajuste.",
+  "quests.help.runMatch": "Una Carrera de bonus cuenta como un partido, tras su primer partido.",
+  "quests.help.runWin": "Una Carrera de bonus cuenta como una victoria, tras tu tercera victoria en ella.",
   'quests.help.customReq': 'Solo cuenta con Reglas propias: {modifier}, al menos 15 puntos por set.',
   'quests.help.D01': 'Termina un partido sin abandonarlo.',
   'quests.help.points': 'Consigue {n} puntos. Solo cuentan los partidos terminados sin abandonarlos.',

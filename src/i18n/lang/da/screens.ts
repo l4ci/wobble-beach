@@ -165,6 +165,7 @@ export const daScreens = {
   'screens.ach.goldAgain': 'Gør det igen for at få guldet',
   'screens.ach.goldKeepPlaying': 'Spil videre for at få guldet',
   'screens.ach.noGold': 'Intet guld',
+  "screens.ach.notInRun": "Tæller ikke i Bonusløb",
   'screens.ach.claimAria': "Hent {gold} guld for {name}",
   'screens.ach.claimedTitle': "+{gold} guld",
   'screens.ach.rewardReady': "Belønning klar: {gold} guld",

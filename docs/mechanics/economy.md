@@ -45,7 +45,9 @@ A match of a Bonus Run has its own pay. A lost or given-up match pays by the sam
 | Own point | 1 | 3 |
 | Smash | 0 | 1 |
 
-Both are multiplied by the bot factor of the match and rounded once. Points given by the Head Start bonus are not paid, and neither is a set, the win or taking part. There is no streak factor and no first-win bonus. The Weekend Bonus and the level rewards apply as usual. The match changes no statistics, streak or quest. Its gold counts for the achievement for earned gold.
+Both are multiplied by the bot factor of the match and rounded once. Points given by the Head Start bonus are not paid, and neither is a set, the win or taking part. There is no streak factor and no first-win bonus. The Weekend Bonus and the level rewards apply as usual. Its gold counts for the achievement for earned gold.
+
+For quests, statistics and achievements a whole run is one match, counted when its first match ends, and one win, counted when its third match is won; a run lost before that is one loss. Points (without those of Head Start), touches, smashes and play time add up from every match, and a quest for a bot level, a colour, an item or a ball counts in every match that fulfils it. The win streaks, the match history and the leaderboards leave a run out. So do the achievements that a bonus makes too easy; see [achievements](achievements.md).
 
 ## First-win bonus
 

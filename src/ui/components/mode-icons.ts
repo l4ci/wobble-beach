@@ -6,7 +6,7 @@
  */
 import type { ModeSceneId, SceneLook } from '../../render/mode-scenes';
 
-export type ModeIconId = 'bot' | 'bots' | '2p' | 'tournament' | 'online' | 'career' | 'weekly' | 'custom';
+export type ModeIconId = 'bot' | 'bots' | '2p' | 'tournament' | 'online' | 'career' | 'weekly' | 'run' | 'custom';
 
 /** SVG inner markup per icon. `custom` is the Custom rules marker (mirrored wrench), not a mode. */
 export const MODE_ICON_PATHS: Readonly<Record<ModeIconId, string>> = {
@@ -18,6 +18,8 @@ export const MODE_ICON_PATHS: Readonly<Record<ModeIconId, string>> = {
   // The career ladder (#1839): steps up to a flag, for the quick play button after a career match.
   career: '<path d="M3 20h18M4 20v-4h5v-4h5V8h6v12"/><path d="M17 8V3l3 1.5-3 1.5"/>',
   weekly: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m12 12.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
+  // The Bonus Run (#3099): a rising line, for the quest help.
+  run: '<path d="M3 18l5.5-6 4 3.5L20 7"/><path d="M14.5 6.5H20.5V12.5"/>',
   custom: '<g transform="translate(24 0) scale(-1 1)"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></g>',
 };
 

@@ -165,6 +165,7 @@ export const frScreens = {
   'screens.ach.goldAgain': 'Refais-le pour avoir l’or',
   'screens.ach.goldKeepPlaying': 'Continue à jouer pour avoir l’or',
   'screens.ach.noGold': 'Pas d’or',
+  "screens.ach.notInRun": "Ne compte pas dans la Course aux bonus",
   "screens.ach.claimAria": "Prendre {gold} or pour {name}",
   "screens.ach.claimedTitle": "+{gold} or",
   "screens.ach.rewardReady": "Récompense prête : {gold} or",
