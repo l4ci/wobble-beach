@@ -101,14 +101,14 @@ test('home bottom bar labels fit their buttons on a phone in every language', as
 test('a label re-rendered inside the same box still refits on resize', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openCase(page, 'home-profile', { frame: true, query: '&locale=da&verify=off' });
-  const label = page.locator('#m-ach1 .nav-label');
+  const label = page.locator('#m-quests .nav-label');
   await expect(label).toHaveText('Præstationer');
   await expect(label).not.toHaveAttribute('style', /font-size/);   // fits at 1280: nothing to shrink yet
   const size = await label.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
-  await page.locator('#m-ach1').evaluate(button => { button.innerHTML = button.innerHTML; });
+  await page.locator('#m-quests').evaluate(button => { button.innerHTML = button.innerHTML; });
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   // Narrow only the box: an inline style is no menu mutation the fit listens to, so only the box observer can refit.
-  await page.locator('#m-ach1').evaluate(button => { button.style.maxWidth = '60px'; });
+  await page.locator('#m-quests').evaluate(button => { button.style.maxWidth = '60px'; });
   await expect.poll(() => label.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(size);
   const overflow = await label.evaluate(element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().width - element.getBoundingClientRect().width; });
   expect(overflow).toBeLessThanOrEqual(0.25);

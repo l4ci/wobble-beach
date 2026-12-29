@@ -22,7 +22,7 @@ const fixedParts = (frame: FrameLocator, body: string) => frame.locator('body').
   return parts.filter(el => el.getClientRects().length).map(el => { const r = el.getBoundingClientRect(); return `${el.className}@${Math.round(r.top)},${Math.round(r.bottom)}`; });
 }, body);
 
-const LONG = [['replays-long', '#m-replays', '#replays-list article'], ['stats-achievement-rows', '#m-stats', '.achr']] as const;
+const LONG = [['replays-long', '#m-replays', '#replays-list article'], ['stats-achievement-rows', '#m-quests-screen', '.achr']] as const;
 
 for (const viewport of ['1920x1080', '2560x1440']) for (const [id, body, entry] of LONG) {
   test(`${id} stops at ${LIMIT}px and its body scrolls to the last entry at ${viewport}`, async ({ page }) => {

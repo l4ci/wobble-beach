@@ -76,14 +76,14 @@ const OPEN_MATCH: OpenMatchPorts = { view: () => ({ state: 'open', opponent: 'Mi
 const AGAIN_MODES = [['bot', 'menu.main.quickBot'], ['2p', 'menu.mode.2p'], ['bots', 'menu.mode.bots'], ['career', 'screens.career.title'], ['online', 'menu.main.online'], ['tournament', 'menu.mode.tour']] as const;
 const LARGE_HOME_SIZES = [['large-1280', 1280, 800], ['large-1920', 1920, 1080], ['large-2560', 2560, 1440], ['large-3840', 3840, 2160]] as const;
 const homeCases: LibraryCase[] = [
-  // #1406: the achievements entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
+  // #1406: the Goals entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   {
     ...home('home-ach-claims', 'Home · achievement rewards to claim', 'The badge and accessible name count claimable rows. Server rewards cap the count; unknown or unpaid tiers hide it.',
       { profile: true, openClaims: true }, [
-        { state: 'claims-open', selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '16' },
-        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-ach1[aria-label] #m-ach1-badge:not([hidden])', text: '1' },
+        { state: 'claims-open', selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '16' },
+        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '1' },
         // Unknown comes last: its failed-read cooldown must not mask a later fixture reply.
-        ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' })),
+        ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-quests:not([aria-label])', absent: '#m-quests-badge:not([hidden])' })),
       ]),
     async mount(fixture) { await mountHome(fixture, { profile: true, openClaims: true }, false, false, { tiers: undefined }); },
   },
@@ -93,12 +93,12 @@ const homeCases: LibraryCase[] = [
       { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '300' },
       { state: 'gold-pending', selector: 'button#m-gold:not([hidden]) #m-gold-pending:not([hidden])', text: () => t('screens.menu.goldPending', { n: 12 }) },
     ]),
-  home('home-ach-claims-none', 'Home · no achievement rewards to claim', 'Every reached tier claimed: the Achievements entry shows no badge and only its visible label names it.',
-    { profile: true }, [{ state: 'claims-none', selector: '#m-ach1:not([aria-label])', absent: '#m-ach1-badge:not([hidden])' }]),
+  home('home-ach-claims-none', 'Home · no achievement rewards to claim', 'Every reached tier claimed: the Goals entry shows no badge and only its visible label names it.',
+    { profile: true }, [{ state: 'claims-none', selector: '#m-quests:not([aria-label])', absent: '#m-quests-badge:not([hidden])' }]),
   home('home-locale-review', 'Home · locale review', 'Select any language in the catalog toolbar to review the home screen translation at desktop and phone sizes.',
     { profile: true }, [{ state: 'locale-review', selector: '#m-playbig .nav-label', text: () => t('menu.main.play') },
       // #1338: a bottom-bar label too long for its button shrinks its own font (text-fit); review it in Danish or Polish at 390×844.
-      { state: 'label-fit', selector: '#m-ach1 .nav-label[data-fit]', text: () => t('menu.main.achievements') }]),
+      { state: 'label-fit', selector: '#m-quests .nav-label[data-fit]', text: () => t('quests.title') }]),
   {
     ...decl('home-pad-navigation'), title: 'Home · gamepad focus', group: 'Screens',
     description: 'The existing focus ring and spatial navigation on the production home screen.',
@@ -146,7 +146,7 @@ const homeCases: LibraryCase[] = [
       { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-synced):not(.account-warn):not(.account-signed-out)' },
-      // #2588: without the account service there is no leaderboard to open, so it has no icon.
+      // #2588: without the account service there is no leaderboard to open, so there is no Ranking.
       { state: 'leaderboard-icon-absent', selector: '.home-rail > #m-replays1', absent: '#m-board1:not([hidden])' },
     ]),
   // #2584 / #2613: the logo block (version line, logo, tagline) and the home on large windows, one frame per window size. The frame publishes the same `--ui-scale` and `--home-k` as the game.
@@ -164,11 +164,11 @@ const homeCases: LibraryCase[] = [
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-chip', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '120' }, { state: 'version-above-logo', selector: '.menu-brand > #m-version.menu-version:not(:empty) + .logo' },
       { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
     ], false, true),
-  home('home-purist', 'Home · Purist', 'Purist hides wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings. With accounts Friends stays: on wide screens it stands free beside Play with no dock (#2823); a phone keeps its full-width bar.',
+  home('home-purist', 'Home · Purist', 'Purist hides wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings. With accounts Friends stays, and Ranking, so Play has one entry on each side (#3085).',
     { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, [
       { state: 'gold-hidden', selector: '#m-gold[hidden]' }, { state: 'purist-label', selector: '#m-purist:not([hidden])', text: () => t('menu.main.puristEdition') },
       { state: 'purist-dock-reduced', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'purist-dock-reduced', selector: '#m-inv1[style*="display: none"]' }, { state: 'account-nudge-suppressed', selector: '#m-account-nudge[hidden]' },
-      { state: 'purist-friends-free', selector: '.home-nav.loose #m-friends1:not([hidden])', also: '#m-playbig' },
+      { state: 'purist-friends-ranking', selector: '.home-nav:not(.bare) #m-friends1:not([hidden])', also: '#m-board1:not([hidden])', absent: '#m-quests:not([hidden])' },
     ], false, true),
   // #2823: with accounts the Friends tile stays in Purist (home-purist); without accounts no entry is left, so there is no dock.
   home('home-purist-no-accounts', 'Home · Purist without accounts', 'Purist on a build without accounts: no entry is left beside Play, so Play stands on the sand with no dock (#2823).',
@@ -206,10 +206,10 @@ const homeCases: LibraryCase[] = [
       { state: 'account-signed-out', selector: '#m-profile1.account-signed-out' }, { state: 'account-nudge-shown', selector: '#m-account-nudge:not([hidden])' },
       { state: 'account-nudge-dismissed', selector: '#m-account-nudge[hidden]', act: () => key(document.body, 'x') },
       // A guest on a build with accounts still has the leaderboard (it reads the public board).
-      { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' },
+      { state: 'leaderboard-icon', selector: '.home-nav-side:last-child > #m-quests + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' },
     ]),
   home('home-account-signed-in', 'Home · account signed in', 'Signed in and in sync: the check on the profile pill (#2888), no nudge.', { profile: true, account: 'signed-in', nudgeDue: true },
-     [{ state: 'account-signed-in', selector: '#m-profile1.account-synced' }, { state: 'leaderboard-icon', selector: '.home-rail > #m-replays1 + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' }]),
+     [{ state: 'account-signed-in', selector: '#m-profile1.account-synced' }, { state: 'leaderboard-icon', selector: '.home-nav-side:last-child > #m-quests + #m-board1:not([hidden]) > svg.dock-icon[aria-hidden="true"]' }]),
   // #2326: the Friends tile after the wardrobe in the left half of the bar, signed in only; its mark counts the received requests.
   home('home-friends', 'Home · Friends tile', 'A signed-in player has the Friends tile right after the wardrobe (where the shop tile sat). Its red mark counts the received friend requests and the accessible name says so; without requests the mark is hidden. A quieter green mark counts the friends online or in a match (#2327), hidden while none is. The signed-out tile is home-friends-signed-out. The fixture friends port emits friends.poll on each render and friends.open on a click.',
     { profile: true, account: 'signed-in', friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] } }, [

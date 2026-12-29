@@ -19,7 +19,7 @@ export const caseDecls = [
   kase('home-again-closed', 'again-closed'),
   kase('home-large', 'large-1280', 'large-1920', 'large-2560', 'large-3840'),
   kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-absent', 'level-bar', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
-  kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label', 'purist-friends-free'),
+  kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label', 'purist-friends-ranking'),
   kase('home-purist-no-accounts', 'purist-no-dock'),
   kase('home-event', 'event-chip'),
   kase('home-theme-week', 'week-flag', 'until-sunday'),
@@ -96,10 +96,9 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   // #2326: the Friends tile, signed in only, with and without the request mark.
-  // #2588: the leaderboard icon beside Watch, where the account service is on; the Online card no longer links there.
+  // #2588: Ranking in the bottom bar (#3085), where the account service is on; the Online card no longer links there.
   at(`${U}main-menu.ts`, 'control:button#m-board1', 'dock icon', ['leaderboard-icon', 'leaderboard-icon-absent'], ['home-account-signed-out', 'home-account-signed-in', 'home-guest']),
-  at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-free'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
-  at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
+  at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-ranking'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
   // #1439: the groups Allein, Zu zweit an einem Gerät and Online, the no-event order and the banner with the longest event name.
   at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online', 'no-event', 'banner-long-name'], ['mode-select', 'mode-select-two-player-locked', 'mode-select-event-long-name']),

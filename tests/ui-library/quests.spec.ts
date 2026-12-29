@@ -88,33 +88,12 @@ for (const viewport of ['320x568', '1280x800']) {
     await expect(nudge).toBeHidden();
     await expect(pill).toBeFocused();
     await pill.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    // The top row in reading order (#3080): Watch, Ranking, News in the row, News first on an upright phone, then the gold balance, a button that opens the wardrobe showcase (#2296).
-    const icons = viewport === '320x568' ? ['#m-news-icon', '#m-replays1', '#m-board1'] : ['#m-replays1', '#m-board1', '#m-news-icon'];
+    // The top row in reading order (#3080): Watch, News in the row, News first on an upright phone, then the gold balance, a button that opens the wardrobe showcase (#2296).
+    const icons = viewport === '320x568' ? ['#m-news-icon', '#m-replays1'] : ['#m-replays1', '#m-news-icon'];
     for (const id of [...icons, '#m-gold']) {
       await expect(frame.locator(id)).toBeFocused();
       if (id !== '#m-gold') await frame.locator(id).press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     }
-  });
-}
-
-async function popupAtoms(frame: import('@playwright/test').FrameLocator, selector: string) {
-  return frame.locator(selector).evaluate(root => {
-    const card = root.closest('.cardwrap');
-    if (!card) return null;
-    const styles = (el: Element, properties: string[]) => {
-      const css = getComputedStyle(el);
-      return Object.fromEntries(properties.map(key => [key, css.getPropertyValue(key)]));
-    };
-    const surface = ['background-color', 'border', 'border-radius', 'padding', 'font-family', 'font-size', 'box-shadow'];
-    const type = ['font-family', 'font-size', 'font-weight', 'line-height', 'color', '-webkit-text-stroke'];
-    return {
-      card: styles(card, surface),
-      title: styles(document.getElementById('m-title')!, type),
-      tabs: styles(root.querySelector('[role=tablist]')!, surface),
-      selected: styles(root.querySelector('[role=tab][aria-selected=true]')!, [...surface, ...type]),
-      other: styles(root.querySelector('[role=tab][aria-selected=false]')!, [...surface, ...type]),
-      close: styles(root.querySelector('.pclose')!, [...surface, ...type]),
-    };
   });
 }
 
@@ -144,29 +123,6 @@ test('quest card passes spatial and Tab keys to the shared keyboard layer', asyn
   await frame.locator('#quest-close').press('Tab');
   await expect(frame.locator('body')).toHaveAttribute('data-quest-key', 'Tab:false');
 });
-
-for (const viewport of ['390x844', '1280x800']) {
-  for (const origin of ['home', 'pause']) {
-    test(`quest and achievement popup atoms match from ${origin} at ${viewport}`, async ({ page }) => {
-      let frame = await openQuest(page, 'stats-achievements', `&verify=off&locale=en&viewport=${viewport}`);
-      const expected = await popupAtoms(frame, '#m-stats');
-      expect(expected).not.toBeNull();
-      await frame.locator('body').screenshot({ path: test.info().outputPath('achievement-popup.png') });
-      frame = await openQuest(page, `quests-${origin}`, `&verify=off&locale=en&viewport=${viewport}`);
-      if (origin === 'home') await settleHome(frame);
-      await frame.locator(origin === 'home' ? '#m-quests' : '#p-quests').click();
-      console.log('QUEST_CARD_METRIC', origin, viewport, await frame.locator('#m-quests-screen').evaluate(el => ({
-        card: !!el.closest('#cardwrap'), width: el.getBoundingClientRect().width, containerWidth: (el.closest('#cardwrap') ?? el).getBoundingClientRect().width,
-      })));
-      const actual = await popupAtoms(frame, '#m-quests-screen');
-      expect(actual).not.toBeNull();
-      expect(actual).toEqual(expected);
-      await expect(frame.locator('#m-title')).toHaveText('Quests');
-      await expect(frame.locator('#m-quests-screen')).toHaveAttribute('aria-labelledby', 'm-title');
-      await frame.locator('body').screenshot({ path: test.info().outputPath('quest-popup.png') });
-    });
-  }
-}
 
 for (const viewport of ['320x568', '1280x800']) {
   for (const origin of ['home', 'pause']) {
@@ -332,7 +288,7 @@ for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', 
     await expect(frame.locator('#m-quests')).toBeVisible();
     const result = await frame.locator('#m-quests').evaluate(el => {
       const rect = el.getBoundingClientRect();
-      const candidates = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-ach1,.home-icon,#settings-button,.logo .L,.logo-ball')];
+      const candidates = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-board1:not([hidden]),.home-icon,#settings-button,.logo .L,.logo-ball')];
       const overlaps = candidates.filter(other => {
         if (getComputedStyle(other).display === 'none') {
           return false;
@@ -402,7 +358,7 @@ for (const locale of ['de', 'en']) {
 for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
   test(`quest bottom-bar entry metric ${viewport}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const frame = await openQuest(page, 'quests-home-badge', `&verify=off&viewport=${viewport}`);
+    const frame = await openQuest(page, 'quests-home-claims', `&verify=off&viewport=${viewport}`);
     const metrics = await frame.locator('#m-quests').evaluate(el => {
       const quest = el.getBoundingClientRect();
       const go = document.getElementById('m-playbig')!.getBoundingClientRect();
@@ -415,8 +371,8 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
       };
     });
     console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
-    await expect(frame.locator('#m-quests-badge')).toHaveText('6');
-    await expect(frame.locator('#m-quests')).toHaveAccessibleName(/6 (?:offene|open) Quests/i);
+    await expect(frame.locator('#m-quests-badge')).toHaveText('2');
+    await expect(frame.locator('#m-quests')).toHaveAccessibleName('Ziele · 2 Belohnungen abzuholen');
     expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
     expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
     expect(metrics.gap).toBeGreaterThanOrEqual(0);   // right of the raised Spielen, never under it
@@ -425,61 +381,31 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
   });
 }
 
-test('home badges carry their meaning in colour: gold to collect, red open, green check, yellow saving (#1680)', async ({ page }) => {
+test('the badge of Goals adds quests and achievements, in gold with readable numbers (#3085)', async ({ page }) => {
   await openQuest(page, 'home-menu-badges');
-  const states = { 'quests-gold': '#m-quests-badge', 'quests-red': '#m-quests-badge', 'quests-check': '#m-quests-badge', 'quests-saving': '#m-quests-badge', 'achievements-gold': '#m-ach1-badge' } as const;
-  const paint: Record<string, { bg: string; fg: string; contrast: number }> = {};
-  for (const [state, selector] of Object.entries(states)) {
+  for (const [state, text] of [['goals-both', '18'], ['goals-achievements', '16']] as const) {
     await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-    const badge = page.frameLocator(`iframe[aria-label$="· ${state}"]`).locator(selector);
-    await expect(badge).toBeVisible();
-    paint[state] = await badge.evaluate(el => {
+    const badge = page.frameLocator(`iframe[aria-label$="· ${state}"]`).locator('#m-quests-badge');
+    await expect(badge).toHaveText(text);
+    const paint = await badge.evaluate(el => {
       const rgb = (c: string) => c.match(/\d+/g)!.slice(0, 3).map(Number);
       const lum = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
       const s = getComputedStyle(el), a = lum(rgb(s.backgroundColor)), b = lum(rgb(s.color));
-      return { bg: s.backgroundColor, fg: s.color, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+      return { bg: s.backgroundColor, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
     });
+    expect(paint.bg).toBe('rgb(240, 160, 0)');
+    // The number on gold reads as well as body text (WCAG AA, 4.5:1).
+    expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
   }
-  expect(paint['quests-gold']!.bg).toBe(paint['achievements-gold']!.bg);
-  const colours = ['quests-gold', 'quests-red', 'quests-check', 'quests-saving'].map(s => paint[s]!.bg);
-  expect(new Set(colours).size).toBe(4);
-  // The number on gold reads as well as body text (WCAG AA, 4.5:1).
-  expect(paint['quests-gold']!.contrast).toBeGreaterThanOrEqual(4.5);
-  await expect(page.frameLocator('iframe[aria-label$="· quests-gold"]').locator('#m-quests-badge')).toHaveText('2');
-  await expect(page.frameLocator('iframe[aria-label$="· quests-red"]').locator('#m-quests-badge')).toHaveText('6');
 });
 
-test('quest entry states distinguish open goals, complete-pending, missing data and Purist', async ({ page }) => {
-  for (const state of ['badge', 'all-done', 'pending', 'no-profile', 'unknown', 'purist']) {
+test('the Goals entry has a badge only for gold to collect, and is away in Purist', async ({ page }) => {
+  for (const state of ['badge', 'no-profile', 'purist']) {
     const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
     await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-    if (state === 'badge') {
-      await expect(frame.locator('#m-quests-badge')).toHaveText('6');
-      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(0);
-    } else if (state === 'pending') {
-      await expect(frame.locator('#m-quests-badge svg.quest-saving')).toHaveCount(1);
-      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(0);
-    } else if (state === 'all-done') {
-      await expect(frame.locator('#m-quests-badge')).toBeVisible();
-      await expect(frame.locator('#m-quests-badge')).toHaveText('');
-      await expect(frame.locator('#m-quests-badge svg.quest-check')).toHaveCount(1);
-    } else {
-      await expect(frame.locator('#m-quests-badge')).toBeHidden();
-    }
-    if (state === 'no-profile' || state === 'unknown') {
-      await expect(frame.locator('#m-quests')).toHaveAccessibleName('Quests');
-    }
-    if (state === 'pending') {
-      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/(?:wird gespeichert|saving)/i);
-    }
-    if (state === 'all-done') {
-      await expect(frame.locator('#m-quests')).toHaveAccessibleName(/(?:alle Quests erledigt|all quests done)/i);
-    }
-    if (state === 'purist') {
-      await expect(frame.locator('#m-quests')).toBeHidden();
-    } else {
-      await expect(frame.locator('#m-quests')).toBeVisible();
-    }
+    await expect(frame.locator('#m-quests-badge')).toBeHidden();
+    if (state === 'purist') await expect(frame.locator('#m-quests')).toBeHidden();
+    else await expect(frame.locator('#m-quests')).toHaveAccessibleName('Ziele');
   }
   const desktop = await openQuest(page, 'quests-home-badge', '&viewport=1280x800');
   await expect(page.locator('#expectations [data-state="badge"]')).toHaveAttribute('data-status', 'pass');
@@ -494,12 +420,12 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await openQuest(page, `quests-home-${state}`, `&viewport=${viewport}`);
       await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-      await expect(frame.locator('#m-quests-badge')).toHaveText('8');
+      await expect(frame.locator('#m-quests-badge')).toHaveText('2');
       const facts = await frame.locator('#m-quests').evaluate(el => {
         const button = el.getBoundingClientRect();
         const badge = document.getElementById('m-quests-badge')!.getBoundingClientRect();
         const painted = { left: Math.min(button.left, badge.left), top: Math.min(button.top, badge.top), right: Math.max(button.right, badge.right), bottom: Math.max(button.bottom, badge.bottom) };
-        const obstacles = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-ach1,.home-icon,.logo .L,.logo-ball,#settings-button,#m-account-nudge')];
+        const obstacles = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-board1:not([hidden]),.home-icon,.logo .L,.logo-ball,#settings-button,#m-account-nudge')];
         const overlaps = obstacles.filter(other => {
           const box = other.getBoundingClientRect();
           return box.width > 0 && box.height > 0 && painted.left < box.right && painted.right > box.left && painted.top < box.bottom && painted.bottom > box.top;
@@ -538,14 +464,6 @@ for (const locale of ['de', 'en']) {
     });
   }
 }
-
-test('home check waits for the last saved receipt and changes without reload', async ({ page }) => {
-  const frame = await openQuest(page, 'quests-home-pending', '&viewport=390x844');
-  await expect(frame.locator('#m-quests-badge .quest-saving')).toBeVisible();
-  await frame.locator('body').evaluate(() => document.dispatchEvent(new Event('quest-fixture-saved')));
-  await expect(frame.locator('#m-quests-badge .quest-check')).toBeVisible();
-  await expect(frame.locator('#m-quests-badge .quest-saving')).toHaveCount(0);
-});
 
 for (const state of ['countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red']) {
   test(`quest ${state}: pinned clock shows the live countdown, red only in the urgent window`, async ({ page }) => {

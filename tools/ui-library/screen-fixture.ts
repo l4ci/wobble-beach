@@ -161,7 +161,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   const event = (name: string) => (...args: unknown[]): void => emit(name, args.length > 1 ? args : args[0]);
   Object.assign(actions, {
     showQuests: event('quests.show'), showProfile: event('profile.show'), showOwnProfile: () => emit('own.show'), openNewProfile: () => emit('profile.new'), openPlayer: event('player.open'), openCredits: event('credits.open'), openReplays: event('replays.open'),
-    openInventory: event('inventory.open'), openWardrobe: event('wardrobe.open'), showStats: event('stats.show'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
+    openInventory: event('inventory.open'), openWardrobe: event('wardrobe.open'), focusMenuFigure: event('scene.focusMenuFigure'), applyColors: event('colors.apply'),
     applyCoopProfiles: event('coop.apply'), applyProfileToPlayer1: event('profile.applyToPlayer1'), startMatch: event('match.start'),
     resumeGame: () => emit('match.resume'), toMainMenu: event('match.toMainMenu'), giveUp: (giver?: 0 | 1) => emit('match.giveUp', giver), showTournament: event('tournament.show'), secret: event('secret'),
     newGame: () => emit('match.newGame'), newRound: () => emit('round.new'), exitToMenu: () => emit('match.exitToMenu'), leaveTournament: () => emit('tournament.leave'),
