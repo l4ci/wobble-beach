@@ -266,7 +266,7 @@ export const controls: LibraryCase[] = [
       { state: 'buttons', selector: '[data-state="buttons"] .btn.primary' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger' }, { state: 'buttons', selector: '[data-state="buttons"] .btn:disabled' },
       { state: 'chips', selector: '[data-state="chips"] .chip.on' }, { state: 'tabs', selector: '[data-state="tabs"] .tabrow [role="tab"][aria-selected="true"]', role: 'tab' },
       { state: 'switch', selector: '[data-state="switch"] .swt[aria-checked="true"]', role: 'switch' }, { state: 'help-button', selector: '[data-state="help-button"] .helpbtn' }, { state: 'close-x', selector: '[data-state="close-x"] .pclose' },
-      { state: 'range-number', selector: '[data-state="range-number"] input[type="range"]' }, { state: 'range-number', selector: '[data-state="range-number"] input[type="number"]' },
+      { state: 'range-number', selector: '[data-state="range-number"] input[type="range"]' }, { state: 'range-number', selector: '[data-state="range-number"] output', text: '7' },
       { state: 'swatches', selector: '[data-state="swatches"] .sw .chip' }, { state: 'swatches', selector: '[data-state="swatches"] .balls .chip' },
       { state: 'long-label', selector: '[data-state="long-label"] .btn', text: 'Einstellungen' },
       { state: 'select', selector: '[data-state="select"] select' }, { state: 'select-focus', selector: '[data-state="select-focus"] select.focus' },
@@ -297,7 +297,7 @@ export const controls: LibraryCase[] = [
       cell('switch', host => { for (const on of [true, false]) { const slot = document.createElement('span'); host.append(slot); toggleSwitch(slot, on, () => {}); } });
       cell('help-button', host => markup(host, '<button class="helpbtn" type="button" aria-label="Hilfe">?</button>'));
       cell('close-x', host => markup(host, '<button class="pclose" type="button" aria-label="Schließen" style="position:static">Schließen</button>'));
-      cell('range-number', host => { host.classList.add('range-number'); const control = mountRangeNumber(host, { sliderId: 'compact-range', labelId: 'compact-range-label', min: 0, max: 10, fallback: 7, onInput: () => {} }); control.render(7, 'Lautstärke'); });
+      cell('range-number', host => { host.classList.add('range-number'); const control = mountRangeNumber(host, { sliderId: 'compact-range', labelId: 'compact-range-label', min: 0, max: 10, onInput: () => {} }); control.render(7, 'Lautstärke'); });
       cell('swatches', host => markup(host, '<div class="chips sw"><button class="chip" type="button" aria-label="Farbe" style="background:#e5483a"></button><button class="chip on" type="button" aria-label="Farbe 2" style="background:#1d6fe0"></button></div><div class="chips balls"><button class="chip" type="button" aria-label="Ball"></button></div>'));
       cell('long-label', host => markup(host, '<button class="btn" type="button">Einstellungen zurücksetzen und neu laden</button>'));
       // Select: the arrow is drawn by controls.css, so the box is the same in every browser. Focus uses the real :focus-visible ring.

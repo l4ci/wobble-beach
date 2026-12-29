@@ -78,10 +78,10 @@ test('nothing on the play screen moves when the answer comes, whatever it is @de
     let release = (): void => {};
     const late = new Promise<void>(resolve => { release = resolve; });
     await boot(page, { hash: '#/play', late: true, list: async () => { await late; return answer as object[] | number; } });
-    await shown(page, '#m-sub');
+    await expect(page.locator('#m-sub')).toBeVisible();
     const places = () => page.locator('#m-sub :is(button,h2,h3):visible').evaluateAll(all => all.map(e => { const r = e.getBoundingClientRect(); return [e.id, Math.round(r.x), Math.round(r.y), Math.round(r.height)].join(); }));
-    // The entrance of the screen is over once two looks agree.
-    await expect(async () => { const now = await places(); await page.waitForTimeout(150); expect(await places()).toEqual(now); }).toPass();
+    // The tiles fly in (cardIn). Two equal looks do not prove the end: on a busy machine the page can draw no frame between them.
+    await finishAnimations(page);
     const before = await places(), answered = page.waitForResponse('**/watch/matches?sim=*');
     release(); await answered; await page.waitForTimeout(300);
     expect(await places(), String(answer)).toEqual(before);

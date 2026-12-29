@@ -9,6 +9,8 @@ import { menuZoom } from '../zoom';
 
 /** The scrolling areas of the menu: the body of the board on both hosts (card, game overlay #1204), the wardrobe's category list and grid, the colour strip of the selected-item bar (#1556, #1683), and the sideways chip rows. */
 const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .board > .board-body, .inv-cats, .inv-grid, .item-bar-strip, .chip-row, .bracket';
+/** The tab bar that stays at the top of the area (`tabHead`, setting-card.ts): the top fade starts below it. */
+const HEAD_SELECTOR = ':scope > .tab-head';
 /** The card's own sticky footer stays opaque; the bottom fade ends above it. */
 const FOOTER_SELECTOR = ':scope > .actions, :scope > .ob-body > .actions';
 type Edge = 't' | 'b' | 'l' | 'r';
@@ -76,21 +78,25 @@ function placeScrollFade(el: HTMLElement): void {
   if (!(box instanceof HTMLElement)) return;
   const footer = el.querySelector<HTMLElement>(FOOTER_SELECTOR);
   const foot = footer ? footer.offsetHeight : 0;
+  const head = el.querySelector<HTMLElement>(HEAD_SELECTOR)?.offsetHeight ?? 0;
   const left = el.offsetLeft, top = el.offsetTop, width = el.clientWidth, height = el.clientHeight;
   const right = box.clientWidth - (left + width), bottom = box.clientHeight - (top + height - foot);
   const px = (n: number) => `${n}px`;
-  Object.assign(set.t.style, { left: px(left), top: px(top), width: px(width) });
+  Object.assign(set.t.style, { left: px(left), top: px(top + head), width: px(width) });
   Object.assign(set.b.style, { left: px(left), bottom: px(bottom), width: px(width) });
   Object.assign(set.l.style, { left: px(left), top: px(top), height: px(height) });
   Object.assign(set.r.style, { right: px(right), top: px(top), height: px(height) });
   // An overlay that reaches the panel's rounded inner corner follows the curve, else its square corner covers the border.
   const css = getComputedStyle(box);
   const inner = (corner: string, side: string) => Math.max(0, parseFloat(css.getPropertyValue(`border-${corner}-radius`)) - parseFloat(css.getPropertyValue(`border-${side}-width`)) || 0);
-  const flushTop = top === 0, flushBottom = foot === 0 && bottom === 0, flushLeft = left === 0, flushRight = right === 0;
+  const flushTop = top + head === 0, flushBottom = foot === 0 && bottom === 0, flushLeft = left === 0, flushRight = right === 0;
   const radius = (flush: boolean, corner: string, side: string) => (flush ? `${inner(corner, side)}px` : '0');
   set.t.style.borderRadius = `${radius(flushTop && flushLeft, 'top-left', 'left')} ${radius(flushTop && flushRight, 'top-right', 'right')} 0 0`;
   set.b.style.borderRadius = `0 0 ${radius(flushBottom && flushRight, 'bottom-right', 'right')} ${radius(flushBottom && flushLeft, 'bottom-left', 'left')}`;
   el.style.setProperty('--fade-foot', px(foot));
+  // The bar paints the piece of the panel's gradient behind it, so rows vanish under it and the bar itself shows no edge.
+  if (head) set.t.style.setProperty('--fade-top-color', `color-mix(in srgb,var(--panel-shade) ${100 * (top + head) / box.clientHeight}%,var(--panel-fill))`);
+  if (head) for (const [name, value] of [['--fade-head', head], ['--panel-h', box.clientHeight], ['--head-y', top]] as const) el.style.setProperty(name, px(value));
   updateScrollFadeEdges(el);
 }
 

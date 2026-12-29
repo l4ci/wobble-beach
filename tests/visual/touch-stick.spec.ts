@@ -80,7 +80,7 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   await page.click('#menubtn');
   await page.click('#p-settings');
   await page.click('#settings-tab-input');
-  await page.locator('#c-tj .chip').first().click();
+  await page.locator('#c-tj .strip-opt').first().click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');
 

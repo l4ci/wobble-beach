@@ -1,9 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_TILT_SENSITIVITY } from '../../../src/config/constants';
-import { normalizeRangeNumber } from '../../../src/ui/components/range-number';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mountRangeNumber } from '../../../src/ui/components/range-number';
+import { fakeDom } from './fake-dom';
 
-describe('tilt sensitivity UI values', () => {
-  it.each([['3.6', 4], ['3.4', 3], ['-2', 1], ['0', 1], ['11', 10], ['99.9', 10], ['', 5], [' ', 5], ['NaN', 5], ['Infinity', 5]])('normalizes %j to %s', (raw, value) => {
-    expect(normalizeRangeNumber(raw, 1, 10, DEFAULT_TILT_SENSITIVITY)).toBe(value);
+afterEach(() => vi.unstubAllGlobals());
+
+describe('slider row', () => {
+  function mount() {
+    const made: { tag: string; el: HTMLElement }[] = [];
+    const { root } = fakeDom({ extend: () => ({ replaceChildren() {} }) });
+    const create = document.createElement.bind(document);
+    document.createElement = ((tag: string) => { const el = create(tag); made.push({ tag, el }); return el; }) as typeof document.createElement;
+    const onInput = vi.fn(), onChange = vi.fn();
+    const row = mountRangeNumber(root, { sliderId: 's', labelId: 'l', min: 0, max: 10, onInput, onChange } as Parameters<typeof mountRangeNumber>[1]);
+    return { row, made, onInput, onChange, of: (tag: string) => made.filter(m => m.tag === tag).map(m => m.el as HTMLInputElement) };
+  }
+  it('has one slider and shows its value; the number field is gone (#3074)', () => {
+    const f = mount();
+    f.row.render(7, 'Volume');
+    expect(f.of('input').map(i => i.type)).toEqual(['range']);
+    expect(f.of('output').map(o => o.textContent)).toEqual(['7']);
   });
 });
