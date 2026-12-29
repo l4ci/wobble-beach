@@ -31,6 +31,8 @@ async function press(page: Page, control: Locator, subject = control): Promise<{
   await page.mouse.down();
   await expect.poll(() => control.evaluate(el => el.matches(':active')), 'the control is held').toBe(true);
   const held = await look(subject);
+  await page.waitForTimeout(350);   // WebKit ended the press within 300 ms when another part of the moved button came under the pointer
+  expect(await control.evaluate(el => el.matches(':active')), 'still held').toBe(true);
   await page.mouse.move(0, 0); await page.mouse.up();
   return { rest, held };
 }
@@ -67,6 +69,12 @@ for (const layout of LAYOUTS) test.describe(layout.name, () => {
     const onPicked = await pressed(page.locator('#inv-grid .inv-tile:is(.on,.picked)').first());
     expect(onPicked.held.moved).toBeGreaterThan(0);
     expect(onPicked.held.ring, 'the selected item keeps its blue edge').toBe(true);
+  });
+
+  test('a pressed home icon and the gold sink into their edge', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openCase(page, 'home-profile', { frame: true, query: 'verify=off' });
+    for (const id of ['#m-replays1', '#m-news-icon', '#m-gold']) sinks(await press(page, page.locator(id)));
   });
 
   test('a tab that is not selected shows the press, the selected one stays as it is', async ({ page }) => {
