@@ -213,11 +213,12 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   // Tab follows the look (#3080): Watch then News in the row at the top, News then Watch from top to bottom in the column of an upright phone
   // (credits live in the settings, #1233); Umkleide, Spielen, Erfolge in the bar.
   const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await settleHome(page);   // the entrance turns the icons a little, and the places are measured
   const watch = page.locator('#m-replays1'), news = page.locator('#m-news-icon');
-  const [w, n] = [(await watch.boundingBox())!, (await news.boundingBox())!], column = Math.abs(w.x - n.x) < 1;
-  expect(column, 'a column on an upright phone, a row elsewhere').toBe(await page.evaluate(() => matchMedia('(max-width:600px) and (orientation:portrait)').matches));
+  const column = await page.evaluate(() => matchMedia('(max-width:600px) and (orientation:portrait)').matches);
   const [first, second] = column ? [news, watch] : [watch, news];
-  expect(column ? n.y < w.y : w.x < n.x, 'the first in Tab order stands first').toBe(true);
+  const [a, b] = [(await first.boundingBox())!, (await second.boundingBox())!];
+  expect(column ? b.y - (a.y + a.height) : b.x - (a.x + a.width), 'the first in Tab order stands before the second').toBeGreaterThan(0);
   await first.focus();
   await page.keyboard.press(tab);
   await expect(second).toBeFocused();
