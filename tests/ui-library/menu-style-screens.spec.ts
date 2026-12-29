@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { LANGS } from '../../src/i18n';
 import { openVerifiedFrame } from './verified-frame';
 
 // The menu style on the screens after Settings, Match Setup and My profile (#3077); the rules are in docs/ui-library.md.
@@ -68,17 +69,17 @@ for (const [id, state, root, count] of [
   });
 });
 
-for (const locale of ['de', 'fr', 'pl']) test(`Buy is right of Cancel and Cancel is an ordinary button in the wardrobe (${locale})`, async ({ page }) => {
-  await open(page, 'wardrobe-preview-purchase', 'affordable', locale);
+for (const locale of LANGS) for (const state of ['affordable', 'unaffordable'] as const) test(`Buy is right of Cancel and Cancel is an ordinary button in the wardrobe (${state}, ${locale})`, async ({ page }) => {
+  await open(page, 'wardrobe-preview-purchase', state, locale);
   await everywhere(page, async size => {
     const facts = await page.evaluate(() => {
       const buy = document.getElementById('inv-buy')!, cancel = document.getElementById('inv-no')!, a = cancel.getBoundingClientRect(), b = buy.getBoundingClientRect(), css = getComputedStyle(cancel), main = getComputedStyle(buy);
       return {
-        order: a.right <= b.left, line: Math.abs(a.top - b.top) < 1, dom: !!(cancel.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING), visible: a.left >= 0 && b.right <= innerWidth,
+        order: a.right <= b.left, line: Math.abs(a.top - b.top) < 1, dom: !!(cancel.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING), visible: a.left >= 0 && b.right <= innerWidth, cut: [buy, cancel].some(el => el.scrollWidth > el.clientWidth + 1),
         same: (['fontSize', 'borderTopWidth', 'boxShadow', 'height'] as const).filter(key => css[key] !== main[key]), fill: css.backgroundColor,
       };
     });
-    expect(facts, size).toEqual({ order: true, line: true, dom: true, visible: true, same: [], fill: 'rgb(255, 255, 255)' });
+    expect(facts, size).toEqual({ order: true, line: true, dom: true, visible: true, cut: false, same: [], fill: 'rgb(255, 255, 255)' });
   });
 });
 

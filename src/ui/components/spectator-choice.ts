@@ -20,7 +20,8 @@ export function spectatorChoice(choice: SpectatorChoice): SpectatorsUi {
     pills: ({ conn, spectators: who }, rules) => who && conn.phase === 'found' ? [...rules, { label: t('online.rule.spectators', { who: t(`online.spectators.${who}`) }) }] : rules,
     mountRow(before, changed) {
       const row = document.createElement('div');
-      row.innerHTML = settingCard(cardRow({ id: 'ol-watch', text: 'online.spectators', nameId: 'l-ol-spectators', layout: 'wraps', control: '<span id="ol-spectators"></span>' }));
+      row.id = 'ol-watch';
+      row.innerHTML = settingCard(cardRow({ text: 'online.spectators', nameId: 'l-ol-spectators', layout: 'wraps', control: '<span id="ol-spectators"></span>' }));
       before.before(row);
       applyI18n(row);
       return shown => {

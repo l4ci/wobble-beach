@@ -351,7 +351,7 @@ const wardrobe: LibraryCase[] = [
     expectations: [
       { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
       { state: 'affordable', selector: '#inv-buy:not(:disabled)', act: () => click(firstLocked) },
-      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { click('#inv-no'); pickTab('hair'); click(firstLocked); } },
+      { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { if (document.querySelector('#inv-no')) click('#inv-no'); pickTab('hair'); click(firstLocked); } },
       { state: 'purchase-confirm', selector: '#inv-foot:not([hidden])' },
       { state: 'cancel', selector: '#inv-foot.item-bar[hidden]', absent: '#inv-foot .item-bar-row', act: () => click('#inv-no') },
       { state: 'focus-returns-to-tile', selector: '#inv-grid .inv-main', focused: true },

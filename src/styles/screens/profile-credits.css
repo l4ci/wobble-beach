@@ -174,7 +174,7 @@
   .item-bar .item-bar-buy{grid-area:2/-2}
   .item-bar .item-bar-cancel{grid-area:2/2}
   .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
-  @container app-viewport (max-width:480px){.item-bar .item-bar-row button{padding-inline:12px}}   /* room for the colour swatches beside two buttons */
+  @container app-viewport (max-width:700px){.item-bar .item-bar-row button{padding-inline:12px}}   /* room for the colour swatches beside two buttons */
   .item-bar .item-bar-row button:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .item-bar .item-bar-row button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
   .item-bar .item-bar-row button:disabled{opacity:.55;cursor:default}
