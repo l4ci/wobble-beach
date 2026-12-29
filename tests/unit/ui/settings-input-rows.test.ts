@@ -10,7 +10,10 @@ import type { SettingsPorts } from '../../../src/ui/screens/settings';
 // The binding editor has its own tests (settings-bindings.test.ts) and needs a real DOM.
 vi.mock('../../../src/ui/screens/settings-bindings', () => ({ mountSettingsBindings: () => ({ render() {}, cancel() {} }) }));
 
-vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown() {} }));
+/** The dropdowns drawn last, by the id of their host. */
+interface Drawn { options: { value: string; disabled?: boolean }[]; value: unknown; pick(value: string): void }
+const dropdowns = new Map<string, Drawn>();
+vi.mock('../../../src/ui/components/dropdown', () => ({ dropdown(host: { id: string }, options: Drawn['options'], value: unknown, pick: Drawn['pick']) { dropdowns.set(host.id, { options, value, pick }); } }));
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -142,9 +145,9 @@ describe('paused participant input rows', () => {
     });
     const screen = mountSettings(d.root, ctx);
     screen.show({ kind: origin, screen: 'm-step2', mode, profileIdentity: null, matchIdentity: 1, runner: null, roomCode: '' });
-    const buttons = (side: number) => d.get(`c-settings-dev${side + 1}`).children as { textContent: string; disabled: boolean; click(): void }[];
-    const button = (side: number, label: string) => buttons(side).find(b => b.textContent.includes(label))!;
-    return { d, ctx, setInputs, saveSettings, screen, button };
+    const list = (side: number) => dropdowns.get(`c-settings-dev${side + 1}`)!;
+    const option = (side: number, device: string) => list(side).options.find(o => o.value === device);
+    return { d, ctx, setInputs, saveSettings, screen, list, option };
   }
 
   it.each(['2p', 'tournament'] as const)('%s changes only match devices, preserves profile preferences and rejects exclusive duplicates', mode => {
@@ -152,14 +155,15 @@ describe('paused participant input rows', () => {
     expect(f.d.get('r-settings-device').hidden).toBe(true);
     expect(f.d.get('settings-player-inputs').hidden).toBe(false);
     expect(f.d.get('l-settings-dev2').textContent).toBe(mode === '2p' ? 'Guest B' : 'Tournament B');
-    expect(f.button(1, 'WASD').disabled).toBe(true);
-    f.button(1, 'WASD').click();
+    expect(f.list(1).value).toBe('arrows');
+    expect(f.option(1, 'wasd')?.disabled).toBe(true);
+    f.list(1).pick('wasd');
     expect(f.ctx.session.devs).toEqual(['wasd', 'arrows']);
-    f.button(1, 'Maus').click();
+    f.list(1).pick('mouse');
     expect(f.ctx.session.devs).toEqual(['wasd', 'mouse']);
     expect(f.setInputs).not.toHaveBeenCalled();
     if (mode === 'tournament') expect(f.ctx.session.tour.cur!.b.device).toBe('mouse');
-    f.button(0, 'Touch').click();
+    f.list(0).pick('touch');
     expect(f.ctx.session.devs).toEqual(['touch', 'mouse']);
     expect(f.setInputs).not.toHaveBeenCalled();
     expect(f.saveSettings).toHaveBeenCalledTimes(2);
@@ -168,8 +172,23 @@ describe('paused participant input rows', () => {
   // #2439: a tournament match is two people at one device too; the pause settings refuse tilt for either side.
   it('tournament: the pause settings offer no tilt to either side (#2457)', () => {
     const f = paused('tournament');
-    for (const side of [0, 1]) expect(f.button(side, 'Neigung')).toBeUndefined();
+    for (const side of [0, 1]) expect(f.option(side, 'tilt')).toBeUndefined();
     expect(f.ctx.session.devs).toEqual(['wasd', 'arrows']);
+  });
+  it('explains the disabled gamepad only while none is connected', () => {
+    const f = paused('2p');
+    expect(f.d.get('settings-player-pad-hint').hidden).toBe(false);
+    Object.assign(f.ctx, { deviceEnv: () => ({ ...f.ctx, gamepads: 1 }) });
+    f.screen.render();
+    expect(f.d.get('settings-player-pad-hint').hidden).toBe(true);
+  });
+  it('ignores a pick from a list that outlived its match', () => {
+    const f = paused('2p');
+    const open = f.list(1);
+    f.ctx.session.mode = 'tournament';
+    open.pick('mouse');
+    expect(f.ctx.session.devs).toEqual(['wasd', 'arrows']);
+    expect(f.saveSettings).not.toHaveBeenCalled();
   });
   it('keeps the normal profile chooser outside a paused match', () => {
     const f = paused('2p', 'screen');
@@ -270,6 +289,13 @@ describe('settings tabs (#1101)', () => {
     for (const row of rows) expect(panelOf(d, row), row).toBe(panel);
   });
 
+  it('puts every row into a card (#3074)', () => {
+    const markup = render(['mouse'], { hasTilt: false, hasCoarse: false }).html();
+    expect(markup.match(/class="row(?=[ "])(?! card-row)[^"]*"/g)).toBeNull();
+    expect(markup.match(/class="menu-card"/g)).toHaveLength(5);   // General has two, the other tabs one each
+    expect(markup).toContain('<h2 class="section-head" data-i18n="screens.settings.about">');
+  });
+
   it('links each tab to its panel and each panel back to its tab', () => {
     const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
     const markup = d.html();
@@ -351,4 +377,5 @@ it('gives the performance overlay its place under the switch, for the way to the
   mountSettings(d.root, ctx).render();
   expect(entry).toHaveBeenCalledTimes(1);
   expect(entry.mock.calls[0]![0].id).toBe('settings-perf');
+  expect(d.html(), 'the row has a name (rule 1)').toMatch(/id="settings-perf" hidden>.*?class="rl" data-i18n="perf\.last\.title"/);
 });

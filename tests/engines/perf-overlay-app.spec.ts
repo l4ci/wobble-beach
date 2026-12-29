@@ -100,6 +100,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   await a.page.waitForFunction(() => !!window.__wbDebug);
   await display(a.page);
   await expect(a.page.locator('#settings-perf button')).toBeVisible();
+  await expect(a.page.locator('#settings-perf .rl')).toHaveText(/\S/);
   await a.page.screenshot({ path: info.outputPath('settings.png') });
   await toggle(a.page);
   await expect(a.page.locator('#settings-perf')).toBeHidden();

@@ -99,7 +99,7 @@ test.describe('interaction polish', () => {
   });
 
   test('changing balances, awards and settings readouts use tabular figures', async ({ page }) => {
-    for (const [id, selector] of [['wardrobe-seasonal', '.ov-head .gold-chip b'], ['game-over-awards', '.award .plus, .award .lvnum, .award .awline'], ['foundation-range-number', 'input[type=number]']] as const) {
+    for (const [id, selector] of [['wardrobe-seasonal', '.ov-head .gold-chip b'], ['game-over-awards', '.award .plus, .award .lvnum, .award .awline'], ['foundation-range-number', 'output']] as const) {
       const frame = await open(page, id);
       const values = frame.locator(selector);
       expect(await values.count()).toBeGreaterThan(0);

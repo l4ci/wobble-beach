@@ -24,30 +24,23 @@ test('settings: the volume row overlaps no neighbour row and stays inside the ca
     expect(apart, `${sel} vs volume row`).toBe(true);
   }
   const label = (await page.locator('#l-volume').boundingBox())!;
-  expect(label.y + label.height, 'phone landscape label sits above slider').toBeLessThanOrEqual(slider.y + 0.5);
+  expect(label.x + label.width, 'the name sits left of the slider').toBeLessThanOrEqual(slider.x);
 });
 
-test('settings: volume edits normalize, synchronize and persist @desktop @mobile', async ({ page }) => {
+test('settings: a volume change shows its value and persists @desktop @mobile', async ({ page }) => {
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
   await page.click('#settings-button');
   await page.click('#settings-tab-sound');
   const slider = page.locator('#settings-volume');
-  const number = page.locator('.volume-row input[type=number]');
-  await expect(number).toHaveAccessibleName(await page.locator('#l-volume').innerText());
+  const shown = page.locator('.volume-row output');
+  await expect(slider).toHaveAccessibleName(await page.locator('#l-volume').innerText());
   await expect(slider).toHaveAttribute('min', '0');
   await expect(slider).toHaveAttribute('max', '10');
   await expect(slider).toHaveAttribute('step', '1');
-  await slider.focus(); await slider.press('Home'); await slider.press('ArrowRight');
-  await expect(number).toHaveValue('1');
-  for (const [raw, value] of [['-3', '0'], ['14', '10'], ['3.6', '4']]) {
-    await number.fill(raw);
-    await expect(number).toHaveValue(raw);
-    await expect(slider).toHaveValue(value);
-    await number.press('Tab');
-    await expect(number).toHaveValue(value);
-  }
+  await slider.focus(); await slider.press('Home');
+  for (const value of ['1', '2', '3', '4']) { await slider.press('ArrowRight'); await expect(shown).toHaveText(value); }
   // The repository serializes writes under an async lock; wait for the committed preference before reloading.
   await expect.poll(() => page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('bv.settings') ?? '{}') as { volume?: number };
@@ -56,7 +49,7 @@ test('settings: volume edits normalize, synchronize and persist @desktop @mobile
   await page.reload(); // Settings is restored from its URL along with the saved preference.
   await page.click('#settings-tab-sound');
   await expect(slider).toHaveValue('4');
-  await expect(number).toHaveValue('4');
+  await expect(shown).toHaveText('4');
 });
 
 test('settings: "Background and crowd" sits under the effects volume, starts at the effects volume in an old save and persists (#2880) @desktop @mobile', async ({ page }) => {

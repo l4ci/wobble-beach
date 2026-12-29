@@ -1,0 +1,8 @@
+/* One choice of two or three as a joined strip (#3074), built by ui/components/choice-strip.ts. */
+.strip{--strip-r:1.25rem;display:flex;box-sizing:border-box;min-height:var(--ctl-h);max-width:100%;border:var(--edge-w) solid var(--edge);border-radius:var(--strip-r);background:var(--surface-fill);box-shadow:0 4px 0 var(--ink)}
+.strip-opt{flex:1 1 auto;min-width:0;padding:2px 14px;border:0;border-left:2px solid var(--ink);border-radius:0;background:none;color:var(--ink);cursor:pointer;font:700 var(--ctl-font)/1.1 Fredoka,"Fredoka Fallback",sans-serif;overflow-wrap:anywhere}
+.strip-opt:first-child{border-left:0;border-radius:calc(var(--strip-r) - var(--edge-w)) 0 0 calc(var(--strip-r) - var(--edge-w))}
+.strip-opt:last-child{border-radius:0 calc(var(--strip-r) - var(--edge-w)) calc(var(--strip-r) - var(--edge-w)) 0}
+.strip-opt[aria-pressed=true]{background:var(--o-fill);color:#fff;-webkit-text-stroke:.4px var(--ink);paint-order:stroke fill}
+.strip-opt:is(:active,.pressed):not([aria-pressed=true]){background:rgba(0,0,0,.08)}
+@media (hover:hover){.strip-opt:not([aria-pressed=true]):is(:hover,.hover){background-color:#fff4dc}}
