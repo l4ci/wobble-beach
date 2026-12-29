@@ -105,7 +105,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     entryIdentity: () => history.state?.wbNav?.identity,
     news: { current: () => h.news.current(), open: id => { h.news.open(id); } },
     player: { current: () => h.playerScreen.current(), open: id => { h.playerScreen.open(id); } },
-    ownProfile: { open: () => { h.ownProfileScreen.open(); } },
+    ownProfile: h.ownProfileScreen,
     friends: { open: tab => { h.friendsScreen.open(tab); } }, signedIn: () => !!h.identity.view.session,
   });
 }
@@ -121,7 +121,7 @@ function facts(h: NavigationContext): NavFacts {
     href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
     conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, cupInside: cupInside(h.uiCtx.cup?.view()), runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
-    from: { stats: h.statsScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: playtestPost(h) },
+    from: { stats: h.statsScreen.from(), ownProfile: h.ownProfileScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: playtestPost(h) },
     initialReplay: h.replayLinksSlot.ref.waiting(),
   };
 }
@@ -177,7 +177,6 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
 /** Browser events that feed the URL navigation, plus the shared replay links. */
 export function bindNavigationEvents(h: NavigationContext): void {
   const { dest, navigation } = h;
-  h.statsScreen.onTabChange = () => navigation.schedule();
   // Browser back or forward drops a live start that waits for its ticket (#1540): the screen it leads to is the one that stays.
   // A history step or a typed address is the player's choice too: it drops a held session-gated entry before its own intake.
   addEventListener('popstate', () => { dest.dispatch({ kind: 'user-acted' }); h.session.cancelStart(); navigation.intake(); releaseUiSounds(); });

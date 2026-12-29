@@ -361,16 +361,16 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   }) },
 ];
 /**
- * The stats screen on the requested pane (#2325 T4): the achievements from the main-menu trophy, the statistics through the profile
- * pill and "All my statistics" on the own card; purist has no trophy, so it uses the address.
+ * The achievements from the main-menu trophy, or My profile with the statistics (#3076) through the profile button; `address` uses
+ * the addresses, for the statistics the former one.
  */
 const openStats = async (page: Page, tab: 'stats' | 'ach', via: 'menu' | 'address' = 'menu') => {
   if (via === 'address') await page.evaluate(path => { location.hash = path; }, tab === 'ach' ? '#/profile/achievements' : '#/profile/stats');
   else if (tab === 'ach') await click(page, '#m-ach1');
-  else { await click(page, '#m-profile1'); await click(page, '#pm-me'); await tick(page, 2); await click(page, '#me-stats'); }
+  else { await click(page, '#m-profile1'); await click(page, '#pm-me'); }
   await tick(page, 2);
   // The beach and the wobble load after the screen (#2881).
-  if (tab === 'stats') await expect(page.locator('#pf-stats .beach canvas:not([data-ready])')).toHaveCount(0);
+  if (tab === 'stats') await expect(page.locator('#me-body .beach canvas:not([data-ready])')).toHaveCount(0);
 };
 /**
  * The quest popup with a chosen board. The app activates a fresh board at boot; this rewrites its progress in storage and reloads,

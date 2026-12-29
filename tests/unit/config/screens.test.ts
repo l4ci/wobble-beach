@@ -8,7 +8,7 @@ import { backStep } from '../../../src/ui/menu-nav';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** Views without a fixed path: the path depends on mode/tab (`route()`), or the view has none. */
-const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-stats', 'm-pause', 'm-news', 'm-player', 'm-cup', 'm-notfound', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom'];
+const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-pause', 'm-news', 'm-player', 'm-cup', 'm-notfound', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom'];
 
 describe('screen registry', () => {
   it('declares route, Back and primary focus together, including screens whose primary differs from Back', () => {
@@ -27,7 +27,7 @@ describe('screen registry', () => {
       return 'route' in meta ? [[id, meta.route]] : [];
     }));
     expect(routes).toEqual({
-      'm-step2': 'mode', 'm-stats': 'stats', 'm-pause': 'pause',
+      'm-step2': 'mode', 'm-pause': 'pause',
       'm-notfound': 'missing', 'm-news': 'news', 'm-player': 'player', 'm-cup': 'cup',
     });
   });

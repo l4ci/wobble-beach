@@ -36,8 +36,8 @@ export interface UiActions {
   showOwnProfile(): void;
   /** Quests as a card view; Close returns to `from` and focuses `opener`. */
   showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
-  /** Stats/achievements as their own view; `from` decides where "Close" leads and which panes it offers (`StatsFrom`). */
-  showStats(from: 'menu' | 'pause' | 'card', tab: 'stats' | 'ach'): void;
+  /** `stats` opens My profile with the statistics, `ach` the achievements: two screens. `from` decides where Close leads; only `pause` shows the tabs between them. */
+  showStats(from: 'menu' | 'pause', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;

@@ -1,7 +1,7 @@
-import { screenPath, type ScreenId } from '../../config/screens';
+import { FORMER_STATS_PATH, screenPath, type ScreenId } from '../../config/screens';
 
-/** Both tabs of the stats overlay. */
-export const statsPath = (path: string): boolean => path === '/profile/stats' || path === '/profile/achievements';
+/** My profile, by its address or by the former one of the statistics (#3076). */
+export const ownProfilePath = (path: string): boolean => path === screenPath('m-me') || path === FORMER_STATS_PATH;
 /** The editors of the Settings transaction over a paused match: Settings, the profile editor and the Account window (`/account` is its alias). */
 export const editorPath = (path: string): boolean => path === screenPath('m-settings') || path === screenPath('m-profile') || path === screenPath('m-account') || path === '/account';
 
@@ -12,6 +12,7 @@ export interface ScreenLeaveDeps {
   watch: { open(): boolean; close(): void };
   quests: { hidden(): boolean; leave(): void };
   stats: { leave(): void };
+  ownProfile: { leave(): void };
   profile: { leave(): void };
   inventory: { close(): void };
   settings: { target(): unknown; close(): void };
@@ -63,9 +64,15 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
     },
     {
       screen: 'm-stats',
-      route: (previous, path) => previous === 'm-stats' && !statsPath(path),
+      route: (previous, path) => previous === 'm-stats' && path !== screenPath('m-stats'),
       show: () => false,
       leave: () => d.stats.leave(),
+    },
+    {
+      screen: 'm-me',
+      route: (previous, path) => previous === 'm-me' && !ownProfilePath(path),
+      show: () => false,
+      leave: () => d.ownProfile.leave(),
     },
     {
       screen: 'm-profile',

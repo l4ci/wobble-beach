@@ -114,7 +114,7 @@ for (const initial of ['en', 'de']) {
 const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
-  ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/profile/stats', 'm-stats'], ['/profile/achievements', 'm-stats'],
+  ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/profile/achievements', 'm-stats'],
   ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/watch', 'm-replays'],
 ] as const;
 
@@ -376,21 +376,33 @@ test('URL navigation combined account and replay tokens keep Account precedence 
 });
 
 
-test('URL navigation: the own card, its statistics and Back through history (#2325 T4) @desktop @mobile', async ({ page }) => {
+test('URL navigation: the former address of the statistics opens My profile (#3076) @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await page.goto('/dist/de/#/profile/stats');
+  await expect(page.locator('#m-me')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#pf-stats [data-stat="games"]')).toBeVisible();
+  await expect(page).toHaveURL(/#\/me$/);
+  await page.reload();
+  await expect(page.locator('#m-me')).toHaveJSProperty('hidden', false);
+  await page.click('#me-back');
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+});
+
+test('URL navigation: the own card, its editor and Back through history (#2325 T4, #3076) @desktop @mobile', async ({ page }) => {
   const errors = collectPageErrors(page);
   await boot(page);
   await settleHome(page);
   await page.click('#m-profile1'); await page.click('#pm-me');
   await expect(page).toHaveURL(/#\/me$/);
-  await page.click('#me-stats');
-  await expect(page).toHaveURL(/#\/profile\/stats$/);
+  await page.click('#me-edit');
+  await expect(page).toHaveURL(/#\/profile$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/me$/);
   await expect(page.locator('#m-me')).toHaveJSProperty('hidden', false);
   await page.goForward();
-  await expect(page).toHaveURL(/#\/profile\/stats$/);
+  await expect(page).toHaveURL(/#\/profile$/);
   const length = await page.evaluate(() => history.length);
-  await page.click('#st-back');
+  await page.click('#pf-back');
   await expect(page).toHaveURL(/#\/me$/);
   await page.click('#me-back');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);

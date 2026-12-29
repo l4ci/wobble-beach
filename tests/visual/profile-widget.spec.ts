@@ -5,8 +5,8 @@ import { settleHome } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
-// #520: Stats & Achievements is its own screen with a yellow title; the level and the way to the next one stand on "My profile".
-test('stats: yellow title instead of the profile widget @desktop', async ({ page }) => {
+// #520: the achievements are their own screen with a yellow title; the level and the way to the next one stand on "My profile".
+test('achievements: yellow title instead of the profile widget @desktop', async ({ page }) => {
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
@@ -20,9 +20,10 @@ test('stats: yellow title instead of the profile widget @desktop', async ({ page
   await expect(page.locator('#m-stats')).toBeVisible();
   await expect(page.locator('#m-stats .me-xp')).toHaveCount(0);
   await expect(page.locator('#m-title')).toHaveText('Erfolge');
-  // #2325 T4: the home entry shows the achievements only; the statistics open from the own card.
+  // #2325 T4: the home entry shows the achievements only; the statistics are on My profile (#3076).
   await expect(page.locator('#st-tabs')).toBeHidden();
   await page.click('#st-back');
-  await page.click('#m-profile1'); await page.click('#pm-me'); await page.click('#me-stats');
-  await expect(page.locator('#m-title')).toHaveText('Statistik');
+  await page.click('#m-profile1'); await page.click('#pm-me');
+  await expect(page.locator('#m-title')).toHaveText('Mein Profil');
+  await expect(page.locator('#m-me #pf-stats [data-stat="wins"]')).toBeVisible();
 });

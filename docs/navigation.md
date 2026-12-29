@@ -25,11 +25,11 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/play/online` | Online lobby; never creates a room or starts matchmaking by history |
 | `#/play/online/status` | Current waiting, connected or failed connection; otherwise lobby |
 | `#/settings` | Settings using its existing screen/pause/result/tournament return transaction |
-| `#/me` | My profile from local data, opened from the profile menu: Edit, Statistics, Public profile for a signed-in account that shows this profile |
+| `#/me` | My profile with all statistics from local data, opened from the profile menu: Edit, Public profile for a signed-in account that shows this profile. Over a paused match it has tabs to the achievements and no buttons |
 | `#/profile` | Editor of the active profile: name, country, delete |
 | `#/profile/new` | New profile: a suggestion that exists only after Create |
-| `#/profile/stats` | All my statistics, without a tab row; over a paused match the screen keeps both tabs |
-| `#/profile/achievements` | Achievements when enabled, without a tab row; over a paused match the screen keeps both tabs |
+| `#/profile/stats` | Former address of the statistics; opens My profile (`#/me`) |
+| `#/profile/achievements` | Achievements when enabled, without a tab row; over a paused match it has tabs to My profile |
 | `#/quests` | Quests when enabled; a fresh load uses the active profile |
 | `#/profile/account` | Account when the account service is enabled |
 | `#/profile/invite` | Old address of the invites, still in messages: opens Friends, and the address is rewritten to `#/friends` |
@@ -68,7 +68,7 @@ opener keep a waiting room or background quick search, as Settings does. In-app 
 uses a prior owned entry, or the screen's existing parent action for a direct
 entry. The home profile button opens a small menu over the main menu (own
 profile, the other profiles, New profile, account); it has no address, and Back
-closes it. Edit, Statistics and Public profile on My profile push their
+closes it. Edit and Public profile on My profile push their
 own entry, so their X returns to My profile; its X returns home. "Change" on the
 leaderboard opens Account, whose X returns to the leaderboard. Profile edits keep their
 existing immediate-save behavior and close cleanup. History applies setup mode

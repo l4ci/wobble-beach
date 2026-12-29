@@ -33,7 +33,7 @@ describe('1950 achievements screen reads the shared reward tiers', () => {
       profileActions: { claimAchievement: () => 0 },
     } as unknown as StatsPorts;
     const stats = mountStats(d.root, ctx, () => {});
-    stats.show('menu', 'ach');
+    stats.show('menu');
     await settle();
     expect(read).not.toHaveBeenCalled();
     // The economy's first read finishes: wiring repaints the open screen (app/wire/account.ts `changed`).
@@ -55,16 +55,16 @@ describe('2319 achievement order snapshots', () => {
       profileActions: { claimAchievement: (id: string) => claimAchievement(st, id) },
     } as unknown as StatsPorts;
     const screen = mountStats(d.root, ctx, () => {});
-    screen.show('menu', 'ach');
+    screen.show('menu');
     const opened = rowIds(d.get('pf-ach').innerHTML);
     expect(opened[0]).toBe('wins');
     d.get('pf-ach').fire('click', { target: { closest: () => ({ dataset: { claim: 'wins' } }) } });
     expect(st.achClaims).toEqual({ wins: 1 });
-    screen.render(); screen.setTab('stats'); screen.setTab('ach');
+    screen.render(); screen.render();
     expect(rowIds(d.get('pf-ach').innerHTML)).toEqual(opened);
-    screen.show('menu', 'ach');
+    screen.show('menu');
     expect(rowIds(d.get('pf-ach').innerHTML).slice(0, 3)).toEqual(['games', 'goldearned', 'wins']);
-    screen.show('pause', 'ach');
+    screen.show('pause');
     expect(rowIds(d.get('pf-ach').innerHTML).slice(0, 3)).toEqual(['games', 'goldearned', 'wins']);
   });
   it('finalizes the opening snapshot with fresh server tiers, then holds it stable', async () => {
@@ -79,13 +79,13 @@ describe('2319 achievement order snapshots', () => {
       profileActions: { claimAchievement: () => 0 },
     } as unknown as StatsPorts;
     const screen = mountStats(d.root, ctx, () => {});
-    screen.show('menu', 'ach'); await settle();
+    screen.show('menu'); await settle();
     expect(rowIds(d.get('pf-ach').innerHTML)[0]).toBe('wins');
     st.achClaims = { wins: 1 };
     reply = { tiers: {}, payableTiers: { wins: 4 } };
     rewards.load('p', 'reset'); await settle();
     expect(rowIds(d.get('pf-ach').innerHTML)[0]).toBe('wins');
-    screen.show('menu', 'ach'); await settle();
+    screen.show('menu'); await settle();
     expect(rowIds(d.get('pf-ach').innerHTML)[0]).toBe('games');
   });
 });
@@ -100,7 +100,7 @@ describe('2785 a late claim answer and the focus', () => {
       session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: { ...newProfileStats(), wins: 1 } } },
       profileActions: { claimAchievement: () => new Promise<number>(resolve => { answer = resolve; }) },
     } as unknown as StatsPorts;
-    mountStats(d.root, ctx, () => {}).show('menu', 'ach');
+    mountStats(d.root, ctx, () => {}).show('menu');
     const doc = d.document as unknown as { body: unknown; activeElement: unknown };
     doc.body = body; doc.activeElement = button;
     // No claim button is left, so the hand-over goes to the filter.
@@ -153,7 +153,7 @@ describe('2785 a late claim answer and the focus', () => {
       profileActions: { claimAchievement: (id: string) => new Promise<number>(resolve => { answer = gold => { claimAchievement(st, id); resolve(gold); }; }) },
     } as unknown as StatsPorts;
     const screen = mountStats(d.root, ctx, () => {});
-    screen.show('menu', 'ach');
+    screen.show('menu');
     const button = (id: string): Button => buttons.find(b => b.dataset.claim === id)!;
     const ids = (): string[] => buttons.map(b => b.dataset.claim);
     const press = (id: string): void => { const b = button(id); b.focus(); d.get('pf-ach').fire('click', { target: { closest: () => b } }); };

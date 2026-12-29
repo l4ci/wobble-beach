@@ -1,4 +1,4 @@
-import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../context';
+import type { ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import { achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
@@ -11,20 +11,13 @@ import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import type { EconomyPorts } from '../contracts/economy';
 import { achievementRow } from '../components/achievement-row';
-import { tabRow } from '../components/tab-row';
+import { statsTabs } from '../components/stats-tabs';
 import { t } from '../../i18n';
-import { paintBeachPictures } from '../components/beach-picture';
-import { hasStats, statsEmptyHtml, statsOverviewHtml } from '../components/stats-overview';
-import { COLORS } from '../../data/colors';
-import type { Profile, ProfileStats } from '../../config/types';
 import { STATS_DEF } from './defs';
 
 const HTML = `<div id="m-stats" class="cv" hidden>
       <div id="st-tabs"></div>
-      <div class="sect" data-sec="stats" id="st-pane-stats">
-        <div id="pf-stats"></div>
-      </div>
-      <div class="sect" data-sec="ach" id="st-pane-ach" hidden>
+      <div class="sect" id="st-pane-ach">
         <div class="ach-head"><select id="pf-achfilter" data-i18n-aria-label="screens.ach.filterLabel"></select><span id="pf-achcount"></span></div>
         <div id="pf-ach" class="achlist"></div>
         <p id="pf-achempty" class="ach-empty" data-i18n="screens.ach.filterEmpty" hidden></p>
@@ -34,24 +27,15 @@ const HTML = `<div id="m-stats" class="cv" hidden>
 
 export { STATS_DEF } from './defs';
 
-export type StatsTab = 'stats' | 'ach';
 /** Options of the achievements filter with their labels, All first (the default on every opening). */
 const ACH_FILTERS = [['all', 'screens.ach.filterAll'], ['done', 'screens.ach.filterDone'], ['progress', 'screens.ach.filterProgress'], ['locked', 'screens.ach.filterLocked']] as const satisfies readonly (readonly [AchFilter, string])[];
-/**
- * Who opened the screen (#2325 T4): `menu` is the home Achievements entry and shows Achievements only; `card` is "All my statistics"
- * on the own profile card and shows the statistics only; `pause` keeps both tabs over the running match.
- */
-export type StatsFrom = 'menu' | 'pause' | 'card';
-/** The pane an opening from `from` may show: the one it was opened for, both from the pause list. */
-export const statsTabFor = (from: StatsFrom, tab: StatsTab): StatsTab => (from === 'card' ? 'stats' : tab);
+/** Who opened the screen: `menu` is the home Achievements entry (or an address); `pause` adds the tab to the statistics over the running match. */
+export type StatsFrom = 'menu' | 'pause';
 
 export interface StatsHandle extends ScreenHandle {
-  show(from: StatsFrom, tab: StatsTab): void;
-  setTab(tab: StatsTab): void;
-  tab(): StatsTab;
+  show(from: StatsFrom): void;
   /** Who opened the screen; "Close" returns there. */
   from(): StatsFrom;
-  onTabChange?: (tab: StatsTab) => void;
   /** Close cleanup when a route leaves the screen without its button. */
   leave(): void;
 }
@@ -62,7 +46,8 @@ export interface StatsPorts {
   /** The server's economy (#1346): offline, the claim buttons are disabled; live, the server pays them. */
   cloud?: { economy?: Pick<EconomyPorts, 'mode'> } | null;
   router: Pick<ScreenRouter, 'show'>;
-  home: Pick<HomeReturn, 'title' | 'to'>;
+  home: Pick<HomeReturn, 'title'>;
+  actions: Pick<UiActions, 'showStats'>;
   query: Pick<SessionQuery, 'features'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
   /** Achievements reached this page session; only used when opened from pause. */
@@ -73,11 +58,11 @@ export interface StatsPorts {
   profileActions?: Pick<ProfileActions, 'claimAchievement'>;
 }
 
-/** Statistics and achievements of the active profile as their own view: yellow title instead of a header, returns to the opener. */
+/** The achievements of the active profile. The statistics are on My profile (#3076). */
 export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: StatsFrom) => void): StatsHandle {
   const el = insertCard(root, STATS_DEF.id, HTML);
   const s = ctx.session;
-  let tab: StatsTab = 'stats', statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
+  let statsFrom: StatsFrom = 'menu', achFilter: AchFilter = 'all';
   let achievementOrder: readonly AchievementDef[] | null = null, orderReady = false;
   /** The shared server tiers (#1950): undefined while the economy is local, null while unknown. */
   const rewardTiers = (): JoinedRewards | null | undefined => s.profile ? ctx.achievementRewards?.tiers(s.profile.id) : undefined;
@@ -85,17 +70,10 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   ctx.achievementRewards?.subscribe(() => { if (!el.hidden) render(); });
   const filterSel = $<HTMLSelectElement>('pf-achfilter');
 
-  function renderTitle(): void {
-    if (!el.hidden) setCardTitle(t(tab === 'stats' ? 'screens.title.stats' : 'screens.title.achievements'));
-  }
-  /** The tab row only over the pause list (#2325 T4); the Erfolge tab exists only with achievements (not in purist mode). */
+  /** The tab row only over the pause list (#2325 T4). */
   function renderTabs(): void {
     $('st-tabs').hidden = statsFrom !== 'pause';
-    const tabs = [
-      { id: 'stats', label: t('screens.profile.tabStats'), controls: 'st-pane-stats', elId: 'st-tab-stats' },
-      ...(ctx.query.features.achievements ? [{ id: 'ach', label: t('screens.profile.tabAch'), controls: 'st-pane-ach', elId: 'st-tab-ach' }] : []),
-    ];
-    tabRow($('st-tabs'), tabs, tab, id => setTab(id as StatsTab));
+    statsTabs($('st-tabs'), 'ach', tab => ctx.actions.showStats('pause', tab));
   }
   /** The filter options in the current language; the chosen filter stays selected. */
   function renderFilter(): void {
@@ -105,18 +83,6 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   const claims = (): HTMLButtonElement[] => [...$('pf-ach').querySelectorAll<HTMLButtonElement>('button[data-claim]')];
   /** The achievement whose claim button has the focus. */
   const focusedClaim = (): string | undefined => claims().find(b => b === document.activeElement)?.dataset.claim;
-  let shownStats = '', figures: ResizeObserver | null = null;
-  /** Identical markup and look keep their nodes and their drawn pictures (a claim or a server read renders the screen again). */
-  function renderStats(profile: Profile, st: ProfileStats): void {
-    const played = hasStats(st), html = played ? statsOverviewHtml(st) : statsEmptyHtml(statsFrom !== 'pause');
-    const look = { skin: profile.skin, fill: COLORS[profile.color][0], face: played ? 'cheer' : 'neutral', side: 0, colorEffects: ctx.query.features.skins } as const;
-    const key = JSON.stringify([html, look]);
-    if (key === shownStats) return;
-    shownStats = key;
-    figures?.disconnect();
-    $('pf-stats').innerHTML = html;
-    figures = paintBeachPictures($('pf-stats'), [look]);
-  }
   function render(): void {
     const profile = s.profile;
     if (!profile) return;
@@ -124,8 +90,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (!el.hidden) ctx.achievementRewards?.load(profile.id);
     const tiers = rewardTiers();
     const local = (statsFrom === 'pause' ? ctx.statsPreview?.running(profile.id) : null) ?? s.stats[profile.id];
-    renderStats(profile, local);
-    // The achievements show the server's own counts where it pays by them (#2937); the statistics stay this device's.
+    // The achievements show the server's own counts where it pays by them (#2937); the statistics on My profile stay this device's.
     const st = asServerCounts(local, tiers);
     renderTabs();
     const owned = ownedCounts(profile.inventory);
@@ -148,24 +113,13 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     if (focused) claims().find(b => b.dataset.claim === focused)?.focus();
     $('pf-achempty').hidden = shown.length > 0;
     renderFilter();
-    renderTitle();
+    if (!el.hidden) setCardTitle(t('screens.title.achievements'));
   }
-  function setTab(next: StatsTab): void {
-    next = statsTabFor(statsFrom, next);
-    if (next === 'ach' && !ctx.query.features.achievements) next = 'stats';   // Purist mode: no achievements tab
-    const changed = tab !== next;
-    tab = next;
-    // The row keeps its buttons on a tab switch, so the delayed Enter refocus leaves the focused tab alone.
-    renderTabs();
-    el.querySelectorAll<HTMLElement>('[data-sec]').forEach(sec => { sec.hidden = sec.dataset.sec !== tab; });
-    renderTitle();
-    if (changed) handle.onTabChange?.(tab);
-  }
-  function show(from: StatsFrom, next: StatsTab): void {
+  function show(from: StatsFrom): void {
     statsFrom = from; achFilter = 'all'; achievementOrder = null; orderReady = false;
     // Every opening shows waiting rows until a fresh reply lands.
     if (s.profile) ctx.achievementRewards?.load(s.profile.id, 'reset');
-    ctx.router.show(STATS_DEF.id); render(); setTab(next);
+    ctx.router.show(STATS_DEF.id); render();
   }
   filterSel.addEventListener('change', () => { achFilter = filterSel.value as AchFilter; render(); });
   /** One delegated handler for every claim button. The pressed button leaves with the re-render, so a focused one hands focus to the claim button now in its place, else the one before it, else the filter. A player who moved the focus meanwhile keeps it. */
@@ -184,18 +138,13 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
     const paid = ctx.profileActions.claimAchievement(id, tiers === undefined ? undefined : tiers?.tiers[id] ?? 0);
     if (typeof paid === 'number') done(); else void paid.then(done);
   });
-  $('pf-stats').addEventListener('click', e => {
-    if (!closestTarget(e, '#st-play')) return;
-    statsFrom = 'menu';
-    ctx.home.to('m-sub');
-  });
   $('st-back').addEventListener('click', () => {
     const from = statsFrom;
     statsFrom = 'menu';
     back(from);
   });
   applyI18n(el);
-  const handle: StatsHandle = { el, def: STATS_DEF, render, show, setTab, tab: () => tab, from: () => statsFrom,
+  const handle: StatsHandle = { el, def: STATS_DEF, render, show, from: () => statsFrom,
     leave: () => { statsFrom = 'menu'; ctx.home.title(); } };
   return handle;
 }

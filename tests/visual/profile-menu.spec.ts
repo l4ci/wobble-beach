@@ -121,7 +121,6 @@ test('New profile makes nothing until Create, then plays with it on the home scr
 const PANELS = [
   { name: 'My profile', path: ['#pm-me'], id: 'm-me', x: '#me-back', back: 'm-step1' },
   { name: 'Edit', path: ['#pm-me', '#me-edit'], id: 'm-profile', x: '#pf-back', back: 'm-me' },
-  { name: 'Statistics', path: ['#pm-me', '#me-stats'], id: 'm-stats', x: '#st-back', back: 'm-me' },
   { name: 'New profile', path: ['#pm-new'], id: 'm-newprofile', x: '#np-back', back: 'm-step1' },
   { name: 'Account', path: ['#pm-account'], id: 'm-account', x: '#ac-back', back: 'm-step1' },
 ];

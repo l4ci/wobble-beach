@@ -21,7 +21,7 @@ function tabsOf(host: unknown): { ids: string[]; active: string } {
   return { ids: (call[1] as { id: string }[]).map(x => x.id), active: call[2] as string };
 }
 
-function setup(opts: { purist?: boolean; preview?: StatsPorts['statsPreview']; phase?: 'menu' | 'paused'; board?: BoardView } = {}) {
+function setup(opts: { purist?: boolean; phase?: 'menu' | 'paused'; board?: BoardView } = {}) {
   const { get, document } = fakeDom({ hidden: true, absent: [/^pf-tab/, /^pf-board/, 'pf-head', 'pf-list', 'pf-new', 'pf-account', 'pf-invite'] });
   vi.stubGlobal('window', { addEventListener() {} });
   vi.stubGlobal('Option', class {});
@@ -30,21 +30,20 @@ function setup(opts: { purist?: boolean; preview?: StatsPorts['statsPreview']; p
   const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats', 'm-me']) get(card).hidden = card !== id; });
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
-  const showOwnProfile = vi.fn();
+  const showOwnProfile = vi.fn(), showStats = vi.fn();
   const homeReturn = { to: vi.fn(), title: vi.fn() };
   const ctx = fakePorts<ProfilePorts & StatsPorts>({ session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
-    statsPreview: opts.preview,
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: opts.phase ?? 'menu' }, router: { show }, home: homeReturn,
     recentUnlocks: { ids: () => ['wins'] },
     cloud: opts.board ? { account: { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false } }, board: { view: () => opts.board! } } : null,
-    actions: { applyProfileToPlayer1, applyColors, showOwnProfile }, profileActions: { refreshButton, setName },
+    actions: { applyProfileToPlayer1, applyColors, showOwnProfile, showStats }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render, prepare: vi.fn() }, tournamentSetup: { render, syncProfiles } },
   });
   let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(document.createElement() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();
   stats = mountStats(document.createElement() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
-  return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, showOwnProfile, profile };
+  return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, showOwnProfile, showStats, profile };
 }
 
 describe('closing the editor', () => {
@@ -62,30 +61,6 @@ describe('closing the editor', () => {
     s.get(id).click();
     expect(s.homeReturn.to).toHaveBeenCalledExactlyOnceWith('m-step1');
     expect(s.showOwnProfile).not.toHaveBeenCalled();
-  });
-});
-
-describe('stats preview', () => {
-  const previewed = () => { const st = newProfileStats(); st.smashes = 77; st.touches = 80; return st; };
-  it('shows the running game only when opened from the pause list', () => {
-    const running = vi.fn(() => previewed());
-    const s = setup({ preview: { running } });
-    s.stats.show('pause', 'stats');
-    expect(running).toHaveBeenCalledExactlyOnceWith('p1');
-    expect(s.get('pf-stats').innerHTML).toContain('77');
-  });
-  it('shows stored stats only when opened from the menu', () => {
-    const running = vi.fn(() => previewed());
-    const s = setup({ preview: { running } });
-    s.stats.show('menu', 'stats');
-    expect(running).not.toHaveBeenCalled();
-    expect(s.get('pf-stats').innerHTML).not.toContain('77');
-  });
-  it('falls back to stored stats when no game is running', () => {
-    const s = setup({ preview: { running: () => null } });
-    s.ctx.session.stats.p1.seconds = 60;
-    s.stats.show('pause', 'stats');
-    expect(s.get('pf-stats').innerHTML).toContain('0 : 0');
   });
 });
 
@@ -176,32 +151,29 @@ describe('profile deletion box', () => {
   });
 });
 
-describe('stats screen in purist mode', () => {
-  it('hides the Erfolge chip and always shows the Statistik title', () => {
-    const s = setup({ purist: true });
-    s.stats.show('menu', 'ach');
-    expect(s.stats.tab()).toBe('stats');
-    expect(tabsOf(s.get('st-tabs')).ids).toEqual(['stats']);
-    expect(s.get('m-title').textContent).toBe('Statistik');
-  });
-  it('switches the title with the chip outside purist mode (the tab row is the pause list\'s, #2325 T4)', () => {
+describe('achievements screen', () => {
+  it('has a tab row over the pause list only; its statistics tab opens My profile there (#3076)', () => {
     const s = setup();
-    s.stats.show('pause', 'ach');
+    s.stats.show('menu');
+    expect(s.get('st-tabs').hidden).toBe(true);
+    s.stats.show('pause');
+    expect(s.get('st-tabs').hidden).toBe(false);
     expect(s.get('m-title').textContent).toBe('Erfolge');
     expect(tabsOf(s.get('st-tabs'))).toEqual({ ids: ['stats', 'ach'], active: 'ach' });
-    s.stats.setTab('stats');
-    expect(s.get('m-title').textContent).toBe('Statistik');
+    (tabRowMock.mock.lastCall![3] as (id: string) => void)('stats');
+    expect(s.showStats).toHaveBeenCalledExactlyOnceWith('pause', 'stats');
   });
-});
-
-describe('stats screen close', () => {
-  it('calls the menu-home callback when the menu opened it', () => {
+  it('closes to its opener and forgets it', () => {
     const s = setup();
-    s.stats.show('menu', 'ach');
-    expect(s.stats.tab()).toBe('ach');
+    s.stats.show('menu');
     s.get('st-back').fire('click');
     expect(s.home).toHaveBeenCalledOnce();
-    expect(s.show).not.toHaveBeenCalledWith('m-profile');
+    s.stats.show('pause');
+    expect(s.stats.from()).toBe('pause');
+    s.get('st-back').fire('click');
+    expect(s.pauseList).toHaveBeenCalledOnce();
+    expect(s.home).toHaveBeenCalledOnce();
+    expect(s.stats.from()).toBe('menu');
   });
 });
 
@@ -209,27 +181,13 @@ describe('achievement order by origin', () => {
   const icons = (html: string) => [...html.matchAll(/data-ach="(\w+)"/gu)].map(m => m[1]);
   it('moves recent unlocks first only from the pause list', () => {
     const s = setup();
-    s.stats.show('menu', 'ach');
+    s.stats.show('menu');
     const fixed = icons(s.get('pf-ach').innerHTML);
-    s.stats.show('pause', 'ach');
+    s.stats.show('pause');
     const moved = icons(s.get('pf-ach').innerHTML);
     expect(moved[0]).toBe('wins');
     expect([...moved].sort()).toEqual([...fixed].sort());
-    s.stats.show('menu', 'ach');
+    s.stats.show('menu');
     expect(icons(s.get('pf-ach').innerHTML)).toEqual(fixed);
-  });
-});
-
-describe('stats screen opened from the pause list', () => {
-  it('returns to the pause list from either chip and forgets its origin', () => {
-    const s = setup();
-    s.stats.show('pause', 'stats');
-    s.stats.setTab('ach');
-    s.stats.setTab('stats');
-    expect(s.stats.from()).toBe('pause');
-    s.get('st-back').fire('click');
-    expect(s.pauseList).toHaveBeenCalledOnce();
-    expect(s.home).not.toHaveBeenCalled();
-    expect(s.stats.from()).toBe('menu');
   });
 });

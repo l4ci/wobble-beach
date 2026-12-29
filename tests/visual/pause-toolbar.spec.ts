@@ -82,15 +82,18 @@ for (const how of ['button', 'Escape'] as const) {
     await page.click('#menubtn'); await finishAnimations(page);
     await expect(page.locator('#p-stats')).toHaveText('Stats & achievements');
     await page.click('#p-stats');
+    await expect(page.locator('#m-me')).toBeVisible();
+    await expect(page.locator('#me-tabs button')).toHaveCount(2);
+    // Edit and Public profile would leave the match.
+    await expect(page.locator('#me-actions')).toBeHidden();
+    // The other tab does not change where Back goes.
+    await page.click('#me-tabs-ach');
     await expect(page.locator('#m-stats')).toBeVisible();
-    await expect(page.locator('#st-tabs button')).toHaveCount(2);
-    // Switching chips does not change where Back goes.
-    await page.click('#st-tab-ach');
-    await page.click('#st-tab-stats');
+    await page.click('#st-tabs-stats');
     expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
-    if (how === 'button') await page.click('#st-back'); else await page.keyboard.press('Escape');
+    if (how === 'button') await page.click('#me-back'); else await page.keyboard.press('Escape');
     await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('#m-stats')).toBeHidden();
+    await expect(page.locator('#m-me')).toBeHidden();
     await expect(page.locator('#p-stats')).toBeFocused();
     expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');
     await page.click('#p-resume');
@@ -98,7 +101,7 @@ for (const how of ['button', 'Escape'] as const) {
   });
 }
 
-// #2325 T4: only the pause list keeps both chips; X leaves both tabs for the pause list in one step, not via the sibling tab.
+// #2325 T4, #3076: only the pause list has the two tabs; X leaves both for the pause list in one step, not via the sibling tab.
 test('Stats over a paused match: X skips the sibling tab and returns to the pause list @desktop @mobile', async ({ page }) => {
   const errors = collectPageErrors(page);
   await boot(page);
@@ -106,20 +109,21 @@ test('Stats over a paused match: X skips the sibling tab and returns to the paus
   await page.click('#menubtn'); await finishAnimations(page);
   const pause = page.url();
   await page.click('#p-stats');
-  await expect(page.locator('#m-stats')).toBeVisible();
-  await page.click('#st-tab-ach');
+  await expect(page.locator('#m-me')).toBeVisible();
+  await page.click('#me-tabs-ach');
   await expect(page).toHaveURL(/#\/profile\/achievements$/);
-  await page.click('#st-tab-stats');
-  await expect(page).toHaveURL(/#\/profile\/stats$/);
+  await page.click('#st-tabs-stats');
+  await expect(page).toHaveURL(/#\/me$/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/profile\/achievements$/);
   await expect(page.locator('#st-tabs')).toBeVisible();   // still over the pause list
   await page.goForward();
-  await expect(page).toHaveURL(/#\/profile\/stats$/);
+  await expect(page).toHaveURL(/#\/me$/);
+  await expect(page.locator('#me-tabs')).toBeVisible();
   const length = await page.evaluate(() => history.length);
-  await page.click('#st-back');
+  await page.click('#me-back');
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#m-stats')).toBeHidden();
+  await expect(page.locator('#m-me')).toBeHidden();
   expect(page.url()).toBe(pause);
   expect(await page.evaluate(() => history.length)).toBe(length);
   expect(await page.evaluate(() => window.__wbDebug!.online.world().phase)).toBe('paused');

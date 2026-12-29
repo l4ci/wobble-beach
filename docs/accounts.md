@@ -6,7 +6,7 @@ The cloud build has no account button in the main menu. The profile button opens
 
 ## Profile and account
 
-Profile and account are separate windows (#2888). **My profile** (`/me`) shows wobble, name, flag, level, rank and XP bar with Edit, Statistics and Public profile. The editor (`/profile`) changes the name and the country and deletes the profile. **New profile** (`/profile/new`) suggests a name and creates nothing before **Create**. **Account** (`/profile/account`, alias `/account`) holds everything about the account. The invites are on the Friends screen; `/profile/invite` leads there. During a paused match nobody can switch, add or delete a profile. Stats and achievements are a separate screen (`/profile/stats`, `/profile/achievements`).
+Profile and account are separate windows (#2888). **My profile** (`/me`) shows wobble, name, flag, level, rank and XP bar, all statistics, and Public profile and Edit. The editor (`/profile`) changes the name and the country and deletes the profile. **New profile** (`/profile/new`) suggests a name and creates nothing before **Create**. **Account** (`/profile/account`, alias `/account`) holds everything about the account. The invites are on the Friends screen; `/profile/invite` leads there. During a paused match nobody can switch, add or delete a profile. The achievements are a separate screen (`/profile/achievements`).
 
 The Account window shows, top to bottom:
 
