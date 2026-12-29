@@ -77,7 +77,7 @@ test('a card with an empty title shows no ribbon', async ({ page }) => {
 
 // Close X (#1112): every card screen shows its own Back button as the X at the panel corner.
 const CARD_CASES: Array<[string, string]> = [   // [screen, library case]
-  ['stats', 'stats-stats'], ['settings', 'settings-default'], ['replays', 'replays-list'], ['credits', 'credits'],
+  ['stats', 'stats-achievements'], ['settings', 'settings-default'], ['replays', 'replays-list'], ['credits', 'credits'],
   ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
   ['leaderboard', 'leaderboard'], ['player', 'player'], ['own-profile', 'own-profile'], ['account', 'account-form'], ['new-profile', 'profile-new'],
 ];

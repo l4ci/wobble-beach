@@ -72,9 +72,9 @@ test('catalog fits offscreen wardrobe previews and verifies them without scrolli
 test('long numbers stay in their statistics tile where the menu is zoomed', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openVerifiedFrame(page, 'stats-numbers', 'high', 'noon', { locale: 'en' });
-  await expect(page.locator('.stat[data-stat="touches"] b')).toBeVisible();
+  await expect(page.locator('.st-tile[data-stat="touches"] b')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const over = await page.locator('.stat b').evaluateAll(all => all.map(b => { const run = document.createRange(); run.selectNodeContents(b); return Math.round(run.getBoundingClientRect().right - b.parentElement!.getBoundingClientRect().right); }));
+  const over = await page.locator('.st-tile b').evaluateAll(all => all.map(b => { const run = document.createRange(); run.selectNodeContents(b); return Math.round(run.getBoundingClientRect().right - b.parentElement!.getBoundingClientRect().right); }));
   expect(over.length).toBeGreaterThan(3);
   expect(Math.max(...over)).toBeLessThanOrEqual(0);
 });

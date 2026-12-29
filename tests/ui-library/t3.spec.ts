@@ -506,17 +506,16 @@ test('credits: shared title, native anchors and branded background', async ({ pa
   await expect(frame.locator('#m-title')).not.toHaveText('');
 });
 
-test('stats: the home entry shows achievements only, Purist drops the achievements tab, Close reports its opener', async ({ page }) => {
+test('achievements: the home entry has no tabs and Close reports its opener; Purist keeps the statistics on My profile', async ({ page }) => {
   let frame = await openCase(page, 'stats-achievements', { query: '&verify=off' });
-  await expect(frame.locator('.sect[data-sec="ach"]')).toBeVisible();
-  await expect(frame.locator('.sect[data-sec="stats"]')).toBeHidden();
-  // #2325 T4: the statistics open from the own card; the tab switch over the pause list is the case's tab-switch state.
+  await expect(frame.locator('#pf-ach .achr').first()).toBeVisible();
+  // The tabs over the pause list are the case's tab-switch state.
   await expect(frame.locator('#st-tabs')).toBeHidden();
   await frame.locator('#st-back').click();
   await expect(page.locator('#events')).toContainText('stats.back');
   frame = await openCase(page, 'stats-purist', { query: '&verify=off' });
-  await expect(frame.locator('#st-tab-ach')).toBeHidden();
-  await expect(frame.locator('#pf-stats')).toBeVisible();
+  await expect(frame.locator('#me-tabs')).toBeHidden();
+  await expect(frame.locator('#pf-stats .st-tile')).toHaveCount(9);
 });
 
 for (const viewport of ['390x844', '844x390', '1280x800']) {

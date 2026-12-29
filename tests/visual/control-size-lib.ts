@@ -32,7 +32,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.stickbox, .jumpbtn, .reactbtn, .reaction-slot, #tilthud button, #tiltperm', reason: 'match touch overlay, sized by touch.css and reactions.css (AC-8)' },
   { selector: '.home-nav button', reason: 'Lobby home bottom bar (#1126): icon-over-label entries of at least 44px and the raised Spielen button (display type); the 44px touch rule of the mockup, not the 32px menu rule' },
   { selector: '.home-quick button', reason: 'Lobby home quick-play chips (#1126): 40px pills (36px on a short landscape) and the two-line event banner; mockup sizes, checked by menu-taglines.spec.ts' },
-  { selector: '.pm-row, .pm-account, .me-actions button', reason: 'rows of the profile menu and the icon-over-label buttons of "My profile" (#2888): rows and tiles with a figure or an icon, not menu controls' },
+  { selector: '.pm-row, .pm-account', reason: 'rows of the profile menu (#2888): rows with a figure or an icon, not menu controls' },
   { selector: '#inv-cats.cat-nav > .chip', reason: 'category row or column of the wardrobe (#2934): icon-over-label buttons of at least 44px like the home bottom bar; sizes and spacing checked by wardrobe-upright.spec.ts and wardrobe-side.spec.ts' },
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
   { selector: '#weekly-event-toggle', reason: 'the event banner is one wide two-line button, a card and not a control' },

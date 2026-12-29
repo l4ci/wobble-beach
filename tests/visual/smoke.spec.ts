@@ -410,7 +410,7 @@ test.describe('smoke', () => {
     await page.click('#m-settings-back');
     await shown(page, '#m-pause');
 
-    // give up -> main menu -> profile menu -> own card -> all statistics: no finished game yet
+    // give up -> main menu -> profile menu -> own card with the statistics: no finished game yet
     await page.click('#p-main');
     await shown(page, '#m-step1');
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
@@ -420,16 +420,12 @@ test.describe('smoke', () => {
     await page.click('#me-edit');
     await shown(page, '#m-profile');
     await expect(page.locator('#pf-stats')).toHaveCount(1);
-    await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // stats is its own screen (#520)
+    await expect(page.locator('#m-profile #pf-stats')).toHaveCount(0);   // the statistics are on the own card (#3076)
     await expect(page.locator('#pf-stats-open')).toHaveCount(0);   // the profile has no stats entry (#1235)
     await page.click('#pf-back');   // profile -> own card
     await shown(page, '#m-me');
-    await page.click('#me-stats');
-    await shown(page, '#m-stats');
-    await expect(page.locator('#st-tabs')).toBeHidden();   // statistics only from the card (#2325 T4)
-    await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no finished match: the empty screen (#2881)
-    await page.click('#st-back');   // stats -> own card
-    await shown(page, '#m-me');
+    await expect(page.locator('#me-tabs')).toBeHidden();   // the tabs are only over the pause list (#2325 T4)
+    await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no finished match (#2881)
     await page.click('#me-back');   // own card -> menu
     await shown(page, '#m-step1');
 
