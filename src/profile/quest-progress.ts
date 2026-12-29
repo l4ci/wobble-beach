@@ -1,5 +1,6 @@
 import { eventForWeek, readCustomChoice, type CustomField } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT, customOn, effSets, speedFactor, type CustomRules, type RuleInputs } from '../config/rules';
+import { RUN_WIN_STEP, runStart } from '../config/run-bonuses';
 import type { QuestInstance, QuestMatchCapture, QuestMatchResult } from '../config/quests';
 import { baseItemId } from '../data/items';
 import { questDefinition } from './quest-catalogue';
@@ -96,6 +97,15 @@ function eventMatch(q: QuestInstance, match: QuestMatchCapture): boolean {
   return Object.entries(event.rules).every(([key, value]) => match.rules.custom[key as keyof typeof match.rules.custom] === value);
 }
 
+/**
+ * The match of a Bonus Run in which a quest counts (#3099): the run as a whole is one match, counted with its first one, and one
+ * win, counted with its third; null: each match of the run counts for itself (what was played, worn or met in it).
+ */
+export function questRunStep(typeId: QuestInstance['typeId']): number | null {
+  const metric = questDefinition(typeId)?.metric;
+  return typeId === 'D01' || typeId === 'W04' || typeId === 'W05' ? 1 : metric === 'wins' || metric === 'sets' ? RUN_WIN_STEP : null;
+}
+
 export function questIncrement(q: QuestInstance, match: QuestMatchCapture, result: QuestMatchResult): number | string {
   const def = questDefinition(q.typeId);
   if (!def || (result.endKind !== 'normal' && result.endKind !== 'giveup') || result.replay || !questEligible(q, match)) {
@@ -106,9 +116,13 @@ export function questIncrement(q: QuestInstance, match: QuestMatchCapture, resul
   if (givenUp && !['points', 'sets', 'touches', 'smashes'].includes(def.metric)) {
     return 0;
   }
+  const { run } = match.rules, runStep = run ? questRunStep(q.typeId) : null;
+  if (run && runStep !== null && run.step !== runStep) {
+    return 0;
+  }
   switch (def.metric) {
     case 'points':
-      return result.setScores.reduce((n, s) => n + s[side], 0) + (givenUp ? result.open?.[side] ?? 0 : 0);
+      return Math.max(0, result.setScores.reduce((n, s) => n + s[side], 0) + (givenUp ? result.open?.[side] ?? 0 : 0) - (run ? runStart(run)[side] : 0));
     case 'sets':
       return result.setScores.filter(s => s[side] > s[side === 0 ? 1 : 0]).length;
     case 'wins':

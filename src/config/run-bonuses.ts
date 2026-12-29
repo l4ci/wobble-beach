@@ -1,14 +1,17 @@
+import { ARENAS } from './arenas';
 import { DIFF, type Difficulty } from './difficulty';
 
 /**
  * Bonus Run (#2976): the values of its bonuses, their limits and the rival of each step. One table for client and server. A match
  * carries only `RunRules`; everything else follows from it, so a changed value here changes the replay of a match already played.
  */
-export interface RunRules { v: 1; /** Number of the match in the run, from 1. */ step: number; /** Bonus ids in the order of the choice; an id twice is level 2. */ picks: readonly string[] }
+export interface RunRules { v: 1; /** Number of the match in the run, from 1. */ step: number; /** Bonus ids in the order of the choice; an id twice is level 2. */ picks: readonly string[]; /** Where it is played (#3099): scenery only, for the arena achievement. Absent from clients before it. */ arena?: string }
 
 /** Points that win the one set of a run match; no lead of two is needed. */
 export const RUN_POINTS = 5;
 export const RUN_MAX_STEP = 999;
+/** For quests, statistics and achievements a whole run is one match and one win (#3099): its first match counts as the match, a won match of this step as the win. */
+export const RUN_WIN_STEP = 3;
 
 /** Who a bonus works for: only the player, only the rival (every rival gets weaker), or both sides. */
 export type RunBonusGroup = 'you' | 'rival' | 'both';
@@ -47,13 +50,13 @@ export function runPicksAllowed(picks: readonly unknown[]): picks is RunBonusId[
 /** A run this version can play; a match has at most one pick per win before it. */
 export function isRunRules(v: unknown): v is RunRules {
   if (typeof v !== 'object' || v === null) return false;
-  const { v: version, step, picks } = v as Partial<Record<keyof RunRules, unknown>>;
+  const { v: version, step, picks, arena } = v as Partial<Record<keyof RunRules, unknown>>;
   return version === 1 && typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= RUN_MAX_STEP
-    && Array.isArray(picks) && picks.length < step && runPicksAllowed(picks);
+    && Array.isArray(picks) && picks.length < step && runPicksAllowed(picks) && (arena === undefined || (ARENAS as readonly unknown[]).includes(arena));
 }
 /**
- * Rules of a match that pays gold and XP and stays out of statistics, streak, quests and scores: a playtest (#2982) or a match of a
- * Bonus Run (#2976). Its gold raises the lifetime gold, so of the achievements only `goldearned` moves. The server's queries say the same as `rules->'moves'` and `rules->'run'`.
+ * Rules of a match that pays gold and XP and stays out of streak, history and scores: a playtest (#2982) or a match of a Bonus Run
+ * (#2976). A playtest counts nowhere else, only its gold raises the lifetime gold; a run match counts for quests and achievements (#3099, `recordRunSide`). The server's queries say the same as `rules->'moves'` and `rules->'run'`.
  */
 export const offRecordRules = (r: { moves?: unknown; run?: unknown } | null | undefined): boolean => r?.moves !== undefined || r?.run !== undefined;
 export function sameRun(a: RunRules | undefined, b: RunRules | undefined): boolean {
@@ -113,6 +116,8 @@ export function runValue(run: RunRules | undefined, id: RunBonusId, none = 1): n
   const level = run ? runLevelOf(run.picks, id) : 0;
   return level ? RUN_BONUSES[id].levels[level - 1]! : none;
 }
+/** Points per side that a run match starts with; nobody played them. */
+export const runStart = (run: RunRules): Sides => [runValue(run, 'start', 0), runRivalStart(run.step)];
 /** Throws rather than play the match by the wrong rules. */
 export function runConfig(run: RunRules): RunConfig {
   if (!isRunRules(run)) throw new Error('unknown run rules');
@@ -120,7 +125,7 @@ export function runConfig(run: RunRules): RunConfig {
   return {
     speed: [runValue(run, 'feet'), runValue(run, 'boots')], jump: [runValue(run, 'jump'), 1], size: [runValue(run, 'body'), rival.size ?? 1],
     hit: [runValue(run, 'hit'), 1], float: [runValue(run, 'float'), 1], touches: [runValue(run, 'touch', 0), 0],
-    err: [0, runValue(run, 'dizzy', 0)], start: [runValue(run, 'start', 0), runRivalStart(run.step)],
+    err: [0, runValue(run, 'dizzy', 0)], start: runStart(run),
     ballFall: runValue(run, 'feather'), rival,
   };
 }

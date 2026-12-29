@@ -85,7 +85,8 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     const open = d.openRun();
     if (open && fits(r, open)) { d.continueOpen(); return; }
     if (open) d.closeOpen(); else if (d.closed()) return;
-    selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: 1, step: step(r), picks: [...r.picks] }, rival: rivalAt(r.seed, step(r)) });
+    const next = rivalAt(r.seed, step(r));
+    selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: 1, step: step(r), picks: [...r.picks], arena: next.arena }, rival: next });
     d.startMatch();
   }
   return {

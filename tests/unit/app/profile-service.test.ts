@@ -103,7 +103,7 @@ afterEach(() => { vi.clearAllTimers(); vi.restoreAllMocks(); vi.useRealTimers();
 // A match result settles once per match identity (297); every test plays a fresh match.
 beforeEach(() => { S.matchIdentity++; S.weekendFactor = 1; });
 
-it.each([['played', 3], ['given up', 3], ['with a point from the Head Start', 2]] as const)('a match of a Bonus Run %s pays its own points and smashes, and changes nothing else (#2976)', (how, own) => {
+it.each([['played', 3], ['given up', 3], ['with a point from the Head Start', 2]] as const)('a match of a Bonus Run %s pays its own points and smashes, and counts once (#2976, #3099)', (how, own) => {
   const mine = createProfile({ name: 'Runner', color: 'Blau', inputs: ['wasd'], explicitInputs: true, country: 'DE' } as Parameters<typeof createProfile>[0]);
   const lost = how !== 'given up', stats = { ...ST, smashes: [4, 1] as [number, number] };
   S.weekendFactor = 1; S.mode = 'bot'; S.level = 1; S.setsMode = 1; S.custom = { ...CUSTOM_DEFAULT };
@@ -112,9 +112,11 @@ it.each([['played', 3], ['given up', 3], ['with a point from the Head Start', 2]
   Object.assign(S.stats[mine.id], { rewardStreak: 3 });
   const before = structuredClone(S.stats[mine.id]);
   if (lost) recordProfileGame(1, stats); else profileService.recordGiveUp(0, stats);
-  expect(S.stats[mine.id]).toEqual({ ...before, gold: own, goldEarned: own, xp: own * 3 + 4 });
+  const after = structuredClone(S.stats[mine.id]);
+  expect(after).toMatchObject({ gold: own, goldEarned: own, xp: own * 3 + 4, points: own, smashes: 4, maxSmashGame: 4 });
+  for (const key of ['games', 'wins', 'losses', 'streak', 'bestStreak', 'rewardStreak', 'longestRally', 'firstWinGold', 'careerStep'] as const) expect(after[key], key).toEqual(before[key]);   // match 4 of a run
   if (lost) recordProfileGame(1, stats); else profileService.recordGiveUp(0, stats);
-  expect(S.stats[mine.id].gold).toBe(own);   // the same match never pays twice
+  expect(S.stats[mine.id]).toEqual(after);   // the same match never pays or counts twice
   clearMatchVariant(S);
 });
 

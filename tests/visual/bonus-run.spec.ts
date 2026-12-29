@@ -15,7 +15,7 @@ async function boot(page: Page, path = '/play/bonus-run', screen = '#m-bonus-run
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await expect(page.locator(screen)).toBeVisible();
 }
-const state = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(), m = s.match; return { phase: m.phase, score: [...m.score], target: s.setsMode, games: Object.values(s.stats).map(x => x.games) }; });
+const state = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(), m = s.match; return { phase: m.phase, score: [...m.score], target: s.setsMode, games: Object.values(s.stats).map(x => x.games), records: s.stats[s.profile!.id]! }; });
 const PAID = Math.round(5 * BOT_FACTOR[0]!) + Math.round(BOT_FACTOR[0]!);
 const playing = (page: Page) => expect.poll(async () => (await state(page)).phase, { timeout: 15_000 }).toBe('play');
 /** The next point decides: the ball drops on the side of the one who loses. */
@@ -64,7 +64,9 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
   await expect(page.locator('.br-wins b')).toHaveText('1');
   await expect(page.locator('.br-best')).toHaveText('New best!');
-  expect((await state(page)).games.every(n => !n)).toBe(true);
+  // #3099: the run is one match and, lost before its third win, one loss; its won match counts only for the run counter.
+  const { records } = await state(page);
+  expect([records.games, records.wins, records.losses, records.streak, records.secret.runwins]).toEqual([1, 0, 1, 0, 1]);
   // Both matches paid their own points: 5 in the win, 1 in the loss, against an Easy rival.
   expect(await page.evaluate(() => { const s = window.__wbDebug!.session(); return s.stats[s.profile!.id]!.gold; })).toBe(PAID);
   expect(errors).toEqual([]);

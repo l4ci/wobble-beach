@@ -122,9 +122,9 @@ it('a playtest match books gold and XP and gives no progress, quest, career or r
   expect(kinds({ ...bot, rules: {} } as unknown as StoredTicket)).toEqual(['write-ticket', 'book', 'progress', 'quests', 'career', 'referral']);
 });
 
-it('a match of a Bonus Run books gold and XP and counts nowhere else (#2976)', () => {
+it('a match of a Bonus Run books gold and XP and counts for quests and achievements only (#2976, #3099)', () => {
   const t = { mode: 'bot', accountId: 'a', opponentAccountId: null, ranked: false, rules: { run: { v: 1, step: 1, picks: [] } } } as unknown as StoredTicket;
-  expect(ticketClosing(t, settled(0), DEFAULT_ENDINGS).effects(null).map(e => e.kind).filter(k => k !== 'log')).toEqual(['write-ticket', 'book']);
+  expect(ticketClosing(t, settled(0), DEFAULT_ENDINGS).effects(null).map(e => e.kind).filter(k => k !== 'log')).toEqual(['write-ticket', 'book', 'progress', 'quests']);
 });
 
 it('a playtest result never changes a rating, also with a ranked ticket that names the moves (#2982)', () => {

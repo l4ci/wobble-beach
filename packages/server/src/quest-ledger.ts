@@ -142,7 +142,7 @@ export function questCreditOf(previous: QuestState | null, t: StoredTicket, side
   const inv = docs.inventory, { loadout } = declared;
   const capture: QuestMatchCapture = {
     matchId: t.id, profileId, side,
-    rules: { mode: t.rules.mode, custom: { ...t.rules.custom }, turbo: t.rules.turbo, setsMode: t.rules.setsMode },
+    rules: { mode: t.rules.mode, custom: { ...t.rules.custom }, turbo: t.rules.turbo, setsMode: t.rules.setsMode, ...(t.rules.run && { run: t.rules.run }) },
     loadout: {
       color: inv.colors.includes(loadout.color) ? loadout.color : '',
       items: [loadout.skin, ...loadout.parts].filter(id => inv.items.includes(id)),

@@ -1,5 +1,5 @@
 import { customDiffers, customOn, effSets, targetScore, type GameMode, type RuleInputs } from '../config/rules';
-import { offRecordRules } from '../config/run-bonuses';
+import { offRecordRules, type RunRules } from '../config/run-bonuses';
 import type { SeasonId } from '../config/sky';
 import type { ProfileStats } from '../config/types';
 import { evidenceOf, type AfkEvidence } from '../sim/afk-decision';
@@ -173,7 +173,7 @@ export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>,
 export function resimulate(log: InputLog): CanonicalOutcome {
   return startResimulation(log, log.frames[Symbol.iterator]()).advance(Infinity)!;
 }
-export interface SettleContext { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; name?: string; weekendFactor?: number; firstWinGold?: boolean; playtest?: boolean }
+export interface SettleContext { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; name?: string; weekendFactor?: number; firstWinGold?: boolean; playtest?: boolean; run?: RunRules }
 
 /**
  * Settles one side of a re-simulated finish into `st` (mutated) as the client does after a played game; null when nothing is
@@ -213,7 +213,7 @@ export interface VerifiedFacts {
  */
 export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: ReplayRules, side: Side, ctx: SettleContext & { idle?: readonly [boolean, boolean] }): Settlement | null {
   if (rules.mode === 'bots') return null;
-  const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { ...ctx, playtest: offRecordRules(rules) };
+  const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { ...ctx, playtest: offRecordRules(rules), run: rules.run };
   const stats: MatchStats = { longest: v.longest ?? 0, rally: 0, smashes: [v.smashes[0], v.smashes[1]], faults: [v.faults?.[0] ?? 0, v.faults?.[1] ?? 0], touches: [0, 0] };
   const end = { sets: v.sets, setScores: v.setScores, score: v.score, smashes: v.smashes };
   if (v.ending === 'afk' || v.ending === 'departure') {

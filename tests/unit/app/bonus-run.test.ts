@@ -32,12 +32,12 @@ describe('#2976 the run on the screen', () => {
     expect(before.rivals).toHaveLength(10);
     f.run.start();
     expect(f.startMatch).toHaveBeenCalledTimes(1);
-    expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 1, picks: [] });
+    expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 1, picks: [], arena: runMatch(f.session)!.rival.arena });
     expect(win(f)).toBe(false);
     const v = cards(f);
     expect([v.beaten, v.next, v.score]).toEqual([before.rivals[0]!.name, before.rivals[1]!.name, '5\u00a0:\u00a03']);
     f.run.take(v.offer[1]!);
-    expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 2, picks: [v.offer[1]] });
+    expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 2, picks: [v.offer[1]], arena: runMatch(f.session)!.rival.arena });
     expect(f.run.match()).toEqual({ step: 2, picks: [v.offer[1]] });
     expect(f.startMatch).toHaveBeenCalledTimes(2);
   });
@@ -82,7 +82,7 @@ describe('#2976 the run on the screen', () => {
     if (v.kind !== 'result') return;
     expect(v.beaten).toHaveLength(1);
     f.run.start();
-    expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 1, picks: [] });
+    expect(runMatch(f.session)!.rules).toEqual({ v: 1, step: 1, picks: [], arena: runMatch(f.session)!.rival.arena });
   });
   it('gives a lost match back once with the Second Chance, but not after giving up', () => {
     const play = (how: 'lost' | 'gaveUp') => {

@@ -44,6 +44,12 @@ const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> =
   W09: CUSTOM, W10: CUSTOM, W11: CUSTOM, W12: CUSTOM, W13: CUSTOM, W14: CUSTOM,
 };
 
+/** The Bonus Run (#3099), written out for the same reason; every quest not named here counts in each of its matches. */
+const RUN: Record<string, string> = {
+  D01: 'one-match', W04: 'one-match', W05: 'one-match', D09: 'one-win', D10: 'one-win', W06: 'one-win', W08: 'one-win',
+  ...Object.fromEntries(['D08', 'D12', 'D13', 'D14', 'D15', 'D16', 'D17', 'D18', 'W09', 'W10', 'W11', 'W12', 'W13', 'W14'].map(id => [id, 'crossed'])),
+};
+
 describe('quest help rules follow the progress rules', () => {
   // W01 counts in no game, W15 only in the matches of its event (#1586, tests/unit/profile/quest-event.test.ts): both list nothing.
   it.each(QUEST_CATALOGUE.filter(d => d.id !== 'W01' && d.id !== 'W15'))('$id crosses exactly the modes where no match counts', def => {
@@ -53,7 +59,7 @@ describe('quest help rules follow the progress rules', () => {
   });
 
   it.each(Object.entries(EXPECTED))('%s has the rules the maintainer approved', (id, expected) => {
-    expect(questModeRules(instance(id as QuestInstance['typeId']))).toEqual(expected);
+    expect(questModeRules(instance(id as QuestInstance['typeId']))).toEqual({ ...expected, run: RUN[id] ?? 'any' });
   });
 
   it('describes its Custom rules behaviour as the progress rules apply it', () => {
@@ -70,21 +76,21 @@ describe('quest help rules follow the progress rules', () => {
   it('W01 counts in no game and lists nothing', () => {
     const q = instance('W01');
     expect(QUEST_MODES.some(mode => (['off', 'low', 'ok'] as const).some(custom => counts(q, mode, custom)))).toBe(false);
-    expect(questModeRules(q)).toEqual({ crossed: [], custom: 'none' });
+    expect(questModeRules(q)).toEqual({ crossed: [], custom: 'none', run: 'none' });
   });
 
   it('W15 counts in no ordinary game and lists nothing: its help names its event and modes itself (#1586)', () => {
     const q = instance('W15');
     expect(QUEST_MODES.some(mode => (['off', 'low', 'ok'] as const).some(custom => counts(q, mode, custom)))).toBe(false);
-    expect(questModeRules(q)).toEqual({ crossed: [], custom: 'none' });
+    expect(questModeRules(q)).toEqual({ crossed: [], custom: 'none', run: 'none' });
   });
 
   it('pins the known rule differences', () => {
     // Bot quests count with Custom rules from 15 points, D04 checks the bot level, D08 needs Turbo, D12 needs Best-of-3 (#1946: also through Custom sets).
-    expect(questModeRules(instance('D04'))).toEqual({ crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points' });
-    expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'mild' });   // #1946: Custom speed 1.25 is Turbo
-    expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'mild' });
-    expect(questModeRules(instance('W09'))).toEqual({ crossed: ['bots'], custom: 'required' });
+    expect(questModeRules(instance('D04'))).toEqual({ crossed: ['2p', 'tournament', 'online', 'bots'], custom: 'min-points', run: 'any' });
+    expect(questModeRules(instance('D08'))).toEqual({ crossed: ['bots'], custom: 'mild', run: 'crossed' });   // #1946: Custom speed 1.25 is Turbo
+    expect(questModeRules(instance('D12'))).toEqual({ crossed: ['bots'], custom: 'mild', run: 'crossed' });
+    expect(questModeRules(instance('W09'))).toEqual({ crossed: ['bots'], custom: 'required', run: 'crossed' });
     expect(Object.keys(EXPECTED)).toHaveLength(QUEST_CATALOGUE.length - 2);
   });
 });
