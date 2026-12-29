@@ -96,6 +96,7 @@ export const stats: LibraryCase[] = [
      obligations: ['The tab chip and the surrounding panel are shown by stats-achievements.'], expectations: [
       { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .mark svg.lk', absent: '#pf-ach .achr.locked[data-ach="replays"] .pips i.on' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar' },
+      { state: 'row-not-in-run', selector: '#pf-ach [data-ach="bothard"] .ach-run', text: () => t('screens.ach.notInRun'), absent: '#pf-ach [data-ach="wins"] .ach-run' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pips i.on' },
       { state: 'row-done', selector: '#pf-ach .achr:not(.locked)[data-ach="games"] .mark[aria-label]', absent: '#pf-ach .achr[data-ach="games"] .pbar' },
       ...['arenas', 'coconuts', 'lanterns'].map(id => ({

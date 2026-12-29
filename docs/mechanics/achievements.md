@@ -10,6 +10,8 @@ The list groups achievements by gold to claim, progress toward another tier, com
 
 Every tier pays its gold once, when the player claims it (#2937). With an account the server decides: it pays each tier once per account, whatever the profile or device. It counts the achievements marked "server" itself. Those marked "game" only the game can report, so they pay less: 10 gold per tier, 25 for a hidden one, and at most 505 gold in all per account. For "Longest rally", "Comebacks (5 points made up)", "Wins without a four-touch fault" the server started to count with version 0.38.0; signed-in players see that count.
 
+A Bonus Run counts as one match for "Games" and, with its third won match, as one win for "Wins" (#3099). These never count in it: "Longest rally", "Wins in a row", "Wins against hard bot", "Shutout wins", "Wins without a four-touch fault". "Smashes in one match" takes the best single match of a run.
+
 | Achievement | Hidden | Tier | Threshold | Title | Gold | Counted by |
 | --- | --- | --- | --- | --- | --- | --- |
 | Games | no | 1 | 10 | Warmed Up | 20 | server |

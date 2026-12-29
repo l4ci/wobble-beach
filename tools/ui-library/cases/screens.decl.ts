@@ -7,18 +7,18 @@ import { NEWS, newestFirst } from '../../../src/data/news.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 10;
 export const caseDecls = [
-  kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-history-event', 'pad-history-most'),
+  kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-event', 'pad-again'),
   kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-absent', 'gold-hidden', 'account-hidden', 'leaderboard-icon-absent'),
   kase('home-locale-review', 'locale-review', 'label-fit'),
   kase('home-gold-pending', 'gold-pending'),
   kase('home-ach-claims', 'claims-open', 'claims-server', 'claims-unpaid', 'claims-pending'),
   kase('home-ach-claims-none', 'claims-none'),
-  kase('home-history-empty', 'history-empty'),
-  kase('home-history-full', 'history-full'),
-  kase('home-history-locked', 'history-locked'),
-  kase('home-history-career', 'history-career'),
+  ...['bot', '2p', 'bots', 'career', 'online', 'tournament'].map(mode => kase(`home-again-${mode}`, 'again', 'event-beside')),
+  kase('home-again-none', 'again-absent'),
+  kase('home-again-phone', 'again-absent'),
+  kase('home-again-closed', 'again-closed'),
   kase('home-large', 'large-1280', 'large-1920', 'large-2560', 'large-3840'),
-  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-absent', 'quick-icons', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
+  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-absent', 'level-bar', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label', 'purist-friends-free'),
   kase('home-purist-no-accounts', 'purist-no-dock'),
   kase('home-event', 'event-chip'),
@@ -83,10 +83,10 @@ const NEWEST_NEWS_ID = newestFirst(NEWS)[0].id;
 export const obligations: readonly Obligation[] = [
   ...([['credits', 'credits', 'default'], ['main-menu', 'home-guest', 'profile-guest'], ['match-setup', 'setup-bot', 'bot'], ['match-setup-model', 'setup-bot', 'bot'], ['mode-select', 'mode-select', 'all-modes'], ['news', 'news', 'default'], ['not-found', 'not-found', 'default'], ['onboarding', 'onboarding', 'default'], ['tournament-setup', 'tournament-setup', 'default'], ['tournament-setup-model', 'tournament-setup', 'default'], ['types', 'credits', 'default']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   ...([['arena-picture', 'setup-custom-rules', 'arena-preview'], ['custom-rule-controls', 'setup-custom-rules', 'custom-rules'], ['input-selection', 'setup-local-two', 'input-free'], ['lock-reason', 'mode-select-two-player-locked', '2p-locked'], ['slot', 'setup-local-two', 'slots']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
-  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'history-empty', 'history-full', 'history-locked', 'history-career', 'locale-review', 'duo-browser-landscape'], ['home-guest', 'home-profile', 'home-purist', 'home-history-empty', 'home-history-full', 'home-history-locked', 'home-history-career', 'home-locale-review']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'again', 'locale-review', 'duo-browser-landscape'], ['home-guest', 'home-profile', 'home-purist', 'home-again-bot', 'home-locale-review']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
   at(`${U}main-menu.ts`, 'control:button#m-playbig', 'primary play button', ['profile-guest', 'purist-no-dock'], ['home-guest', 'home-purist-no-accounts']),
-  ...['bot', 'online'].map(m => at(`${U}main-menu.ts`, `control:button[data-quick=${m}]`, 'quick start', ['profile-guest'], ['home-guest'])),
+  at(`${U}main-menu.ts`, 'control:button#m-again', 'repeats the last mode', ['again', 'again-absent', 'again-closed'], ['home-again-bot', 'home-again-none', 'home-again-closed']),
   at(`${U}main-menu.ts`, 'control:button#m-event', 'event chip', ['event-chip'], ['home-event']),
   ...OPEN_WEEKS.map(id => at(`${U}main-menu.ts`, `registry:WEEK_NAMES.${id}`, 'name on the week flag', ['week-flag'], ['home-theme-week'])),
   at(`${U}main-menu.ts`, 'control:button#m-week', 'flag of a theme week, opens the wardrobe at the week', ['week-flag', 'last-day'], ['home-theme-week', 'home-theme-week-last-day']),
@@ -96,7 +96,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
   // #2326: the Friends tile, signed in only, with and without the request mark.
-  // #2588: the leaderboard icon under Replays, where the account service is on; the Online card no longer links there.
+  // #2588: the leaderboard icon beside Watch, where the account service is on; the Online card no longer links there.
   at(`${U}main-menu.ts`, 'control:button#m-board1', 'dock icon', ['leaderboard-icon', 'leaderboard-icon-absent'], ['home-account-signed-out', 'home-account-signed-in', 'home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-free'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-ach1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),

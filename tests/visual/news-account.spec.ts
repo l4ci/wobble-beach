@@ -8,7 +8,6 @@ import { sessionJson, stubApi } from '../support/cloud-api';
 import { settleHome } from './menu-entry';
 
 type Visit = { previousVisit?: string } | null;
-const badges = ['#m-news-badge'];   // the desktop heading badge went with the panel (#1126)
 
 async function boot(page: Page, session: () => Promise<Visit>) {
   await page.clock.setFixedTime(new Date(NEWS_CLOCK));
@@ -23,10 +22,10 @@ async function boot(page: Page, session: () => Promise<Visit>) {
 }
 
 async function expectCount(page: Page, count: number) {
-  for (const selector of badges) {
-    await expect(page.locator(selector)).toHaveJSProperty('hidden', count === 0);
-    if (count) await expect(page.locator(selector)).toHaveText(String(count));
-  }
+  // The badge is a dot; the accessible name carries the number (#3080).
+  await expect(page.locator('#m-news-badge')).toHaveJSProperty('hidden', count === 0);
+  await expect(page.locator('#m-news-badge')).toHaveText('');
+  await expect(page.locator('#m-news-icon')).toHaveAttribute('aria-label', count ? `News, ${count} unread` : 'News');
 }
 
 /** Posts on or after the previous visit's day count; the clock sits the day after the newest post. */

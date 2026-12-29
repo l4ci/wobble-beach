@@ -45,9 +45,11 @@ export function ticketClosing(t: StoredTicket, p: TicketPatch, lim: EndingLimits
       if (p.status === 'settled' && p.result) {
         const held = heldSeats(pair, t, p, lim);
         effects.push({ kind: 'book', result: p.result, held, preopen });
-        if (offRecordRules(t.rules)) return effects;   // a playtest (#2982) or a match of a Bonus Run (#2976) pays gold and XP; besides those only `goldearned` moves, through the lifetime gold
+        const special = offRecordRules(t.rules);
+        if (special && !t.rules.run) return effects;   // a playtest (#2982) pays gold and XP; besides those only `goldearned` moves, through the lifetime gold
         // Preopen seats credit neither store. Each effect carries the decision, independent of the credit order.
         for (const kind of ['progress', 'quests'] as const) effects.push({ kind, result: p.result, held: preopen ? [true, true] : held });
+        if (special) return effects;   // a match of a Bonus Run (#2976) counts for quests and achievements (#3099), never for an invitation
         if (t.career && t.mode === 'bot') effects.push({ kind: 'career' });
         effects.push({ kind: 'referral', accounts: [...new Set([t.accountId, t.opponentAccountId].filter((a): a is string => a !== null))] });
       }

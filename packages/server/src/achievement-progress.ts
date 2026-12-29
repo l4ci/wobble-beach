@@ -67,7 +67,7 @@ const countersOf = (st: Stats): Stats => ({
   streak: st.streak, bestStreak: st.bestStreak, botWins: [st.botWins[0], st.botWins[1], st.botWins[2]], shutouts: st.shutouts,
   longestRally: st.longestRally, comebacks: st.comebacks, cleanWins: st.cleanWins,
   turboWins: st.turboWins, bo3Wins: st.bo3Wins, onlineWins: st.onlineWins ?? 0, seconds: st.seconds,
-  secret: { ...Object.fromEntries(ARENAS.filter(id => st.secret?.[`arena_${id}`]).map(id => [`arena_${id}`, 1])), houserules: st.secret?.houserules ?? 0, zero: st.secret?.zero ?? 0 },
+  secret: { ...Object.fromEntries(ARENAS.filter(id => st.secret?.[`arena_${id}`]).map(id => [`arena_${id}`, 1])), houserules: st.secret?.houserules ?? 0, zero: st.secret?.zero ?? 0, runwins: st.secret?.runwins ?? 0 },
 });
 /** Stored counters or a stored baseline, read back through the client's codec (missing fields read 0). */
 export const statsOf = (body: unknown): Stats => decodeStats(body === null || body === undefined ? null : JSON.stringify(body));
@@ -76,21 +76,25 @@ export const statsOf = (body: unknown): Stats => decodeStats(body === null || bo
  * The progress after the verified `result` of ticket `t` settled for the profile on seat `side`: the client's settlement run on
  * the counters, plus the result's touches (`settleVerified` keeps only the score facts). `broken`: an unsettled ticket of the
  * profile lies between the last counted one and `t` (`breaksStreak`), so the running streak starts again. `idle`: the local
- * two-player rule, as the ledger books it. Unchanged when the settlement counts nothing (bot vs bot).
+ * two-player rule, as the ledger books it. A match of a Bonus Run (#3099) leaves the streak and `through` alone, so it can neither
+ * end nor hide a gap; before the first other match `through` is the start of time, where no streak can break. Unchanged when the settlement counts nothing (bot vs bot).
  */
 export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, side: 0 | 1, result: VerifiedResult, idle: readonly [boolean, boolean] | null, broken: boolean): AchievementProgress | null {
   const st = p ? statsOf(p.counters) : newProfileStats();
-  if (broken) st.streak = 0;
+  const { run } = t.rules;
+  if (broken && !run) st.streak = 0;
   const { cleanWins } = st;
   // The hour feeds only the owl secret, the inventory only milestone items: neither is counted.
   if (!settleVerified(st, result, t.rules, side, { hour: 12, inventory: [], ...(idle ? { idle } : {}) })) return p;
   if (!result.ending || result.ending === 'one-receipt') {
-    const arena = (t.career && careerOpponent(t.career.id)?.arena) ?? matchArena(t.rules.custom, t.seed);
-    st.secret[`arena_${arena}`] = 1;
+    // The arena of a run follows the run, not the match seed, so its ticket names it; one from an older client does not.
+    const arena = run ? run.arena : (t.career && careerOpponent(t.career.id)?.arena) ?? matchArena(t.rules.custom, t.seed);
+    if (arena) st.secret[`arena_${arena}`] = 1;
   }
   st.touches += result.touches?.[side] ?? 0;
   // A result verified before #2937 does not say whether the side had a fault, so it is no clean win.
   if (!result.faults) st.cleanWins = cleanWins;
+  if (run) return { counters: countersOf(st), through: p?.through ?? { at: 0, id: '' } };
   const key = { at: t.issuedAt, id: t.id };
   return { counters: countersOf(st), through: p?.through && before(key, p.through) ? p.through : key };
 }

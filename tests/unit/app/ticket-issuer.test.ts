@@ -48,6 +48,30 @@ function rig(opts: { backsOff?: BackoffRule; reply?: () => Promise<Reply<MatchTi
 }
 const never = () => new Promise<Reply<MatchTicket>>(() => {});
 
+describe('#3099: a server from before the arena of a run match', () => {
+  const RUN: TicketAsk = { ...BOT, level: 0, rules: { ...RULES, setsMode: 1, run: { v: 1, step: 2, picks: ['feet'], arena: 'moon' } } } as TicketAsk;
+  /** Such a server knows only the three older fields and refuses any other as an invalid request. */
+  const older = (body: MatchTicket) => async (req: { rules: { run?: object } }): Promise<Reply<MatchTicket>> =>
+    Object.keys(req.rules.run ?? {}).length > 3 ? { ok: false, status: 400, error: MATCH_ERROR_CODES.invalidTicket.error, reason: null, retryAfterMs: null } : { ok: true, status: 201, body };
+  const asked = (client: TicketClient) => vi.mocked(client.issue).mock.calls.map(([req]) => req.rules.run);
+
+  it('is asked once more without the arena, and the run match gets its ticket', async () => {
+    const { client, issuer } = rig(), ticket = ticketOf(RUN);
+    ticket.rules.run = { v: 1, step: 2, picks: ['feet'] };
+    vi.mocked(client.issue).mockImplementation(older(ticket) as TicketClient['issue']);
+    expect(await issuer.issue(RUN)).toEqual({ kind: 'issued', ticket });
+    expect(asked(client)).toEqual([{ v: 1, step: 2, picks: ['feet'], arena: 'moon' }, { v: 1, step: 2, picks: ['feet'] }]);
+  });
+  it('is not asked again after any other refusal, nor for a match without a run', async () => {
+    const refused = (error: string, status: number) => ({ reply: () => Promise.resolve<Reply<MatchTicket>>({ ok: false, status, error, reason: null, retryAfterMs: null }) });
+    for (const [ask, error, status] of [[RUN, 'too-many-tickets', 429], [BOT, 'invalid-ticket', 400]] as const) {
+      const { client, issuer } = rig(refused(error, status));
+      expect(await issuer.issue(ask)).toMatchObject({ kind: 'failed' });
+      expect(client.issue).toHaveBeenCalledTimes(1);
+    }
+  });
+});
+
 describe('#2886: an online request names the profile that plays', () => {
   const online = ticketOf(ONLINE), expectJoin = { id: 't1', seed: 42, rules: ONLINE.rules };
   const joinReq = { version: CANONICAL_VERSION, profileId: 'p1', declared: DECLARED };

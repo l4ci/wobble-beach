@@ -64,9 +64,11 @@ test('main icons: immediate hover, keyboard focus, names and viewport bounds @de
     await button.evaluate((node: HTMLElement) => node.blur());
   }
   // Native sequential focus, including Safari's macOS button navigation.
-  await page.locator('#m-news-icon').focus();
+  const upright = info.project.use.viewport!.width < info.project.use.viewport!.height;   // News stands on top there, at the end of the row elsewhere (#3080)
+  const [first, second] = upright ? ['#m-news-icon', '#m-replays1'] : ['#m-replays1', '#m-news-icon'];
+  await page.locator(first).focus();
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-  await expect(page.locator('#m-replays1')).toBeFocused();
+  await expect(page.locator(second)).toBeFocused();
   await expect(page.getByRole('tooltip')).toBeVisible();
 });
 

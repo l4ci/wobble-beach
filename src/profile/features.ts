@@ -9,7 +9,7 @@ export interface VisibleFeatures {
   inventory: boolean;
   achievements: boolean;
   replays: boolean;
-  /** Level, XP, gold, level ring, profile header, reward card, level-up toast. */
+  /** Level, XP, gold, level on the profile button, profile header, reward card, level-up toast. */
   progression: boolean;
   /** Show the random time of day; else the menu's noon light applies locally. */
   daytimeVariation: boolean;

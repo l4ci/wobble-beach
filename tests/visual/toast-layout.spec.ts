@@ -69,6 +69,20 @@ for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
     await page.evaluate(() => window.__tick(241)); await expect(popups).toHaveCount(0);
   });
 }
+// #3080: on an upright phone the icons are a column at the right edge, where a full-width stack would lie over them.
+for (const [width, height] of [[390, 844], [320, 568]]) {
+  for (const id of ['settings-button', 'm-news-icon', 'm-replays1', 'm-board1']) test(`#${id} takes a tap beside three messages at ${width}x${height} @mobile`, async ({ page }) => {
+    await page.setViewportSize({ width, height }); await boot(page);
+    if (id === 'm-board1') await page.evaluate(() => { document.getElementById('m-board1')!.hidden = false; });   // shown with the account service only
+    await notify(page, 4, true);
+    await expect(page.locator('#toast .toast-item')).toHaveCount(3);
+    await finishAnimations(page);
+    await page.evaluate(id => { document.getElementById(id)!.addEventListener('click', () => { document.body.dataset.tapped = id; }); }, id);
+    const box = (await page.locator(`#${id}`).boundingBox())!;
+    await page.touchscreen.tap(box.x + 2, box.y + box.height / 2);   // the edge next to the messages
+    await expect(page.locator('body')).toHaveAttribute('data-tapped', id);
+  });
+}
 test('court defers queued popups during a rally and restarts the lifetime after play @desktop @mobile', async ({ page }) => {
   await boot(page); await notify(page, 1);
   await expect(page.locator('#toast .toast-item')).toHaveCount(1);

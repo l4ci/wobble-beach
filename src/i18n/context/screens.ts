@@ -176,6 +176,7 @@ export const ctxScreens = {
   'screens.ach.goldAgain': 'Inline note on a reached tier whose gold the server cannot pay yet, because it has not seen this best value or one-time feat: the player must do it once more. Short, one line on a desktop.',
   'screens.ach.goldKeepPlaying': 'Inline note on a reached tier whose gold the server cannot pay yet, because its own total (matches, wins, contacts) is lower: it rises as the player plays on. Short, one line on a desktop.',
   'screens.ach.noGold': 'Achievement tier that pays no gold (any more). Short inline reward label.',
+  'screens.ach.notInRun': 'Small line under an achievement that a Bonus Run never moves (#3099). Use the name of bonusRun.title. Short, one line on a phone.',
   'screens.ach.claimAria': "Aria label (not visible) of the claim button on an achievement row. {gold} is the gold amount, {name} the achievement name.",
   'screens.ach.claimedTitle': "Toast title after claiming an achievement reward. {gold} is the gold paid. Max ~14 characters.",
   'screens.ach.rewardReady': "Own line below the achievement unlock toast text: the tier pays gold that the player can claim on the achievements screen. {gold} is a whole number. Max ~28 characters.",

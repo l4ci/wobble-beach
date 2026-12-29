@@ -66,7 +66,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
   expect(errors).toEqual([]);
 });
 
-test('after a career match the home quick-play row offers Career; it opens the career screen, whose Play starts the next opponent and whose Close returns home (#1839, #2408) @desktop @mobile', async ({ page }) => {
+test('after a career match the home offers Again: Career, and Enter on it starts the match against the next opponent (#1839, #3080) @desktop @mobile', async ({ page }) => {
   const errors = collectPageErrors(page);
   await boot(page, false, '#/career');
   await page.locator('#m-career .career-opp[data-state="next"] button[data-career="sunny"]').click({ timeout: BOOT_TIMEOUT_MS });
@@ -77,26 +77,13 @@ test('after a career match the home quick-play row offers Career; it opens the c
   expect(await counts()).toMatchObject({ lastPlayedMode: 'career', playCounts: { bot: 0 } });
 
   await page.goto('/dist/en/index.html?wbdebug=1');
-  const quick = page.locator('#m-step1 .home-quick [data-quick]');
-  await expect(quick.first(), 'last played place').toHaveAttribute('data-quick', 'career', { timeout: BOOT_TIMEOUT_MS });
-  await expect(quick.first()).toHaveText('Career');
-  // A keyboard press opens the ladder on the next opponent with its Play in focus; no match starts.
-  await quick.first().focus();
+  const again = page.locator('#m-again');
+  await expect(again, 'last played mode').toHaveText('Again: Career', { timeout: BOOT_TIMEOUT_MS });
+  // A keyboard press starts the match against the next opponent (#3080).
+  await settleHome(page);
+  await again.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/career$/);
-  await expect(page.locator('#m-career')).toHaveJSProperty('hidden', false);
-  const next = page.locator('#m-career .career-opp[data-state="next"]');
-  await expect(next).toHaveAttribute('data-opponent', 'remy');
-  await expect(next).toBeInViewport();
-  await expect(next.locator('button[data-career="remy"]')).toBeFocused();
-  expect(await page.evaluate(() => window.__wbDebug!.session().matchVariant)).toBeNull();
-  // Close returns to the home screen, not to the play screen.
-  await page.locator('#career-back').click();
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
-  // Opened again, its Play starts the next opponent as before.
-  await quick.first().click();
-  await next.locator('button[data-career="remy"]').click();
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
   await expect(page).toHaveURL(/#\/match\/bot$/);
   expect(await page.evaluate(() => (v => v?.kind === 'career' ? v.opponent : null)(window.__wbDebug!.session().matchVariant))).toBe('remy');
   expect(await court(page)).toEqual(['city', 'afternoon']);
@@ -127,9 +114,8 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
   await page.evaluate(() => window.__tick(30));
   expect((await camera()).camera).not.toEqual(normal.camera);
   await settleHome(page);
-  await page.locator('#m-step1 [data-quick="career"]').click();
-  // The quick play button opens the career screen (#2408); its Play starts the match.
-  await page.locator('#m-career [data-career="sunny"]').click();
+  await page.locator('#m-again').click();   // Again starts the next opponent at once (#3080)
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
   await page.evaluate(() => window.__tick(1));
   expect(await camera(), 'first frame matches the career-screen start').toEqual(normal);
 
@@ -141,24 +127,19 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
   expect((await camera()).camera, 'layout callbacks keep the match camera').toEqual(normal.camera);
 });
 
-for (const [history, mode] of [[false, 'bot'], [false, 'online'], [true, 'bots'], [true, 'bot']] as const) {
-  test(`home ${history ? 'last/most played' : 'default'} ${mode} quick play ${mode === 'online' ? 'keeps the home camera' : 'starts with the normal camera'} (#1887) @desktop @mobile`, async ({ page }) => {
-    await seedPage(page, { preset: PRESETS.player }, ({ preset, history }) => {
-      if (history) localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), lastPlayedMode: 'bots', playCounts: { bots: 1, bot: 3 } }));
+for (const mode of ['bot', 'online', 'bots'] as const) {
+  test(`Again: ${mode} ${mode === 'online' ? 'shows the search' : 'starts'} with the normal camera (#1887, #3080) @desktop @mobile`, async ({ page }) => {
+    await seedPage(page, { preset: PRESETS.player }, ({ preset, mode }) => {
+      localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), lastPlayedMode: mode, playCounts: { [mode]: 1 } }));
       sessionStorage.setItem('career-seeded', '1');
-    }, { preset: PRESETS.player, history });
+    }, { preset: PRESETS.player, mode });
     await boot(page, false, '');
     await settleHome(page);
-    const home = await page.evaluate(() => structuredClone(window.__wbDebug!.session().camera.to));   // the boot tween may still run
-    await page.locator(`#m-step1 [data-quick="${mode}"]`).click();
-    if (mode === 'online') await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
-    else {
-      await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
-      await page.locator('#m-play').click();
-      await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
-    }
-    // Online opens Play, which keeps the home beach behind its tiles (#2800); a started match has the normal camera.
-    const expected = mode === 'online' ? home : { x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 };
+    await page.locator('#m-again').click();
+    if (mode === 'online') await expect(page.locator('#m-online-status')).toHaveJSProperty('hidden', false);
+    else await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+    // The search has the court camera, as from the play screen; a started match too.
+    const expected = { x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 };
     await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().camera.cur)).toEqual(expected);
   });
 }

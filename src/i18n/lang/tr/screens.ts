@@ -165,6 +165,7 @@ export const trScreens = {
   'screens.ach.goldAgain': 'Altın için bir daha yap',
   'screens.ach.goldKeepPlaying': 'Altın için oynamaya devam et',
   'screens.ach.noGold': 'Altın yok',
+  "screens.ach.notInRun": "Bonus Koşusu'nda sayılmaz",
   "screens.ach.claimAria": "{name} için {gold} altın al",
   "screens.ach.claimedTitle": "+{gold} altın",
   "screens.ach.rewardReady": "Ödül hazır: {gold} altın",

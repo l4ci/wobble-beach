@@ -44,13 +44,15 @@ export interface AchievementTiers {
    * at most `ACH_REPORTED_MAX` per account. Every other achievement the server counts itself.
    */
   readonly reported?: boolean;
+  /** A match of a Bonus Run never moves it although a player could expect that (#3099): a bonus makes it too easy, and a run leaves the win streak alone. `recordRunSide` holds the rule. */
+  readonly notInRun?: boolean;
   /** Ascending thresholds, one per tier. */
   readonly thresholds: readonly number[];
   /** `owned`: counts from the inventory, which is not part of the stats, so the caller passes them. */
   val(st: ProfileStats, owned?: OwnedCounts): number;
 }
 
-const tiers = (id: string, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, flags: { hidden?: boolean; fromInventory?: boolean; reported?: boolean } = {}): AchievementTiers =>
+const tiers = (id: string, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, flags: { hidden?: boolean; fromInventory?: boolean; reported?: boolean; notInRun?: boolean } = {}): AchievementTiers =>
   ({ id, ...flags, thresholds, val: (st, owned = NO_OWNED) => val(st, owned) });
 const GOLD_EARNED = [500, 5000, 25000, 100000];
 /**
@@ -70,14 +72,14 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('touches', [100, 1000, 10000, 50000], st => st.touches),
   tiers('smashes', [25, 100, 500, 2000], st => st.smashes),
   tiers('smashgame', [5, 10, 20], st => st.maxSmashGame),
-  tiers('rally', [10, 20, 30, 50], st => st.longestRally),
-  tiers('streak', [3, 5, 10, 20], st => st.bestStreak),
-  tiers('bothard', [1, 10, 50], st => st.botWins[2]),
-  tiers('shutouts', [1, 5, 25], st => st.shutouts),
+  tiers('rally', [10, 20, 30, 50], st => st.longestRally, { notInRun: true }),
+  tiers('streak', [3, 5, 10, 20], st => st.bestStreak, { notInRun: true }),
+  tiers('bothard', [1, 10, 50], st => st.botWins[2], { notInRun: true }),
+  tiers('shutouts', [1, 5, 25], st => st.shutouts, { notInRun: true }),
   tiers('comebacks', [1, 5, 20], st => st.comebacks),
   tiers('turbo', [1, 10, 50], st => st.turboWins),
   tiers('bo3', [1, 10, 50], st => st.bo3Wins),
-  tiers('clean', [1, 25, 100], st => st.cleanWins),
+  tiers('clean', [1, 25, 100], st => st.cleanWins, { notInRun: true }),
   tiers('tours', [1, 5, 20], st => st.tournamentWins),
   tiers('reactions', [10, 100, 500, 2000], st => secret(st, 'reactions'), { reported: true }),
   tiers('replays', [1, 10, 50, 200], st => secret(st, 'replays'), { reported: true }),

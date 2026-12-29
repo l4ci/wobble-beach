@@ -86,7 +86,7 @@ test.describe('news icon on the home', () => {
     expect(overlaps).toEqual([]);
   });
 
-  test('the icon follows the profile chip and precedes the dock in tab order @desktop @mobile', async ({ page }) => {
+  test('the icon follows the profile chip and precedes the dock in tab order @desktop @mobile', async ({ page }, info) => {
     await boot(page);
     const order = await page.evaluate(() => {
       const all = [...document.querySelectorAll('#m-step1 button')];
@@ -94,7 +94,7 @@ test.describe('news icon on the home', () => {
       return { profile: at('m-profile1'), icon: at('m-news-icon'), replays: at('m-replays1'), dock: at('m-inv1') };
     });
     expect(order.icon).toBeGreaterThan(order.profile);
-    expect(order.icon).toBeLessThan(order.replays);
+    expect(order.icon < order.replays, 'News stands above Replays on an upright phone, after it in the row (#3080)').toBe(info.project.name.includes('mobile'));
     expect(order.icon).toBeLessThan(order.dock);
   });
 
@@ -214,24 +214,29 @@ test.describe('news icon on the home', () => {
 
 test.describe('phone icon and unread badge', () => {
   test.use({ locale: 'en-US' });
-  test('icon shows the unread count and clears once opened @desktop @mobile', async ({ page }) => {
+  test('icon shows a dot for unread posts, its name has the count, and it clears once opened @desktop @mobile', async ({ page }, info) => {
+    // A phone taps: a mouse left where Back was opens the gear's label over the News icon (WebKit).
+    const press = (selector: string) => info.project.use.hasTouch ? page.tap(selector) : page.click(selector);
     await boot(page);
     const icon = page.locator('#m-news-icon');
     await expect(icon).toBeVisible();
-    await expect(page.locator('#m-news-badge')).toHaveText(String(UNREAD));
+    await expect(page.locator('#m-news-badge')).toBeVisible();
+    await expect(page.locator('#m-news-badge')).toHaveText('');
     await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD} unread`);
     const i = await icon.evaluate(el => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, w: window.innerWidth }; });
     expect(i.t).toBeLessThan(80); expect(i.r).toBeLessThanOrEqual(i.w);   // top-right rail, inside the viewport
-    expect(i.l, 'the icon hugs the right edge').toBeGreaterThan(i.w - 64);
+    // Upright phone: the icon hugs the right edge under Settings. Else it is in the row, left of the gold (#3080).
+    if (i.w <= 600) expect(i.l, 'the icon hugs the right edge').toBeGreaterThan(i.w - 64);
+    else expect(i.r, 'the icon is left of the gold').toBeLessThan((await page.locator('#m-gold').boundingBox())!.x);
     expect(await brandClear(page, '#m-news-icon'), 'the icon stays clear of the brand').toBe(true);
-    await icon.click();
+    await press('#m-news-icon');
     await expect(page.locator('#m-news')).toBeVisible();
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);   // the icon opens the newest post
-    await page.click('#m-news-back');
-    await expect(page.locator('#m-news-badge')).toHaveText(String(UNREAD - 1));   // the others are still unread
-    await icon.click();
-    for (let i = 1; i < UNREAD; i++) await page.click('#m-news-prev');   // the unread posts are the newest ones
-    await page.click('#m-news-back');
+    await press('#m-news-back');
+    await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD - 1} unread`);   // the others are still unread
+    await press('#m-news-icon');
+    for (let i = 1; i < UNREAD; i++) await press('#m-news-prev');   // the unread posts are the newest ones
+    await press('#m-news-back');
     await expect(page.locator('#m-news-badge')).toBeHidden();
     await expect(icon).toHaveAttribute('aria-label', 'News');
     await page.reload();

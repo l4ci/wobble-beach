@@ -58,6 +58,15 @@ describe('server quests: credit of one ticket', () => {
     expect(touchesQuest(questCreditOf(null, ticketOf(pid), 0, result(), docs(pid), 200)!.state)!.progress).toBe(0);
   });
 
+  // #3099: the ticket's run reaches the quest rules, so the whole run is one finished match, counted with its first one.
+  it('counts a finished match for match 1 of a Bonus Run only, and the touches of each', () => {
+    const run = (id: string, step: number) => { const t = ticketOf(id); return { ...t, rules: { ...t.rules, run: { v: 1 as const, step, picks: [] } } }; };
+    const progress = (id: string, type: string, step: number) => questCreditOf(null, run(id, step), 0, result([7, 30]), docs(id), 200)!.state.daily.quests.find(q => q.typeId === type)?.progress;
+    const finisher = Array.from({ length: 300 }, (_, n) => `t${n}`).find(id => progress(id, 'D01', 1) !== undefined)!;
+    expect([1, 2, 3].map(step => progress(finisher, 'D01', step))).toEqual([1, 0, 0]);
+    expect([1, 2, 3].map(step => progress(pid, 'D03', step))).toEqual([7, 7, 7]);
+  });
+
   // AC-4 of #2490: a seat that wears another colour of the item a wear quest names counts on the server as on the client.
   it('counts a wear quest for an item worn in another colour, as the client does', () => {
     const owned = ['cap:rot'];

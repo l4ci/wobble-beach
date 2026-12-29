@@ -61,6 +61,13 @@ describe('1406 achievement row: claim button and tier gold', () => {
     expect(html).not.toContain('+');
   });
 
+  it('says under exactly the achievements a Bonus Run never moves that it does not count there, until they are complete (#3099)', () => {
+    setLang('en');
+    const noted = ACH.filter(a => achievementRow(a, stats({}), owned).includes('Does not count in the Bonus Run')).map(a => a.id);
+    expect(noted).toEqual(['rally', 'streak', 'bothard', 'shutouts', 'clean']);
+    expect(achievementRow(ach('rally'), stats({ longestRally: 50 }), owned)).not.toContain('Bonus Run');
+  });
+
   it('the unlock toast line appends the reward only for a paying tier', () => {
     setLang('en');
     expect(unlockToastNote(20)).toBe('Reward ready: 20 gold');

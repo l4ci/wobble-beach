@@ -42,7 +42,12 @@ import type { MenuGroup } from './menu';
 import type { AppCore } from '../core';
 import type { Bindings } from '../../config/bindings';
 import type { Destinations } from '../navigation/destinations';
-import { firstMatchDue } from '../../profile/play-history';
+import { againMode, firstMatchDue } from '../../profile/play-history';
+import { playAgain } from '../play-again';
+import { toast } from '../../ui/components/toast';
+import { startNextCareer } from '../../ui/screens/career-model';
+import { openMatchReason } from '../../ui/components/open-match-notice';
+import { onlineCardModel } from '../../ui/components/online-card';
 
 export interface UiContextGroup {
   setLanguage: ReturnType<typeof createSetLanguage>;
@@ -248,7 +253,20 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       get tiltDenied() { return app.ui.tiltDenied; }, get tiltReady() { return hasTilt() && h.input.inputApi.tilt.permission() === 'granted'; }, get online() { return onlineMatch(app).view(); }, twoHumans, profileById, profileAt, blobColor: i => blobs[i].color, sideColor: i => G.sideColor(app, i), botName: nameOf,
       figureCategoryAt: (x, y) => figureCategory((x - view.ox) / view.s - blobs[0].x, (y - view.oy) / view.s - GROUND),
     },
-    actions: actionsContext(h, setLanguage),
+    actions: {
+      ...actionsContext(h, setLanguage),
+      playAgain: () => playAgain({
+        mode: () => againMode(S, { career: visibleFeatures(S).career }),   // without the device: `select` says why 2 Players cannot start
+        closed: () => openMatchReason(uiCtx.openMatch), notice: toast,
+        career: () => startNextCareer(uiCtx.career!, S),
+        online: {
+          free: () => onlineCardModel(onlineView(S), null).quick.disabled === false,
+          quick: () => { h.online.onlineActions.quick(); h.menuScreens.onlineStatus.open('menu'); },
+          card: () => { h.menuScreens.modeSelect.returnFocus('oc-retry'); h.routing.router.show('m-sub'); h.menuScreens.modeSelect.render(); },
+        },
+        start: mode => h.menuScreens.modeSelect.select(mode, true, true),
+      }),
+    },
     profileActions,
     sets: { list: COSMETIC_SETS, buySet, equipSet },
     outfits: {
@@ -297,7 +315,7 @@ function accountContext(h: UiContextInputs): CloudPorts['account'] {
   };
 }
 
-function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLanguage']): UiContext['actions'] {
+function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLanguage']): Omit<UiContext['actions'], 'playAgain'> {
   const { app, S, applyColors } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, buyItem } = h.core.profiles;

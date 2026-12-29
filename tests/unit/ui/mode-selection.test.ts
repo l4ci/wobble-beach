@@ -32,12 +32,13 @@ function setup() {
   const session = { purist: false, mode: 'bot' as const, profile: null, tour: { players: [] as { name: string }[] } };
   const applyModeDefaults = vi.fn(), saveSettings = vi.fn(), show = vi.fn(), render = vi.fn(), syncProfiles = vi.fn();
   const addPlayer = vi.fn((persist = true) => { session.tour.players.push({ name: 'guest' }); if (persist) saveSettings(); });
+  const startNow = vi.fn(() => true), visible = { id: 'm-step1' as 'm-step1' | 'm-news' };
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
-  const ctx = fakePorts<ModeSelectPorts>({ session, actions: { applyModeDefaults, saveSettings, online: { eventNow: () => Date.UTC(2026, 10, 12, 12) } }, router: { show, onShown() {}, visible: () => null }, deviceEnv: () => env, query: { online: {} },
-    screens: { matchSetup: { render, prepare: vi.fn() }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },
+  const ctx = fakePorts<ModeSelectPorts>({ session, actions: { applyModeDefaults, saveSettings, online: { eventNow: () => Date.UTC(2026, 10, 12, 12) } }, router: { show, onShown() {}, visible: () => visible.id }, deviceEnv: () => env, query: { online: {} },
+    screens: { matchSetup: { render, prepare: vi.fn(), startNow }, onlineLobby: { render }, tournamentSetup: { render, syncProfiles, addPlayer } },
   });
   const screen = mountModeSelect({ querySelector: () => null, insertAdjacentHTML() {} } as unknown as HTMLElement, ctx);
-  return { screen, cards, session, applyModeDefaults, saveSettings, show, env, addPlayer, syncProfiles };
+  return { screen, cards, session, applyModeDefaults, saveSettings, show, env, addPlayer, syncProfiles, startNow, visible };
 }
 
 describe('mode selection navigation', () => {
@@ -67,6 +68,22 @@ describe('mode selection navigation', () => {
     expect(s.applyModeDefaults).toHaveBeenCalledTimes(2);
     s.screen.select('bot');
     expect(s.applyModeDefaults).toHaveBeenCalledTimes(3);
+  });
+  it('starts at once for Again with the mode saved and its defaults applied, without the setup card (#3080)', () => {
+    const s = setup();
+    expect(s.screen.select('bots', true, true)).toBe(true);
+    expect(s.session.mode).toBe('bots');
+    expect(s.applyModeDefaults).toHaveBeenCalledOnce(); expect(s.saveSettings).toHaveBeenCalledOnce();
+    expect(s.startNow).toHaveBeenCalledOnce(); expect(s.show).not.toHaveBeenCalled();
+  });
+  it('opens the setup for Again when the controls conflict, and starts nothing once the player left home (#3080)', () => {
+    const s = setup();
+    s.startNow.mockReturnValue(false);
+    s.screen.select('2p', true, true);
+    expect(s.show).toHaveBeenLastCalledWith('m-step2');
+    s.show.mockClear(); s.startNow.mockClear(); s.visible.id = 'm-news';
+    s.screen.select('bot', true, true);
+    expect(s.startNow).not.toHaveBeenCalled(); expect(s.show).not.toHaveBeenCalled();
   });
   it('rechecks the local-device guard without saving or replacing the draft', () => {
     const s = setup();

@@ -315,7 +315,7 @@ test('quests compact desktop entry leaves menu controls usable @desktop', async 
     expect(b.y).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(width);
     expect(b.y + b.height).toBeLessThanOrEqual(height);
-    for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-playbig', '#m-profile1', '#m-inv1', '#m-ach1', '.home-quick button']) {
+    for (const selector of ['#settings-button', '#m-news-icon', '#m-replays1', '#m-playbig', '#m-profile1', '#m-inv1', '#m-ach1', '.home-quick button:not([hidden])']) {
       for (const part of await page.locator(selector).all()) {
         const other = (await part.boundingBox())!;
         expect(b.x + b.width <= other.x || other.x + other.width <= b.x || b.y + b.height <= other.y || other.y + other.height <= b.y, `${width}x${height}: quest summary clears ${selector}`).toBe(true);

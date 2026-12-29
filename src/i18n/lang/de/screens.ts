@@ -174,6 +174,7 @@ export const deScreens = {
   'screens.ach.goldAgain': 'Schaff es noch einmal für das Gold',
   'screens.ach.goldKeepPlaying': 'Spiel weiter für das Gold',
   'screens.ach.noGold': 'Kein Gold',
+  "screens.ach.notInRun": "Zählt nicht im Bonuslauf",
   'screens.ach.claimAria': "{gold} Gold für {name} holen",
   'screens.ach.claimedTitle': "+{gold} Gold",
   'screens.ach.rewardReady': "Belohnung bereit: {gold} Gold",

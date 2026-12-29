@@ -239,7 +239,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
           await el.scrollIntoViewIfNeeded();
           boxes.push(await el.evaluate(el => {
             const r = el.getBoundingClientRect();
-            return { id: el.id || el.getAttribute('data-quick') || el.getAttribute('aria-label') || el.textContent?.trim(),
+            return { id: el.id || el.getAttribute('aria-label') || el.textContent?.trim(),
               left: r.left, top: r.top, right: r.right, bottom: r.bottom, interactive: !el.matches('#help,.helppanel,:disabled,[aria-disabled="true"]'),
               hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
           }));
@@ -290,13 +290,13 @@ test.describe('home bottom bar touch geometry', () => {
   test.use({ hasTouch: true });
 
   // #1560 / #1611: measured Duo viewports use native env() overrides; other sizes pin the existing bar geometry.
-  for (const { name, width, height, inset, state, barHeight, sideHeight, goHeight } of [
-    { name: 'Duo browser landscape', width: 871, height: 553, inset: 34, state: 'duo-browser-landscape', barHeight: 90, sideHeight: 48, goHeight: 62 },
-    { name: 'Duo home landscape', width: 867, height: 669, inset: 34, state: 'duo-home-landscape', barHeight: 90, sideHeight: 48, goHeight: 62 },
-    { name: 'phone portrait', width: 390, height: 844, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 78 },
-    { name: 'phone landscape', width: 844, height: 390, inset: 0, state: 'profile-active', barHeight: 56, sideHeight: 48, goHeight: 62 },
-    { name: 'tablet portrait', width: 768, height: 1024, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 78 },
-    { name: 'desktop', width: 1280, height: 800, inset: 0, state: 'profile-active', barHeight: 80, sideHeight: 66, goHeight: 94 },
+  for (const { name, width, height, inset, state, barHeight, sideHeight, goHeight, goWidth } of [
+    { name: 'Duo browser landscape', width: 871, height: 553, inset: 34, state: 'duo-browser-landscape', barHeight: 90, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'Duo home landscape', width: 867, height: 669, inset: 34, state: 'duo-home-landscape', barHeight: 90, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'phone portrait', width: 390, height: 844, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
+    { name: 'phone landscape', width: 844, height: 390, inset: 0, state: 'profile-active', barHeight: 56, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'tablet portrait', width: 768, height: 1024, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
+    { name: 'desktop', width: 1280, height: 800, inset: 0, state: 'profile-active', barHeight: 80, sideHeight: 66, goHeight: 70, goWidth: 138 },
   ]) {
     test(`home #1611: ${name} bar fits its buttons and normal spacing`, async ({ page, context }, info) => {
       await page.setViewportSize({ width, height });
@@ -356,6 +356,7 @@ test.describe('home bottom bar touch geometry', () => {
       expectPx(facts.bar.height - inset, barHeight - inset, facts.homeK || facts.k, 'bar including the measured safe area');   // the device inset is window pixels and not scaled
       expectPx(facts.sideHeight, sideHeight, facts.homeK || facts.k, 'side button height');
       expectPx(facts.buttons.find(b => b.id === 'm-playbig')!.height, goHeight, facts.homeK || facts.k, 'Play button height');
+      expectPx(facts.buttons.find(b => b.id === 'm-playbig')!.width, goWidth, facts.homeK || facts.k, 'Play button width');   // #3080
       if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual((48 + 8) * (facts.homeK || facts.k) + inset);
     });
   }
@@ -374,7 +375,7 @@ test.describe('home bottom bar touch geometry', () => {
   }
 });
 
-// #1739: phones in landscape keep the short-screen brand, also below 701 px width, so the stage above the quick-play row keeps room for the wobble.
+// #1739: phones in landscape keep the short-screen brand, also below 701 px width, so the stage above the row with the event and Again keeps room for the wobble.
 for (const [width, height] of [[640, 360], [844, 390]]) {
   test(`home #1739: the brand leaves the wobble its stage at ${width}x${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
@@ -395,7 +396,7 @@ for (const [width, height] of [[640, 360], [844, 390]]) {
     expect(facts.tagline.text, 'the tagline is shown').not.toBe('');
     expect(facts.tagline.left).toBeGreaterThanOrEqual(0);
     expect(facts.tagline.right).toBeLessThanOrEqual(width);
-    // Stage = 4 px below the brand to 8 px above the quick-play row, with an 80 px floor (src/app/menu-scene-layout.ts).
+    // Stage = 4 px below the brand to 8 px above the row with the event and Again, with an 80 px floor (src/app/menu-scene-layout.ts).
     expect(facts.quickTop - 8 - (facts.brandBottom + 4), 'stage height left by the brand').toBeGreaterThanOrEqual(80);
   });
 }

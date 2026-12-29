@@ -55,6 +55,17 @@ test('a points quest says Custom matches count and lists no Custom mode as cross
   await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).not.toContainText('15 Punkten');
 });
 
+test('the help says how a Bonus Run counts: one win, one match, or not at all (#3099)', async ({ page }) => {
+  for (const [kind, line, crossed] of [['standard', 'zählt als ein Sieg', 0], ['completed', 'zählt als ein Match', 0], ['custom', null, 1], ['points', null, 0]] as const) {
+    await openQuest(page, `quests-help-${kind}`, '&verify=off');
+    const panel = page.frameLocator('iframe[aria-label$="· closed"]').locator('[data-quest-row]').first();
+    await panel.locator('.helpbtn').click();
+    await expect(panel.locator('.helppanel .hp-list li[data-mode="run"]')).toHaveCount(crossed);
+    await expect(panel.locator('.helppanel .hp-run')).toHaveCount(line ? 1 : 0);
+    if (line) await expect(panel.locator('.helppanel .hp-run')).toContainText(line);
+  }
+});
+
 test('quest entry is reachable in the phone home composition', async ({ page }) => {
   await navigateCase(page, 'home-profile', { query: '&verify=off&viewport=390x844' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
@@ -77,10 +88,12 @@ for (const viewport of ['320x568', '1280x800']) {
     await expect(nudge).toBeHidden();
     await expect(pill).toBeFocused();
     await pill.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    // The gold balance is a button that opens the wardrobe showcase (#2296), so it is the next stop after the profile row.
-    await expect(frame.locator('#m-gold')).toBeFocused();
-    await frame.locator('#m-gold').press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
-    await expect(frame.locator('#m-news-icon')).toBeFocused();   // then the top-right rail; the Quests entry lives in the bottom bar (#1126)
+    // The top row in reading order (#3080): Watch, Ranking, News in the row, News first on an upright phone, then the gold balance, a button that opens the wardrobe showcase (#2296).
+    const icons = viewport === '320x568' ? ['#m-news-icon', '#m-replays1', '#m-board1'] : ['#m-replays1', '#m-board1', '#m-news-icon'];
+    for (const id of [...icons, '#m-gold']) {
+      await expect(frame.locator(id)).toBeFocused();
+      if (id !== '#m-gold') await frame.locator(id).press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    }
   });
 }
 

@@ -34,6 +34,8 @@ export const trQuests = {
   "quests.help.customMin": "Özel kurallarda maç, set başına 15 puandan itibaren sayılır.",
   "quests.help.customMild": "Özel kurallarda yalnızca şu değişiklikler sayılır: Set, 15+ puan, Turbo, yüksek file, Yakalama, Hızlanan seri, Ay zıplaması.",
   "quests.help.customAny": "Özel kurallar da sayılır, hangi ayar olursa olsun.",
+  "quests.help.runMatch": "Bir Bonus Koşusu, ilk maçından sonra tek maç sayılır.",
+  "quests.help.runWin": "Bir Bonus Koşusu, üçüncü galibiyetinden sonra tek galibiyet sayılır.",
   "quests.help.customReq": "Yalnızca Özel kurallarla sayılır: {modifier}, set başına en az 15 puan.",
   "quests.help.D01": "Bir maçı normal şekilde bitir.",
   "quests.help.points": "{n} puan topla. Yalnızca normal biten maçlar sayılır.",

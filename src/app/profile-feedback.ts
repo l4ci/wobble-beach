@@ -26,7 +26,7 @@ import { uiSound } from '../audio/ui-sounds';
 /** The DOM-bound leaves the feedback reaches; wiring passes the real ones, tests pass fakes. */
 export interface FeedbackPorts {
   toast: typeof toast;
-  /** Redraws the profile button (level ring); null xp hides the level. */
+  /** Redraws the profile button (level and progress bar); null xp hides the level. */
   profileButton: typeof updateProfileButton;
   /** The result of a finished match could not be saved. */
   resultNotSaved: () => void;

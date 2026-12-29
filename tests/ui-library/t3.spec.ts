@@ -91,7 +91,7 @@ test('home: guest locks the wardrobe and hides gold, a profile unlocks them; sho
   await expect(frame.locator('#m-inv1')).toBeVisible();
   await expect(frame.locator('#m-shop1')).toHaveCount(0);   // removed from every home state
   await expect(frame.locator('#m-gold')).toBeVisible();
-  await expect(frame.locator('.home-quick [data-quick]')).toHaveCount(2);   // Gegen Bot and Online; 2 players and the tournament stay behind Spielen (#1126)
+  await expect(frame.locator('.home-quick [data-quick]')).toHaveCount(0);   // the mode buttons went with Again (#3080)
   frame = await openCase(page, 'home-event');
   await expect(frame.locator('#m-event')).toBeVisible();
   await expect(frame.locator('#m-event-name')).not.toBeEmpty();
@@ -320,8 +320,8 @@ for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of L
 }
 
 for (const viewport of ['844x390', '740x360', '640x360']) {
-  test(`home #1096: empty and full histories retain compact entries at ${viewport}`, async ({ page }) => {
-    for (const id of ['home-history-empty', 'home-history-full']) {
+  test(`home #1096: the home without and with Again keeps compact entries at ${viewport}`, async ({ page }) => {
+    for (const id of ['home-again-none', 'home-again-bot']) {
       const frame = await openCase(page, id, { query: `&viewport=${viewport}` });
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-step1').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
@@ -332,12 +332,12 @@ for (const viewport of ['844x390', '740x360', '640x360']) {
           if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
         }
       });
-      await expect(frame.locator('.home-quick button')).toHaveCount(3);
+      await expect(frame.locator('.home-quick button:visible')).toHaveCount(id === 'home-again-none' ? 1 : 2);
       for (const selector of ['#m-inv1', '#m-quests', '#m-ach1']) {
         await expect(frame.locator(selector)).toHaveCSS('height', '48px');
       }
-      await expect(frame.locator('#m-playbig')).toHaveCSS('height', '62px');
-      for (const button of await frame.locator('.home-quick button').all()) {
+      await expect(frame.locator('#m-playbig')).toHaveCSS('height', '48px');
+      for (const button of await frame.locator('.home-quick button:visible').all()) {
         const height = await button.evaluate(el => el.getBoundingClientRect().height);
         expect(height).toBeGreaterThanOrEqual(32);
         expect(height).toBeLessThan(40);
@@ -561,14 +561,18 @@ test('danger link: the box expands, arms the final button and collapses on cance
   await expect(page.locator('#events')).toContainText('confirm.go');
 });
 
-test('news: the round icon with the unread badge shows on every size, the desktop panel is gone (#1126)', async ({ page }) => {
+test('news: the round icon with the unread dot shows on every size, the desktop panel is gone (#1126)', async ({ page }) => {
   let frame = await openCase(page, 'home-news', { query: '&verify=off' });
   await expect(frame.locator('#m-news-panel')).toHaveCount(0);
   await expect(frame.locator('#m-news-icon')).toBeVisible();
-  await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
+  await expect(frame.locator('#m-news-badge')).toBeVisible();
+  await expect(frame.locator('#m-news-badge')).toHaveText('');
+  await expect(frame.locator('#m-news-icon')).toHaveAttribute('aria-label', new RegExp(HOME_NEWS_UNREAD));
   frame = await openCase(page, 'home-news', { query: '&viewport=390x844&verify=off' });
   await expect(frame.locator('#m-news-icon')).toBeVisible();
-  await expect(frame.locator('#m-news-badge')).toHaveText(HOME_NEWS_UNREAD);
+  await expect(frame.locator('#m-news-badge')).toBeVisible();
+  await expect(frame.locator('#m-news-badge')).toHaveText('');
+  await expect(frame.locator('#m-news-icon')).toHaveAttribute('aria-label', new RegExp(HOME_NEWS_UNREAD));
 });
 
 test('news: overlay shows the entry, the oldest post has Older disabled and the X returns', async ({ page }) => {
@@ -750,23 +754,21 @@ test('Snowman swatch is distinct from White; an unowned Snowman is not listed (#
   await expect(frame.locator('#inv-grid .inv-main[data-part="Schneemann"]')).toHaveCount(0);
 });
 
-test('home: empty, full, locked and career play histories render their declared states', async ({ page }) => {
-  for (const [id, state] of [['home-history-empty', 'history-empty'], ['home-history-full', 'history-full'], ['home-history-locked', 'history-locked'], ['home-history-career', 'history-career']]) {
-    const frame = await openCase(page, id);
-    await expect(frame.locator('.home-quick button')).toHaveCount(3);
+test('home: Again renders its declared state for each mode, without a match, on a phone and with an open match (#3080)', async ({ page }) => {
+  for (const [id, state] of [...['bot', '2p', 'bots', 'career', 'online', 'tournament'].map(mode => [`home-again-${mode}`, 'again']), ['home-again-none', 'again-absent'], ['home-again-phone', 'again-absent'], ['home-again-closed', 'again-closed']]) {
+    await openCase(page, id);
     const rows = await page.locator(`#expectations li[data-state="${state}"]`).all();
-    expect(rows.length, state).toBeGreaterThan(0);
+    expect(rows.length, id).toBeGreaterThan(0);
     for (const row of rows) await expect(row).toHaveAttribute('data-status', 'pass');
     await expect(page.locator('#diagnostics')).toHaveText('');
   }
 });
 
-test('home: the Career quick play button opens the career screen from home, no match (#1839, #2408)', async ({ page }) => {
-  const frame = await openCase(page, 'home-history-career');
+test('home: Again calls the repeat action once (#3080)', async ({ page }) => {
+  const frame = await openCase(page, 'home-again-career');
   await settleHome(frame);
-  await frame.locator('.home-quick [data-quick="career"]').click();
-  await expect(page.locator('#events')).toContainText('career.open: "menu"');
-  await expect(page.locator('#events')).not.toContainText('career.start');
+  await frame.locator('#m-again').click();
+  await expect(page.locator('#events')).toContainText('match.again');
 });
 
 // #1441: on a phone each VS plate keeps its mark and name on one line; level or difficulty sits below; nothing leaves the board.

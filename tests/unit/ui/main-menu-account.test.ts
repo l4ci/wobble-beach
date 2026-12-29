@@ -40,7 +40,7 @@ it('942 hides the news badge until identity resolves, then uses the account visi
   account.view.session = { accountId: 'a', previousVisit: '2026-11-11T23:59:59Z' };
   account.ready = true;
   m.handle.render();
-  expect(badge.textContent).toBe(String(NEWS.filter(e => e.date >= '2026-11-11').length));
+  expect(m.d.get('m-news-icon').attrs.get('aria-label')).toContain(String(NEWS.filter(e => e.date >= '2026-11-11').length));
   expect(badge.hidden).toBe(false);
 });
 
@@ -55,11 +55,11 @@ it('3082 a running playtest is one more unread item until the news was opened; a
   m.handle.render();
   expect(badge.hidden).toBe(true);
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-14T12:00:00Z'));
-  const both = mount({ enabled: false }), count = both.d.get('m-news-badge'), posts = Number(count.textContent);
+  const both = mount({ enabled: false }), unread = () => Number(/\d+/.exec(both.d.get('m-news-icon').attrs.get('aria-label')!)![0]), posts = unread();
   expect(posts).toBeGreaterThan(1);
   (both.ctx as { playtest?: object }).playtest = {};
   both.handle.render();
-  expect(count.textContent).toBe(String(posts + 1));
+  expect(unread()).toBe(posts + 1);   // the dot carries no number (#3080): the accessible name does
   const waiting = mount({ enabled: true, ready: false });
   (waiting.ctx as { playtest?: object }).playtest = {};
   waiting.handle.render();

@@ -8,6 +8,11 @@
 /* The menu hangs under its button, which stays bright above the dim. */
 .modal-pop.pm-pop{align-items:flex-start;justify-content:flex-start;padding:calc(var(--home-top) + var(--ctl-h) + 12px) 12px 12px var(--home-edge);background:rgba(var(--overlay-rgb),.35)}
 #m-step1:has(> #m-profiles:not([hidden])) .home-top{z-index:6}
+/* On an upright phone the icons are a column that reaches behind this card (#3080): there only the profile button and the gold stand in front. */
+@media (max-width:600px) and (orientation:portrait){
+  #m-step1:has(> #m-profiles:not([hidden])) .home-top{z-index:auto}
+  #m-step1:has(> #m-profiles:not([hidden])) .home-top :is(.pfpill-wrap,.gold-chip){z-index:6}
+}
 .pm-board{display:flex;flex-direction:column;box-sizing:border-box;width:min(350px,100%);max-height:100%;overflow:hidden;border:4px solid var(--ink);border-radius:20px;background:linear-gradient(#f3e2b8,#e9d09a);box-shadow:0 8px 0 var(--ink);color:var(--ink)}
 .pm-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;padding:8px;scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent}
 .pm-row{flex:none;display:flex;align-items:center;gap:11px;width:100%;min-height:54px;padding:3px 12px 3px 6px;border:0;border-radius:13px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
