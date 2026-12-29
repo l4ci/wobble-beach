@@ -33,6 +33,7 @@ import { appendHistory, gitIdentity, historyPath } from './gate-history-file.mjs
 const gateStarted = Date.now();
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
+const identity = gitIdentity(root); // before anything runs: the commit this gate speaks for
 const args = process.argv.slice(2);
 const flag = name => args.includes(name);
 const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : fallback; };
@@ -185,11 +186,14 @@ await far?.ended;
 const uncovered = [];
 if (two?.full) for (const [suite, full] of Object.entries(two.full)) {
   const own = groups.filter(g => g.suite === suite);
-  if (own.every(g => done.get(g.name)?.ok)) uncovered.push(...coverageProblems(suite, full, own.map(g => existsSync(g.env.WB_RAN_TESTS) ? parseRecord(readFileSync(g.env.WB_RAN_TESTS, 'utf8')).ran : [])));
+  if (own.every(g => done.get(g.name)?.ok)) uncovered.push(...coverageProblems(suite, full, own.map(g => ({
+    ran: existsSync(g.env.WB_RAN_TESTS) ? parseRecord(readFileSync(g.env.WB_RAN_TESTS, 'utf8')).ran : [], away: Boolean(done.get(g.name).machine),
+  }))));
 }
-if (uncovered.length) failed = true;
+// The second machine checks its tree itself; this one must also end with the tree the gate started with.
+const endTree = two?.full ? gitIdentity(root).tree : identity.tree;
+if (uncovered.length || endTree !== identity.tree) failed = true;
 
-const identity = gitIdentity(root);
 console.log('\ngate summary');
 if (two?.full) console.log(`  tree ${identity.tree}${[...done.values()].some(r => r.machine) ? ' on both machines' : ''}`);
 for (const g of groups) {
@@ -199,7 +203,8 @@ for (const g of groups) {
   for (const line of summaryLines(readFileSync(r.logPath, 'utf8'))) console.log(`      ${line}`);
 }
 if (two?.full) {
-  if (uncovered.length) console.log(`\ngate: FAILED: the tests that ran are not the full list (${uncovered.length})\n${uncovered.slice(0, 40).map(line => `  ${line}`).join('\n')}`);
+  if (endTree !== identity.tree) console.log(`\ngate: FAILED: the tree of this checkout changed during the run, now ${endTree}`);
+  if (uncovered.length) console.log(`\ngate: FAILED: not every test ran once (${uncovered.length})\n${uncovered.slice(0, 40).map(line => `  ${line}`).join('\n')}`);
   else if (!failed) console.log(`  every test ran once: ${Object.entries(two.full).map(([suite, full]) => `${suite} ${full.length}`).join(', ')}`);
 }
 // Drift never changes the exit code; it only has to stay visible until the round-end renewal.
@@ -218,11 +223,12 @@ if (failed) {
 }
 try {
   const file = historyPath(root);
-  const warning = appendHistory(file, historyRecord({
+  const record = historyRecord({
     time: new Date().toISOString(), ...identity, steps, wallMs: Date.now() - gateStarted, changed: flag('--changed'), jobs: concurrency,
     load1: loadavg()[0], cpus: cpus().length,
     groups: groups.filter(g => done.has(g.name)).map(g => { const r = done.get(g.name); return { name: g.name, ok: r.ok, code: r.code, ms: r.ms, machine: r.machine, log: readFileSync(r.logPath, 'utf8') }; }),
-  }));
+  });
+  const warning = appendHistory(file, { ...record, ok: record.ok && !failed }); // the checks after the steps count too
   console.log(warning ?? `gate: history appended to ${file}`);
 } catch (error) { console.log(`gate: could not write the history (${error.message})`); }
 process.exit(failed || done.size < groups.length ? 1 : 0);

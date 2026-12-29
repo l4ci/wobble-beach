@@ -17,9 +17,11 @@ const line = t => (t.project ? '[' + t.project + '] › ' : '') + t.file + ' ›
 const chosen = args.includes('--test-list') ? fs.readFileSync(args[args.indexOf('--test-list') + 1], 'utf8').split('\\n') : all.map(line);
 const planned = all.filter(t => chosen.includes(line(t)));
 const out = [{ planned }];
-if (!args.includes('--list')) for (const t of planned) if (env.FAKE_SKIP !== t.id) out.push({ ran: t.id, project: t.project, status: 'passed' });
+if (!args.includes('--list')) for (const t of planned) if (env.FAKE_LOSE !== t.id) out.push({ ran: t.id, project: t.project, status: env.FAKE_SKIPPED === t.id ? 'skipped' : env.FAKE_FAIL === t.id ? 'failed' : 'passed' });
 fs.writeFileSync(env.WB_RAN_TESTS, [...out, { end: 'passed' }].map(l => JSON.stringify(l) + '\\n').join(''));
-console.log('  ' + planned.length + ' passed (1s)');
+const red = !args.includes('--list') && planned.some(t => t.id === env.FAKE_FAIL);
+console.log(red ? '  1 failed\\n    [desktop] › a.spec.ts:1:1 › works' : '  ' + planned.length + ' passed (1s)');
+process.exitCode = red ? 1 : 0;
 `;
 const PNPM = `#!/bin/sh
 [ "$1" = install ] && exit 0
@@ -36,13 +38,13 @@ function makeRepo() {
   for (const [name, text] of [['playwright', PLAYWRIGHT], ['pnpm', PNPM], ['flock', '#!/bin/sh\nexit 0\n']] as const) { writeFileSync(join(bin, name), text); chmodSync(join(bin, name), 0o755); }
   writeFileSync(join(here, '.gitignore'), 'tests/visual/__out__/\n');
   writeFileSync(join(here, 'package.json'), JSON.stringify({ type: 'module', scripts: {
-    'build:test': 'true', 'build:cloud:test': 'true', check: 'true', 'check:ui-library': 'true', 'test:assets': 'true', 'test:deploy': 'true',
+    'build:test': 'true', 'build:cloud:test': 'true', check: 'true', 'check:ui-library': 'true', 'test:assets': 'true', 'test:deploy': 'sh "${FAKE_DEPLOY:-/dev/null}"',
     'test:visual': 'pnpm build:test && pnpm build:cloud:test && playwright test', 'test:engines': 'playwright test -c engines.config',
     'test:ui-library': 'playwright test -c ui.config', 'test:accounts': 'playwright test -c accounts.config',
   } }));
   git(here, 'init', '-q'); git(here, 'add', '.'); git(here, 'commit', '-qm', 'one'); git(dir, 'clone', '-q', here, 'there');
   const path = `${bin}:${process.env.PATH}`;
-  const gate = (options: { run?: string; env?: Record<string, string> } = {}) => new Promise<{ code: number; out: string; history: { ok: boolean; tree: string; results: Record<string, { machine?: string }> } }>((resolve, reject) => {
+  const gate = (options: { run?: string; env?: Record<string, string> } = {}) => new Promise<{ code: number; out: string; history: { ok: boolean; tree: string; results: Record<string, { machine?: string; exit?: number }> } }>((resolve, reject) => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ name: 'box', run: options.run ?? `env PATH='${bin}':"$PATH" bash -s`, directory: join(dir, 'there') }));
     const { PORT: _port, ROTA_PORT_BASE: _base, ...env } = process.env;
     execFile(process.execPath, ['scripts/gate.mjs', '--serial', '--remote'], { cwd: here, encoding: 'utf8', env: { ...env, PATH: path, WB_BROWSER_WORKERS: '0', WB_GATE_REMOTE: join(dir, 'settings.json'), WB_GATE_HISTORY: join(dir, 'history.jsonl'), ...options.env } },
@@ -77,8 +79,39 @@ describe.concurrent('gate --remote', { timeout: 15_000 }, () => {
   });
 
   it('is red when a test did not run, although every step passed', async ({ repo, expect }) => {
-    const { code, out } = await repo.gate({ env: { FAKE_SKIP: 'visualdesktop' } });
+    const { code, out, history } = await repo.gate({ env: { FAKE_LOSE: 'visualdesktop' } });
+    expect(history.ok).toBe(false);
     expect(out).toContain('visual: did not run: [desktop] › a.spec.ts › works');
     expect(code).toBe(1);
+  });
+
+  it('is red when a test was skipped on the second machine only', async ({ repo, expect }) => {
+    const { code, out } = await repo.gate({ env: { FAKE_SKIPPED: 'visualdesktop' } });
+    expect(out).toContain('visual: skipped on the second machine (add it to LOCAL_ONLY or REMOTE_SKIPS): [desktop] › a.spec.ts › works');
+    expect(code).toBe(1);
+  });
+
+  it('stays green when a test is skipped on this machine, as without --remote', async ({ repo, expect }) => {
+    expect((await repo.gate({ env: { FAKE_SKIPPED: 'visualwebkit' } })).code).toBe(0);
+    expect((await repo.gate({ run: 'false', env: { FAKE_SKIPPED: 'visualdesktop' } })).code).toBe(0);
+  });
+
+  it('is red when a test fails on the second machine, and does not run it again here', async ({ repo, expect }) => {
+    const { code, out, history } = await repo.gate({ env: { FAKE_FAIL: 'visualdesktop' } });
+    expect(out).toMatch(/x visual-away FAILED .* on box/);
+    expect(out).not.toContain('it runs on this machine');
+    expect(code).toBe(1);
+    expect(history.ok).toBe(false);
+    expect(history.results['visual-away']).toMatchObject({ machine: 'box', exit: 1 });
+  });
+
+  it('is red when the tree of this checkout changed during the run, and names the tree it started with', async ({ repo, expect }) => {
+    const script = join(repo.dir, 'commit.sh');
+    writeFileSync(script, 'echo x > late.txt; git add late.txt; git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm late\n');
+    const { code, out, history } = await repo.gate({ env: { FAKE_DEPLOY: script } });
+    expect(out).toContain(`tree ${repo.tree}`);
+    expect(out).toMatch(/the tree of this checkout changed during the run/);
+    expect(code).toBe(1);
+    expect(history).toMatchObject({ ok: false, tree: repo.tree });
   });
 });

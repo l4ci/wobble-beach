@@ -25,16 +25,24 @@ export const LOCAL_ONLY = [
   { suite: 'ui-library', file: 'icon-adapters.spec.ts', title: 'device chip boxes retain height and normalize former emoji advances', why: 'measures the emoji font of the Mac' },
   { suite: 'ui-library', file: 'icon-adapters.spec.ts', title: 'rule chip boxes retain height and normalize former emoji advances', why: 'measures the emoji font of the Mac' },
   { suite: 'ui-library', file: 'tile-names.spec.ts', title: 'every wardrobe name is whole and the prices of a row share one baseline', why: 'letter widths differ on Linux in some languages' },
+  { suite: 'ui-library', file: 'font-fallback.spec.ts', title: 'the metric-matched fallback faces keep the width and line height of the web fonts', why: 'measures the local Arial fonts and skips without them' },
 ];
+
+/**
+ * Tests that may skip on the second machine because they skip on this one too, in the form of LOCAL_ONLY. Any other skip there makes the
+ * gate red: the test would have run on no machine. Empty today, since the Chromium tests skip nothing on a Mac.
+ */
+export const REMOTE_SKIPS = [];
+
+const matches = (entry, suite, test) => entry.suite === suite && entry.file === test.file && (!entry.title || test.titles.some(title => title.startsWith(entry.title)));
 
 /** Splits a suite's full list: every test goes to exactly one side, an unknown project to `local`. */
 export function splitTests(suite, tests) {
   const projects = REMOTE_PROJECTS[suite] ?? [];
-  const pinned = LOCAL_ONLY.filter(e => e.suite === suite);
   const local = [], remote = [];
   for (const test of tests) {
     const here = !projects.includes(test.project)
-      || pinned.some(e => e.file === test.file && (!e.title || test.titles.some(title => title.startsWith(e.title))));
+      || LOCAL_ONLY.some(entry => matches(entry, suite, test));
     (here ? local : remote).push(test);
   }
   return { local, remote };
@@ -61,20 +69,26 @@ export function parseRecord(text) {
   return record;
 }
 
-/** What is wrong when `runs` (one `ran` list per run) should hold every test of the full list exactly once. Empty when nothing is. */
-export function coverageProblems(suite, full, runs) {
+/**
+ * What is wrong when `runs` (`{ ran, away }`, away for the second machine) should hold every test of the full list exactly once. Empty when
+ * nothing is. A test skipped on the second machine did not run, unless `skips` lists it.
+ */
+export function coverageProblems(suite, full, runs, skips = REMOTE_SKIPS) {
   if (full.length === 0) return [`${suite}: the full list of tests is empty`];
   const key = test => `${test.id} [${test.project}]`;
-  const counts = new Map(full.map(test => [key(test), 0]));
+  const seen = new Map(full.map(test => [key(test), { count: 0, skipped: false }]));
   const problems = [];
-  for (const test of runs.flat()) {
-    if (counts.has(key(test))) counts.set(key(test), counts.get(key(test)) + 1);
-    else problems.push(`${suite}: not in the full list: ${key(test)}`);
+  for (const { ran, away } of runs) for (const test of ran) {
+    const entry = seen.get(key(test));
+    if (!entry) { problems.push(`${suite}: not in the full list: ${key(test)}`); continue; }
+    entry.count++;
+    if (away && test.status === 'skipped') entry.skipped = true;
   }
   for (const test of full) {
-    const count = counts.get(key(test));
+    const { count, skipped } = seen.get(key(test));
     if (count === 0) problems.push(`${suite}: did not run: ${nameOf(test)}`);
     if (count > 1) problems.push(`${suite}: ran ${count} times: ${nameOf(test)}`);
+    if (skipped && !skips.some(entry => matches(entry, suite, test))) problems.push(`${suite}: skipped on the second machine (add it to LOCAL_ONLY or REMOTE_SKIPS): ${nameOf(test)}`);
   }
   return problems;
 }

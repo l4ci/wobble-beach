@@ -38,7 +38,7 @@ const it = base.extend<{ box: ReturnType<typeof makeBox> }>({
   box: async ({ task: _task }, use) => { const box = makeBox(); await use(box); rmSync(box.dir, { recursive: true, force: true }); },
 });
 
-describe.concurrent('startRemote', () => {
+describe.concurrent('startRemote', { timeout: 15_000 }, () => {
   it('runs the steps on the tested commit and brings back exit code, log and record', async ({ box: { here, there, start }, expect }) => {
     const results = await start([[step('a', 'cat new.txt "$WB_TEST_LIST"', green)], [step('b', green, 'exit 3')]], {}, ['echo built']);
     expect(results.a).toMatchObject({ code: 0, log: expect.stringContaining('only in the tested commit\n[desktop] › a') });
@@ -101,6 +101,23 @@ describe.concurrent('startRemote', () => {
     expect((await start([[step('a', green)]])).a.lost).toContain('holds its lock');
     tool('flock', 'exit 0'); tool('pnpm', 'exit 1');
     expect((await start([[step('a', green)]])).a.lost).toContain('pnpm install failed');
+  });
+
+  it('keeps two runs at the same time apart', async ({ box: { dir, here, there, tool, settings }, expect }) => {
+    // A real lock on descriptor 9, held by the shell, and an install slow enough for the other run to arrive.
+    tool('flock', `exec perl -e 'use Fcntl q(:flock); open(my $f, ">&=9") or exit 1; flock($f, LOCK_EX) or exit 1'`);
+    tool('pnpm', 'sleep 0.5');
+    const other = join(dir, 'other');
+    git(dir, 'clone', '-q', here, other);
+    writeFileSync(join(other, 'new.txt'), 'the other commit\n');
+    git(other, 'add', 'new.txt'); git(other, 'commit', '-qm', 'three');
+    const show = (root: string, text: string) => {
+      const run = startRemote({ settings: settings({ directory: there }), root, job: { builds: [], lanes: [[step('a', `echo ${text}; cat new.txt`, green)]] } });
+      return Promise.all([run.steps.get('a')!, run.ended]).then(([result]) => result);
+    };
+    const [first, second] = await Promise.all([show(here, 'job-one'), show(other, 'job-two')]);
+    expect(first.log).toContain('\njob-one\nonly in the tested commit\n');
+    expect(second.log).toContain('\njob-two\nthe other commit\n');
   });
 
   it('does not send a checkout with uncommitted files', async ({ box: { here, start }, expect }) => {

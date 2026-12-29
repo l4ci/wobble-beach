@@ -43,10 +43,11 @@ export function remoteScript({ directory, lockWaitSeconds, beatSeconds, bundleBy
   ( while sleep ${beatSeconds} > /dev/null 2>&1; do say '{"beat":true}' || exit; done ) < /dev/null 9>&- & beat=$!
   trap 'kill $beat 2>/dev/null' EXIT
   mkdir -p .git/gate-remote
-  ${take} .git/gate-remote/bundle ${bundleBytes} || fail "the commit did not arrive"
-  ${take} .git/gate-remote/job.json ${jobBytes} || fail "the job did not arrive"
+  # The lock comes first: a second run must not replace the files of the one that holds it. Its bytes wait in the pipe.
   exec 9> .git/gate-remote/lock
   flock -w ${lockWaitSeconds} 9 || fail "another run holds its lock"
+  ${take} .git/gate-remote/bundle ${bundleBytes} || fail "the commit did not arrive"
+  ${take} .git/gate-remote/job.json ${jobBytes} || fail "the job did not arrive"
   ${bundleBytes ? 'git fetch -q .git/gate-remote/bundle HEAD < /dev/null || fail "it cannot read the commit"' : ':'}
   git checkout -q --detach --force ${commit} < /dev/null || fail "it cannot check out the commit"
   git clean -fdq -e node_modules < /dev/null

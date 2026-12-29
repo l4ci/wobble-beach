@@ -22,6 +22,11 @@ describe('splitTests', () => {
     expect(splitTests('ui-library', [chips, other])).toEqual({ local: [chips], remote: [other] });
   });
 
+  it('keeps the font test here that skips on a machine without Arial', () => {
+    const font = t('1', 'chromium', 'font-fallback.spec.ts', 'the metric-matched fallback faces keep the width and line height of the web fonts');
+    expect(splitTests('ui-library', [font])).toEqual({ local: [font], remote: [] });
+  });
+
   it('puts a test of an unknown project on this machine', () => {
     const odd = t('1', 'firefox', 'home-fit.spec.ts', 'fits');
     expect(splitTests('visual', [odd])).toEqual({ local: [odd], remote: [] });
@@ -67,20 +72,31 @@ describe('parseRecord', () => {
 describe('coverageProblems', () => {
   const a = t('1', 'desktop', 'a.spec.ts', 'x'), b = t('1', 'mobile', 'a.spec.ts', 'x');
   const ran = (test: typeof a, status = 'passed') => ({ id: test.id, project: test.project, status });
+  const here = (...tests: ReturnType<typeof ran>[]) => ({ ran: tests, away: false });
+  const there = (...tests: ReturnType<typeof ran>[]) => ({ ran: tests, away: true });
   it('is empty when every test ran once over all machines', () => {
-    expect(coverageProblems('visual', [a, b], [[ran(a)], [ran(b)]])).toEqual([]);
+    expect(coverageProblems('visual', [a, b], [here(ran(a)), there(ran(b))])).toEqual([]);
   });
   it('names a missing test', () => {
-    expect(coverageProblems('visual', [a, b], [[ran(a)], []])).toEqual(['visual: did not run: [mobile] › a.spec.ts › x']);
+    expect(coverageProblems('visual', [a, b], [here(ran(a)), there()])).toEqual(['visual: did not run: [mobile] › a.spec.ts › x']);
   });
   it('names a test that ran on both machines', () => {
-    expect(coverageProblems('visual', [a], [[ran(a)], [ran(a)]])).toEqual(['visual: ran 2 times: [desktop] › a.spec.ts › x']);
+    expect(coverageProblems('visual', [a], [here(ran(a)), there(ran(a))])).toEqual(['visual: ran 2 times: [desktop] › a.spec.ts › x']);
   });
   it('names a test the full list does not hold', () => {
-    expect(coverageProblems('visual', [a], [[ran(a)], [ran(b)]])).toEqual(['visual: not in the full list: 1 [mobile]']);
+    expect(coverageProblems('visual', [a], [here(ran(a)), there(ran(b))])).toEqual(['visual: not in the full list: 1 [mobile]']);
   });
   it('refuses an empty full list', () => {
-    expect(coverageProblems('visual', [], [[], []])).toEqual(['visual: the full list of tests is empty']);
+    expect(coverageProblems('visual', [], [here(), there()])).toEqual(['visual: the full list of tests is empty']);
+  });
+  it('names a test the second machine skipped, but not one skipped here', () => {
+    expect(coverageProblems('visual', [a, b], [here(ran(a, 'skipped')), there(ran(b, 'skipped'))]))
+      .toEqual(['visual: skipped on the second machine (add it to LOCAL_ONLY or REMOTE_SKIPS): [mobile] › a.spec.ts › x']);
+  });
+  it('accepts a skip there that is on the list of known skips', () => {
+    const known = [{ suite: 'visual', file: 'a.spec.ts', title: 'x', why: 'skips on every machine' }];
+    expect(coverageProblems('visual', [a], [there(ran(a, 'skipped'))], known)).toEqual([]);
+    expect(coverageProblems('ui-library', [a], [there(ran(a, 'skipped'))], known)).toHaveLength(1);
   });
 });
 

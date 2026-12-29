@@ -98,9 +98,9 @@ Each Playwright run uses 2 parallel tests unless `PW_WORKERS` (1 to 4) says othe
 
 The second machine gets the Chromium tests of the visual, UI library and engine suites and the whole accounts suite. Safari, the picture comparisons, `check`, assets and deploy stay here. Some Chromium tests also stay, because they compare with the reference pictures or measure letters and emoji that Linux draws differently. `LOCAL_ONLY` in `scripts/gate-split.mjs` lists them with the reason, and a unit test fails when a spec with a picture comparison is not in it. Reference pictures and tolerance are the same as without the flag.
 
-Before it starts, the gate asks Playwright for the full list of each suite and gives every test to one machine. Afterwards it compares the tests that ran with that list. A test that did not run, or ran twice, makes the gate red and is named in the summary.
+Before it starts, the gate asks Playwright for the full list of each suite and gives every test to one machine. Afterwards it compares the tests that ran with that list. A test that did not run, or ran twice, makes the gate red and is named in the summary. So does a test that was skipped on the second machine only: add it to `LOCAL_ONLY`, or to `REMOTE_SKIPS` when it skips here too.
 
-The second machine tests the same commit, sent as a git bundle over the connection. It checks the tree before the first step and after each one. Uncommitted files keep the whole gate on this machine. The summary and the history (`tree`, `machine` per step) say what ran where.
+The second machine tests the same commit, sent as a git bundle over the connection. It checks the tree before the first step and after each one. Uncommitted files keep the whole gate on this machine. If the tree here is another one at the end, the gate is red. The summary and the history (`tree`, `machine` per step) say what ran where.
 
 When the second machine does not wake up, cannot install, is silent for 90 seconds or ends a step without a complete record, its unfinished steps run here and the output gives the reason (`! visual-away did not finish on ...`). A failed test there is red, like a failed test here.
 
@@ -120,6 +120,8 @@ The second machine needs Linux with git, Node, pnpm, `flock` and Playwright's Ch
 ```
 
 `run` must start a bash there that reads its script from stdin. `wake`, `pause` and `resume` are optional and run here: `wake` ends with 0 once the machine answers, `pause` stops its idle sleep and should end by itself after a few hours, and `resume` takes the pause back after the run. More optional keys: `port` (24300, first of 40), `lockWaitSeconds` (600), `silenceSeconds` (90) and `maxMinutes` (90).
+
+Runs that use the second machine at the same time wait for each other on the lock `.git/gate-remote/lock` in that clone (`flock`). Other scripts that load the machine should take it too.
 
 `pnpm gate --remote --plan` prints the split without starting anything. For the merge gate and the train, add `--remote` to the `pnpm gate` command of `test.full` in the local rota settings.
 
