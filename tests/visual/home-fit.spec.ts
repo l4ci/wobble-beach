@@ -105,7 +105,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
       const zoom = await page.locator(id).evaluate(el => { let z = 1; for (let n: Element | null = el; n; n = n.parentElement) z *= Number.parseFloat(getComputedStyle(n).zoom) || 1; return z; });
       expectPx(b.width, 32, zoom, `${id} width`); expectPx(b.height, 32, zoom, `${id} height`);   // measured at 1280x800: 38.390625 for 32 x 1.2
     }
-    // The quick-play chips are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
+    // The event and Again are pills of at least 40px, 36px on a phone in landscape (the 32px control rule exempts them, see control-size.spec.ts) and stay below 56px.
     for (const id of ['#m-event', '#m-again']) {
       const b = (await page.locator(id).boundingBox())!;
       expect(b.height, `${id} height`).toBeGreaterThanOrEqual(height <= 450 ? 36 : 40);   // phones in landscape get the smaller chips (#1096)

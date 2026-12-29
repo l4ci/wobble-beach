@@ -375,7 +375,7 @@ test.describe('home bottom bar touch geometry', () => {
   }
 });
 
-// #1739: phones in landscape keep the short-screen brand, also below 701 px width, so the stage above the quick-play row keeps room for the wobble.
+// #1739: phones in landscape keep the short-screen brand, also below 701 px width, so the stage above the row with the event and Again keeps room for the wobble.
 for (const [width, height] of [[640, 360], [844, 390]]) {
   test(`home #1739: the brand leaves the wobble its stage at ${width}x${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
@@ -396,7 +396,7 @@ for (const [width, height] of [[640, 360], [844, 390]]) {
     expect(facts.tagline.text, 'the tagline is shown').not.toBe('');
     expect(facts.tagline.left).toBeGreaterThanOrEqual(0);
     expect(facts.tagline.right).toBeLessThanOrEqual(width);
-    // Stage = 4 px below the brand to 8 px above the quick-play row, with an 80 px floor (src/app/menu-scene-layout.ts).
+    // Stage = 4 px below the brand to 8 px above the row with the event and Again, with an 80 px floor (src/app/menu-scene-layout.ts).
     expect(facts.quickTop - 8 - (facts.brandBottom + 4), 'stage height left by the brand').toBeGreaterThanOrEqual(80);
   });
 }

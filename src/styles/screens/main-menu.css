@@ -92,8 +92,8 @@
   /* The row above the bar: the weekly event and Again (#3080). Two that do not fit side by side stand one above the other. Its height holds when it is empty. */
   /* The camera reads the top edge of this box as the end of the wobble's stage (menu-scene-layout.ts). So the box has a fixed height for each window
      and its buttons stand on its bottom edge: one line or two, the wobble and the beach behind the cards stay in place. `--row-h` is the room above the
-     buttons' old bottom edge, `--row-drop` how much lower the buttons stand now. */
-  .home-quick{--row-h:90px;--row-drop:4px;height:calc(var(--row-h) + var(--row-drop));position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;align-content:flex-end;justify-content:center}
+     buttons' old bottom edge, `--row-drop` how much lower the buttons stand now. In width it hugs the buttons. */
+  .home-quick{--row-h:90px;--row-drop:4px;height:calc(var(--row-h) + var(--row-drop));position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));width:fit-content;margin:0 auto;bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;align-content:flex-end;justify-content:center}
   .home-quick button{box-sizing:border-box;min-height:40px;max-width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 13px 0 9px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 14px/1.1 Fredoka,"Fredoka Fallback",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .home-quick button[hidden]{display:none}
   .again .dock-icon{width:20px;height:20px;flex:none}
