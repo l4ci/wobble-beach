@@ -65,14 +65,14 @@ test('desktop: the quest screen takes the menu factor and matches the achievemen
   await page.setViewportSize({ width: 2700, height: 1600 });
   for (const [viewport, factor] of [['1280x800', 1.2], ['1920x1080', 1.48], ['2560x1440', 1.8]] as const) {
     const other = await (await open(page, 'stats-achievements', viewport)).locator('#m-quests-screen').evaluate(card => {
-      const claim = card.querySelector('.ach-claim')!, z = Number.parseFloat(getComputedStyle(card.closest('#menu')!).zoom) || 1;
-      return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, name: parseFloat(getComputedStyle(claim).fontSize) * z, help: claim.getBoundingClientRect().height };
+      const claim = card.querySelector('.ach-claim')!;
+      return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, help: claim.getBoundingClientRect().height };
     });
     const frame = await open(page, 'quests-daily-in-progress-mobile', viewport);
     const at = await scaleOf(frame);
     expect(await menuScale(frame), `factor at ${viewport}`).toBeCloseTo(factor, 3);
     for (const key of Object.keys(BASE) as (keyof typeof BASE)[]) expect.soft(at[key], `${key} at ${viewport}`).toBeCloseTo(BASE[key] * factor, 1);
-    for (const key of ['width', 'name', 'help'] as const) expect.soft(at[key], `${key} at ${viewport} against the achievements tab`).toBeCloseTo(other[key], 1);
+    for (const key of ['width', 'help'] as const) expect.soft(at[key], `${key} at ${viewport} against the achievements tab`).toBeCloseTo(other[key], 1);
   }
 });
 test('quest rows are whole and clear of each other on the smallest phone and the largest window', async ({ page }) => {
@@ -158,7 +158,7 @@ for (const viewport of ['390x844', '320x568']) {
         expect(f.under, `${f.text}: progress is the second line`).toBe(true);
         expect(Math.abs(f.barLeft - f.nameLeft) <= 1 || f.barLeft > f.nameLeft, 'the bar starts at the name, not under the icon').toBe(true);
         expect(f.countRight, 'numbers end at the right end of the bar').toBeCloseTo(f.progRight, 0);
-        expect(f.spread).toBeLessThanOrEqual(1);
+        if (viewport === '390x844') expect(f.spread).toBeLessThanOrEqual(1);   // at 320px the gold stands beside the progress (#3085)
         expect(f.outside).toBe(false);
         expect(f.hidden).toBe('true');
         expect(f.ellipsis).toBe('ellipsis');

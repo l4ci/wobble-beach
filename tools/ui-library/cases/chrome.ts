@@ -98,7 +98,7 @@ const pauseActions: LibraryCase = {
   ...pauseMeta, ...decl('pause-actions'), title: 'Pause · resume, settings and leave labels',
   description: `The pause board (#1204): the X resumes like Escape, the footer holds the red leave button left of Resume, the body lists Settings, Stats and Quests. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
    obligations: [],
-  capabilities: 'Real pause factory; clicks emit match.resume, settings.open, stats.show and match.toMainMenu.',
+  capabilities: 'Real pause factory; clicks emit match.resume, settings.open, own.show and match.toMainMenu.',
   expectations: [
     { state: 'give-up', selector: '.actions .left #p-main.danger', text: key('menu.pause.giveUp') },
     { state: 'leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'bot') },
