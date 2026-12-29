@@ -42,7 +42,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
   await boot(page);
   await expect(entry(page), 'career entry not found').toBeVisible({ timeout: BOOT_TIMEOUT_MS });
   await expect(entry(page)).toHaveAccessibleName('Career, Next: Sunny');
-  await expect(entry(page).locator('.mode-sub')).toHaveText('Sunny');
+  await expect(entry(page).locator('.mode-tag')).toHaveText('Sunny');
   await entry(page).click();
   await expect(page).toHaveURL(/#\/career$/);
   await expect(page.locator('#m-career')).toHaveJSProperty('hidden', false);

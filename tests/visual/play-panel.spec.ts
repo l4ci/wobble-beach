@@ -120,7 +120,7 @@ test('#3084 AC-11: the event button opens the details on the home screen; the pa
 });
 
 // AC-6 and AC-13: one height, the rows, no name cut or broken in a word, 44 px targets; in every language and on every device shape.
-for (const [name, width, height, rows] of [['desktop', 1280, 800, 1], ['phone', 390, 844, 2], ['small phone', 320, 568, 2], ['landscape', 844, 390, 1], ['small landscape', 667, 375, 1]] as const) {
+for (const [name, width, height, rows] of [['desktop', 1280, 800, 1], ['phone', 390, 844, 2], ['small phone', 320, 568, 2], ['landscape', 844, 390, 1], ['small landscape', 667, 375, 1], ['low landscape', 640, 360, 1]] as const) {
   test(`#3084 AC-6/AC-13: same height in every tab, ${rows} row(s), names whole in 8 languages on a ${name} ${width}x${height} @desktop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const lang of ['en', 'de', 'es', 'fr', 'it', 'pl', 'da', 'tr']) {
@@ -135,12 +135,13 @@ for (const [name, width, height, rows] of [['desktop', 1280, 800, 1], ['phone', 
           const tiles = [...root.querySelectorAll<HTMLElement>('.play-tiles:not([hidden]) .modebtn:not([hidden])')], range = document.createRange();
           const broken = (e: HTMLElement) => [...e.textContent!.matchAll(/[^\s-]+/g)].some(m => { const text = document.createTreeWalker(e, NodeFilter.SHOW_TEXT).nextNode()!; range.setStart(text, m.index); range.setEnd(text, m.index + m[0].length); return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1; });
           const names = [...tiles.map(t => t.querySelector<HTMLElement>('.mode-name')!), ...root.querySelectorAll<HTMLElement>('#play-tabs button')];
-          return { height: Math.round(root.querySelector('.play-board')!.getBoundingClientRect().height), rows: new Set(tiles.map(t => Math.round(t.getBoundingClientRect().top))).size,
+          const board = root.querySelector('.play-board')!.getBoundingClientRect();
+          return { height: Math.round(board.height), inside: board.top >= 0 && board.bottom <= innerHeight && board.left >= 0 && board.right <= innerWidth, rows: new Set(tiles.map(t => Math.round(t.getBoundingClientRect().top))).size,
             cut: names.filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || broken(e)).map(e => e.textContent),
             small: [...tiles].filter(t => { const r = t.getBoundingClientRect(); return Math.min(r.width, r.height) < 44; }).length };
         });
         heights.push(facts.height);
-        expect({ cut: facts.cut, small: facts.small }, `${lang} ${id}`).toEqual({ cut: [], small: 0 });
+        expect({ cut: facts.cut, small: facts.small, inside: facts.inside }, `${lang} ${id}`).toEqual({ cut: [], small: 0, inside: true });
         if (id === 'solo') expect(facts.rows, lang).toBe(rows);
       }
       expect(new Set(heights).size, `${lang}: ${heights.join(', ')}`).toBe(1);

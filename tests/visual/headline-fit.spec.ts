@@ -7,20 +7,19 @@ import { waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 // #1096: headlines shrink on low screens through one shared rule; taller screens keep their size.
-const screens: { mode: string; root: string; title: string; content: string; phone: number; locale?: string }[] = [
-  { mode: '', root: '#m-sub', title: '.mode-heading .screentitle', content: '.cards', phone: 30 },
+const screens: { mode: string; root: string; title: string; phone: number; locale?: string }[] = [
   // Match setup is a card (#1441), the online lobby and the online status are boards (#1204 T9, T10): their headline is the shared ribbon of #cardwrap, a fixed 24px band.
-  { mode: 'status', root: '#cardwrap', title: '.ptitle', content: '#m-online-status', phone: 24 },
-  { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', phone: 24 },
-  { mode: 'bot', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
-  { mode: '2p', root: '#cardwrap', title: '.ptitle', content: '#m-step2', phone: 24 },
-  { mode: 'tournament', root: '#cardwrap', title: '.ptitle', content: '#m-tour', phone: 24, locale: 'de-DE' },
-  { mode: 'tournament', root: '#cardwrap', title: '.ptitle', content: '#m-tour', phone: 24, locale: 'en-US' },
+  { mode: 'status', root: '#cardwrap', title: '.ptitle', phone: 24 },
+  { mode: 'online', root: '#cardwrap', title: '.ptitle', phone: 24 },
+  { mode: 'bot', root: '#cardwrap', title: '.ptitle', phone: 24 },
+  { mode: '2p', root: '#cardwrap', title: '.ptitle', phone: 24 },
+  { mode: 'tournament', root: '#cardwrap', title: '.ptitle', phone: 24, locale: 'de-DE' },
+  { mode: 'tournament', root: '#cardwrap', title: '.ptitle', phone: 24, locale: 'en-US' },
 ];
 
 for (const s of screens) test.describe(() => {
   if (s.locale) test.use({ locale: s.locale });
-  test(`headline fit: ${s.mode || 'play screen'}${s.locale ? ' ' + s.locale : ''} at 360px and 568px height @desktop`, async ({ page }) => {
+  test(`headline fit: ${s.mode}${s.locale ? ' ' + s.locale : ''} at 360px and 568px height @desktop`, async ({ page }) => {
     await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     for (const [width, height] of [[740, 360], [640, 360], [320, 568]]) {
       await page.setViewportSize({ width, height });
@@ -29,7 +28,7 @@ for (const s of screens) test.describe(() => {
       await page.evaluate(() => window.__tick(1));
       await openPlay(page);
       // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
-      if (s.mode) await clickTile(page, s.mode === 'status' ? '#oc-quick' : s.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${s.mode}"]`);
+      await clickTile(page, s.mode === 'status' ? '#oc-quick' : s.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${s.mode}"]`);
       await finishAnimations(page);
       await page.evaluate(() => document.fonts.ready);
       if (s.mode === 'tournament') {
@@ -37,17 +36,15 @@ for (const s of screens) test.describe(() => {
         await expect.poll(() => page.locator('#m-title').evaluate(el => { window.__tick(1); return el.scrollWidth <= el.clientWidth + 1; })).toBe(true);
       }
       const r = await page.locator(s.root).evaluate((root, sc) => {
-        const t = root.querySelector(sc.title)!, c = root.querySelector<HTMLElement>(sc.content)!;
-        const tb = t.getBoundingClientRect(), cb = c.getBoundingClientRect();
+        const t = root.querySelector(sc.title)!;
+        const tb = t.getBoundingClientRect();
         const titleText = t.querySelector('h1') ?? t;
-        return { font: parseFloat(getComputedStyle(t).fontSize), titleBottom: tb.bottom / innerHeight, contentBottom: cb.bottom,
+        return { font: parseFloat(getComputedStyle(t).fontSize), titleBottom: tb.bottom / innerHeight,
           titleFits: titleText.scrollWidth <= titleText.clientWidth + 1, overflowX: document.documentElement.scrollWidth > innerWidth };
       }, s);
-      const at = `${s.mode || 'modes'} ${s.locale ?? ''} ${width}x${height}`;
+      const at = `${s.mode} ${s.locale ?? ''} ${width}x${height}`;
       console.log('HEADLINE', at, JSON.stringify({ font: r.font, headerShare: +r.titleBottom.toFixed(2) }));
       expect(r.overflowX, at).toBe(false);
-      // Setup screens scroll on purpose (header-layout.spec.ts); the play screen's tile surface must end inside the viewport.
-      if (!s.mode) expect(r.contentBottom, at).toBeLessThanOrEqual(height + 1);
       if (s.mode === 'tournament') {
         // The existing data-fit ribbon retains the full title at 320px: measured in both engines.
         const expected = width === 320 ? (s.locale === 'de-DE' ? 20.5 : 18) : 24;
