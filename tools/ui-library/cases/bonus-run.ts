@@ -28,7 +28,7 @@ const act = (state: string) => (): void => { if (!show) throw new Error('No Bonu
 
 const cardCase: LibraryCase = {
   ...decl('bonus-run-card'), title: 'Bonus Run · Card', group: 'Screens', owners: ['m-bonus-run'],
-  description: 'The solo run with bonuses (#2976): how it works, three cards after a win, the next rival, the match played again or left, the result. View fixture: no match starts.',
+  description: 'The solo run with bonuses (#2976): how it works, three cards after a win, the next rival, the match played again or left, a match that waits for a connection, a run that went back, the result. View fixture: no match starts.',
   sources: [src('bonus-run.ts', 'mountBonusRun', '#m-bonus-run')], obligations: ['The way through a match is covered by tests/visual/bonus-run.spec.ts.'], capabilities: 'Real screen factory; controlled course of a run.',
   expectations: [
     { state: 'start', selector: '#br-go', text: key('bonusRun.start'), act: act('start') },
@@ -37,6 +37,8 @@ const cardCase: LibraryCase = {
     { state: 'next', selector: '#br-go', text: key('bonusRun.fight'), act: act('next') },
     { state: 'again', selector: '#br-go', text: key('bonusRun.playAgain'), act: act('again') },
     { state: 'left', selector: '#br-go', text: key('bonusRun.resume'), act: act('left') },
+    { state: 'waits', selector: '#toast.show .toast-item', text: key('bonusRun.waits', { n: 7 }), act: act('waits') },
+    { state: 'went-back', selector: '#toast.show .toast-item', text: key('bonusRun.back', { n: 7 }), act: act('went-back') },
     { state: 'result', selector: '.br-wins b', text: () => '8', act: act('result') },
     { state: 'result', selector: '.br-pay .gold', text: key('screens.go.gold', { n: 42 }) },
     { state: 'gave-up', selector: '.br-wins b', text: () => '0', act: act('gave-up') },
@@ -51,7 +53,9 @@ const cardCase: LibraryCase = {
     };
     const handle = mountBonusRun(cardRoot(), svc.ctx);
     svc.ctx.router.register(handle.def, handle.el);
-    show = next => { state = next === 'chosen' ? 'cards' : next; handle.open(); if (next === 'chosen') handle.el.querySelector<HTMLButtonElement>('.br-card')!.click(); };
+    show = next => { state = next === 'chosen' ? 'cards' : next === 'waits' || next === 'went-back' ? 'next' : next; handle.open();
+      if (next === 'waits') handle.waits(); else if (next === 'went-back') handle.wentBack(7);
+      if (next === 'chosen') handle.el.querySelector<HTMLButtonElement>('.br-card')!.click(); };
     show('start');
   },
 };

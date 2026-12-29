@@ -27,6 +27,7 @@ export const itBonusRun = {
   'bonusRun.gaveUp': 'Hai abbandonato contro {name}.',
   'bonusRun.ended': "Hai terminato la corsa.",
   'bonusRun.back': 'Alcune partite non sono arrivate al server. La tua corsa riparte dalla partita {n}.',
+  'bonusRun.waits': 'Serve una connessione per continuare. La tua corsa aspetta alla partita {n}.',
   'bonusRun.bonuses': 'I tuoi bonus',
   'bonusRun.match': 'Partita {n} · ai {points}',
   'bonusRun.you': 'Solo tu',

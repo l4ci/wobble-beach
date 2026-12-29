@@ -145,6 +145,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     client: h.account.matchTickets, now: () => performance.now(), account: () => h.account.identity.view.session?.accountId ?? null,
     // #2671: a start between page load and the first session read waits for that read, only on a device that holds an account.
     sessionPending: createSessionWait({ expected: () => !!h.core.host.accountCloud?.view.scope, reads: () => h.account.identity.sessionRead().count, onChange: fn => h.account.identity.onChange(fn) }),
+    sessionUnknown: () => !!h.core.host.accountCloud?.view.scope && !h.account.identity.view.session && (h.account.identity.sessionRead().count === 0 || !!h.account.identity.sessionRead().failed),
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
     unsent: { awards: () => matchAwards(S), queue: e => h.account.resultQueue?.enqueue(unsentResult(e)), takes: id => !!h.account.resultQueue && !!h.account.economy?.live(id) },
@@ -178,6 +179,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     offlineStart: refusal => { if (liveSeat() || (S.mode === 'bot' && h.account.identity.view.session)) toastMatchStart(refusal); },
     startRefused: (refusal, retryInMs) => toastMatchStart(refusal, true, retryInMs),
     runRefused: from => { bonusRun.course()?.backTo(from); h.profileScreens.bonusRunScreen.wentBack(from); if (from === null) toastMatchStart(MATCH_ERROR_CODES.runOrder.error, true); },
+    runWaits: () => h.profileScreens.bonusRunScreen.waits(),
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.

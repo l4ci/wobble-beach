@@ -27,6 +27,7 @@ export const daBonusRun = {
   'bonusRun.gaveUp': 'Du gav op mod {name}.',
   'bonusRun.ended': "Du afsluttede løbet.",
   'bonusRun.back': 'Nogle kampe nåede ikke serveren. Dit løb fortsætter fra kamp {n}.',
+  'bonusRun.waits': 'Du skal have forbindelse for at fortsætte. Dit løb venter ved kamp {n}.',
   'bonusRun.bonuses': 'Dine bonusser',
   'bonusRun.match': 'Kamp {n} · til {points}',
   'bonusRun.you': 'Kun dig',

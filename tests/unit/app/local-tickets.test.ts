@@ -56,7 +56,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     ...ticketMarks, register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), refused = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn(), runRefused = vi.fn();
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), refused = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn(), runRefused = vi.fn(), runWaits = vi.fn();
   const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon, refused });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
@@ -66,7 +66,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
   const announced: boolean[] = [], waits: boolean[] = [];
   const facade = createSessionFacade({
     app, deps: () => deps, navigation: () => ({ changed: r => { announced.push(!!r); } }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
-    seatProfile: i => profiles[i] as never, offlineStart, startRefused, runRefused,
+    seatProfile: i => profiles[i] as never, offlineStart, startRefused, runRefused, runWaits,
     // the economy is live for a seated profile (#1540): the wire asks the economy service; a guest seat never is
     live: () => !!opts.live && profiles.some(p => p !== null), startWait: on => { waits.push(on); },
     ...(opts.withTickets === false ? {} : { tickets: opts.start ? { ...tickets, start: opts.start } : tickets }),
@@ -75,7 +75,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, refused, offlineStart, startRefused, runRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, refused, offlineStart, startRefused, runRefused, runWaits, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -1124,6 +1124,17 @@ describe('#3118 a run match the server does not take as the next one', () => {
     expect(r.runRefused.mock.calls).toEqual([[from]]);
     expect(r.startRefused).not.toHaveBeenCalled();
     expect(r.s.matchIdentity).toBe(before);
+  });
+});
+
+describe('#3118 a run match without a connection', () => {
+  it('starts nothing, says so once, and starts on the next press with a ticket', () => {
+    let waits = true;
+    const r = rig({ start: () => waits ? { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: 'network', retryInMs: 600_000, runWaits: true } : { kind: 'now', ticket: null, unpaid: false } }), before = r.s.matchIdentity;
+    start(r);
+    expect([r.runWaits.mock.calls.length, r.startRefused.mock.calls.length, r.offlineStart.mock.calls.length, r.s.matchIdentity]).toEqual([1, 0, 0, before]);
+    waits = false; start(r);
+    expect(r.s.matchIdentity).not.toBe(before);
   });
 });
 

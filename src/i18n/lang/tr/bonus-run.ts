@@ -27,6 +27,7 @@ export const trBonusRun = {
   'bonusRun.gaveUp': 'Pes ettin. Rakip: {name}.',
   'bonusRun.ended': "Koşuyu bitirdin.",
   'bonusRun.back': 'Bazı maçlar sunucuya ulaşmadı. Koşun {n}. maçtan devam ediyor.',
+  'bonusRun.waits': 'Devam etmek için bağlantı gerekli. Koşun {n}. maçta bekliyor.',
   'bonusRun.bonuses': 'Bonusların',
   'bonusRun.match': 'Maç {n} · {points} sayı',
   'bonusRun.you': 'Sadece sen',

@@ -64,7 +64,7 @@ interface StartSnapshot {
   live: boolean;
 }
 /** A ticket decision ready now: `ticket` (null: without one); `unpaid`: no reward; `refusal`: why a ticket was refused; `blocked`: this match must not start without verification; `retryInMs`: the remaining request backoff for a blocked start. */
-export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string; blocked?: boolean; retryInMs?: number; /** The match a refused Bonus Run goes on from (#3118); null: the server has its end. */ runFrom?: number | null }
+export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string; blocked?: boolean; retryInMs?: number; /** The match a refused Bonus Run goes on from (#3118); null: the server has its end. */ runFrom?: number | null; /** A match of a Bonus Run that needs a connection (#3118): the run waits at it. */ runWaits?: true }
 /** What a match start does about its ticket: start or refuse now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resume(): StartNow; cancel?(): void };
 
@@ -165,6 +165,8 @@ export interface LocalTicketsDeps {
    * Absent: never waits.
    */
   sessionPending?(): Promise<void> | null;
+  /** The device holds an account, but the server has not said yet who plays (#3118): no answer to the session read. */
+  sessionUnknown?(): boolean;
   log: SeatLog;
   deadlineMs?: number;
   timers?: SeatTimers;
@@ -422,19 +424,25 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   /** Seated signed-in bots wait for verification, including before economy cutover. Offline fallback is decided at admission. */
   const verifiedBot = (snap: StartSnapshot): boolean => snap.req?.mode === 'bot' && snap.req.profiles[0] !== null && !!client?.usable() && deps.account() !== null;
+  /** No answer from the server, or none it can give now. Verification that is off (404) counts too, as for a career match. */
+  const unreachable = (f: TicketFailure | null): boolean => f !== null && (f.offline || f.status === 404 || f.status === 408 || f.status >= 500);
+  /** A seated match of a Bonus Run on a device whose account is not known yet: it must not start as a guest's (#3118). */
+  const unknownRun = (snap: StartSnapshot): boolean => snap.req?.runSeed !== undefined && snap.req.profiles[0] !== null && deps.account() === null && !!deps.sessionUnknown?.();
   /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
+    if (unknownRun(snap)) return { kind: 'now', ticket: null, unpaid: false, blocked: true, runWaits: true };
     unseeded(snap.req);
     // Regular bot practice stays available during known outages. Only network failures are called offline; an HTTP outage
-    // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career always needs a ticket.
-    const bot = verifiedBot(snap), ordinaryBot = bot && snap.req?.career === undefined;
+    // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career and a Bonus Run (#3118) always need a ticket.
+    const bot = verifiedBot(snap), isRun = snap.req?.runSeed !== undefined, ordinaryBot = bot && snap.req?.career === undefined && !isRun;
     const serverOutage = lastFailure !== null && (lastFailure.status === 408 || lastFailure.status >= 500);
-    const practiceFallback = ordinaryBot && lastFailure !== null && (lastFailure.offline || lastFailure.status === 404 || serverOutage);
+    const practiceFallback = ordinaryBot && unreachable(lastFailure);
     const needsTicket = bot && !practiceFallback;
     const retryInMs = issuer?.retryInMs() ?? 0;
     const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy', ...(retryInMs > 0 ? { retryInMs } : {}),
-      ...(lastFailure?.why === MATCH_ERROR_CODES.runOrder.error ? { runFrom: Number(lastFailure.reason) || null } : {}) };
+      ...(lastFailure?.why === MATCH_ERROR_CODES.runOrder.error ? { runFrom: Number(lastFailure.reason) || null } : {}),
+      ...(isRun && unreachable(lastFailure) ? { runWaits: true as const } : {}) };
     // Taking asks ahead. A refused start must not spend another request on a match that never opened.
     if (needsTicket && (!snap.req || (atHand(snap.req)?.seed ?? null) === null)) return blocked;
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
@@ -466,7 +474,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
    */
   function ticketWait(snap: StartSnapshot): TicketWait | null {
     const req = snap.req;
-    if (!snap.ticketing || (!snap.live && !verifiedBot(snap)) || (req && atHand(req))) return null;
+    if (!snap.ticketing || unknownRun(snap) || (!snap.live && !verifiedBot(snap)) || (req && atHand(req))) return null;
     // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
     const other = requests.size > 0;
     if (req && !other) fetchNext(req);
@@ -509,6 +517,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     start(s, seat, live) {
       drawKept(s, seat);
       const snap = startSnapshot(s, seat, live);
+      // The run waits for the connection, and each press tries again (#3118). A pause the server asked for (429) stays.
+      if (snap.req?.runSeed !== undefined && unreachable(lastFailure)) issuer?.askAgain();
       const resume = (): StartNow => startNow(startSnapshot(s, seat, live));
       const session = sessionWait(snap);
       if (session) {

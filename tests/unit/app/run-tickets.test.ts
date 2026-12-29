@@ -14,7 +14,7 @@ import { marks } from './ticket-reply';
 const DECLARED = { loadout: { skin: 'plain', parts: [], color: 'Blau', ball: 'standard' }, questPeriod: { daily: '2026-12-29', weekly: '2026-12-28' } };
 const FRAMES = [[{ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }, { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }]] as never;
 
-function rig({ issue, takes = true }: { issue?: () => Reply<MatchTicket>; takes?: boolean } = {}) {
+function rig({ issue, takes = true, unknown }: { issue?: () => Reply<MatchTicket> | null; takes?: boolean; unknown?: () => boolean } = {}) {
   const session = createAppState({ rng: seededRng(1), createFxState }).session, requests: MatchTicketRequest[] = [];
   const submit = vi.fn(async (): Promise<Reply<MatchVerdict>> => ({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null })), queue = vi.fn<(e: UnsentLocal) => void>();
   const client = {
@@ -25,7 +25,7 @@ function rig({ issue, takes = true }: { issue?: () => Reply<MatchTicket>; takes?
         rules: { ...req.rules, level: req.level!, ...(req.personality ? { personality: req.personality } : {}) } } };
     },
   } as unknown as TicketClient;
-  const tickets = createLocalTickets({ client, now: () => 0, declared: () => DECLARED, account: () => 'acc', log: { info: () => {}, warn: () => {} }, unsent: { awards: () => matchAwards(session), queue, takes: () => takes } });
+  const tickets = createLocalTickets({ client, now: () => 0, declared: () => DECLARED, account: () => (unknown?.() ? null : 'acc'), sessionUnknown: () => unknown?.() ?? false, log: { info: () => {}, warn: () => {} }, unsent: { awards: () => matchAwards(session), queue, takes: () => takes } });
   const play = (seed: number, step: number, picks: string[] = []) => {
     const rival = runRivalAt(seed, step, 'Blau');
     selectRunMatch(session, { seed, rules: { v: 1, step, picks, arena: rival.arena }, rival });
@@ -62,6 +62,49 @@ describe('#3118 the ticket of a run match', () => {
     const r = rig({ issue: () => ({ ok: false, status: 409, error: 'run-order', reason, retryAfterMs: null }) });
     r.play(41, 1);
     expect(await begin(r)).toMatchObject({ blocked: true, refusal: 'run-order', runFrom: from });
+  });
+
+  const down = (status: number, error: string): Reply<MatchTicket> => ({ ok: false, status, error, reason: null, retryAfterMs: null });
+  it.each<[string, number, string]>([['no connection', 0, 'network'], ['a request without an answer', 408, 'timeout'], ['an unavailable server', 503, 'unavailable']])('waits with %s, and the next press asks again', async (_name, status, error) => {
+    let up = false;
+    const r = rig({ issue: () => (up ? null : down(status, error)) });
+    r.play(41, 1);
+    expect(await begin(r)).toMatchObject({ ticket: null, unpaid: false, blocked: true, runWaits: true });
+    expect(await begin(r)).toMatchObject({ blocked: true, runWaits: true });
+    expect(r.requests).toHaveLength(2);
+    up = true;
+    expect(await begin(r)).toMatchObject({ ticket: { id: 't3' }, unpaid: false });
+  });
+  it('waits for the repeat of the Second Chance as for any other match', async () => {
+    const r = rig({ issue: () => down(0, 'network') });
+    r.play(41, 4, ['feet', 'jump', 'second']);
+    expect(await begin(r)).toMatchObject({ blocked: true, runWaits: true });
+  });
+  it('keeps the pause a busy server asks for', async () => {
+    const r = rig({ issue: () => ({ ok: false, status: 429, error: 'too-many-tickets', reason: null, retryAfterMs: 9000 }) });
+    r.play(41, 1);
+    expect(await begin(r)).toMatchObject({ blocked: true, retryInMs: 9000 });
+    const again = await begin(r);
+    expect(again).toMatchObject({ blocked: true, retryInMs: 9000 });
+    expect(again).not.toHaveProperty('runWaits');
+    expect(r.requests).toHaveLength(1);
+  });
+  it('waits while the account of the device is not known yet, then starts', async () => {
+    let unknown = true;
+    const r = rig({ unknown: () => unknown });
+    r.play(41, 1);
+    expect(await begin(r)).toMatchObject({ blocked: true, runWaits: true });
+    unknown = false;
+    expect(await begin(r)).toMatchObject({ ticket: { id: 't1' } });
+  });
+  it('starts for a guest, and leaves a normal bot match without a connection as it was', async () => {
+    const r = rig({ issue: () => down(0, 'network') });
+    r.play(41, 1);
+    expect(r.tickets.start(r.session, () => null, () => false)).toMatchObject({ kind: 'now', ticket: null, unpaid: false });
+    r.session.matchVariant = null;
+    const bot = await begin(r);
+    expect(bot).toMatchObject({ ticket: null, unpaid: true });
+    expect(bot).not.toHaveProperty('blocked');
   });
 
   const end = (t: LocalTickets, id: string) => { t.ended({ id, frames: FRAMES, checksum: 7 }); };

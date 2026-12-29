@@ -34,6 +34,13 @@ describe('the Bonus Run screen (#2976)', () => {
     screen.wentBack(null);
     expect(toast).toHaveBeenCalledOnce();
   });
+  it('says that the next match needs a connection and where the run waits (#3118)', () => {
+    vi.mocked(toast).mockClear();
+    const { d, screen, show } = mount();
+    show(DUE); screen.waits();
+    expect(toast).toHaveBeenCalledExactlyOnceWith('You need a connection to go on. Your run waits at match 2.');
+    expect([d.get('m-bonus-run').hidden, d.get('br-go').textContent]).toEqual([false, 'Fight']);
+  });
 
   it.each([['the next rival', {}, 'Fight'], ['the Second Chance', { again: '3 : 5' }, 'Play again'], ['a match that is open', { open: true }, 'Continue'], ['an open match of the Second Chance', { again: '3 : 5', open: true }, 'Continue']])('names the button of %s (#3092)', (_name, view, label) => {
     const { d, screen, show } = mount();

@@ -95,6 +95,8 @@ export interface TicketIssuer {
   pass(req: ForProfile<MatchRankedPassRequest>): Promise<TicketOutcome<MatchRankedPass>>;
   /** The server bracket of a tournament run (#1497). A failure backs off like a failed ticket. Never rejects. */
   bracket(req: TournamentBracketRequest): Promise<TicketOutcome<TournamentBracket>>;
+  /** Ends the pause after a failure: the next request goes out at once. */
+  askAgain(): void;
   /** A failure on the way to a request (the start's claim could not be read) counts like a failed request. */
   failed(failure: TicketFailure): void;
 }
@@ -175,6 +177,7 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
       if (!r.ok) failed(r.failure);
       return r;
     },
+    askAgain: () => { offUntil = -Infinity; },
     failed,
   };
 }
