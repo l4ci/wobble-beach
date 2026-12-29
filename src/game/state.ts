@@ -5,6 +5,7 @@ import { DEFAULT_BALL, type BallId } from '../data/balls';
 import type { LivePlayer } from './live-player';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
+import type { MovesRules } from '../config/moves';
 import { CUSTOM_DEFAULT, type GameMode, type RuleInputs, type TeamRules } from '../config/rules';
 import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS } from '../config/net';
 import { UNRATED, type MatchPolicy } from '../config/match-policy';
@@ -232,6 +233,8 @@ export function createOnlineState(): OnlineState {
   };
 }
 
+/** A trial of numbers an admin typed (#3065): the match `plays` them or the active ones, on this device only, and settles nothing. */
+export interface TrialMatch { readonly typed: MovesRules; readonly now: MovesRules; readonly plays: 'typed' | 'now' }
 /**
  * The transient context of a local bot match (#1824), set by `selectWeeklyEvent` or `selectCareer` and cleared by `clearMatchVariant`.
  * `event`: the captured weekly-event rules (#1586) with the chosen event bot level, separate from the saved level. `career`: the id of
@@ -242,7 +245,7 @@ export function createOnlineState(): OnlineState {
 export type MatchVariant =
   | { readonly kind: 'event'; readonly event: WeeklyEventDescriptor; readonly level: number }
   | { readonly kind: 'career'; readonly opponent: string }
-  | { readonly kind: 'playtest'; readonly level: number }
+  | { readonly kind: 'playtest'; readonly level: number; readonly trial?: TrialMatch }
   | ({ readonly kind: 'run' } & RunMatch)
   | { readonly kind: 'team'; readonly bots: TeamRules['bots']; readonly level: number; readonly looks?: TeamLooks; readonly seats?: TeamSeats };
 
