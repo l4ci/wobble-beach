@@ -10,10 +10,11 @@ import { enterScreen, type EnterableScreen } from '../../ui/screens/types';
 import type { LeaderboardFrom } from '../../ui/context';
 import type { QuestsFrom } from '../../ui/screens/quests';
 import type { StatsHandle } from '../../ui/screens/stats';
+import type { OwnProfileHandle } from '../../ui/screens/own-profile';
 import type { SettingsHandle } from '../../ui/screens/settings';
 import type { OnlineStatusHandle } from '../../ui/screens/online-status';
 import type { NavigationSource } from './url-navigation';
-import { editorPath, statsPath, type ScreenLeave } from './screen-leave';
+import { editorPath, ownProfilePath, type ScreenLeave } from './screen-leave';
 import type { Menu } from '../menu';
 import type { WardrobeOpenOptions } from '../../ui/contracts/inventory';
 import type { WatchTab } from '../../ui/contracts/live-watch';
@@ -32,7 +33,7 @@ interface RouteDeps {
   newProfile: { open(): void };
   /** The Account window (#2888). */
   account: { show(): void };
-  stats: StatsHandle;
+  stats: Pick<StatsHandle, 'show' | 'from'>;
   /** The screen-leave table (#2105), shared with the direct show path. */
   leave: Pick<ScreenLeave, 'route'>;
   settings: Pick<SettingsHandle, 'target'>;
@@ -65,8 +66,8 @@ interface RouteDeps {
   leaderboardFrom(): LeaderboardFrom;
   /** Public player profile (#2325): the public id on show (null when closed) and the opener. */
   player: { current(): string | null; open(publicId: string): void };
-  /** The own profile card (#2325 T4). */
-  ownProfile: { open(): void };
+  /** My profile with the statistics (#2325 T4, #3076). */
+  ownProfile: Pick<OwnProfileHandle, 'open' | 'from'>;
   /** The friends list (#2326); a signed-out player gets the pitch (#2542). `friends` opens it on that tab, where the invites are. */
   friends: { open(tab?: 'friends'): void };
   signedIn(): boolean;
@@ -76,7 +77,7 @@ interface RouteDeps {
   adminAllowed(): boolean;
   notice(text: string): void;
   pause(): void;
-  /** Focus the pause entry that opened the stats screen once the pause list is back. */
+  /** Focus the pause entry that opened My profile once the pause list is back. */
   focusPauseStats(): void;
   entryIdentity(): unknown;
   /** News overlay: the entry shown now (null when closed) and the opener. */
@@ -91,7 +92,6 @@ export function createScreenRoutes(d: RouteDeps) {
   const hasMatch = () => matchLiveness(s).present;
   const dynamicRoutes: Record<DynamicScreenRoute, () => string> = {
     mode: () => `/play/${modeName(s.mode)}`,
-    stats: () => d.stats.tab() === 'ach' ? '/profile/achievements' : '/profile/stats',
     pause: () => `${matchRoute()}/pause`,
     missing: () => missing,
     news: () => { const news = d.news.current(); return news ? `/news/${news}` : ''; },
@@ -113,6 +113,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (screen) enterScreen(screen);
     if (id === 'm-step1') d.homeTitle();
   }
+  /** Whether `screen` is the pause list or one of the two screens it opens: My profile and the achievements. */
+  const overPause = (screen: ScreenId | null): boolean => screen === 'm-pause' || (screen === 'm-me' && d.ownProfile.from() === 'pause') || (screen === 'm-stats' && d.stats.from() === 'pause');
   let returning = false;
   /** Address of the unknown route on the 404 screen; route() reports it so the address bar keeps it and a reload shows 404 again. */
   let missing = '';
@@ -126,7 +128,7 @@ export function createScreenRoutes(d: RouteDeps) {
   function apply(url: URL, source: NavigationSource): void {
     returning = source === 'history';
     const path = url.hash === '#/' ? '' : url.hash.replace(/^#/, '');
-    const previous = d.router.visible();
+    const previous = d.router.visible(), opener = overPause(previous) ? 'pause' : 'menu';   // before the leave table resets it
     // Pause, result and tournament return through their established transaction when Settings closes over them.
     if (d.leave.route(previous, path) && (route() === path || (hasMatch() && path === matchRoute()))) return;
     if (!s.profile) { d.menu.openMenu('start'); return; }
@@ -165,17 +167,10 @@ export function createScreenRoutes(d: RouteDeps) {
       if (d.accountEnabled()) { d.menu.showContainer(); d.account.show(); } else unavailable();
       return;
     }
-    if (path === screenPath('m-me')) { d.menu.showContainer(); d.ownProfile.open(); return; }
-    if (statsPath(path)) {
-      if (path.endsWith('/achievements') && !visibleFeatures(s).achievements) { unavailable(); return; }
-      const tab = path.endsWith('/stats') ? 'stats' : 'ach';
-      d.menu.showContainer();
-      // Only the pause list keeps both tabs (#2325 T4). Statistics from the own card close back to it: only with the card's entry
-      // before them, as navigation's parent fallback cannot click the X again. A direct address shows its pane alone and closes home.
-      const card = previous === 'm-me' || (previous === 'm-stats' && d.stats.from() === 'card');
-      const from = previous === 'm-pause' || (previous === 'm-stats' && d.stats.from() === 'pause') ? 'pause' : card && tab === 'stats' ? 'card' : 'menu';
-      if (previous === 'm-stats' && d.stats.from() === from) d.stats.setTab(tab);
-      else d.stats.show(from, tab);
+    if (ownProfilePath(path)) { d.menu.showContainer(); d.ownProfile.open(opener); return; }
+    if (path === screenPath('m-stats')) {
+      if (!visibleFeatures(s).achievements) { unavailable(); return; }
+      d.menu.showContainer(); d.stats.show(opener);
       return;
     }
     if (path === screenPath('m-quests-screen')) {
@@ -256,7 +251,7 @@ export function createScreenRoutes(d: RouteDeps) {
       const mode = routeMode(match[1])!;
       const owned = d.entryIdentity();
       if (hasMatch() && s.mode === mode && (owned === undefined || owned === s.matchIdentity)) {
-        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-stats') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
+        if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-stats' || previous === 'm-me') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
         else d.menu.closeMenu();
       } else if (mode === 'bot' && d.openMatchHeld()) show('m-step1');
       else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
@@ -271,8 +266,8 @@ export function createScreenRoutes(d: RouteDeps) {
     const path = url.hash.replace(/^#/, '');
     // Settings is a presentation transaction over a paused match; no destructive departure.
     if (path === screenPath('m-settings') || (editorPath(path) && d.settings.target())) return false;
-    // Stats over the paused match is the same kind of detour.
-    if (statsPath(path) && (d.stats.from() === 'pause' || d.router.visible() === 'm-pause')) return false;
+    // My profile and the achievements over the paused match are the same kind of detour.
+    if ((ownProfilePath(path) || path === screenPath('m-stats')) && overPause(d.router.visible())) return false;
     // Quests is a detour over the pause list; other departures still use Leave/Stay.
     if (path === screenPath('m-quests-screen') && paused() && (d.router.visible() === 'm-pause' || d.router.visible() === 'm-quests-screen')) return false;
     const identity = d.entryIdentity();

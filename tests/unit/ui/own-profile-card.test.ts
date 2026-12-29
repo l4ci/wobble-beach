@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { BoardView } from '../../../src/ui/contracts/board';
 import type { AccountView } from '../../../src/ui/contracts/account';
 import { ownHeroHtml, ownPublicId } from '../../../src/ui/screens/own-profile';
-import { statsTabFor } from '../../../src/ui/screens/stats';
 import { entryLink, profileLink } from '../../../src/ui/entry-link';
 import { thresholdFor } from '../../../src/profile/level';
 import { setLang, t } from '../../../src/i18n';
@@ -58,15 +57,6 @@ describe('2888 ownPublicId', () => {
     expect(ownPublicId(cloud(true, {}, null), 'p1')).toBeNull();
     expect(ownPublicId(cloud(true), undefined)).toBeNull();
     expect(ownPublicId(null, 'p1')).toBeNull();
-  });
-});
-
-describe('2325 T4 statsTabFor', () => {
-  it('the own card shows statistics only; the menu and the pause list show the pane asked for', () => {
-    expect(statsTabFor('menu', 'stats')).toBe('stats');   // a direct address shows its own pane
-    expect(statsTabFor('card', 'ach')).toBe('stats');
-    expect(statsTabFor('pause', 'stats')).toBe('stats');
-    expect(statsTabFor('pause', 'ach')).toBe('ach');
   });
 });
 

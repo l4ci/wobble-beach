@@ -3,13 +3,16 @@ import { newProfileStats } from '../../../src/profile/model';
 import { mountOwnProfile, type OwnProfilePorts } from '../../../src/ui/screens/own-profile';
 import { fakeDom } from './fake-dom';
 
+const tabRowMock = vi.hoisted(() => vi.fn());
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: tabRowMock }));
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); tabRowMock.mockClear(); });
 
 /** A DOM double that keeps every element's click listeners, so a test can press a button. */
+const tabHead = { hidden: false };
 function dom() {
   vi.stubGlobal('MutationObserver', class { observe() {} });
-  return fakeDom({ hidden: true, listenerList: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
+  return fakeDom({ hidden: true, listenerList: true, extend: () => ({ querySelector: () => tabHead }) });
 }
 
 describe('My profile (#2325 T4, #2888)', () => {
@@ -18,7 +21,7 @@ describe('My profile (#2325 T4, #2888)', () => {
     const ctx = {
       router: { show: vi.fn() }, home: { to: vi.fn() },
       session: { profile: { id: 'p', name: 'Ada', country: 'DE', skin: { id: 'bumps', parts: [] }, color: 'Orange', ball: 'beach' }, stats: { p: newProfileStats() } },
-      query: { features: { progression: true, skins: true } }, actions: { showProfile: vi.fn(), showStats: vi.fn(), openPlayer: vi.fn() },
+      query: { features: { progression: true, skins: true, achievements: true } }, actions: { showProfile: vi.fn(), showStats: vi.fn(), openPlayer: vi.fn() },
       cloud: options.noCloud ? null : {
         account: { view: { enabled: true, session: signedIn ? { email: 'a@b.c' } : null } },
         board: { view: () => ({ status: 'ready', boardProfileId, visibility: 'public' }), publicIdOf: (id: string) => `public-${id}` },
@@ -29,32 +32,54 @@ describe('My profile (#2325 T4, #2888)', () => {
   };
   it('a guest opening the card sends no leaderboard read', () => {
     const d = dom(), { ctx, refresh } = ports(false, 'p');
-    mountOwnProfile(d.root, ctx).open();
+    mountOwnProfile(d.root, ctx, () => {}).open();
     expect(refresh).not.toHaveBeenCalled();
   });
   it('another local profile than the board profile sends no leaderboard read', () => {
     const d = dom(), { ctx, refresh } = ports(true, 'q');
-    mountOwnProfile(d.root, ctx).open();
+    mountOwnProfile(d.root, ctx, () => {}).open();
     expect(refresh).not.toHaveBeenCalled();
   });
   it('the signed-in board profile refreshes its rank and rating on open', () => {
     const d = dom(), { ctx, refresh } = ports(true, 'p');
-    mountOwnProfile(d.root, ctx).open();
+    mountOwnProfile(d.root, ctx, () => {}).open();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
-  it('Edit, Statistics and the X lead to the editor, the statistics and home', () => {
-    const d = dom(), { ctx } = ports(true, 'p');
-    mountOwnProfile(d.root, ctx).open();
+  it('Edit and the X lead to the editor and to the opener; there is no Statistics button', () => {
+    const d = dom(), { ctx } = ports(true, 'p'), back = vi.fn();
+    mountOwnProfile(d.root, ctx, back).open();
     d.get('me-edit').click();
     expect(ctx.actions.showProfile).toHaveBeenCalledExactlyOnceWith('card');
-    d.get('me-stats').click();
-    expect(ctx.actions.showStats).toHaveBeenCalledExactlyOnceWith('card', 'stats');
+    expect(d.html()).not.toContain('me-stats');
     d.get('me-back').click();
-    expect(ctx.home.to).toHaveBeenCalledExactlyOnceWith('m-step1');
+    expect(back).toHaveBeenCalledExactlyOnceWith('menu');
+  });
+  it('over a paused match it offers the achievements tab, no way out of the match, and closes to the pause list once', () => {
+    const d = dom(), { ctx } = ports(true, 'p'), back = vi.fn();
+    const screen = mountOwnProfile(d.root, ctx, back);
+    screen.open('pause');
+    expect(screen.from()).toBe('pause');
+    expect(tabHead.hidden).toBe(false);
+    expect((tabRowMock.mock.lastCall![1] as { id: string }[]).map(tab => tab.id)).toEqual(['stats', 'ach']);
+    (tabRowMock.mock.lastCall![3] as (id: string) => void)('ach');
+    expect(ctx.actions.showStats).toHaveBeenCalledExactlyOnceWith('pause', 'ach');
+    expect(d.get('me-actions').hidden).toBe(true);
+    d.get('me-back').click();
+    expect(back).toHaveBeenCalledExactlyOnceWith('pause');
+    expect(screen.from()).toBe('menu');
+  });
+  it('from the menu it has no tabs, and leaving it forgets the pause', () => {
+    const d = dom(), { ctx } = ports(true, 'p');
+    const screen = mountOwnProfile(d.root, ctx, () => {});
+    screen.open('pause'); screen.leave();
+    expect(screen.from()).toBe('menu');
+    screen.open();
+    expect(tabHead.hidden).toBe(true);
+    expect(d.get('me-actions').hidden).toBe(false);
   });
   it('offers the public profile for the profile the account shows and opens it by its public id', () => {
     const d = dom(), { ctx } = ports(true, 'p');
-    mountOwnProfile(d.root, ctx).open();
+    mountOwnProfile(d.root, ctx, () => {}).open();
     expect(d.get('me-public').hidden).toBe(false);
     d.get('me-public').click();
     expect(ctx.actions.openPlayer).toHaveBeenCalledExactlyOnceWith('public-p');
@@ -65,14 +90,14 @@ describe('My profile (#2325 T4, #2888)', () => {
     ['no cloud ports', true, 'p', { noCloud: true }],
   ] as const)('hides the public profile for %s and ignores activation', (_name, signedIn, boardProfileId, options) => {
     const d = dom(), { ctx } = ports(signedIn, boardProfileId, options);
-    mountOwnProfile(d.root, ctx).open();
+    mountOwnProfile(d.root, ctx, () => {}).open();
     expect(d.get('me-public').hidden).toBe(true);
     d.get('me-public').click();
     expect(ctx.actions.openPlayer).not.toHaveBeenCalled();
   });
   it('rejects a stale click after sign-out and hides the action on render', () => {
     const d = dom(), { ctx } = ports(true, 'p');
-    const screen = mountOwnProfile(d.root, ctx);
+    const screen = mountOwnProfile(d.root, ctx, () => {});
     screen.open();
     expect(d.get('me-public').hidden).toBe(false);
     Object.assign(ctx.cloud!.account.view, { session: null });
