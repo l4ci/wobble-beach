@@ -4,8 +4,8 @@ import type { Session } from '../game/state';
 import { SIM_VERSION } from '../sim/version';
 import type { LiveMatchesView, LiveMatchView, LiveWatchUi } from '../ui/contracts/live-watch';
 
-/** How old the list may get while it, or only the number of matches, is on screen. */
-const REFRESH_MS = { home: Infinity, list: 10_000, strip: 30_000 } as const;
+/** How old the list may get while a screen needs it: Watch shows it, the main menu only has to know on which tab Watch opens (#3081). */
+const REFRESH_MS = { home: 60_000, list: 10_000 } as const;
 /** How often a list that nobody sees is looked at, so that it loads soon after an own match. */
 const HIDDEN_MS = 1_000;
 /** Both addresses sit next to signaling, so a test server moves all three at once. */
@@ -24,6 +24,8 @@ export interface LiveWatchDeps {
   session: Pick<Session, 'replayPlayer'>;
   now(): number;
   visible(): boolean;
+  /** Whether the device has a connection at all. */
+  online(): boolean;
   /** `pass`: who asks, for the matches only friends may watch (`identify`). */
   fetchList(pass: string | null): Promise<{ status: number; body: unknown }>;
   setTimeout(fn: () => void, ms: number): unknown;
@@ -45,6 +47,8 @@ export interface WatchFrom { pass: string; /** Leads back to where it was picked
 
 export interface LiveWatch extends LiveWatchUi {
   open(id: string, from?: WatchFrom): void;
+  /** The device went offline or came back. */
+  connection(): void;
   /** Something else takes the screen: a match whose code still loads does not open any more. */
   cancel(): void;
   /** Another player asks from now on, or nobody who is signed in (null). */
@@ -56,9 +60,9 @@ export interface LiveWatch extends LiveWatchUi {
  * so nothing of it reaches this player's statistics, quests, rewards, replays or status.
  */
 export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
-  let list: LiveMatchesView = { state: 'loading', offered: false, running: 0, matches: [], full: false };
-  /** Whether the server has live watching, as far as it answered. */
-  let there = false;
+  let list: LiveMatchesView = { state: 'loading', running: 0, matches: [], full: false };
+  /** The server answered that it has no live watching: only a screen that opens later asks again. */
+  let absent = false;
   let wanted: keyof typeof REFRESH_MS | null = null, timer: unknown = null, loadedAt = -Infinity, failures = 0, request = 0;
   let watched: WatchedMatch | null = null, pass: string | null = null, from: WatchFrom | null = null;
   /** Counts the matches asked for: only the last one opens, and none after `cancel` or `close`. */
@@ -68,7 +72,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   function schedule(): void {
     if (timer !== null) d.clearTimeout(timer);
     timer = null;
-    if (!wanted || wanted === 'home') return;
+    if (!wanted || absent || !d.online()) return;
     timer = d.setTimeout(due, Math.max(0, REFRESH_MS[wanted] - (d.now() - loadedAt)));
   }
   function due(): void { timer = null; if (d.visible()) void load(); else timer = d.setTimeout(due, HIDDEN_MS); }
@@ -81,15 +85,16 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
   }
   async function load(): Promise<void> {
     const mine = ++request;
+    if (!d.online()) { setList({ state: 'off', running: 0, matches: [], full: false }); return; }
     loadedAt = d.now();
     const reply = await d.fetchList(pass).catch(() => null);
     if (mine !== request) return;
     const parsed = reply?.status === 200 ? parseWatchList(reply.body) : null;
     failures = parsed ? 0 : failures + 1;
-    there = reply?.status !== 404;
+    absent = reply?.status === 404;
     schedule();
     if (parsed) setList({ state: 'ready', running: parsed.running, matches: parsed.matches.map(m => ({ ...m, looks: inCourtColors(m.looks) })) });
-    else if (reply?.status === 404) setList({ state: 'off', running: 0, matches: [] });
+    else if (absent) setList({ state: 'off', running: 0, matches: [] });
     // One lost request leaves a list that is still about right.
     else if (list.state !== 'ready' || failures > 1) setList({ state: 'failed' });
   }
@@ -103,11 +108,16 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
         if (timer !== null) d.clearTimeout(timer);
         timer = null;
         if (screen !== 'list') list = { ...list, full: false };
-        if (screen === 'strip' && list.offered !== there) setList({ offered: there });
       }
       refresh();
     },
-    refresh,
+    refresh() { if (!absent) refresh(); },
+    connection() {
+      if (timer !== null) d.clearTimeout(timer);
+      timer = null; loadedAt = -Infinity; failures = 0;
+      if (d.online() && !absent) setList({ state: 'loading' });
+      if (wanted || !d.online()) void load();
+    },
     identify(next) {
       if (next === pass) return;
       pass = next; loadedAt = -Infinity;
@@ -116,7 +126,7 @@ export function createLiveWatch(d: LiveWatchDeps): LiveWatch {
         request++;
         const open = list.matches.filter(m => m.kind !== 'private'), gone = list.matches.length - open.length;
         if (gone) setList({ running: list.running - gone, matches: open });
-      } else if (wanted === 'home') return;   // the menu needs only whether there is a list; the next screen loads it
+      }
       if (!wanted) return;
       if (timer !== null) d.clearTimeout(timer);
       due();

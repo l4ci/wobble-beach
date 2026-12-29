@@ -5,7 +5,7 @@ import type { LiveMatchesView, LiveMatchView, LiveWatchUi } from '../../../src/u
 import { click } from '../acts';
 import { cardRoot, screenSrc as src } from '../case-setup';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
-import { weeklyEventPorts } from '../screen-fixture';
+import { replayFixture } from '../../../tests/support/replay-fixture';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { decl } from './watch.decl';
 export { order } from './watch.decl';
@@ -23,8 +23,8 @@ const matches = (): WatchMatch[] => [
   match('m3', 'event', [3, 1], 100, [look('Sunny', 'IT', 'Gelb'), look('Pebble', 'PL', 'Lila')], true),
   match('m4', 'quick', [0, 0], 0, [look('Wilhelmina Sandburg', 'AT', 'Türkis'), look('Bartholomew Wave', 'GB', 'Rot')]),
 ];
-const READY: LiveMatchesView = { state: 'ready', offered: true, running: 4, matches: matches(), full: false };
-const EMPTY: LiveMatchesView = { state: 'ready', offered: true, running: 0, matches: [], full: false };
+const READY: LiveMatchesView = { state: 'ready', running: 4, matches: matches(), full: false };
+const EMPTY: LiveMatchesView = { state: 'ready', running: 0, matches: [], full: false };
 
 let patch: { list(next: Partial<LiveMatchesView>): void; match(next: Partial<LiveMatchView>): void } | null = null;
 const act = () => { if (!patch) throw new Error('No live fixture is mounted'); return patch; };
@@ -48,27 +48,18 @@ const actionsFor = (fixture: FixtureContext, svc: Awaited<ReturnType<typeof serv
 
 /** As in the game: no match to return to, so its menu button is away. */
 const noMatchBehind = (): void => { document.getElementById('menubtn')!.classList.add('hidden'); };
-async function mountStrip(fixture: FixtureContext): Promise<void> {
-  const [{ mountModeSelect }, svc] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, { account: 'signed-in' })]);
-  let renderLive = (): void => {};
-  svc.ctx.live = livePort(fixture, READY, null, () => renderLive()); actionsFor(fixture, svc);
-  // The banner is on the play screen every week, so the rows are measured with it.
-  svc.ctx.weeklyEvent = weeklyEventPorts(fixture, () => Date.parse('2026-11-12T12:00:00Z'));
-  const modes = mountModeSelect(menuRoot(), svc.ctx);
-  renderLive = modes.renderLive;
-  svc.ctx.router.register(modes.def, modes.el); svc.ctx.router.show('m-sub'); modes.render();
-  noMatchBehind();
-}
+/** Watch as the game mounts it, on its Live tab: without a match the player opens that tab. */
 async function mountList(fixture: FixtureContext, list: LiveMatchesView, options: ServiceOptions = {}): Promise<void> {
-  const [{ mountWatchList }, svc] = await Promise.all([import('../../../src/ui/screens/watch-list'), serviceModel(fixture, { profile: true, ...options })]);
+  const [{ mountReplays }, svc] = await Promise.all([import('../../../src/ui/screens/replays'), serviceModel(fixture, { profile: true, docs: [replayFixture(240).doc], ...options })]);
   let render = (): void => {};
   svc.ctx.live = livePort(fixture, list, null, () => render()); actionsFor(fixture, svc);
   (svc.ctx as { screens: unknown }).screens = { onlineStatus: { open: (from: string) => fixture.emit({ name: 'onlineStatus.open', value: from }) } };
-  const handle = mountWatchList(cardRoot(), svc.ctx);
+  const handle = mountReplays(cardRoot(), svc.ctx);
   // The disabled Quick-Match belongs to a search that starts while the empty list shows.
   searching = () => { svc.online.conn.phase = 'waiting'; svc.online.conn.quick = true; render(); };
-  render = () => handle.render();
+  render = () => handle.renderLive();
   svc.ctx.router.register(handle.def, handle.el); handle.open(); noMatchBehind();
+  if (!list.running) click('#watch-tab-live');
 }
 let searching = (): void => {};
 const LIVE: LiveMatchView = { phase: 'live', looks: matches()[0]!.looks, kind: 'quick', viewers: 23, score: [12, 9], winner: null, rematch: false };
@@ -81,32 +72,14 @@ async function mountView(fixture: FixtureContext, watched: LiveMatchView): Promi
   svc.ctx.router.register(handle.def, handle.el); svc.ctx.router.show('m-watch-view'); handle.render(); noMatchBehind();
 }
 
-const stripText = (state: string, text: () => string, next?: Partial<LiveMatchesView>): StateExpectation => ({ state, selector: '#mg-online > .online-card > #live-strip:not([hidden]) small', text, ...(next && { act: () => act().list(next) }) });
-const stripCase: LibraryCase = {
-  ...decl('mode-select-live'), title: 'Mode select · watch live', group: 'Screens',
-  description: `The strip under the three Online tiles (#2895) opens the list of running matches (emits watch.list). It says how many matches run, that none runs, that the number loads, or that the server does not answer; it opens the list in each of these. A server with live watching off has no strip. All rows fit at 1280×800, 390×844 and 844×390. ${NOTE}`,
-  sources: [{ file: 'src/ui/components/live-strip.ts', symbol: 'mountLiveStrip', selector: '#live-strip' }], owners: ['m-sub'], obligations: [],
-  capabilities: 'Real mode-select factory; controlled list port.',
-  expectations: [
-    stripText('running', key('watch.running', { n: 4 })),
-    { state: 'running', selector: '#live-strip strong', text: key('watch.title') },
-    stripText('running-one', key('watch.running', { n: 1 }), { running: 1 }),
-    stripText('none', key('watch.none'), EMPTY),
-    stripText('loading', key('watch.loading'), { state: 'loading' }),
-    stripText('failed', key('watch.failed'), { state: 'failed' }),
-    { state: 'off', selector: '#mg-online #oc-quick', absent: '#live-strip:not([hidden])', act: () => act().list({ state: 'off', offered: false }) },
-  ],
-  mount: mountStrip,
-};
-
 const listCase = (id: string, title: string, description: string, list: LiveMatchesView, expectations: StateExpectation[], options?: ServiceOptions): LibraryCase => ({
-  ...decl(id), title: `Watch live · ${title}`, group: 'Screens', description: `${description} ${NOTE}`, sources: [src('watch-list.ts', 'mountWatchList', '#m-watch')], owners: ['m-watch'],
+  ...decl(id), title: `Watch · ${title}`, group: 'Screens', description: `${description} ${NOTE}`, sources: [src('watch-list.ts', 'mountLivePanel', '#wl-live')], owners: ['m-replays'],
   obligations: ['The connection to the server and its refresh every 10 seconds are covered by unit and engine tests.'], capabilities: 'Real list factory; controlled list port.',
   expectations, mount: fixture => mountList(fixture, list, options),
 });
 const card = (id: string, inside = ''): string => `#wl-grid:not([hidden]) > [data-live="${id}"] ${inside}`;
 const listCases: LibraryCase[] = [
-  listCase('watch-list', 'matches', 'Running matches a player may watch: both wobbles, the score and the number of spectators, the kind of match below the names. A match without a free place is grey and says Full; a tap on it shows the notice above the list. New numbers replace the old ones in place. A match alone stands in the middle.', READY, [
+  listCase('watch-list', 'matches', 'Watch has the tabs Live and Replays; Live shows how many matches run. Without a connection or live watching there are no tabs, only the replays. Running matches a player may watch: both wobbles, the score and the number of spectators, the kind of match below the names. A match without a free place is grey and says Full; a tap on it shows the notice above the list. New numbers replace the old ones in place. ', READY, [
     { state: 'matches', selector: card('m1', '[data-live-open]:not([hidden])') },
     // A ranked match of the Turbo mode (#2926) in place of the Classic one.
     { state: 'ranked-turbo', selector: card('m2', '.rp-sub'), text: key('menu.online.rankedTurboMatch'), act: () => act().list({ matches: matches().map(m => m.id === 'm2' ? { ...m, turbo: true as const, score: [8, 6] as [number, number] } : m) }) },
@@ -120,16 +93,18 @@ const listCases: LibraryCase[] = [
     { state: 'full-notice', selector: '#wl-full:not([hidden])', text: key('watch.fullText'), act: () => click('[data-live="m3"] [data-live-full]') },
     { state: 'refreshed', selector: card('m1', '.rp-score'), text: '13:9', act: () => act().list({ full: false, matches: matches().map(m => m.id === 'm1' ? { ...m, score: [13, 9], viewers: 24 } : m) }) },
     { state: 'single', selector: '#wl-grid > [data-live="m1"]:only-child', act: () => act().list({ full: false, running: 1, matches: matches().slice(0, 1) }) },
+    { state: 'replays-tab', selector: '#rp-own:not([hidden]) .rp-card', absent: '#wl-live:not([hidden])', act: () => { act().list(READY); click('#watch-tab-replays'); } },
+    { state: 'matches', selector: '#watch-tabs:not([hidden]) #watch-tab-live .tab-count:not([hidden])', text: '4' },
+    { state: 'offline', selector: '#rp-own:not([hidden]) .rp-card', absent: '#wl-live:not([hidden]), #watch-tabs:not([hidden])', act: () => act().list({ state: 'off', running: 0, matches: [] }) },
   ]),
-  listCase('watch-list-empty', 'no match', 'Nobody plays: the own wobble alone on the beach, and Quick-Match (emits online.quick). While a search runs already the button is disabled.', EMPTY, [
-    { state: 'empty', selector: '#wl-none:not([hidden]) .st-none', text: key('watch.none') },
-    { state: 'empty', selector: '#wl-none .st-empty .beach-figure > canvas[data-ready]' },
+  listCase('watch-list-empty', 'no match', 'Nobody plays: one line with Quick-Match (emits online.quick). While a search runs already the button is disabled.', EMPTY, [
+    { state: 'empty', selector: '#wl-none:not([hidden]) .wl-line b', text: key('watch.none') },
     { state: 'empty', selector: '#wl-quick:enabled', text: key('menu.online.quick') },
     { state: 'empty-searching', selector: '#wl-quick:disabled', act: () => searching() },
   ]),
   listCase('watch-list-loading', 'loading', 'The first answer is on its way.', { ...EMPTY, state: 'loading' }, [{ state: 'loading', selector: '#wl-none:not([hidden]) [role="status"]', text: key('watch.loading') }]),
   listCase('watch-list-failed', 'load error', 'The server does not answer: Retry loads again (emits watch.retry). A list that is already there stays when one refresh fails.', { ...EMPTY, state: 'failed' }, [
-    { state: 'failed', selector: '#wl-none:not([hidden]) .st-none-text', text: key('watch.failedText') },
+    { state: 'failed', selector: '#wl-none:not([hidden]) .wl-line small', text: key('watch.failedText') },
     { state: 'failed', selector: '#wl-retry', text: key('menu.online.retry') },
   ]),
 ];
@@ -202,4 +177,4 @@ const playersCase: LibraryCase = {
 };
 
 /** Canonical group export consumed by manifest discovery. */
-export const catalogCases: LibraryCase[] = [stripCase, ...listCases, ...viewCases, playersCase];
+export const catalogCases: LibraryCase[] = [...listCases, ...viewCases, playersCase];

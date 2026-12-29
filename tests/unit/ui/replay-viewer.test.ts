@@ -70,7 +70,7 @@ it('mirrors buttons with Space and arrows, suppresses double native activation a
   key('ArrowLeft'); expect(d.view.tick).toBe(600); key('ArrowRight'); expect(d.view.tick).toBe(900);
   key('Space'); expect(d.view.playing).toBe(false); expect(d.playback.toggle).toHaveBeenCalledOnce();
   d.screen.el.hidden = true; key('Space'); expect(d.playback.toggle).toHaveBeenCalledOnce();
-  d.get('replay-close').fire('click'); expect(d.playback.close).toHaveBeenCalledOnce(); expect(d.openReplays).toHaveBeenCalledOnce();
+  d.get('replay-close').fire('click'); expect(d.playback.close).toHaveBeenCalledOnce(); expect(d.openReplays).toHaveBeenCalledExactlyOnceWith('replays');
   expect(backStep('m-replay-viewer', false)).toEqual({ click: 'replay-close' });
   expect(replayTime(3723)).toBe('1:02');
 });

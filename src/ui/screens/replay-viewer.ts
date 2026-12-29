@@ -129,7 +129,7 @@ export function mountReplayViewer(root: HTMLElement, ctx: ReplayViewerPorts): Sc
   timeline.addEventListener('pointerup', e => { if (dragging) scrub(e); dragging = false; });
   timeline.addEventListener('pointercancel', () => { dragging = false; });
   timeline.addEventListener('lostpointercapture', () => { dragging = false; });
-  $('replay-close').addEventListener('click', () => { cancelHold(); playback.close(); ctx.actions.openReplays(); });
+  $('replay-close').addEventListener('click', () => { cancelHold(); playback.close(); ctx.actions.openReplays('replays'); });
   // Capture before the global game/menu keyboard adapter; prevent native Space from double-clicking a focused button.
   window.addEventListener('keydown', e => {
     if (el.hidden) return;

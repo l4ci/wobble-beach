@@ -1,4 +1,4 @@
-/* Live matches of others (#2895): the strip on the play screen and the eye with the number of spectators. The list and the spectator's view: watch-view.css. */
+/* The wide entry of the playtest on the play screen (#2982), and the eye with the number of spectators (#2895). Watch and the spectator's view: watch-view.css. */
 .live-strip{grid-column:1 / -1;display:flex;align-items:center;gap:var(--space-3);box-sizing:border-box;width:100%;height:44px;margin:0;padding:0 var(--space-4) 0 var(--space-3);color:#fff;font:inherit;text-align:left;cursor:pointer;
   background:linear-gradient(#3f86e0,var(--ribbon-end));border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2);transition:transform .1s,box-shadow .1s}
 .live-strip-eye{flex:none;display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink)}
@@ -14,7 +14,6 @@
 #m-sub:has(.live-strip:not([hidden])) :is(.modebtn,.mode-career){height:clamp(71px,calc(var(--strip-h) - 620px),84px)}
 @media (min-width:701px) and (min-height:521px){
   #m-sub:has(.live-strip:not([hidden])):not([hidden]){padding-top:max(calc(9 * var(--vh)),calc(clamp(94px,calc(var(--strip-h) - 549px),116px) + var(--safe-area-top)))}
-  #m-sub:has(#live-strip:not([hidden])):not([hidden]){gap:clamp(8px,calc(var(--strip-h) - 635px),16px)}
 }
 /* 375x667: the playtest entry (#2982) is a row of its own below the groups, so the gaps give a little more. The tiles stay in view, the entry may need a scroll (#2976). */
 @media (max-height:700px) and (max-width:639px){#m-sub:has(#playtest-strip:not([hidden])) > .cards{gap:var(--space-2)}#m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:64px}}
@@ -23,7 +22,7 @@
    there while the server cannot be reached; nothing can be watched then. */
 @media (max-height:520px) and (min-width:640px){
   #m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:68px}   /* it stands beside the weekly event and takes no height */
-  #m-sub:has(#live-strip:not([hidden])) :is(.modebtn,.mode-career),.live-strip{height:67px}
+  .live-strip{height:67px}
   .live-strip{grid-column:5 / -1;grid-row:1;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:2px var(--space-2);padding-inline:var(--space-2)}
   .live-strip-eye{grid-row:1 / 3;align-self:center}
   .live-strip strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -35,8 +34,7 @@
 
 /* 812x375 and 667x375 */
 @media (max-height:385px) and (min-width:640px){
-  #m-sub:has(#live-strip:not([hidden])):not([hidden]){padding-top:calc(72px + var(--safe-area-top))}
-  #m-sub:has(#live-strip:not([hidden])) :is(.modebtn,.mode-career),.live-strip{height:65px}
+  .live-strip{height:65px}
 }
 
 /* The eye with the number of spectators. */
