@@ -248,7 +248,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         online: {
           free: () => onlineCardModel(onlineView(S), null).quick.disabled === false,
           quick: () => { h.online.onlineActions.quick(); h.menuScreens.onlineStatus.open('menu'); },
-          card: () => { h.menuScreens.modeSelect.returnFocus('oc-quick'); h.routing.router.show('m-sub'); h.menuScreens.modeSelect.render(); },
+          card: () => { h.menuScreens.modeSelect.returnFocus('oc-retry'); h.routing.router.show('m-sub'); h.menuScreens.modeSelect.render(); },
         },
         start: mode => { h.menuScreens.modeSelect.select(mode, true, true); },
       }),

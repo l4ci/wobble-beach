@@ -290,13 +290,13 @@ test.describe('home bottom bar touch geometry', () => {
   test.use({ hasTouch: true });
 
   // #1560 / #1611: measured Duo viewports use native env() overrides; other sizes pin the existing bar geometry.
-  for (const { name, width, height, inset, state, barHeight, sideHeight, goHeight } of [
-    { name: 'Duo browser landscape', width: 871, height: 553, inset: 34, state: 'duo-browser-landscape', barHeight: 90, sideHeight: 48, goHeight: 62 },
-    { name: 'Duo home landscape', width: 867, height: 669, inset: 34, state: 'duo-home-landscape', barHeight: 90, sideHeight: 48, goHeight: 62 },
-    { name: 'phone portrait', width: 390, height: 844, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 78 },
-    { name: 'phone landscape', width: 844, height: 390, inset: 0, state: 'profile-active', barHeight: 56, sideHeight: 48, goHeight: 62 },
-    { name: 'tablet portrait', width: 768, height: 1024, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 78 },
-    { name: 'desktop', width: 1280, height: 800, inset: 0, state: 'profile-active', barHeight: 80, sideHeight: 66, goHeight: 94 },
+  for (const { name, width, height, inset, state, barHeight, sideHeight, goHeight, goWidth } of [
+    { name: 'Duo browser landscape', width: 871, height: 553, inset: 34, state: 'duo-browser-landscape', barHeight: 90, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'Duo home landscape', width: 867, height: 669, inset: 34, state: 'duo-home-landscape', barHeight: 90, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'phone portrait', width: 390, height: 844, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
+    { name: 'phone landscape', width: 844, height: 390, inset: 0, state: 'profile-active', barHeight: 56, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'tablet portrait', width: 768, height: 1024, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
+    { name: 'desktop', width: 1280, height: 800, inset: 0, state: 'profile-active', barHeight: 80, sideHeight: 66, goHeight: 70, goWidth: 138 },
   ]) {
     test(`home #1611: ${name} bar fits its buttons and normal spacing`, async ({ page, context }, info) => {
       await page.setViewportSize({ width, height });
@@ -356,6 +356,7 @@ test.describe('home bottom bar touch geometry', () => {
       expectPx(facts.bar.height - inset, barHeight - inset, facts.homeK || facts.k, 'bar including the measured safe area');   // the device inset is window pixels and not scaled
       expectPx(facts.sideHeight, sideHeight, facts.homeK || facts.k, 'side button height');
       expectPx(facts.buttons.find(b => b.id === 'm-playbig')!.height, goHeight, facts.homeK || facts.k, 'Play button height');
+      expectPx(facts.buttons.find(b => b.id === 'm-playbig')!.width, goWidth, facts.homeK || facts.k, 'Play button width');   // #3080
       if (inset) expect(facts.bar.height, 'compact content plus normal spacing and inset').toBeLessThanOrEqual((48 + 8) * (facts.homeK || facts.k) + inset);
     });
   }

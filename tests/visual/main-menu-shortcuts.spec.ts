@@ -66,7 +66,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       const again = page.locator('#m-again');
       const onQuick = async () => {
         await shown(page, '#m-sub');
-        await expect(page.locator('#oc-quick')).toBeFocused();
+        await expect(page.locator('#oc-retry')).toBeFocused();
         await expect(page.locator('#m-online-status')).toBeHidden();
         await page.click('#m-sub-back');
         await shown(page, '#m-step1');

@@ -128,19 +128,18 @@ for (const zoom of [1, 0.6]) test(`Career quick play keeps the normal camera at 
 });
 
 for (const mode of ['bot', 'online', 'bots'] as const) {
-  test(`Again: ${mode} ${mode === 'online' ? 'keeps the home camera' : 'starts with the normal camera'} (#1887, #3080) @desktop @mobile`, async ({ page }) => {
+  test(`Again: ${mode} ${mode === 'online' ? 'shows the search' : 'starts'} with the normal camera (#1887, #3080) @desktop @mobile`, async ({ page }) => {
     await seedPage(page, { preset: PRESETS.player }, ({ preset, mode }) => {
       localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(preset['bv.settings']), lastPlayedMode: mode, playCounts: { [mode]: 1 } }));
       sessionStorage.setItem('career-seeded', '1');
     }, { preset: PRESETS.player, mode });
     await boot(page, false, '');
     await settleHome(page);
-    const home = await page.evaluate(() => structuredClone(window.__wbDebug!.session().camera.to));   // the boot tween may still run
     await page.locator('#m-again').click();
     if (mode === 'online') await expect(page.locator('#m-online-status')).toHaveJSProperty('hidden', false);
     else await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
-    // Online shows the search over the home, which keeps the home beach behind its tiles (#2800); a started match has the normal camera.
-    const expected = mode === 'online' ? home : { x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 };
+    // The search has the court camera, as from the play screen; a started match too.
+    const expected = { x: 400, y: 300, zoom: 1, ax: 0.5, ay: 0.5 };
     await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().camera.cur)).toEqual(expected);
   });
 }
