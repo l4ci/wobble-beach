@@ -383,6 +383,16 @@ docker compose -f deploy/docker-compose.yml exec -T api node dist/playtest-repor
 
 The report lists the thumbs per move, in all and split by controls and by bot or online, then the comments. The number of matches covers only finished matches of signed-in players, split by bot or online, because a match ticket does not hold the device.
 
+### Feedback and bug reports (#3096)
+
+A player can rate the game, write feedback of up to 1,000 characters or report a bug, also without an account. The API stores each message in `feedback_messages` (migration 061). A message sent with the account holds the account and goes with it; every other message holds no sender. The server refuses such a message when it carries a login or a device key. A bug report also holds the technical data the player saw and an unchanged copy of the replay of the last match, with the names of its players.
+
+Messages and replays go after 180 days (hourly purge, also while the form is off). Limits: 50,000 messages, then a 503; 6 messages a minute and 40 an hour per address, 600 an hour in total. A replay may have 512 KB, and all kept replays together 200 MB: beyond that the oldest replays go and their reports stay. Replays are also limited to 4 MB a day per address and 40 MB a day in total; a report over a limit is stored without its replay. The counters live in memory only, and no address is stored or logged.
+
+`FEEDBACK=off` in `deploy/.env` turns the form off; recreate the `api` container. Admins still read the old messages.
+
+Way back from migration 061: the table is an addition, so an older API runs on the migrated database. It does not purge the table. If the older API stays for more than a short time, delete the old rows by hand (`DELETE FROM feedback_messages WHERE at < now() - interval '180 days'`).
+
 ### Presence sockets (#2327)
 
 - `/api/presence` is a WebSocket like `/api/signal`. The edge snippet and the web Caddyfile forward every `/api/*` path to the API with the prefix dropped, WebSocket upgrades included, so the presence socket needs no proxy change.

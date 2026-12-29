@@ -152,6 +152,8 @@ services:
       PLAYTEST: ${PLAYTEST:-}
       # Votes on the playtest (#2982): empty = on.
       PLAYTEST_VOTES: ${PLAYTEST_VOTES:-}
+      # Feedback and bug reports (#3096): empty = on.
+      FEEDBACK: ${FEEDBACK:-}
       # Both players of an online match in step (#2925): empty = on.
       CLOCK_ALIGN: ${CLOCK_ALIGN:-}
       # Optional account limits (empty = default, docs/accounts.md).

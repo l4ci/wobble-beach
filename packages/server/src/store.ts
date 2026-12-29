@@ -17,6 +17,7 @@ import type { AccountSaveStore } from './account-save-store';
 import type { EconomyCutoverStore } from './economy-cutover';
 import type { ReferralStore } from './referral-store';
 import type { FriendsStore } from './friends';
+import type { FeedbackStore } from './feedback-store';
 import type { DocKey, GrowthBase, StoreResult, SyncDoc } from '@wobble/shared';
 
 export type { DocKey, GrowthBase, StoreResult, SyncDoc };
@@ -69,6 +70,8 @@ export interface DocStore {
   referrals: ReferralStore;
   /** Friends (#2326): requests and friendships by public id, and the 'Allow friend requests' switch on the board entry. */
   friends: FriendsStore;
+  /** Ratings, feedback and bug reports (#3096); the account's own go with it. */
+  feedback: FeedbackStore;
   accounts: AccountSaveStore;
   deletions: AccountDeletionStore;
   /** `maxDevices`: refuse (QuotaError) when this many devices exist already. `onCount` observes the committed population after insertion. */

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { PLAYTEST_BODY_BYTES, ROUTES, type PlaytestState } from '@wobble/shared/protocol';
 import { clientKey, registrationNetworkKey } from '../client-ip';
 import { createFixedWindow } from '../fixed-window';
+import { createHourlyTotal } from '../hourly-total';
 import type { PlaytestSetStore } from '../playtest-sets';
 import { isEmptyVote, type PlaytestStore } from '../playtest-store';
 
@@ -9,18 +10,6 @@ export const PLAYTEST_VOTES_PER_MINUTE = 6, PLAYTEST_VOTES_PER_HOUR = 40;
 /** A total limit. */
 export const PLAYTEST_TOTAL_PER_HOUR = 600, PLAYTEST_TOTAL_REPEATS = 400;
 const HOUR_MS = 60 * 60 * 1000;
-
-/** A total limit. */
-function createTotal(now: () => number) {
-  let start = now(), taken = 0;
-  const voted = new Set<string>();
-  return (network: string): boolean => {
-    if (now() - start >= HOUR_MS) { start = now(); taken = 0; voted.clear(); }
-    if (taken >= (voted.has(network) ? PLAYTEST_TOTAL_REPEATS : PLAYTEST_TOTAL_PER_HOUR)) return false;
-    taken++; voted.add(network);
-    return true;
-  };
-}
 
 /**
  * `GET /playtest` and `POST /playtest/votes` (#2982): public, no device or account, not a cloud path. Switched off, the server says so and
@@ -34,7 +23,7 @@ export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, sets:
     const set = open.on ? await sets.active().catch(() => { console.error('playtest numbers not read'); return null; }) : null;
     return reply.header('Cache-Control', 'no-store').send({ votes: enabled, ...(open.on ? { online: true as const } : {}), set } satisfies PlaytestState);
   });
-  const hourly = createFixedWindow(now, HOUR_MS, { messages: PLAYTEST_VOTES_PER_HOUR, bytes: Infinity }, false), total = createTotal(now);
+  const hourly = createFixedWindow(now, HOUR_MS, { messages: PLAYTEST_VOTES_PER_HOUR, bytes: Infinity }, false), total = createHourlyTotal(now, { total: PLAYTEST_TOTAL_PER_HOUR, repeats: PLAYTEST_TOTAL_REPEATS });
   const sweep = setInterval(() => { hourly.prune(); }, HOUR_MS);
   sweep.unref();
   app.addHook('onClose', () => { clearInterval(sweep); });

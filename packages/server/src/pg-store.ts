@@ -9,6 +9,7 @@ import { pgRatingStore } from './pg-rating';
 import { pgEndingCountStore } from './pg-ending-counts';
 import { pgLeaderboardStore } from './pg-leaderboard';
 import { pgFriendsStore } from './pg-friends';
+import { pgFeedbackStore } from './pg-feedback-store';
 import { pgPublicProfileStore } from './pg-public-profile';
 import { pgQuestStore } from './pg-quest-ledger';
 import { pgShopStore } from './pg-shop';
@@ -65,6 +66,7 @@ export function pgStore(pool: pg.Pool, opts: PgStoreOptions = {}, config: Pick<M
     cutover: pgEconomyCutover(pool),
     referrals,
     friends: pgFriendsStore(pool),
+    feedback: pgFeedbackStore(pool),
     accounts: pgAccountSaves(pool,opts),
     deletions: pgDeletions(pool),
     async createDevice(secretHash, maxDevices, onCount) {

@@ -55,6 +55,8 @@ import { memoryRelayMonthStore, type RelayMonthStore } from './relay-month-store
 import { memoryVisitStore, type VisitStore } from './visit-store';
 import { visitRoutes } from './routes/visit';
 import { playtestRoutes } from './routes/playtest';
+import { feedbackRoutes } from './routes/feedback';
+import { adminFeedbackRoutes } from './routes/admin-feedback';
 import { memoryPlaytestStore, type PlaytestStore } from './playtest-store';
 
 export interface AppDeps {
@@ -111,6 +113,8 @@ export interface AppDeps {
   connectOutcomes?: { store: ConnectOutcomeStore; waitMs?: number };
   /** The playtest (#2982): `on` for all of it, `enabled` for the votes. Absent: an in-memory store, both on. */
   playtest?: { store: PlaytestStore; /** Finished playtest matches, for the admin screen. */ matches?: AdminPlaytestSource['matches']; /** The numbers of the moves (#3065); absent: in memory. */ sets?: PlaytestSetStore; /** The same matches per set of numbers. */ setMatches?: AdminPlaytestSource['setMatches']; on?: boolean; enabled?: boolean; /** Votes per address and minute; tests raise it to reach the hourly limits. */ perMinute?: number };
+  /** Feedback and bug reports (#3096). Absent: on. `perMinute`: messages per address; tests raise it to reach the hourly limits. */
+  feedback?: { on?: boolean; perMinute?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
   visits?: { store: VisitStore; flushEveryMs?: number; rollUpEveryMs?: number; queueLimit?: number; waitMs?: number };
 }
@@ -153,7 +157,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ||(isPreviousSavePath(path)&&await economyLive(deps))) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
-    if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path){
+    if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path||path===ROUTES.feedback.path){
       // Anonymous reports and visit messages (sendBeacon preflights a JSON body) may come from another origin than the page (dev, tests): open these routes, no credentials.
       reply.header('access-control-allow-origin','*');
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();
@@ -231,6 +235,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const playtestStore = deps.playtest?.store ?? memoryPlaytestStore(), playtestOpen = { on: deps.playtest?.on ?? true, votes: deps.playtest?.enabled ?? true };
   const playtestSets = deps.playtest?.sets ?? memoryPlaytestSetStore(MOVES_STANDARD);
   playtestRoutes(app, playtestStore, playtestSets, now, playtestOpen, deps.playtest?.perMinute);
+  const feedbackOn = deps.feedback?.on ?? true;
+  feedbackRoutes(app, deps.store.feedback, { on: feedbackOn, cloudReady, perMinute: deps.feedback?.perMinute });
   accountSavesRoutes(app, deps, deviceOf);
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;
@@ -261,6 +267,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const playtestSource: AdminPlaytestSource = { store: playtestStore, matches: deps.playtest?.matches ?? (() => Promise.resolve({ bot: 0, online: 0 })), setMatches: deps.playtest?.setMatches ?? (() => Promise.resolve([])), votesOn: playtestOpen.on && playtestOpen.votes };
   adminPlaytestNumbersRoutes(app, playtestSets, playtestSource);
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now), playtestSource);
+  adminFeedbackRoutes(app, deps.store.feedback, feedbackOn);
   adminConnectionRoutes(app, { relay: () => rooms.relayStatus(), months: relayMonths, outcomes });
   app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });
   return app;

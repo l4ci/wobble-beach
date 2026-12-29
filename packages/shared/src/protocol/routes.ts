@@ -1,5 +1,7 @@
 import { isPlaytestState, isPlaytestVoteMessage } from './playtest';
 import { isAdminAccounts, isAdminPlaytest, isAdminPlaytestNumbers, isAdminPlaytestNumbersWrite, isAdminStats } from './admin';
+import { isFeedbackMessage, isFeedbackReply, isFeedbackState } from './feedback';
+import { isAdminFeedbackMessages, isAdminFeedbackRatings } from './admin-feedback';
 import { isAdminConnections } from './admin-connections';
 import {
   isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
@@ -72,6 +74,10 @@ export const ROUTES = {
   /** The numbers of the playtest moves (#3065). The write makes them the active set: 400 `invalid-numbers`, 409 `numbers-changed` when another set is active by now. */
   adminPlaytestNumbers: { method: 'GET', path: '/admin/playtest/numbers', res: isAdminPlaytestNumbers },
   adminPlaytestNumbersWrite: { method: 'PUT', path: '/admin/playtest/numbers', req: isAdminPlaytestNumbersWrite, res: isAdminPlaytestNumbers },
+  /** Feedback and bug reports (#3096): the ratings; the messages of one kind (`?kind=`, `?cursor=`), newest first; the replay of a bug report as it was sent, 404 without one. */
+  adminFeedbackRatings: { method: 'GET', path: '/admin/feedback/ratings', res: isAdminFeedbackRatings },
+  adminFeedbackMessages: { method: 'GET', path: '/admin/feedback/messages', res: isAdminFeedbackMessages },
+  adminFeedbackReplay: { method: 'GET', path: '/admin/feedback/replays/:id' },
   accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
   accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
@@ -175,6 +181,10 @@ export const ROUTES = {
   playtest: { method: 'GET', path: '/playtest', res: isPlaytestState },
   /** One device's opinion on the moves; replaces its last one, and an empty one deletes it. 204. Public: not a cloud path. */
   playtestVote: { method: 'POST', path: '/playtest/votes', req: isPlaytestVoteMessage },
+  /** Whether the server takes feedback now (#3096). A server without it answers 404: it takes none. Public: not a cloud path. */
+  feedback: { method: 'GET', path: '/feedback', res: isFeedbackState },
+  /** A rating, a text or a bug report. `account: true` needs the login and CSRF token (401 without); `account: false` must carry neither login nor device key (400). Public: not a cloud path. */
+  feedbackSend: { method: 'POST', path: '/feedback', req: isFeedbackMessage, res: isFeedbackReply },
 } as const;
 
 /** A route path with its `:name` parameters filled in (URL-encoded). Throws for `.` and `..`, which encoding leaves as dot segments. */
@@ -194,7 +204,7 @@ const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.adminConnections.path, ROUTES.adminPlaytest.path, ROUTES.adminPlaytestNumbers.path, ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard, referral and profile routes. */
-export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);
+export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith('/admin/feedback/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);
 
 type Guarded<K extends keyof typeof ROUTES, F extends 'req' | 'res'> = (typeof ROUTES)[K] extends { [P in F]: (v: unknown) => v is infer T } ? T : never;
 /** Request body / reply type of a route, as its guard narrows it. */
