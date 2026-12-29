@@ -108,12 +108,12 @@ function followPanel(host: HTMLElement): void {
   if (scroller) { sizes.observe(scroller); scroller.addEventListener('scroll', place, { passive: true }); }
 }
 
-/** A new tab starts at its top: rows that are already above the bar scroll back to just below it. */
+/** A new tab starts at its top: rows that are already above the place where the bar sticks scroll back to just below it. */
 function startAtTop(host: HTMLElement, panel: HTMLElement): void {
   const head = host.closest<HTMLElement>('.tab-head'), scroller = host.closest('.cv, .board-body');
   if (!head || !scroller) return;
-  const bar = head.getBoundingClientRect(), hidden = bar.bottom - panel.getBoundingClientRect().top;
-  if (hidden > 0) scroller.scrollTop -= hidden * head.offsetHeight / bar.height;
+  const bar = head.getBoundingClientRect().height, hidden = scroller.getBoundingClientRect().top + bar - panel.getBoundingClientRect().top;
+  if (hidden > 0) scroller.scrollTop -= hidden * head.offsetHeight / bar;
 }
 
 function renderTabs(prefix: string, rules: CustomRules): void {

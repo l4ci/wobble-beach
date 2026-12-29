@@ -164,7 +164,7 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
       expect(await control.evaluate(el => {
         const r = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      }), `${where}: control hit target`).toBe(true);
+      }), `${where}: control hit target ${await control.evaluate(el => el.id || el.parentElement!.id)}`).toBe(true);
     }
     expect(await page.locator('#t-rules-pop-title').evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${where}: popup title not cut`).toBe(true);
     for (const label of await page.locator('#t-rules-pop .rl').all()) {
