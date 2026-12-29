@@ -39,12 +39,12 @@ for (const locale of LANGS) {
     const group = frame.locator('#account-vis'), note = frame.locator('#account-vis-note');
     await expect(group).toHaveAccessibleName(t('account.visibility.title'));
     await expect(frame.locator('#account-shown .helpbtn')).toHaveCount(0);
-    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth), 'the visibility chips fit the phone card').toBe(true);
-    await expect(group.locator('.chip[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPublic'));
+    expect(await group.evaluate(el => el.scrollWidth <= el.clientWidth), 'the visibility choice fits the phone card').toBe(true);
+    await expect(group.locator('.strip-opt[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPublic'));
     await expect(note).toBeVisible();
     await expect(note).toHaveText(t('account.visibility.listed'));
     frame = await openCase(page, 'profile-board-hidden', { query: `&locale=${locale}&viewport=390x844&verify=off` });
-    await expect(frame.locator('#account-vis .chip[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPrivate'));
+    await expect(frame.locator('#account-vis .strip-opt[aria-pressed="true"]')).toHaveText(t('screens.profile.visibilityPrivate'));
     await expect(frame.locator('#account-vis-note')).toHaveText(t('account.visibility.unlisted'));
   });
 }

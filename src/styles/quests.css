@@ -31,7 +31,7 @@
 .quest-line .quest-gold{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:46px;justify-content:flex-end;font:700 13px/1 Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;color:var(--gold-text)}
 /* A fixed amount box up to "+150" keeps every coin at one x (#2020). */
 .quest-line .quest-amount{min-width:4ch;text-align:right}
-.quest-coin{width:14px;height:14px;flex:none}
+.quest-gold .gold-icon{flex:none;width:14px;height:14px;color:var(--ink)}
 .quest-line :is(.quest-updated,.quest-event-ends){margin:0;padding:0 12px 8px}
 /* Phones: the progress moves under the name (bar from the name's left edge, numbers at its right end), so the name keeps more room. Same 700px rule as the other phone layouts. */
 /* Upright phones: the three tabs stay in one row in every language (#3085), so the number sits on the corner of its tab. */

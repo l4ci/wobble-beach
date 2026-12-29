@@ -20,6 +20,8 @@
   /* #2573: the side that lost its gamepad, above the overview and across both columns; one line per side. */
   #m-pause .pause-pads{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink);font-weight:700;overflow-wrap:anywhere}
   #m-pause .pause-pads[hidden]{display:none}
+  /* The normal control height of the menu style (rule 9). */
+  #m-pause .board-foot{--ctl-h:var(--menu-ctl-h)}
   #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-list .btn{width:100%}
   /* #2410: the tournament's "Who gives up?" question replaces the list while it is open. */

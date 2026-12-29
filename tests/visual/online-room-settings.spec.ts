@@ -36,7 +36,7 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     await expect(custom).toHaveAttribute('aria-pressed', 'true');
     // #2895: the game asks who may watch, and friends may unless the host says no.
     await expect(page.locator('#ol-watch')).toBeVisible();
-    await expect(page.locator('#ol-spectators button').first()).toHaveClass(/\bon\b/);
+    await expect(page.locator('#ol-spectators button').first()).toHaveAttribute('aria-pressed', 'true');
     // The shared board recentres when its content grows; the mode row keeps its position inside the create card.
     expect((await selector.boundingBox())!.y - (await page.locator('#ol-create-card').boundingBox())!.y).toBeCloseTo(position, 0);
     await expect(page.locator('#ol-rewards')).toHaveCount(0);
