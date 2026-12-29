@@ -145,7 +145,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     open: section => emit('account.open', section),
     openConflict: () => emit('account.openConflict'),
   };
-  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', connections: demoAdminConnections(), connectionsStatus: 'ready', playtest: demoAdminPlaytest(), playtestStatus: 'ready', ...options.admin };
+  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', connections: demoAdminConnections(), connectionsStatus: 'ready', playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: null, playtestNumbersStatus: 'idle', ...options.admin };
   cloudOf(ctx).admin = adminPorts(fixture, adminView);
 
   let docs = [...(options.docs ?? [])];

@@ -287,7 +287,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const watchedMatch = lazy.part(() => import('../watched-match'));
   // Its players wear any part, like the podium's.
   const cupScreen = lazy.screen(CUP_DEF, () => withParts(import('../../ui/screens/cup')).then(m => () => m.mountCup(cardwrap, uiCtx)), {}).handle;
-  const playtestScreen = lazy.screen(PLAYTEST_DEF, () => Promise.all([import('../../ui/screens/playtest'), uiCtx.playtest?.load(), loadPlaytestTexts()]).then(([m]) => () => m.mountPlaytest(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
+  const playtestScreen = lazy.screen(PLAYTEST_DEF, () => Promise.all([import('../../ui/screens/playtest'), uiCtx.playtest?.load(), loadPlaytestTexts()]).then(([m]) => () => m.mountPlaytest(cardwrap, uiCtx)), { fresh: () => Promise.resolve() }, { onOpen: true }).handle;
   const teamScreen = lazy.screen(TEAM_DEF, () => Promise.all([import('../../ui/screens/team-setup'), uiCtx.team?.load(), loadTeamTexts()]).then(([m]) => () => m.mountTeamSetup(cardwrap, uiCtx)), {}, { onOpen: true }).handle;
   const bonusRunScreen: LazyScreen<ReturnType<typeof mountBonusRun>> = lazy.screen(BONUS_RUN_DEF, () => Promise.all([import('../../ui/screens/bonus-run'), uiCtx.bonusRun?.load()]).then(([m]) => () => m.mountBonusRun(cardwrap, uiCtx)), {
     interrupted() {},

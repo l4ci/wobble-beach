@@ -10,7 +10,7 @@ import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
-import { PLAYTEST_RULES, selectPlaytest } from '../../game/playtest';
+import { playtestRules, selectPlaytest } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
 import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
@@ -101,7 +101,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   // Every port bound to the account service (#2227). The wiring always has the account group, so `cloud` is set; only the
   // economy needs an account API.
   const cloud: CloudPorts = {
-    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), loadConnections: () => h.account.adminService.loadConnections(), loadPlaytest: query => h.account.adminService.loadPlaytest(query), open: () => h.profileScreens.adminScreen.show() },
+    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), loadConnections: () => h.account.adminService.loadConnections(), loadPlaytest: query => h.account.adminService.loadPlaytest(query), loadPlaytestNumbers: () => h.account.adminService.loadPlaytestNumbers(), savePlaytestNumbers: (numbers, from) => h.account.adminService.savePlaytestNumbers(numbers, from), open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: id => h.account.board.publicIdOf(id) },
     leaderboard: {
@@ -118,6 +118,14 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     rating: h.account.rating,
     referrals: { view: () => h.account.referralUi.view(), refresh: () => h.account.referralUi.refresh(), freshen: () => h.account.referralUi.freshen() },
     ...(economy ? { economy: { shown: id => economy.shown(id), mode: id => economy.mode(id), offline: () => economy.offline(), unconfirmed: () => economy.unconfirmed(), busy: id => economy.busy(id) } } : {}),
+  };
+  /** Starts a playtest with the active numbers (#3065): asks first when the last answer is old, and not at all once the player went elsewhere. */
+  let asking = false;
+  const withActiveNumbers = async (start: () => void): Promise<void> => {
+    if (asking) return;
+    asking = true;
+    try { await uiCtx.playtest?.feedback?.refresh(); } finally { asking = false; }
+    if (h.routing.router.visible() === 'm-playtest') start();
   };
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
@@ -152,8 +160,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     playtest: {
       // The board opens as from the lobby: both lead back to the play screens.
       online: {
-        quick: () => { h.online.onlineActions.quick(undefined, true); h.menuScreens.onlineStatus.open('play'); },
-        friend: () => { h.online.onlineActions.host(PLAYTEST_RULES); h.menuScreens.onlineStatus.open('lobby'); },
+        quick: () => { void withActiveNumbers(() => { h.online.onlineActions.quick(undefined, true); h.menuScreens.onlineStatus.open('play'); }); },
+        friend: () => { void withActiveNumbers(() => { h.online.onlineActions.host(playtestRules(S)); h.menuScreens.onlineStatus.open('lobby'); }); },
       },
       load: async () => {
         const m = await loadPlaytestCode(h.input.inputApi, S);
@@ -166,9 +174,11 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         watch: show => { h.match.session.watchTrial(show); },
       },
       startBot: level => {
-        if (h.match.session.openClosesStart()) return;
-        selectPlaytest(S, level);
-        h.match.session.startMatch();
+        void withActiveNumbers(() => {
+          if (h.match.session.openClosesStart()) return;
+          selectPlaytest(S, level);
+          h.match.session.startMatch();
+        });
       },
     },
     team: {

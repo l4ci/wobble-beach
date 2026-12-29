@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { PLAYTEST_BODY_BYTES, ROUTES, type PlaytestState } from '@wobble/shared/protocol';
 import { clientKey, registrationNetworkKey } from '../client-ip';
 import { createFixedWindow } from '../fixed-window';
+import type { PlaytestSetStore } from '../playtest-sets';
 import { isEmptyVote, type PlaytestStore } from '../playtest-store';
 
 export const PLAYTEST_VOTES_PER_MINUTE = 6, PLAYTEST_VOTES_PER_HOUR = 40;
@@ -26,9 +27,13 @@ function createTotal(now: () => number) {
  * takes no vote and no change, but still deletes, as the privacy policy promises. All limits live in
  * memory only: an address is never stored, logged or kept next to a vote.
  */
-export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, now: () => number, open: { on: boolean; votes: boolean }, perMinute = PLAYTEST_VOTES_PER_MINUTE): void {
+export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, sets: Pick<PlaytestSetStore, 'active' | 'has'>, now: () => number, open: { on: boolean; votes: boolean }, perMinute = PLAYTEST_VOTES_PER_MINUTE): void {
   const enabled = open.on && open.votes;
-  app.get(ROUTES.playtest.path, (_req, reply) => reply.header('Cache-Control', 'no-store').send({ votes: enabled, ...(open.on ? { online: true as const } : {}) } satisfies PlaytestState));
+  app.get(ROUTES.playtest.path, async (_req, reply) => {
+    // The numbers new matches use (#3065). Null: not readable now, or switched off; the game keeps the last ones it knows, and everything else still works.
+    const set = open.on ? await sets.active().catch(() => { console.error('playtest numbers not read'); return null; }) : null;
+    return reply.header('Cache-Control', 'no-store').send({ votes: enabled, ...(open.on ? { online: true as const } : {}), set } satisfies PlaytestState);
+  });
   const hourly = createFixedWindow(now, HOUR_MS, { messages: PLAYTEST_VOTES_PER_HOUR, bytes: Infinity }, false), total = createTotal(now);
   const sweep = setInterval(() => { hourly.prune(); }, HOUR_MS);
   sweep.unref();
@@ -41,6 +46,7 @@ export function playtestRoutes(app: FastifyInstance, store: PlaytestStore, now: 
     const deletes = isEmptyVote(req.body), address = clientKey(req.ip);
     if (!enabled && !deletes) return reply.code(404).send({ error: 'playtest-off' });
     if (!hourly.take(address, 0) || (!deletes && !total(registrationNetworkKey(req.ip)))) return reply.code(429).header('retry-after', '3600').send({ error: 'rate-limited' });
+    if (!deletes && req.body.set !== undefined && !await sets.has(req.body.set)) return reply.code(400).send({ error: 'invalid-vote' });
     if (!await store.save(req.body, now())) return reply.code(503).send({ error: 'playtest-full' });
     return reply.code(204).send();
   });

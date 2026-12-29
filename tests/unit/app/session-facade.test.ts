@@ -1,6 +1,6 @@
 import { QUICK_RULES } from '../../../src/config/rules';
 import { MOVES_STANDARD } from '../../../src/config/moves';
-import { selectPlaytest, selectTrial } from '../../../src/game/playtest';
+import { playtestMoves, selectPlaytest, selectTrial } from '../../../src/game/playtest';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState } from '../../../src/game/state';
@@ -91,6 +91,26 @@ describe('session facade', () => {
     s.match.phase = 'over'; facade.toMainMenu();
     expect(left).toEqual([true, false, true]);
   });
+  it('3065 AC-3 a rematch asks for the active numbers and plays them, a trial keeps its own, and the vote is about the finished match', async () => {
+    const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session, left: unknown[] = [], next = { ...MOVES_STANDARD, spikePower: 1.2 };
+    const game = { startOrRestart: () => { s.match.phase = 'serve'; s.matchIdentity++; }, toMainMenu: () => { s.match.phase = 'menu'; } } as unknown as SessionOps;
+    const freshNumbers = vi.fn(async () => { s.playtestNumbers = next; });
+    const facade = createSessionFacade({ app, deps: () => ({} as never), navigation: () => ({ changed() {} }), game, rerollAfterQuit() {}, afterMainMenu() {}, freshNumbers, afterPlaytest: (_f, _m, moves) => { left.push(moves); } });
+    selectTrial(s, { typed: { ...next, spikePower: 1.9 }, now: MOVES_STANDARD, plays: 'typed' });
+    s.match.phase = 'over'; facade.startOrRestart();
+    expect([freshNumbers.mock.calls.length, playtestMoves(s)]).toEqual([0, { ...next, spikePower: 1.9 }]);
+    selectPlaytest(s, 1); s.match.phase = 'over'; facade.startOrRestart();
+    expect(s.match.phase).toBe('over');   // waits for the answer
+    await vi.waitFor(() => { expect(s.match.phase).toBe('serve'); });
+    expect(playtestMoves(s)).toEqual(next);
+    facade.toMainMenu();
+    expect(left).toEqual([MOVES_STANDARD]);
+    // The rematch is played to its end: the vote is about its own set, not about the match before.
+    s.playtestNumbers = MOVES_STANDARD; selectPlaytest(s, 1); s.match.phase = 'over'; facade.startOrRestart();
+    await vi.waitFor(() => { expect(s.match.phase).toBe('serve'); });
+    s.match.phase = 'over'; facade.toMainMenu();
+    expect(left).toEqual([MOVES_STANDARD, next]);
+  });
   it('3065 a trial match leads back to the numbers and asks for no vote', () => {
     const app = createAppState({ createFxState, rng: seededRng(1) }), left: string[] = [], s = app.session;
     const game = { toMainMenu: () => { s.match.phase = 'menu'; s.matchVariant = null; } } as unknown as SessionOps;
@@ -108,7 +128,7 @@ describe('session facade', () => {
     online('playing', null, 1); leave();
     online('ended', 'over', 1); facade.noteOnlinePlaytest(false); online('playing', null, 1); leave();
     online('ended', 'over'); leave();
-    expect(left).toEqual([[true, 'online'], [false, 'online'], [true, 'online']]);
+    expect(left).toEqual([[true, 'online', 1], [false, 'online', expect.anything()], [true, 'online', 1]]);
   });
   it('leaves URL writes for the main menu and tournament exit to the router', () => {
     const f = setup();

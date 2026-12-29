@@ -8,9 +8,11 @@ export interface PlaytestFeedback { votes: PlaytestVotes; comment: string }
 
 /** A trial match of the admin (#3065): it `plays` the typed numbers or the active ones. */
 export interface TrialNumbers { typed: MovesRules; now: MovesRules; plays: 'typed' | 'now' }
+/** How a start of a trial ended. `busy`: another match is on court or paused. `dropped`: it was cancelled, its page was left, or a notice of its own said why. */
+export type TrialStart = 'started' | 'busy' | 'dropped';
 export interface TrialPorts {
-  /** Starts the match against the bot from the menu while the page is still `wanted`, or the trial on court again with the other numbers. False: it did not start. Rejects when its code does not load. */
-  start(trial: TrialNumbers, wanted: () => boolean): Promise<boolean>;
+  /** Starts the match against the bot from the menu while the page is still `wanted`, or the trial on court again with the other numbers. Rejects when its code does not load. */
+  start(trial: TrialNumbers, wanted: () => boolean): Promise<TrialStart>;
   /** Leaves the match. The admin screen comes back, also when the player leaves in another way (`AdminScreen.trialLeft`). */
   leave(): void;
   /** Hears the trial on court at each start of a match and on the way to the menu, or null when none is. */
@@ -31,12 +33,14 @@ export interface PlaytestPorts {
   feedback?: PlaytestFeedbackPort;
 }
 export interface PlaytestFeedbackPort {
-  /** What this device sent last. */
+  /** What this device sent last on the numbers it played last. */
   last(): PlaytestFeedback;
   send(feedback: PlaytestFeedback): Promise<void>;
-  /** A playtest match ended and the player left it. */
-  finished(mode: 'bot' | 'online'): void;
-  /** Asks the server what it takes, until it has answered once. Never rejects; the card calls it at every visit. */
+  /** Whether the server may hold an opinion of this device, also one on older numbers. */
+  holds(): boolean;
+  /** A playtest match with these numbers ended and the player left it. */
+  finished(mode: 'bot' | 'online', moves: MovesRules): void;
+  /** Asks the server what it takes and which numbers are active (#3065), at most once a minute. Waits two seconds at most and never rejects. */
   refresh(): Promise<void>;
   /** What the player can do now: give and change an opinion, only delete the stored one (the votes are switched off), or nothing. */
   offers(): 'vote' | 'delete' | null;

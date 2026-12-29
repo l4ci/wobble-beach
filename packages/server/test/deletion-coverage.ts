@@ -98,6 +98,9 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
   // Invite friends (043, #1703): both codes, a referral of each side as inviter and as invitee.
   for (const id of [accountId, bystanderId]) await db.query('INSERT INTO referral_codes(code,account_id) VALUES($1,$2) ON CONFLICT (account_id) DO NOTHING', [newReferralCode(), id]);
   await db.query('INSERT INTO referrals(inviter_account_id,invitee_account_id,bound_at,paid_at) VALUES($1,$2,1,2),($2,$1,1,NULL) ON CONFLICT (invitee_account_id) DO NOTHING', [accountId, bystanderId]);
+  // Who changed the numbers of the playtest (059, #3065): the line stays and loses the account.
+  await db.query("INSERT INTO playtest_sets(set_no,numbers,created_at) VALUES(1,'{}',now()) ON CONFLICT DO NOTHING");
+  await db.query('INSERT INTO playtest_set_log(set_no,account_id,at) SELECT min(set_no),$1,now() FROM playtest_sets', [accountId]);
   const [lo, hi] = [accountId, bystanderId].sort();
   await db.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,suspect_lo,suspect_hi,updated_at) VALUES($1,$2,1,0,0,0,0,0,1,0,0,2)', [lo, hi]);
   // Friends (052, #2326): the pair's friendship, the account's open request to the bystander and the bystander's request the account

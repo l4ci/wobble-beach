@@ -35,7 +35,7 @@ const logResultRejected = (ticket: string, seat: 0 | 1, reason: MatchRejectReaso
 };
 
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level, each personality a known one. Online forces its level. */
-export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
+export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchStoredRules | null {
   // A client from before #1691 to #1698 sends no modifier fields: they are the default.
   // A released client may still ask for the Moon gravity of before #2492 (0.55): it plays that value, so the ticket stores it.
   const custom = pickCustomRules(req.rules.custom, true, true);
@@ -47,9 +47,9 @@ export function storedRules(req: MatchTicketRequest): MatchStoredRules | null {
   const personality = req.mode === 'online' ? undefined : req.personality;
   if (personality && !personality.every(isBotPersonality)) return null;
   // A playtest (#2982) is a match against the bot or online with version 1 of the moves (clients up to 0.38.0) or the standard
-  // numbers (#3063). Numbers nobody set are cheating: any other request for moves gets no ticket.
+  // numbers (#3063) or a set an admin saved (`savedMoves`, #3065). Numbers nobody set are cheating: any other request for moves gets no ticket.
   const { moves } = req.rules;
-  if (moves !== undefined && (!isMovesRules(moves) || (moves !== 1 && !sameMoves(moves, MOVES_STANDARD)) || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
+  if (moves !== undefined && (!isMovesRules(moves) || (moves !== 1 && !savedMoves && !sameMoves(moves, MOVES_STANDARD)) || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
   // A match of a Bonus Run (#2976): the standard rules, one set, against the bot level of its step, for a profile. Anything else gets no ticket.
   const { run } = req.rules;
   if (run !== undefined && !(isRunRules(run) && req.mode === 'bot' && req.profileId !== undefined && moves === undefined && !req.event && !req.career
