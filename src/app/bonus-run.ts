@@ -1,5 +1,5 @@
 import { RUN_MAX_STEP, type RunBonusId } from '../config/run-bonuses';
-import { newRun, runAfterMatch, runGivenUp, runPick, runRivalAt, runStep, runStopped, type RunState } from '../game/run';
+import { newRun, runAfterMatch, runBack, runGivenUp, runPick, runRivalAt, runStep, runStopped, type RunState } from '../game/run';
 import { runMatch, selectRunMatch, type RunOutcome, type RunRival } from '../game/run-match';
 import type { Session } from '../game/state';
 import { t } from '../i18n';
@@ -36,6 +36,8 @@ export interface BonusRun extends BonusRunCourse {
   running(): RunState | null;
   /** The player ends the run between two matches. */
   stop(): void;
+  /** The server has not confirmed the run up to here (#3118): it goes on from match `from`, with the bonuses it had there, or is over (null). */
+  backTo(from: number | null): void;
   /** The rival of a stored match, or null when the run is not at this match. */
   rivalOf(open: OpenMatch): RunRival | null;
 }
@@ -120,6 +122,12 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     paid(award) { const s = own(); if (s && counted && award) save({ ...s, gold: s.gold + award.gold + (award.levelGold ?? 0), xp: s.xp + award.xp }); },
     running() { const r = own()?.run; return r && !r.over ? r : null; },
     stop() { const s = own(); if (s && !s.run.over && !d.openRun()) save({ ...s, run: runStopped(s.run), last: { end: 'stopped', score: [0, 0] } }); },
+    backTo(from) {
+      const s = own();
+      if (!s || s.run.over) return;
+      if (from === null) { save({ ...s, run: runStopped(s.run), last: { end: 'stopped', score: [0, 0] } }); return; }
+      if (from < step(s.run)) save({ ...s, run: runBack(s.run, from), last: null });
+    },
     rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, step(r)) : null; },
   };
 }

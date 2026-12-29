@@ -26,6 +26,7 @@ export const deBonusRun = {
   'bonusRun.stopped': '{name} hat dich gestoppt: {score}',
   'bonusRun.gaveUp': 'Du hast gegen {name} aufgegeben.',
   'bonusRun.ended': "Du hast den Lauf beendet.",
+  'bonusRun.back': 'Einige Matches kamen nicht beim Server an. Dein Lauf geht ab Match {n} weiter.',
   'bonusRun.bonuses': 'Deine Boni',
   'bonusRun.match': 'Match {n} · bis {points}',
   'bonusRun.you': 'Nur du',

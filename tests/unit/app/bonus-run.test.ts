@@ -122,6 +122,25 @@ describe('#2976 the run on the screen', () => {
     expect(f.startMatch).toHaveBeenCalledTimes(started + 1);
     expect(runMatch(f.session)!.rules.step).toBe(step);
   });
+  it('goes back to the match the server has confirmed, with the bonuses it had there (#3118)', () => {
+    const f = setup();
+    f.run.start(); win(f);
+    const first = cards(f).offer[0]!;
+    take(f, first); win(f); const second = cards(f); take(f, second.offer[1]!); win(f);
+    f.run.backTo(2);
+    expect(f.run.view()).toMatchObject({ kind: 'due', again: null, picks: [first] });
+    expect(f.run.match()).toEqual({ step: 2, picks: [first] });
+    f.run.play(); win(f);
+    expect(cards(f).offer).toEqual(second.offer);
+    f.run.backTo(9);
+    expect(cards(f).offer).toEqual(second.offer);
+  });
+  it('is over when the server has its end (#3118)', () => {
+    const f = setup();
+    f.run.start(); win(f); f.run.backTo(null);
+    expect(f.run.view()).toMatchObject({ kind: 'result', wins: 1 });
+    expect(f.run.running()).toBeNull();
+  });
   it('belongs to its profile, and does not start over an open match', () => {
     const f = setup();
     f.close(true); f.run.start();

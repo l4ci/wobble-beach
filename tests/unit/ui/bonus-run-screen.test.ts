@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLang } from '../../../src/i18n';
 import type { BonusRunCourse, RunView } from '../../../src/ui/contracts/bonus-run';
+import { toast } from '../../../src/ui/components/toast';
 import { mountBonusRun, type BonusRunScreenPorts } from '../../../src/ui/screens/bonus-run';
 import { stubDom } from '../../support/dom-stub';
 
+vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/ui/components/figure-canvases', () => ({ drawFigures: () => ({ disconnect() {} }) }));
 
 const CARDS: RunView = { kind: 'cards', beaten: 'Kai', score: '5 : 1', next: 'Rex', offer: ['feet', 'body', 'net'], picks: [] };
@@ -23,6 +25,15 @@ function mount() {
 describe('the Bonus Run screen (#2976)', () => {
   beforeEach(() => setLang('en'));
   afterEach(() => vi.unstubAllGlobals());
+
+  it('says from which match a run goes on that the server has not confirmed (#3118)', () => {
+    const { d, screen, show } = mount();
+    show(DUE); screen.wentBack(2);
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Some matches did not reach the server. Your run goes on from match 2.');
+    expect(d.get('br-go').textContent).toBe('Fight');
+    screen.wentBack(null);
+    expect(toast).toHaveBeenCalledOnce();
+  });
 
   it.each([['the next rival', {}, 'Fight'], ['the Second Chance', { again: '3 : 5' }, 'Play again'], ['a match that is open', { open: true }, 'Continue'], ['an open match of the Second Chance', { again: '3 : 5', open: true }, 'Continue']])('names the button of %s (#3092)', (_name, view, label) => {
     const { d, screen, show } = mount();

@@ -24,6 +24,7 @@ export const ctxBonusRun = {
   'bonusRun.stopped': '{name} is the rival who ended the run, {score} is like "3 : 5" with the player first.',
   'bonusRun.gaveUp': 'The run ended because the player gave a match up. {name} is a rival.',
   'bonusRun.ended': 'The run ended because the player ended it between two matches.',
+  'bonusRun.back': 'Toast when the player starts the next match but the server has not received an earlier one, so the run goes back. {n} is the number of the match that is played next. Say that some matches did not arrive and where the run goes on; do not blame the player. Max ~80 characters.',
   'bonusRun.bonuses': 'Heading over the bonuses of a finished run.',
   'bonusRun.match': 'Shown at the edge of the court. {n} is the number of the match in this run, {points} the points needed to win. Keep under 26 characters.',
   'bonusRun.you': 'Label of bonuses that change only the player. Keep under 14 characters.',

@@ -2,7 +2,7 @@ import { teamMatch } from '../../game/team-match';
 import { GROUND, W } from '../../config/constants';
 import { TEAM_W } from '../../config/tower';
 import { bonusRunLoader } from '../bonus-run-load';
-import { weekendBonusAt } from '@wobble/shared';
+import { MATCH_ERROR_CODES, weekendBonusAt } from '@wobble/shared';
 import { createMatchDay, createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
 import { createSessionFacade } from '../session-facade';
@@ -147,7 +147,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     sessionPending: createSessionWait({ expected: () => !!h.core.host.accountCloud?.view.scope, reads: () => h.account.identity.sessionRead().count, onChange: fn => h.account.identity.onChange(fn) }),
     declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
-    unsent: { awards: () => matchAwards(S), queue: e => h.account.resultQueue?.enqueue(unsentResult(e)) },
+    unsent: { awards: () => matchAwards(S), queue: e => h.account.resultQueue?.enqueue(unsentResult(e)), takes: id => !!h.account.resultQueue && !!h.account.economy?.live(id) },
     // A match that earns nothing after all (#2788): the result queue's notice, for live profiles only.
     refused: (ticketId, profileIds) => h.account.resultRefused?.(ticketId, profileIds),
     // A booked match: the main menu, profile button and screens show the server's new numbers without a reload (#1548).
@@ -177,6 +177,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // Signed-in bot practice during an outage pays nothing, including in shadow economy.
     offlineStart: refusal => { if (liveSeat() || (S.mode === 'bot' && h.account.identity.view.session)) toastMatchStart(refusal); },
     startRefused: (refusal, retryInMs) => toastMatchStart(refusal, true, retryInMs),
+    runRefused: from => { bonusRun.course()?.backTo(from); h.profileScreens.bonusRunScreen.wentBack(from); if (from === null) toastMatchStart(MATCH_ERROR_CODES.runOrder.error, true); },
     // #1540: the layer that takes every click and key while a live start waits for its ticket; mounted on first use.
     startWait: on => { startWait ??= mountStartWait(document.body, () => session.cancelStart()); if (on) startWait.show(); else startWait.hide(); },
     // #2088: the first start of a visit waits for the game-view chunk behind the same layer, unless the idle prefetch brought it.

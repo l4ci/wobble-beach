@@ -26,6 +26,7 @@ export const plBonusRun = {
   'bonusRun.stopped': '{name} cię zatrzymuje: {score}',
   'bonusRun.gaveUp': 'Poddajesz mecz. Rywal: {name}.',
   'bonusRun.ended': "Bieg zakończony.",
+  'bonusRun.back': 'Część meczów nie dotarła do serwera. Twój bieg trwa dalej od meczu {n}.',
   'bonusRun.bonuses': 'Twoje bonusy',
   'bonusRun.match': 'Mecz {n} · do {points}',
   'bonusRun.you': 'Tylko ty',

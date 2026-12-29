@@ -23,10 +23,10 @@ import { TICKETS_OFF_MS, type ForProfile, type Reply, type SeatTimers, type Tick
 export type TicketAsk =
   | { mode: 'online'; rules: RuleInputs; profileId: string | null; declared: MatchDeclared; event?: EventPlaylist }
   | { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; declared: MatchDeclared; profiles: [string | null, string | null]; declared1: MatchDeclared | null; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist;
-    /** Bot only (#1725): the career opponent; the server checks its record and the profile's step. */ career?: string };
+    /** Bot only (#1725): the career opponent; the server checks its record and the profile's step. */ career?: string; /** Bot only (#3118): the seed of the Bonus Run the match belongs to; the server checks its place in it. */ runSeed?: number };
 
 /** Why no ticket came. `status` is 0 without a reply (no answer in time, a network error, a throw, signed out). */
-export interface TicketFailure { why: string; status: number; offline: boolean; retryAfterMs?: number }
+export interface TicketFailure { why: string; status: number; offline: boolean; retryAfterMs?: number; /** What the refusal adds: the match a Bonus Run goes on from (`run-order`). */ reason?: string }
 export type TicketOutcome<T> = { ok: true; body: T } | { ok: false; failure: TicketFailure };
 /** `differs`: the server answered with a ticket that does not fit the request; it is not used and does not back off. */
 export type IssueOutcome = { kind: 'issued'; ticket: MatchTicket } | { kind: 'differs'; ticket: MatchTicket } | { kind: 'failed'; failure: TicketFailure };
@@ -57,7 +57,7 @@ export function ticketRequest(ask: TicketAsk): MatchTicketRequest {
   if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...(ask.profileId === null ? {} : { profileId: ask.profileId }), ...event };
   // #1724: the concrete bot pair the match plays; Classic on both sides is left out (the server reads absent as Classic).
   const base = { version: CANONICAL_VERSION, declared: ask.declared, mode: ask.mode, rules, level: ask.level, initialFrame: ask.initialFrame, ...personalityField(ask.personality ?? CLASSIC_PAIR), ...event };
-  if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0], ...(ask.career ? { career: ask.career } : {}) }) };
+  if (ask.mode === 'bot') return { ...base, ...(ask.profiles[0] === null ? {} : { profileId: ask.profiles[0], ...(ask.career ? { career: ask.career } : {}), ...(ask.runSeed === undefined ? {} : { runSeed: ask.runSeed }) }) };
   return { ...base, profiles: ask.profiles, ...(ask.declared1 ? { declared1: ask.declared1 } : {}), ...(ask.mode === 'tournament' && ask.bracketId ? { bracketId: ask.bracketId } : {}) };
 }
 
@@ -132,7 +132,7 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
       return { ok: false, failure: { why: e instanceof Error ? e.message : String(e), status: 0, offline: true } };
     } finally { deps.timers.clear(timer); }
     if (!reply) return { ok: false, failure: { why: 'no answer in time', status: 0, offline: true } };
-    if (!reply.ok) return { ok: false, failure: { why: String(reply.error ?? reply.status), status: reply.status, offline: reply.status === 0 && reply.error !== 'signed-out', ...(reply.retryAfterMs !== null ? { retryAfterMs: reply.retryAfterMs } : {}) } };
+    if (!reply.ok) return { ok: false, failure: { why: String(reply.error ?? reply.status), status: reply.status, offline: reply.status === 0 && reply.error !== 'signed-out', ...(reply.retryAfterMs !== null ? { retryAfterMs: reply.retryAfterMs } : {}), ...(reply.reason ? { reason: reply.reason } : {}) } };
     return { ok: true, body: reply.body };
   }
   /**

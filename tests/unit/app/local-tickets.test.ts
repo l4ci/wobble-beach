@@ -56,7 +56,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     bracket: async req => { brackets.push(req); return (opts.bracket ?? (async () => ({ ok: true as const, status: 201, body: { bracketId: 'br-1', format: req.format, players: req.players } })))(req); },
     ...ticketMarks, register: async req => { registrations.push(req); return (opts.register ?? (async () => ({ ok: true as const, status: 200, body: { status: 'booked' as const } })))() as never; },
   };
-  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), refused = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn();
+  const timers = manualTimers(), logs: string[] = [], ended = vi.fn(), unsent = vi.fn(), settled = vi.fn(), careerWon = vi.fn(), refused = vi.fn(), offlineStart = vi.fn(), startRefused = vi.fn(), runRefused = vi.fn();
   const tickets = createLocalTickets({ client, now: () => now, declared: opts.declared ?? (side => claims[side]), account: () => account, log: { info: l => logs.push(l), warn: l => logs.push(l) }, timers, unsent: { awards: () => matchAwards(s), queue: unsent }, settled, careerWon, refused });
   const profiles: ({ id: string } | null)[] = [null, null];
   const deps: G.SessionDeps = {
@@ -66,7 +66,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
   const announced: boolean[] = [], waits: boolean[] = [];
   const facade = createSessionFacade({
     app, deps: () => deps, navigation: () => ({ changed: r => { announced.push(!!r); } }), game: G, rerollAfterQuit: noop, afterMainMenu: noop,
-    seatProfile: i => profiles[i] as never, offlineStart, startRefused,
+    seatProfile: i => profiles[i] as never, offlineStart, startRefused, runRefused,
     // the economy is live for a seated profile (#1540): the wire asks the economy service; a guest seat never is
     live: () => !!opts.live && profiles.some(p => p !== null), startWait: on => { waits.push(on); },
     ...(opts.withTickets === false ? {} : { tickets: opts.start ? { ...tickets, start: opts.start } : tickets }),
@@ -75,7 +75,7 @@ function rig(opts: { live?: boolean; start?: LocalTickets['start']; usable?: boo
     for (const dev of ['wasd', 'arrows'] as const) s.tour.players.push({ name: dev, color: dev === 'wasd' ? 'Orange' : COLOR_NAMES.find(c => c !== 'Orange')!, device: dev, profileId: null, stats: newPlayerStats() });
     startRun(s.tour, rng); nextMatch(s.tour);
   }
-  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, refused, offlineStart, startRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
+  return { app, s, rng, deps, facade, tickets, marks: ticketMarks, seatOf: (side: 0 | 1) => profiles[side]?.id ?? null, requests, signals, submits, registrations, brackets, timers, logs, ended, unsent, settled, careerWon, refused, offlineStart, startRefused, runRefused, announced, waits, advance: (ms: number) => { now += ms; }, setProfile: (id: string | null, side: 0 | 1 = 0) => { profiles[side] = id === null ? null : { id }; },
     setDeclared: (d: typeof DECLARED, side: 0 | 1 = 0) => { claims[side] = d; }, setAccount: (a: string | null) => { account = a; } };
 }
 const tick = () => new Promise<void>(r => setTimeout(r, 0));
@@ -1116,6 +1116,16 @@ describe('a live start waits for its ticket (#1540)', () => {
   });
 });
 
+
+describe('#3118 a run match the server does not take as the next one', () => {
+  it.each([3, null])('starts nothing and says where the run goes on (%s)', from => {
+    const r = rig({ start: () => ({ kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: 'run-order', runFrom: from }) }), before = r.s.matchIdentity;
+    start(r);
+    expect(r.runRefused.mock.calls).toEqual([[from]]);
+    expect(r.startRefused).not.toHaveBeenCalled();
+    expect(r.s.matchIdentity).toBe(before);
+  });
+});
 
 describe('career ticket confirmations', () => {
   const first = CAREER_OPPONENTS[0]!.id;
