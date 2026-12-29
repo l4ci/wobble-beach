@@ -149,6 +149,7 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
     }
     await page.locator('#t-rules-edit').click();
     await settled(page, '#t-rules-pop');
+    await page.mouse.move(0, 0);   // a help button that scrolls under the resting mouse opens its tip over the rows
     const facts = await page.locator('#t-rules-pop .board').evaluate(el => {
       const box = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       const body = el.querySelector<HTMLElement>('.board-body')!;
