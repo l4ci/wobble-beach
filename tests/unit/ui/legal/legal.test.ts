@@ -171,10 +171,10 @@ describe('legal pages', () => {
     const source = LEGAL_PAGES[lang].privacy.source, section = (number: number) => source.split(`## ${number}. `)[1].split('\n## ')[0];
     const feedback = section(10), kept = section(11), deleted = section(12);
     if (lang === 'de') {
-      expect(feedback).toMatch(/höchstens 1\.000 Zeichen[\s\S]*Vorausgewählt ist „Anonym“[\s\S]*weder deine Anmeldung noch deinen Geräteschlüssel[\s\S]*nie anonym[\s\S]*Spielversion, Browser und Betriebssystem, Geräteart, Bildschirmgröße, Sprache[\s\S]*unveränderte Kopie der Wiederholung[\s\S]*Namen und das Aussehen aller Spieler[\s\S]*nach 180 Tagen/);
+      expect(feedback).toMatch(/höchstens 1\.000 Zeichen[\s\S]*Vorausgewählt ist „Anonym“[\s\S]*weder deine Anmeldung noch deinen Geräteschlüssel[\s\S]*keine anonyme Auswahl[\s\S]*Spielst du ohne Konto, speichert er ihn ohne Konto[\s\S]*Spielversion, Browser und Betriebssystem, Geräteart, Bildschirmgröße, Sprache[\s\S]*unveränderte Kopie der Wiederholung[\s\S]*Namen und das Aussehen aller Spieler[\s\S]*nie deinen Text und keine Adressen[\s\S]*nach 180 Tagen/);
       expect(kept).toMatch(/Fehlerberichte mit ihren Wiederholungen: 180 Tage/); expect(deleted).toContain('mit dem Konto gesendeten Nachrichten (Abschnitt 10)');
     } else {
-      expect(feedback).toMatch(/at most 1,000 characters[\s\S]*"Anonymous" is preselected[\s\S]*neither your sign-in nor your device key[\s\S]*never anonymous[\s\S]*game version, browser and operating system, type of device, screen size, language[\s\S]*unchanged copy of the replay[\s\S]*names and the look of all players[\s\S]*after 180 days/);
+      expect(feedback).toMatch(/at most 1,000 characters[\s\S]*"Anonymous" is preselected[\s\S]*neither your sign-in nor your device key[\s\S]*no anonymous choice[\s\S]*play without an account, it stores the report without one[\s\S]*game version, browser and operating system, type of device, screen size, language[\s\S]*unchanged copy of the replay[\s\S]*names and the look of all players[\s\S]*never your text and no addresses[\s\S]*after 180 days/);
       expect(kept).toMatch(/bug reports with their replays: 180 days/); expect(deleted).toContain('messages you sent with the account (section 10)');
     }
   });

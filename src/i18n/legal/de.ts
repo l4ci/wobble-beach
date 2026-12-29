@@ -200,7 +200,7 @@ Bei einer Bewertung oder Feedback speichert mein Server:
 
 Vorausgewählt ist „Anonym“. Dann sendet das Spiel weder deine Anmeldung noch deinen Geräteschlüssel mit, und ich speichere weder Konto noch Gerät, Name, IP-Adresse oder Partienummer dazu.
 
-Ein Fehlerbericht ist nie anonym: Bist du angemeldet, speichert der Server ihn mit deinem Konto. Bist du nicht angemeldet, speichert er ihn ohne Konto. Zu einem Fehlerbericht gehören:
+Bei einem Fehlerbericht gibt es keine anonyme Auswahl. Bist du angemeldet, speichert der Server ihn mit deinem Konto. Spielst du ohne Konto, speichert er ihn ohne Konto. Die technischen Daten und die Wiederholung mit den Spielernamen gehören in beiden Fällen dazu. Zu einem Fehlerbericht gehören:
 
 - dein Text (höchstens 1.000 Zeichen) und der Zeitpunkt,
 - technische Daten: Spielversion, Browser und Betriebssystem, Geräteart, Bildschirmgröße, Sprache und der Bildschirm im Spiel, von dem du kommst,
@@ -208,7 +208,7 @@ Ein Fehlerbericht ist nie anonym: Bist du angemeldet, speichert der Server ihn m
 
 Das Formular zeigt dir die technischen Daten und die Partie, bevor du sendest. Bitte schreibe keine persönlichen Angaben in den Text.
 
-Nur bestätigte Administratoren lesen die Nachrichten und spielen die Wiederholungen ab. Bei einer Nachricht mit Konto sehen sie die interne Konto-ID und den Namen deines Ranglisteneintrags. Die IP-Adresse nutzt der Server nur im Arbeitsspeicher, um Anfragen zu begrenzen.
+Nur bestätigte Administratoren lesen die Nachrichten und spielen die Wiederholungen ab. Bei einer Nachricht mit Konto sehen sie die interne Konto-ID und den Namen deines Ranglisteneintrags. Die IP-Adresse nutzt der Server nur im Arbeitsspeicher, um Anfragen zu begrenzen. Das Anfrageprotokoll enthält auch bei diesen Nachrichten Routenmuster, Statuscode und Dauer (Abschnitt 3), aber nie deinen Text und keine Adressen.
 
 Der Server löscht Nachrichten und Wiederholungen nach 180 Tagen. Wird der Platz knapp, löscht er die ältesten Wiederholungen früher. Nachrichten mit Konto werden mit dem Konto gelöscht, samt Wiederholung. Nachrichten ohne Konto kann ich niemandem zuordnen und deshalb auch nicht auf Anfrage heraussuchen. Hat ein anderer Spieler eure gemeinsame Partie gemeldet, bleibt dein Name in dieser Wiederholung, bis sein Bericht gelöscht wird, spätestens nach 180 Tagen.
 

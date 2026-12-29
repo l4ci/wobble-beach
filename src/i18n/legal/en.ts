@@ -198,7 +198,7 @@ For a rating or feedback, my server stores:
 
 "Anonymous" is preselected. The game then sends neither your sign-in nor your device key, and I store no account, device, name, IP address or match number with it.
 
-A bug report is never anonymous: if you are signed in, the server stores it with your account. If you are not signed in, it stores the report without an account. A bug report consists of:
+A bug report has no anonymous choice. If you are signed in, the server stores it with your account. If you play without an account, it stores the report without one, but the technical data and the replay with the player names are part of it in both cases. A bug report consists of:
 
 - your text (at most 1,000 characters) and the time,
 - technical data: game version, browser and operating system, type of device, screen size, language and the screen in the game you came from,
@@ -206,7 +206,7 @@ A bug report is never anonymous: if you are signed in, the server stores it with
 
 The form shows you the technical data and the match before you send. Please do not write personal details in the text.
 
-Only confirmed administrators read the messages and play the replays. For a message sent with an account they see the internal account ID and the name of your leaderboard entry. The server uses the IP address only in memory, to limit requests.
+Only confirmed administrators read the messages and play the replays. For a message sent with an account they see the internal account ID and the name of your leaderboard entry. The server uses the IP address only in memory, to limit requests. For these messages too, the request log contains the route pattern, status code and duration (section 3), but never your text and no addresses.
 
 The server deletes messages and replays after 180 days. If space runs short, it deletes the oldest replays earlier. Messages sent with an account are deleted with the account, together with their replays. I cannot match messages sent without an account to anyone, so I cannot find them on request either. If another player reported a match you played together, your name stays in that replay until their report is deleted, after 180 days at the latest.
 
