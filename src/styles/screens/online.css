@@ -12,6 +12,8 @@
   /* The tab bar of the rules covers the card, which is lighter than the panel behind it. */
   #m-online .custom-rule-controls{--cv-pad:12px}
   #m-online .tab-head{background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.55)),linear-gradient(var(--panel-fill),var(--panel-shade)) 0 calc(-1 * var(--head-y,0px))/100% var(--panel-h,100%) no-repeat var(--panel-fill)}
+  /* On a phone in portrait the rules are a card in a card: with less side padding the three set options stay on one line. */
+  @container app-viewport (max-width:480px){#m-online .strip-opt{padding-inline:8px}}
   /* Stacked, the main button is on top. */
   .ol-go{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:var(--space-2) var(--ctl-gap)}
   #m-online .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
