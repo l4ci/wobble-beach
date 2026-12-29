@@ -1,4 +1,4 @@
-import { clickTile } from '../support/play-panel';
+import { clickTile, showTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
@@ -45,7 +45,7 @@ const board = (page: Page) => page.locator('#m-ranked');
 const repeats = (asked?: Mode): Mode => asked ?? 'classic';
 const openBoard = async (page: Page): Promise<void> => { await clickTile(page, '#oc-ranked'); await expect(board(page)).toBeVisible(); };
 /** By key: a view change after a pointer press moves no focus into the new view (`keyboard-nav.ts`). */
-const openByKey = async (page: Page): Promise<void> => { await page.locator('#oc-ranked').focus(); await page.keyboard.press('Enter'); await expect(page.locator('#rk-classic')).toBeFocused(); };
+const openByKey = async (page: Page): Promise<void> => { await (await showTile(page, '#oc-ranked')).focus(); await page.keyboard.press('Enter'); await expect(page.locator('#rk-classic')).toBeFocused(); };
 
 const CLOSE: Record<string, (page: Page) => Promise<unknown>> = { 'the X': page => page.click('#rk-back'), Escape: page => page.keyboard.press('Escape'), 'browser Back': page => page.goBack() };
 for (const [name, close] of Object.entries(CLOSE)) {
@@ -65,7 +65,7 @@ for (const [name, close] of Object.entries(CLOSE)) {
 test('pad only: A opens the board and B closes it; right and A start the Turbo search @desktop', async ({ page }) => {
   const pad = await installMenuPad(page);
   const server = await boot(page, { board: 'both', pass: repeats });
-  await page.locator('#oc-ranked').focus();
+  await (await showTile(page, '#oc-ranked')).focus();
   await pad.tap(0);
   await expect(page.locator('#rk-classic')).toBeFocused();
   await pad.tap(1);
