@@ -54,7 +54,7 @@ export interface Scenario {
   run(page: Page): Promise<void>;
 }
 
-const tick = (page: Page, n: number) => page.evaluate((k) => window.__tick(k), n);
+export const tick = (page: Page, n: number) => page.evaluate((k) => window.__tick(k), n);
 // Make CSS animations independent of real time: finite ones jump to their end state, infinite ones
 // freeze at t=0. Otherwise Playwright clicks land on slightly different points (moving the blobs'
 // eyes in the menu) and rotated text rasterises at different sub-pixel phases.
@@ -197,7 +197,7 @@ const openSetup = async (page: Page, mode: string) => {
 };
 /** `screens.device.touch` in the 8 languages (the 320px quest notice check runs the match in each). */
 const TOUCH_DEVICE = 'Touch|Táctil|Dokunmatik|Dotyk|Tactile';
-const startMatch = async (page: Page, mode: string) => {
+export const startMatch = async (page: Page, mode: string) => {
   await openSetup(page, mode);
   if (mode === '2p' && page.url().includes('/dist/')) {
     // Gameplay references keep their original controls; players now resolve assignments explicitly.
