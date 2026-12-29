@@ -16,8 +16,9 @@ const PICKS: readonly RunBonusId[] = ['feet', 'net', 'feet', 'slow', 'boots'];
 const VIEWS: Readonly<Record<string, () => RunView>> = {
   start: () => ({ kind: 'start', rivals: rivals(10), best: 6 }),
   cards: () => ({ kind: 'cards', beaten: rivals(6)[5]!.name, score: '5 : 3', next: rivals(7)[6]!.name, offer: ['body', 'dizzy', 'feather'], picks: PICKS }),
-  again: () => ({ kind: 'due', again: '3 : 5', next: rivals(7)[6]!, picks: [...PICKS, 'second'] }),
-  left: () => ({ kind: 'due', again: null, next: rivals(7)[6]!, picks: PICKS }),
+  again: () => ({ kind: 'due', again: '3 : 5', open: false, next: rivals(7)[6]!, picks: [...PICKS, 'second'] }),
+  next: () => ({ kind: 'due', again: null, open: false, next: rivals(7)[6]!, picks: PICKS }),
+  left: () => ({ kind: 'due', again: null, open: true, next: rivals(7)[6]!, picks: PICKS }),
   result: () => ({ kind: 'result', best: 11, newBest: true, wins: 8, beaten: rivals(8), last: rivals(9)[8]!, end: 'lost', gold: 42, xp: 104, before: 6, score: '3 : 5', picks: [...PICKS, 'body', 'start', 'ball'] }),
   'gave-up': () => ({ kind: 'result', best: 6, newBest: false, wins: 0, beaten: [], last: rivals(1)[0]!, end: 'gaveUp', gold: 1, xp: 3, before: 6, score: '1 : 2', picks: [] }),
   stopped: () => ({ kind: 'result', best: 6, newBest: false, wins: 5, beaten: rivals(5), last: rivals(6)[5]!, end: 'stopped', gold: 21, xp: 66, before: 6, score: '0 : 0', picks: PICKS }),
@@ -27,12 +28,13 @@ const act = (state: string) => (): void => { if (!show) throw new Error('No Bonu
 
 const cardCase: LibraryCase = {
   ...decl('bonus-run-card'), title: 'Bonus Run · Card', group: 'Screens', owners: ['m-bonus-run'],
-  description: 'The solo run with bonuses (#2976): how it works, three cards after a win, the match that is due or played again, the result. View fixture: no match starts.',
+  description: 'The solo run with bonuses (#2976): how it works, three cards after a win, the next rival, the match played again or left, the result. View fixture: no match starts.',
   sources: [src('bonus-run.ts', 'mountBonusRun', '#m-bonus-run')], obligations: ['The way through a match is covered by tests/visual/bonus-run.spec.ts.'], capabilities: 'Real screen factory; controlled course of a run.',
   expectations: [
     { state: 'start', selector: '#br-go', text: key('bonusRun.start'), act: act('start') },
     { state: 'cards', selector: '#br-go[aria-disabled]', text: key('bonusRun.tap'), act: act('cards') },
     { state: 'chosen', selector: '.br-card[aria-pressed=true] strong', text: key('bonusRun.name.body'), act: act('chosen') },
+    { state: 'next', selector: '#br-go', text: key('bonusRun.fight'), act: act('next') },
     { state: 'again', selector: '#br-go', text: key('bonusRun.playAgain'), act: act('again') },
     { state: 'left', selector: '#br-go', text: key('bonusRun.resume'), act: act('left') },
     { state: 'result', selector: '.br-wins b', text: () => '8', act: act('result') },
@@ -45,7 +47,7 @@ const cardCase: LibraryCase = {
     let state = 'start';
     svc.ctx.bonusRun = {
       ...bonusRunPorts(fixture),
-      course: { view: () => VIEWS[state]!(), start: () => fixture.emit({ name: 'run.start' }), take: id => fixture.emit({ name: 'run.take', value: id }), play: () => fixture.emit({ name: 'run.play' }), match: () => ({ step: 7, picks: PICKS }), left: () => false },
+      course: { view: () => VIEWS[state]!(), start: () => fixture.emit({ name: 'run.start' }), take: id => fixture.emit({ name: 'run.take', value: id }), play: () => fixture.emit({ name: 'run.play' }), match: () => ({ step: 7, picks: PICKS }) },
     };
     const handle = mountBonusRun(cardRoot(), svc.ctx);
     svc.ctx.router.register(handle.def, handle.el);

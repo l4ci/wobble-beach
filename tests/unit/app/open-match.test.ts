@@ -72,7 +72,7 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
     session: { openClosesStart: () => facade.openClosesStart(), startMatch: () => facade.startMatch(), continueOpenMatch: () => { facade.continueOpenMatch(); } } });
   deps.runEnded = run.ended;
   const runLeft: string[] = [];
-  const facade: ReturnType<typeof createSessionFacade> = createSessionFacade({ runRival: async at => run.rivalOf(at), afterRun: o => { runLeft.push(o.end); run.left(o); }, app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
+  const facade: ReturnType<typeof createSessionFacade> = createSessionFacade({ runRival: async at => run.rivalOf(at), afterRun: o => { runLeft.push(o.end); }, app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
     tickets: { start: () => ({ kind: 'now', ticket: null, unpaid: false }), primeTournament: noop, restore: (id: string) => { restored.push(id); } } as unknown as LocalTickets,
     afterGiveUp: () => { calls.afterGiveUp++; }, matchStarted: (_m, how) => { calls.started.push(how); },
     openMatch: { entry: open.entry, claim: open.claim, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
