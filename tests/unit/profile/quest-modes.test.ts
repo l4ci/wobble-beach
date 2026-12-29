@@ -46,7 +46,7 @@ const EXPECTED: Record<string, { crossed: readonly string[]; custom: string }> =
 
 /** The Bonus Run (#3099), written out for the same reason; every quest not named here counts in each of its matches. */
 const RUN: Record<string, string> = {
-  D01: 'one-match', W04: 'one-match', W05: 'one-match', D09: 'one-win', D10: 'one-win', W06: 'one-win', W08: 'one-win',
+  D01: 'one-match', D05: 'one-match', D06: 'one-match', D07: 'one-match', W04: 'one-match', W05: 'one-match', D09: 'one-win', D10: 'one-win', W06: 'one-win', W08: 'one-win',
   ...Object.fromEntries(['D08', 'D12', 'D13', 'D14', 'D15', 'D16', 'D17', 'D18', 'W09', 'W10', 'W11', 'W12', 'W13', 'W14'].map(id => [id, 'crossed'])),
 };
 

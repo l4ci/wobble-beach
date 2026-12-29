@@ -22,7 +22,7 @@ const lost: QuestMatchResult = { ...won, setScores: [[2, 5]], winner: 1 };
 const steps = (id: QuestTypeId, result: QuestMatchResult): (number | string)[] => [1, 2, 3, 4].map(step => questIncrement(quest(id), match(step), result));
 
 describe('quests in a Bonus Run (#3099)', () => {
-  it.each(['D01', 'W04', 'W05'] as const)('%s counts the run once, when its first match ends', id => {
+  it.each(['D01', 'D05', 'D06', 'D07', 'W04', 'W05'] as const)('%s counts the run once, when its first match ends', id => {
     expect(steps(id, won)).toEqual([1, 0, 0, 0]);
     expect(steps(id, lost)).toEqual([1, 0, 0, 0]);
   });
@@ -30,7 +30,7 @@ describe('quests in a Bonus Run (#3099)', () => {
     expect(steps(id, won)).toEqual([0, 0, 1, 0]);
     expect(steps(id, lost)).toEqual([0, 0, 0, 0]);
   });
-  it.each([['D02', 5], ['W07', 5], ['D03', 20], ['D11', 4], ['D05', 1], ['D06', 1], ['D07', 1], ['D04', 1], ['W02', 'Blau'], ['W03', '0']] as const)('%s counts in every match', (id, n) => {
+  it.each([['D02', 5], ['W07', 5], ['D03', 20], ['D11', 4], ['D04', 1], ['W02', 'Blau'], ['W03', '0']] as const)('%s counts in every match', (id, n) => {
     expect(steps(id, won)).toEqual([n, n, n, n]);
   });
   it('D04 counts only against the level it names', () => {

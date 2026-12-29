@@ -24,6 +24,11 @@ describe('a Bonus Run on the server (#3099)', () => {
     expect(p!.counters).toMatchObject({ games: 1, wins: 1, touches: 120, smashes: 24, maxSmashGame: 6, points: 20, seconds: 280, longestRally: 0, cleanWins: 0, streak: 0, botWins: [0, 0, 0], secret: { runwins: 4 } });
     expect(publicStatsOf({ baseline: null, progress: p })).toMatchObject({ matches: 1, wins: 1, bestStreak: 0 });
   });
+  it('a win whose first match was never verified shows no win rate over 100 % on the public card', () => {
+    const p = credit(null, ticket('r3', 103, { step: 3 }), result(5, 2));
+    expect(p!.counters).toMatchObject({ games: 0, wins: 1 });
+    expect(publicStatsOf({ baseline: null, progress: p })).toMatchObject({ matches: 0, wins: 0 });
+  });
   it('counts the arena the ticket names, and none for a client that names none', () => {
     const at = (arena?: string) => Object.keys(credit(null, ticket('r', 100, { step: 1, ...(arena && { arena }) }), result(5, 2))!.counters.secret!).filter(k => k.startsWith('arena_'));
     expect(at('moon')).toEqual(['arena_moon']); expect(at()).toEqual([]);

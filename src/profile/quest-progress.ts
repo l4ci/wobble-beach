@@ -99,11 +99,12 @@ function eventMatch(q: QuestInstance, match: QuestMatchCapture): boolean {
 
 /**
  * The match of a Bonus Run in which a quest counts (#3099): the run as a whole is one match, counted with its first one, and one
- * win, counted with its third; null: each match of the run counts for itself (what was played, worn or met in it).
+ * win, counted with its third; null: each match of the run counts for itself. D04 is one of these although it counts matches: its
+ * bot level may come only later in the run, and one match is all it asks for.
  */
 export function questRunStep(typeId: QuestInstance['typeId']): number | null {
   const metric = questDefinition(typeId)?.metric;
-  return typeId === 'D01' || typeId === 'W04' || typeId === 'W05' ? 1 : metric === 'wins' || metric === 'sets' ? RUN_WIN_STEP : null;
+  return metric === 'matches' && typeId !== 'D04' ? 1 : metric === 'wins' || metric === 'sets' ? RUN_WIN_STEP : null;
 }
 
 export function questIncrement(q: QuestInstance, match: QuestMatchCapture, result: QuestMatchResult): number | string {
