@@ -84,13 +84,13 @@ const HTML = `<div id="m-brand" hidden>
         <button class="pfpill" id="m-profile1"><i></i><span data-i18n="menu.main.profile"></span></button>
         <div class="account-nudge-live" aria-live="polite" aria-atomic="true"><button id="m-account-nudge" hidden></button></div>
       </div>
-      <div class="home-tools fly">
-        <div class="home-rail">
+      <div class="home-tools">
+        <div class="home-rail fly">
           <button class="home-icon" id="m-replays1" type="button" data-i18n-aria-label="menu.main.watch"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="ic-fill" style="fill:var(--o)" x="2.5" y="6.5" width="19" height="13" rx="3"/><path d="m10 10 5 3-5 3zM8 2.5l4 4 4-4"/></svg></button>
           <button class="home-icon" id="m-board1" type="button" data-i18n-aria-label="screens.title.leaderboard" hidden><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M9 21V5h6v16z"/><path d="M9 21V5h6v16M3 21v-7h6M15 21V10h6v11M2 21h20"/></svg></button>
           <button class="home-icon" id="m-news-icon" type="button"><svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="ic-fill" style="fill:var(--sun)" d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/></svg><span class="news-dot" id="m-news-badge" aria-hidden="true" hidden></span></button>
         </div>
-        <button type="button" class="gold-chip" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b><small id="m-gold-pending" hidden></small></button>
+        <button type="button" class="gold-chip fly" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b><small id="m-gold-pending" hidden></small></button>
       </div>
     </div>
     <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
