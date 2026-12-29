@@ -11,7 +11,9 @@ const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal
 // A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links);
 // `wait` lets the screen's own refresh run first (the weekend popup rewrites its texts every second).
 const CASES: Array<string | { id: string; click?: string; wait?: number }> = ['settings-default', ...['input', 'display', 'sound'].map(tab => ({ id: 'settings-default', click: `#settings-tab-${tab}` })),
-  { id: 'settings-tilt-permission', click: '#settings-tab-input' }, // tilt slider, touch jump strip and Recalibrate 'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'news-steps', 'legal-links',
+  // Tilt slider, touch jump strip and Recalibrate.
+  { id: 'settings-tilt-permission', click: '#settings-tab-input' },
+  'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'news-steps', 'legal-links',
   'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }];
 
