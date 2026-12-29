@@ -13,7 +13,7 @@
 :root{--quest-red:#e63946}
 .quest-lines{gap:0}
 .quest-line{padding:0;border-bottom:0}
-.quest-main{box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:54px;padding:7px 12px}
+.quest-main{box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:3.375rem;padding:7px 12px}
 .quest-line{box-shadow:0 -2px 0 var(--card-line)}
 .quest-title{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:0}
 .quest-ico{flex:none;width:24px;height:24px;display:grid;place-items:center}
@@ -35,9 +35,9 @@
 /* Phones: the progress moves under the name (bar from the name's left edge, numbers at its right end), so the name keeps more room. Same 700px rule as the other phone layouts. */
 /* Upright phones: the three tabs stay in one row in every language (#3085), so the number sits on the corner of its tab. */
 @media(max-width:480px){
-#goals-tabs{flex-wrap:nowrap;width:100%}
+#goals-tabs{flex-wrap:nowrap;width:100%;margin-top:10px;overflow:visible}
 #goals-tabs [role=tab]{flex:1 1 auto;min-width:0;padding-inline:4px;white-space:normal;line-height:1.1}
-#goals-tabs .tab-badge{position:absolute;top:-10px;right:2px;margin:0}
+#goals-tabs .tab-badge{position:absolute;top:-15px;right:0;margin:0}
 }
 @media(max-width:359px){#goals-tabs [role=tab]{font-size:.8125rem}}
 @media(max-width:700px){
@@ -60,6 +60,8 @@
 .quest-main > :is(.quest-gold,.quest-claim){grid-area:2/3;justify-self:end}
 .quest-main .quest-prog{grid-area:2/2}
 }
+/* Only a raised text size makes the card this narrow: a third line keeps the name whole. */
+@container (width < 14.5rem){.quest-main .quest-name{-webkit-line-clamp:3}}
 }
 .quest-footer .quest-reset-urgent,.quest-event-ends.quest-reset-urgent{color:#b3261e;font-weight:600}
 

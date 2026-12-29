@@ -40,6 +40,7 @@
   .achlist.menu-card{gap:0}
   .achlist[hidden]{display:none}
   .menu-card > .achr{border:0;border-radius:0;box-shadow:0 -2px 0 var(--card-line);padding:10px 12px}
+  @container (width < 17rem){.menu-card > .achr{gap:8px;padding-inline:8px}}   /* a 320px phone: no name breaks inside a word */
   .menu-card > .achr.locked{background:none}
   /* Claim button (#1406): takes the mark's place on a row with gold to claim; a compact 32px control (coin and amount) so a phone row keeps the title whole. */
   .achr.claimable{align-items:center}
