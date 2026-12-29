@@ -48,7 +48,7 @@
   #m-account-nudge:focus-visible{outline:3px solid var(--o);outline-offset:5px}
 
   /* Lobby home (#1126, #3080): one top row, the player's wobble on the canvas, the event and Again, the bottom bar with PLAY. */
-  #m-step1{--nav-h:72px;--go-w:98px;--go-h:58px;--go-gap:10px;--gear:calc(var(--ctl-h) + 8px);--home-edge:max(12px,var(--safe-area-left));--home-top:max(12px,var(--safe-area-top))}
+  #m-step1,#m-sub{--nav-h:72px;--go-w:98px;--go-h:58px;--go-gap:10px;--gear:calc(var(--ctl-h) + 8px);--home-edge:max(12px,var(--safe-area-left));--home-top:max(12px,var(--safe-area-top))}
   .home-top{position:absolute;left:var(--home-edge);right:max(12px,var(--safe-area-right));top:var(--home-top);display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
   .home-top>*{pointer-events:auto}
   .home-top .pfpill-wrap{position:relative;display:flex;min-width:0;flex:0 1 auto}
@@ -138,7 +138,7 @@
   @media (min-width:601px){.home-quick{--row-h:40px}}
   @media (min-width:601px),(orientation:landscape){.home-quick{gap:10px 12px}.home-quick button{font-size:15px;padding-right:16px}}
   @media (min-width:901px) and (min-height:501px){
-    #m-step1{--nav-h:80px;--go-w:138px;--go-h:70px;--go-gap:20px}
+    #m-step1,#m-sub{--nav-h:80px;--go-w:138px;--go-h:70px;--go-gap:20px}
     .home-nav{--entry-w:100px;left:calc(50% + (var(--safe-area-left) - var(--safe-area-right))/2 + (var(--dock-right,2) - var(--dock-left,2))*var(--entry-w)/2);right:auto;width:max-content;padding:0 10px var(--safe-area-bottom);transform:translateX(-50%);
       grid-template-columns:calc(var(--dock-left,2)*var(--entry-w)) calc(var(--go-w) + var(--go-gap)) calc(var(--dock-right,2)*var(--entry-w));bottom:max(24px,var(--safe-area-bottom));border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
     .home-quick{bottom:calc(var(--nav-h) + max(24px,var(--safe-area-bottom)) + var(--safe-area-bottom) + 24px);--row-drop:12px}
@@ -152,7 +152,7 @@
   /* Compact bottom bar on short landscape screens, including the Duo browser's 871x553 (#1560) and home-screen 867x669 (#1611).
      Keep its native bottom inset; only the content band shrinks, just as on a landscape phone. */
   @media (max-height:500px), (max-width:900px) and (max-height:700px) and (orientation:landscape){
-    #m-step1{--nav-h:56px;--go-w:106px;--go-h:48px;--go-gap:24px}
+    #m-step1,#m-sub{--nav-h:56px;--go-w:106px;--go-h:48px;--go-gap:24px}
     .home-quick{bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 16px);--row-drop:2px}
     .home-nav-side>button{height:42px;gap:3px}
     .home-nav-side>button .dock-icon{width:21px;height:21px}

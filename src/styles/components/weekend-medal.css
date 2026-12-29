@@ -1,10 +1,10 @@
 /* The weekend medal and its popup (#2992), loaded with ui/components/weekend-medal.ts on a UTC weekend only.
    The medal is 100 x 108 px and stands on the free sand beside the wobble; it takes no row of its own.
    The host-scoped selector outranks `.home-quick button`. */
-:is(.home-quick,.mode-heading) > button.weekend-bonus{--wk-violet:#7a45f0;position:absolute;z-index:1;box-sizing:border-box;display:block;width:100px;height:108px;min-height:0;margin:0;padding:0;border:0;border-radius:24px;
+.home-quick > button.weekend-bonus{--wk-violet:#7a45f0;position:absolute;z-index:1;box-sizing:border-box;display:block;width:100px;height:108px;min-height:0;margin:0;padding:0;border:0;border-radius:24px;
   background:none;box-shadow:none;color:var(--ink);white-space:nowrap;cursor:pointer;pointer-events:auto;transition:translate .08s}
-:is(.home-quick,.mode-heading) > button.weekend-bonus:active{transform:none;translate:0 2px}
-@media (hover:hover){:is(.home-quick,.mode-heading) > button.weekend-bonus:hover:not(:active){translate:0 -2px}}
+.home-quick > button.weekend-bonus:active{transform:none;translate:0 2px}
+@media (hover:hover){.home-quick > button.weekend-bonus:hover:not(:active){translate:0 -2px}}
 .wk-burst{position:absolute;left:2px;top:0;width:96px;height:96px;overflow:visible;fill:var(--wk-violet);stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round;filter:drop-shadow(0 3px 0 var(--ink))}
 .wk-burst polygon{fill:#a878ff;stroke-width:3}
 .wk-burst .wk-dots{fill:none;stroke:#b18cff;stroke-width:2;stroke-dasharray:1 5;stroke-linecap:round}
@@ -30,18 +30,7 @@
 /* An upright tablet: the wobble grows with the width, so the medal moves out with it. */
 @media (min-width:601px) and (orientation:portrait){.home-quick > button.weekend-bonus{left:calc(50% + calc(19 * var(--vw)));scale:1.25;transform-origin:0 100%}}
 
-/* Play: a small medal without the ribbon, under the right end of the tilted heading; it turns back the heading's -4deg. */
-.mode-heading > button.weekend-bonus{right:0;top:calc(100% - 8px);width:56px;height:56px;transform:rotate(9deg)}
-.mode-heading > button.weekend-bonus:active{transform:rotate(9deg)}
-.mode-heading .wk-burst{left:0;width:56px;height:56px}
-.mode-heading .wk-shine{left:9px;top:8px;width:38px;height:38px}
-.mode-heading .wk-x2{top:11px;font-size:23px;-webkit-text-stroke-width:4px}
-.mode-heading .wk-pair{top:32px;gap:1px}
-.mode-heading .wk-pair svg{width:13px;height:13px}
-.mode-heading .wk-ribbon{display:none}
-/* A narrow phone leaves less room between the heading and the event banner. */
-@media (max-width:360px){.mode-heading > button.weekend-bonus{top:calc(100% - 6px);scale:.9;transform-origin:100% 100%}}
-@media (prefers-reduced-motion:reduce){.wk-shine::after{animation:none}:is(.home-quick,.mode-heading) > button.weekend-bonus{transition:none}}
+@media (prefers-reduced-motion:reduce){.wk-shine::after{animation:none}.home-quick > button.weekend-bonus{transition:none}}
 
 /* The title shrinks to its ribbon (`data-fit`) instead of an ellipsis: "Bonus del fine settimana" on a phone. */
 .weekend-pop .ptitle > h1{flex:none;max-width:100%}

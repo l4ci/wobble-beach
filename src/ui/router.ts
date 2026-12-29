@@ -78,6 +78,12 @@ export class ScreenRouter {
     return null;
   }
 
+  /** Whether the screen on top stands on `id`: showing `id` then only takes that one away, and it does not enter a second time. */
+  standsUnder(id: ScreenId): boolean {
+    const top = this.visible();
+    return top !== null && this.find(top)?.def.over === id;
+  }
+
   primaryOf(id: ScreenId): ScreenDef['primary'] | null {
     return this.find(id)?.def.primary ?? null;
   }
@@ -111,7 +117,7 @@ export interface HomeReturn {
 }
 
 export interface HomeReturnDeps {
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'standsUnder'>;
   render(id: HomeScreenId): void;
   setTitle(text: string): void;
   /** The quick return animation (`replay(el, true)`); it must run right after the show. */
@@ -121,6 +127,6 @@ export interface HomeReturnDeps {
 export function createHomeReturn(d: HomeReturnDeps): HomeReturn {
   const title = (): void => d.setTitle(HOME_TITLE);
   // Title first: the panel close keeps the title seen while the card was open (#1116), and the target renders with the home ribbon.
-  const to = (id: HomeScreenId): void => { title(); d.router.show(id); d.render(id); d.replay(id); };
+  const to = (id: HomeScreenId): void => { const stood = d.router.standsUnder(id); title(); d.router.show(id); d.render(id); if (!stood) d.replay(id); };
   return { title, to, back: from => to(ORIGIN_HOME[from]) };
 }

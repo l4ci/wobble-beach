@@ -19,7 +19,7 @@ function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: Mai
   const d = dom();
   const showQuests = vi.fn(), openWardrobe = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
   const modeSelect = { render: vi.fn() }, playAgain = vi.fn(() => true);
-  const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
+  const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn(), onShown() {} }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
     query: { itemSeasons: () => [], features: { inventory: true, replays: true, achievements: true, quests: true, progression: true } },
     quests, actions: { playAgain, showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   const handle = mountMainMenu(d.root, ctx);
@@ -69,7 +69,7 @@ describe('1126 Lobby home', () => {
     const d = dom();
     const cloud = accounts ? { account: { view: { enabled: true, session: null } }, friends: { incoming: () => 0, online: () => 0, poll: () => {} } } : null;
     const handle = mountMainMenu(d.root, fakePorts<MainMenuPorts>({ cloud: cloud as unknown as MainMenuPorts['cloud'], session: { profile: null, stats: {} },
-      query: { features: { inventory: on, replays: on, achievements: on, quests: on, progression: on } }, actions: {}, router: { show: vi.fn() }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) }));
+      query: { features: { inventory: on, replays: on, achievements: on, quests: on, progression: on } }, actions: {}, router: { show: vi.fn(), onShown() {} }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) }));
     // The fake DOM starts every node hidden; the markup does not hide this one.
     d.get('m-inv1').hidden = false; handle.render();
     const dock = d.get('m-dock');
@@ -88,7 +88,7 @@ describe('1126 Lobby home', () => {
   });
   it('shows the version above the logo, copied from the page-level label (#1232)', () => {
     const d = dom(); d.get('version').textContent = 'v9.9.9';
-    mountMainMenu(d.root, fakePorts<MainMenuPorts>({ session: { profile: null, stats: {} }, query: { features: {} }, actions: {}, router: { show: vi.fn() }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) }));
+    mountMainMenu(d.root, fakePorts<MainMenuPorts>({ session: { profile: null, stats: {} }, query: { features: {} }, actions: {}, router: { show: vi.fn(), onShown() {} }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) }));
     expect(d.get('m-version').textContent).toBe('v9.9.9');
     expect(d.html().indexOf('id="m-version"')).toBeLessThan(d.html().indexOf('class="logo'));
   });

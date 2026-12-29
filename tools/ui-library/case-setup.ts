@@ -1,4 +1,5 @@
 import type { UiContext } from '../../src/ui/context';
+import type { PlayTile } from '../../src/config/play-tiles';
 import type { SourceRef } from './types';
 import { mountMainMenu } from '../../src/ui/screens/main-menu';
 import { mountAppControls } from '../../src/ui/components/app-controls';
@@ -12,6 +13,20 @@ export function mountHomeMenu(ctx: UiContext, root: HTMLElement = document.getEl
   const home = mountMainMenu(root, ctx);
   ctx.router.register(home.def, home.el);
   return home;
+}
+
+/** The production PLAY panel over the production home, registered as in the app and open on the mode played last. */
+export async function mountPlayPanel(ctx: UiContext, last?: PlayTile): Promise<ReturnType<typeof import('../../src/ui/screens/mode-select').mountModeSelect>> {
+  const { mountModeSelect } = await import('../../src/ui/screens/mode-select');
+  if (last) ctx.session.lastPlayTile = last;
+  const modes = mountModeSelect(document.getElementById('menu')!, ctx);
+  ctx.router.register(modes.def, modes.el);
+  mountHomeMenu({ ...ctx, screens: { ...ctx.screens, modeSelect: modes } });
+  ctx.router.show('m-sub');
+  modes.render();
+  document.getElementById('menubtn')!.classList.add('hidden');   // as in the game: no match to return to
+  showToolbar(ctx);
+  return modes;
 }
 
 /** The production toolbar on the page body, shown. */

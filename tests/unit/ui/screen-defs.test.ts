@@ -9,8 +9,8 @@ describe('canonical screen definitions', () => {
     expect(screenDef('online-pause')).toEqual({ id: 'online-pause', group: 'overlay' });
   });
 
-  it('consumes Play return focus once, then selects the first enabled visible tile', () => {
-    const opener = {}, enabled = {}, hidden = { hidden: true }, disabled = { disabled: true };
+  it('consumes Play return focus once, then selects the yellow tile, else the first enabled visible one', () => {
+    const plain = { classList: { contains: () => false } }, opener = {}, enabled = { ...plain }, hidden = { hidden: true }, disabled = { disabled: true };
     const root = {
       dataset: { returnFocus: 'mode-online' },
       querySelector: (selector: string) => selector === '#mode-online' ? opener : null,
@@ -22,6 +22,8 @@ describe('canonical screen definitions', () => {
     expect(primary(root)).toBe(opener);
     expect(root.dataset.returnFocus).toBeUndefined();
     expect(primary(root)).toBe(enabled);
+    const yellow = { classList: { contains: (name: string) => name === 'on' } };
+    expect(primary({ ...root, dataset: {}, querySelectorAll: () => [hidden, enabled, yellow] } as unknown as HTMLElement)).toBe(yellow);
   });
 
   it('focuses the next career match, with Back as the fallback', () => {

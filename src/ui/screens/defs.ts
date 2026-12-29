@@ -2,12 +2,12 @@ import type { ScreenDef } from '../router';
 import { screenMeta, type PrimaryResolver, type ScreenId } from '../../config/screens';
 
 const primaryResolvers: Record<PrimaryResolver, (root: HTMLElement) => HTMLElement | null> = {
-  // One-shot focus on return to Play or the ranked choice; consume it before falling back to the first enabled tile.
+  // One-shot focus on return to Play or the ranked choice; consume it before falling back to the yellow mode of the open tab, then to its first enabled tile, and to Try again while the server cannot be reached.
   'mode-select': root => {
     const id = root.dataset.returnFocus;
     delete root.dataset.returnFocus;
-    const firstTile = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].find(tile => !tile.hidden && !tile.disabled);
-    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? firstTile ?? null;
+    const tiles = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].filter(tile => !tile.hidden && !tile.disabled && !tile.parentElement?.hidden);
+    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? tiles.find(tile => tile.classList.contains('on')) ?? tiles[0] ?? root.querySelector<HTMLElement>('#oc-retry');
   },
   onboarding: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go'),
   career: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>(`#${screenMeta('m-career').backButton}`),

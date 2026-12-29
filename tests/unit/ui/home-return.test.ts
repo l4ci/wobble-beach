@@ -4,7 +4,7 @@ import { ORIGIN_HOME, createHomeReturn, type CardOrigin, type HomeScreenId } fro
 function fake() {
   const log: string[] = [];
   const home = createHomeReturn({
-    router: { show: id => log.push(`show:${id}`) },
+    router: { show: id => log.push(`show:${id}`), standsUnder: () => false },
     render: id => log.push(`render:${id}`),
     setTitle: text => log.push(`title:${text}`),
     replay: id => log.push(`replay:${id}`),

@@ -1,13 +1,13 @@
 import { screenDef } from './defs';
-import { mountWeekendBonus } from '../components/weekend-bonus';
-import { bonusRunReason, mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
+import { bonusRunReason, openMatchReason } from '../components/open-match-notice';
 import type { CupUi } from '../contracts/online-tournament';
 import type { OpenMatchPorts } from '../contracts/open-match';
-import type { WeeklyEventPorts } from '../contracts/weekly-event';
 import type { CloudPorts } from '../contracts/cloud';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
+import { PLAY_TABS, tabOfTile, type PlayTab, type PlayTile } from '../../config/play-tiles';
+import { lastPlayTile } from '../../profile/play-history';
 import type { SceneLook } from '../../render/mode-scenes';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
@@ -20,37 +20,50 @@ import { mountOnlineCard } from '../components/online-card';
 import { hasRankedModes, onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
 import { enterScreen, insertScreen, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
+import { tabRow } from '../components/tab-row';
+import { createOutsideTap } from '../menu-nav';
 import type { BonusRunPorts } from '../contracts/bonus-run';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
-/** One tile: picture and name (one line; `data-fit` shrinks a longer translation, #1818). The one-line subtitle is the tile's title (the title of the 2-player and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
+/** One tile: picture and name (two lines at most; `data-fit` shrinks a longer translation). The one-line subtitle is the tile's title (the title of the 2-player and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
 const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
-  `<button class="modebtn" data-mode="${mode}"${mode === '2p' || mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
+  `<button type="button" class="modebtn" data-mode="${mode}"${mode === '2p' || mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
 /**
- * The career card (#1725, #1818): the third tile of the Solo row, as big as vs Bot, with the next opponent in its picture, the
- * title and that opponent's name. It opens the career screen, never a match setup, and Purist hides it (the bot tiles
- * then share the row again).
+ * The career tile (#1725, #1818) has the next opponent in its picture and that opponent's name as its tag. It opens the career screen, never a
+ * match setup, and Purist hides it.
  */
-const careerEntryHtml = `<button type="button" class="mode-career" id="mode-career" data-mode="career">${modeScene('career')}<span class="mode-name" data-i18n="screens.career.title" data-fit></span><span class="mode-sub" id="mode-career-next"></span></button>`;
+const careerEntryHtml = `<button type="button" class="modebtn" id="mode-career">${modeScene('career')}<span class="mode-tag" id="mode-career-next"></span><span class="mode-name" data-i18n="screens.career.title" data-fit></span></button>`;
 
-/** The Bonus Run (#2976): opens its card. Under the name: the wins of the run that goes on, else the best one. Purist keeps it. */
-const runEntryHtml = `<button type="button" class="mode-career mode-run" id="mode-run" data-mode="run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span><span class="mode-sub" id="mode-run-sub"></span></button>`;
+/** The Bonus Run (#2976): opens its card. Purist keeps it. */
+const runEntryHtml = `<button type="button" class="modebtn" id="mode-run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span></button>`;
 
-/** One group of the play menu (#1439): a visible heading that names the group, then its content. */
-const group = (id: string, title: TextKey, body: string, heading = `${id}-title`) =>
-  `<div class="mode-group" id="${id}" role="group" aria-labelledby="${heading}"><h2 class="mode-group-title" id="${heading}" data-i18n="${title}"></h2>${body}</div>`;
+const TABS: Record<PlayTab, { panel: string; text: TextKey }> = {
+  online: { panel: 'mg-online', text: 'menu.mode.online' },
+  solo: { panel: 'mg-solo', text: 'menu.mode.groupSolo' },
+  two: { panel: 'mg-local', text: 'menu.mode.groupTwo' },
+};
+const TAB_IDS = Object.keys(TABS) as PlayTab[];
+/** Where each tile stands in the markup. */
+const TILE: Record<PlayTile, string> = {
+  quick: '#oc-quick', ranked: '#oc-ranked', friend: '#oc-friend', cup: '#oc-cup', career: '#mode-career', run: '#mode-run',
+  bot: '.modebtn[data-mode="bot"]', bots: '.modebtn[data-mode="bots"]', '2p': '.modebtn[data-mode="2p"]', tournament: '.modebtn[data-mode="tournament"]',
+};
 
-/** The play screen is a full screen, not a card: an `.xhost` that wears the cards' close X as its Back (#2309). */
-const HTML = `<div id="m-sub" class="xhost" hidden>
-    ${closeButton('m-sub-back', 'menu.back')}
-    <div class="mode-heading">
-      <div class="screentitle head" data-i18n="menu.mode.title"></div>
-    </div>
-    <div class="cards">
-      ${group('mg-online', 'menu.online.title', '', 'oc-title')}
-      ${group('mg-solo', 'menu.mode.groupSolo', `<div class="tiles">${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${runEntryHtml}${careerEntryHtml}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}</div>`)}
-      ${group('mg-local', 'menu.mode.groupLocal', `<div class="tiles">${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}</div>`)}
+const tabPanel = (tab: PlayTab, body: string) =>
+  `<div class="play-tiles" id="${TABS[tab].panel}" role="tabpanel" aria-labelledby="play-tab-${tab}" hidden>${body}</div>`;
+
+/**
+ * The PLAY panel (#3084) stands on the home screen above its bar (`over` in config/screens.ts). `#m-sub` covers the home with a light veil that
+ * takes the tap beside the panel; the bar stays above the veil (main-menu.css). The panel wears the cards' close X as its Back (#2309).
+ */
+const HTML = `<div id="m-sub" class="xhost menu-style" hidden>
+    <div class="play-board" role="group" data-i18n-aria-label="menu.main.play">
+      ${closeButton('m-sub-back', 'menu.back')}
+      <div id="play-tabs"></div>
+      ${tabPanel('online', '')}
+      ${tabPanel('solo', `${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${careerEntryHtml}${runEntryHtml}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}`)}
+      ${tabPanel('two', `${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}`)}
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
@@ -61,13 +74,12 @@ export interface ModeSelectHandle extends ScreenHandle {
   /** Apply a setup destination in memory; only explicit user choices persist it. */
   /** `now` (Again on the home screen, #3080): the match starts at once; the setup opens only when a control must be chosen first. */
   select(mode: GameMode, persist?: boolean, now?: boolean): boolean;
-  /** Focus target for the next return to this screen (one-shot): set when a card action leaves it, read by `primary` and `render`. */
+  /** Focus target for the next return to this screen (one-shot): set when a tile leaves it, read by `primary` and `render`. The panel opens on its tab. */
   returnFocus(id: string): void;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface ModeSelectPorts {
-  weeklyEvent?: WeeklyEventPorts;
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice'>;
@@ -75,8 +87,8 @@ export interface ModeSelectPorts {
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
-  bonusRun?: Pick<BonusRunPorts, 'now' | 'open'>;
-  /** The match in progress (#2407): the notice, and the bot and career tiles it closes. Absent: none. */
+  bonusRun?: Pick<BonusRunPorts, 'open'>;
+  /** The match in progress (#2407) closes the bot, career and run tiles. Absent: none. */
   openMatch?: OpenMatchPorts;
   /** The tournament between devices (#2892). */
   cup?: Pick<CupUi, 'view' | 'leave' | 'go' | 'open'>;
@@ -84,33 +96,47 @@ export interface ModeSelectPorts {
   deviceEnv: UiContext['deviceEnv'];
 }
 
-/** Mode cards ("How do you play?"): the weekly event banner, then the groups Online, Solo and Two players on one device (#1888). A mode click opens match setup or tournament setup; the Online card starts Quick-Match or Ranked, or opens the lobby. */
+/**
+ * The PLAY panel: the tabs Online, Solo and Two players (#3084). A mode click opens match setup or tournament setup; the Online tiles start
+ * Quick-Match or Ranked, or open the lobby. It opens on the mode played last, which is yellow; a return from a setup, a search or a lobby
+ * finds the tab and the mode it left.
+ */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
   const s = ctx.session;
-  const returnFocus = (id: string): void => { el.dataset.returnFocus = id; };
+  const tileEl = (id: PlayTile) => el.querySelector<HTMLButtonElement>(TILE[id])!;
+  let tab: PlayTab = 'solo', chosen: PlayTile = 'career';
+  /** The home screen showed alone since: the next opening follows the last match again. */
+  let closed = true;
+  const choose = (id: PlayTile): void => { chosen = id; tab = tabOfTile(id); closed = false; };
+  const returnFocus = (id: string): void => {
+    el.dataset.returnFocus = id;
+    const from = TAB_IDS.find(name => $(TABS[name].panel).contains($(id)));
+    const own = from && PLAY_TABS[from].find(name => TILE[name] === `#${id}`);
+    if (own) choose(own); else if (from) { tab = from; closed = false; }
+  };
   // Any later click on this screen starts something else: a stale target must not win the next return.
   el.addEventListener('click', () => { delete el.dataset.returnFocus; }, true);
-  // Keep a first-frame press when cardIn moves the tile before release (#1898), as on home (#1750).
+  // Keep a press during the entrance when the panel moves the tile before release (#1898), as on home (#1750).
   // Once settled, a release off the tile still cancels; hover transitions do not capture.
   el.addEventListener('pointerdown', e => {
-    const tile = (e.target as Element).closest<HTMLButtonElement>('.modebtn,.mode-career');
-    if (!tile || tile.disabled) return;
-    const entering = [tile, tile.closest('.online-card')].some(node => node?.getAnimations().some(a =>
-      a instanceof CSSAnimation && a.animationName === 'cardIn' && a.playState !== 'finished'));
-    if (entering) tile.setPointerCapture(e.pointerId);
+    const pressed = (e.target as Element).closest<HTMLButtonElement>('.modebtn');
+    if (!pressed || pressed.disabled) return;
+    const entering = pressed.closest('.play-board')?.getAnimations().some(a => a instanceof CSSAnimation && a.playState !== 'finished');
+    if (entering) pressed.setPointerCapture(e.pointerId);
   });
-  const cards = el.querySelector<HTMLElement>('.cards')!;
-  const openMatch = ctx.openMatch ? mountOpenMatchNotice(cards, ctx.openMatch) : null;
-  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.mode-heading')!, el, () => ctx.weeklyEvent?.now() ?? ctx.actions.online.eventNow?.() ?? Date.now(), () => s.purist);
+  // A tap beside the panel closes it, as beside a card (menu-nav.ts); here the veil takes it.
+  const beside = createOutsideTap(target => target === el);
+  el.addEventListener('pointerdown', e => beside.down(e.target));
+  el.addEventListener('pointercancel', () => beside.cancel());
+  el.addEventListener('click', e => { if (beside.click(e.target)) $('m-sub-back').click(); });
   /** A search started here returns here on cancel (origin `play`), with the focus on the button that started it. */
   const showSearch = (): void => ctx.screens.onlineStatus.open('play');
   // Every card action records its button: Back from the search or the lobby lands on it.
-  // The card sits under the Online group's heading `#oc-title`, which names the group (and only the group, #1663).
   /** The place the profile header shows (`profileRanks`, the same board read), of two that of the mode played last (#2926); without a place the button shows its name alone. */
   const ownRank = (): ModeRank | null => s.profile && ctx.cloud
     ? onePlace(profileRanks(ctx.cloud.leaderboard.view(), ctx.cloud.board.view().boardProfileId, s.profile.id), ctx.cloud.leaderboard.lastMode()) : null;
-  const onlineCard = mountOnlineCard(el.querySelector<HTMLElement>('#mg-online')!, {
+  const onlineCard = mountOnlineCard($('mg-online'), {
     view: () => ({ online: ctx.query.online, account: ctx.cloud?.account ?? null, rank: ownRank() }),
     quick: () => { returnFocus('oc-quick'); ctx.actions.online.quick(); showSearch(); },
     // Two ranked modes (#2926): the player chooses first. With one mode, or before the server said so, the search starts at once.
@@ -133,20 +159,22 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   let preparedMode: GameMode | null = null;
   function select(mode: GameMode, persist = false, now = false): boolean {
     if (mode === 'online') {   // never a saved mode: the match sets it when it starts
+      choose('friend');
       ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
       return true;
     }
-    if (mode === 'bot') { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return false; } }   // a match in progress (#2407)
+    if (mode === 'bot') { const reason = openMatchReason(ctx.openMatch); if (reason) { toast(reason); return false; } }   // a match in progress (#2407)
     if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return false; } }
-    const choose = (): void => {
+    choose(mode);   // a Back from the setup finds this tile, also after an address opened the setup
+    const prepare = (): void => {
       const changed = s.mode !== mode || preparedMode !== mode;
       s.mode = mode; preparedMode = mode;
       if (persist) ctx.actions.saveSettings();
       if (mode !== 'tournament' && (persist || changed)) ctx.actions.applyModeDefaults();
     };
-    choose();
+    prepare();
     /** A setup that arrives late opens in its own mode, also when the player looked at another one meanwhile (#2980). */
-    const late = (open: () => void) => (): void => { if (s.mode !== mode) choose(); open(); };
+    const late = (open: () => void) => (): void => { if (s.mode !== mode) prepare(); open(); };
     if (mode === 'tournament') {
       const openTournament = late(() => {
         const ts = ctx.screens.tournamentSetup;
@@ -170,70 +198,68 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
     if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
   });
-  const run = $('mode-run'), runSub = $('mode-run-sub');
-  run.addEventListener('click', () => { const closed = bonusRunReason(ctx.openMatch); if (closed) { toast(closed); return; } returnFocus('mode-run'); ctx.bonusRun?.open(); });
+  /** A closed tile stays in view with its reason as the title; its click names the reason. */
+  function lock(b: HTMLElement, reason: string | null, title: string): void {
+    b.classList.toggle('locked', reason !== null); b.setAttribute('aria-disabled', String(reason !== null));
+    b.title = reason ?? title;
+  }
+  const run = $('mode-run');
+  run.addEventListener('click', () => { const reason = bonusRunReason(ctx.openMatch); if (reason) { toast(reason); return; } returnFocus('mode-run'); ctx.bonusRun?.open(); });
   function renderRun(): void {
     run.hidden = !ctx.bonusRun;
-    if (!ctx.bonusRun) return;
-    const now = ctx.bonusRun.now(), best = s.profile ? s.stats[s.profile.id]?.runBest ?? 0 : 0, closed = bonusRunReason(ctx.openMatch);
-    runSub.textContent = now ? t('menu.mode.runNow', { n: now.wins }) : best ? t('menu.mode.runBest', { n: best }) : t('menu.mode.runSub');
-    run.classList.toggle('locked', closed !== null); run.setAttribute('aria-disabled', String(closed !== null));
-    run.title = closed ?? '';
+    if (ctx.bonusRun) lock(run, bonusRunReason(ctx.openMatch), '');
   }
   const career = $('mode-career'), careerNext = $('mode-career-next');
   /** The next opponent's look for the career picture; null while the card is hidden. */
   let careerLook: SceneLook | null = null;
-  career.addEventListener('click', () => { const closed = openMatchReason(ctx.openMatch); if (closed) { toast(closed); return; } returnFocus('mode-career'); ctx.career?.open(); });
+  career.addEventListener('click', () => { const reason = openMatchReason(ctx.openMatch); if (reason) { toast(reason); return; } returnFocus('mode-career'); ctx.career?.open(); });
   /** The card names the next opponent of the shown profile; Purist hides it, and so does a context without the career port. */
   function renderCareer(): void {
     career.hidden = !ctx.career || !ctx.query.features.career;
     if (career.hidden) { careerLook = null; return; }
     const p = s.profile, { name, label, thumb } = careerEntry(p ? s.stats[p.id]?.careerStep ?? 0 : 0);
     careerNext.textContent = name;
-    const closed = openMatchReason(ctx.openMatch);
-    career.classList.toggle('locked', closed !== null); career.setAttribute('aria-disabled', String(closed !== null));
+    lock(career, openMatchReason(ctx.openMatch), label);
     career.setAttribute('aria-label', `${t('screens.career.title')}, ${label}`);
-    career.title = closed ?? label;
     careerLook = { item: thumb, fill: CAREER_LOOK_COLOR };
   }
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
-  /** Re-evaluate the lock state of the 2-player button on every open (keyboard, rotation, gamepad). */
+  /** The open tab and the yellow mode. A mode that is hidden here gives its place to the first one of its tab. */
+  function renderTabs(): void {
+    if (closed) { chosen = lastPlayTile(s) ?? 'career'; tab = tabOfTile(chosen); }
+    tabRow($('play-tabs'), TAB_IDS.map(id => ({ id, label: t(TABS[id].text), controls: TABS[id].panel, elId: `play-tab-${id}` })), tab, id => { tab = id as PlayTab; closed = false; renderTabs(); });
+    const home = tabOfTile(chosen), shown = tileEl(chosen).hidden ? PLAY_TABS[home].find(id => !tileEl(id).hidden) : chosen;
+    for (const id of TAB_IDS) {
+      $(TABS[id].panel).hidden = id !== tab;
+      for (const name of PLAY_TABS[id]) {
+        const b = tileEl(name);
+        b.classList.toggle('on', name === shown);
+        if (name === shown) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      }
+    }
+  }
+  /** Re-evaluate the lock state of the 2-player tile on every open (keyboard, rotation, gamepad). */
   function render(): void {
-    openMatch?.render(); renderRun();
-    weekend.render();
+    renderRun();
     onlineCard.render();
     renderCareer();
+    const two = tileEl('2p'), { locked, reason } = twoPlayerLock(ctx.deviceEnv());
+    lock(two, locked ? reason : null, t('menu.mode.2pSub'));
+    describeLock(two, $('m-sub-2p-reason'), reason);
+    lock(tileEl('bot'), openMatchReason(ctx.openMatch), t('menu.mode.botSub'));
+    renderTabs();
     if (ctx.router.visible() === 'm-sub') paintModeScenes(el, careerLook);
-    const b = el.querySelector<HTMLElement>('.modebtn[data-mode="2p"]')!, { locked, reason } = twoPlayerLock(ctx.deviceEnv());
-    b.classList.toggle('locked', locked); b.setAttribute('aria-disabled', String(locked));
-    b.title = reason ?? t('menu.mode.2pSub');
-    describeLock(b, $('m-sub-2p-reason'), reason);
-    const bot = el.querySelector<HTMLElement>('.modebtn[data-mode="bot"]')!, closed = openMatchReason(ctx.openMatch);
-    bot.classList.toggle('locked', closed !== null); bot.setAttribute('aria-disabled', String(closed !== null));
-    bot.title = closed ?? t('menu.mode.botSub');
     // Back from a search or the lobby: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
     const back = el.dataset.returnFocus;
     if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();
   }
-  // The weekly event changes at a minute boundary (Monday UTC): re-render once per new minute while this screen shows,
-  // and on return to a visible tab. Actions independently recheck admission at the click.
-  let eventMinute = -1;
-  const refreshEvent = (): void => {
-    if (ctx.router.visible() !== 'm-sub') return;
-    const now = ctx.weeklyEvent?.now();
-    if (now === undefined) return;
-    const minute = Math.floor(now / 60_000);
-    if (minute === eventMinute) return;
-    eventMinute = minute;
-    render();
-  };
-  const doc = el.ownerDocument;
-  doc?.defaultView?.setInterval(refreshEvent, 1000);
-  doc?.addEventListener('visibilitychange', () => {
-    if (doc.visibilityState === 'visible') { eventMinute = -1; refreshEvent(); }
+  ctx.router.onShown(id => {
+    if (id === 'm-step1') closed = true;
+    if (id !== 'm-sub') return;
+    renderTabs(); closed = false;
+    ctx.cloud?.leaderboard.refreshPlace();   // the player's own place for the Ranked tile: one read per 30 s at most (#2588)
+    paintModeScenes(el, careerLook);
   });
-  // Showing the Play menu reads the player's own place for the Ranked tile: one read per 30 s at most (#2588).
-  ctx.router.onShown(id => { if (id === 'm-sub') { ctx.cloud?.leaderboard.refreshPlace(); paintModeScenes(el, careerLook); } });
   applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render, select, returnFocus };
 }

@@ -28,14 +28,15 @@ const FIGURE_WINDOW = 600;
 /** `menuScale` is the menu's zoom factor (#2584); 1 for a window that keeps the phone-sized menu. */
 export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void, menuScale: () => number = () => 1) {
   let brandClearPublished = false, homeKPublished = false;
-  let home: { width: number; height: number; x: number; placement: MenuBallPlacement } | undefined;
+  let home: { width: number; height: number; x: number; open: boolean; placement: MenuBallPlacement } | undefined;
   let wardrobe: WardrobeViewport | undefined;
   let lowered: WardrobeViewport | undefined;   // the upright free area over the lowered sheet
   let homeStage: HomeViewport | undefined;
+  let panelStage: HomeViewport | undefined;   // the part of it that the PLAY panel leaves (#3084)
   const observed = new WeakSet<Element>();
   // The canvas rect is read once per layout change; reading it every frame can force layout.
   let canvasRect: { el: HTMLCanvasElement; m: { width: number; height: number; left: number; top: number } } | undefined;
-  const invalidate = () => { home = undefined; wardrobe = undefined; homeStage = undefined; canvasRect = undefined; };
+  const invalidate = () => { home = undefined; wardrobe = undefined; homeStage = undefined; panelStage = undefined; canvasRect = undefined; };
   const canvasObserver = new ResizeObserver(() => { canvasRect = undefined; });
   let canvasObserved: HTMLCanvasElement | undefined;
   // `changed()` re-reads the home layout (it unhides the home chrome for a probe and may write `--home-k`): inside the callback WebKit reports
@@ -44,11 +45,11 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   const observer = new ResizeObserver(() => {
     notify ??= window.setTimeout(() => {
       notify = undefined;
-      const before = homeStage, shown = element('#m-step1');
+      const before = panel() ? panelStage : homeStage, shown = element('#m-step1');
       invalidate();
       // On the shown home a window resize was already settled in the resize handler and the camera aimed: it moves again only for a layout that
       // really differs (the read needs no probe there). Behind a card, the screen camera decides in `changed()`.
-      if (before && shown && !shown.hidden && JSON.stringify(before) === JSON.stringify(homeViewport())) return;
+      if (before && shown && !shown.hidden && JSON.stringify(before) === JSON.stringify(stage())) return;
       changed();
     }, 0);
   });
@@ -57,6 +58,8 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     if (el && !observed.has(el)) { observed.add(el); observer.observe(el); }
     return el;
   };
+  /** The PLAY panel while it stands on the home screen. */
+  const panel = () => element('#m-sub')?.hidden === false ? element('#m-sub .play-board') : null;
   const metrics = () => {
     const el = canvas();
     if (canvasRect?.el === el) return canvasRect.m;
@@ -115,14 +118,28 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     } else if (homeKPublished) { publishHomeK(null); homeKPublished = false; }
     const top = Math.max(boxed(rects.brand) ? rects.brand.bottom : 0, 0) + 4;
     const bottom = boxed(rects.quick) ? rects.quick.top - 8 : m.height * 0.7;
-    const stage: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
+    const free: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
     // Cards that must clear the logo (Settings) start below its block (in the menu's zoomed lengths); only above factor 1.
     const clear = k > 1 && boxed(rects.brand) ? `${Math.ceil((rects.brand.bottom + 8) / k)}px` : '';
     if (clear) { root.style.setProperty('--brand-clear', clear); brandClearPublished = true; }
     else if (brandClearPublished) { root.style.removeProperty('--brand-clear'); brandClearPublished = false; }
     // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
-    if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = stage;
-    return stage;
+    if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = free;
+    return free;
+  }
+  /**
+   * The home stage, or what the open PLAY panel leaves of it (#3084): it ends at the panel's top edge, so the camera moves the wobble up. The
+   * logo is hidden then. The stage is never higher than the home's own, so the wobble does not grow; in a low window it uses the height beside
+   * the top row, whose controls stand at the sides.
+   */
+  function stage(): HomeViewport {
+    const full = homeViewport(), board = panel();
+    if (!board) return full;
+    if (panelStage?.width === full.width && panelStage.height === full.height) return panelStage;
+    const m = metrics(), row = element('#m-step1 .home-top');
+    const { bottom, clear } = settled(element('#menu')!, () => ({ bottom: rect(board, m).top, clear: m.height > m.width && row ? rect(row, m).bottom + 4 : 4 }));
+    const top = Math.max(clear, bottom - (full.stage.bottom - full.stage.top));
+    return panelStage = { ...full, stage: { ...full.stage, top: Math.min(top, bottom - 80), bottom } };
   }
   function wardrobeViewport(): WardrobeViewport {
     const m = metrics();
@@ -148,25 +165,27 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
      * "ResizeObserver loop" error when the window shrinks with a card open (#2584).
      */
     settle(): void { invalidate(); homeViewport(); },
-    home: homeViewport,
+    home: stage,
     wardrobe: wardrobeViewport,
     ball(screen: ScreenId, blobX: number): MenuBallPlacement {
       if (screenMeta(screen).ball === 'wardrobe') return restingMenuBall(blobX - 94);
-      const m = metrics();
-      if (home?.width === m.width && home.height === m.height && home.x === blobX) return home.placement;
-      const { value, probed } = withHomeLayout(() => {
+      const m = metrics(), open = panel() !== null;
+      if (home?.width === m.width && home.height === m.height && home.x === blobX && home.open === open) return home.placement;
+      // Under the open panel the home is in view without its logo: nothing to unhide.
+      const probe = open ? <T,>(read: () => T) => ({ value: read(), probed: false }) : withHomeLayout;
+      const { value, probed } = probe(() => {
         const root = element('#menu')!;   // the brand lives outside #m-step1 so it can stay behind home-backed cards
-        const obstacles = settled(root, () => ['#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
+        const obstacles = settled(root, () => [open ? '#m-sub .play-board' : '#m-brand .menu-brand', '#m-step1 .home-top', '#m-step1 .home-rail', '#m-step1 .home-quick', '#m-step1 .home-nav'].flatMap(selector => {
           const el = element(selector);
           const r = el && rect(el, m);
           return r && r.right > r.left && r.bottom > r.top ? [r] : [];
         }));
         // The prop stands in the zoomed home view, next to the large wobble (#1126).
-        const view = cameraTransform(m.width, m.height, homeTarget(blobX, homeViewport()));
+        const view = cameraTransform(m.width, m.height, homeTarget(blobX, stage()));
         const placement = homeBallPlacement(m.width, m.height, blobX, obstacles, view);
         return { placement, complete: !!homeStage && element('#m-step1 .home-nav')!.getBoundingClientRect().height > 0 };
       });
-      if (probed || value.complete) home = { width: m.width, height: m.height, x: blobX, placement: value.placement };   // a complete home layout, or the one probe of a hidden home
+      if (probed || value.complete) home = { width: m.width, height: m.height, x: blobX, open, placement: value.placement };   // a complete home layout, or the one probe of a hidden home
       return value.placement;
     },
   };

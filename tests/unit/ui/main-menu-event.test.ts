@@ -25,7 +25,7 @@ function home(start = Date.UTC(2026, 10, 18, 12)) {
   const d = fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div'), ownerDocument: p.doc, isConnected: true }) });
   const show = vi.fn(), quick = vi.fn(), host = vi.fn();
   let now = start;
-  const ctx = fakePorts<MainMenuPorts>({ router: { show }, screens: { modeSelect: { render() {} } }, session: { profile: null, stats: {} }, query: { features: {} }, actions: {},
+  const ctx = fakePorts<MainMenuPorts>({ router: { show, onShown() {} }, screens: { modeSelect: { render() {} } }, session: { profile: null, stats: {} }, query: { features: {} }, actions: {},
     weeklyEvent: { now: () => now, quick, host } as unknown as MainMenuPorts['weeklyEvent'], deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   const handle = mountMainMenu(d.root, ctx);
   return { d, handle, show, quick, host, tick: p.tick, back: p.back, advance(ms: number) { now += ms; } };

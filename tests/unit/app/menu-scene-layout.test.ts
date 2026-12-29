@@ -231,3 +231,44 @@ describe('home factor and the wobble floor (#2584)', () => {
     expect(homeScale(1.2, { width: 1280, height: 800 }, 10, 10)).toBe(1.2);
   });
 });
+
+describe('the stage above the PLAY panel (#3084)', () => {
+  type R = [left: number, top: number, right: number, bottom: number];
+  const part = (r: R, hidden = false) => ({ hidden, style: { getPropertyValue: () => '', setProperty() {}, removeProperty() {} }, getAnimations: () => [],
+    getBoundingClientRect: () => ({ left: r[0], top: r[1], right: r[2], bottom: r[3], width: r[2] - r[0], height: r[3] - r[1] }) });
+  /** A home with its panel; `open` can change between two reads, as the router changes it. */
+  const homeWith = (size: [number, number], o: { brand: R; top: R; quick: R; nav: R; board: R }) => {
+    box = { width: size[0], height: size[1], left: 0, top: 0 };
+    const panel = part([0, 0, ...size], true);
+    const parts: Record<string, unknown> = { '#menu': part([0, 0, ...size]), '#m-step1': part([0, 0, ...size]), '#m-brand': part(o.brand), '#m-brand .menu-brand': part(o.brand), '#m-step1 .home-top': part(o.top),
+      '#m-step1 .home-quick': part(o.quick), '#m-step1 .home-nav': part(o.nav), '#m-sub': panel, '#m-sub .play-board': part(o.board) };
+    vi.stubGlobal('document', { querySelector: (q: string) => parts[q] ?? null });
+    return { panel, layout: createMenuSceneLayout(() => canvas, () => {}) };
+  };
+  const PHONE = { brand: [60, 70, 330, 200], top: [12, 12, 378, 60], quick: [40, 640, 350, 734], nav: [0, 772, 390, 844], board: [12, 478, 378, 748] } satisfies Record<string, R>;
+  const LOW = { brand: [250, 6, 590, 80], top: [12, 12, 832, 60], quick: [200, 277, 640, 318], nav: [0, 334, 844, 390], board: [122, 150, 722, 316] } satisfies Record<string, R>;
+
+  it('ends at the top edge of the panel, below the top row of an upright phone', () => {
+    const { panel, layout } = homeWith([390, 844], PHONE), alone = layout.home().stage;
+    panel.hidden = false;
+    const over = layout.home().stage;
+    expect(over.bottom).toBe(478);
+    expect(over.top).toBeGreaterThanOrEqual(60);
+    expect(over.bottom - over.top).toBeLessThanOrEqual(alone.bottom - alone.top);   // the wobble never grows when the panel opens
+    panel.hidden = true;
+    expect(layout.home().stage).toEqual(alone);
+  });
+  it('uses the height beside the top row in a low window, so the wobble stays readable', () => {
+    const { panel, layout } = homeWith([844, 390], LOW);
+    panel.hidden = false;
+    expect(layout.home().stage).toMatchObject({ top: 4, bottom: 150 });
+  });
+  it('places the ball for the panel and for the home on its own', () => {
+    const { panel, layout } = homeWith([390, 844], PHONE), alone = layout.ball('m-step1', HOME_BLOB_X);
+    panel.hidden = false;
+    const over = layout.ball('m-step1', HOME_BLOB_X);
+    expect(over).not.toEqual(alone);
+    panel.hidden = true;
+    expect(layout.ball('m-step1', HOME_BLOB_X)).toEqual(alone);
+  });
+});

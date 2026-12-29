@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ScreenRouter } from '../../../src/ui/router';
+import { describe, expect, it, vi } from 'vitest';
+import { createHomeReturn, ScreenRouter } from '../../../src/ui/router';
 
 const fake = () => ({ hidden: true });
 
@@ -105,6 +105,14 @@ describe('ScreenRouter', () => {
       r.show('m-sub'); r.show('m-step1');
       expect(shown()).toEqual([true, false, false]);
       expect(r.visible()).toBe('m-step1');
+    });
+    it('a Back onto the screen below does not let it enter a second time', () => {
+      const { r } = over(), replay = vi.fn();
+      const home = createHomeReturn({ router: r, render() {}, setTitle() {}, replay });
+      r.show('m-sub'); home.to('m-step1');
+      expect(replay).not.toHaveBeenCalled();
+      r.show('m-step2'); home.to('m-step1');
+      expect(replay).toHaveBeenCalledExactlyOnceWith('m-step1');
     });
   });
 });

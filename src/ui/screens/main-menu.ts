@@ -97,7 +97,7 @@ const HTML = `<div id="m-brand" hidden>
       <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-fit data-i18n="menu.main.wardrobe"></span></button>
       <button id="m-friends1" type="button" hidden>${NAV_ICONS.friends}<span class="nav-label" data-fit data-i18n="menu.main.friends"></span><span id="m-friends1-badge" hidden aria-hidden="true"></span><span id="m-friends1-online" hidden aria-hidden="true"></span></button>
       </div>
-      <button class="home-go" id="m-playbig" type="button"><span class="nav-label" data-fit data-i18n="menu.main.play"></span></button>
+      <button class="home-go" id="m-playbig" type="button" aria-expanded="false" aria-controls="m-sub"><span class="nav-label" data-fit data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
       <button id="m-quests" type="button" hidden>${NAV_ICONS.quests}<span class="nav-label" data-fit data-i18n="quests.title"></span><span id="m-quests-badge" class="gold" hidden aria-hidden="true"></span></button>
       <button id="m-board1" type="button" hidden>${NAV_ICONS.ranking}<span class="nav-label" data-fit data-i18n="menu.main.ranking"></span></button>
@@ -138,7 +138,7 @@ export interface MainMenuPorts {
   } | null;
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'onShown'>;
   actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons' | 'itemSeasonRemaining'>;
   screens: { modeSelect: ScreenHandle };
@@ -170,10 +170,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
   const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
+  /** The PLAY panel stands on this screen (#3084). */
+  let covered = false;
   /** Both offers open only on the visible start menu and wait behind any other open dialog; the invitation goes first (#1806). */
   const syncOffer = (): void => {
     if (!offer && !invitation) return;
-    const visible = !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    const visible = !covered && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (invitation) {
       if (!visible || document.querySelector('dialog[open]:not(#referral-offer)')) invitation.hide();
       else invitation.open();
@@ -282,8 +284,21 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     if (entry?.closest('.fly')?.getAnimations().some(a => a.playState !== 'finished')) entry.setPointerCapture(e.pointerId);
   });
   function openPlay(): void { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); }
+  /** Under the PLAY panel (#3084) only the bar stays in reach. A closed panel gives the focus back to PLAY, whatever the bar opened meanwhile. */
+  function cover(on: boolean): void {
+    covered = on;
+    el.classList.toggle('covered', on);
+    $('m-playbig').setAttribute('aria-expanded', String(on));
+    el.querySelectorAll<HTMLElement>(':scope > :not(.home-nav)').forEach(part => { part.inert = on; });
+  }
+  ctx.router.onShown(id => {
+    const closed = covered && id === 'm-step1';
+    if (covered !== (id === 'm-sub')) cover(id === 'm-sub');
+    if (covered) { delete el.dataset.returnFocus; render(); }
+    if (closed) $('m-playbig').focus();
+  });
   // A new player's first PLAY starts the first career match, an Easy one-set bot, without the play screen (#2160).
-  $('m-playbig').addEventListener('click', () => { if (ctx.career && firstMatchDue(ctx.session)) startNextCareer(ctx.career, ctx.session); else openPlay(); });
+  $('m-playbig').addEventListener('click', () => { if (covered) $('m-sub-back').click(); else if (ctx.career && firstMatchDue(ctx.session)) startNextCareer(ctx.career, ctx.session); else openPlay(); });
   // The weekly event (#1115, #3084): its details open here. A search or a room that starts in them leads back to the button that opened them.
   const events = ctx.weeklyEvent;
   let eventOpener: HTMLElement = $('m-event');
@@ -417,7 +432,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     const suffix = line ? ` · ${t(line.text)}` : '';
     pill.dataset.accountState = suffix;
     if (pill.dataset.label) pill.setAttribute('aria-label', pill.dataset.label + suffix);
-    const mayNudge = enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    const mayNudge = !covered && enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (!mayNudge) dismissNudge();
     else if (nudge.hidden && ctx.accountNudge?.due) {
       nudge.hidden = false;
@@ -452,7 +467,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     tooltips.forEach(tip => tip.refresh());
     syncOffer();
     const back = el.dataset.returnFocus;
-    if (back && visible()) { delete el.dataset.returnFocus; el.querySelector<HTMLElement>(`#${back}`)?.focus(); }
+    if (back && !covered && visible()) { delete el.dataset.returnFocus; el.querySelector<HTMLElement>(`#${back}`)?.focus(); }
   }
   function openWardrobe(): void {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }
