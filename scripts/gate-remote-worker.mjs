@@ -13,6 +13,8 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 const say = message => process.stdout.write(`@gate ${JSON.stringify(message)}\n`);
+/** Ends the process once everything it said has left. */
+const leave = code => process.stdout.write('', () => process.exit(code));
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const pack = file => existsSync(file) ? gzipSync(readFileSync(file)).toString('base64') : '';
 
@@ -67,10 +69,8 @@ const buildLog = join(out, 'build.log');
 const built = await runAll(job.builds, {}, buildLog);
 if (built !== 0 && !stopping) {
   say({ failed: `the build ended with exit ${built}`, log: pack(buildLog) });
-  process.exit(1);
-}
-
-if (!stopping) await Promise.all(job.lanes.map(async lane => {
+  leave(1);
+} else if (!stopping) await Promise.all(job.lanes.map(async lane => {
   for (const step of lane) {
     if (stopping || noMore) return;
     const started = Date.now();
@@ -83,7 +83,7 @@ if (!stopping) await Promise.all(job.lanes.map(async lane => {
     if (code !== 0) noMore = true;
   }
 }));
-if (!stopping) { // stop() ends the process itself, after its last signal
+if (built === 0 && !stopping) { // stop() ends the process itself, after its last signal
   say({ done: true });
-  process.exit(0);
+  leave(0);
 }

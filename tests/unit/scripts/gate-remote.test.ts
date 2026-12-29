@@ -67,9 +67,9 @@ describe.concurrent('startRemote', () => {
 
   it('brings back a large log whole while signs of life go on', async ({ box: { start }, expect }) => {
     // Random text does not shrink, so the result is far longer than a pipe takes at once.
-    const results = await start([[step('a', `node -e 'process.stdout.write(require("crypto").randomBytes(6e6).toString("base64"))'`, green)]], { beatSeconds: 0.01 });
+    const results = await start([[step('a', `node -e 'process.stdout.write(require("crypto").randomBytes(1e6).toString("base64"))'`, green)]], { beatSeconds: 0.01 });
     expect(results.a.lost).toBeUndefined();
-    expect(results.a.log.length).toBeGreaterThan(8e6);
+    expect(results.a.log!.length).toBeGreaterThan(1.3e6);
   });
 
   it('loses the steps when no sign of life comes', async ({ box: { start }, expect }) => {

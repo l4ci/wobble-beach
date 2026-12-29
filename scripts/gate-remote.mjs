@@ -178,6 +178,7 @@ export function startRemote({ settings, root, job, onEvent = () => {} }) {
       child.stdout.setEncoding('utf8');
       child.stdout.on('data', data => {
         last = Date.now();
+        if (!data.includes('\n')) { rest += data; return; } // a long line comes in many pieces
         const lines = (rest + data).split('\n');
         rest = lines.pop();
         for (const line of lines) {
