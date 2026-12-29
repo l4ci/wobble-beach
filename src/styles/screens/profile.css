@@ -39,7 +39,7 @@
 #me-actions[hidden]{display:none}
 #m-me #st-play{background:linear-gradient(#fff09a,var(--sun))}
 /* The text gives the picture its height and the wobble is lower than the smallest one: neither can be cut. */
-.me-hero{--fig:114px;display:flex;align-items:center;min-height:132px;padding:8px 24px 8px 27%;border:3px solid var(--ink);border-radius:var(--card-corner)}
+.me-hero{--fig:110px;display:flex;align-items:center;min-height:126px;padding:8px 24px 8px 27%;border:3px solid var(--ink);border-radius:var(--card-corner)}
 .me-hero .beach-figure{left:5%;bottom:8px}
 .me-who{position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .ac-hero{--fig:128px;height:150px;margin:8px 0 16px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}

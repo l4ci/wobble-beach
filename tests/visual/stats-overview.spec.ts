@@ -101,3 +101,13 @@ test('the picture of My profile is low in every size @desktop', async ({ page })
     expect(facts.tag, 'badge height').toBe(24);
   }
 });
+
+// The panel was 4 px too low for its rows, so the last tiles stood under the scroll fade.
+test('all numbers of My profile fit on a desktop without a scroll @desktop', async ({ page }) => {
+  for (const lang of LANGS) {
+    await openStats(page, NORMAL, lang);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('#m-me'), lang).toHaveAttribute('data-fade', '');
+    expect(await page.locator('#m-me').evaluate(el => el.scrollHeight - el.clientHeight), lang).toBe(0);
+  }
+});
