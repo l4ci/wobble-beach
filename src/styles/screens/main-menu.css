@@ -59,7 +59,7 @@
   .home-top .gold-chip small{font-size:.7em;font-weight:600;opacity:.75}
   .home-rail{display:flex;gap:8px}
   /* An upright phone has no room for all of them in one row: gold and settings stay, the others go below the cog, news first. */
-  @media (max-width:600px) and (orientation:portrait){.home-rail{position:absolute;right:calc(-1 * var(--gear));top:calc(var(--ctl-h) + 14px);flex-direction:column-reverse}}
+  @media (max-width:600px) and (orientation:portrait){.home-rail{position:absolute;right:calc(-1 * var(--gear));top:calc(var(--ctl-h) + 14px);flex-direction:column}}
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .home-icon .dock-icon{width:18px;height:18px}
   .home-icon[hidden]{display:none}
@@ -90,7 +90,10 @@
   @media (max-width:389px),(max-height:374px){.week-flag{width:58px;padding:6px 4px 20px}.week-flag span{display:none}}
 
   /* The row above the bar: the weekly event and Again (#3080). Two that do not fit side by side stand one above the other. Its height holds when it is empty. */
-  .home-quick{position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);min-height:40px;display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;justify-content:center}
+  /* The camera reads the top edge of this box as the end of the wobble's stage (menu-scene-layout.ts). So the box has a fixed height for each window
+     and its buttons stand on its bottom edge: one line or two, the wobble and the beach behind the cards stay in place. `--row-h` is the room above the
+     buttons' old bottom edge, `--row-drop` how much lower the buttons stand now. */
+  .home-quick{--row-h:90px;--row-drop:4px;height:calc(var(--row-h) + var(--row-drop));position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;align-content:flex-end;justify-content:center}
   .home-quick button{box-sizing:border-box;min-height:40px;max-width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 13px 0 9px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 14px/1.1 Fredoka,"Fredoka Fallback",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .home-quick button[hidden]{display:none}
   .again .dock-icon{width:20px;height:20px;flex:none}
@@ -132,12 +135,13 @@
 
   /* On a desktop the bar floats as a board, as wide as its entries (96px and their margins each);
      Play stays in the centre of the screen when the sides differ (#2823). */
+  @media (min-width:601px){.home-quick{--row-h:40px}}
   @media (min-width:601px),(orientation:landscape){.home-quick{gap:10px 12px}.home-quick button{font-size:15px;padding-right:16px}}
   @media (min-width:901px) and (min-height:501px){
     #m-step1{--nav-h:80px;--go-w:138px;--go-h:70px;--go-gap:20px}
     .home-nav{--entry-w:100px;left:calc(50% + (var(--safe-area-left) - var(--safe-area-right))/2 + (var(--dock-right,2) - var(--dock-left,2))*var(--entry-w)/2);right:auto;width:max-content;padding:0 10px var(--safe-area-bottom);transform:translateX(-50%);
       grid-template-columns:calc(var(--dock-left,2)*var(--entry-w)) calc(var(--go-w) + var(--go-gap)) calc(var(--dock-right,2)*var(--entry-w));bottom:max(24px,var(--safe-area-bottom));border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
-    .home-quick{bottom:calc(var(--nav-h) + max(24px,var(--safe-area-bottom)) + var(--safe-area-bottom) + 24px)}
+    .home-quick{bottom:calc(var(--nav-h) + max(24px,var(--safe-area-bottom)) + var(--safe-area-bottom) + 24px);--row-drop:12px}
     .home-nav-side>button{font-size:14px;flex-basis:96px}
     .home-nav-side>button .dock-icon{width:30px;height:30px}
     .home-nav .home-go{font-size:30px;margin-bottom:8px;border-radius:26px}
@@ -150,14 +154,16 @@
      Keep its native bottom inset; only the content band shrinks, just as on a landscape phone. */
   @media (max-height:500px), (max-width:900px) and (max-height:700px) and (orientation:landscape){
     #m-step1{--nav-h:56px;--go-w:106px;--go-h:48px;--go-gap:24px}
-    .home-quick{bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 16px)}
+    .home-quick{bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 16px);--row-drop:2px}
     .home-nav-side>button{height:42px;gap:3px}
     .home-nav-side>button .dock-icon{width:21px;height:21px}
     .home-nav .home-go{margin-bottom:7px;border-radius:20px}
   }
   /* Short phones also need a smaller logo and row, and the profile button ends before the logo, which stands in the top row there. */
   @media (max-height:500px){
-    .home-quick,.home-quick button{min-height:36px}
+    .home-quick button{min-height:36px}
+    .home-quick{--row-h:39.25px}
+    @media (max-width:600px){.home-quick{--row-h:85.25px}}
     .home-top .pfpill-wrap{max-width:calc(50 * var(--vw) - 72px)}
     .menu-brand{top:6px;font-size:26px;padding:0}
     .menu-brand .menu-subtitle{margin-top:6px;font-size:12px;min-height:0;max-width:none;white-space:nowrap}

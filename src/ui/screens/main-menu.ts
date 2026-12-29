@@ -231,6 +231,17 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
 
   const visible = () => !el.hidden && !root.hidden && !root.classList.contains('hidden');
   const rail = el.querySelector<HTMLElement>('.home-rail')!;
+  /** News ends the icon row, but stands on top of the column of an upright phone (main-menu.css): it moves in the DOM, so Tab follows the look. */
+  const column = typeof matchMedia === 'undefined' ? null : matchMedia('(max-width:600px) and (orientation:portrait)');
+  function orderRail(): void {
+    const news = $('m-news-icon'), first = !!column?.matches;
+    if ((rail.firstElementChild === news) === first) return;
+    const focused = document.activeElement === news;
+    if (first) rail.prepend(news); else rail.append(news);
+    if (focused) news.focus();
+  }
+  column?.addEventListener('change', orderRail);
+  orderRail();
   const tooltips = [
     ...(['m-replays1', 'm-board1', 'm-news-icon'] as const).map(id =>
       mountIconTooltip($(id), { enabled: visible, placement: () => getComputedStyle(rail).flexDirection.startsWith('column') ? 'beside' : undefined, text: () => t(id === 'm-replays1' ? 'menu.main.replays' : id === 'm-board1' ? 'screens.title.leaderboard' : 'menu.news.icon') })),
@@ -329,6 +340,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   const again = (): AgainMode | null => againMode(ctx.session, { career: !!ctx.career && ctx.query.features.career, twoPlayers: !twoPlayerLock(ctx.deviceEnv()).locked });
   function renderAgain(): void {
     const button = $('m-again'), mode = again();
+    if (!mode && document.activeElement === button) $('m-playbig').focus();   // a controller that goes takes 2 Players with it
     button.hidden = !mode;
     if (!mode) return;
     const text = $('m-again-text'), name = t('menu.main.again', { mode: t(AGAIN_NAMES[mode]) }), closed = openMatchReason(ctx.openMatch);   // a match in progress (#2407)

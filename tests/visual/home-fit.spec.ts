@@ -27,12 +27,12 @@ const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-1
 const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
 const CONTROLS = ['#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#m-ach1', '#settings-button'];
 
-async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'tournament' = 'bot', weekend = false): Promise<void> {
+async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'bots' | 'tournament' | null = 'bot', weekend = false, lang?: string): Promise<void> {
   await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
-  await seedPage(page, { preset: PRESETS.playerGold }, ({ mode }) => {
+  await seedPage(page, { preset: PRESETS.playerGold }, ({ mode, lang }) => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
-    localStorage.setItem('bv.settings', JSON.stringify({ ...st, lastPlayedMode: mode, playCounts: { [mode]: 5 } }));
-  }, { mode });
+    localStorage.setItem('bv.settings', JSON.stringify({ ...st, ...(lang && { lang }), lastPlayedMode: mode, playCounts: mode ? { [mode]: 5 } : {} }));
+  }, { mode, lang });
   await page.setViewportSize({ width, height });
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);
@@ -130,7 +130,7 @@ for (const { name, width, height } of SIZES) for (const { label, weekend } of CL
 
 /** #1687: 871x553 is the iPhone Duo inner display in landscape with the browser bars shown (34 px bottom safe area, round 28 reading). */
 for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 0 })), { name: 'wide low 871x553', width: 871, height: 553, inset: 34 }]) for (const { label, weekend } of CLOCKS) {
-  test(`home ${name}${label}: the wobble stands on the line above the quick-play row, below the brand @desktop`, async ({ page, browserName }) => {
+  test(`home ${name}${label}: the wobble stands on the line above the row with the event and Again, below the brand @desktop`, async ({ page, browserName }) => {
     if (inset && browserName === 'chromium') {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: inset, left: 0 } });
@@ -145,12 +145,47 @@ for (const { name, width, height, inset } of [...SIZES.map(s => ({ ...s, inset: 
     });
     await expect.poll(async () => { const f = await figure(); return Math.round(f.ground - (f.quick - 8)); }, { message: 'camera settles with the ground line on the stage bottom' }).toBe(0);
     const f = await figure();
-    expect(f.ground, 'the wobble stands clear of the quick-play row').toBeLessThanOrEqual(f.quick);
-    // The stage runs from 4 px below the brand to 8 px above the quick-play row with an 80 px floor (menu-scene-layout);
+    expect(f.ground, 'the wobble stands clear of the row').toBeLessThanOrEqual(f.quick);
+    // The stage runs from 4 px below the brand to 8 px above the row's box with an 80 px floor (menu-scene-layout);
     // the brand leaves it that much at every size, also on phones in landscape below 701 px width (#1739).
     expect(f.quick - 8 - (f.brand + 4), 'the brand leaves the stage its 80 px floor').toBeGreaterThanOrEqual(80);
     expect(f.tagline, 'the wobble stays below the tagline').toBeLessThanOrEqual(f.top);
     expect(f.top, 'the wobble stays below the brand').toBeGreaterThanOrEqual(f.brand);
+  });
+}
+
+/** The longest Again labels: 27 characters in Polish, 23 in French. The row has two lines there on an upright phone, one without Again. */
+const LONGEST = [{ lang: 'pl', label: 'Jeszcze raz: Bot kontra bot' }, { lang: 'fr', label: 'Encore\u00a0: Bot contre bot' }];
+for (const { name, width, height } of [...SIZES, { name: 'low landscape 568x320', width: 568, height: 320 }]) for (const { lang, label } of LONGEST) {
+  test(`home ${name} ${lang}: the longest Again fits, and the wobble stands where it stands without Again @desktop`, async ({ page }) => {
+    const camera = () => page.evaluate(() => { const c = window.__wbDebug!.session().camera; return { zoom: c.cur.zoom, y: c.cur.y, ay: c.cur.ay }; });
+    const settled = async () => {   // the same camera twice, 400 ms apart: longer than the home tween
+      let last = await camera();
+      await expect.poll(async () => { await page.waitForTimeout(400); const now = await camera(), same = JSON.stringify(now) === JSON.stringify(last); last = now; return same; }).toBe(true);
+      return last;
+    };
+    await openHome(page, width, height, null, false, lang);
+    await expect(page.locator('#m-again')).toBeHidden();
+    const alone = await settled();
+    const other = await page.context().newPage();
+    await openHome(other, width, height, 'bots', false, lang);
+    page = other;
+    await expect(page.locator('#m-again')).toHaveText(label);
+    expect(await settled(), 'one line or two: the same camera').toEqual(alone);
+    const row = await page.evaluate(() => {
+      const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+      const c = document.querySelector('#c')!.getBoundingClientRect(), v = window.__wbDebug!.sceneView(), text = document.querySelector('#m-again-text')!, ink = document.createRange();
+      ink.selectNodeContents(text);
+      return { feet: c.top + v.oy + 512 * v.s, event: box(document.querySelector('#m-event')!), again: box(document.querySelector('#m-again')!), nav: box(document.querySelector('#m-playbig')!), text: box(text), ink: ink.getBoundingClientRect().width };
+    });
+    expect(row.ink, 'no cut text').toBeLessThanOrEqual(row.text.right - row.text.left + 0.5);
+    for (const chip of [row.event, row.again]) {
+      expect(chip.top, 'below the wobble and its shadow').toBeGreaterThanOrEqual(row.feet);
+      expect(chip.left).toBeGreaterThanOrEqual(0); expect(chip.right).toBeLessThanOrEqual(width);
+      expect(chip.bottom, 'above PLAY').toBeLessThanOrEqual(row.nav.top);
+    }
+    const { event, again } = row;
+    expect(event.right <= again.left || again.right <= event.left || event.bottom <= again.top || again.bottom <= event.top, 'apart').toBe(true);
   });
 }
 

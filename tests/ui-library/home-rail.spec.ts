@@ -25,11 +25,12 @@ for (const viewport of SIZES) {
     // Measured at 1280x800: 34.45 for 32 x 1.077 (fractional zoom snapping, 0.01 px).
     expectPx(board!.w, 32, k, 'rail icon width', 0.05); expectPx(board!.h, 32, k, 'rail icon height', 0.05);
     const upright = w <= 600 && h > w;
-    const [first, last, cross] = upright ? [news!, replays!, 'x'] as const : [replays!, news!, 'y'] as const;
+    // News stands on top of the column and at the end of the row.
+    const [first, second, third] = upright ? [news!, replays!, board!] : [replays!, board!, news!], cross = upright ? 'x' : 'y';
     const end = (b: typeof first) => upright ? b.y + b.h : b.x + b.w, start = (b: typeof first) => upright ? b.y : b.x;
     expect(Math.abs(board![cross] - replays![cross]), 'one line').toBeLessThanOrEqual(1);
-    expect(start(board!) - end(first), 'between the other two').toBeGreaterThanOrEqual(0);
-    expect(Math.abs((start(board!) - end(first)) - (start(last) - end(board!))), 'even gaps').toBeLessThanOrEqual(1);
+    expect(start(second) - end(first), 'in this order').toBeGreaterThanOrEqual(0);
+    expect(Math.abs((start(second) - end(first)) - (start(third) - end(second))), 'even gaps').toBeLessThanOrEqual(1);
     expect(board!.x + board!.w).toBeLessThanOrEqual(w);
     expect(board!.y + board!.h).toBeLessThanOrEqual(h);
     expect(rail.name).toBeTruthy();

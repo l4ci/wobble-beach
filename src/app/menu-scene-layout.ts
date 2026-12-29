@@ -2,7 +2,7 @@ import { cameraTransform, homeTarget, HOME_BLOB_X, type HomeViewport, type Wardr
 import { screenMeta, type ScreenId } from '../config/screens';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
 
-/** The wobble keeps at least this share of the size it has at menu factor 1; the logo block and the quick-play rows give way before it shrinks more (#2584). */
+/** The wobble keeps at least this share of the size it has at menu factor 1; the logo block and the bottom rows give way before it shrinks more (#2584). */
 export const WOBBLE_FLOOR = 0.9;
 /**
  * The factor for the home logo block and bottom rows: the menu factor `k`, lowered until the free stage between them keeps the wobble at
@@ -93,7 +93,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       if (k === null) el?.style.removeProperty('--home-k'); else el?.style.setProperty('--home-k', String(Math.round(k * 1000) / 1000));
     }
   };
-  /** The free stage of the Lobby home: below the logo and the top bar, above the row with the event and Again (#1126). */
+  /** The free stage of the Lobby home: below the logo and the top bar, above the box of the row with the event and Again, whose height does not depend on its buttons (#1126, #3080). */
   function homeViewport(): HomeViewport {
     const m = metrics();
     if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;

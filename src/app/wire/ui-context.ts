@@ -48,7 +48,6 @@ import { toast } from '../../ui/components/toast';
 import { startNextCareer } from '../../ui/screens/career-model';
 import { openMatchReason } from '../../ui/components/open-match-notice';
 import { onlineCardModel } from '../../ui/components/online-card';
-import { twoPlayerLock } from '../../ui/device-lock';
 
 export interface UiContextGroup {
   setLanguage: ReturnType<typeof createSetLanguage>;
@@ -257,7 +256,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     actions: {
       ...actionsContext(h, setLanguage),
       playAgain: () => playAgain({
-        mode: () => againMode(S, { career: visibleFeatures(S).career, twoPlayers: !twoPlayerLock(deviceEnv()).locked }),
+        mode: () => againMode(S, { career: visibleFeatures(S).career }),   // without the device: `select` says why 2 Players cannot start
         closed: () => openMatchReason(uiCtx.openMatch), notice: toast,
         career: () => startNextCareer(uiCtx.career!, S),
         online: {
@@ -265,7 +264,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
           quick: () => { h.online.onlineActions.quick(); h.menuScreens.onlineStatus.open('menu'); },
           card: () => { h.menuScreens.modeSelect.returnFocus('oc-retry'); h.routing.router.show('m-sub'); h.menuScreens.modeSelect.render(); },
         },
-        start: mode => { h.menuScreens.modeSelect.select(mode, true, true); },
+        start: mode => h.menuScreens.modeSelect.select(mode, true, true),
       }),
     },
     profileActions,

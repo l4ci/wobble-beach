@@ -66,7 +66,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
   expect(errors).toEqual([]);
 });
 
-test('after a career match the home quick-play row offers Career; it opens the career screen, whose Play starts the next opponent and whose Close returns home (#1839, #2408) @desktop @mobile', async ({ page }) => {
+test('after a career match the home offers Again: Career, and Enter on it starts the match against the next opponent (#1839, #3080) @desktop @mobile', async ({ page }) => {
   const errors = collectPageErrors(page);
   await boot(page, false, '#/career');
   await page.locator('#m-career .career-opp[data-state="next"] button[data-career="sunny"]').click({ timeout: BOOT_TIMEOUT_MS });

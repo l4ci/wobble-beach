@@ -9,11 +9,11 @@ const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
 
 /** Loads the home again with `mode` as the last played one. */
-async function lastMode(page: Page, mode: string): Promise<void> {
-  await page.evaluate(mode => {
+async function lastMode(page: Page, mode: string, more: { devs?: [string, string] } = {}): Promise<void> {
+  await page.evaluate(({ mode, more }) => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
-    localStorage.setItem('bv.settings', JSON.stringify({ ...st, lastPlayedMode: mode, playCounts: { ...st.playCounts, [mode]: 1 } }));
-  }, mode);
+    localStorage.setItem('bv.settings', JSON.stringify({ ...st, ...more, lastPlayedMode: mode, playCounts: { ...st.playCounts, [mode]: 1 } }));
+  }, { mode, more });
   await page.reload(); await settleHome(page);
 }
 
@@ -187,4 +187,60 @@ test('Again starts the last mode in one tap and counts the match; a tournament o
   await page.locator('#m-event').click();
   await shown(page, '#m-sub');
   await expect(page.locator('#weekly-event-details')).toBeVisible();
+});
+
+test('Again: 2 Players starts the match in one tap; with one key set for both it opens the setup, which names the conflict @desktop', async ({ page }) => {
+  await lastMode(page, '2p', { devs: ['wasd', 'arrows'] });
+  await page.locator('#m-again').click();
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts['2p'])).toBe(2);
+  await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
+  await page.goto(BUILD); await settleHome(page);
+  await lastMode(page, '2p', { devs: ['wasd', 'wasd'] });
+  await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
+  await page.reload(); await settleHome(page);
+  await page.locator('#m-again').click();
+  await shown(page, '#m-step2');
+  await expect(page.locator('#m-input-conflict')).toBeVisible();
+  await expect(page.locator('#m-play')).toBeDisabled();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts['2p']), 'no match started').toBe(1);
+});
+
+declare global { interface Window { againPads: number } }
+test('Again: 2 Players on a phone comes and goes with a controller, and a refused tap says why @mobile', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.againPads = 0;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => Array.from({ length: window.againPads }, (_, index) => ({
+      index, connected: true, id: `Again pad ${index}`, mapping: 'standard', timestamp: 0, axes: [0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+    })) });
+  });
+  const pads = (n: number, event?: string) => page.evaluate(({ n, event }) => { window.againPads = n; if (event) dispatchEvent(new Event(event)); }, { n, event });
+  await lastMode(page, '2p');
+  const again = page.locator('#m-again');
+  await expect(again).toBeHidden();
+  await pads(1, 'gamepadconnected');
+  await expect(again).toHaveText('Nochmal: 2 Spieler');
+  await pads(0);   // the controller is gone, the browser has not told yet
+  await again.tap();
+  await expect(page.locator('#toast')).toContainText('2 Spieler braucht ein Tablet');
+  await shown(page, '#m-step1');
+  await again.focus();
+  await pads(0, 'gamepaddisconnected');
+  await expect(again).toBeHidden();
+  await expect(page.locator('#m-playbig')).toBeFocused();
+});
+
+test('Tab follows the look of the icons: News first on an upright phone, last in the row @desktop', async ({ page }) => {
+  const order = () => page.evaluate(() => {
+    const icons = [...document.querySelectorAll<HTMLElement>('.home-rail > button:not([hidden])')], at = (b: HTMLElement) => { const r = b.getBoundingClientRect(); return r.y * 10_000 + r.x; };
+    return { dom: icons.map(b => b.id), look: [...icons].sort((a, b) => at(a) - at(b)).map(b => b.id) };
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(order).toEqual({ dom: ['m-replays1', 'm-news-icon'], look: ['m-replays1', 'm-news-icon'] });
+  await page.locator('#m-news-icon').focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(order).toEqual({ dom: ['m-news-icon', 'm-replays1'], look: ['m-news-icon', 'm-replays1'] });
+  await expect(page.locator('#m-news-icon'), 'the turn keeps the focus').toBeFocused();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(order).toEqual({ dom: ['m-replays1', 'm-news-icon'], look: ['m-replays1', 'm-news-icon'] });
 });

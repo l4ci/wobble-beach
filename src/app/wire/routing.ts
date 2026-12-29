@@ -138,7 +138,7 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
   for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
-    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p') rerenderDevicePanels(); });
+    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p' || S.lastPlayedMode === '2p') rerenderDevicePanels(); });
   }
   // Language change: every visible screen redraws its data-built texts (`applyI18n` sets the fixed texts)
   const rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router, handles: screenHandles });

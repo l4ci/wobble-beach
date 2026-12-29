@@ -55,14 +55,14 @@ export function wardrobeTarget(portrait: boolean, x: number, compact = portrait,
   return { x: x - 35, y: GROUND - 73, zoom, ax: (rect.left + rect.right) / (2 * width), ay: (rect.top + rect.bottom) / (2 * height) };
 }
 
-/** Home (#1126): the player's wobble stands large in the middle of the free stage between logo and quick-play row. */
+/** Home (#1126): the player's wobble stands large in the middle of the free stage between the logo and the row with the event and Again. */
 export const HOME_FIGURE = { halfWidth: 54, above: 158, below: 12, body: 110 } as const;
 export const HOME_TWEEN_MS = 350;
 /** The Lobby home shows the wobble in the middle of the field; the sim keeps its own position. */
 export const HOME_BLOB_X = W / 2;
 export interface HomeViewport {
   width: number; height: number;
-  /** Free stage in CSS pixels of the canvas: below the logo, above the quick-play row. */
+  /** Free stage in CSS pixels of the canvas: below the logo, above the row with the event and Again. */
   stage: { left: number; top: number; right: number; bottom: number };
 }
 
