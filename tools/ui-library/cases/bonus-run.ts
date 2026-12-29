@@ -54,6 +54,7 @@ const cardCase: LibraryCase = {
     const handle = mountBonusRun(cardRoot(), svc.ctx);
     svc.ctx.router.register(handle.def, handle.el);
     show = next => { state = next === 'chosen' ? 'cards' : next === 'waits' || next === 'went-back' ? 'next' : next; handle.open();
+      document.querySelectorAll<HTMLElement>('#toast .toast-item').forEach(item => { item.click(); });   // the notice of the state before; a click closes it
       if (next === 'waits') handle.waits(); else if (next === 'went-back') handle.wentBack(7);
       if (next === 'chosen') handle.el.querySelector<HTMLButtonElement>('.br-card')!.click(); };
     show('start');
