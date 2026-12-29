@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -28,7 +29,7 @@ for (const s of screens) test.describe(() => {
       await page.evaluate(() => window.__tick(1));
       await openPlay(page);
       // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
-      if (s.mode) await page.click(s.mode === 'status' ? '#oc-quick' : s.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${s.mode}"]`);
+      if (s.mode) await clickTile(page, s.mode === 'status' ? '#oc-quick' : s.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${s.mode}"]`);
       await finishAnimations(page);
       await page.evaluate(() => document.fonts.ready);
       if (s.mode === 'tournament') {
@@ -74,7 +75,7 @@ const fontOf = (page: Page, selector: string) => page.locator(selector).evaluate
 
 test('headline fit: the in-game pause ribbon stays on screen at 360px, 450px and 451px height @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 360);
-  await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
   for (const height of [360, 450, 451]) {
@@ -90,7 +91,7 @@ test('headline fit: the in-game pause ribbon stays on screen at 360px, 450px and
 
 test('headline fit: running-tournament board ribbon stays inside 740x360 and is capped @desktop', async ({ page }) => {
   await boot(page, 'tournament', 740, 360);
-  await openPlay(page); await page.click('[data-mode="tournament"]'); await page.click('#t-start');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="tournament"]'); await page.click('#t-start');
   await page.evaluate(() => window.__tick(10)); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
   // The bracket is a board (#1204 T7): its title is the board ribbon with a fixed size, not the scaled #t-title headline.

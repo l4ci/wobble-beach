@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { openCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
@@ -202,7 +203,7 @@ test('online lobby: code is normalized, join needs a complete code, Enter joins'
   await expect(frame.locator('#ol-quick, #ol-ranked, #ol-leaderboard')).toHaveCount(0);
   // Quick-Match moved to the Online card of the play screen (#1426).
   frame = await openCase(page, 'online-card');
-  await frame.locator('#oc-quick').click();
+  await clickTile(frame, '#oc-quick');
   await event(page, 'online.quick');
 });
 
@@ -371,11 +372,11 @@ test('ranked: the Online card starts the search, signed out it opens sign-in; th
   let frame = await openCase(page, 'online-card', { query: pristine });
   await expect(frame.locator('#oc-ranked')).toHaveText('Ranked');
   await expect(frame.locator('#oc-leaderboard')).toHaveCount(0);   // #2588: the leaderboard is the home icon
-  await frame.locator('#oc-ranked').click();
+  await clickTile(frame, '#oc-ranked');
   await event(page, 'online.ranked');
   frame = await openCase(page, 'online-card-signed-out');
   await expect(frame.locator('#oc-ranked')).toHaveText('Für Ranked anmelden');
-  await frame.locator('#oc-ranked').click();
+  await clickTile(frame, '#oc-ranked');
   await event(page, 'account.open');
 
   for (const [id, states] of [['online-card', ['default']], ['online-card-signed-out', ['signed-out']], ['online-card-accounts-off', ['accounts-off']], ['online-status-ranked', ['ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error']], ['online-status-failures', ['signin', 'ranked']], ['online-end', ['ranked-no-rematch']], ['online-end-ranked', ['ranked-again']]] as const) {

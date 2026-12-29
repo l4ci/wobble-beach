@@ -1,3 +1,4 @@
+import { showTile } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -27,14 +28,15 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) for (const ret
 }
 
 for (const [selector, event] of [
-  ['[data-mode="bot"]', 'mode.pick: "bot"'],
-  ['[data-mode="bots"]', 'mode.pick: "bots"'],
-  ['[data-mode="2p"]', 'mode.pick: "2p"'],
+  ['.modebtn[data-mode="bot"]', 'mode.pick: "bot"'],
+  ['.modebtn[data-mode="bots"]', 'mode.pick: "bots"'],
+  ['.modebtn[data-mode="2p"]', 'mode.pick: "2p"'],
   ['#mode-career', 'career.open'],
   ['#oc-quick', 'online.quick'],
 ] as const) {
   test(`Play entrance #1898: ${selector} takes a pointer press on the first frame`, async ({ page }) => {
     const frame = await open(page);
+    await showTile(frame, selector);
     await frame.locator('#m-sub').evaluate(root => {
       (root as HTMLElement).hidden = true;
       void (root as HTMLElement).offsetWidth;
@@ -63,7 +65,7 @@ for (const [selector, event] of [
 test('Play entrance #1898: reduced motion keeps its near-instant tile override', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const frame = await open(page);
-  const times = await frame.locator('#m-sub .modebtn, #mode-career').evaluateAll(tiles => tiles.map(el => {
+  const times = await frame.locator('#m-sub .play-board').evaluateAll(tiles => tiles.map(el => {
     const style = getComputedStyle(el);
     return { duration: parseFloat(style.animationDuration) * 1000, delay: style.animationDelay };
   }));

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { memoryWorld } from '../../packages/server/src/memory-world';
 import { test, expect, type Page } from '@playwright/test';
 import { createHash, randomBytes } from 'node:crypto';
@@ -1545,11 +1546,11 @@ test('3085 Ranking stands beside Goals in the bottom bar, opens the board, and B
     await page.locator('#lb-back').click();
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expect(icon).toBeFocused();
-    // The Online card has no leaderboard link any more; the third tile is Invite a friend, the fourth the tournament.
+    // The Online tab has no leaderboard link any more; the third tile is Invite a friend, the fourth the tournament.
     await page.evaluate(() => { location.hash = '#/play'; });   // a new player's first PLAY starts the first career match instead
     await expect(page.locator('#m-sub')).toBeVisible();
     await expect(page.locator('#oc-leaderboard')).toHaveCount(0);
-    await expect(page.locator('.online-card .modebtn:not([hidden])')).toHaveCount(4);
+    await expect(page.locator('#mg-online .modebtn:not([hidden])')).toHaveCount(4);
   } finally { await ctx.close(); }
 });
 
@@ -1911,7 +1912,7 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
       });
     };
 
-    for (const page of pages) { await openPlay(page); await page.locator('#oc-friend').click(); await expect(page.locator('#m-online')).toBeVisible(); }
+    for (const page of pages) { await openPlay(page); await clickTile(page, '#oc-friend'); await expect(page.locator('#m-online')).toBeVisible(); }
     await host.locator('#ol-rules button').last().click();
     await pickSetupInput(host.locator('#olcu-points'), /^to 5$/);
     // Without a two-point lead: idle players take turns at scoring, so a lead of two might never come.

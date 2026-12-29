@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -178,20 +179,19 @@ for (const [random, en, de] of [
     expect(await settledBox(page, '#m-playbig')).toEqual(playBefore);
     await page.click('#m-playbig');
     await settle(page);
-    // #1439: the joke subtitle is gone; the group headings name the modes instead, in the chosen language.
-    await expect(page.locator('#m-mode-subtitle')).toHaveCount(0);
-    await expect(page.locator('#mg-local-title')).toHaveText('Two on one device');
-    await page.locator('#mg-local-title').scrollIntoViewIfNeeded();   // 320x568 may scroll (#1439 Q3): below the four Solo tiles (#2976)
-    await readable(page, '#mg-local-title');
-    const heading = await page.locator('#m-sub .screentitle').evaluate(el => {
+    // #3084: no title and no heading; the tabs name the groups, in the chosen language.
+    await expect(page.locator('#m-sub :is(h1, h2, h3)')).toHaveCount(0);
+    await expect(page.locator('#play-tab-two')).toHaveText('Two players');
+    await readable(page, '#play-tab-two');
+    const heading = await page.locator('#play-tabs').evaluate(el => {
       const range = document.createRange(); range.selectNodeContents(el);
       const r = range.getBoundingClientRect();
       const b = document.getElementById('m-sub-back')!.getBoundingClientRect();
       return { clear: r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom, title: r.toJSON(), back: b.toJSON() };
     });
     expect(heading.clear, JSON.stringify(heading)).toBe(true);
-    const title = await page.locator('#m-sub .mode-heading').boundingBox();
-    const cards = await page.locator('#m-sub .cards').boundingBox();
+    const title = await page.locator('#play-tabs').boundingBox();
+    const cards = await page.locator('#m-sub .play-tiles:not([hidden])').boundingBox();
     expect(title!.y + title!.height).toBeLessThanOrEqual(cards!.y);
     await page.click('#m-sub-back');
     await settle(page);
@@ -202,10 +202,9 @@ for (const [random, en, de] of [
     await closeSettings(page);
     await page.click('#m-playbig');
     await settle(page);
-    await expect(page.locator('#mg-local-title')).toHaveText('Zu zweit an einem Gerät');
-    await page.locator('#mg-local-title').scrollIntoViewIfNeeded();   // 320x568 may scroll (#1439 Q3): below the four Solo tiles (#2976)
-    await readable(page, '#mg-local-title');
-    await page.locator('.modebtn[data-mode="bot"]').click();
+    await expect(page.locator('#play-tab-two')).toHaveText('Zu zweit');
+    await readable(page, '#play-tab-two');
+    await clickTile(page, '.modebtn[data-mode="bot"]');
     await expect(page.locator('#m-play')).toBeVisible();
   });
 }

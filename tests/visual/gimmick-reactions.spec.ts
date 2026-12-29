@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { bootPage } from './boot-page';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { Gimmick } from '../../src/fx/gimmicks';
@@ -139,7 +140,7 @@ for (const touch of [false, true]) test(`native ${touch ? 'touch' : 'mouse'} rea
   await bootPage(page, { preset, clock: 'deterministic' });
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await tick(page, 5);
-  await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]'); await page.click('#m-play');
   await tick(page, 220);
   const base = { dir: 1, t: 0, done: false };
 

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS, withDevice } from './presets';
 import { bootPage, seedPage } from './boot-page';
@@ -24,7 +25,7 @@ async function start(page: Page, arena: number, daytime: number, mode = 'button'
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await ticks(page, 5);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect
     .poll(async () => {

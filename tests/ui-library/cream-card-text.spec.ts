@@ -55,10 +55,3 @@ test('the Credits title reads on the panel (#2810)', async ({ page }) => {
   await frame(page, 'credits');
   await expectInk(page, '.credits .big');
 });
-
-test('the Play title over the scene stays white with its outline (#2810)', async ({ page }) => {
-  await frame(page, 'mode-select');
-  const title = page.locator('.screentitle.head').filter({ visible: true });
-  await expect(title).toHaveCSS('color', 'rgb(255, 255, 255)');
-  expect(await title.evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBeGreaterThan(0);
-});

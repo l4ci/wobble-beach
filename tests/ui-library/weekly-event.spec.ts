@@ -24,7 +24,7 @@ test('weekly event difficulty chips expose the chosen level and keep keyboard fo
   await expect(choices.nth(2)).toBeFocused();
   await expect(choices.nth(2)).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await frame.locator('#weekly-event-toggle').click();
+  await frame.locator('#m-event').click();
   await expect(choices.nth(2)).toHaveAttribute('aria-pressed', 'true');
   await expect(group.locator('.chip.on')).toHaveCount(1);
 });
@@ -56,7 +56,7 @@ test('weekly event library opens each chosen difficulty directly', async ({ page
 test('weekly event emits all bot levels and exact online snapshot without saving settings', async ({ page }) => {
   const frame = await open(page);
   await expect(frame.locator('#weekly-event-quick')).toBeEnabled();
-  const reopen = async () => { if (await frame.locator('#weekly-event-details').isHidden()) await frame.locator('#weekly-event-toggle').click(); await expect(frame.locator('#weekly-event-quick')).toBeEnabled(); };   // a start button closes the popup
+  const reopen = async () => { if (await frame.locator('#weekly-event-details').isHidden()) await frame.locator('#m-event').click(); await expect(frame.locator('#weekly-event-quick')).toBeEnabled(); };   // a start button closes the popup
   for (const level of ['0', '1', '2']) {
     await reopen();
     await frame.locator(`.event-body .chip[value="${level}"]`).click();
@@ -88,10 +88,10 @@ test('weekly event capability errors leave bot available, retry explicit, and pr
 
 test('weekly event rollover changes the card and disables old online admission without launching', async ({ page }) => {
   const frame = await open(page, 'boundary');
-  const before = await frame.locator('#weekly-event-toggle [data-event-name]').innerText();
+  const before = await frame.locator('#m-event-name').innerText();
   const iframe = page.frames().find(f => f.url().includes('frame.html'))!;
   await iframe.evaluate(() => window.__weeklyEventFixture!.rollover());
-  await expect(frame.locator('#weekly-event-toggle [data-event-name]')).not.toHaveText(before);
+  await expect(frame.locator('#m-event-name')).not.toHaveText(before);
   await expect(frame.locator('#weekly-event-quick')).toBeDisabled();
   await expect(frame.locator('[data-event-status]')).toContainText('changed');
   await expect(page.locator('#events')).not.toContainText('event.bot');
@@ -103,7 +103,7 @@ test('weekly event rollover changes the card and disables old online admission w
 test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps keyboard focus', async ({ page }) => {
   for (const locale of ['de', 'en']) for (const size of ['320x568', '390x844', '844x390', '1280x800']) {
     const frame = await open(page, 'compound', locale, size);
-    const toggle = frame.locator('#weekly-event-toggle'), pop = frame.locator('#weekly-event-details');
+    const toggle = frame.locator('#m-event'), pop = frame.locator('#weekly-event-details');
     await expect(pop).toBeVisible();
     await expect(frame.locator('.event-body .rule-pills .pill').last()).toBeVisible();
     await expect(frame.locator('#weekly-event-close')).toBeFocused();
@@ -154,7 +154,7 @@ test('weekly event popup shows its special rules as pills with a drawing and doe
 
 test('weekly event popup closes with its control, Escape and a tap outside, and holds the focus inside', async ({ page, browserName }) => {
   const frame = await open(page);
-  const toggle = frame.locator('#weekly-event-toggle'), pop = frame.locator('#weekly-event-details');
+  const toggle = frame.locator('#m-event'), pop = frame.locator('#weekly-event-details');
   await frame.locator('#weekly-event-close').click();
   await expect(pop).toBeHidden();
   await toggle.click();
@@ -167,7 +167,7 @@ test('weekly event popup closes with its control, Escape and a tap outside, and 
   await expect(toggle).toBeFocused();
   // The screen behind is inert while the popup is open; Tab circles inside the popup.
   await toggle.click();
-  await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', true);
+  await expect(frame.locator('#m-step1 > .home-nav')).toHaveJSProperty('inert', true);
   const ids: string[] = [];
   for (let i = 0; i < 12; i++) { await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab'); ids.push(await frame.locator('*:focus').evaluate(el => !!el.closest('#weekly-event-details') ? 'in' : 'out')); }
   expect(ids.every(id => id === 'in')).toBe(true);
@@ -175,25 +175,24 @@ test('weekly event popup closes with its control, Escape and a tap outside, and 
 
 const fixture = (page: Page) => page.frames().find(f => f.url().includes('frame.html'))!;
 
-test('the popup closes on every start action and when the play screen is left, so a return shows it closed', async ({ page }) => {
+test('the popup closes on every start action and when the home screen is left, so a return shows it closed', async ({ page }) => {
   for (const start of ['bot', 'quick', 'host']) {
     const frame = await open(page);
     const pop = frame.locator('#weekly-event-details');
     await expect(pop).toBeVisible();
     await frame.locator(`#weekly-event-${start}`).click();
     await expect(pop).toBeHidden();
-    await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', false);
+    await expect(frame.locator('#m-step1 > .home-nav')).toHaveJSProperty('inert', false);
   }
   const frame = await open(page);
   await expect(frame.locator('#weekly-event-details')).toBeVisible();
   await fixture(page).evaluate(() => window.__weeklyEventFixture!.leave());
   await fixture(page).evaluate(() => window.__weeklyEventFixture!.enter());
   await expect(frame.locator('#weekly-event-details')).toBeHidden();
-  await expect(frame.locator('#weekly-event-toggle')).toHaveAttribute('aria-expanded', 'false');
-  await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', false);
-  await expect(frame.locator('#m-sub-back')).toHaveJSProperty('inert', false);
-  await frame.locator('.modebtn[data-mode="bot"]').click();
-  await expect(page.locator('#events')).toContainText('mode.pick');
+  await expect(frame.locator('#m-event')).toHaveAttribute('aria-expanded', 'false');
+  await expect(frame.locator('#m-step1 > .home-nav')).toHaveJSProperty('inert', false);
+  await expect(frame.locator('#m-playbig')).toHaveJSProperty('inert', false);
+  await frame.locator('#m-playbig').click({ trial: true });   // the home screen takes presses again
 });
 
 test('menu actions (gamepad, Escape) move inside the open popup and Back closes only the popup', async ({ page }) => {
@@ -211,41 +210,10 @@ test('menu actions (gamepad, Escape) move inside the open popup and Back closes 
   expect(seen.size, 'the d-pad reaches more than one control').toBeGreaterThan(2);
   await act('back');
   await expect(pop).toBeHidden();
-  await expect(frame.locator('#m-sub-back')).toBeVisible();   // Back closed the popup, it did not leave the screen
+  await expect(frame.locator('#m-playbig')).toBeVisible();   // Back closed the popup, it did not leave the screen
   await page.waitForTimeout(150);                              // the keyboard refocus runs after 30 ms
-  await expect(frame.locator('#weekly-event-toggle')).toBeFocused();
-  await expect(frame.locator('#m-sub > .cards')).toHaveJSProperty('inert', false);
-});
-
-// #1439 Q3 (maintainer): below 667 px height the play screen may scroll. A narrow short screen (320x568) only has to keep every control
-// reachable by scroll and nothing cut at the sides (#1663); the other sizes, the short landscape row included, still show everything at once.
-// Each tile shows its own picture (#2812, before that none: #1439).
-test('play screen: banner, tiles and Online card fit in portrait and landscape; below 667 px height a narrow screen may scroll, every control stays reachable', async ({ page }) => {
-  for (const [locale, size] of [['en', '390x844'], ['de', '390x844'], ['en', '844x390'], ['de', '844x390'], ['de', '320x568'], ['en', '320x568']] as const) {
-    const [width, height] = size.split('x').map(Number);
-    const mayScroll = height < 667 && width < 640;
-    await navigateCase(page, 'mode-select', { query: `&locale=${locale}&viewport=${size}&verify=off` });
-    const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await expect(frame.locator('#weekly-event-toggle')).toBeVisible();
-    await expect(frame.locator('#weekly-event-details')).toBeHidden();
-    await frame.locator('.online-card').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // the tiles and the card slide in
-    const facts = await frame.locator('#m-sub').evaluate((root, mayScroll) => {
-      const cards = root.querySelector<HTMLElement>('.cards')!, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-      const boxes = [...root.querySelectorAll('.modebtn, #weekly-event-toggle, .online-card')].map(e => e.getBoundingClientRect());
-      // Where scrolling is allowed, every control scrolled into view lies whole inside the scroll area.
-      const unreachable = mayScroll ? [...cards.querySelectorAll<HTMLElement>('button:not([hidden])')].filter(el => {
-        el.scrollIntoView({ block: 'nearest' });
-        const a = cards.getBoundingClientRect(), b = el.getBoundingClientRect();
-        return b.top < a.top - 1 || b.bottom > a.bottom + 1;
-      }).map(el => el.id || el.dataset.mode) : [];
-      cards.scrollTop = 0;
-      return { scrolls: mayScroll ? 'allowed' : cards.scrollHeight > cards.clientHeight + 1, unreachable,
-        cut: boxes.some(b => b.left < 0 || b.right > vw || (!mayScroll && (b.top < 0 || b.bottom > vh))), pics: root.querySelectorAll('.modebtn > canvas.mode-scene:first-child').length, tiles: root.querySelectorAll('.modebtn').length,
-        // every tile name stays inside its tile
-        nameOutside: [...root.querySelectorAll<HTMLElement>('.modebtn')].filter(tile => { const n = tile.querySelector<HTMLElement>('.mode-name')!, t = tile.getBoundingClientRect(), r = n.getBoundingClientRect(); return n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || r.bottom > t.bottom || r.top < t.top || r.left < t.left || r.right > t.right; }).length };
-    }, mayScroll);
-    expect(facts, `${locale} ${size}`).toEqual({ scrolls: mayScroll ? 'allowed' : false, unreachable: [], cut: false, pics: 8, tiles: 8, nameOutside: 0 });
-  }
+  await expect(frame.locator('#m-event')).toBeFocused();
+  await expect(frame.locator('#m-step1 > .home-nav')).toHaveJSProperty('inert', false);
 });
 
 test('weekly event rejects a server descriptor with different rules instead of changing the selected event', async ({ page }) => {

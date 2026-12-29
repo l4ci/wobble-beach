@@ -32,15 +32,16 @@ for (const [width, height] of SIZES) for (const [id, selector] of CARDS) {
 
 // 1366x768 and 1280x720 are lower laptop windows: the menu is 657 and 643 of its own px high there.
 for (const [width, height] of [...SIZES, [1366, 768], [1280, 720]] as const) {
-  test(`mode select shows its last row whole, clear of the window bottom, at ${width}x${height}`, async ({ page }) => {
+  test(`the PLAY panel stands whole between the top of the window and the bar at ${width}x${height}`, async ({ page }) => {
     await open(page, 'mode-select', width, height);
     const k = await menuScale(page);
-    const m = await page.locator('#m-sub > .cards').evaluate(cards => ({
-      scrolls: cards.scrollHeight - cards.clientHeight, end: cards.getBoundingClientRect().bottom,
-      last: Math.max(...[...cards.querySelectorAll('.modebtn,.mode-career')].map(tile => tile.getBoundingClientRect().bottom)),
-    }));
-    expect(m.scrolls, 'nothing is cut off').toBeLessThanOrEqual(0);
-    expect(m.last + 4 * k, 'the tile shadow (4 px) is not clipped by the scrolling area').toBeLessThanOrEqual(m.end);
-    expect(height - m.last, 'gap below the last row').toBeGreaterThanOrEqual(24 * k);
+    const m = await page.locator('#m-sub .play-board').evaluate(board => {
+      const box = board.getBoundingClientRect(), tiles = [...board.querySelectorAll('.play-tiles:not([hidden]) .modebtn')].map(tile => tile.getBoundingClientRect());
+      return { top: box.top, gap: document.querySelector('.home-nav')!.getBoundingClientRect().top - box.bottom, bottom: box.bottom, last: Math.max(...tiles.map(t => t.bottom)), rows: new Set(tiles.map(t => Math.round(t.top))).size };
+    });
+    expect(m.top).toBeGreaterThan(0);
+    expect(m.rows, 'four tiles in one row').toBe(1);
+    expect(m.gap, 'the panel ends above the bar, its shadow (8 px) too').toBeGreaterThanOrEqual(8 * k);
+    expect(m.last + 4 * k, 'the tile shadow (4 px) stays on the panel').toBeLessThanOrEqual(m.bottom);
   });
 }

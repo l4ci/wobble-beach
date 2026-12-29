@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { readdirSync } from 'node:fs';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
@@ -80,7 +81,7 @@ test('a late screen waits for its styles, and the retry after a failed fetch bri
 const GAME_VIEW = /\/assets\/game-view-[\w-]{8}\.js$/;
 async function startBotMatch(page: Page, keyboard = false, mode: 'bot' | 'bots' = 'bot') {
   await page.click('#m-playbig');
-  await page.click(`.modebtn[data-mode="${mode}"]`);
+  await clickTile(page, `.modebtn[data-mode="${mode}"]`);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   if (keyboard) {
     await page.locator('#m-play').focus();
@@ -236,7 +237,7 @@ test('the play list stays on show until the match setup is there @desktop', asyn
   await boot(page);
   const part = await hold(page, /\/assets\/match-setup-[\w-]{8}\.js$/);
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await expect.poll(part.asked).toBe(true);
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
   part.release();
@@ -379,7 +380,7 @@ for (const part of ['setup', 'overlay'] as const) {
     await boot(page);
     const late = await hold(page, new RegExp(`/assets/tournament-${part}-[\\w-]{8}\\.js$`));
     await page.click('#m-playbig');
-    await page.click('.modebtn[data-mode="tournament"]');
+    await clickTile(page, '.modebtn[data-mode="tournament"]');
     await expect.poll(late.asked).toBe(true);
     await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
     late.release();
@@ -401,7 +402,7 @@ test('a tournament that fails to load says so, the retry opens it, and notices l
   await boot(page);
   await page.route(TOURNAMENT, route => route.abort('internetdisconnected'));
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="tournament"]');
+  await clickTile(page, '.modebtn[data-mode="tournament"]');
   const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
   await expect(notice).toBeVisible();
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);

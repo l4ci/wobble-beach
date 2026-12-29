@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { pickSetupInput, openPlay } from './menu-entry';
 import { expect, test } from '@playwright/test';
@@ -14,7 +15,7 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     await page.goto('/dist/index.html');
     // The room settings live behind the Online card's Freund einladen on the play screen (#1426).
     await openPlay(page);
-    await page.locator('#oc-friend').click();
+    await clickTile(page, '#oc-friend');
     await page.evaluate(() => document.fonts.ready);
     const selector = page.locator('#ol-rules');
     const standard = selector.locator('button').first(), custom = selector.locator('button').last();

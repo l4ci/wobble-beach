@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
@@ -77,7 +78,7 @@ test('the crowd cheers a point, goes ooh at match point and stops in a pause (#2
   const loud = { ...PRESETS.twoPlayers, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.twoPlayers['bv.settings']), muted: false }) };
   await seedPage(page, { preset: loud, clock: 'deterministic' }, listen);
   await openWithSounds(page, info.timeout);
-  await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]'); await page.click('#m-play');
   // Nobody moves: the ball falls on one side, and the next point after 13:13 brings match point.
   const seen = await page.evaluate(() => {
     window.__wbDebug!.setScore([13, 13]);
@@ -121,7 +122,7 @@ test('a match loads and loops only the background of its arena, and a pause ends
   const loops = () => page.evaluate(() => (window as unknown as { loops: { playing: number; started: number } }).loops);
   await openWithSounds(page, info.timeout);
   expect(beds).toEqual([]);
-  await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]'); await page.click('#m-play');
   const arena = await page.evaluate(() => { window.__tick(5); return window.__wbDebug!.session().arena; });
   await expect.poll(loops).toEqual({ playing: 1, started: 1 });
   expect(beds).toEqual([arena]);

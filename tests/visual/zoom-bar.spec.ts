@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -77,13 +78,13 @@ test('zoom bar from the main menu: live over a still court, Cancel restores, Sav
   await expectBooted(page);
   expect(await stored(page)).toBe(0.6);
   await expect.poll(() => scale(page)).toBeCloseTo(menu, 6);
-  await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await expect.poll(() => scale(page)).toBeCloseTo(FIT * 0.6, 6);
 });
 
 test('zoom bar from the pause: arrow keys move the slider live over the frozen match, Escape restores @desktop', async ({ page }) => {
   await boot(page);
-  await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await expect.poll(() => scale(page)).toBeCloseTo(FIT, 6);
   await page.click('#menubtn'); await page.click('#p-settings');
   await openZoomFromSettings(page);
@@ -126,7 +127,7 @@ test('the stored zoom applies in the replay viewer and leaves the replay list at
 // (rematch, room screens) or the whole menu closing (online end, opponent left: settings-ui and wire/online close the menu).
 for (const how of ['router', 'menu'] as const) test(`a bar hidden by the ${how} drops the unsaved preview @desktop`, async ({ page }) => {
   await boot(page);
-  await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.click('#menubtn'); await page.click('#p-settings');
   await openZoomFromSettings(page);
   await page.locator('#zoom-slider').fill('0.5');
@@ -158,7 +159,7 @@ for (const origin of ['menu', 'pause'] as const) for (const end of ['cancel', 's
   test(`from the ${origin}: after ${end}, ${leave} leaves Settings @desktop`, async ({ page }) => {
     await boot(page);
     if (origin === 'pause') {
-      await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+      await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
       await page.click('#menubtn'); await page.click('#p-settings');
     } else await page.click('#settings-button');
     await openZoomFromSettings(page);
@@ -205,7 +206,7 @@ test('a mouse drag acts on the same field position at Default and at 50% @deskto
     await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused by the test')); });
     await p.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(p, test.info().timeout);
     await p.evaluate(() => window.__tick(5));
-    await openPlay(p); await p.click('.modebtn[data-mode="bot"]'); await p.click('#m-play');
+    await openPlay(p); await clickTile(p, '.modebtn[data-mode="bot"]'); await p.click('#m-play');
     await expect(p.locator('#menu')).toHaveClass(/\bhidden\b/);
     // The countdown holds the player still: run until the ball is in play.
     expect(await p.evaluate(() => {

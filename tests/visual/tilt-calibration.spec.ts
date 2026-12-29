@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { openPlay } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
@@ -96,7 +97,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ ballChoice: 2 }) }, clock: 'deterministic' });
     await boot(page);
     await page.click('#m-settings-back'); await openPlay(page);
-    await page.locator('.modebtn[data-mode="bot"]').click(); await page.click('#m-play');
+    await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
     await page.evaluate(() => window.__tick(220));
     await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
     await expect(page.locator('#help')).toContainText(lang === 'de' ? 'Einstellungen' : 'Settings');

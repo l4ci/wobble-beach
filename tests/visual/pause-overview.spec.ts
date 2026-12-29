@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -16,7 +17,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
     window.matchMedia = query => { const result = native(query); if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true }); return result; };
   });
   await page.goto('/dist/index.html?wbdebug=1');
-  await openPlay(page); await page.click('[data-mode="2p"]');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]');
   const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
   for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
     await pickSetupInput(page.locator('#m-slots > .slot').nth(i).locator(':scope > .chips').last(), new RegExp(label));

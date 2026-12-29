@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { playFirstMatch } from '../support/first-match';
 import { appUrl, closeOpenedPages, openApp, type Side } from './online-player';
@@ -24,9 +25,9 @@ const recorded = (page: Page) => expect.poll(() => page.evaluate(() => JSON.pars
 async function pair(browser: Browser): Promise<[Side, Side]> {
   const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
   await Promise.all([a, b].map(s => playFirstMatch(s.page)));
-  await a.page.click('#m-playbig'); await a.page.click('#oc-quick');
+  await a.page.click('#m-playbig'); await clickTile(a.page, '#oc-quick');
   await expect(a.page.locator('#os-title')).toBeVisible();
-  await b.page.click('#m-playbig'); await b.page.click('#oc-quick');
+  await b.page.click('#m-playbig'); await clickTile(b.page, '#oc-quick');
   await playing(a.page, b.page);
   await play(a.page, 0); await play(b.page, 5);
   return [a, b];
@@ -72,7 +73,7 @@ test('a reload in a code match offers the way back and does not join the room as
   test.setTimeout(120_000);
   const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
   await Promise.all([a, b].map(s => playFirstMatch(s.page)));
-  await a.page.click('#m-playbig'); await a.page.click('#oc-friend');
+  await a.page.click('#m-playbig'); await clickTile(a.page, '#oc-friend');
   await a.page.locator('#ol-create').click();
   await expect(a.page.locator('#os-code')).toHaveText(/^\w{4,}$/);
   const code = await a.page.locator('#os-code').textContent();
@@ -115,7 +116,7 @@ test('a match of the weekly event goes on after a crash, as the same event', asy
   const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
   await Promise.all([a, b].map(s => playFirstMatch(s.page)));
   for (const { page } of [a, b]) {
-    await page.click('#m-playbig'); await page.click('#weekly-event-toggle');
+    await page.click('#m-event');
     await page.click('#weekly-event-quick');
   }
   await playing(a.page, b.page);
@@ -139,7 +140,7 @@ test('a match of a tournament goes on after a reload and after a closed tab, and
   const all = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
   await Promise.all(all.map(s => playFirstMatch(s.page)));
   const host = all[0]!.page, act = (page: Page, name: string) => page.locator(`#m-cup [data-act="${name}"]`);
-  await host.click('#m-playbig'); await host.click('#oc-cup'); await act(host, 'create').click();
+  await host.click('#m-playbig'); await clickTile(host, '#oc-cup'); await act(host, 'create').click();
   await host.locator('#cup-places button').first().click(); await act(host, 'open').click();
   await expect.poll(() => host.evaluate(() => location.hash)).toMatch(/^#\/t\/.+/);
   const link = await host.evaluate(() => location.hash);

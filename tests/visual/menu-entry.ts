@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { leaveFirstMatch } from '../support/first-match';
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -28,7 +29,7 @@ export async function openPlay(page: Page): Promise<void> {
 /** Opens the setup of a mode through the play screen, the one way there from the home screen (#3080). */
 export async function openSetup(page: Page, mode: 'bot' | '2p' | 'bots' = 'bot'): Promise<void> {
   await openPlay(page);
-  await page.locator(`.modebtn[data-mode="${mode}"]`).click();
+  await clickTile(page, `.modebtn[data-mode="${mode}"]`);
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
 }
 

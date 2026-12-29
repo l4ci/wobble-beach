@@ -1,3 +1,4 @@
+import { showTile } from '../support/play-panel';
 import { pickSetupInput } from './menu-entry';
 import { openReplayFixture, openReplayListFixture, finishedReplays } from './replay-viewer-helpers';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
@@ -103,8 +104,8 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         await page.routeWebSocket(/.*/, () => {});
       }
       if (screen === 'modes') await openModes(page);
-      // Online has no tile: the lobby opens from the Online card, Quick-Match (room) starts there too (#1426).
-      else if (screen === 'online' || screen === 'room') { await openModes(page); await click(page, screen === 'room' ? '#oc-quick' : '#oc-friend'); await tick(page, 2); }
+      // The lobby opens from Invite a friend, the room from Quick match: both stand on the Online tab (#1426).
+      else if (screen === 'online' || screen === 'room') { await openModes(page); await pressTile(page, screen === 'room' ? '#oc-quick' : '#oc-friend'); await tick(page, 2); }
       else await openSetup(page, screen);
       await setViewport(page, layout === 'desktop' ? { width: 1280, height: 800 }
         : layout === 'compact' ? { width: 844, height: 390 } : layout === 'short' ? { width: 844, height: 240 } : { width: 390, height: 844 });
@@ -120,7 +121,6 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         });
       }
       await page.mouse.move(0, 0);
-      await page.addStyleTag({ content: '#m-sub :is(.modebtn,.online-card){opacity:1;transform:none}' });
       await tick(page, 1);
     },
   })));
@@ -180,8 +180,10 @@ const openModes = async (page: Page) => {
   await click(page, '#m-playbig');
   await tick(page, 2);
   // The tile pictures load with the screen (#2812); a hidden tile (career for a purist) stays undrawn.
-  await expect(page.locator('#m-sub :is(.modebtn, .mode-career):not([hidden]) > .mode-scene:not([data-ready])')).toHaveCount(0);
+  await expect(page.locator('#m-sub .modebtn:not([hidden]) > .mode-scene:not([data-ready])')).toHaveCount(0);
 };
+/** Presses a tile of the open panel after its tab. */
+const pressTile = async (page: Page, selector: string) => { await showTile(page, selector); await click(page, `#m-sub ${selector}`); };
 // 2 players is locked on phone viewports without a second input device (#79): the mobile scenarios
 // play the split screen like a tablet with a mouse attached (only `any-hover` is reported,
 // `hasFine` stays as at load; the lock reads live).
@@ -192,7 +194,7 @@ const allowTwoPlayer = (page: Page) => page.evaluate(() => {
 const openSetup = async (page: Page, mode: string) => {
   if (mode === '2p') await allowTwoPlayer(page);
   await openModes(page);
-  await click(page, `.modebtn[data-mode="${mode}"]`);
+  await pressTile(page, `.modebtn[data-mode="${mode}"]`);
   await tick(page, 2);
 };
 /** `screens.device.touch` in the 8 languages (the 320px quest notice check runs the match in each). */
@@ -547,13 +549,11 @@ export const SCENARIOS: Scenario[] = [
         socket.onMessage(() => socket.send(JSON.stringify({ t: 'error', code: 'bad-request' })));
       });
       if (size !== 'desktop') await setViewport(page, size === 'portrait' ? { width: 320, height: 568 } : { width: 844, height: 390 });
-      await openModes(page);
-      await click(page, '#weekly-event-toggle');
+      await click(page, '#m-event');
       await expect(page.locator('[data-event-status]')).toHaveText('Online nicht verfügbar oder Server-Update nötig. Bot bleibt verfügbar.');
       await click(page, `.event-body .chip[value="${level}"]`);
       await expect(page.locator(`.event-body .chip[value="${level}"]`)).toHaveAttribute('aria-pressed', 'true');
       await page.mouse.move(0, 0);
-      await page.addStyleTag({ content: '#m-sub :is(.modebtn, .online-card) { opacity: 1; transform: none; }' });
     },
   })),
   ...(['desktop', 'mobile'] as const).flatMap(viewport => ([false, true].map((confirm): Scenario => ({
@@ -718,8 +718,6 @@ export const SCENARIOS: Scenario[] = [
   { name: 'mode-select', preset: 'player', viewport: 'desktop', compare: 'ref', run: async page => {
     await openModes(page);
     await page.mouse.move(0, 0);
-    // capture() disables animations; retain cardIn's final state rather than the initial opacity:0.
-    await page.addStyleTag({ content: '#m-sub :is(.modebtn, .online-card) { opacity: 1; transform: none; }' });
   } },
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-bot-custom', 'bot'), compare: 'ref', run: async page => {
@@ -844,7 +842,7 @@ export const SCENARIOS: Scenario[] = [
     run: async (page) => {
       await page.evaluate(() => { const S = window.__wbDebug!.session(); S.stats[S.profile!.id]!.careerStep = 7; });
       await openModes(page);
-      await click(page, '#mode-career');
+      await pressTile(page, '#mode-career');
       await tick(page, 2);
     },
   })),

@@ -15,8 +15,8 @@ async function boot(page: Page) {
   await page.routeWebSocket('**/api/signal', socket => {
     socket.onMessage(() => socket.send(JSON.stringify({ t: 'error', code: 'bad-request' })));
   });
-  await page.goto('/dist/en/index.html?wbdebug=1#/play');
-  await expect(page.locator('#weekly-event-toggle')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
+  await page.goto('/dist/en/index.html?wbdebug=1');
+  await expect(page.locator('#m-event')).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
 }
 
 // Settings, URL and match start do not depend on the viewport or touch, so this runs in the desktop projects only (#2768).
@@ -24,7 +24,7 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
   const errors = collectPageErrors(page);
   await boot(page);
   const settings = await page.evaluate(() => localStorage.getItem('bv.settings'));
-  await page.click('#weekly-event-toggle');
+  await page.click('#m-event');
   await expect(page.locator('[data-event-status]')).toContainText('server update required');
   await expect(page.locator('#weekly-event-quick')).toBeDisabled();
   await page.locator(`.event-body .chip[value="${level}"]`).click();
@@ -49,7 +49,7 @@ for (const level of [0, 1, 2]) test(`weekly event bot launch level ${level} uses
 // #1763: the popup let no key reach the window, so the arrow keys never moved its focus (the rules popup did).
 test('arrow keys move the focus inside the open weekly event popup @desktop', async ({ page }) => {
   await boot(page);
-  await page.click('#weekly-event-toggle');
+  await page.click('#m-event');
   await expect(page.locator('#weekly-event-close')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('#weekly-event-close'), 'ArrowDown leaves the close button').not.toBeFocused();
@@ -58,13 +58,13 @@ test('arrow keys move the focus inside the open weekly event popup @desktop', as
 
 test('weekly event refreshes the displayed rules on foreground after Monday UTC @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await page.click('#weekly-event-toggle');
-  const previous = await page.locator('#weekly-event-toggle [data-event-name]').textContent();
+  await page.click('#m-event');
+  const previous = await page.locator('#m-event').textContent();
   // #1439: the banner shows the short countdown; the title chip keeps the sentence.
   await expect(page.locator('[data-event-countdown]')).toHaveText('1 min');
   await page.clock.setFixedTime(new Date('2026-11-16T00:00:00Z'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.locator('#weekly-event-toggle [data-event-name]')).not.toHaveText(previous!);
+  await expect(page.locator('#m-event')).not.toHaveText(previous!);
   await expect(page.locator('[data-event-status]')).toContainText('event has changed');
   await expect(page.locator('[data-event-format]')).toContainText('1 set to 15');
   await expect(page.locator('[data-event-ends]')).toHaveText(/^Ends Monday, November 23 at 1:00\sAM$/);

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import type { WatchList } from '@wobble/shared/protocol';
@@ -52,7 +53,7 @@ async function quick(page: Page): Promise<void> {
   await dismissFullscreenOffer(page);
   await page.click('#m-playbig');
   if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
-  await page.click('#oc-quick');
+  await clickTile(page, '#oc-quick');
 }
 
 async function duel(browser: Browser, rate: number) {

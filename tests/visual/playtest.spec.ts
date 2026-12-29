@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { installMenuPad } from '../support/menu-pad';
 import { stubApi } from '../support/cloud-api';
@@ -102,7 +103,7 @@ test('@desktop a match against the bot after a playtest has no moves', async ({ 
   expect((await seen(page)).moves).toBe(true);
   await leave(page);
   await page.goto('/dist/en/index.html?wbdebug=1#/play');
-  await page.locator('.modebtn[data-mode="bot"]').click();
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.locator('#m-play').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
   expect((await seen(page)).moves).toBe(false);

@@ -83,10 +83,6 @@ test('running text wraps pretty and short headings balance', async ({ page }) =>
   expect(new Set(await wrapStyle(page, '#m-settings .row-note'))).toEqual(new Set(['pretty']));
   await openVerifiedFrame(page, 'fullscreen-offer', 'shown');
   expect(await wrapStyle(page, '#fullscreen-offer-body')).toEqual(['pretty']);
-  await openVerifiedFrame(page, 'mode-select', 'all-modes');
-  const titles = await wrapStyle(page, '.mode-group-title');
-  expect(titles.length).toBeGreaterThan(0);
-  expect(new Set(titles)).toEqual(new Set(['balance']));
 });
 
 

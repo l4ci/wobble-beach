@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
@@ -42,7 +43,7 @@ async function boot(page: Page, server: Server): Promise<{ asked: (Mode | undefi
 }
 const board = (page: Page) => page.locator('#m-ranked');
 const repeats = (asked?: Mode): Mode => asked ?? 'classic';
-const openBoard = async (page: Page): Promise<void> => { await page.click('#oc-ranked'); await expect(board(page)).toBeVisible(); };
+const openBoard = async (page: Page): Promise<void> => { await clickTile(page, '#oc-ranked'); await expect(board(page)).toBeVisible(); };
 /** By key: a view change after a pointer press moves no focus into the new view (`keyboard-nav.ts`). */
 const openByKey = async (page: Page): Promise<void> => { await page.locator('#oc-ranked').focus(); await page.keyboard.press('Enter'); await expect(page.locator('#rk-classic')).toBeFocused(); };
 
@@ -107,7 +108,7 @@ test('a server without Turbo: says so, searches nothing and offers Classic @desk
 
 test('one ranked mode: the tile starts the search at once, without a name and without a mode in the request @desktop @mobile', async ({ page }) => {
   const server = await boot(page, { board: 'one', pass: () => undefined });
-  await page.click('#oc-ranked');
+  await clickTile(page, '#oc-ranked');
   await expect(page.locator('#os-title')).toHaveText('Looking for a Ranked opponent …');
   await expect.poll(server.sockets).toBeGreaterThan(0);
   expect(server.asked).toEqual([undefined]);
@@ -119,7 +120,7 @@ test('one ranked mode: the tile starts the search at once, without a name and wi
 
 test('no leaderboard reply: the pass names the mode, so the board opens in place of a search @desktop', async ({ page }) => {
   const server = await boot(page, { board: 'down', pass: repeats });
-  await page.click('#oc-ranked');
+  await clickTile(page, '#oc-ranked');
   await expect(board(page)).toBeVisible();
   expect(server.sockets()).toBe(0);
   await page.goBack();   // the board took the place of the ended search in the history

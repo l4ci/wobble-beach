@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { dismissDueFullscreenOffer } from '../support/first-match';
 import { bootPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
@@ -105,7 +106,7 @@ test('local setup starts valid, disables occupied choices and preserves solo pre
   await onboard(page, 'Conflict');
   const preferences = await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings') ?? '{}').inputPreferences);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="2p"]');
+  await clickTile(page, '.modebtn[data-mode="2p"]');
   const first = page.locator('#m-slots .slot').first();
   const second = page.locator('#m-slots .slot').nth(1);
   await expect.poll(() => readSetupInputChoice(first, /WASD/)).toEqual({ selected: true, disabled: false });
@@ -314,7 +315,7 @@ test.describe('language across screens', () => {
     await onboard(page, 'Names');
     await shown(page, '#m-step1');
     await openPlay(page);
-    await page.click('.modebtn[data-mode="2p"]');
+    await clickTile(page, '.modebtn[data-mode="2p"]');
     await shown(page, '#m-step2');
     const german = new Set((['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const).flatMap(k => de[k].flatMap(n => n.split(' '))));
     for (const k of ['name.adj', 'name.noun', 'name.title', 'name.fixed'] as const) for (const n of en[k]) for (const w of n.split(' ')) german.delete(w);
@@ -339,7 +340,7 @@ test.describe('language switch reaches hidden screens', () => {
     await dismissFullscreenOffer(page);   // back from the first match: the offer's turn (#2160)
     await settleHome(page);
     await page.click('#m-playbig');
-    await page.click('.modebtn[data-mode="bots"]');
+    await clickTile(page, '.modebtn[data-mode="bots"]');
     await page.click('#m-play');
     await expect(page.locator('#menu')).toHaveClass(/hidden/);
     await press('#menubtn');
@@ -526,14 +527,14 @@ test.describe('menu motion', () => {
     expect(await firstFly(page, '#m-step1')).toEqual({ duration: '0.25s', delay: '0s' });
   });
   test('mode select opens in 300 ms and keeps its shorter return @desktop', async ({ page }) => {
-    const card = () => page.locator('#m-sub .online-card').evaluate(e => {
+    const card = () => page.locator('#m-sub .play-board').evaluate(e => {
       const c = getComputedStyle(e); return { duration: c.animationDuration, delay: c.animationDelay };
     });
     await startMenu(page);
     await openPlay(page);
     await shown(page, '#m-sub');
     expect(await card()).toEqual({ duration: '0.3s', delay: '0s' });
-    await page.click('#oc-friend');
+    await clickTile(page, '#oc-friend');
     await shown(page, '#m-online');
     await page.click('#ol-back');
     await shown(page, '#m-sub');
@@ -577,7 +578,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   await expect(page.locator('#c-devs').getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await page.click('#m-settings-back');
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await expect(page.locator('#m-input')).toBeHidden();
   await page.click('#m-back'); await page.click('#settings-button');
   await page.click('#settings-tab-input');
@@ -650,7 +651,7 @@ for (const available of [true, false]) {
     await check('8');
     await page.click('#m-settings-back');
     await openPlay(page);
-    await page.click('.modebtn[data-mode="tournament"]');
+    await clickTile(page, '.modebtn[data-mode="tournament"]');
     await expect(tiltSlider(page)).toHaveCount(0);
     await page.click('#t-players > .slot.add');
     await page.click('#t-start');
@@ -680,7 +681,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   await page.locator('#ob-dev .chip', { hasText: 'Neigung' }).click();
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(220));
   const angle = (degrees: number) => page.evaluate(degrees => {

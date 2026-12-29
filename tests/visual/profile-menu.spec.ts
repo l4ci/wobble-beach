@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
@@ -267,7 +268,7 @@ test('a paused match cannot switch, add or delete a profile @desktop @mobile', a
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
-  await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
   await page.click('#menubtn'); await finishAnimations(page);
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
