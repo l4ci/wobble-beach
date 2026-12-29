@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { storedVisibility, visibilityFields, type BoardEntryStore, type MemoryBoardEntries } from '../src/board-entry-store';
 import { accountHarness } from './account-saves-contract';
 import { friendsContract, seedTicket } from './friends-contract';
+import { friendSearchContract } from './friend-search-contract';
 import type { MemoryMatches } from '../src/match-store';
 
 // The friends store contract (#2326) on the memory stores.
@@ -14,6 +15,9 @@ friendsContract('memory', () => { const { store, auth } = memoryWorld(undefined,
   async publicIdOf(f, accountId) { return (f.store.boardEntries as BoardEntryStore & MemoryBoardEntries).publicIdOf(accountId); },
   async match(f, m) { (f.store.matches as MemoryMatches).seed(seedTicket(m, f.proof.now())); },
 });
+
+friendSearchContract('memory', () => { const { store, auth } = memoryWorld(undefined, memoryLedgerStore()); return accountHarness(store, auth); },
+  async (f, accountId) => (f.store.boardEntries as BoardEntryStore & MemoryBoardEntries).publicIdOf(accountId));
 
 describe('2326 stored visibility', () => {
   it('reads `hidden` as at least private: an older server that hid a public row only through `hidden` wins', () => {

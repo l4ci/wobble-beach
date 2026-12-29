@@ -274,7 +274,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     const view = options.friends;
     const done = (name: string) => async (publicId: string) => { emit(`friends.${name}`, publicId); return { ok: true, result: 'done' } as const; };
     cloudOf(ctx).friends = {
-      view: () => view, refresh: async () => emit('friends.refresh'), poll: () => emit('friends.poll'),
+      view: () => view, search: async q => { emit('friends.search', q); return { state: 'found', players: [] }; }, refresh: async () => emit('friends.refresh'), poll: () => emit('friends.poll'),
       incoming: () => view.reply?.incoming.length ?? 0,
       send: async publicId => { emit('friends.send', publicId); return { ok: true, result: 'sent' }; },
       accept: done('accept'), decline: done('decline'), withdraw: done('withdraw'), remove: done('remove'),
