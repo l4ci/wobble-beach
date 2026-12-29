@@ -15,6 +15,7 @@
 .quest-line{padding:0;border-bottom:0}
 .quest-main{box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:3.375rem;padding:7px 12px}
 .quest-line{box-shadow:0 -2px 0 var(--card-line)}
+.quest-line .helpbtn{--ctl-h:2rem}
 .quest-title{flex:1 1 auto;display:flex;align-items:center;gap:8px;min-width:0}
 .quest-ico{flex:none;width:24px;height:24px;display:grid;place-items:center}
 .quest-ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
