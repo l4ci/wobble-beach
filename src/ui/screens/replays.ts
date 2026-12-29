@@ -55,7 +55,7 @@ const HTML = `<div id="m-replays" class="cv" hidden>
 </div>`;
 export { REPLAYS_DEF } from './defs';
 /** `renderLive`: the running matches changed; the replays stay as they are. */
-export interface ReplaysHandle extends ScreenHandle { open(): void; renderLive(): void }
+export interface ReplaysHandle extends ScreenHandle { /** `on`: the tab for a way in that names it, such as the way out of a live match. */ open(on?: WatchTab): void; renderLive(): void }
 
 const newestFirst = (docs: readonly ReplayDoc[]): ReplayDoc[] => [...docs].sort((a, b) => b.createdAt - a.createdAt);
 const delId = (i: number): string => `rp-del-${i}`;
@@ -354,7 +354,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
       else void result.then(finish, () => finish(false));
     }, { onCancel: () => { if (acting === i) hideActions(true); else $(delId(i)).focus(); }, onToggle: asking => { if (asking) $(`${delId(i)}-cancel`).focus(); } }));
   }
-  function open(): void {
+  function open(on?: WatchTab): void {
     const home = ctx.router.visible() === 'm-step1';
     ctx.router.show(REPLAYS_DEF.id);
     hideActions();
@@ -363,7 +363,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     // A viewer can also lead home: the way in from there starts anew.
     const from = home ? null : openedFrom;
     openedFrom = null;
-    tab = from?.tab ?? watchTab(ctx.live?.list);
+    tab = from?.tab ?? on ?? watchTab(ctx.live?.list);
     render();
     setCardTitle(t('menu.main.watch'));
     if (from) ([...$(from.tab === 'live' ? 'wl-live' : 'rp-own').querySelectorAll<HTMLElement>('[data-live-open],[data-replay-open]')].find(b => !b.hidden && (b.dataset.liveOpen ?? b.dataset.replayOpen) === from.id) ?? $('m-replays-back')).focus();

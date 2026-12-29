@@ -36,7 +36,7 @@ export function buildLiveWatch(h: LiveWatchInputs): LiveWatch {
     showList: () => {
       // Purist hides Watch (#3081); a match opened from a friend or a bracket leads home there.
       const watch = visibleFeatures(h.core.host.S).replays;
-      leaveWatched(h, () => { if (watch) h.profileScreens.replays.open(); else h.router().show('m-step1'); }, screenMeta(watch ? REPLAYS_DEF.id : 'm-step1').path);
+      leaveWatched(h, () => { if (watch) h.profileScreens.replays.open('live'); else h.router().show('m-step1'); }, screenMeta(watch ? REPLAYS_DEF.id : 'm-step1').path);
     },
   });
   document.addEventListener('visibilitychange', () => { live.refresh(); });
