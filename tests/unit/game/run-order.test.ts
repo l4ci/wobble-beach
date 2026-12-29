@@ -67,6 +67,31 @@ describe('the place of a match in its run (#3118)', () => {
     ['too few picks while bonuses are left', old(4, ['feet', 'jump']), [t(old(3, ['feet', 'jump']), 'won')], 'refused'],
   ])('of a client that names no run: %s', (_name, c, others, want) => { expect(runPlace(c, others)).toBe(want); });
 
+  // The tickets stand in the order in which their matches were settled.
+  it.each<[string, Place, RunPlaceTicket[], string]>([
+    ['the next match without the seed after a win with it', old(2), [t(at(1), 'won')], 'follows'],
+    ['the next match with the seed when one without it was played', at(2), [t(at(1), 'won'), t(old(2), 'won')], 'refused'],
+    ['the next match without the seed when one with it was played', old(2), [t(at(1), 'won'), t(at(2), 'won')], 'refused'],
+    ['the match after one without the seed', at(3), [t(at(1), 'won'), t(old(2), 'won')], 'follows'],
+    ['the repeat with the seed after a loss without it', at(4), [t(at(3), 'won'), t(old(4), 'lost')], 'follows'],
+    ['the repeat without the seed after a loss with it', old(4), [t(at(3), 'won'), t(at(4), 'lost')], 'follows'],
+    ['a second repeat with the seed', at(4), [t(at(3), 'won'), t(at(4), 'lost'), t(old(4), 'lost')], 'refused'],
+    ['a second repeat without the seed', old(4), [t(at(3), 'won'), t(old(4), 'lost'), t(at(4), 'lost')], 'refused'],
+    ['a repeat later in the run', at(5), [t(at(3), 'won'), t(old(4), 'lost'), t(at(4), 'won'), t(old(5), 'lost')], 'refused'],
+    ['a new run after one whose first match has no ticket', old(2), [t(old(2), 'won'), t(old(1), 'won')], 'follows'],
+    ['a new run with the seed after such a one', at(2), [t(old(2), 'lost'), t(at(1), 'won')], 'follows'],
+    ['the run with the seed beside one without it', at(2), [t(at(1), 'won'), t(old(1), 'won'), t(old(2), 'won')], 'follows'],
+    ['the run without the seed beside one with it', old(2), [t(old(1), 'won'), t(at(1), 'won'), t(at(2), 'won')], 'follows'],
+    ['a third match after the wins of two runs', old(2), [t(old(1), 'won'), t(at(1), 'won'), t(at(2), 'won'), t(old(2), 'won')], 'refused'],
+  ])('with and without the seed: %s', (_name, c, others, want) => { expect(runPlace(c, others)).toBe(want); });
+  it('reads each ticket a fixed number of times, also for a long history and a high number', () => {
+    const n = 2000, most = 40 * n, far = at(999, played(SEED, 60).picks);
+    let reads = 0;
+    const all = Array.from({ length: n }, (_, i) => new Proxy(t(i % 3 ? at(1 + i % 2, undefined, 1000 + i) : old(1 + i % 2), 'won'),
+      { get: (o, k) => { if (++reads > most) throw new Error('too many reads'); return Reflect.get(o, k) as unknown; } }));
+    expect(runPlace(far, all)).toBe('refused');
+    expect(runBackTo(far, all)).toBe(2);
+  });
   it('goes on with a run from before the seed was sent, once', () => {
     const before = [t(old(1), 'won'), t(old(2), 'won')];
     expect(runPlace(at(3), before)).toBe('follows');
