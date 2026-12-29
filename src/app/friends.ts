@@ -114,6 +114,16 @@ export function createFriends(deps: FriendsDeps): FriendsService {
       void svc.refresh({ background: true });
     },
     incoming: () => (on() ? reply?.incoming.length ?? 0 : 0),
+    async search(q) {
+      const api = deps.api, mine = epoch;
+      if (!api || !deps.signedIn()) return { state: 'offline' };
+      try {
+        const res = await api.send(ROUTES.friendSearch, { body: { q } });
+        if (mine !== epoch) return { state: 'stale' };
+        if (res.kind === 'ok' && ROUTES.friendSearch.res(res.body)) return { state: 'found', players: res.body.players };
+        return { state: res.kind === 'failed' && res.status === 429 ? 'limited' : 'offline' };
+      } catch { return { state: mine === epoch ? 'offline' : 'stale' }; }
+    },
     send: publicId => act(publicId, api => api.send(ROUTES.friendRequestSend, { body: { publicId }, errorBody: true }),
       body => (ROUTES.friendRequestSend.res(body) ? { ok: true, result: body.result } : null)),
     accept: noBody(ROUTES.friendRequestAccept),
