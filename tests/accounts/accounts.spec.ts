@@ -1527,7 +1527,7 @@ test('2882 the leaderboard bar of a private profile leads to the visibility in t
   } finally { await ctx.close(); }
 });
 
-test('2588 the leaderboard icon sits under Replays, opens the board, and Back returns to home with the focus on it', async ({ browser }) => {
+test('2588 the leaderboard icon sits beside Replays, opens the board, and Back returns to home with the focus on it', async ({ browser }) => {
   const ctx = await browser.newContext({ locale: 'en-US' });
   try {
     const page = await ctx.newPage();
@@ -1538,7 +1538,7 @@ test('2588 the leaderboard icon sits under Replays, opens the board, and Back re
     // The rail flies in: judge its geometry once the entrance has settled.
     await expect.poll(async () => {
       const [replays, board] = await Promise.all([page.locator('#m-replays1').boundingBox(), icon.boundingBox()]);
-      return board!.y > replays!.y + replays!.height - 1 && Math.abs(board!.x - replays!.x) <= 1;   // directly below, in the same rail
+      return board!.x > replays!.x + replays!.width - 1 && Math.abs(board!.y - replays!.y) <= 1;   // directly beside, in the same row (#3080)
     }).toBe(true);
     await icon.click();
     await expect(page.locator('#m-leaderboard')).toBeVisible();
