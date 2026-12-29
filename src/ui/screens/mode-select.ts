@@ -1,6 +1,5 @@
 import { screenDef } from './defs';
 import { mountWeekendBonus } from '../components/weekend-bonus';
-import { mountWeeklyEventEntry } from '../components/weekly-event-entry';
 import { bonusRunReason, mountOpenMatchNotice, openMatchReason } from '../components/open-match-notice';
 import type { CupUi } from '../contracts/online-tournament';
 import type { OpenMatchPorts } from '../contracts/open-match';
@@ -60,7 +59,6 @@ export const MODE_SELECT_DEF: ScreenDef = screenDef('m-sub');
 
 export interface ModeSelectHandle extends ScreenHandle {
   /** Apply a setup destination in memory; only explicit user choices persist it. */
-  openEvent?(): void;
   /** `now` (Again on the home screen, #3080): the match starts at once; the setup opens only when a control must be chosen first. */
   select(mode: GameMode, persist?: boolean, now?: boolean): boolean;
   /** Focus target for the next return to this screen (one-shot): set when a card action leaves it, read by `primary` and `render`. */
@@ -104,12 +102,6 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   });
   const cards = el.querySelector<HTMLElement>('.cards')!;
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(cards, ctx.openMatch) : null;
-  const events = ctx.weeklyEvent;
-  const weeklyEvent = events ? mountWeeklyEventEntry(cards, {
-    ...events,
-    quick: event => { returnFocus('weekly-event-toggle'); events.quick(event); },
-    host: event => { returnFocus('weekly-event-toggle'); events.host(event); },
-  }, el) : null;
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.mode-heading')!, el, () => ctx.weeklyEvent?.now() ?? ctx.actions.online.eventNow?.() ?? Date.now(), () => s.purist);
   /** A search started here returns here on cancel (origin `play`), with the focus on the button that started it. */
   const showSearch = (): void => ctx.screens.onlineStatus.open('play');
@@ -208,7 +200,6 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   /** Re-evaluate the lock state of the 2-player button on every open (keyboard, rotation, gamepad). */
   function render(): void {
     openMatch?.render(); renderRun();
-    weeklyEvent?.render();
     weekend.render();
     onlineCard.render();
     renderCareer();
@@ -244,5 +235,5 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   // Showing the Play menu reads the player's own place for the Ranked tile: one read per 30 s at most (#2588).
   ctx.router.onShown(id => { if (id === 'm-sub') { ctx.cloud?.leaderboard.refreshPlace(); paintModeScenes(el, careerLook); } });
   applyI18n(el); render();
-  return { el, def: MODE_SELECT_DEF, render, select, returnFocus, openEvent: () => weeklyEvent?.open() };
+  return { el, def: MODE_SELECT_DEF, render, select, returnFocus };
 }

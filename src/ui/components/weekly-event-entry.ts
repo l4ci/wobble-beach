@@ -2,7 +2,6 @@ import { sameEventPlaylist, weeklyEventAt, type WeeklyEventDescriptor } from '@w
 import { getLang, t, type TextKey } from '../../i18n';
 import { diffKey, EVENT_ACTIONS, eventActionKey } from '../text-keys';
 import { eventRuleInputs } from '../../config/weekly-event';
-import { modeIcon } from './mode-icons';
 import { mkChip } from './chips';
 import { closeButton } from './close-button';
 import { ruleChanges, rulePills } from './rule-pills';
@@ -20,12 +19,6 @@ function timeParts(endsAt: number, now: number): { days: number; hours: number; 
 export function eventRemaining(endsAt: number, now: number): string {
   const { days, hours, minutes } = timeParts(endsAt, now);
   return days ? t('event.remainingDays', { days, hours }) : hours ? t('event.remainingHours', { hours, minutes }) : t('event.remainingMinutes', { minutes });
-}
-
-/** The banner's short form (#1439): only the largest unit, so the event name and the countdown share one 48 px line. The popup keeps the full sentence. */
-export function eventRemainingShort(endsAt: number, now: number): string {
-  const { days, hours, minutes } = timeParts(endsAt, now);
-  return days ? t('event.bannerDays', { days }) : hours ? t('event.bannerHours', { hours }) : t('event.bannerMinutes', { minutes });
 }
 
 /** The short time beside a clock (#2989), "2d 5h", "7h 37m" or "37m": the home strip and the weekend popup. */
@@ -49,14 +42,13 @@ export function eventRuleNotes(r: WeeklyEventDescriptor['rules']): string {
 }
 
 /**
- * The weekly event on the play screen (#1115): a wide banner that opens the event details as a popup. The popup holds the
- * rules, the bot difficulty, the status line and the start buttons. Shared by the mode screen and the catalog.
- * `popupHost` is the screen element: the popup covers it, and every other child of it is inert while the popup is open.
+ * The details of the weekly event (#1115), a dialog of the home screen (#3084): the rules, the bot difficulty, the status line and
+ * the start buttons. Shared by the home screen and the catalog.
+ * `host` is the screen element: the dialog covers it, and every other child of it is inert while the dialog is open. `opener` is the
+ * button that opens it and gets the focus back; `open(from)` names another one.
  * Call render on foreground/boundary; dispose on unmount.
  */
-export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEventPorts, popupHost: HTMLElement = container) {
-  const el = document.createElement('section'); el.className = 'weekly-event';
-  el.innerHTML = `<span class="event-badge" data-event-label></span><button type="button" id="weekly-event-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details">${modeIcon('weekly')}<span class="event-text"><strong data-event-name></strong><small data-event-countdown></small></span></button>`;
+export function mountWeeklyEventDialog(host: HTMLElement, ports: WeeklyEventPorts, opener: HTMLElement) {
   const pop = document.createElement('div'); pop.className = 'modal-pop event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
   pop.innerHTML = `<section class="event-board"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
@@ -65,9 +57,9 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     <fieldset><legend data-event-difficulty></legend><div class="chips" data-event-levels></div></fieldset></div>
     <p class="event-status" role="status" data-event-status></p>
     <div class="event-foot"><button type="button" id="weekly-event-bot"></button><button type="button" id="weekly-event-quick" disabled></button><button type="button" id="weekly-event-host" disabled></button><button type="button" id="weekly-event-retry"></button></div></section>`;
-  container.prepend(el); popupHost.append(pop);
-  const q = <T extends HTMLElement = HTMLElement>(selector: string) => (el.querySelector<T>(selector) ?? pop.querySelector<T>(selector))!;
-  const write = (selector: string, text: string) => { for (const node of [...el.querySelectorAll(selector), ...pop.querySelectorAll(selector)]) if (node.textContent !== text) node.textContent = text; };
+  host.append(pop);
+  const q = <T extends HTMLElement = HTMLElement>(selector: string) => pop.querySelector<T>(selector)!;
+  const write = (selector: string, text: string) => { for (const node of pop.querySelectorAll(selector)) if (node.textContent !== text) node.textContent = text; };
   let selectedLevel = 1;
   // Use the shared chip atom without the generic picker's global settings-save hook.
   // Keep these buttons mounted: foreground/probe renders must preserve keyboard focus.
@@ -88,10 +80,6 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     const notes = eventRuleNotes(displayed.rules);
     write('[data-event-notes]', notes); q('[data-event-notes]').hidden = !notes;
     write('[data-event-format]', t(displayed.rules.golden ? 'event.formatGolden' : 'event.format'));
-    write('[data-event-countdown]', eventRemainingShort(displayed.endsAt, ports.now()));
-    // The banner shows the short countdown; its accessible name keeps the full sentence, which no other text on the screen carries.
-    const name = `${t(displayed.nameKey)}, ${eventRemaining(displayed.endsAt, ports.now())}`;
-    if (q('#weekly-event-toggle').getAttribute('aria-label') !== name) q('#weekly-event-toggle').setAttribute('aria-label', name);
     write('[data-event-ends]', eventEnds(displayed.endsAt));
     write('[data-event-difficulty]', t('event.difficulty'));
     for (const level of [0, 1, 2]) {
@@ -131,13 +119,12 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     } catch { if (disposed || token !== generation) return; notice = 'event.unavailable'; }
     pending = false; update();
   }
-  const popup = mountModalPopup({ pop, host: popupHost, opener: q('#weekly-event-toggle'), closeButton: q('#weekly-event-close') });
+  const popup = mountModalPopup({ pop, host, opener, closeButton: q('#weekly-event-close') });
   const close = popup.close;
-  function open(): void {
+  function open(from = opener): void {
     render();
-    if (popup.open() && !supported && !pending) void probe();
+    if (popup.open(from) && !supported && !pending) void probe();
   }
-  q('#weekly-event-toggle').addEventListener('click', open);
   q('#weekly-event-retry').addEventListener('click', () => { void probe(); });
   let activation: WeeklyEventDescriptor | null = null;
   for (const action of ['bot', 'quick', 'host']) {
@@ -154,5 +141,5 @@ export function mountWeeklyEventEntry(container: HTMLElement, ports: WeeklyEvent
     const captured = supported; render(); if (sameEventPlaylist(consent, displayed) && captured && sameEventPlaylist(captured, displayed) && supported) { close(false); ports[action](captured); }
   });
   update();
-  return { el, render, open, close, dispose() { disposed = true; generation++; popup.dispose(); el.remove(); pop.remove(); } };
+  return { render, open, close, dispose() { disposed = true; generation++; popup.dispose(); pop.remove(); } };
 }

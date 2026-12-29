@@ -94,9 +94,9 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     botBlocked: () => (h.match.openMatches.view() ? t('screens.menu.openMatchBlocked') : null),
     openEvent: () => {
       if (S.match.phase !== 'menu') h.match.session.toMainMenu();
-      h.routing.router.show('m-sub');
-      h.menuScreens.modeSelect.render();
-      h.menuScreens.modeSelect.openEvent?.();
+      h.routing.router.show('m-step1');
+      h.menuScreens.mainMenu.render();
+      h.menuScreens.mainMenu.openEvent();
     },
     openOnline: from => h.menuScreens.onlineStatus.open(from),
   });

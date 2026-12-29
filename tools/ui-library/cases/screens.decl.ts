@@ -28,10 +28,9 @@ export const caseDecls = [
   kase('home-account-signed-in', 'account-signed-in', 'leaderboard-icon'),
   kase('home-friends', 'friends-tile', 'friends-requests', 'friends-online'),
   kase('home-friends-signed-out', 'friends-tile-signed-out'),
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', 'career', '2p', 'tournament', 'online-card', 'online-search-tiles', 'group-solo', 'group-local', 'group-online'),
+  kase('mode-select', 'all-modes', 'bot', 'bots', 'career', '2p', 'tournament', 'online-card', 'online-search-tiles', 'group-solo', 'group-local', 'group-online'),
   kase('mode-select-career-complete', 'career-complete'),
   kase('mode-select-purist', 'purist'),
-  kase('mode-select-event-long-name', 'banner-long-name'),
   kase('online-card', 'default'),
   kase('online-card-rank', 'ranked-place'),
   kase('online-card-rank-turbo', 'ranked-place-turbo'),
@@ -101,7 +100,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-ranking'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
   // #1439: the groups Allein, Zu zweit an einem Gerät and Online, the no-event order and the banner with the longest event name.
-  at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online', 'no-event', 'banner-long-name'], ['mode-select', 'mode-select-two-player-locked', 'mode-select-event-long-name']),
+  at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online'], ['mode-select', 'mode-select-two-player-locked']),
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
   // The career entry (#1725): the next opponent, the complete career, hidden in Purist.
   at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['group-solo', 'purist'], ['mode-select', 'mode-select-purist']),

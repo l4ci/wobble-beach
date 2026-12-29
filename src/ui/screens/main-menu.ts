@@ -36,7 +36,7 @@ import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
 import { NEWS, playtestUnread, unreadCount } from '../../data/news';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { eventRemaining, eventTimeLeft, timeLeftHtml } from '../components/weekly-event-entry';
+import { eventRemaining, eventTimeLeft, mountWeeklyEventDialog, timeLeftHtml } from '../components/weekly-event-entry';
 import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 
@@ -89,7 +89,7 @@ const HTML = `<div id="m-brand" hidden>
     </div>
     <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
     <div class="home-quick fly d1">
-      <button type="button" class="event-chip" id="m-event" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small>· <span class="event-chip-title"><span id="m-event-title"></span> · </span>${timeLeftHtml('id="m-event-time"')}</small></span></button>
+      <button type="button" class="event-chip" id="m-event" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small>· <span class="event-chip-title"><span id="m-event-title"></span> · </span>${timeLeftHtml('id="m-event-time"')}</small></span></button>
       <button type="button" class="again" id="m-again" hidden>${AGAIN_ICON}<span id="m-again-text"></span></button>
     </div>
     <nav class="home-nav fly d2" id="m-dock" data-i18n-aria-label="menu.main.nav">
@@ -141,7 +141,7 @@ export interface MainMenuPorts {
   router: Pick<ScreenRouter, 'show'>;
   actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons' | 'itemSeasonRemaining'>;
-  screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
+  screens: { modeSelect: ScreenHandle };
   session: Pick<SessionView, 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'lastPlayedMode' | 'firstMatch'>;
   /** Starts a new player's first match from PLAY; absent, Again never offers Career. */
   career?: CareerPorts;
@@ -158,8 +158,13 @@ export interface MainMenuPorts {
   profileActions: Pick<ProfileActions, 'switchTo'>;
 }
 
+export interface MainMenuHandle extends ScreenHandle {
+  /** Opens the details of the weekly event; `opener` gets the focus back, by default the event button. */
+  openEvent(opener?: HTMLElement): void;
+}
+
 /** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
-export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
+export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
@@ -279,8 +284,17 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   function openPlay(): void { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); }
   // A new player's first PLAY starts the first career match, an Easy one-set bot, without the play screen (#2160).
   $('m-playbig').addEventListener('click', () => { if (ctx.career && firstMatchDue(ctx.session)) startNextCareer(ctx.career, ctx.session); else openPlay(); });
-  // The weekly event chip opens the play screen with the event details popup (#1115).
-  $('m-event').addEventListener('click', () => { openPlay(); ctx.screens.modeSelect.openEvent?.(); });
+  // The weekly event (#1115, #3084): its details open here. A search or a room that starts in them leads back to the button that opened them.
+  const events = ctx.weeklyEvent;
+  let eventOpener: HTMLElement = $('m-event');
+  const backToEvent = (): void => { el.dataset.returnFocus = eventOpener.id; };
+  const eventDialog = events ? mountWeeklyEventDialog(el, {
+    ...events,
+    quick: event => { backToEvent(); events.quick(event); },
+    host: event => { backToEvent(); events.host(event); },
+  }, eventOpener) : null;
+  function openEvent(opener: HTMLElement = $('m-event')): void { eventOpener = opener; eventDialog?.open(opener); }
+  $('m-event').addEventListener('click', () => openEvent());
   // Again (#3080) repeats the last played mode at once. A cancelled search leads back to it.
   $('m-again').addEventListener('click', () => {
     const online = again() === 'online';
@@ -343,7 +357,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     $('m-event-name').textContent = name;
     $('m-event-title').textContent = t('event.title');
     $('m-event-time').textContent = eventTimeLeft(event.endsAt, now);
-    chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${eventRemaining(event.endsAt, now)}`);   // the full sentence, as on the play banner
+    chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${eventRemaining(event.endsAt, now)}`);
   }
   /**
    * The Friends tile (#2326) in the left half of the bar, after the wardrobe: on every build with accounts. A signed-out player's
@@ -383,7 +397,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     renderNews();
     openMatch?.render();
     renderAgain();
-    renderEvent();
+    renderEvent(); eventDialog?.render();
     renderWeek();
     weekend.render();
     const { locked, title } = inventoryTile(ctx.session.profile);
@@ -447,8 +461,19 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-inv1').addEventListener('click', openWardrobe);
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
+  // The weekly event and the weekend bonus change at a minute boundary (#1953): drawn again once per new minute while the menu shows, and on
+  // return to a visible tab. The start buttons of the event check it again at the click.
+  let minute = -1;
+  function refreshMinute(): void {
+    const now = events && visible() ? Math.floor(events.now() / 60_000) : minute;
+    if (now === minute) return;
+    minute = now;
+    renderEvent(); eventDialog?.render(); weekend.render();
+  }
+  const doc = el.ownerDocument;
   // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself.
-  el.ownerDocument?.defaultView?.setInterval(() => { if (el.isConnected) renderWeek(); }, 1000);
-  const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
+  doc?.defaultView?.setInterval(() => { if (el.isConnected) { renderWeek(); refreshMinute(); } }, 1000);
+  if (events) doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') { minute = -1; refreshMinute(); } });
+  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent };
   return handle;
 }

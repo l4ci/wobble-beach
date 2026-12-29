@@ -172,7 +172,6 @@ menu-button per-state-atom
 modal-popup composition
 mode-select composition
 mode-select-career-complete composition
-mode-select-event-long-name composition
 mode-select-purist composition
 mode-select-ranked composition
 mode-select-two-player-locked composition

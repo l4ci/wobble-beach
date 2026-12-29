@@ -60,7 +60,7 @@ describe('weekly event app admission', () => {
     expect(f.online.quick).toHaveBeenCalledExactlyOnceWith(f.event);
     expect(f.online.host).toHaveBeenCalledExactlyOnceWith({ mode: 'online', turbo: false, setsMode: 1, custom: f.event.rules }, f.event);
     // The event card sits on the play screen: both searches return there (#1666).
-    expect(f.openOnline.mock.calls).toEqual([['play'], ['play']]);
+    expect(f.openOnline.mock.calls).toEqual([['menu'], ['menu']]);
   });
   it('invalidates prior capability after a failed probe and does not fall back to Standard', async () => {
     const f = setup();

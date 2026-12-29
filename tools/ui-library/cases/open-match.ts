@@ -32,7 +32,6 @@ const cases: LibraryCase[] = (['home', 'play'] as const).flatMap(screen => (['op
     ...(screen === 'play' ? [
       { state: 'locked', selector: '.modebtn[data-mode="bot"].locked[aria-disabled="true"]', attribute: ['title', () => t('screens.menu.openMatchBlocked')] as const },
       { state: 'locked', selector: '#mode-career.locked[aria-disabled="true"]', attribute: ['title', () => t('screens.menu.openMatchBlocked')] as const },
-      { state: 'locked', selector: '#weekly-event-bot:disabled', attribute: ['title', () => t('screens.menu.openMatchBlocked')] as const },
       { state: 'locked', selector: '[data-open-match]:not([hidden]) [data-om-continue]', text: () => t('menu.pause.resume') },
     ] : []),
   ] : [
