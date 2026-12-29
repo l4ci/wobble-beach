@@ -53,7 +53,11 @@ function paint(state: TabState, active: string): void {
 
 function select(state: TabState, id: string, focus = false): void {
   // A tab change sounds by click and by arrow key alike (#2299); pressing the open tab again is only a press.
-  if (id !== state.active) uiSound('tab');
+  if (id !== state.active) {
+    uiSound('tab');
+    const panel = state.buttons[0]?.closest('.tab-head')?.parentElement;   // a fixed bar can be used from any scroll position; the new tab starts at its top
+    if (panel) panel.scrollTop = 0;
+  }
   paint(state, id);
   if (focus) state.buttons[state.tabs.findIndex(x => x.id === id)]?.focus();
   state.onSelect(id);

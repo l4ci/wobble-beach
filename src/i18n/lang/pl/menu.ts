@@ -53,7 +53,7 @@ export const plMenu = {
   'menu.main.wardrobe': "Szatnia",
   'menu.main.inventoryLockedTitle': "Szatnia: najpierw utwórz profil",
   'menu.main.inventoryLockedToast': "Szatnia: najpierw utwórz profil.",
-  'menu.main.replays': "Powtórki",
+  'menu.main.watch': 'Oglądaj',
   'menu.main.achievements': "Osiągnięcia",
   "menu.main.friends": "Znajomi",
   "menu.main.friendRequests": "{n} {n|zaproszenie do znajomych|zaproszenia do znajomych|zaproszeń do znajomych}",

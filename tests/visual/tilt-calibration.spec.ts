@@ -61,10 +61,10 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     await expect(page.locator('#settings-tilt-calibration')).toBeHidden();
   });
 
-  test('sensitivity number sits right of the slider on one line @mobile', async ({ page }) => {
+  test('sensitivity value sits right of the slider on one line @mobile', async ({ page }) => {
     await boot(page);
     const slider = await page.locator('#settings-tilt-slider').boundingBox();
-    const number = await page.locator('#settings-tilt input[type=number]').boundingBox();
+    const number = await page.locator('#settings-tilt output').boundingBox();
     expect(slider && number).toBeTruthy();
     expect(number!.x).toBeGreaterThanOrEqual(slider!.x + slider!.width - 1);
     expect(Math.abs((number!.y + number!.height / 2) - (slider!.y + slider!.height / 2))).toBeLessThan(4);

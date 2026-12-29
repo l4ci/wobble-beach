@@ -42,6 +42,30 @@ describe('2895 the match of a friend', () => {
   const REPLIES: FriendsReply = { ...REPLY };
 });
 
+describe('3067 the player search', () => {
+  const FOUND = { players: [{ player: player('Mala'), relation: 'none' }] };
+  it('sends the text in the body and answers the players', async () => {
+    const s = setup(() => reply(200, FOUND));
+    expect(await s.svc.search('Mal#1234')).toEqual({ state: 'found', players: FOUND.players });
+    expect(s.sent).toHaveLength(1);
+    expect(s.sent[0]).toMatchObject({ method: 'POST', path: '/account/friends/search', body: { q: 'Mal#1234' } });
+    expect(s.changed).not.toHaveBeenCalled();
+  });
+  it.each([[429, { error: 'rate-limit' }, 'limited'], [503, { error: 'cloud-unavailable' }, 'offline'], [404, {}, 'offline'], [200, { players: 'no' }, 'offline']] as const)('a %i answer %j reads as %s', async (status, body, state) => {
+    expect(await setup(() => reply(status, body)).svc.search('Mal')).toEqual({ state });
+  });
+  it('sends nothing without a session, and an answer for the last account is stale', async () => {
+    const out = setup(undefined, { signedIn: false });
+    expect(await out.svc.search('Mal')).toEqual({ state: 'offline' });
+    expect(out.sent).toEqual([]);
+    let release!: (r: AccountReply) => void;
+    const s = setup(() => new Promise<AccountReply>(resolve => { release = resolve; }));
+    const asked = s.svc.search('Mal');
+    s.svc.connect(); release(reply(200, FOUND));
+    expect(await asked).toEqual({ state: 'stale' });
+  });
+});
+
 describe('2327 friends presence', () => {
   it('publishes own aggregate changes once without a read and clears them even without friend states', () => {
     const s = setup();

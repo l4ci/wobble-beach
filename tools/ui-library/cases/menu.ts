@@ -65,7 +65,7 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     // The same tab with the panel open, in place below the button; a row waits for a key in the real owner.
     { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-ta ~ #r-bindings #settings-bindings-toggle[aria-expanded=true]', role: 'button',
       also: '#m-settings #settings-bindings:not([hidden]) .bind-row', act: () => { (document.getElementById('settings-tab-input') as HTMLButtonElement).click(); (document.getElementById('settings-bindings-toggle') as HTMLButtonElement).click(); } },
-    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) #r-bindings + #settings-bindings-warn + #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
+    { state: 'tab-input-bindings', selector: '#m-settings #s-input:not([hidden]) .menu-card:has(#r-bindings) + #settings-bindings-warn + #settings-bindings.bind-editor:last-child .bind-row[data-focus-id="row:jump"].capturing', role: 'button',
       // The whole editor stays in the state frame: set tabs, rows, the status panel and Reset.
       also: '#m-settings #settings-bindings *', act: () => {
       (document.getElementById('settings-tab-input') as HTMLButtonElement).click();

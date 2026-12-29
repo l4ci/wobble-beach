@@ -66,6 +66,14 @@ describe('parseStepLog', () => {
 });
 
 describe('historyRecord', () => {
+  it('names the tree, and the machine of a step that ran on the second one', () => {
+    const group = { ok: true, code: 0, ms: 1000, log: '' };
+    const record = historyRecord({ time: 't', sha: 's', tree: 'abc', branch: 'b', steps: ['visual'], groups: [{ ...group, name: 'visual' }, { ...group, name: 'visual-away', machine: 'box' }], wallMs: 1, changed: false, jobs: 1, load1: 0, cpus: 1 });
+    expect(record.tree).toBe('abc');
+    expect(record.results['visual-away']).toMatchObject({ machine: 'box', seconds: 1 });
+    expect(record.results.visual).not.toHaveProperty('machine');
+  });
+
   it('builds one record with per step exit, seconds, counts and failed ids', () => {
     const rec = historyRecord({
       time: '2026-11-20T10:00:00.000Z', sha: 'abc1234', branch: 'main', steps: ['check', 'assets'], wallMs: 61234, changed: true, jobs: 2, load1: 3.14159, cpus: 8,
@@ -130,8 +138,8 @@ describe('history file', () => {
   });
 
   it('reads sha and branch, with fallbacks', () => {
-    expect(gitIdentity('/repo', (_c, a) => (a[0] === 'rev-parse' ? 'abc1234' : 'topic'))).toEqual({ sha: 'abc1234', branch: 'topic' });
-    expect(gitIdentity('/repo', () => { throw new Error('x'); })).toEqual({ sha: 'unknown', branch: 'detached' });
+    expect(gitIdentity('/repo', (_c, a) => (a[0] === 'rev-parse' ? 'abc1234' : 'topic'))).toEqual({ sha: 'abc1234', tree: 'abc1234', branch: 'topic' });
+    expect(gitIdentity('/repo', () => { throw new Error('x'); })).toEqual({ sha: 'unknown', tree: 'unknown', branch: 'detached' });
   });
 
   it('appends a line and returns a warning instead of throwing', () => {

@@ -6,7 +6,6 @@ export const trOnline = {
   'cup.toBracket': "Turnuvaya dön",
   'cup.waits': "Sıradaki turnuva maçın hazır.",
   'watch.title': 'Canlı izle',
-  'watch.running': '{n}{n||} maç oynanıyor',
   'watch.none': 'Şu an oynanan maç yok',
   'watch.loading': 'Maçlar aranıyor …',
   'watch.failed': 'Şu an kullanılamıyor',

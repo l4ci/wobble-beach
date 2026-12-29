@@ -64,7 +64,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: st
 export function mountBindingEditor(el: HTMLElement, model: BindingEditorModel, actions: BindingEditorActions): { update(next: BindingEditorModel): void } {
   const id = `bind-editor-${++editors}`;
   el.classList.add('bind-editor');
-  const title = node('h3', 'bind-title'), tabs = node('div'), status = node('div', 'bind-panel'), body = node('div', 'bind-body');
+  const title = node('h3', 'bind-title section-head'), tabs = node('div'), status = node('div', 'bind-panel'), body = node('div', 'bind-body');
   // The status region exists from the start so a screen reader announces what is put into it.
   status.id = `${id}-status`; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.setAttribute('aria-atomic', 'true');
   el.append(title, tabs, status, body);
@@ -109,7 +109,7 @@ export function mountBindingEditor(el: HTMLElement, model: BindingEditorModel, a
   }
 
   function rows(m: BindingEditorModel): HTMLElement {
-    const ul = node('ul', 'bind-rows');
+    const ul = node('ul', 'bind-rows menu-card');
     const fixed = m.set === 'pad' && m.pad.connected && !m.pad.standard;
     const locked = m.set === 'pad' && (!m.pad.connected || fixed);
     const table = fixed ? DEFAULT_BINDINGS.pad : m.bindings[m.set];

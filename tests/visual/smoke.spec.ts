@@ -169,7 +169,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('#m-inv1-reason')).toHaveText('');
   await expect(inventory).toHaveCSS('opacity', '1');
-  await expectIconTooltip(page, 'm-replays1', 'Replays');
+  await expectIconTooltip(page, 'm-replays1', 'Zuschauen');
   await expect(page.locator('#m-news-icon')).toHaveAccessibleName(/^News/);   // the name adds the unread count, so the tooltip text differs from it
 
   const names = async (labels: readonly string[]) => {
@@ -183,14 +183,14 @@ test('home icon set inherits CSS color and keeps translated action names and sta
     }
     await expect(page.locator('#m-shop1')).toHaveCount(0);
   };
-  await names(['Einstellungen', 'Umkleide', 'Replays', 'Erfolge']);
+  await names(['Einstellungen', 'Umkleide', 'Zuschauen', 'Erfolge']);
   await page.click('#settings-button');
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
   await shown(page, '#m-step1');
   // The language change unlocks the hidden polyglot achievement, so its tier gold is open to claim and the entry name carries the count (#1406).
-  await names(['Settings', 'Wardrobe', 'Replays', 'Achievements · 1 reward to claim']);
-  await expectIconTooltip(page, 'm-replays1', 'Replays');
+  await names(['Settings', 'Wardrobe', 'Watch', 'Achievements · 1 reward to claim']);
+  await expectIconTooltip(page, 'm-replays1', 'Watch');
 
   // Exercise CSS inheritance on every painted dock and rail shape.
   const icons = home.locator('nav.home-nav button, .home-rail button');
@@ -374,13 +374,13 @@ test.describe('language switch reaches hidden screens', () => {
     await page.reload();
     await onboard(page, 'Tip');
     await shown(page, '#m-step1');
-    await expectIconTooltip(page, 'm-replays1', 'Replays');
+    await expectIconTooltip(page, 'm-replays1', 'Zuschauen');
     await page.click('#settings-button');
     await shown(page, '#m-settings');
     await pickLang(page, 'English');
     await page.click('#m-settings-back');
     await shown(page, '#m-step1');
-    await expectIconTooltip(page, 'm-replays1', 'Replays');
+    await expectIconTooltip(page, 'm-replays1', 'Watch');
   });
 });
 
@@ -554,7 +554,8 @@ async function tiltCapability(page: Page, available = true): Promise<void> {
 }
 
 const tiltSlider = (page: Page, label = 'Neigungssensibilität') => page.getByRole('slider', { name: label, exact: true });
-const tiltNumber = (page: Page) => page.getByRole('spinbutton', { name: 'Neigungssensibilität', exact: true });
+/** The value that the tilt row shows next to its slider (#3074). */
+const tiltValue = (page: Page) => page.locator('#settings-tilt output');
 
 test('input selection mobile shares onboarding and solo choices @mobile', async ({ page }) => {
   await tiltCapability(page);
@@ -591,7 +592,7 @@ for (const available of [true, false]) {
     await expectBooted(page, '#m-onboard');
     const check = async (value = '5') => {
       await expect(tiltSlider(page)).toHaveCount(available ? 1 : 0);
-      if (available) { await expect(tiltSlider(page)).toBeVisible(); await expect(tiltSlider(page)).toHaveValue(value); }
+      if (available) { await expect(tiltSlider(page)).toBeVisible(); await expect(tiltSlider(page)).toHaveValue(value); await expect(tiltValue(page)).toHaveText(value); }
     };
     await expect(tiltSlider(page)).toHaveCount(0);
     await onboard(page, 'Tilt');
@@ -606,24 +607,27 @@ for (const available of [true, false]) {
     }
     await check();
     if (available) {
-      for (const [raw, value] of [['3.6', '4'], ['0', '1'], ['12', '10'], ['', '5']]) {
-        await tiltNumber(page).fill(raw);
-        // Typed text stays until the field commits on blur (#930).
-        await tiltNumber(page).blur();
-        await expect(tiltSlider(page)).toHaveValue(value);
-        await expect(tiltNumber(page)).toHaveValue(value);
-      }
       await tiltSlider(page).focus();
+      // One more step at each end proves that the value stops there.
+      for (const [end, beyond, value] of [['Home', 'ArrowLeft', '1'], ['End', 'ArrowRight', '10']] as const) {
+        await page.keyboard.press(end);
+        await check(value);
+        await page.keyboard.press(beyond);
+        await check(value);
+      }
+      await tiltSlider(page).fill('5');
+      await check('5');
       await page.keyboard.press('ArrowRight');
-      await expect(tiltNumber(page)).toHaveValue('6');
     }
     await check('6');
     if (available) {
-      await tiltNumber(page).fill('8');
+      await tiltSlider(page).fill('8');
+      await expect(tiltValue(page)).toHaveText('8');
       await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).tiltSensitivity)).toBe(8);
       await pickLang(page, 'English');
       await page.click('#settings-tab-input');
       await expect(tiltSlider(page, 'Tilt sensitivity')).toHaveValue('8');
+      await expect(tiltValue(page)).toHaveText('8');
       await pickLang(page, 'German / Deutsch');
       await page.click('#settings-tab-input');
     }
@@ -694,7 +698,8 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   await page.evaluate(() => window.__tick(1));
   await page.click('#p-settings');
   await page.click('#settings-tab-input');
-  await tiltNumber(page).fill('10');
+  await tiltSlider(page).fill('10');
+  await expect(tiltValue(page)).toHaveText('10');
   await page.click('#m-settings-back');
   await shown(page, '#m-pause');
   await page.click('#p-resume');

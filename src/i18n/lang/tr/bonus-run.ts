@@ -11,6 +11,7 @@ export const trBonusRun = {
   'bonusRun.step3': 'Sıradaki rakip daha güçlü.',
   'bonusRun.rule': 'Bir maç kaybedersen koşu biter.',
   'bonusRun.start': 'Başla',
+  'bonusRun.fight': 'Dövüş!',
   'bonusRun.resume': 'Devam',
   'bonusRun.playAgain': 'Tekrar oyna',
   'bonusRun.newRun': 'Yeni koşu',

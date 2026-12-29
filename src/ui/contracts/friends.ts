@@ -1,4 +1,4 @@
-import type { FriendError, FriendsReply, OwnPresence, PresenceState } from '@wobble/shared/protocol';
+import type { FriendError, FriendSearchRow, FriendsReply, OwnPresence, PresenceState } from '@wobble/shared/protocol';
 
 /**
  * The signed-in account's friends (#2326) as the screens show them. `off`: no account server or no session (nothing is read);
@@ -20,6 +20,9 @@ export interface FriendsView {
 /** What a friends action did: `sent` / `accepted` for a request, `done` for the rest; a refusal code, `offline` for no usable answer, or `stale` when the identity changed meanwhile (show nothing). */
 export type FriendActionResult = { ok: true; result: 'sent' | 'accepted' | 'done' } | { ok: false; error: FriendError | 'offline' | 'stale' };
 
+/** The answer of a player search (#3067): the players found, `limited` after too many searches, `offline` for no usable answer, or `stale` when the identity changed meanwhile. */
+export type FriendSearchResult = { state: 'found'; players: FriendSearchRow[] } | { state: 'limited' | 'offline' | 'stale' };
+
 export interface FriendsUi {
   view(): FriendsView;
   /** Reads the lists; `background` never shows `loading` and keeps the last reply on a failure. */
@@ -28,6 +31,8 @@ export interface FriendsUi {
   poll(): void;
   /** Open incoming requests of the last reply; 0 while off or before the first reply. */
   incoming(): number;
+  /** Players by a name, `#1234` or `Name#1234`. */
+  search(q: string): Promise<FriendSearchResult>;
   send(publicId: string): Promise<FriendActionResult>;
   accept(publicId: string): Promise<FriendActionResult>;
   decline(publicId: string): Promise<FriendActionResult>;

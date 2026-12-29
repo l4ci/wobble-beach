@@ -17,13 +17,15 @@ import { matchesGlob } from 'node:path';
  *   ports    width of its port block in a parallel gate; `portEnv` gets the first port (default PORT)
  *   portsOf  runs on another step's ports instead
  *   seconds  typical seconds (TYPICAL_SECONDS)
+ *   remote   its place on the second machine of `--remote` (gate-split.mjs): lanes run side by side, the steps of a lane one after
+ *            the other in table order, with `workers` parallel tests
  */
 export const GATE_STEPS = [
-  { name: 'visual', scripts: ['test:visual'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 1309 },
-  { name: 'engines', scripts: ['test:engines'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 266 },
+  { name: 'visual', scripts: ['test:visual'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 1309, remote: { lane: 0, workers: 4 } },
+  { name: 'engines', scripts: ['test:engines'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 266, remote: { lane: 1, workers: 2 } },
   { name: 'check', scripts: ['check'], chain: 'production', always: true, seconds: 190 },
-  { name: 'ui-library', scripts: ['check:ui-library', 'test:ui-library'], browser: true, ports: 5, seconds: 391 },
-  { name: 'accounts', scripts: ['test:accounts'], browser: true, ports: 1, seconds: 261 },
+  { name: 'ui-library', scripts: ['check:ui-library', 'test:ui-library'], browser: true, ports: 5, seconds: 391, remote: { lane: 0, workers: 3 } },
+  { name: 'accounts', scripts: ['test:accounts'], browser: true, ports: 1, seconds: 261, remote: { lane: 1, workers: 1 } },
   // One port per asset test file: the width is ASSET_SLOTS.length (tests/assets/asset-port.mjs), checked by gate-lib.test.ts.
   { name: 'assets', scripts: ['test:assets'], ports: 12, portEnv: 'ROTA_PORT_BASE', seconds: 9 },
   // Serves the shared `dist` through the real Caddyfile. It reuses the accounts port (one port, no API port: the upstream probe takes any free one), so it waits for that step.
@@ -72,7 +74,7 @@ export const RULES = [
   // No spec imports these, so affected-specs.mjs selects nothing for them. Every step still runs, as for an unknown path; the rule only says why the small tier may skip the browser.
   { name: 'tools', test: p => /^(scripts|tests\/turn-local|tests\/types)\//.test(p) || p === 'src/env.d.ts', steps: [...STEPS], small: 'no browser page loads them: `pnpm check` type-checks, runs or unit-tests what a merge needs' },
   { name: 'unit-support', test: p => /^tests\/support\/(dom-stub|email-samples|source-files)\.ts$/.test(p), steps: [...STEPS], small: 'only unit tests import them, and `pnpm check` runs those' },
-  { name: 'suite-support', test: p => /^tests\/support\/(keep-failure-reporter\.ts|mute-audio\.js|browser-slots(-setup)?\.ts)$/.test(p), steps: [...STEPS], small: 'loaded by every suite through its config or server, not by import: they keep failure output, mute the sound and hold the machine-wide browser worker limit (both unit-tested in tests/unit/config/browser-slots.test.ts, which `pnpm check` runs), the full gate on main runs them' },
+  { name: 'suite-support', test: p => /^tests\/support\/(keep-failure-reporter\.ts|ran-tests-reporter\.mjs|linux-fonts\.ts|mute-audio\.js|browser-slots(-setup)?\.ts)$/.test(p), steps: [...STEPS], small: 'loaded by every suite through its config or server, not by import: they keep failure output, mute the sound and hold the machine-wide browser worker limit (both unit-tested in tests/unit/config/browser-slots.test.ts, which `pnpm check` runs), the full gate on main runs them' },
 ];
 
 /**
@@ -328,18 +330,18 @@ export function parseStepLog(rawLog, exitCode = 0) {
   return { counts: counted ? counts : null, failed: failedTests, flaky: [...flaky] };
 }
 
-/** One history line for a finished gate run. `groups` are `{ name, ok, code, ms, log }`. Pure: the caller supplies the environment. */
-export function historyRecord({ time, sha, branch, steps, groups, wallMs, changed, jobs, load1, cpus }) {
+/** One history line for a finished gate run. `groups` are `{ name, ok, code, ms, log, machine }`; `machine` only for a step that ran on the second machine. Pure: the caller supplies the environment. */
+export function historyRecord({ time, sha, tree, branch, steps, groups, wallMs, changed, jobs, load1, cpus }) {
   const results = {};
   const drift = new Map();
   for (const g of groups) {
     for (const d of parseDrift(g.log)) drift.set(`${d.scenario}@${d.project}`, { scenario: d.scenario, project: d.project, cluster: d.cluster });
     const exit = g.ok ? 0 : g.code || 1;
     const parsed = parseStepLog(g.log, exit);
-    results[g.name] = { exit, seconds: Math.round(g.ms / 100) / 10, counts: parsed.counts, failed: parsed.failed, flaky: parsed.flaky };
+    results[g.name] = { exit, seconds: Math.round(g.ms / 100) / 10, counts: parsed.counts, failed: parsed.failed, flaky: parsed.flaky, ...(g.machine ? { machine: g.machine } : {}) };
   }
   return {
-    time, sha, branch, steps, ok: groups.length > 0 && Object.values(results).every(r => r.exit === 0),
+    time, sha, ...(tree ? { tree } : {}), branch, steps, ok: groups.length > 0 && Object.values(results).every(r => r.exit === 0),
     wallSeconds: Math.round(wallMs / 100) / 10, changed, jobs, load1: Math.round(load1 * 100) / 100, cpus, results, drift: [...drift.values()],
   };
 }

@@ -1,5 +1,7 @@
-import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendsReply, type HeadToHead } from '@wobble/shared';
+import { FRIEND_DECLINE_COOLDOWN_MS, FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_REQUESTS_OUT_MAX, FRIEND_SEARCH_RESULTS_MAX, FRIENDS_MAX, type BoardEntry, type FriendError, type FriendPlayer, type FriendRelation, type FriendSearchRow, type FriendsReply, type HeadToHead, visibilityOf } from '@wobble/shared';
 import { levelFor } from '@wobble/shared/match';
+import { storedVisibility } from './board-entry-store';
+import { findable, foldName, nameRank, readFriendSearch, type FriendSearchForm } from './friend-search';
 import type { LedgerBalance } from './ledger';
 import { copyLook } from './look';
 
@@ -42,6 +44,8 @@ export interface FriendsStore {
   hosts(viewer: string | null, accounts: readonly string[]): Promise<ReadonlyMap<string, RoomHost>>;
   /** How `viewer` stands to `target` (account ids), whether it may send a request now and, only for a friend, the score (#2329). */
   relation(viewer: string, target: string, now: number): Promise<{ relation: FriendRelation; canRequest: boolean; score?: HeadToHead }>;
+  /** The players the typed text `q` finds for `accountId` (#3067), best match first, at most `FRIEND_SEARCH_RESULTS_MAX`; the rule is `friend-search.ts`. */
+  search(accountId: string, q: string): Promise<FriendSearchRow[]>;
   /**
    * Deletes every decline whose cooldown has ended at `now` (#2485) and answers how many; open requests stay. No rule reads such a
    * row: a send after the cooldown is the same with and without it.
@@ -97,6 +101,8 @@ export interface MemoryFriendsSource {
   entries(): Iterable<[accountId: string, entry: BoardEntry, updatedAt: number, publicId: string]>;
   balance(accountId: string, profileId: string): Promise<LedgerBalance | null>;
   fenced(accountId: string): boolean;
+  /** The account's player number; null while it has none. */
+  number(accountId: string): number | null;
   /** The score of `accountId` against each of `others`; a pair that never played may be absent (`memoryMatchStore.headToHead`). */
   headToHead(accountId: string, others: readonly string[]): Map<string, HeadToHead>;
 }
@@ -205,6 +211,22 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
       const relation = relationOf(viewer, target);
       const can = canRequest(relation, !noRequests.has(target), requests.get(reqKey(viewer, target))?.answeredAt ?? null, published(viewer), now);
       return relation === 'friend' ? { relation, canRequest: can, score: source.headToHead(viewer, [target]).get(target) ?? noScore() } : { relation, canRequest: can };
+    },
+    async search(viewer, q) {
+      const search = readFriendSearch(q);
+      if (!search) return [];
+      const { tag } = search, wanted = search.name === null ? null : foldName(search.name), tagged = tag?.name ? foldName(tag.name) : null;
+      const found: { id: string; relation: FriendSearchRow['relation']; rank: number; name: string; publicId: string }[] = [];
+      for (const [id, entry, , publicId] of source.entries()) {
+        const relation = relationOf(viewer, id);
+        if (relation === 'self' || !published(id)) continue;
+        const name = foldName(entry.name!), finds = (form: FriendSearchForm) => findable(form, relation, !noRequests.has(id), storedVisibility(visibilityOf(entry), entry.hidden));
+        const hit = tag !== null && source.number(id) === tag.number && (tagged === null || name === tagged) && finds(tag.form);
+        const rank = hit ? -1 : wanted !== null && finds('name') ? nameRank(name, wanted) : null;
+        if (rank !== null) found.push({ id, relation, rank, name, publicId });
+      }
+      found.sort((a, b) => a.rank - b.rank || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.publicId < b.publicId ? -1 : 1));
+      return (await Promise.all(found.slice(0, FRIEND_SEARCH_RESULTS_MAX).map(async ({ id, relation }) => { const p = await player(id); return p && { player: p, relation }; }))).filter(r => r !== null);
     },
     async purgeDeclined(now) {
       let deleted = 0;

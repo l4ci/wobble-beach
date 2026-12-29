@@ -14,7 +14,8 @@
 /* The danger link has no border: it keeps an outline, in the focus colour (same triggers, same specificity). */
 .actions .dz:is(#menu :is(:focus-visible,.focus),#menu.kb :focus,body:has(#menu.kb) #tour :focus){outline:3px solid var(--focus);outline-offset:2px}
 /* A tab has no border of its own inside the tab row: the focused tab draws its edge on the inside. */
-#menu .tabrow [role=tab]:is(:focus-visible,.focus),#menu.kb .tabrow [role=tab]:focus{box-shadow:inset 0 0 0 var(--edge-w) var(--focus)}
+/* The options of a joined strip and the binding rows sit in a shared edge too (#3074). */
+#menu :is(.tabrow [role=tab],.strip-opt,.bind-row):is(:focus-visible,.focus),#menu.kb :is(.tabrow [role=tab],.strip-opt,.bind-row):focus{box-shadow:inset 0 0 0 var(--edge-w) var(--focus)}
 /* A wardrobe tile wears the border; its button inside takes the focus. Worn and picked keep their blue halo, so a worn tile
    with focus shows both. A rarity edge is a mid tone, so focus contrasts less with it than with ink (see #2321). */
 .inv-tile:has(> .inv-main:is(:focus-visible,.focus)),#menu.kb .inv-tile:has(> .inv-main:focus){border-color:var(--focus)}

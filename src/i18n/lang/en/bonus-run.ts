@@ -11,6 +11,7 @@ export const enBonusRun = {
   'bonusRun.step3': 'The next rival is stronger.',
   'bonusRun.rule': 'Lose one match and the run is over.',
   'bonusRun.start': 'Start',
+  'bonusRun.fight': 'Fight',
   'bonusRun.resume': 'Continue',
   'bonusRun.playAgain': 'Play again',
   'bonusRun.newRun': 'New run',

@@ -74,6 +74,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
         if (cur.tagName !== 'A') kbRefocus(v.id);   // buttons: native; links follow natively, without refocus
         return;
       }
+      if (e.repeat) return;   // one press, one click: a held Enter must not also press the button that takes its place (#3092)
       // Like the pad's confirm: only a primary the focus could reach. An open modal dialog keeps the screen's primary out of
       // that list, so Enter with the focus on the page body never starts what sits behind it (`inert` does not stop click()).
       const p = primaryOf(v); if (p && items.includes(p)) { e.preventDefault(); p.click(); kbRefocus(); }
@@ -93,6 +94,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     let best: HTMLElement | null = null, bestScore = Infinity;
     // Left and right stay in a row of such a list (#2987): with buttons of different widths the next row's centre can be nearer.
     const row = d[0] ? cur.closest('[data-pad-rows] > *') : null;
+    // Up and down go from one card row to the next (#3074): a control at the far end of the next row is nearer than anything in the
+    // row after it. Along the row, the control closest to this one wins.
     for (const el of items) {
       if (el === cur || (row && !row.contains(el))) continue;
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
@@ -104,12 +107,15 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       if (beside && !beside.contains(cur) && cr.bottom > beside.getBoundingClientRect().top) continue;
       // Prefer overlap on the cross axis (same row/column), else distance
       const overlap = d[0] ? Math.min(cr.bottom, r.bottom) - Math.max(cr.top, r.top) : Math.min(cr.right, r.right) - Math.max(cr.left, r.left);
-      const score = along + across * (overlap > 0 ? 0.3 : 2.5);
+      const score = along + across * (d[1] && el.closest('.card-row') ? 0.05 : overlap > 0 ? 0.3 : 2.5);
       if (score < bestScore) { bestScore = score; best = el; }
     }
     // A column of tabs (the wardrobe's categories, #2934) is entered at its chosen tab. Below its last tab are only tiles outside the visible list.
     const column = best?.closest('[aria-orientation="vertical"]'), from = cur.closest('[aria-orientation="vertical"]');
     if (column !== from) { if (from && d[1] > 0) return; best = column?.querySelector<HTMLElement>('[aria-selected="true"]') ?? best; }
+    // Down enters such a group at its first control (#3067): below a field as wide as the card, the nearest centre says nothing.
+    const group = d[1] > 0 ? best?.closest('[data-pad-first]') : null;
+    if (group && !group.contains(cur)) best = items.find(el => group.contains(el)) ?? best;
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
   }
   function menuAction(action: MenuAction): void {

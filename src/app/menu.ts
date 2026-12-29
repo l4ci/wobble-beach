@@ -40,7 +40,7 @@ export interface Menu extends MenuKeyboard {
   showMatchSetup(): void;
   hideButton(): void;
   tourOpen(): boolean;
-  /** Toolbar button: icon-only burger in a match, an X while the pause overlay or its Settings is open. */
+  /** Toolbar button: icon-only burger in a match and on its result, an X while the pause overlay or its Settings is open. */
   syncButton(): void;
   /** Expose only the container; retain the current panel, drafts and menu mode. */
   showContainer(): void;
@@ -67,9 +67,11 @@ export function createMenu(d: MenuDeps): Menu {
   const menuBack = (): void => uiMenuBack({ router, tourDone: () => tour.stage === 'done' });
   bindOutsideTap(menuEl, { router, tourDone: () => tour.stage === 'done', tourOpen: () => tourOpen() });
   function syncButton(): void {
-    const live = isMatchLive(match.phase) && !S.attract;   // the attract match behind onboarding (#1240) has no menu button
-    menuBtn.classList.toggle('in-match', live);
-    const open = live && !menuEl.classList.contains('hidden');
+    // The result belongs to the match: the icon stays until the player leaves it (#3098). The attract match behind onboarding (#1240) has no menu button.
+    const inMatch = isMatchPresent(match.phase) && !S.attract;
+    menuBtn.classList.toggle('in-match', inMatch);
+    menuBtn.classList.toggle('at-result', inMatch && !isMatchLive(match.phase));   // toasts and the help line grow only while the match is live (#2726)
+    const open = inMatch && !menuEl.classList.contains('hidden');
     menuBtn.classList.toggle('is-close', open);
     // The X names what pressing it does: Resume on the pause list, Back from Settings or Account.
     const xKey = router.visible() === 'm-pause' ? 'menu.pause.resume' : 'screens.common.back';

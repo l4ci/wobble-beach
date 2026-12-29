@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Setup and commands](../README.md)
 
-The home film icon opens [local replays](replays.md).
+The home screen icon Watch opens the running matches of others ([live watching](online.md)) and the own [replays](replays.md).
 
 ## Browser address
 
@@ -34,7 +34,7 @@ A random tagline beneath the logo stays throughout each page visit, across menus
 
 ## Settings
 
-The top-right gear opens Settings from home, mode selection, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally.
+The top-right gear opens Settings from home, mode selection, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally. On a match result the gear sits left of the menu button, which keeps its icon and its corner until the player leaves the result.
 
 Paused local two-player/tournament matches allow separate participant-input selection. Exclusively assigned devices are disabled; changes affect match seats, preserving saved profile preferences.
 

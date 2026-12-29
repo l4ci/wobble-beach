@@ -20,7 +20,7 @@ export function inertCloud(): CloudPorts {
     publicProfiles: { read: async () => ({ state: 'offline' }) },
     friends: {
       view: () => ({ status: 'off', reply: null, pending: [] }), refresh: async () => {}, poll() {}, incoming: () => 0, online: () => 0,
-      send: async () => offline, accept: async () => offline, decline: async () => offline, withdraw: async () => offline, remove: async () => offline,
+      search: async () => ({ state: 'offline' }), send: async () => offline, accept: async () => offline, decline: async () => offline, withdraw: async () => offline, remove: async () => offline,
       setAllowRequests: async () => offline, setShowStatus: async () => offline,
     },
     friendOffer: { publicId: () => null, send: async () => offline },

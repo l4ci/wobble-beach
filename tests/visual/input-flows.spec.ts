@@ -14,7 +14,7 @@ async function active(picker: Locator, count: number): Promise<void> {
 async function sensitivity(page: Page, root: string, available: boolean): Promise<void> {
   if (available) {
     await expect(page.locator(`#${root}`)).toHaveJSProperty('hidden', false);
-    await expect(page.locator(`#${root} input[type=number]`)).toHaveValue('8');
+    await expect(page.locator(`#${root} output`)).toHaveText('8');
   } else await expect(page.locator(`#${root}`)).toHaveJSProperty('hidden', true);
 }
 
@@ -54,8 +54,8 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await active(settings, 1); await sensitivity(page, 'settings-tilt', false);
     if (hasTilt) {
       await settings.getByRole('button', { name: /Neigung|Tilt/ }).tap();
-      await page.locator('#settings-tilt input[type=number]').fill('8');
-      await expect(page.locator('#settings-tilt input[type=range]')).toHaveValue('8');
+      await page.locator('#settings-tilt input[type=range]').fill('8');
+      await expect(page.locator('#settings-tilt output')).toHaveText('8');
       await expect(page.locator('#settings-tilt')).toBeVisible();
       await touch(settings).tap();
     }

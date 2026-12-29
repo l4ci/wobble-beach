@@ -11,6 +11,8 @@
 @import './components/beach-picture.css';
 @import './components/modal-popup.css';
 @import './components/pad-claim.css';
+@import './components/setting-card.css';
+@import './components/choice-strip.css';
 @import './components/open-match.css';
 @import './components/empty-state.css';
 @import './screens/main-menu.css';

@@ -186,7 +186,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
       failed: loadFailed,
     },
     app, deps: () => deps, navigation: () => navigation, game: G,
-    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterTeam: () => { h.profileScreens.teamScreen.open(); }, freshNumbers: () => h.profileScreens.playtestScreen.fresh(), afterPlaytest: (finished, mode, moves) => { h.profileScreens.playtestScreen.left(finished, mode, moves); }, afterTrial: () => { h.profileScreens.adminScreen.trialLeft(); }, afterRun: outcome => { h.profileScreens.bonusRunScreen.left(outcome); }, afterGiveUp: mode => lifecycle.givenUp(mode),
+    rerollAfterQuit, afterMainMenu: refreshMenuBlobColor, afterTeam: () => { h.profileScreens.teamScreen.open(); }, freshNumbers: () => h.profileScreens.playtestScreen.fresh(), afterPlaytest: (finished, mode, moves) => { h.profileScreens.playtestScreen.left(finished, mode, moves); }, afterTrial: () => { h.profileScreens.adminScreen.trialLeft(); }, afterRun: () => { h.profileScreens.bonusRunScreen.left(); }, afterGiveUp: mode => lifecycle.givenUp(mode),
     matchStarted: (mode, how) => { lifecycle.started(mode, how); if (runMatch(S)) h.profileScreens.bonusRunScreen.started(); },
     beforeNewMatch: () => !matchAdmissionSlot.bound || matchAdmissionSlot.ref(),
     openCareer: () => h.profileScreens.career.open(),
