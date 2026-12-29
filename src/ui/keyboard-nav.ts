@@ -110,6 +110,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     // A column of tabs (the wardrobe's categories, #2934) is entered at its chosen tab. Below its last tab are only tiles outside the visible list.
     const column = best?.closest('[aria-orientation="vertical"]'), from = cur.closest('[aria-orientation="vertical"]');
     if (column !== from) { if (from && d[1] > 0) return; best = column?.querySelector<HTMLElement>('[aria-selected="true"]') ?? best; }
+    // Down enters such a group at its first control (#3067): below a field as wide as the card, the nearest centre says nothing.
+    const group = d[1] > 0 ? best?.closest('[data-pad-first]') : null;
+    if (group && !group.contains(cur)) best = items.find(el => group.contains(el)) ?? best;
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menuEl.classList.add('kb'); }
   }
   function menuAction(action: MenuAction): void {

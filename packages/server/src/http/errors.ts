@@ -3,7 +3,7 @@ import { AccountSaveError } from '../account-save-store';
 import { CloudDeletedError, CloudUnavailableError, QuotaError } from '../store';
 import { AuthError, type BearerDeps, type Surface, revokedBearerCheck } from './auth';
 
-declare module 'fastify' { interface FastifyContextConfig { surface?: Surface } }
+declare module 'fastify' { interface FastifyContextConfig { surface?: Surface; /** The error log keeps only an error's name and code: its text could quote what a player typed (#3067). */ quietErrors?: boolean } }
 
 export interface ErrorReply { status: number; body: { error: string }; headers?: Record<string, string> }
 
@@ -56,10 +56,11 @@ export function errorHandler(deps: BearerDeps) {
       // Unknown errors may carry Postgres codes or SQL text: log the detail, tell the client nothing. Fastify's own 4xx (bad JSON, body too large) keep their status.
       const status = (error as { statusCode?: unknown } | null)?.statusCode;
       if (typeof status === 'number' && status >= 400 && status < 500) return reply.send(error);
-      // The match routes handle input logs and ticket ids: their line keeps only the error's name and code, never text that could quote them.
+      // The match routes handle input logs and ticket ids, the player search a typed text: their line keeps only the error's name and code, never text that could quote them.
+      const quiet = surface === 'matches' || req.routeOptions.config?.quietErrors === true;
       const detail = error instanceof Error
-        ? (surface === 'matches' ? { name: error.name, code: (error as { code?: unknown }).code } : { name: error.name, message: error.message, code: (error as { code?: unknown }).code, stack: error.stack })
-        : (surface === 'matches' ? typeof error : String(error));
+        ? (quiet ? { name: error.name, code: (error as { code?: unknown }).code } : { name: error.name, message: error.message, code: (error as { code?: unknown }).code, stack: error.stack })
+        : (quiet ? typeof error : String(error));
       console.error(JSON.stringify({ event: 'internal-error', method: req.method, route: req.routeOptions.url, error: detail }));
       return reply.code(500).send({ error: 'internal' });
     }

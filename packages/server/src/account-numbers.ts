@@ -30,6 +30,7 @@ export function memoryAccountNumbers(draw:TagDraw=drawRandom) {
    }
    throw new Error('account number space exhausted');
   },
+  get(accountId:string):number|null { return assigned.get(accountId)??null; },
   retire(accountId:string):void { assigned.delete(accountId); },
  };
 }
