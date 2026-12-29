@@ -200,10 +200,19 @@ test('a mouse drag acts on the same field position at Default and at 50% @deskto
     const p = zoom === null ? page : await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const preset = zoom === null ? PRESETS.player : { ...PRESETS.player, 'bv.settings': JSON.stringify({ ...JSON.parse(PRESETS.player['bv.settings']), viewZoom: zoom }) };
     await seedPage(p, { preset, clock: 'deterministic' });
+    // Each press asks for the pointer lock. A granted lock replaces the drag: the player holds its place until the mouse moves on. The answer
+    // comes at any time, also between the press and the ticks (#3106), so the browser refuses here and the drag stays.
+    await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused by the test')); });
     await p.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(p, test.info().timeout);
     await p.evaluate(() => window.__tick(5));
     await openPlay(p); await p.click('.modebtn[data-mode="bot"]'); await p.click('#m-play');
-    await p.evaluate(() => window.__tick(240));
+    await expect(p.locator('#menu')).toHaveClass(/\bhidden\b/);
+    // The countdown holds the player still: run until the ball is in play.
+    expect(await p.evaluate(() => {
+      const phase = () => window.__wbDebug!.session().match.phase;
+      for (let n = 0; n < 1500 && phase() !== 'play'; n++) window.__tick(1);
+      return phase();
+    })).toBe('play');
     const v = await p.evaluate(() => window.__wbDebug!.sceneView());
     expect(v.s).toBeCloseTo(FIT * (zoom ?? 1), 6);
     await p.mouse.move(v.ox + 330 * v.s, v.oy + 420 * v.s);
