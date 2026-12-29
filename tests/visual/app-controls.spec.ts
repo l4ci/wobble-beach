@@ -45,15 +45,11 @@ test('shared settings native Enter and Space preserve setup and restore focus @d
     await expect(gear).toBeFocused();
   }
   await page.click('#m-playbig'); await finishAnimations(page);
-  // The play screen's Back X holds the corner (#2309) and the gear sits left of it, 8 px (the toolbar gap) from its edge. The X is a zoomed
-  // menu control, the gear is not, so the step is no fixed multiple of the factor (#2584): the invariant is the 8 px gap in window pixels.
-  const onPlay = await gearBounds(page);
-  expect(onPlay.x, 'gear steps left').toBeLessThan(home.x);
-  const back = (await page.locator('#m-sub-back').boundingBox())!;
-  expect(back.x - (onPlay.x + onPlay.width), 'gap between the gear and the Back X').toBeCloseTo(8, 0);
+  // The PLAY panel stands on the home screen (#3084), so the gear keeps its place and size there.
+  expect(await gear.boundingBox(), 'the gear under the panel').toEqual(home);
   await clickTile(page, '.modebtn[data-mode="bot"]'); await finishAnimations(page);
   const setup = await gearBounds(page);
-  expect(setup, 'the corner of the setup').toEqual({ ...onPlay, x: page.viewportSize()!.width - 12 - 32 });
+  expect(setup, 'the corner of the setup').toMatchObject({ x: page.viewportSize()!.width - 12 - 32, width: 32, height: 32 });
   await gear.focus(); await page.keyboard.press('Enter');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   await page.click('#m-settings-back');

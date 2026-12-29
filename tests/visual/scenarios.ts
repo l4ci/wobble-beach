@@ -179,8 +179,8 @@ const expectWholeTitles = async (page: Page) => {
 const openModes = async (page: Page) => {
   await click(page, '#m-playbig');
   await tick(page, 2);
-  // The tile pictures load with the screen (#2812); a hidden tile (career for a purist) stays undrawn.
-  await expect(page.locator('#m-sub .modebtn:not([hidden]) > .mode-scene:not([data-ready])')).toHaveCount(0);
+  // The tile pictures load with the screen (#2812); a hidden tile (career for a purist) stays undrawn, and so do the playtest's until its tab opens.
+  await expect(page.locator('#m-sub :not(#mg-playtest[hidden]) > .modebtn:not([hidden]) > .mode-scene:not([data-ready])')).toHaveCount(0);
 };
 /** Presses a tile of the open panel after its tab. */
 const pressTile = async (page: Page, selector: string) => { await showTile(page, selector); await click(page, `#m-sub ${selector}`); };

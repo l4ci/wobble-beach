@@ -19,8 +19,8 @@ const seen = (page: Page): Promise<Seen> => page.evaluate(() => {
 
 const plays = (device: string) => ({ inputPreferences: { version: 1, choices: { 'profile:prof0001': [device] }, recovery: {}, deleted: [] } });
 
-async function boot(page: Page, settings: Record<string, unknown> = {}, build = 'dist'): Promise<void> {
-  await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
+async function boot(page: Page, settings: Record<string, unknown> = {}, build = 'dist', once = false): Promise<void> {
+  await seedPage(page, { preset: PRESETS.player, ...once && { once: { storage: 'session' as const, key: 'seeded' } } }, ({ settings }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
   }, { settings });
   await page.goto(`/${build}/en/index.html?wbdebug=1`);
@@ -216,7 +216,7 @@ test('@desktop @mobile #3084: a search, a room and the card opened from the Play
   }
 });
 test('@desktop @mobile #3084: a match from the Playtest tab has the moves and leads back to it, also after a reload', async ({ page }) => {
-  await boot(page);
+  await boot(page, {}, 'dist', true);   // the reload keeps the tile played last
   await openTab(page);
   await expect(page.locator('#play-pt-quick')).toBeHidden();   // no server here pairs playtest players
   await page.locator('#play-pt-bot').click();
