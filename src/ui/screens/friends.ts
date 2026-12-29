@@ -31,7 +31,7 @@ const CLEAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const HTML = `<div id="m-friends" class="cv" hidden>
   <div id="fr-tabs"></div>
   <div id="fr-search" class="fr-search" role="search" hidden>${SEARCH_ICON}<input id="fr-search-text" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${FRIEND_SEARCH_TEXT_MAX}" data-i18n-placeholder="screens.friends.search.label" data-i18n-aria-label="screens.friends.search.label"><button id="fr-search-clear" class="fr-search-clear" type="button" data-i18n-aria-label="screens.friends.search.clear" hidden>${CLEAR_ICON}</button></div>
-  <div id="fr-body" role="tabpanel"><div id="fr-list"></div><div id="fr-invite" class="fr-invite" hidden></div></div>
+  <div id="fr-body" role="tabpanel"><div id="fr-list"></div><div id="fr-invite" class="fr-invite" data-pad-first hidden></div></div>
   ${closeButton('fr-back', 'screens.common.close')}
 </div>`;
 export { FRIENDS_DEF } from './defs';
@@ -170,7 +170,7 @@ export type FriendsHandle = ScreenHandle & {
  * The friends list (#2326), opened by the home Friends tile: tabs Friends and Requests over the shared player rows. It reads the
  * lists when it opens; the service reads again after each action and with the heartbeat. A signed-out player gets the pitch with the sign-in action instead of the lists (#2542).
  * The Friends tab has the player search above its list (#3067): while the field has text, the players found stand in the place of the list.
- * Clear, Escape and the pad's Back empty it first. The Friends tab always shows "Invite friends" under the list (#2888), the one place for the invite link and the invited players; it
+ * Clear, Escape and the pad's Back empty it first. The Friends tab always shows "Invite friends" under the list or the players found (#2888), the one place for the invite link and the invited players; it
  * shows the loaded invitations and the service reads only when none are loaded or they are old (`freshen`).
  */
 export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandle {
@@ -211,7 +211,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     tabs.hidden = mode !== 'list';
     if (mode === 'list') tabRow(tabs, friendsTabs(v), tab, id => { tab = id as FriendsTab; confirming = null; search.clear(); render(); });
     const focused = document.activeElement, hadFocus = body.contains(focused);
-    const offer = !el.hidden && mode === 'list' && tab === 'friends' && !searching && inviteOffered(ctx);
+    const offer = !el.hidden && mode === 'list' && tab === 'friends' && inviteOffered(ctx);
     // "Invite friends" under the list (#2888), with the invitations already loaded; it reads only when none are.
     invitePane.hidden = !offer;
     if (offer) invite.show();

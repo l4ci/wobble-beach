@@ -76,7 +76,7 @@ const FOUND: FriendSearchRow[] = [
 ];
 /** Types `text` in the search field; Enter skips the pause, and the port answers `answer` (null: never). */
 const find = (text: string, answer: FriendSearchResult | null, shown: string) => async (): Promise<void> => {
-  await set('ready', FULL)();
+  await set('ready', FULL, 'friends', true)();
   live!.cloud!.friends.search = () => (answer ? Promise.resolve(answer) : new Promise(() => {}));
   const field = document.querySelector<HTMLInputElement>('#fr-search-text')!;
   field.value = text;
@@ -188,9 +188,11 @@ const friendsCase: LibraryCase = {
     { state: 'invite-pad-focus', selector: '#fr-ref-copy', focused: true, act: async () => {
       await inviteShown();
       document.getElementById('fr-tab-friends')!.focus();
-      live!.pad('down');
+      live!.pad('down'); live!.pad('down');   // the search field (#3067) stands between the tab and the invitation
     } },
     { state: 'friends-list', selector: '#fr-search:not([hidden]) #fr-search-text', attribute: ['placeholder', key('screens.friends.search.label')], absent: '#fr-search-clear:not([hidden])' },
+    // The invitation stays under whatever the search shows.
+    ...(['search-short', 'search-loading', 'search-results', 'search-none', 'search-limited', 'search-offline'] as const).map(state => ({ state, selector: '#fr-list + #fr-invite:not([hidden]) #fr-ref-copy', text: key('referral.copy') })),
     { state: 'search-short', selector: '#fr-body .fr-note', text: key('screens.friends.search.hint'), absent: '#fr-body .lb-row', act: find('#12', null, '#fr-body .fr-note') },
     { state: 'search-loading', selector: '#fr-body[aria-busy="true"] .fr-note[role="status"]', text: key('screens.friends.search.loading'), act: find('Mal', null, '#fr-body .fr-note') },
     { state: 'search-results', selector: '#fr-body .fr-head', text: key('screens.friends.search.results'), act: find('Mal', { state: 'found', players: FOUND }, '#fr-body .fr-mark') },
