@@ -2,7 +2,7 @@
 
 # Achievements
 
-44 tiered achievements, each tier with threshold/title. Hidden achievements appear upon unlocking.
+45 tiered achievements, each tier with threshold/title. Hidden achievements appear upon unlocking.
 
 Wardrobe counts permanent non-starter cosmetics only. Seasonal/event items affect neither ownership progress nor maximum threshold; all tiers are reachable without seasonal purchases.
 
@@ -11,6 +11,8 @@ The list groups achievements by gold to claim, progress toward another tier, com
 Every tier pays its gold once, when the player claims it (#2937). With an account the server decides: it pays each tier once per account, whatever the profile or device. It counts the achievements marked "server" itself. Those marked "game" only the game can report, so they pay less: 10 gold per tier, 25 for a hidden one, and at most 505 gold in all per account. For "Longest rally", "Comebacks (5 points made up)", "Wins without a four-touch fault" the server started to count with version 0.38.0; signed-in players see that count.
 
 A Bonus Run counts as one match for "Games" and, with its third won match, as one win for "Wins" (#3099). These never count in it: "Longest rally", "Wins in a row", "Wins against hard bot", "Shutout wins", "Wins without a four-touch fault". "Smashes in one match" takes the best single match of a run.
+
+"Bonus Run wins" counts every won match over all runs (#3101), so one run can bring several; a match won with the Second Chance counts once, a lost or given-up one never. Wins since version 0.39.0 count: with an account those the server has checked, without one the best run is the start value.
 
 | Achievement | Hidden | Tier | Threshold | Title | Gold | Counted by |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -77,6 +79,9 @@ A Bonus Run counts as one match for "Games" and, with its third won match, as on
 |  |  | 2 | 10 | Net Surfer | 50 |  |
 |  |  | 3 | 50 | Global Smasher | 100 |  |
 |  |  | 4 | 200 | Sand King of the Web | 200 |  |
+| Bonus Run wins | no | 1 | 1 | Off and Running | 20 | server |
+|  |  | 2 | 10 | Bonus Hunter | 50 |  |
+|  |  | 3 | 100 | Long-Distance Runner | 100 |  |
 | Gold earned | no | 1 | 500 | Pocket Change | 20 | server |
 |  |  | 2 | 5000 | Beach Baron | 50 |  |
 |  |  | 3 | 25000 | Sand Tycoon | 100 |  |

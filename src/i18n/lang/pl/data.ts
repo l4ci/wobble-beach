@@ -32,6 +32,7 @@ export const plData = {
   'ach.reactions.name': "Wysłane reakcje", 'ach.reactions.t0': "Gaduła", 'ach.reactions.t1': "Fan emoji", 'ach.reactions.t2': "Kręciołek", 'ach.reactions.t3': "Powiedz to emoji",
   'ach.replays.name': "Obejrzane powtórki", 'ach.replays.t0': "Przewijanie", 'ach.replays.t1': "Fan zwolnionego tempa", 'ach.replays.t2': "Krytyk filmowy", 'ach.replays.t3': "Wersja reżyserska",
   'ach.onlinewins.name': "Wygrane online", 'ach.onlinewins.t0': "Pierwsza krew online", 'ach.onlinewins.t1': "Surfer sieci", 'ach.onlinewins.t2': "Globalny atakujący", 'ach.onlinewins.t3': "Piaskowy król sieci",
+  'ach.runwins.name': "Wygrane w Biegu bonusów", 'ach.runwins.t0': "Dobry start", 'ach.runwins.t1': "Łowca bonusów", 'ach.runwins.t2': "Długodystansowiec",
   'ach.goldearned.name': "Zdobyte złoto", 'ach.goldearned.t0': "Drobniaki", 'ach.goldearned.t1': "Baron plaży", 'ach.goldearned.t2': "Piaskowy magnat", 'ach.goldearned.t3': "Sknerus Piaskus",
   'ach.wardrobe.name': "Posiadane dodatki", 'ach.wardrobe.t0': "Łowca wystaw", 'ach.wardrobe.t1': "Ikona stylu", 'ach.wardrobe.t2': "Garderoba bez końca", 'ach.wardrobe.t3': "Kolekcjoner z Szatni",
   'ach.sets.name': "Kompletne zestawy", 'ach.sets.t0': "Dopasowany strój", 'ach.sets.t1': "Kolekcjoner zestawów", 'ach.sets.t2': "Pełna kolekcja",

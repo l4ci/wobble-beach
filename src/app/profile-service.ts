@@ -16,7 +16,7 @@ import type { NewProfile } from '../ui/contracts/actions';
 import { newId, newProfileStats, statsIn, freeColor as pickFreeColor } from '../profile/model';
 import { mutateWithUnlocks } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
-import { bumpSecret, recordLinkJoin as addLinkJoin, recordTournament } from '../profile/stats';
+import { bumpSecret, recordLinkJoin as addLinkJoin, recordRunBest as recordRunBestIn, recordTournament } from '../profile/stats';
 import { gameResultOf, idleSides, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
 import { previewRunningGame } from '../profile/preview';
 import { applyAward, fullMatchOf, gameAwards, giveUpBase, shownEconomy, type Award, type EarlyEnd } from '../profile/economy';
@@ -429,8 +429,7 @@ export function createProfileService(d: ProfileServiceDeps) {
   function recordRunBest(wins: number): void {
     const p = S.profile;
     if (!p) return;
-    const st = statsOf(p);
-    if (wins > (st.runBest ?? 0)) { st.runBest = wins; saveStatsOf(p.id); }
+    if (recordRunBestIn(statsOf(p), wins)) saveStatsOf(p.id);
   }
 
   /** The career opponent of the running bot match (#1725) for the human's settlement; nothing outside a career match. */

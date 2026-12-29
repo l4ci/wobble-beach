@@ -31,6 +31,7 @@ export const esData = {
   'ach.reactions.name': 'Reacciones enviadas', 'ach.reactions.t0': 'Parlanchín', 'ach.reactions.t1': 'Fan de los emojis', 'ach.reactions.t2': 'Gira la rueda', 'ach.reactions.t3': 'Dilo con emojis',
   'ach.replays.name': 'Repeticiones vistas', 'ach.replays.t0': 'Rebobinando', 'ach.replays.t1': 'Fan de la cámara lenta', 'ach.replays.t2': 'Crítico de cine', 'ach.replays.t3': 'Versión del director',
   'ach.onlinewins.name': 'Victorias en línea', 'ach.onlinewins.t0': 'Primera sangre en línea', 'ach.onlinewins.t1': 'Surfista de la red', 'ach.onlinewins.t2': 'Rematador mundial', 'ach.onlinewins.t3': 'Rey de la arena digital',
+  'ach.runwins.name': 'Victorias en la Carrera de bonus', 'ach.runwins.t0': 'Buen comienzo', 'ach.runwins.t1': 'Cazador de bonus', 'ach.runwins.t2': 'Corredor de fondo',
   'ach.goldearned.name': 'Oro ganado', 'ach.goldearned.t0': 'Calderilla', 'ach.goldearned.t1': 'Barón de la playa', 'ach.goldearned.t2': 'Magnate de la arena', 'ach.goldearned.t3': 'Tío Rico Arenoso',
   'ach.wardrobe.name': 'Cosméticos en propiedad', 'ach.wardrobe.t0': 'Mirando escaparates', 'ach.wardrobe.t1': 'A la moda', 'ach.wardrobe.t2': 'Vestidor de lujo', 'ach.wardrobe.t3': 'Coleccionista de moda',
   'ach.sets.name': 'Conjuntos completos', 'ach.sets.t0': 'Bien conjuntado', 'ach.sets.t1': 'Coleccionista de conjuntos', 'ach.sets.t2': 'Colección completa',

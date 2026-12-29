@@ -3,6 +3,7 @@ import type { ProfileStats } from '../config/types';
 import { completeSets } from './cosmetic-sets';
 import { ACH_HIDDEN_GOLD, ACH_REPORTED_HIDDEN_GOLD, ACH_REPORTED_TIER_GOLD, ACH_TIER_GOLD } from './economy';
 import { WARDROBE_PAID_TOTAL, wardrobeOwned } from './items';
+import { runWins } from './run-wins';
 
 /**
  * The achievement tier table without text or icons (#1409): ids, thresholds, the value each reads and the gold of a tier. Free
@@ -84,6 +85,7 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('reactions', [10, 100, 500, 2000], st => secret(st, 'reactions'), { reported: true }),
   tiers('replays', [1, 10, 50, 200], st => secret(st, 'replays'), { reported: true }),
   tiers('onlinewins', [1, 10, 50, 200], st => st.onlineWins ?? 0),
+  tiers('runwins', [1, 10, 100], runWins),
   tiers('goldearned', GOLD_EARNED, goldEarned),
   tiers('wardrobe', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe, { fromInventory: true }),
   tiers('sets', setTiers(SETS_ACHIEVEMENT_TOTAL), (_st, owned) => owned.sets, { fromInventory: true }),

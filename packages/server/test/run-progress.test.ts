@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MATCH_TICKET_TTL_MS, isMatchTicketRequest, type VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION, newProfileStats } from '@wobble/shared/match';
-import { advanceProgress, breaksStreak, publicStatsOf, type AchievementProgress } from '../src/achievement-progress';
+import { NOTHING_LOOKED_UP, advanceProgress, baselineOf, breaksStreak, checkedCounts, publicStatsOf, reachedTier, type AchievementProgress } from '../src/achievement-progress';
 import { DEFAULT_ENDINGS } from '../src/match-endings';
 import type { StoredTicket } from '../src/match-store';
 import { ticketClosing } from '../src/ticket-closing';
@@ -56,6 +56,15 @@ describe('a Bonus Run on the server (#3099)', () => {
       declared: { loadout: { skin: 'plain', parts: [], color: 'Orange', ball: 'standard' }, questPeriod: { daily: '1970-01-01', weekly: '1969-12-29' } } });
     const run = { v: 1, step: 1, picks: [] };
     expect([run, { ...run, arena: 'moon' }, { ...run, arena: 7 }].map(r => isMatchTicketRequest(request(r)))).toEqual([true, true, false]);
+  });
+  it('measures the won run matches itself: the numbers of the game never raise or pay the achievement (#3101)', () => {
+    let p: AchievementProgress | null = null;
+    for (let i = 0; i < 9; i++) p = credit(p, ticket(`w${i}`, 100 + i, { step: 1 + i % 4 }), result(5, 2));
+    p = credit(p, ticket('lost', 120, { step: 2 }), result(1, 5));
+    const baseline = baselineOf([{ key: 'stats:p1', body: { runBest: 200, secret: { runwins: 500 } }, updatedAt: 1 }], 'p1', 7);
+    expect(checkedCounts({ baseline, progress: p }, NOTHING_LOOKED_UP).runwins).toBe(9);
+    const tier = (progress: AchievementProgress | null) => reachedTier({ baseline, progress }, [], 'runwins', NOTHING_LOOKED_UP);
+    expect([tier(null), tier(p), tier(credit(p, ticket('w9', 130, { step: 1 }), result(5, 2)))]).toEqual([0, 1, 2]);
   });
   it('fresh counters hold no run win', () => { expect(newProfileStats().secret.runwins ?? 0).toBe(0); });
 });

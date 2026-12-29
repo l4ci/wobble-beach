@@ -17,7 +17,7 @@ describe('achievement tier gold (#1406)', () => {
     expect(achTierGold(def('zero'), 1)).toBe(50);
   });
 
-  it('gives each of the 44 achievements the gold of the issue (#2937)', () => {
+  it('gives each of the 45 achievements the gold of the issue (#2937)', () => {
     const four = [20, 50, 100, 200], three = four.slice(0, 3), ten = (n: number) => Array.from({ length: n }, () => 10);
     expect(Object.fromEntries(ACH.map(a => [a.id, a.tiers.map((_, i) => achTierGold(a, i + 1))]))).toEqual({
       // The 18 that paid before keep their gold.
@@ -25,11 +25,13 @@ describe('achievement tier gold (#1406)', () => {
       onlinewins: four, wardrobe: four, sets: [20, 50], houserules: [20], arenas: three, zero: [50], time: three,
       // The seven the server measures now.
       rally: four, comebacks: three, clean: three, tours: three, goldearned: four, invites: [20], rematch: [20],
+      // The won matches of the Bonus Run (#3101), which it measures too.
+      runwins: three,
       // The 19 only the game can report.
       reactions: ten(4), replays: ten(4), newsreader: ten(1), coconuts: ten(3), lanterns: ten(3), screensaver: ten(3),
       ...Object.fromEntries(['sun', 'logoball', 'turtle', 'fish', 'post', 'deadball', 'owl', 'credits', 'polyglot', 'beacon', 'radio', 'cactus', 'windows'].map(id => [id, [25]])),
     });
-    expect(ACH).toHaveLength(44);
+    expect(ACH).toHaveLength(45);
   });
 
   it('pays 505 gold for all reported achievements together, the limit of an account', () => {
