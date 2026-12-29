@@ -67,6 +67,17 @@ describe('server quests: credit of one ticket', () => {
     expect([1, 2, 3].map(step => progress(pid, 'D03', step))).toEqual([7, 7, 7]);
   });
 
+  // #3100: the quests about the Bonus Run settle on the server: a run played, its second win, its third win; no other bot match counts.
+  it.each([['D19', [1, 0, 0]], ['D20', [0, 1, 0]], ['W16', [1, 0, 0]], ['W17', [0, 0, 1]]] as const)('counts %s once per run, in the match it names', (type, counts) => {
+    const at = (id: string, step?: number) => {
+      const t = ticketOf(id), s = questCreditOf(null, step === undefined ? t : { ...t, rules: { ...t.rules, run: { v: 1 as const, step, picks: [] } } }, 0, result([7, 30]), docs(id), 200)!.state;
+      return [...s.daily.quests, ...s.weekly.quests].find(q => q.typeId === type)?.progress;
+    };
+    const id = Array.from({ length: 300 }, (_, n) => `t${n}`).find(n => at(n) !== undefined)!;
+    expect([1, 2, 3].map(step => at(id, step))).toEqual(counts);
+    expect(at(id)).toBe(0);
+  });
+
   // AC-4 of #2490: a seat that wears another colour of the item a wear quest names counts on the server as on the client.
   it('counts a wear quest for an item worn in another colour, as the client does', () => {
     const owned = ['cap:rot'];

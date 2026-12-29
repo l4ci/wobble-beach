@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Accounts and saves](accounts.md)
 
-Each local profile receives three daily and five weekly quests from 18 daily/15 weekly candidates, including event quest W15. No rerolls. Completed quests await Claim (#1408): only clicking pays gold, without XP, difficulty factors or streak multipliers. Unclaimed quests expire at their day/week reset. Purist mode hides quests but progress continues; claim outside that mode before reset to receive gold.
+Each local profile receives three daily and five weekly quests from 20 daily/17 weekly candidates, including event quest W15 and the Bonus Run quests D19, D20, W16 and W17. No rerolls. Completed quests await Claim (#1408): only clicking pays gold, without XP, difficulty factors or streak multipliers. Unclaimed quests expire at their day/week reset. Purist mode hides quests but progress continues; claim outside that mode before reset to receive gold.
 
 Daily slots A/B/C pay 5/10/15 gold; weekly R/S/T pay 100 each, U/V 150 each. Limits: 30 daily, 600 weekly, 810 over seven days. B draws ordinary/Custom quests at 80/20; R/S/T at 75/25. Assignment fixes targets/rewards. Midweek assignments receive full weekly targets/gold.
 
@@ -15,6 +15,22 @@ Each quest has mode conditions. Normally completed matches count. A given-up mat
 Matches crossing resets use their start-time quests; at most one old daily and one old weekly period may temporarily survive. Reload cannot resume unfinished matches. Removing required colours/cosmetics from the catalogue replaces only affected quests with the designated Turbo target, preserving identity, progress and credited gold. Reduced profile inventory alone never changes assigned quests.
 
 The quests are two of the three tabs of Goals ("Today", "This week", "Achievements"), a card in the menu style. Goals opens on the first tab with gold to collect, otherwise on Today, and each tab shows how many of its entries have gold to collect. The corner Close and Escape restore focus to the menu/pause entry. Initial focus goes to profile selection for multiple profiles, otherwise the active tab. Short screens scroll content while title/Close remain fixed. The address is `#/quests`; address/view changes clear inherited title and return state. Keyboard behavior matches other cards. "Save again" uses the shared secondary button.
+
+<a id="bonus-run-quests-3100"></a>
+## Bonus Run quests (#3100)
+
+| Type | Slot | Goal | Gold | Counts |
+| --- | --- | --- | --- | --- |
+| D19 | daily A | play 1 run | 5 | the first match of a run ended, won or lost |
+| D20 | daily C | beat 2 rivals in one run | 15 | the second match of a run won |
+| W16 | weekly R/S/T | play 4 or 5 runs | 100 | the first match of a run ended, won or lost |
+| W17 | weekly U/V | beat 3 rivals in one run, in 2 runs | 150 | the third match of a run won |
+
+A run counts at most once in each. A match given up does not count. A Second Chance comes only after the third win, so none of these matches is played twice. A list holds at most one of the four types.
+
+A list with one of them has catalogue version 3; every other list keeps version 1 or 2. A client from before them reads the other lists as before and rejects the whole quest state that holds a version-3 list. Signed in, it shows "Loading quests …" until its reload, while the server goes on counting. A guest's save written by a newer tab shows "These quests cannot be loaded. Your save is preserved."
+
+Lists assigned before the release stay until their day or week ends. The server goes live before the client. Rollback: stop the draw in `period` (`src/profile/quest-model.ts`) and keep the types, the codec and the counting, or guests with a stored version-3 list cannot load their quests.
 
 <a id="event-quest-w15-1586"></a>
 ## Event quest W15 (#1586)
