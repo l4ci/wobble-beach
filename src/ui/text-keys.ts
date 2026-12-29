@@ -1,6 +1,6 @@
 // Runtime-built text keys, one builder per family. `t()` shows an unknown key raw, so every family lists the values
 // its call sites pass; tests/unit/i18n/dynamic-keys.test.ts proves each key exists in every language.
-import { CONNECT_FAILURE_REASONS } from '@wobble/shared/protocol';
+import { CONNECT_FAILURE_REASONS, MOVE_NUMBER_NAMES } from '@wobble/shared/protocol';
 import type { AdminStats } from '@wobble/shared';
 import { VISIT_MODES, type VisitMode } from '@wobble/shared';
 import { textKey, type TextKey } from '../i18n';
@@ -11,6 +11,7 @@ import { BALL_IDS, type BallId } from '../data/balls';
 import { COSMETIC_SETS, SET_CATEGORIES, type SetCategory } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
 import { CUSTOM_CHOICES } from '../config/rules';
+import type { MoveNumber } from '../config/moves';
 import type { TurnRefusal } from '../config/online-view';
 import type { FxFlags } from '../config/types';
 import type { QuestParams, QuestTypeId } from '../config/quests';
@@ -68,6 +69,7 @@ export const connectFailureKey = (r: typeof CONNECT_REASON_IDS[number]): TextKey
 export const ADMIN_PLAYTEST_NAMES = ['controls', 'match', 'all', 'keyboard', 'touch', 'gamepad', 'bot', 'online', 'crouch', 'spike', 'dive'] as const;
 export type AdminPlaytestName = typeof ADMIN_PLAYTEST_NAMES[number];
 export const adminPlaytestKey = (n: AdminPlaytestName): TextKey => `admin.playtest.${n}`;
+export const adminNumberKey = (n: MoveNumber): TextKey => `admin.numbers.${n}`;
 export const visitModeKey = (m: VisitMode): TextKey => `admin.tracking.${m}`;
 
 /** Account status lines that have a title and a `.hint` line. */
@@ -128,6 +130,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = /* @__PURE__ */ (() =
   family('relayState', () => RELAY_STATES, relayStateKey),
   family('connectFailure', () => CONNECT_REASON_IDS, connectFailureKey),
   family('adminPlaytest', () => ADMIN_PLAYTEST_NAMES, adminPlaytestKey),
+  family('adminNumber', () => MOVE_NUMBER_NAMES, adminNumberKey),
   family('visitMode', () => VISIT_MODES, visitModeKey),
   family('accountStatus', () => ACCOUNT_STATUS_IDS, accountStatusKey),
   family('accountStatusHint', () => ACCOUNT_STATUS_IDS, accountStatusHintKey),

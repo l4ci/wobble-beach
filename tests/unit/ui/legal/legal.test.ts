@@ -157,10 +157,12 @@ describe('legal pages', () => {
     const votes = section(9), kept = section(10);
     expect(votes).toContain(String(PLAYTEST_COMMENT_MAX));
     if (lang === 'de') {
-      expect(votes).toMatch(/zufällige Nummer[\s\S]*Name, Konto und IP-Adresse speichere ich nicht dazu[\s\S]*90 Tage nach der letzten Änderung[\s\S]*leere den Kommentar/);
+      expect(votes).toMatch(/zufällige Nummer[\s\S]*Name, Konto und IP-Adresse speichere ich nicht dazu[\s\S]*löscht jede Bewertung 90 Tage nach ihrer letzten Änderung[\s\S]*leere den Kommentar[\s\S]*löscht deine Bewertungen zu allen Einstellungen/);
+      expect(votes).toMatch(/welche Einstellung der Spielzüge du bewertet hast[\s\S]*jedes Gerät einmal je Einstellung/); // #3065
       expect(kept).toContain('Bewertungen aus dem Playtest: 90 Tage nach der letzten Änderung.');
     } else {
-      expect(votes).toMatch(/random number[\s\S]*I do not store your name, account or IP address with it[\s\S]*90 days after the last change[\s\S]*clear the comment/);
+      expect(votes).toMatch(/random number[\s\S]*I do not store your name, account or IP address with it[\s\S]*deletes each rating 90 days after its last change[\s\S]*clear the comment[\s\S]*deletes your ratings for all settings/);
+      expect(votes).toMatch(/which setting of the moves you rated[\s\S]*each device counts once per setting/); // #3065
       expect(kept).toContain('Playtest ratings: 90 days after the last change.');
     }
   });

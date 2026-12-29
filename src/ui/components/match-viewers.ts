@@ -23,24 +23,26 @@ export function viewersTop(controls: Controls, width: number, score: readonly Bo
  * The number of spectators for the two players of an online match (#2895), as an eye beside the toolbar; nothing while nobody watches.
  * It has its own layer and takes no taps, so nothing else moves when it comes or goes. Its place follows the window, never the number.
  */
-export function mountMatchViewers(root: HTMLElement, ports: { controls(): Controls | undefined; score(): readonly Box[] | null }): { el: HTMLElement; render(viewers: number): void } {
+export function mountMatchViewers(root: HTMLElement, ports: { controls(): Controls | undefined; score(): readonly Box[] | null; /** Lower edge of the performance overlay's line, which moves the score (#3068). */ line?(): number }): { el: HTMLElement; render(viewers: number): void; /** Left edge of the eye while it is beside the toolbar. */ left(): number | null } {
   root.insertAdjacentHTML('beforeend', `<div id="match-viewers" hidden>${liveCount(0)}</div>`);
   const el = root.lastElementChild as HTMLElement, count = el.querySelector<HTMLElement>('.live-count')!;
   /** What the eye was last drawn for. The toolbar hands out a new object when it or the window changed; without the HUD's code there is no score yet. */
-  let shown: { viewers: number; controls: Controls; lang: Lang; score: boolean } | null = null;
+  let shown: { viewers: number; controls: Controls; lang: Lang; score: boolean; line: number } | null = null, beside: number | null = null;
   return {
     el,
     render(viewers) {
       const controls = viewers > 0 ? ports.controls() : undefined;
       if (el.hidden !== !controls) el.hidden = !controls;
-      if (!controls) { shown = null; return; }
-      const lang = getLang();
-      if (shown?.score && shown.viewers === viewers && shown.controls === controls && shown.lang === lang) return;
-      const score = ports.score(), top = viewersTop(controls, WIDEST * (controls.bottom - controls.y - SHADOW) / BUTTON, score ?? []);
-      shown = { viewers, controls, lang, score: score !== null };
+      if (!controls) { shown = null; beside = null; return; }
+      const lang = getLang(), line = ports.line?.() ?? 0;
+      if (shown?.score && shown.viewers === viewers && shown.controls === controls && shown.lang === lang && shown.line === line) return;
+      const score = ports.score(), width = WIDEST * (controls.bottom - controls.y - SHADOW) / BUTTON, top = viewersTop(controls, width, score ?? []);
+      shown = { viewers, controls, lang, score: score !== null, line };
+      beside = top === null ? controls.x - GAP - width : null;
       setLiveCount(count, viewers);
       el.style.setProperty('--mv-right', `${top === null ? controls.x - GAP : controls.right}px`);
       el.style.setProperty('--mv-top', `${Math.round(top ?? controls.y)}px`);
     },
+    left: () => beside,
   };
 }

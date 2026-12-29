@@ -20,7 +20,7 @@ async function make(on: boolean) {
 
 it('2982 the switch ends the whole playtest: no online, no votes, no search and no room; normal play goes on', async () => {
   const { app, first } = await make(false);
-  expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: false });
+  expect((await app.inject({ method: 'GET', url: '/playtest' })).json()).toEqual({ votes: false, set: null });
   const vote = { id: '00000000-0000-4000-8000-000000000001', device: 'touch', mode: 'bot', votes: { crouch: 'up' }, comment: '' };
   const post = (payload: object) => app.inject({ method: 'POST', url: '/playtest/votes', payload });
   expect((await post(vote)).statusCode).toBe(404);

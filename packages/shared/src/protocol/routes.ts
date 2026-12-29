@@ -1,5 +1,5 @@
 import { isPlaytestState, isPlaytestVoteMessage } from './playtest';
-import { isAdminAccounts, isAdminPlaytest, isAdminStats } from './admin';
+import { isAdminAccounts, isAdminPlaytest, isAdminPlaytestNumbers, isAdminPlaytestNumbersWrite, isAdminStats } from './admin';
 import { isAdminConnections } from './admin-connections';
 import {
   isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
@@ -69,6 +69,9 @@ export const ROUTES = {
   adminStats: { method: 'GET', path: '/admin/stats', res: isAdminStats },
   adminConnections: { method: 'GET', path: '/admin/connections', res: isAdminConnections },
   adminPlaytest: { method: 'GET', path: '/admin/playtest', res: isAdminPlaytest },
+  /** The numbers of the playtest moves (#3065). The write makes them the active set: 400 `invalid-numbers`, 409 `numbers-changed` when another set is active by now. */
+  adminPlaytestNumbers: { method: 'GET', path: '/admin/playtest/numbers', res: isAdminPlaytestNumbers },
+  adminPlaytestNumbersWrite: { method: 'PUT', path: '/admin/playtest/numbers', req: isAdminPlaytestNumbersWrite, res: isAdminPlaytestNumbers },
   accountReplays: { method: 'GET', path: '/account/replays', res: isReplayListReply },
   accountReplayRead: { method: 'GET', path: '/account/replays/:id' },
   accountReplayPut: { method: 'PUT', path: '/account/replays/:id' },
@@ -186,7 +189,7 @@ const INVITATIONS = ROUTES.referralInvitation.path.slice(0, -':code'.length);
 const PROFILES = ROUTES.publicProfile.path.slice(0, -':publicId'.length);
 const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.deviceCreate.path, ROUTES.syncPush.path, SAVES, ROUTES.accountSession.path, ROUTES.adminStats.path, ROUTES.adminAccounts.path, ROUTES.replayShare.path, ROUTES.leaderboard.path,
-  ROUTES.adminConnections.path, ROUTES.adminPlaytest.path, ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
+  ROUTES.adminConnections.path, ROUTES.adminPlaytest.path, ROUTES.adminPlaytestNumbers.path, ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard, referral and profile routes. */
 export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);

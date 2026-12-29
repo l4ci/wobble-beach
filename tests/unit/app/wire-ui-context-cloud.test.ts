@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { buildUiContext as BuildUiContext } from '../../../src/app/wire/ui-context';
 import { createAppState } from '../../../src/game/state';
 import { createFxState } from '../../../src/fx/state';
+import { MOVES_STANDARD } from '../../../src/config/moves';
+import { playtestRules } from '../../../src/game/playtest';
+import { ruleInputs } from '../../../src/game/session';
 import { seededRng } from '../../../src/sim/rng';
 
 // The wiring hands every account-bound port to the screens as one `cloud` object (#2227). The services behind the ports
@@ -94,5 +97,36 @@ describe('2687 who can hold own sets', () => {
     const { outfits } = await build(null);
     outfits!.save(0);   // the profile service is a double without `saveOutfit`: a call would throw
     expect(outfits!.state()).not.toBe('on');
+  });
+});
+
+describe('3065 a playtest starts with the active numbers', () => {
+  const starts = ['bot', 'quick', 'friend'] as const;
+  async function card() {
+    vi.stubGlobal('document', { hidden: false, addEventListener() {}, getElementById: () => ({}) });
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} }));
+    const { buildUiContext } = await import('../../../src/app/wire/ui-context');
+    const begun: [string, unknown][] = [], numbers = { ...MOVES_STANDARD, spikePower: 1.2 }, page = { shown: 'm-playtest' };
+    const h = inputs(null), S = app.session; S.playtestNumbers = MOVES_STANDARD;
+    Object.assign(h.routing, { router: { visible: () => page.shown } });
+    Object.assign(h.menuScreens, { onlineStatus: { open() {} } });
+    Object.assign(h.match, { session: { openClosesStart: () => false, startMatch: () => { begun.push(['bot', ruleInputs(S).moves]); } } });
+    Object.assign(h.online, { onlineActions: { quick: () => { begun.push(['quick', playtestRules(S).moves]); }, host: (rules: { moves?: unknown }) => { begun.push(['friend', rules.moves]); } } });
+    const port = buildUiContext(h).uiCtx.playtest!;
+    let answer = () => {};
+    const refresh = vi.fn(() => new Promise<void>(resolve => { answer = () => { S.playtestNumbers = numbers; resolve(); }; }));
+    port.feedback = { refresh } as never;
+    return { begun, numbers, page, refresh, answer: async () => { answer(); await new Promise(done => { setTimeout(done); }); },
+      press: (how: typeof starts[number]) => { if (how === 'bot') port.startBot(1); else port.online![how](); } };
+  }
+  it.each(starts)('%s: waits for the answer, plays its numbers, and a second tap starts nothing', async how => {
+    const c = await card(); c.press(how); c.press(how);
+    expect([c.refresh.mock.calls.length, c.begun]).toEqual([1, []]);
+    await c.answer();
+    expect(c.begun).toEqual([[how, c.numbers]]);
+  });
+  it.each(starts)('%s: starts nothing when the player left the card meanwhile', async how => {
+    const c = await card(); c.press(how); c.page.shown = 'm-step1'; await c.answer();
+    expect(c.begun).toEqual([]);
   });
 });

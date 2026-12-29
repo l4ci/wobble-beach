@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMatchLifecycle } from '../../../src/app/match-lifecycle';
 
-const mk = () => {
+const mk = (trial = false) => {
   const calls: string[] = [];
   const lifecycle = createMatchLifecycle({
     recordPlay: () => calls.push('play'),
@@ -11,9 +11,23 @@ const mk = () => {
     finish: winner => calls.push(`finish:${winner}`),
     rerollPicks: (kinds, opts) => calls.push(`reroll:${kinds.join('+')}:${opts.matchOver}`),
     releasePointer: () => calls.push('release'),
+    trial: () => trial, trialChanged: () => { if (trial) calls.push('trial'); },
   });
   return { lifecycle, calls };
 };
+
+it('3065 a trial match is no visit: neither its start, its end nor giving it up is reported', () => {
+  const { lifecycle, calls } = mk(true);
+  lifecycle.started('bot', 'new'); lifecycle.started('bot', 'rematch'); lifecycle.ended(0, 'bot'); lifecycle.givenUp('bot');
+  expect(calls.filter(c => /^(visit|play)/.test(c))).toEqual([]);
+  expect(calls.filter(c => c === 'trial')).toHaveLength(2);
+});
+it.each(['new', 'rematch', 'resume', 'auto', 'attract'] as const)('3065 every start (%s) says which trial plays, so the bar of an old one goes', how => {
+  let told = 0;
+  const none = () => {};
+  createMatchLifecycle({ recordPlay: none, startQuests: none, visitStart: none, visitEnd: none, finish: none, rerollPicks: none, releasePointer: none, trial: () => false, trialChanged: () => { told++; } }).started('online', how);
+  expect(told).toBe(1);
+});
 
 describe('a match started (#2095)', () => {
   it.each(['bot', '2p', 'tournament', 'bots'] as const)('%s, new: records the play, starts the quests, then reports the visit', mode => {
