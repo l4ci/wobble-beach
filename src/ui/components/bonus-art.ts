@@ -58,9 +58,9 @@ const PICTURE: Readonly<Record<RunBonusId, () => string>> = {
 };
 /** What a bonus changes: dashed is before, solid is after. */
 const COIN = `<circle cx="40" cy="42" r="21" fill="#ffd21f" stroke="${INK}" stroke-width="4"/><circle cx="40" cy="42" r="14" fill="none" stroke="#b97700" stroke-width="2.5"/><path d="M40 33v18M36 37h7a4 4 0 0 1 0 9h-7" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
-const STAR = `<path d="M38 17l7.5 15.5 17 2.3-12.4 12 3 17L38 55.5 22.9 63.8l3-17-12.4-12 17-2.3z" fill="#8f6bff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
+const STAR = `<path transform="translate(-1 3) scale(.88)" d="M38 17l7.5 15.5 17 2.3-12.4 12 3 17L38 55.5 22.9 63.8l3-17-12.4-12 17-2.3z" fill="#8f6bff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
 /** The picture of a gold or XP card (#3093): what it is and how much. */
-const cardPicture = (card: RunCard): string => `${card === 'gold' ? COIN : STAR}<text x="${card === 'gold' ? 90 : 91}" y="54" text-anchor="middle" font-family="Luckiest Guy" font-size="30" fill="#fff" stroke="${INK}" stroke-width="6" paint-order="stroke">+${RUN_CARD_PAY[card][card]}</text>`;
+const cardPicture = (card: RunCard): string => `${card === 'gold' ? COIN : STAR}<text x="90" y="54" text-anchor="middle" font-family="Luckiest Guy" font-size="27" fill="#fff" stroke="${INK}" stroke-width="6" paint-order="stroke">+${RUN_CARD_PAY[card][card]}</text>`;
 export const bonusPictureSvg = (id: RunChoice): string => `<svg class="br-pic" viewBox="0 0 120 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="-180" y="-180" width="480" height="${G + 174}" fill="${{ you: '#a9dcff', rival: '#ffcfa8', both: '#b6ecd6', card: '#d9d3ff' }[isRunCard(id) ? 'card' : RUN_BONUSES[id].group]}"/><rect x="-180" y="${G - 6}" width="480" height="220" fill="#ffe2a0"/>${isRunCard(id) ? cardPicture(id) : PICTURE[id]()}</svg>`;
 
 /** Win a match, choose a bonus, meet a stronger rival. */

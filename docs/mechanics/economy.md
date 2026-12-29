@@ -44,8 +44,10 @@ A match of a Bonus Run has its own pay. A lost or given-up match pays by the sam
 | --- | --- | --- |
 | Own point | 1 | 3 |
 | Smash | 0 | 1 |
+| Gold card (#3093) | 5 | 0 |
+| XP card (#3093) | 0 | 25 |
 
-Both are multiplied by the bot factor of the match and rounded once. Points given by the Head Start bonus are not paid, and neither is a set, the win or taking part. There is no streak factor and no first-win bonus. The Weekend Bonus and the level rewards apply as usual. Its gold counts for the achievement for earned gold.
+Points and smashes are multiplied by the bot factor of the match and rounded once. Points given by the Head Start bonus are not paid, and neither is a set, the win or taking part. There is no streak factor and no first-win bonus. A card is a fixed amount without the bot factor. The player takes it after a win when fewer than three bonuses are left, and the next match pays it once, won, lost or given up. A match given up before its first point counts nothing, so it pays no card either. The Weekend Bonus and the level rewards apply as usual. Its gold counts for the achievement for earned gold.
 
 For quests, statistics and achievements a whole run is one match, counted when its first match ends, and one win, counted when its third match is won; a run lost before that is one loss. Points (without those of Head Start), touches, smashes and play time add up from every match, and the quests for bot levels and different colours take each of them from any match. A quest that counts matches with a colour, an item or a ball counts a run once, by what the player wears in its first match. The win streaks, the match history and the leaderboards leave a run out. So do the achievements that a bonus makes too easy; see [achievements](achievements.md).
 

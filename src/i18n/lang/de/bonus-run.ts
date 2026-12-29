@@ -66,8 +66,8 @@ export const deBonusRun = {
   'bonusRun.card.next': "Nächstes Match",
   'bonusRun.card.name.gold': "Gold",
   'bonusRun.card.name.xp': "XP",
-  'bonusRun.card.text.gold': "{n} Gold mit dem nächsten Match, ob Sieg oder nicht.",
-  'bonusRun.card.text.xp': "{n} XP mit dem nächsten Match, ob Sieg oder nicht.",
+  'bonusRun.card.text.gold': "{n} Gold mit dem nächsten Match, auch wenn du verlierst.",
+  'bonusRun.card.text.xp': "{n} XP mit dem nächsten Match, auch wenn du verlierst.",
   'bonusRun.card.due': "Deine Karte zahlt mit diesem Match:",
   'bonusRun.card.sum': "Aus Karten:",
 } satisfies Record<string, Msg>;
