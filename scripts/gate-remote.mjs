@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { parseRecord } from './gate-split.mjs';
 
-const BEAT_SECONDS = 15;
 
 /** The settings file: WB_GATE_REMOTE, else ~/.config/wobble-beach/gate-remote.json. */
 export function settingsPath(env = process.env) {
@@ -25,7 +24,7 @@ export function loadSettings(file) {
   for (const key of ['name', 'run', 'directory']) {
     if (typeof settings[key] !== 'string' || !settings[key]) return { reason: `${file} has no "${key}"` };
   }
-  return { settings: { port: 24300, lockWaitSeconds: 600, silenceSeconds: 90, maxMinutes: 90, ...settings } };
+  return { settings: { port: 24300, lockWaitSeconds: 600, beatSeconds: 15, silenceSeconds: 90, maxMinutes: 90, ...settings } };
 }
 
 const quote = text => `'${String(text).replaceAll("'", `'\\''`)}'`;
@@ -33,7 +32,7 @@ const quote = text => `'${String(text).replaceAll("'", `'\\''`)}'`;
 const remotePath = path => path.startsWith('~/') ? `"$HOME"/${quote(path.slice(2))}` : quote(path);
 
 /** The bash script the second machine reads from stdin. `main` is parsed whole before it runs, so the bytes after it are its input. */
-export function remoteScript({ directory, lockWaitSeconds, bundleBytes, jobBytes, commit, tree }) {
+export function remoteScript({ directory, lockWaitSeconds, beatSeconds, bundleBytes, jobBytes, commit, tree }) {
   const take = 'node -e \'const f=require("fs"),[,o,n]=process.argv;let l=+n;const w=f.openSync(o,"w"),b=Buffer.alloc(65536);while(l>0){let r;try{r=f.readSync(0,b,0,Math.min(l,b.length))}catch(e){if(e.code==="EAGAIN")continue;throw e}if(!r)process.exit(1);f.writeSync(w,b,0,r);l-=r}\'';
   return `main() {
   say() { printf '@gate %s\\n' "$1"; }
@@ -41,7 +40,7 @@ export function remoteScript({ directory, lockWaitSeconds, bundleBytes, jobBytes
   export CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 WB_BROWSER_WORKERS=0
   unset DISPLAY WAYLAND_DISPLAY
   cd ${remotePath(directory)} || fail "its folder is missing"
-  ( while sleep ${BEAT_SECONDS} > /dev/null 2>&1; do say '{"beat":true}' || exit; done ) < /dev/null 9>&- & beat=$!
+  ( while sleep ${beatSeconds} > /dev/null 2>&1; do say '{"beat":true}' || exit; done ) < /dev/null 9>&- & beat=$!
   trap 'kill $beat 2>/dev/null' EXIT
   mkdir -p .git/gate-remote
   ${take} .git/gate-remote/bundle ${bundleBytes} || fail "the commit did not arrive"
@@ -54,7 +53,9 @@ export function remoteScript({ directory, lockWaitSeconds, bundleBytes, jobBytes
   [ "$(git rev-parse 'HEAD^{tree}')" = ${tree} ] && [ -z "$(git status --porcelain)" ] || fail "it has another tree"
   pnpm install --frozen-lockfile < /dev/null > .git/gate-remote/install.log 2>&1 || fail "pnpm install failed there"
   say '{"ready":"${tree}"}'
-  node scripts/gate-remote-worker.mjs .git/gate-remote/job.json
+  # From here the worker gives the signs of life: a second writer could cut into its long result lines.
+  kill $beat; wait $beat 2>/dev/null
+  node scripts/gate-remote-worker.mjs .git/gate-remote/job.json ${beatSeconds}
 }
 main
 `;

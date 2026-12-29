@@ -24,7 +24,7 @@ function makeBox() {
   writeFileSync(join(here, 'new.txt'), 'only in the tested commit\n');
   git(here, 'add', 'new.txt'); git(here, 'commit', '-qm', 'two');
   tool('flock', 'exit 0'); tool('pnpm', 'exit 0');
-  const settings = (more = {}) => ({ name: 'box', run: `env PATH='${join(dir, 'bin')}':"$PATH" bash -s`, directory: there, port: 1, lockWaitSeconds: 1, silenceSeconds: 60, maxMinutes: 5, ...more });
+  const settings = (more = {}) => ({ name: 'box', run: `env PATH='${join(dir, 'bin')}':"$PATH" bash -s`, directory: there, port: 1, lockWaitSeconds: 1, beatSeconds: 15, silenceSeconds: 60, maxMinutes: 5, ...more });
   const start = async (lanes: Step[][], more = {}, builds: string[] = []) => {
     const run = startRemote({ settings: settings(more), root: here, job: { builds, lanes } });
     const results = Object.fromEntries(await Promise.all([...run.steps].map(async ([name, result]) => [name, await result] as const)));
@@ -63,6 +63,13 @@ describe.concurrent('startRemote', () => {
     expect(results.a).toMatchObject({ code: 0 });
     expect(results.b.lost).toContain('connection ended');
     expect(results.c.lost).toContain('connection ended');
+  });
+
+  it('brings back a large log whole while signs of life go on', async ({ box: { start }, expect }) => {
+    // Random text does not shrink, so the result is far longer than a pipe takes at once.
+    const results = await start([[step('a', `node -e 'process.stdout.write(require("crypto").randomBytes(6e6).toString("base64"))'`, green)]], { beatSeconds: 0.01 });
+    expect(results.a.lost).toBeUndefined();
+    expect(results.a.log.length).toBeGreaterThan(8e6);
   });
 
   it('loses the steps when no sign of life comes', async ({ box: { start }, expect }) => {

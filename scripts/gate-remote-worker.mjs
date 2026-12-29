@@ -1,4 +1,4 @@
-// Runs on the second machine, inside the checkout of the tested commit: `node scripts/gate-remote-worker.mjs <job.json>`.
+// Runs on the second machine, inside the checkout of the tested commit: `node scripts/gate-remote-worker.mjs <job.json> <seconds between signs of life>`.
 // Started by the script of scripts/gate-remote.mjs. It runs the job's builds, then its lanes side by side (the steps of a lane one
 // after the other), and reports each step on stdout as a `@gate {...}` line. When stdin closes, the gate is gone: it stops all children.
 import { execFileSync, spawn } from 'node:child_process';
@@ -15,6 +15,8 @@ mkdirSync(out, { recursive: true });
 const say = message => process.stdout.write(`@gate ${JSON.stringify(message)}\n`);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const pack = file => existsSync(file) ? gzipSync(readFileSync(file)).toString('base64') : '';
+
+setInterval(() => say({ beat: true }), Number(process.argv[3]) * 1000);
 
 const children = new Set();
 let stopping = false, noMore = false;
