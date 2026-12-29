@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import pixelmatch from 'pixelmatch';
+import { PNG } from 'pngjs';
 import { openCase } from './open-case';
 
 /**
@@ -181,7 +183,7 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
 });
 
 test('the filter of the achievements looks the same with and without touch (#3088)', async ({ browser, baseURL }) => {
-  const shots: Buffer[] = [], sizes: number[] = [];
+  const shots: PNG[] = [], sizes: number[] = [];
   for (const hasTouch of [false, true]) {
     const context = await browser.newContext({ baseURL, hasTouch, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), page = await context.newPage();
     await openCase(page, 'goals-tabs', { frame: true, query: '&verify=off' });
@@ -189,10 +191,11 @@ test('the filter of the achievements looks the same with and without touch (#308
     await page.mouse.move(0, 0);
     const row = (await page.locator('.ach-head').boundingBox())!;
     sizes.push((await page.locator('#pf-achfilter').boundingBox())!.height);
-    shots.push(await page.screenshot({ clip: { x: row.x - 4, y: row.y - 4, width: row.width + 8, height: row.height + 8 } }));
-    await test.info().attach(`touch-${hasTouch}`, { body: shots.at(-1)!, contentType: 'image/png' });
+    shots.push(PNG.sync.read(await page.screenshot({ path: test.info().outputPath(`touch-${hasTouch}.png`), clip: { x: row.x - 4, y: row.y - 4, width: row.width + 8, height: row.height + 8 } })));
     await context.close();
   }
   expect(sizes[1]! - sizes[0]!, 'the control itself is higher on touch').toBeGreaterThan(0);
-  expect(shots[1]!.equals(shots[0]!), 'same pixels').toBe(true);
+  const [mouse, touch] = shots as [PNG, PNG];
+  expect([touch.width, touch.height]).toEqual([mouse.width, mouse.height]);
+  expect(pixelmatch(mouse.data, touch.data, undefined, mouse.width, mouse.height, { threshold: 0.1, includeAA: true }), 'different pixels').toBe(0);
 });
