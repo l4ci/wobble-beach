@@ -141,6 +141,12 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       // A scaled control may grow, never drop below the shared 32px (times the menu zoom; the probe is measured in window pixels already).
       return own === 'ctl-h' ? Math.max(controlHeight * z, ctlHeight(el)) : own * z;
     };
+    /** A transparent border around a fill that ends inside it is touch area, not size: the achievements filter on touch (#3088). */
+    const touchBorder = (el: Element): { top: number; both: number } => {
+      const s = getComputedStyle(el), z = zoomOf(el);
+      if (s.backgroundClip.split(', ').some(clip => clip !== 'padding-box') || s.borderTopColor !== 'rgba(0, 0, 0, 0)') return { top: 0, both: 0 };
+      return { top: parseFloat(s.borderTopWidth) * z, both: (parseFloat(s.borderTopWidth) + parseFloat(s.borderBottomWidth)) * z };
+    };
     const skipped: string[] = [];
     const boxes: Box[] = [];
     for (const el of document.querySelectorAll(controls)) {
@@ -149,7 +155,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       if (covered(el)) { skipped.push(`covered: ${label(el)}`); continue; }
       const strip = el.matches('.strip-opt') ? el.closest('.strip') : null;
       const r = el.getBoundingClientRect(), tall = (strip ?? el).getBoundingClientRect(), own = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
-      const staged = stagedBy(el);
+      const staged = stagedBy(el), border = touchBorder(strip ?? el), painted = tall.height - border.both;
       // A skewed control (the home sub buttons) keeps its layout width for gap checks.
       const w = Math.abs(own.c) > 1e-3 ? (el as HTMLElement).offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
       const textual = !el.matches('input, select, textarea, .tabrow');
@@ -161,7 +167,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
         return copy.clientWidth <= 0 || copy.clientHeight <= 0 || copy.scrollWidth > copy.clientWidth + 1 || copy.scrollHeight > copy.clientHeight + 1
           || c.top < r.top - 1 || c.bottom > r.bottom + 1;
       });
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: tall.height, x, y: tall.y, w, h: tall.height, strip: strip ? [...document.querySelectorAll('.strip')].indexOf(strip) : -1, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: painted, x, y: tall.y + border.top, w, h: painted, strip: strip ? [...document.querySelectorAll('.strip')].indexOf(strip) : -1, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
     }
     return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
   }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), ownHeight: OWN_HEIGHT.map(o => ({ selector: o.selector, height: o.height })), controlHeight: CONTROL_HEIGHT, stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });

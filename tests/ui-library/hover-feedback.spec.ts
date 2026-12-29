@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
 import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
 
 async function open(page: Page, id: string, verify = 'off') {
@@ -96,10 +96,13 @@ const pressDistances = {
   'item-action': 2, profile: 4, 'home-icon': 3, gold: 3, gear: 3, pause: 3,
 };
 
+/** What moves on a press: the control itself, but the whole card around the button of a wardrobe item (#3088). */
+const moverOf = (name: string, control: Locator): Locator => name.startsWith('wardrobe') ? control.locator('xpath=..') : control;
+
 for (const [name, , selector] of INTERACTION_CONTROLS) {
   test(`#1896 ${name}: native hover and press match the catalog preview`, async ({ page }) => {
     const frame = await open(page, `interaction-${name}`);
-    const control = frame.locator(selector).first();
+    const control = frame.locator(selector).first(), mover = moverOf(name, control);
     await expect(control).toBeVisible();
     await control.hover();
     await expect(control).toHaveCSS('background-color', name === 'help' ? 'rgb(29, 35, 64)' : 'rgb(255, 244, 220)');
@@ -108,18 +111,20 @@ for (const [name, , selector] of INTERACTION_CONTROLS) {
     if (['button', 'help', 'gear'].includes(name)) await page.screenshot({ path: test.info().outputPath(`${name}-hover.png`) });
     await page.mouse.down();
     const distance = pressDistances[name];
-    await expect(control).toHaveCSS('transform', distance ? `matrix(1, 0, 0, 1, 0, ${distance})` : 'none');
+    await expect(mover).toHaveCSS('transform', distance ? `matrix(1, 0, 0, 1, 0, ${distance})` : 'none');
     // Finish production transitions before comparing the held press with the preview.
-    await control.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
-    const press = await control.evaluate(el => ({ transform: getComputedStyle(el).transform, shadow: getComputedStyle(el).boxShadow, background: getComputedStyle(el).backgroundColor }));
+    await mover.evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
+    const press = await mover.evaluate(el => ({ transform: getComputedStyle(el).transform, shadow: getComputedStyle(el).boxShadow }));
+    const fill = await control.evaluate(el => ({ color: getComputedStyle(el).backgroundColor, image: getComputedStyle(el).backgroundImage }));
     await page.mouse.up(); await page.mouse.move(0, 0);
     const preview = await open(page, `interaction-${name}`, 'on');
     await expect(page.locator('#expectations li:not([data-status="pass"])')).toHaveCount(0);
     const sample = preview.locator(selector).first();
     await expect(sample).toHaveClass(/pressed/);
-    await expect(sample).toHaveCSS('transform', press.transform);
-    await expect(sample).toHaveCSS('box-shadow', press.shadow);
-    await expect(sample).toHaveCSS('background-color', press.background);
+    await expect(moverOf(name, sample)).toHaveCSS('transform', press.transform);
+    await expect(moverOf(name, sample)).toHaveCSS('box-shadow', press.shadow);
+    await expect(sample).toHaveCSS('background-color', fill.color);
+    await expect(sample).toHaveCSS('background-image', fill.image);
     await sample.evaluate(el => {
       el.classList.replace('pressed', 'hover');
       if (el.classList.contains('helpbtn')) el.dispatchEvent(new MouseEvent('mouseenter'));
@@ -159,7 +164,7 @@ test('#1896 reduced motion makes feedback immediate', async ({ page }) => {
     const frame = await open(page, `interaction-${name}`);
     const control = frame.locator(selector).first();
     await control.hover(); await page.mouse.down();
-    await expect(control).toHaveCSS('transition-duration', '0s');
+    await expect(moverOf(name, control)).toHaveCSS('transition-duration', '0s');
     await page.mouse.up(); await page.mouse.move(0, 0);
   }
 });
