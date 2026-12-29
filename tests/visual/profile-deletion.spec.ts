@@ -41,10 +41,10 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await expect(page.locator('#pf-del')).toBeHidden();
   await page.click('#me-back');
-  await page.click('#m-ach1');
+  await page.click('#m-quests'); await page.click('#goals-tab-ach');
   await expect(page.locator('#pf-ach .achr')).not.toHaveCount(0);
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
-  await page.click('#st-back');
+  await page.click('#quest-close');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
 });
 

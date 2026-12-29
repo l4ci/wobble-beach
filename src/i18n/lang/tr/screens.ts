@@ -169,7 +169,6 @@ export const trScreens = {
   "screens.ach.claimAria": "{name} için {gold} altın al",
   "screens.ach.claimedTitle": "+{gold} altın",
   "screens.ach.rewardReady": "Ödül hazır: {gold} altın",
-  "screens.ach.openClaims": "Alınacak ödül: {n}{n||}",
   "screens.shop.owned": "Sahip",
   "screens.shop.notOwned": "Sahip değilsin",
   "screens.shop.short": "{missing} altın eksik",

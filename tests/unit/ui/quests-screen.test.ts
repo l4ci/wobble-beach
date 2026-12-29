@@ -37,20 +37,20 @@ function fixture() {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-it('reads the embedded quest view once when opening and once per live update', () => {
+it('reads the quest view for the opening tab, the tab numbers and the list only', () => {
   const f = fixture();
   f.handle.open('menu', f.opener as unknown as HTMLElement);
   expect(f.subscribe).toHaveBeenCalledOnce();
-  expect(f.view).toHaveBeenCalledOnce();
+  expect(f.view).toHaveBeenCalledTimes(3);
   f.view.mockClear();
   f.update();
-  expect(f.view).toHaveBeenCalledOnce();
+  expect(f.view).toHaveBeenCalledTimes(2);
 });
 
 it('leave restores the home title and clears a stale opener without navigating back', () => {
   const f = fixture();
   f.handle.open('pause', f.opener as unknown as HTMLElement);
-  expect(f.dom.get('m-title').textContent).toBe('Quests');
+  expect(f.dom.get('m-title').textContent).toBe('Ziele');
   expect(f.handle).toHaveProperty('leave', expect.any(Function));
   f.handle.leave();
   expect(f.title).toHaveBeenCalledOnce();

@@ -52,6 +52,7 @@ export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; 
   { selector: ':is(.menu-style, .rule-set, .custom-rule-controls) :is(.tabrow, .btn, .chip, .dd-btn), .strip-opt, .menu-style :is(.prow, .who) input, #m-play, #reset-cu-', height: 40, reason: 'rule 9 of the menu style (#3074, docs/ui-library.md): 40px before the menu zoom, a strip with its border; switches and help buttons keep 32px. The rule controls (#3075) bring that height into other screens, and the buttons of Match Setup stand in the foot outside its panel' },
   { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
+  { selector: '.menu-style :is(.ach-claim, select)', height: 40, reason: 'rule 9 of the menu style: the claim button and the filter of the achievements in Goals (#3085)' },
   { selector: ':is(.rp-foot, .rp-acts) .btn', height: 'ctl-h', reason: 'replay Share, Delete and the delete confirmation (#2612, #2883): 36px with a mouse, 44px under a coarse pointer (the --ctl-h of the card foot)' },
   { selector: '#ob-rnd', height: 28, reason: 'onboarding dice beside the name input (#2317): its 28px box plus the 4px chip ledge spans the 32px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
 ];

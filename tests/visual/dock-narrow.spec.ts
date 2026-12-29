@@ -37,7 +37,7 @@ async function openDock(page: Page, preset: Record<string, string>, accounts: Ac
       playOffset: play.left + play.width / 2 - innerWidth / 2, dock: css.backgroundImage !== 'none', bar: [r.left, r.width] };
   });
 }
-for (const [accounts, entries] of [['none', 3], ['signed-out', 4], ['signed-in', 4]] as const) {
+for (const [accounts, entries] of [['none', 2], ['signed-out', 4], ['signed-in', 4]] as const) {
   test(`wide dock closes evenly around its ${entries} entries, accounts ${accounts} @desktop`, async ({ page }) => {
     const m = await openDock(page, PRESETS.player, accounts, 1280, 800);
     expect(m).toMatchObject({ entries, dock: true });
@@ -45,17 +45,18 @@ for (const [accounts, entries] of [['none', 3], ['signed-out', 4], ['signed-in',
     expect(Math.abs(m.playOffset)).toBeLessThan(0.5);
   });
 }
-for (const [accounts, entries] of [['none', 0], ['signed-in', 1]] as const) {
-  test(`wide Purist has no dock, accounts ${accounts} @desktop`, async ({ page }) => {
+// Purist with the account service keeps Friends and Ranking, one on each side of Play (#3085).
+for (const [accounts, entries] of [['none', 0], ['signed-in', 2]] as const) {
+  test(`wide Purist has a dock only with entries on both sides, accounts ${accounts} @desktop`, async ({ page }) => {
     const m = await openDock(page, PRESETS.playerPurist, accounts, 1280, 800);
-    expect(m).toMatchObject({ entries, dock: false });
+    expect(m).toMatchObject({ entries, dock: entries > 0 });
     expect(Math.abs(m.playOffset)).toBeLessThan(0.5);
   });
 }
 for (const [width, height] of [[844, 390], [390, 844]] as const) {
   test(`the dock spans a ${width}x${height} phone and only an empty one goes @desktop`, async ({ page }) => {
     expect(await openDock(page, PRESETS.player, 'signed-in', width, height)).toMatchObject({ entries: 4, dock: true, bar: [0, width] });
-    expect(await openDock(page, PRESETS.playerPurist, 'signed-in', width, height)).toMatchObject({ entries: 1, dock: true, bar: [0, width] });
+    expect(await openDock(page, PRESETS.playerPurist, 'signed-in', width, height)).toMatchObject({ entries: 2, dock: true, bar: [0, width] });
     expect(await openDock(page, PRESETS.playerPurist, 'none', width, height)).toMatchObject({ entries: 0, dock: false });
   });
 }

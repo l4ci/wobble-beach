@@ -352,7 +352,7 @@ async function mountOwnCase(fixture: FixtureContext, view: LeaderboardView = { s
     ...ctx,
     cloud: { ...cloudOf(ctx), account: { get view() { return state.guest ? { ...ctx.cloud!.account.view, session: null } : ctx.cloud!.account.view; } } },
     query: { get features() { return { ...ctx.query.features, progression: !state.purist }; } },
-    actions: { showProfile: from => fixture.emit({ name: 'own.edit', value: from }), showStats: (from, tab) => fixture.emit({ name: 'own.stats', value: `${from}:${tab}` }), openPlayer: id => fixture.emit({ name: 'own.public', value: id }) },
+    actions: { showProfile: from => fixture.emit({ name: 'own.edit', value: from }), openPlayer: id => fixture.emit({ name: 'own.public', value: id }) },
     home: { to: id => fixture.emit({ name: 'own.home', value: id }) },
   }, from => fixture.emit({ name: 'own.back', value: from }));
   ctx.router.register(handle.def, handle.el);

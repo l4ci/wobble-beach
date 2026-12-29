@@ -756,7 +756,7 @@ it('polls only replay menu actions and stops advancing if a menu action closes t
 });
 
 
-it.each(['m-quests-screen', 'm-stats', 'm-profile', 'm-replays', 'm-news', 'm-settings'] as const)('%s keeps the centred home figure and hides the court net', screen => {
+it.each(['m-quests-screen', 'm-profile', 'm-replays', 'm-news', 'm-settings'] as const)('%s keeps the centred home figure and hides the court net', screen => {
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.match.phase = 'menu';
   const frame = createFrame({ app, scenery: sceneryFixture(), ctx: {} as CanvasRenderingContext2D, visibleScreen: () => screen,

@@ -2,9 +2,7 @@ import type { deQuests } from '../de/quests';
 import type { Msg } from '../../types';
 
 export const trQuests = {
-  "quests.title": "Görevler",
-  "quests.openCount": "{n} açık görev{n||}",
-  "quests.allDone": "Tüm görevler tamam",
+  "quests.title": 'Hedefler',
   "quests.daily": "Bugün",
   "quests.weekly": "Bu hafta",
   "quests.profile": "Profil",
@@ -56,7 +54,6 @@ export const trQuests = {
   "quests.help.W04": "Bota karşı {n} maç oyna, seviye fark etmez, ve normal şekilde bitir.",
   "quests.help.W05": "{n} maçı normal şekilde bitir.",
   "quests.help.W15": "Bu haftanın {name} etkinliğinde {n} maçı normal şekilde bitir; herhangi bir seviyedeki bota karşı ya da çevrimiçi. Kazanmak gerekmez. Görev etkinlikle birlikte biter.",
-  "quests.summary": "Görevler, bugün 3 üzerinden {daily}, hafta {weeklyTotal} üzerinden {weekly}",
   "quests.ready": "Görev tamam: {n} altını al",
   "quests.claimed": "+{n} altın",
   "quests.claimAria": "{name} için {n} altın al",

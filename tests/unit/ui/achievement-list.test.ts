@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mountStats } from '../../../src/ui/screens/stats';
-import type { StatsPorts } from '../../../src/ui/screens/stats';
+import { mountAchievementList, type AchievementListPorts } from '../../../src/ui/components/achievement-list';
+import type { Profile } from '../../../src/config/types';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { claimAchievement } from '../../../src/profile/achievements';
 import { newProfileStats } from '../../../src/profile/model';
@@ -9,6 +9,14 @@ import { fakeDom } from './fake-dom';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
+type StatsPorts = AchievementListPorts & { session: { profile: Profile | null } };
+/** The list as Goals drives it: a reset per opening, and a repaint when a reply lands. */
+function mountStats(ctx: StatsPorts) {
+  let pause = false;
+  const list = mountAchievementList(ctx, { profile: () => ctx.session.profile, pause: () => pause, repaint: () => list.render() });
+  ctx.achievementRewards?.subscribe(() => list.render());
+  return { render: list.render, show(from: 'menu' | 'pause') { pause = from === 'pause'; list.reset(); list.render(); } };
+}
 function dom() {
   const d = fakeDom({ hidden: true, extend: () => ({ add() {} }) });
   vi.stubGlobal('Option', class {});
@@ -18,7 +26,7 @@ function dom() {
 const paidWins: AchievementRewardTiers = { tiers: { wins: 1 }, payableTiers: { wins: 4 } };
 const settle = async (): Promise<void> => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
 
-describe('1950 achievements screen reads the shared reward tiers', () => {
+describe('1950 achievement list reads the shared reward tiers', () => {
   it('loads the server tiers after the economy turns live while the screen is open', async () => {
     const d = dom();
     let mode: 'local' | 'live' = 'local';
@@ -32,7 +40,7 @@ describe('1950 achievements screen reads the shared reward tiers', () => {
       session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: { ...newProfileStats(), games: 10, wins: 20 } } },
       profileActions: { claimAchievement: () => 0 },
     } as unknown as StatsPorts;
-    const stats = mountStats(d.root, ctx, () => {});
+    const stats = mountStats(ctx);
     stats.show('menu');
     await settle();
     expect(read).not.toHaveBeenCalled();
@@ -54,7 +62,7 @@ describe('2319 achievement order snapshots', () => {
       session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: st } },
       profileActions: { claimAchievement: (id: string) => claimAchievement(st, id) },
     } as unknown as StatsPorts;
-    const screen = mountStats(d.root, ctx, () => {});
+    const screen = mountStats(ctx);
     screen.show('menu');
     const opened = rowIds(d.get('pf-ach').innerHTML);
     expect(opened[0]).toBe('wins');
@@ -78,7 +86,7 @@ describe('2319 achievement order snapshots', () => {
       session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: st } },
       profileActions: { claimAchievement: () => 0 },
     } as unknown as StatsPorts;
-    const screen = mountStats(d.root, ctx, () => {});
+    const screen = mountStats(ctx);
     screen.show('menu'); await settle();
     expect(rowIds(d.get('pf-ach').innerHTML)[0]).toBe('wins');
     st.achClaims = { wins: 1 };
@@ -100,7 +108,7 @@ describe('2785 a late claim answer and the focus', () => {
       session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: { ...newProfileStats(), wins: 1 } } },
       profileActions: { claimAchievement: () => new Promise<number>(resolve => { answer = resolve; }) },
     } as unknown as StatsPorts;
-    mountStats(d.root, ctx, () => {}).show('menu');
+    mountStats(ctx).show('menu');
     const doc = d.document as unknown as { body: unknown; activeElement: unknown };
     doc.body = body; doc.activeElement = button;
     // No claim button is left, so the hand-over goes to the filter.
@@ -121,7 +129,7 @@ describe('2785 a late claim answer and the focus', () => {
   });
   it('leaves the focus alone after the player moved on', async () => {
     const c = claiming();
-    c.doc.activeElement = { id: 'st-back' };
+    c.doc.activeElement = { id: 'quest-close' };
     await c.reply();
     expect(c.filter).not.toHaveBeenCalled();
   });
@@ -152,7 +160,7 @@ describe('2785 a late claim answer and the focus', () => {
       session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: st } },
       profileActions: { claimAchievement: (id: string) => new Promise<number>(resolve => { answer = gold => { claimAchievement(st, id); resolve(gold); }; }) },
     } as unknown as StatsPorts;
-    const screen = mountStats(d.root, ctx, () => {});
+    const screen = mountStats(ctx);
     screen.show('menu');
     const button = (id: string): Button => buttons.find(b => b.dataset.claim === id)!;
     const ids = (): string[] => buttons.map(b => b.dataset.claim);
@@ -177,4 +185,15 @@ describe('2785 a late claim answer and the focus', () => {
     await c.reply();
     expect(c.focused()).toBe(second);
   });
+});
+
+it('moves recent unlocks first only over the pause list', () => {
+  const d = dom(), ids = (): string[] => [...d.get('pf-ach').innerHTML.matchAll(/data-ach="(\w+)"/gu)].map(m => m[1]!);
+  const list = mountStats({ recentUnlocks: { ids: () => ['wins'] }, query: { features: { progression: true } },
+    session: { profile: { id: 'p', inventory: [] }, stats: { p: newProfileStats() } } } as unknown as StatsPorts);
+  list.show('menu'); const fixed = ids();
+  list.show('pause'); const moved = ids();
+  expect(moved[0]).toBe('wins');
+  expect([...moved].sort()).toEqual([...fixed].sort());
+  list.show('menu'); expect(ids()).toEqual(fixed);
 });

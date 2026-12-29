@@ -9,9 +9,7 @@ import { closeButton } from '../components/close-button';
 import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
 import { profileRanks, rankLabel, rankTitle, type ModeRank } from '../components/profile-rank';
 import { flagOf } from '../components/slot';
-import { tabHead } from '../components/setting-card';
 import { statsOverviewHtml } from '../components/stats-overview';
-import { statsTabs } from '../components/stats-tabs';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -20,7 +18,6 @@ import { t } from '../../i18n';
 import { OWN_PROFILE_DEF } from './defs';
 
 const HTML = `<div id="m-me" class="cv menu-style" hidden>
-  ${tabHead('me-tabs')}
   <div id="me-body"></div>
   <div id="pf-stats"></div>
   <div class="actions" id="me-actions">
@@ -40,7 +37,7 @@ export interface OwnProfilePorts {
   home: Pick<HomeReturn, 'to'>;
   session: Pick<SessionView, 'profile' | 'stats'>;
   query: Pick<SessionQuery, 'features'>;
-  actions: Pick<UiActions, 'openPlayer' | 'showProfile' | 'showStats'>;
+  actions: Pick<UiActions, 'openPlayer' | 'showProfile'>;
   /** Stored stats plus the running match; read only over the pause list. */
   statsPreview?: UiContext['statsPreview'];
   cloud?: {
@@ -84,19 +81,19 @@ export function ownHeroHtml(profile: Pick<Profile, 'name' | 'country'>, xp: numb
 
 /**
  * "My profile" (#2325, #2888, #3076): the active player, all statistics, and in the bottom row Edit and, for the profile the account
- * shows, the public profile. Over a paused match the statistics count it, a tab leads to the achievements, and the bottom row, whose
+ * shows, the public profile. Over a paused match the statistics count it, and the bottom row, whose
  * buttons would leave the match, is away.
  */
 export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts, back: (from: OwnProfileFrom) => void): OwnProfileHandle {
   const el = insertCard(root, OWN_PROFILE_DEF.id, HTML);
-  const head = el.querySelector<HTMLElement>('.tab-head')!, writeHero = beachPart($('me-body'));
+  const writeHero = beachPart($('me-body'));
   let from: OwnProfileFrom = 'menu', shownStats = '';
   const publicId = (): string | null => ownPublicId(ctx.cloud, ctx.session.profile?.id);
   function render(): void {
     const profile = ctx.session.profile;
     if (!profile) return;
     if (!el.hidden) setCardTitle(t('screens.ownProfile.title'));
-    const { progression, skins, achievements } = ctx.query.features, cloud = ctx.cloud, paused = from === 'pause';
+    const { progression, skins } = ctx.query.features, cloud = ctx.cloud, paused = from === 'pause';
     const stored = ctx.session.stats[profile.id];
     const xp = progression ? shownEconomy(cloud?.economy?.shown(profile.id), stored).xp : null;
     const ranks = cloud?.account.view.session ? profileRanks(cloud.leaderboard.view(), cloud.board.view().boardProfileId, profile.id) : [];
@@ -104,8 +101,6 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts, back: (
     const html = statsOverviewHtml((paused ? ctx.statsPreview?.running(profile.id) : null) ?? stored, !paused);
     // The same markup keeps its nodes: a board read renders the screen again and must not take the focus from Play.
     if (html !== shownStats) { shownStats = html; $('pf-stats').innerHTML = html; }
-    head.hidden = !paused || !achievements;
-    if (!head.hidden) statsTabs($('me-tabs'), 'stats', tab => ctx.actions.showStats('pause', tab));
     $('me-actions').hidden = paused;
     $('me-public').hidden = publicId() === null;
     applyI18n(el);

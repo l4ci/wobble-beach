@@ -155,7 +155,7 @@ export const controls: LibraryCase[] = [
   },
   {
     ...decl('back-control'), group: 'Controls', presentation: 'atom', cellHeight: 120,
-    owners: ['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-settings', 'm-profile', 'm-stats', 'm-player', 'm-inventory', 'm-credits', 'm-news', 'm-quests-screen', 'm-replays', 'm-leaderboard', 'm-career', 'm-admin', 'm-notfound', 'm-onboard', 'm-replay-viewer'],
+    owners: ['m-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-settings', 'm-profile', 'm-player', 'm-inventory', 'm-credits', 'm-news', 'm-quests-screen', 'm-replays', 'm-leaderboard', 'm-career', 'm-admin', 'm-notfound', 'm-onboard', 'm-replay-viewer'],
     title: 'Back control · default / hover / pressed / keyboard focus / pad focus (#2309)',
     description: 'The one Back control of the menu screens: the close X from the production closeButton() factory and controls.css, on an `.xhost` frame as on the play screen (a card wears the same X at its panel corner). Hover and pressed use the stylesheet’s `.hover` and `.pressed` helper classes; keyboard and pad focus come from the production menu keyboard (an arrow key, a pad move), which sets the `kb` focus ring.',
     sources: [{ file: 'src/ui/components/close-button.ts', symbol: 'closeButton', selector: '.pclose' }],
@@ -314,7 +314,7 @@ export const controls: LibraryCase[] = [
     },
   },
   {
-    ...decl('tab-row'), group: 'Controls', presentation: 'atom', owners: ['m-profile', 'm-stats'], cellHeight: 120,
+    ...decl('tab-row'), group: 'Controls', presentation: 'atom', owners: ['m-quests-screen', 'm-replays'], cellHeight: 120,
     title: 'Tab row · first / second active / focus / English / three tabs',
     description: 'Real tabRow() segment pills from the production factory and controls.css. Clicking or using the arrow keys switches the selection through the production handlers.',
     sources: [{ file: 'src/ui/components/tab-row.ts', symbol: 'tabRow', selector: '.tabrow [role="tab"]' }],

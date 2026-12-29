@@ -41,7 +41,7 @@ export interface NavigationGroup {
 
 type NavigationInputs = { core: AppCore; dest: Destinations } &
   Pick<AccountGroup, 'account' | 'adminService' | 'identity'> &
-  Pick<ProfileScreens, 'accountScreen' | 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'newProfileScreen' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'statsScreen' | 'questScreen'> &
+  Pick<ProfileScreens, 'accountScreen' | 'adminScreen' | 'friendsScreen' | 'leaderboardScreen' | 'lazy' | 'newProfileScreen' | 'news' | 'onboarding' | 'openSharedReplay' | 'ownProfileScreen' | 'playerScreen' | 'profileScreen' | 'settingsScreen' | 'questScreen'> &
   Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'> &
   Pick<MenuGroup, 'menu'> &
   Pick<MatchGroup, 'navigation' | 'navigationSlot' | 'openMatches' | 'session'> &
@@ -84,14 +84,14 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
   const { S } = h.core.host;
   const { router, menu } = h;
   return createScreenRoutes({
-    session: S, router, menu, profile: h.profileScreen, newProfile: { open: () => { h.newProfileScreen.open(); } }, account: h.accountScreen, stats: h.statsScreen, leave: h.screenLeave, settings: h.settingsScreen, settingsUi: h.settingsUi,
+    session: S, router, menu, profile: h.profileScreen, newProfile: { open: () => { h.newProfileScreen.open(); } }, account: h.accountScreen, leave: h.screenLeave, settings: h.settingsScreen, settingsUi: h.settingsUi,
     selectMode: mode => h.modeSelect.select(mode, false),
     openMatchHeld: () => h.openMatches.view() !== null,
     screenHandles: h.screenHandles, homeTitle: () => h.uiCtx.home.title(),
     replayScreen: (id, returning) => replay($(id), returning),
     whenMounted: (id, run) => h.lazy.when(id, run),
     onlineStatus: h.onlineStatus,
-    openQuests: from => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests')),
+    openQuests: (from, tab) => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests'), tab),
     focusQuests: from => $(from === 'pause' ? 'p-quests' : 'm-quests').focus(),
     openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
     wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
@@ -121,7 +121,7 @@ function facts(h: NavigationContext): NavFacts {
     href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
     conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, cupInside: cupInside(h.uiCtx.cup?.view()), runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
-    from: { stats: h.statsScreen.from(), ownProfile: h.ownProfileScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: playtestPost(h) },
+    from: { ownProfile: h.ownProfileScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: playtestPost(h) },
     initialReplay: h.replayLinksSlot.ref.waiting(),
   };
 }

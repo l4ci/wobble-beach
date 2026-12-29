@@ -11,7 +11,6 @@ export interface ScreenLeaveDeps {
   /** The watched match of others (#2895): `close` ends its connection too. */
   watch: { open(): boolean; close(): void };
   quests: { hidden(): boolean; leave(): void };
-  stats: { leave(): void };
   ownProfile: { leave(): void };
   profile: { leave(): void };
   inventory: { close(): void };
@@ -61,12 +60,6 @@ export function createScreenLeave(d: ScreenLeaveDeps): ScreenLeave {
       // A show into another group leaves the card visible: it stays open.
       show: next => next !== 'm-quests-screen' && d.quests.hidden(),
       leave: () => d.quests.leave(),
-    },
-    {
-      screen: 'm-stats',
-      route: (previous, path) => previous === 'm-stats' && path !== screenPath('m-stats'),
-      show: () => false,
-      leave: () => d.stats.leave(),
     },
     {
       screen: 'm-me',

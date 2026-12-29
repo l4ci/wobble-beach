@@ -77,12 +77,12 @@ test('a card with an empty title shows no ribbon', async ({ page }) => {
 
 // Close X (#1112): every card screen shows its own Back button as the X at the panel corner.
 const CARD_CASES: Array<[string, string]> = [   // [screen, library case]
-  ['stats', 'stats-achievements'], ['settings', 'settings-default'], ['replays', 'replays-list'], ['credits', 'credits'],
+  ['settings', 'settings-default'], ['replays', 'replays-list'], ['credits', 'credits'],
   ['quests', 'quests-loading'], ['news', 'news'], ['profile', 'profile-settings'], ['admin', 'admin-status'], ['not-found', 'not-found'],
   ['leaderboard', 'leaderboard'], ['player', 'player'], ['own-profile', 'own-profile'], ['account', 'account-form'], ['new-profile', 'profile-new'],
 ];
 const SCREEN_OF: Record<string, Parameters<typeof screenMeta>[0]> = {
-  stats: 'm-stats', settings: 'm-settings', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', 'own-profile': 'm-me', account: 'm-account', 'new-profile': 'm-newprofile', leaderboard: 'm-leaderboard', player: 'm-player',
+  settings: 'm-settings', replays: 'm-replays', credits: 'm-credits', quests: 'm-quests-screen', news: 'm-news', profile: 'm-profile', admin: 'm-admin', 'not-found': 'm-notfound', 'own-profile': 'm-me', account: 'm-account', 'new-profile': 'm-newprofile', leaderboard: 'm-leaderboard', player: 'm-player',
 };
 for (const [name, id] of CARD_CASES) {
   test(`${name}: the X sits at the panel corner, has a name and is the only close control`, async ({ page }) => {
@@ -334,7 +334,7 @@ test.describe('home bottom bar touch geometry', () => {
       // Measured at 1280x800 (k 1.2) and 867x669: bar, side and Play heights and the bottom distance are within 0.0125 px of the factor times the menu value.
       // The bottom bar belongs to the home block: it follows --home-k, the menu factor lowered to keep the wobble large (#2584).
       expectPx(height - facts.bar.bottom, width > 900 ? 24 : 0, facts.homeK || facts.k, 'bar distance from the bottom');
-      expect(facts.buttons).toHaveLength(4);
+      expect(facts.buttons).toHaveLength(3);
       for (const b of facts.buttons) {
         expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
         expect(b.width, `${b.id} tap width`).toBeGreaterThanOrEqual(44);
@@ -347,9 +347,9 @@ test.describe('home bottom bar touch geometry', () => {
         expect(b.label.left).toBeGreaterThanOrEqual(b.left);
         expect(b.label.right).toBeLessThanOrEqual(b.right);
       }
-      for (const id of ['m-inv1', 'm-quests', 'm-ach1', 'm-playbig']) await page.locator(`#${id}`).tap();
+      for (const id of ['m-inv1', 'm-quests', 'm-playbig']) await page.locator(`#${id}`).tap();
       await expect.poll(() => page.evaluate(() => Reflect.get(window, '__homeActions'))).toEqual(expect.arrayContaining([
-        'inventory.open', 'quests.show', 'stats.show', 'screens.modeSelect.render',
+        'inventory.open', 'quests.show', 'screens.modeSelect.render',
       ]));
       // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
       // The bar sizes are the menu's own lengths times the factor (#2584).

@@ -24,7 +24,7 @@ Bot-versus-bot shows End game; matches with humans show Give up.
 
 ## Quests
 
-Home shows [daily/weekly quests](quests.md), progress and gold. The Quests button in the home bottom navigation opens the full list. Its badge counts quests with gold to claim while there are any, else unfinished daily/weekly quests; at zero it shows a check, or a saving mark while completed quests await persistence. Pause's Quests entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
+Home shows [daily/weekly quests](quests.md), progress and gold. The Goals button in the home bottom navigation opens the quests and the achievements. Its gold badge counts the quests and achievements with gold to collect; without any there is no badge. Ranking beside it opens the leaderboard when the account service is on. Pause's Goals entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
 
 [Quest rules](quests.md) define mode eligibility, Custom minimum length, completed-match progress, explicit reward claims, saving/failure states and Purist visibility. Rewards require claiming; Purist hides the interface while progress continues.
 

@@ -7,9 +7,9 @@ import { settleHome } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
-// Icon-only buttons carry a tooltip. The labelled dock buttons (Umkleide, Erfolge) show their name and have none since the Lobby home (#1126).
+// Icon-only buttons carry a tooltip. The labelled dock buttons (Umkleide, Ziele) show their name and have none since the Lobby home (#1126).
 const icons = ['m-replays1', 'm-news-icon', 'settings-button'];
-const labelled = ['m-inv1', 'm-ach1'];
+const labelled = ['m-inv1', 'm-quests'];
 async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.playerGold });
   await page.emulateMedia({ reducedMotion: 'reduce' });

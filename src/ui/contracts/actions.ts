@@ -33,11 +33,9 @@ export interface UiActions {
   /** The window that adds a profile (#2888), opened from the home profile menu. */
   openNewProfile(): void;
   /** The own profile card (#2325 T4), opened from the home profile menu. */
-  showOwnProfile(): void;
+  showOwnProfile(from?: 'menu' | 'pause'): void;
   /** Quests as a card view; Close returns to `from` and focuses `opener`. */
   showQuests(from: 'menu' | 'pause', opener: HTMLElement): void;
-  /** `stats` opens My profile with the statistics, `ach` the achievements: two screens. `from` decides where Close leads; only `pause` shows the tabs between them. */
-  showStats(from: 'menu' | 'pause', tab: 'stats' | 'ach'): void;
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;

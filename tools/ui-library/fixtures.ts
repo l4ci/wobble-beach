@@ -73,7 +73,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from), openFriends: () => emit('friends.open'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     openPlaytest: unsupported('openPlaytest'),
-    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), openNewProfile: unsupported('openNewProfile'), openPlayer: unsupported('openPlayer'), showOwnProfile: unsupported('showOwnProfile'), showStats: (from, tab) => emit('stats.show', `${from}:${tab}`), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'), openWatchList: () => emit('watch.list'), openRankedChoice: () => emit('ranked.choice'),
+    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), openNewProfile: unsupported('openNewProfile'), openPlayer: unsupported('openPlayer'), showOwnProfile: from => emit('own.show', from ?? 'menu'), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'), openWatchList: () => emit('watch.list'), openRankedChoice: () => emit('ranked.choice'),
     openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
     toMainMenu: unsupported('toMainMenu'), giveUp: unsupported('giveUp'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),

@@ -24,7 +24,7 @@ describe('screen → camera (seam: Router.onShow)', () => {
     expect(st.cur.zoom).toBeGreaterThan(1);   // the wardrobe keeps the zoom
   });
 
-  it.each(['m-sub', 'm-step2', 'm-tour', 'm-career', 'm-onboard', 'm-quests-screen', 'm-stats', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
+  it.each(['m-sub', 'm-step2', 'm-tour', 'm-career', 'm-onboard', 'm-quests-screen', 'm-replays', 'm-news', 'm-settings'] as ScreenId[])('%s keeps the main menu zoom', id => {
     const st = createCameraState();
     setCameraTarget(st, wardrobeTarget(false, 200), 0);
     cameraForScreen(st, id);
@@ -44,7 +44,7 @@ const DECISIONS = {
   'm-step1': 'home', 'm-sub': 'home', 'm-step2': 'home', 'm-tour': 'home', 'm-online': 'court', 'm-online-status': 'court',
   'm-settings': 'home', 'm-admin': 'court', 'm-leaderboard': 'court', 'm-player': 'court', 'm-friends': 'court', 'm-onboard': 'home', 'm-inventory': 'keep',
   'm-credits': 'inherit', 'm-career': 'home', 'm-replays': 'home', 'm-replay-viewer': 'court', 'm-watch-view': 'court', 'm-cup': 'home', 'm-ranked': 'home', 'm-zoom': 'court',
-  'm-me': 'home', 'm-playtest': 'home', 'm-team': 'home', 'm-bonus-run': 'home', 'm-profile': 'home', 'm-newprofile': 'home', 'm-account': 'home', 'm-quests-screen': 'home', 'm-stats': 'home', 'm-pause': 'court', 'm-news': 'home', 'm-notfound': 'court',
+  'm-me': 'home', 'm-playtest': 'home', 'm-team': 'home', 'm-bonus-run': 'home', 'm-profile': 'home', 'm-newprofile': 'home', 'm-account': 'home', 'm-quests-screen': 'home', 'm-pause': 'court', 'm-news': 'home', 'm-notfound': 'court',
   'gameover': 'court', 'online-end': 'court', 'online-pause': 'court', 'online-quick-bar': 'court', 'tour': 'court',
 } satisfies Record<ScreenId, 'home' | 'court' | 'keep' | 'inherit'>;
 

@@ -1,4 +1,4 @@
-import { screenMeta, sessionGatedPath } from '../../config/screens';
+import { FORMER_ACHIEVEMENTS_PATH, screenMeta, sessionGatedPath } from '../../config/screens';
 import { NEWS, newestFirst } from '../../data/news';
 import { isMatchPresent } from '../../sim/phase-class';
 import { roomFromSearch } from '../../ui/screens/online-status';
@@ -7,7 +7,6 @@ import { splitReplayLink } from '../account-service';
 import type { takeAccountLinks } from '../account-service';
 import type { OnlineView } from '../../config/online-view';
 import type { LeaderboardFrom, ProfileFrom } from '../../ui/context';
-import type { StatsFrom } from '../../ui/screens/stats';
 import type { OwnProfileFrom } from '../../ui/screens/own-profile';
 import type { ReplayDoc } from '../../storage/replay-codec';
 import type { TextKey } from '../../i18n';
@@ -60,7 +59,7 @@ export interface NavFacts {
   attract: boolean;
   mode: string;
   settingsTarget: boolean;
-  from: { stats: StatsFrom; ownProfile: OwnProfileFrom; profile: ProfileFrom; leaderboard: LeaderboardFrom; /** The news post that opened the playtest (#3082). */ playtest: string | null };
+  from: { ownProfile: OwnProfileFrom; profile: ProfileFrom; leaderboard: LeaderboardFrom; /** The news post that opened the playtest (#3082). */ playtest: string | null };
   /** A replay token captured at boot still waits to open. */
   initialReplay: boolean;
 }
@@ -130,7 +129,7 @@ export function addressRoom(s: DestinationState): string | null {
 }
 
 const NO_LINKS: AccountLinks = { login: null, deletion: null, hint: null };
-const KEEPS_ROOM = ['/settings', '/account', '/profile/account', '/play/online/status', '/quests'];
+const KEEPS_ROOM = ['/settings', '/account', '/profile/account', '/play/online/status', '/quests', FORMER_ACHIEVEMENTS_PATH];
 /** Edit on My profile (#2325 T4) closes back to it. */
 const OWN_CARD = screenMeta('m-me').path;
 
@@ -169,7 +168,7 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
  */
 function closeParent(button: string, s: DestinationState, f: NavFacts): string | undefined {
   const mode = f.mode === '2p' ? 'local' : f.mode;
-  if (button === 'st-back' || button === 'me-back') return f.from[button === 'st-back' ? 'stats' : 'ownProfile'] === 'pause' ? `/match/${mode}/pause` : '';
+  if (button === 'me-back') return f.from.ownProfile === 'pause' ? `/match/${mode}/pause` : '';
   if (button === 'm-news-back' || button === 'm-replays-back') return '';
   if (button === 'pt-back') return `/news/${f.from.playtest ?? newestFirst(NEWS)[0].id}`;
   if (button === 'cup-back' && f.cupInside) return '/t';

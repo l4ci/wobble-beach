@@ -2,9 +2,7 @@ import type { deQuests } from '../de/quests';
 import type { Msg } from '../../types';
 
 export const frQuests = {
-  "quests.title": "Quêtes",
-  "quests.openCount": "{n} {n|quête restante|quêtes restantes}",
-  "quests.allDone": "Toutes les quêtes terminées",
+  "quests.title": 'Objectifs',
   "quests.daily": "Aujourd’hui",
   "quests.weekly": "Cette semaine",
   "quests.profile": "Profil",
@@ -56,7 +54,6 @@ export const frQuests = {
   "quests.help.W04": "Joue {n} matchs contre un bot, peu importe son niveau, et termine-les sans abandonner.",
   "quests.help.W05": "Termine {n} matchs sans abandonner.",
   "quests.help.W15": "Termine normalement {n} matchs de l'événement de la semaine {name}, contre un bot de n'importe quel niveau ou en ligne. Gagner n'est pas nécessaire. La quête se termine avec l'événement.",
-  "quests.summary": "Quêtes : aujourd’hui {daily} sur 3, cette semaine {weekly} sur {weeklyTotal}",
   "quests.ready": "Quête terminée : {n} or à prendre",
   "quests.claimed": "+{n} or",
   "quests.claimAria": "Prendre {n} or pour {name}",

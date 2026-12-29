@@ -2,7 +2,7 @@ import { decl } from './stats.decl';
 export { order } from './stats.decl';
 import type { FixtureContext, LibraryCase } from '../types';
 import { PORTS_NOTE as NOTE, screenSrc as src } from '../case-setup';
-import type { StatsFrom, StatsHandle } from '../../../src/ui/screens/stats';
+import type { QuestsFrom } from '../../../src/ui/screens/quests';
 import type { OwnProfileFrom, OwnProfileHandle } from '../../../src/ui/screens/own-profile';
 import { click } from '../acts';
 import { cloudOf } from '../cloud-fixture';
@@ -17,23 +17,23 @@ import { STAT_ICON_PATHS, type StatIconId } from '../../../src/ui/components/sta
 
 const ICON_IDS = Object.keys(STAT_ICON_PATHS) as StatIconId[];
 
-const statsSources = [src('stats.ts', 'mountStats / STATS_DEF', '#m-stats'), { file: 'src/ui/components/stats-tabs.ts', symbol: 'statsTabs', selector: '#st-tabs' }, { file: 'src/data/achievements.ts', symbol: 'ACH' }];
-const numberSources = [src('own-profile.ts', 'mountOwnProfile / OWN_PROFILE_DEF', '#m-me'), { file: 'src/ui/components/stats-overview.ts', symbol: 'statsOverviewHtml', selector: '#pf-stats' }, { file: 'src/ui/components/stats-tabs.ts', symbol: 'statsTabs', selector: '#me-tabs' }, { file: 'src/styles/screens/stats.css', symbol: '.st-*', selector: '.st-record' }];
-const meta = { group: 'Screens', owners: ['m-stats'], sources: statsSources, capabilities: 'Real stats factory; stats and achievements derive from the fixture profile (42 games, mixed tiers).' } as const;
+const statsSources = [src('quests.ts', 'mountQuests / QUESTS_DEF', '#goals-ach'), { file: 'src/ui/components/achievement-list.ts', symbol: 'mountAchievementList', selector: '#pf-ach' }, { file: 'src/data/achievements.ts', symbol: 'ACH' }];
+const numberSources = [src('own-profile.ts', 'mountOwnProfile / OWN_PROFILE_DEF', '#m-me'), { file: 'src/ui/components/stats-overview.ts', symbol: 'statsOverviewHtml', selector: '#pf-stats' }, { file: 'src/styles/screens/stats.css', symbol: '.st-*', selector: '.st-record' }];
+const meta = { group: 'Screens', owners: ['m-quests-screen'], sources: statsSources, capabilities: 'Real Goals factory on its Achievements tab; the achievements derive from the fixture profile (42 games, mixed tiers).' } as const;
 
 /** The statistics are a part of My profile (#3076). */
 const numbersMeta = { group: 'Screens', owners: ['m-me'], sources: numberSources, capabilities: 'Real My profile factory; the numbers are those of the fixture profile.' } as const;
 
 /** The mounted handle, so a state act can reopen the screen from the other origin. */
-let handle: StatsHandle | null = null;
+let handle: { show(from: QuestsFrom): void } | null = null;
 let showPendingRewards: ((offline: boolean) => void) | null = null;
 let showKnownRewards: ((offline: boolean) => void) | null = null;
 /** What the server always sends: every achievement it counts can pay all its tiers; here it has reached the first tier of each. */
 const COUNTED = ACH_TIERS.filter(a => !a.reported);
 const ALL_PAYABLE = Object.fromEntries(COUNTED.map(a => [a.id, a.thresholds.length])), COUNTED_ONCE = Object.fromEntries(COUNTED.map(a => [a.id, 1]));
 
-async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: AchievementRewardTiers): Promise<void> {
-  const [{ mountStats }, { createAchievementRewards }, model] = await Promise.all([import('../../../src/ui/screens/stats'), import('../../../src/app/achievement-rewards'), screenModel(fixture, { profile: true, ...options })]);
+async function mountStatsScreen(fixture: FixtureContext, from: QuestsFrom, options: ScreenOptions = {}, shape?: (stats: ProfileStats) => void, offline = false, rewardTiers?: AchievementRewardTiers): Promise<void> {
+  const [{ mountQuests }, { createAchievementRewards }, model] = await Promise.all([import('../../../src/ui/screens/quests'), import('../../../src/app/achievement-rewards'), screenModel(fixture, { profile: true, ...options })]);
   const profile = model.ctx.session.profile;
   if (shape && profile) shape(model.ctx.session.stats[profile.id]);
   // The shape can raise tiers; unless the case asks for open claims they count as claimed, like the screenModel default.
@@ -48,11 +48,12 @@ async function mountStatsScreen(fixture: FixtureContext, from: StatsFrom, option
     showPendingRewards = offline => { tiers = null; disconnected = offline; handle!.show('menu'); };
     showKnownRewards = offline => { tiers = rewardTiers; disconnected = offline; handle!.show('menu'); };
   }
-  handle = mountStats(document.getElementById('cardwrap')!, ctx, origin => { fixture.emit({ name: 'stats.back', value: origin }); ctx.home.to(origin === 'pause' ? 'm-pause' : 'm-step1'); });
-  model.ctx.router.register(handle.def, handle.el);
+  const surface = mountQuests(document.getElementById('cardwrap')!, ctx, origin => { fixture.emit({ name: 'goals.back', value: origin }); ctx.home.to(origin === 'pause' ? 'm-pause' : 'm-step1'); });
+  model.ctx.router.register(surface.def, surface.el);
+  handle = { show: from => surface.open(from, document.body, 'ach') };
   handle.show(from);
 }
-const reopen = (from: StatsFrom) => (): void => handle!.show(from);
+const reopen = (from: QuestsFrom) => (): void => handle!.show(from);
 /** The mounted My profile and the stored statistics of its player, for acts that change them. */
 let own: { handle: OwnProfileHandle; stats: ProfileStats } | null = null;
 async function mountNumbers(fixture: FixtureContext, values: Partial<ProfileStats>, options: ScreenOptions = {}): Promise<void> {
@@ -85,14 +86,14 @@ const numbers = (values: Partial<ProfileStats>, from: OwnProfileFrom = 'menu') =
 
 export const stats: LibraryCase[] = [
   {
-    ...meta, ...decl('stats-seasonal-wardrobe'), title: 'Stats · seasonal ownership does not count',
+    ...meta, ...decl('stats-seasonal-wardrobe'), title: 'Goals · seasonal ownership does not count',
     description: `Four permanent paid items and an owned winter present: wardrobe progress stays at four, below the first tier. ${NOTE}`,
 
     expectations: [{ state: 'seasonal-excluded', selector: '#pf-ach .achr.locked[data-ach="wardrobe"] small', text: '4 / 5' }],
     mount: fixture => mountStatsScreen(fixture, 'menu', { inventory: [...FREE_ITEMS, 'cap', 'headband', 'ball:white', 'sunglasses', 'ball:present'] }),
   },
   {
-    ...meta, ...decl('stats-achievement-rows'), title: 'Stats · achievement rows', description: `The three row states of the achievements tab: locked (dashed, lock mark), in progress (tier dots, bar, check mark) and done (all tiers, no bar, check mark). Arena discoveries show progress toward the next tier and reveal the four hidden achievements. ${NOTE}`,
+    ...meta, ...decl('stats-achievement-rows'), title: 'Goals · achievement rows', description: `The three row states of the Achievements tab: locked (dashed, lock mark), in progress (tier dots, bar, check mark) and done (all tiers, no bar, check mark). Arena discoveries show progress toward the next tier and reveal the four hidden achievements. ${NOTE}`,
      obligations: ['The tab chip and the surrounding panel are shown by stats-achievements.'], expectations: [
       { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .mark svg.lk', absent: '#pf-ach .achr.locked[data-ach="replays"] .pips i.on' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar' },
@@ -114,7 +115,7 @@ export const stats: LibraryCase[] = [
     }),
   },
   {
-    ...meta, ...decl('stats-achievement-claim'), title: 'Stats · achievement rewards to claim',
+    ...meta, ...decl('stats-achievement-claim'), title: 'Goals · achievement rewards to claim',
     description: `#1406: a row with unclaimed tiers (wins: tiers 1 and 2 of 4) shows a compact claim button, coin and amount, in place of the mark; its accessible name says "claim N gold for <name>". The compact size keeps a phone row's title whole. The progress line names the next tier's gold with a small coin. A hidden achievement only the game can report (sun) pays 25 (#2937). A claim pays through the real profile function and the row turns back to its mark; a focused button hands focus to the next claim. Opened from the pause list the stats are a running preview: no claim buttons. ${NOTE}`,
 
     obligations: ['The unlock toast with its reward line and the claim toast are shown by feedback-toast; the open-claim badge on the home entry by home-ach-claims.'],
@@ -129,7 +130,7 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', { openClaims: true }, stats => { stats.goldEarned = 600; stats.secret = { ...stats.secret, sun: 10 }; }),
   },
   {
-    ...meta, ...decl('stats-achievement-no-gold'), title: 'Stats · reached tiers without server gold',
+    ...meta, ...decl('stats-achievement-no-gold'), title: 'Goals · reached tiers without server gold',
     description: `Local progress stays reached. The server reaches only the first wins tier, so its button offers 20 gold, while the next counted tier still previews +100 gold. The higher local tier says that its gold needs the server. The server measures rally and lifetime gold itself (#2937): the rally keeps every tier unlocked on this device while its gold waits, and lifetime gold shows the server's higher count. Replays stand at the limit of the reported achievements: the next tier pays nothing. A known offline read keeps the preview and disables the claim; an unknown read explains the pending confirmation or missing connection. ${NOTE}`,
 
     expectations: [
@@ -144,7 +145,7 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; stats.secret = { ...stats.secret, replays: 1 }; stats.achClaims = { ...stats.achClaims, replays: 1 }; }, false, { tiers: { ...COUNTED_ONCE, comebacks: 0, clean: 0, tours: 0 }, payableTiers: ALL_PAYABLE, reported: { replays: 1 }, counts: { rally: 12, goldearned: 700 }, claimed: { rally: 2, replays: 1 } }),
   },
   {
-    ...meta, ...decl('stats-achievement-claim-offline'), title: 'Stats · achievement claim without a connection',
+    ...meta, ...decl('stats-achievement-claim-offline'), title: 'Goals · achievement claim without a connection',
     description: `#1346: the server pays the rewards of this profile and cannot be reached. The claim button stays, disabled, with the amount; its title and accessible name add "Needs a connection". Nothing is queued. ${NOTE}`,
 
     expectations: [
@@ -152,11 +153,11 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', { openClaims: true }, stats => { stats.goldEarned = 600; }, true),
   },
   {
-    ...meta, ...decl('stats-achievement-filter'), title: 'Stats · achievement filter',
+    ...meta, ...decl('stats-achievement-filter'), title: 'Goals · achievement filter',
     description: `The dropdown above the list filters the rows: All (default), Completed (every tier), In progress (some tiers) and Locked or undiscovered (none, hidden ones too). The tier count stays; no repeated headline. ${NOTE}`,
      obligations: ['The row states themselves are shown by stats-achievement-rows; the empty result by stats-achievement-filter-empty.'], expectations: [
       { state: 'filter-all', selector: '#pf-achfilter option[value="all"]:checked', text: () => t('screens.ach.filterAll') },
-      { state: 'filter-all', selector: '.ach-head #pf-achcount', absent: '#st-pane-ach .label' },
+      { state: 'filter-all', selector: '.ach-head #pf-achcount', absent: '#goals-ach .label' },
       { state: 'filter-all', selector: '#pf-ach .achr.locked ~ .achr:not(.locked), #pf-ach .achr:not(.locked) ~ .achr.locked' },
       { state: 'filter-done', selector: '#pf-ach .achr[data-ach="games"]', absent: '#pf-ach :is(.achr.locked, .pbar)', act: pickFilter('done') },
       { state: 'filter-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar', absent: '#pf-ach :is(.achr.locked, [data-ach="games"])', act: pickFilter('progress') },
@@ -164,22 +165,21 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', {}, stats => { stats.games = 5000; }),
   },
   {
-    ...meta, ...decl('stats-achievement-filter-empty'), title: 'Stats · achievement filter without matches',
+    ...meta, ...decl('stats-achievement-filter-empty'), title: 'Goals · achievement filter without matches',
     description: `A fresh profile has nothing completed: the Completed filter shows a short line instead of an empty list. ${NOTE}`,
      obligations: [], expectations: [
       { state: 'filter-empty', selector: '#pf-achempty:not([hidden])', text: () => t('screens.ach.filterEmpty'), absent: '#pf-ach .achr', act: pickFilter('done') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', {}, stats => { Object.assign(stats, newProfileStats()); }),
   },
   {
-    ...numbersMeta, ...decl('stats-stats'), title: 'My profile · statistics', description: `The numbers under the picture (#3076): a card with wins and losses, the bar between them and the win rate, matches, best streak and time played; then number tiles for points and rallies and for the wins by opponent. The tiles have no lower edge, because nobody can tap them. Over a paused match the tabs lead to the achievements and the bottom row is away. ${NOTE}`,
-    obligations: ['Name, level, rank and the bottom row are shown by own-profile; the achievements over the pause list by stats-achievements.'], expectations: [
+    ...numbersMeta, ...decl('stats-stats'), title: 'My profile · statistics', description: `The numbers under the picture (#3076): a card with wins and losses, the bar between them and the win rate, matches, best streak and time played; then number tiles for points and rallies and for the wins by opponent. The tiles have no lower edge, because nobody can tap them. Over a paused match the bottom row is away. ${NOTE}`,
+    obligations: ['Name, level, rank and the bottom row are shown by own-profile; the achievements by the Goals cases.'], expectations: [
       { state: 'stats', selector: '#m-me #pf-stats .st-tile', absent: '#pf-stats canvas, #pf-stats svg' },
-      { state: 'no-tabs', selector: '#m-me > .tab-head[hidden]', also: '#me-actions:not([hidden]) #me-edit' },
       { state: 'wins', selector: '.st-result [data-stat="wins"] + [data-stat="losses"]', also: '.st-result + .st-bar i' },
       { state: 'facts', selector: '.st-facts [data-stat="rate"] + [data-stat="games"] + [data-stat="streak"] + [data-stat="time"]' },
       { state: 'play', selector: '[data-stat="points"] + [data-stat="smashes"] + [data-stat="rally"] + [data-stat="touches"]', absent: '#pf-stats :is([data-stat="gold"],[data-stat="faults"])' },
       { state: 'opponents', selector: '.st-opponents > [data-stat="botEasy"] + [data-stat="botMedium"] + [data-stat="botHard"] + [data-stat="online"] + [data-stat="tournaments"]' },
-      { state: 'pause', selector: '#m-me > .tab-head:not([hidden]) button[data-tab="stats"][aria-selected="true"]', also: '#me-tabs button[data-tab="ach"]', absent: '#me-actions:not([hidden])', act: numbers(PLAYED, 'pause') },
+      { state: 'pause', selector: '#m-me #pf-stats .st-tile', absent: '#me-actions:not([hidden])', act: numbers(PLAYED, 'pause') },
     ], mount: fixture => mountNumbers(fixture, PLAYED),
   },
   {
@@ -213,12 +213,10 @@ export const stats: LibraryCase[] = [
     },
   },
   {
-    ...meta, ...decl('stats-achievements'), title: 'Stats · achievements', description: `Achievement grid ordered by claimable gold, next-tier progress, completed, untouched and undiscovered rows. From the home entry the screen shows the achievements only (#2325 T4); over the pause list a tab leads to My profile with the running statistics (#3076). Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
+    ...meta, ...decl('stats-achievements'), title: 'Goals · achievements', description: `Achievement grid ordered by claimable gold, next-tier progress, completed, untouched and undiscovered rows. The list is the third tab of Goals (#3085); over the pause list it counts the running match and offers no claims. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,
      obligations: ['Every achievement definition itself is catalogued by registry-achievements.'], expectations: [
-      { state: 'achievements', selector: '#m-stats #pf-ach .achr', absent: '#m-stats #pf-stats' },
-      { state: 'achievements', selector: '#m-stats #st-tabs[hidden]' },
+      { state: 'achievements', selector: '#m-quests-screen #pf-ach .achr', also: '#goals-tab-ach[aria-selected="true"]' },
       { state: 'achievements', selector: '#pf-ach .achr small .ach-part' },
-      { state: 'tab-switch', selector: '#st-tabs:not([hidden]) button[data-tab="ach"][aria-selected="true"]', also: '#st-tabs button[data-tab="stats"]', act: reopen('pause') },
       { state: 'order-claimable', act: reopen('menu'), selector: '#pf-ach [data-ach="wins"].claimable' },
       { state: 'order-progress', act: reopen('menu'), selector: '#pf-ach [data-ach="points"] .pbar' },
       { state: 'order-complete', act: reopen('menu'), selector: '#pf-ach [data-ach="games"] .mark', absent: '#pf-ach [data-ach="games"] .pbar' },
@@ -238,8 +236,8 @@ export const stats: LibraryCase[] = [
   {
     ...meta, ...decl('stats-origin'), title: 'Achievements · opened from menu or pause', description: `Close returns to the opener and restores the title. ${NOTE}`,
      obligations: [], expectations: [
-      { state: 'from-menu', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('menu')(); click('#st-back'); } },
-      { state: 'from-pause', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('pause')(); click('#st-back'); } },
+      { state: 'from-menu', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('menu')(); click('#quest-close'); } },
+      { state: 'from-pause', selector: '#m-title', text: 'Wobble Beach', act: () => { reopen('pause')(); click('#quest-close'); } },
     ], mount: fixture => mountStatsScreen(fixture, 'menu'),
   },
 ];

@@ -3,7 +3,7 @@ import { screenDef } from '../../../src/ui/screens/defs';
 
 describe('canonical screen definitions', () => {
   it('reuses Back for primary focus and preserves distinct primary controls', () => {
-    expect(screenDef('m-stats')).toEqual({ id: 'm-stats', group: 'menu', primary: 'st-back' });
+    expect(screenDef('m-quests-screen')).toEqual({ id: 'm-quests-screen', group: 'menu', primary: 'quest-close' });
     expect(screenDef('m-replay-viewer')).toEqual({ id: 'm-replay-viewer', group: 'menu', primary: 'replay-toggle' });
     expect(screenDef('m-me')).toEqual({ id: 'm-me', group: 'menu', primary: 'me-edit' });
     expect(screenDef('online-pause')).toEqual({ id: 'online-pause', group: 'overlay' });

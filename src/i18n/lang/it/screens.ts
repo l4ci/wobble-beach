@@ -168,7 +168,6 @@ export const itScreens = {
   'screens.ach.claimAria': "Riscuoti {gold} oro per {name}",
   'screens.ach.claimedTitle': "+{gold} oro",
   'screens.ach.rewardReady': "Ricompensa pronta: {gold} oro",
-  'screens.ach.openClaims': "{n} {n|ricompensa|ricompense} da riscuotere",
   'screens.shop.owned': 'Posseduto',
   'screens.shop.notOwned': 'Non posseduto',
   'screens.shop.short': 'Mancano {missing} oro',

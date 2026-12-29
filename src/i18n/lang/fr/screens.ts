@@ -169,7 +169,6 @@ export const frScreens = {
   "screens.ach.claimAria": "Prendre {gold} or pour {name}",
   "screens.ach.claimedTitle": "+{gold} or",
   "screens.ach.rewardReady": "Récompense prête : {gold} or",
-  "screens.ach.openClaims": "{n} {n|récompense|récompenses} à prendre",
   "screens.shop.owned": "Déjà possédé",
   "screens.shop.notOwned": "Non possédé",
   "screens.shop.short": "Il manque {missing} or",

@@ -76,7 +76,6 @@ const SCREEN_META = {
   'm-account': { group: 'menu', primary: { back: true }, path: '/profile/account', backButton: 'ac-back', brand: true, zoom: true, rerender: true },
   'm-profile': { group: 'menu', primary: { back: true }, path: '/profile', backButton: 'pf-back', brand: true, zoom: true, rerender: true },
   'm-quests-screen': { group: 'menu', primary: { back: true }, path: '/quests', backButton: 'quest-close', brand: true, zoom: true, rerender: true },
-  'm-stats': { group: 'menu', primary: { back: true }, path: '/profile/achievements', backButton: 'st-back', brand: true, zoom: true, rerender: true },
   // The pause board's X resumes (#1204); Escape and pad B click it. Resuming is no history step.
   'm-pause': { route: 'pause', group: 'menu', primary: 'p-resume', backButton: 'p-close', directBack: true },
   'm-news': { route: 'news', group: 'menu', primary: { back: true }, backButton: 'm-news-back', brand: true, zoom: true, rerender: true },
@@ -105,6 +104,8 @@ export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' 
 export const FORMER_INVITE_PATH = '/profile/invite';
 /** The former address of the statistics, which are on My profile (#3076). */
 export const FORMER_STATS_PATH = '/profile/stats';
+/** The former address of the achievements, which are a tab of Goals (#3085). */
+export const FORMER_ACHIEVEMENTS_PATH = '/profile/achievements';
 /** Whether the session decides this static address (`session`): a first load holds it until the account is known. */
 export const sessionGatedPath = (path: string): boolean => path === FORMER_INVITE_PATH || screensWhere('session').some(id => screenMeta(id).path === path);
 

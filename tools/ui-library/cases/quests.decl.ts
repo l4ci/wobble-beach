@@ -6,10 +6,11 @@ import { caseDeclaration, kase } from '../case-declaration.ts';
 export const order = 1;
 export const caseDecls = [
   ...QUEST_HELP_KINDS.map(kind => kase(`quests-help-${kind}`, 'closed', 'open')),
-  ...['badge', 'claims', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
+  ...['badge', 'claims', 'no-profile', 'purist', 'long-name', 'nudge'].map(state => kase(`quests-home-${state}`, state)),
   kase('quests-icons', ...QUEST_ICON_NAMES),
   kase('quests-home', 'entry'),
-  kase('home-menu-badges', 'quests-gold', 'quests-red', 'quests-check', 'quests-saving', 'achievements-gold'),
+  kase('home-menu-badges', 'goals-both', 'goals-achievements'),
+  kase('goals-tabs', 'opens-on-gold', 'achievements', 'today'),
   kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'claimable', 'complete-pending', 'credited'].flatMap(phase => ['mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
   ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red', 'claim-offline', 'event-open', 'event-claimable', 'event-credited', 'event-ended'].map(state => kase(`quests-${state}`, state))
@@ -23,7 +24,7 @@ export const obligations: readonly Obligation[] = [
   at('src/render/icons/registry.ts', 'state:DrawnIcon.paint.quest', 'standalone quest paint', [...QUEST_ICON_NAMES], ['quests-icons']),
   at('src/render/icons/registry.ts', 'state:DrawnIcon.paint.quest-check', 'credited quest mark paint', ['credited'], ['quests-daily-credited-mobile']),
   at('src/render/icons/registry.ts', 'state:DrawnIcon.paint.quest-saving', 'saving quest mark paint', ['complete-pending'], ['quests-daily-complete-pending-mobile']),
-  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'claims', 'all-done', 'pending', 'no-profile', 'unknown', 'purist', 'long-name', 'nudge'], ['quests-home', 'quests-home-badge', 'quests-home-claims', 'quests-home-all-done', 'quests-home-pending', 'quests-home-no-profile', 'quests-home-unknown', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge']),
+  at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'claims', 'no-profile', 'purist', 'long-name', 'nudge', 'goals-both', 'goals-achievements'], ['quests-home', 'quests-home-badge', 'quests-home-claims', 'quests-home-no-profile', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge', 'home-menu-badges']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
   at(`${C}quests.ts`, 'ui-module', 'quest list', ['open', 'in-progress', 'claimable', 'complete-pending', 'credited', 'claim-offline', 'period-tabs', 'corner-close'], ['quests-claim-offline', 'quests-daily-open-mobile', 'quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-daily-complete-pending-mobile', 'quests-daily-credited-mobile', 'quests-pause']),
   at(`${C}quest-icons.ts`, 'ui-module', 'quest icons by goal unit', [...QUEST_ICON_NAMES], ['quests-icons']),
@@ -40,5 +41,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
   at(tip, 'control:create:button@mountRichHelpTip', 'quest help button', ['closed', 'open'], [...QUEST_HELP_CASES]),
   at(`${C}quest-help.ts`, 'ui-module', 'quest help panel content', ['closed', 'open'], [...QUEST_HELP_CASES]),
-  at(`${U}main-menu.ts`, 'screen:m-step1', 'home badge colours (#1680)', ['quests-gold', 'quests-red', 'quests-check', 'quests-saving', 'achievements-gold'], ['home-menu-badges']),
+  at(`${U}main-menu.ts`, 'screen:m-step1', 'gold badge of Goals (#3085)', ['goals-both', 'goals-achievements'], ['home-menu-badges']),
+  ...([['daily', 'today'], ['weekly', 'opens-on-gold'], ['ach', 'achievements']] as const).map(([tab, state]) => at(`${C}goal-claims.ts`, `registry:GOALS_TABS.${tab}`, 'tab of Goals', [state], ['goals-tabs'])),
+  at(`${C}goal-claims.ts`, 'ui-module', 'gold to collect per tab', ['opens-on-gold', 'achievements', 'today'], ['goals-tabs']),
 ];

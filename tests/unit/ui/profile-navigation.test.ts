@@ -1,25 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountProfile } from '../../../src/ui/screens/profile';
-import { mountStats } from '../../../src/ui/screens/stats';
 import { newProfileStats } from '../../../src/profile/model';
 import { toast } from '../../../src/ui/components/toast';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
 import type { BoardView } from '../../../src/ui/contracts/board';
 import type { ProfilePorts } from '../../../src/ui/screens/profile';
-import type { StatsPorts } from '../../../src/ui/screens/stats';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
-const tabRowMock = vi.hoisted(() => vi.fn());
-vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: tabRowMock }));
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 /** Tab ids and the selected id of the last `tabRow` call for this host. */
-function tabsOf(host: unknown): { ids: string[]; active: string } {
-  const call = [...tabRowMock.mock.calls].reverse().find(c => c[0] === host)!;
-  return { ids: (call[1] as { id: string }[]).map(x => x.id), active: call[2] as string };
-}
 
 function setup(opts: { purist?: boolean; phase?: 'menu' | 'paused'; board?: BoardView } = {}) {
   const { get, document } = fakeDom({ hidden: true, absent: [/^pf-tab/, /^pf-board/, 'pf-head', 'pf-list', 'pf-new', 'pf-account', 'pf-invite'] });
@@ -27,23 +19,20 @@ function setup(opts: { purist?: boolean; phase?: 'menu' | 'paused'; board?: Boar
   vi.stubGlobal('Option', class {});
   const profile = { id: 'p1', name: 'Valid', color: 'Orange' as const, ball: 'ball:white' as const, country: 'DE', inventory: [] as string[], skin: { id: 'bumps', parts: [] as string[] } };
   // Like the router: the shown card is visible, the other cards are hidden.
-  const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-stats', 'm-me']) get(card).hidden = card !== id; });
+  const show = vi.fn((id: string) => { for (const card of ['m-profile', 'm-me']) get(card).hidden = card !== id; });
   const refreshButton = vi.fn(), applyProfileToPlayer1 = vi.fn(), applyColors = vi.fn(), syncProfiles = vi.fn(), render = vi.fn();
   const setName = vi.fn((name: string) => { profile.name = name; });
-  const showOwnProfile = vi.fn(), showStats = vi.fn();
+  const showOwnProfile = vi.fn();
   const homeReturn = { to: vi.fn(), title: vi.fn() };
-  const ctx = fakePorts<ProfilePorts & StatsPorts>({ session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
+  const ctx = fakePorts<ProfilePorts>({ session: { profile, profiles: [profile], stats: { p1: newProfileStats() }, mode: 'bot' },
     query: { features: { achievements: !opts.purist, progression: !opts.purist }, phase: opts.phase ?? 'menu' }, router: { show }, home: homeReturn,
-    recentUnlocks: { ids: () => ['wins'] },
     cloud: opts.board ? { account: { view: { enabled: true, session: null, status: 'idle', pendingConfirmation: false, busy: false } }, board: { view: () => opts.board! } } : null,
-    actions: { applyProfileToPlayer1, applyColors, showOwnProfile, showStats }, profileActions: { refreshButton, setName },
+    actions: { applyProfileToPlayer1, applyColors, showOwnProfile }, profileActions: { refreshButton, setName },
     screens: { matchSetup: { render, prepare: vi.fn() }, tournamentSetup: { render, syncProfiles } },
   });
-  let stats: ReturnType<typeof mountStats> | undefined;
   const screen = mountProfile(document.createElement() as unknown as HTMLElement, ctx);
   const home = vi.fn(), pauseList = vi.fn();
-  stats = mountStats(document.createElement() as unknown as HTMLElement, ctx, from => { if (from === 'pause') pauseList(); else home(); });
-  return { ctx, screen, stats, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, showOwnProfile, showStats, profile };
+  return { ctx, screen, home, homeReturn, pauseList, get, document, show, refreshButton, applyProfileToPlayer1, applyColors, syncProfiles, render, setName, showOwnProfile, profile };
 }
 
 describe('closing the editor', () => {
@@ -148,46 +137,5 @@ describe('profile deletion box', () => {
     expect(s.get('pf-del-box').hidden).toBe(true); expect(s.get('pf-del-go').disabled).toBe(true);
     s.get('pf-del').fire('click');
     expect(s.get('pf-del-text').textContent, 'expected #pf-del-text to contain Mia').toContain('Mia');
-  });
-});
-
-describe('achievements screen', () => {
-  it('has a tab row over the pause list only; its statistics tab opens My profile there (#3076)', () => {
-    const s = setup();
-    s.stats.show('menu');
-    expect(s.get('st-tabs').hidden).toBe(true);
-    s.stats.show('pause');
-    expect(s.get('st-tabs').hidden).toBe(false);
-    expect(s.get('m-title').textContent).toBe('Erfolge');
-    expect(tabsOf(s.get('st-tabs'))).toEqual({ ids: ['stats', 'ach'], active: 'ach' });
-    (tabRowMock.mock.lastCall![3] as (id: string) => void)('stats');
-    expect(s.showStats).toHaveBeenCalledExactlyOnceWith('pause', 'stats');
-  });
-  it('closes to its opener and forgets it', () => {
-    const s = setup();
-    s.stats.show('menu');
-    s.get('st-back').fire('click');
-    expect(s.home).toHaveBeenCalledOnce();
-    s.stats.show('pause');
-    expect(s.stats.from()).toBe('pause');
-    s.get('st-back').fire('click');
-    expect(s.pauseList).toHaveBeenCalledOnce();
-    expect(s.home).toHaveBeenCalledOnce();
-    expect(s.stats.from()).toBe('menu');
-  });
-});
-
-describe('achievement order by origin', () => {
-  const icons = (html: string) => [...html.matchAll(/data-ach="(\w+)"/gu)].map(m => m[1]);
-  it('moves recent unlocks first only from the pause list', () => {
-    const s = setup();
-    s.stats.show('menu');
-    const fixed = icons(s.get('pf-ach').innerHTML);
-    s.stats.show('pause');
-    const moved = icons(s.get('pf-ach').innerHTML);
-    expect(moved[0]).toBe('wins');
-    expect([...moved].sort()).toEqual([...fixed].sort());
-    s.stats.show('menu');
-    expect(icons(s.get('pf-ach').innerHTML)).toEqual(fixed);
   });
 });

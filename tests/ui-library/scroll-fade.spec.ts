@@ -249,7 +249,7 @@ test('the tournament body and horizontal bracket use the shared fade', async ({ 
 });
 
 for (const [id, selector] of [
-  ['stats-achievements', '#m-stats'], ['news', '#m-news'],
+  ['stats-achievements', '#m-quests-screen'], ['news', '#m-news'],
   ['settings-default', '#m-settings'], ['onboarding', '#m-onboard'],
   ['wardrobe-owned', '#inv-cats'], ['wardrobe-season-overlap', '#inv-subcats'],   // the running seasons, the only second row left (#2934)
 ]) {

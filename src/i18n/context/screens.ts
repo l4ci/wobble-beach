@@ -180,7 +180,6 @@ export const ctxScreens = {
   'screens.ach.claimAria': "Aria label (not visible) of the claim button on an achievement row. {gold} is the gold amount, {name} the achievement name.",
   'screens.ach.claimedTitle': "Toast title after claiming an achievement reward. {gold} is the gold paid. Max ~14 characters.",
   'screens.ach.rewardReady': "Own line below the achievement unlock toast text: the tier pays gold that the player can claim on the achievements screen. {gold} is a whole number. Max ~28 characters.",
-  'screens.ach.openClaims': "Accessible name suffix of the home Achievements entry: how many achievements have gold to claim. {n} is a number; plural {n|one|other} picks singular for 1. Max ~26 characters.",
   'screens.ach.maxed': 'Caption of a maxed-out achievement: highest tier reached; {value} is the final count or value. Max ~24 characters.',
   'screens.ach.hiddenTitle': 'Title of a hidden achievement card that is not unlocked yet. Max ~28 characters.',
   'screens.ach.hiddenSub': 'Sub line of a hidden achievement card; a teaser to find out what unlocks it. Max ~36 characters.',

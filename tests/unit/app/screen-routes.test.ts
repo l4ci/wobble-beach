@@ -92,7 +92,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   const app = createAppState({ createFxState, rng: seededRng(1) });
   app.session.profile = profile as NonNullable<typeof app.session.profile>;
   let visible: string | null = 'm-step1';
-  let statsFrom = 'menu', ownFrom = 'menu';
+  let ownFrom = 'menu';
   const router = { visible: () => visible, show: (id: string) => { visible = id; } };
   const openReplays = vi.fn((_on?: 'live' | 'replays') => { router.show('m-replays'); });
   const profileHandle = {
@@ -100,12 +100,9 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
     show: vi.fn((_from: string) => { visible = 'm-profile'; }), leave: vi.fn(),
   };
   const account = { show: vi.fn(() => { visible = 'm-account'; }) }, newProfile = { open: vi.fn(() => { visible = 'm-newprofile'; }) };
-  const statsHandle = {
-    show: vi.fn((from: string) => { visible = 'm-stats'; statsFrom = from; }), leave: vi.fn(() => { statsFrom = 'menu'; }), from: () => statsFrom,
-  };
   const menu = { menuOpen: () => true, openMenu: vi.fn(), showContainer: vi.fn(), closeMenu: vi.fn() };
   const quests = { leave: vi.fn() };
-  const openQuests = vi.fn((_from: string) => { visible = 'm-quests-screen'; });
+  const openQuests = vi.fn((_from: string, _tab?: string) => { visible = 'm-quests-screen'; });
   const focusQuests = vi.fn();
   const notice = vi.fn(), focusPauseStats = vi.fn(), openLeaderboard = vi.fn((_from: string) => { visible = 'm-leaderboard'; });
   let accountEnabled = true, rankedModes = false;
@@ -117,15 +114,15 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   let signedIn = true, watching = false, cupRoom: string | null = null;
   const friends = { open: vi.fn((_tab?: string) => { visible = 'm-friends'; }) };
   const routes = createScreenRoutes({
-    session: app.session, router, menu, profile: profileHandle, account, newProfile, stats: statsHandle, settings: { target: () => null },
+    session: app.session, router, menu, profile: profileHandle, account, newProfile, settings: { target: () => null },
     leave: createScreenLeave({
-      replay: { open: () => false, close: vi.fn() }, watch: { open: () => watching, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, stats: statsHandle, ownProfile, profile: profileHandle,
+      replay: { open: () => false, close: vi.fn() }, watch: { open: () => watching, close: vi.fn() }, quests: { hidden: () => true, leave: quests.leave }, ownProfile, profile: profileHandle,
       inventory: { close: vi.fn() }, settings: { target: () => null, close: vi.fn() },
     }),
     friends, signedIn: () => signedIn, watching: () => watching, cup: { room: () => cupRoom, list: () => { cupRoom = null; }, join: (room: string) => { cupRoom = room; } },
     openReplays, openInventory, openWardrobe, wardrobeStartTab: () => wardrobeStartTab(showcase.seasons ?? [], showcase.upTo), screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(), notice, openQuests, focusQuests, focusPauseStats, pause: vi.fn(), entryIdentity: () => undefined, accountEnabled: () => accountEnabled, rankedModes: () => rankedModes, adminAllowed: () => false, openLeaderboard, player, ownProfile, leaderboardFrom: () => leaderboardFrom,
   } as unknown as Parameters<typeof createScreenRoutes>[0]);
-  return { openReplays, account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, offerRankedModes: () => { rankedModes = true; }, profile: profileHandle, stats: statsHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
+  return { openReplays, account, newProfile, friends, signOut: () => { signedIn = false; }, watch: () => { watching = true; }, ownProfile, player, setLeaderboardFrom: (from: string) => { leaderboardFrom = from; }, app, routes, notice, openQuests, focusQuests, focusPauseStats, openLeaderboard, openInventory, openWardrobe, disableAccount: () => { accountEnabled = false; }, offerRankedModes: () => { rankedModes = true; }, profile: profileHandle, quests, menu, visibleScreen: () => visible, setVisible: (id: string) => { visible = id; } };
 }
 const at = (path: string) => new URL(`https://game.test/de/#${path}`);
 const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrSt-_';
@@ -163,26 +160,26 @@ it('opens the running matches, and the watched one only while there is one (#289
 });
 
 describe('stats screen routes', () => {
-  it('opens the achievements on m-stats and reports their address', () => {
+  it.each(['initial', 'history'] as const)('the former address of the achievements opens Goals on their tab, and the address becomes /quests (#3085, %s)', source => {
     const f = routeFixture();
-    f.routes.apply(at('/profile/achievements'), 'initial');
-    expect(f.visibleScreen()).toBe('m-stats');
-    expect(f.stats.show).toHaveBeenCalledExactlyOnceWith('menu');
-    expect(f.routes.route()).toBe('/profile/achievements');
+    f.routes.apply(at('/profile/achievements'), source);
+    expect(f.visibleScreen()).toBe('m-quests-screen');
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu', 'ach');
+    expect(f.routes.route()).toBe('/quests');
   });
   it.each(['initial', 'history'] as const)('the former address of the statistics opens My profile, and the address becomes /me (#3076, %s)', source => {
     const f = routeFixture();
     f.routes.apply(at('/profile/stats'), source);
     expect(f.visibleScreen()).toBe('m-me');
     expect(f.ownProfile.open).toHaveBeenCalledExactlyOnceWith('menu');
-    expect(f.stats.show).not.toHaveBeenCalled();
+    expect(f.openQuests).not.toHaveBeenCalled();
     expect(f.routes.route()).toBe('/me');
   });
   it('reports /profile/achievements as unavailable when achievements are off', () => {
     const f = routeFixture();
     f.app.session.purist = true;
     f.routes.apply(at('/profile/achievements'), 'initial');
-    expect(f.stats.show).not.toHaveBeenCalled();
+    expect(f.openQuests).not.toHaveBeenCalled();
     expect(f.visibleScreen()).toBe('m-step1');
   });
   it('shows the 404 screen for an unknown hash route instead of staying on the current screen', () => {
@@ -265,26 +262,23 @@ describe('My profile and the achievements opened from the pause list', () => {
     f.setVisible(visible);
     return f;
   };
-  const PATHS = ['/me', '/profile/stats', '/profile/achievements'];
+  const PATHS = ['/me', '/profile/stats', '/profile/achievements', '/quests'];
   it.each(PATHS)('allows %s over a paused match without a leave prompt', path => {
     expect(paused('m-pause').routes.requiresLeave(at(path))).toBe(false);
   });
-  it('keeps the pause as the opener from one tab to the other and back by history', () => {
+  it('opens My profile and the achievements tab over the pause list', () => {
     const f = paused('m-pause');
     f.routes.apply(at('/profile/stats'), 'history');
     expect(f.ownProfile.open).toHaveBeenLastCalledWith('pause');
-    expect(f.routes.requiresLeave(at('/profile/achievements'))).toBe(false);
+    f.setVisible('m-pause');
     f.routes.apply(at('/profile/achievements'), 'history');
-    expect(f.stats.show).toHaveBeenLastCalledWith('pause');
-    expect(f.routes.requiresLeave(at('/me'))).toBe(false);
-    f.routes.apply(at('/me'), 'history');
-    expect(f.ownProfile.open).toHaveBeenLastCalledWith('pause');
+    expect(f.openQuests).toHaveBeenLastCalledWith('pause', 'ach');
   });
-  it.each([['m-me', 'ownProfile'], ['m-stats', 'stats']] as const)('focuses the pause entry when history returns from %s to the pause route', (screen, handle) => {
-    const f = paused(screen);
+  it('focuses the pause entry when history returns from My profile to the pause route', () => {
+    const f = paused('m-me');
     f.routes.apply(at('/match/bot/pause'), 'history');
     expect(f.focusPauseStats).toHaveBeenCalledOnce();
-    expect(f[handle].leave).toHaveBeenCalledOnce();
+    expect(f.ownProfile.leave).toHaveBeenCalledOnce();
   });
   it.each(PATHS)('still asks before it leaves a live match for %s from elsewhere', path => {
     const f = paused('m-step1');
@@ -380,7 +374,7 @@ describe('quests history routes (#2307)', () => {
   it.each(['initial', 'history'] as const)('opens /quests on %s and reports its own address', source => {
     const f = routeFixture();
     f.routes.apply(at('/quests'), source);
-    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu');
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu', undefined);
     expect(f.visibleScreen()).toBe('m-quests-screen');
     expect(f.routes.route()).toBe('/quests');
   });
@@ -406,7 +400,7 @@ describe('quests history routes (#2307)', () => {
     f.setVisible('m-pause');
     expect(f.routes.requiresLeave(at('/quests'))).toBe(false);
     f.routes.apply(at('/quests'), 'history');
-    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('pause');
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('pause', undefined);
     expect(f.routes.requiresLeave(at('/quests'))).toBe(false);
     expect(f.routes.requiresLeave(at('/credits'))).toBe(true);
     f.routes.apply(at('/match/bot/pause'), 'history');
@@ -453,7 +447,7 @@ describe('2521 first-load Friends held until the account is ready', () => {
   const facts: NavFacts = {
     href: 'https://game.test/de/', hasProfile: true, accountEnabled: true, accountReady: false, sessionUnknown: false, conn: { phase: 'idle', code: '', quick: false }, runnerLive: false,
     visible: null, route: '', matchPhase: 'menu', attract: false, mode: 'bot', settingsTarget: false,
-    from: { stats: 'menu', ownProfile: 'menu', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
+    from: { ownProfile: 'menu', profile: 'step1', leaderboard: 'direct', playtest: null }, initialReplay: false,
   };
   const NO_LINKS = { login: null, deletion: null, hint: null };
   const first = (path: string) => ({ kind: 'intake', url: at(path).href, source: 'initial', links: NO_LINKS }) as const;

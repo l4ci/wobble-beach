@@ -1,9 +1,7 @@
 import type { deQuests } from '../de/quests';
 import type { Msg } from '../../types';
 export const plQuests = {
-  "quests.title": "Zadania",
-  "quests.openCount": "{n} {n|otwarte zadanie|otwarte zadania|otwartych zadań}",
-  "quests.allDone": "Wszystkie zadania wykonane",
+  "quests.title": 'Cele',
   "quests.daily": "Dzisiaj",
   "quests.weekly": "W tym tygodniu",
   "quests.profile": "Profil",
@@ -55,7 +53,6 @@ export const plQuests = {
   "quests.help.W04": "Graj przeciw botowi na dowolnym poziomie. Liczba meczów do ukończenia bez poddania się: {n}.",
   "quests.help.W05": "Ukończ mecze bez poddania się. Wymagana liczba: {n}.",
   "quests.help.W15": "Ukończ bez poddania się {n} mecze wydarzenia tego tygodnia, {name}, przeciw botowi na dowolnym poziomie lub online. Wygrana nie jest wymagana. Zadanie kończy się wraz z wydarzeniem.",
-  "quests.summary": "Zadania, dzisiaj {daily} z 3, w tym tygodniu {weekly} z {weeklyTotal}",
   "quests.ready": "Zadanie wykonane: odbierz {n} złota",
   "quests.claimed": "+{n} złota",
   "quests.claimAria": "Odbierz {n} złota za {name}",
