@@ -11,6 +11,7 @@ export const daBonusRun = {
   'bonusRun.step3': 'Den næste modstander er stærkere.',
   'bonusRun.rule': 'Taber du en kamp, er løbet slut.',
   'bonusRun.start': 'Start',
+  'bonusRun.fight': 'Kæmp!',
   'bonusRun.resume': 'Fortsæt',
   'bonusRun.playAgain': 'Spil igen',
   'bonusRun.newRun': 'Nyt løb',

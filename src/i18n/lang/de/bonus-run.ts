@@ -11,6 +11,7 @@ export const deBonusRun = {
   'bonusRun.step3': 'Der nächste Gegner ist stärker.',
   'bonusRun.rule': 'Verlierst du ein Match, ist der Lauf vorbei.',
   'bonusRun.start': 'Start',
+  'bonusRun.fight': 'Kampf!',
   'bonusRun.resume': 'Weiter',
   'bonusRun.playAgain': 'Nochmal spielen',
   'bonusRun.newRun': 'Neuer Lauf',

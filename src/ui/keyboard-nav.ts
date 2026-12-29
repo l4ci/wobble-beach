@@ -74,6 +74,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
         if (cur.tagName !== 'A') kbRefocus(v.id);   // buttons: native; links follow natively, without refocus
         return;
       }
+      if (e.repeat) return;   // one press, one click: a held Enter must not also press the button that takes its place (#3092)
       // Like the pad's confirm: only a primary the focus could reach. An open modal dialog keeps the screen's primary out of
       // that list, so Enter with the focus on the page body never starts what sits behind it (`inert` does not stop click()).
       const p = primaryOf(v); if (p && items.includes(p)) { e.preventDefault(); p.click(); kbRefocus(); }

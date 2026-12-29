@@ -286,6 +286,15 @@ it('ignores the Enter that commits an IME composition', () => {
   expect(t.primary.click).toHaveBeenCalledOnce();
 });
 
+it('a held Enter does not press the main button again and again (#3092)', () => {
+  const t = setup(), preventDefault = vi.fn();
+  (document as unknown as { activeElement: unknown }).activeElement = null;
+  t.keyboard.menuKey({ code: 'Enter', repeat: true, preventDefault } as unknown as KeyboardEvent);
+  expect(t.primary.click).not.toHaveBeenCalled();
+  t.keyboard.menuKey({ code: 'Enter', repeat: false, preventDefault } as unknown as KeyboardEvent);
+  expect(t.primary.click).toHaveBeenCalledOnce();
+});
+
 // #1818: Escape from the career returns to the play screen; the screen change and the Escape action each schedule a refocus.
 // The play screen puts the focus back on the career card first; a later refocus keeps a focus that moved onto the visible
 // screen after it was scheduled, instead of asking the screen's primary again (its one-shot target is spent by then).

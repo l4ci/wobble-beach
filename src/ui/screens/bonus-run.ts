@@ -7,7 +7,7 @@ import { closeButton } from '../components/close-button';
 import { drawFigures } from '../components/figure-canvases';
 import { bonusListHtml, bonusName, bonusText, groupLabel, marksHtml, stripHtml } from '../components/run-marks';
 import type { SessionQuery } from '../context';
-import type { BonusRunCourse, BonusRunPorts, RunMatchEnd, RunRivalView, RunView } from '../contracts/bonus-run';
+import type { BonusRunCourse, BonusRunPorts, RunRivalView, RunView } from '../contracts/bonus-run';
 import { esc, replay } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import type { HomeReturn, ScreenRouter } from '../router';
@@ -49,7 +49,7 @@ function bodyHtml(v: RunView, chosen: RunBonusId | null): string {
 /** Who is on the canvases of a view, in their order. */
 const shownRivals = (v: RunView): readonly RunRivalView[] => v.kind === 'start' ? v.rivals : v.kind === 'due' ? [v.next] : v.kind === 'result' ? [...(v.end === 'stopped' ? [] : [v.last]), ...v.beaten.slice(-SHOWN)] : [];
 const goLabel = (v: RunView, chosen: RunBonusId | null): string =>
-  v.kind === 'start' ? t('bonusRun.start') : v.kind === 'result' ? t('bonusRun.newRun') : v.kind === 'due' ? t(v.again ? 'bonusRun.playAgain' : 'bonusRun.resume')
+  v.kind === 'start' ? t('bonusRun.start') : v.kind === 'result' ? t('bonusRun.newRun') : v.kind === 'due' ? t(v.open ? 'bonusRun.resume' : v.again ? 'bonusRun.playAgain' : 'bonusRun.fight')
     : chosen ? t('bonusRun.take', { name: bonusName(chosen) }) : t('bonusRun.tap');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -61,7 +61,7 @@ export interface BonusRunScreenPorts {
 }
 
 /** The Bonus Run (#2976): how it works, the choice after a win, the match that is due, the result; and the strip beside the court. */
-export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): ScreenHandle & { open(): void; started(): void; interrupted(): void; left(end: RunMatchEnd): void } {
+export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): ScreenHandle & { open(): void; started(): void; interrupted(): void; left(): void } {
   const el = insertCard(root, BONUS_RUN_DEF.id, HTML), course: BonusRunCourse | undefined = ctx.bonusRun?.course;
   const body = el.querySelector<HTMLElement>('.br-body')!, yours = el.querySelector<HTMLElement>('.br-yours')!, go = el.querySelector<HTMLButtonElement>('#br-go')!;
   const strip = insertBefore('help', 'run-strip', '<div id="run-strip" hidden></div>');
@@ -91,10 +91,13 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-bonus]')?.dataset.bonus as RunBonusId | undefined;
     if (id) { chosen = id; render(); }
   });
-  go.addEventListener('click', () => {
+  // One press takes the card, another one starts the match: a held key and the second press of a double click do nothing.
+  go.addEventListener('keydown', e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
+  go.addEventListener('click', e => {
     const kind = course?.view().kind;
+    if (kind === 'due' && e.detail > 1) return;
     if (kind === 'cards') { if (chosen) course!.take(chosen); } else if (kind === 'due') course!.play(); else course?.start();
-    render();   // a match whose code or outfits did not load leaves this card open: it now shows the match that is due
+    render();   // the next rival after a choice; also a match whose code or outfits did not load leaves this card open
   });
   el.querySelector('#br-back')!.addEventListener('click', () => { ctx.home.to('m-sub'); });
 
@@ -114,7 +117,7 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
     started() { drawMatch(true); },
     /** An online match took the place of the match of the run. */
     interrupted() { drawMatch(false); },
-    /** Back from a match of the run: the cards, the match again or the result. */
-    left(end) { drawMatch(false); if (!course?.left(end)) open(); },
+    /** Back from a match of the run: the cards, the match that is due or the result. */
+    left() { drawMatch(false); open(); },
   };
 }
