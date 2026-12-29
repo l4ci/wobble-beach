@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { RUN_BONUSES, RUN_BONUS_IDS } from '../../src/config/run-bonuses';
 import { BOT_FACTOR } from '../../src/data/economy';
+import { KEYS } from '../../src/storage/keys';
 import { installMenuPad } from '../support/menu-pad';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
@@ -303,5 +305,42 @@ test('@desktop @mobile from the tile through a run: one card shows it at home an
   await page.locator('#br-back').click();
   await expect(sub).toHaveText('Best: 1 win');
   await expect(notes).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('@desktop @mobile when no bonus is left a gold card waits over a reload and is paid once, by the lost match and not by its repeat (#3093)', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
+  const gold = () => page.evaluate(() => { const s = window.__wbDebug!.session(); return s.stats[s.profile!.id]!.gold; });
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 10_000 });
+  // The same run after 31 wins, with every bonus that goes together: the biggest body leaves net and ball at level 1.
+  const picks = RUN_BONUS_IDS.flatMap(id => Array<string>(id === 'net' || id === 'ball' ? 1 : RUN_BONUSES[id].levels.length).fill(id));
+  await page.evaluate(([key, all]) => {
+    const doc = JSON.parse(localStorage.getItem(key)!);
+    Object.assign(doc.runs[0], { wins: 31, picks: all, offer: [], lastOffer: [] });
+    localStorage.setItem(key, JSON.stringify(doc));
+  }, [KEYS.bonusRun, picks] as const);
+  const reload = async () => { await page.reload(); await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true); };
+  await reload();
+  await expect(page.locator('.br-card strong')).toHaveText(['Gold', 'XP']);
+  await page.locator('.br-card[data-bonus=gold]').click();
+  await expect(go).toHaveText('Take: Gold');
+  await go.click();
+  await expect(card.locator('.br-from')).toHaveText('Your card pays with this match: +5 gold');
+  await reload();
+  await expect(card.locator('.br-from')).toContainText('+5 gold');
+  const before = await gold();
+  await go.click();
+  await finish(page, 'rival');   // one point, given by Head Start: only the card pays
+  await expect(go).toHaveText('Play again', { timeout: 10_000 });
+  expect(await gold()).toBe(before + 5);
+  await expect(card.locator('.br-from')).toHaveCount(0);
+  await go.click();
+  await finish(page, 'rival');
+  await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
+  await expect(card.locator('.br-from')).toHaveText('From cards: +5 gold');
+  expect(await gold()).toBe(before + 5);
   expect(errors).toEqual([]);
 });
