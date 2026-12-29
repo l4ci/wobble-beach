@@ -173,6 +173,9 @@ modal-popup composition
 mode-select composition
 mode-select-career-complete composition
 mode-select-match-running composition
+mode-select-playtest composition
+mode-select-playtest-over composition
+mode-select-playtest-unreachable composition
 mode-select-purist composition
 mode-select-ranked composition
 mode-select-two composition

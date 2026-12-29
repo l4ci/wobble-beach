@@ -12,6 +12,7 @@ import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
 import { playtestRules, selectPlaytest } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
+import { loadFailed } from '../load-failed';
 import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
@@ -129,8 +130,18 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const withActiveNumbers = async (start: () => void): Promise<void> => {
     if (asking) return;
     asking = true;
-    try { await uiCtx.playtest?.feedback?.refresh(); } finally { asking = false; }
-    if (h.routing.router.visible() === 'm-playtest') start();
+    const from = h.routing.router.visible();   // the card, or the PLAY panel (#3084), which opens without the code of the playtest
+    try {
+      if (from === 'm-sub') await uiCtx.playtest?.load();
+      await uiCtx.playtest?.feedback?.refresh();
+    } catch { loadFailed(() => { if (h.routing.router.visible() === from) void withActiveNumbers(start); }, false); return; } finally { asking = false; }
+    if (h.routing.router.visible() === from) start();
+  };
+  let playtestLevel: number | null = null, playtestLoad: Promise<void> | null = null;
+  const loadPlaytest = async (): Promise<void> => {
+    const m = await loadPlaytestCode(h.input.inputApi, S);
+    const feedback = m.playtestFeedback(S);
+    if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
   };
   const uiCtx: UiContext = {
     fullscreen: createFullscreen({
@@ -163,16 +174,14 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       open: from => h.profileScreens.career.open(from),
     },
     playtest: {
-      // The board opens as from the lobby: both lead back to the play screens.
+      level: () => playtestLevel ?? S.level, pickLevel: level => { playtestLevel = level; },
+      // The board opens as from the lobby: without a history both lead back to the play screens.
       online: {
         quick: () => { void withActiveNumbers(() => { h.online.onlineActions.quick(undefined, true); h.menuScreens.onlineStatus.open('play'); }); },
         friend: () => { void withActiveNumbers(() => { h.online.onlineActions.host(playtestRules(S)); h.menuScreens.onlineStatus.open('lobby'); }); },
       },
-      load: async () => {
-        const m = await loadPlaytestCode(h.input.inputApi, S);
-        const feedback = m.playtestFeedback(S);
-        if (feedback) { uiCtx.playtest!.feedback = feedback; await feedback.refresh(); }
-      },
+      // Once for the card and the panel: a second port would keep its own votes.
+      load: () => playtestLoad ??= loadPlaytest().catch((error: unknown) => { playtestLoad = null; throw error; }),
       trial: {
         start: (trial, wanted) => h.match.session.startTrial(trial, { load: () => loadPlaytestCode(h.input.inputApi, S), wanted }),
         leave: () => { h.match.session.leaveTrial(); },

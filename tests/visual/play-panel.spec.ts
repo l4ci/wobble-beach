@@ -17,7 +17,7 @@ async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash
   if (!hash) await settleHome(page);
 }
 const panel = (page: Page) => page.locator('#m-sub');
-const tab = (page: Page, id: 'online' | 'solo' | 'two') => page.locator(`#play-tab-${id}`);
+const tab = (page: Page, id: 'online' | 'solo' | 'two' | 'playtest') => page.locator(`#play-tab-${id}`);
 const chosen = (page: Page) => page.locator('#m-sub [aria-current="true"]');
 
 test('#3084 AC-1/AC-12: PLAY opens the panel above the bar; the bar stays, the signpost, the quick row and the logo go @desktop @mobile', async ({ page }) => {
@@ -129,7 +129,7 @@ for (const [name, width, height, rows] of [['desktop', 1280, 800, 1], ['phone', 
       await page.evaluate(() => document.fonts.ready);
       await finishAnimations(page);
       const heights: number[] = [];
-      for (const id of ['online', 'solo', 'two'] as const) {
+      for (const id of ['online', 'solo', 'two', 'playtest'] as const) {
         await tab(page, id).click();
         const facts = await panel(page).evaluate(root => {
           const tiles = [...root.querySelectorAll<HTMLElement>('.play-tiles:not([hidden]) .modebtn:not([hidden])')], range = document.createRange();

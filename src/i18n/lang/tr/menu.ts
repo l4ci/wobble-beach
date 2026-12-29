@@ -54,6 +54,7 @@ export const trMenu = {
   "menu.main.friendsOnline": "{n} arkadaş çevrimiçi{n||}",
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Üç yeni hareketi dene',
+  'menu.mode.playtestMoves': 'Yeni hareketler',
   "menu.mode.groupSolo": "Tek başına",
   "menu.mode.groupTwo": "İki kişi",
   "menu.mode.online": "Online",

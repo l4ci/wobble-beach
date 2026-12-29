@@ -62,6 +62,7 @@ export const deMenu = {
   // mode choice
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Drei neue Aktionen testen',
+  'menu.mode.playtestMoves': 'Neue Aktionen',
   'menu.mode.groupSolo': 'Allein',
   'menu.mode.groupTwo': 'Zu zweit',
   'menu.mode.online': 'Online',

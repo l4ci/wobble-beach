@@ -1,6 +1,7 @@
 import type { UiContext } from '../../src/ui/context';
 import type { PlayTile } from '../../src/config/play-tiles';
-import type { SourceRef } from './types';
+import type { PlaytestPorts } from '../../src/ui/contracts/playtest';
+import type { FixtureContext, SourceRef } from './types';
 import { mountMainMenu } from '../../src/ui/screens/main-menu';
 import { mountAppControls } from '../../src/ui/components/app-controls';
 
@@ -27,6 +28,17 @@ export async function mountPlayPanel(ctx: UiContext, last?: PlayTile): Promise<R
   document.getElementById('menubtn')!.classList.add('hidden');   // as in the game: no match to return to
   showToolbar(ctx);
   return modes;
+}
+
+/** The ports of a running playtest whose server pairs its players and takes votes; the starts are emitted. */
+export function playtestPorts(fixture: FixtureContext): PlaytestPorts {
+  let level = 1;
+  return {
+    load: () => Promise.resolve(), level: () => level, pickLevel: value => { level = value; },
+    startBot: value => fixture.emit({ name: 'playtest.bot', value: String(value) }),
+    online: { quick: () => fixture.emit({ name: 'playtest.quick' }), friend: () => fixture.emit({ name: 'playtest.friend' }) },
+    feedback: { last: () => ({ votes: {}, comment: '' }), send: () => Promise.resolve(), due: () => false, holds: () => false, finished: () => {}, refresh: () => Promise.resolve(), offers: () => 'vote' as const, playsOnline: () => true },
+  };
 }
 
 /** The production toolbar on the page body, shown. */

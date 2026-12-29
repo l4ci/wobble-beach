@@ -5,6 +5,7 @@ import { defaultSettings } from '../storage/settings-codec';
 import type { Session } from '../game/state';
 import { onlineView } from '../game/online-match';
 import { botEvent } from '../game/weekly-event';
+import { isPlaytest } from '../game/playtest';
 import { offRecord, runMatch } from '../game/run-match';
 import { recordPlay } from '../profile/play-history';
 import { careerMatch } from '../game/career';
@@ -17,13 +18,21 @@ function startedTile(session: Session, mode: PlayHistoryMode): PlayTile | null {
   return policy.bracket ? 'cup' : policy.rated ? 'ranked' : quick ? 'quick' : 'friend';
 }
 
+/** The tile of a match the history leaves out (#3084): the Bonus Run and a playtest have one, two against two has none. */
+function offRecordTile(session: Session): PlayTile | null {
+  if (runMatch(session)) return 'run';
+  if (!isPlaytest(session)) return null;
+  return session.mode !== 'online' ? 'pt-bot' : onlineView(session).conn.quick ? 'pt-quick' : 'pt-friend';
+}
+
 /** Match-start callbacks already exclude refused starts and resumes. Weekly rules have distinct local/online captures; a career match counts as career, not vs Bot (#1839). */
 export function recordStartedPlay(session: Session, save: (mode: PlayHistoryMode | null, tile: PlayTile | null) => void): void {
   session.firstMatch = session.firstMatch === 'due' ? 'playing' : null;   // any started match is the new player's first one (#2160)
   if (offRecord(session)) {   // the history feeds the home's Again button, and a playtest (#2982) or a run is none of them
-    if (!runMatch(session)) return;
-    recordPlay(session, null, 'run');   // but the PLAY panel opens on it again (#3084)
-    save(null, 'run');
+    const tile = offRecordTile(session);
+    if (!tile) return;
+    recordPlay(session, null, tile);   // but the PLAY panel opens on it again (#3084)
+    save(null, tile);
     return;
   }
   const event = session.mode === 'online' ? onlineView(session).playlist : botEvent(session);

@@ -37,6 +37,9 @@ export interface DestinationState {
 
 type Conn = Pick<OnlineView['conn'], 'phase' | 'code' | 'quick'>;
 
+/** What opened the playtest: the PLAY panel (#3084), a news post by its id (#3082), or null when no history tells. */
+export type PlaytestFrom = 'panel' | (string & {}) | null;
+
 /** What the step may not know on its own, read once per event by the adapter. */
 export interface NavFacts {
   /** The current address. */
@@ -59,7 +62,7 @@ export interface NavFacts {
   attract: boolean;
   mode: string;
   settingsTarget: boolean;
-  from: { ownProfile: OwnProfileFrom; profile: ProfileFrom; leaderboard: LeaderboardFrom; /** The news post that opened the playtest (#3082). */ playtest: string | null };
+  from: { ownProfile: OwnProfileFrom; profile: ProfileFrom; leaderboard: LeaderboardFrom; playtest: PlaytestFrom };
   /** A replay token captured at boot still waits to open. */
   initialReplay: boolean;
 }
@@ -162,7 +165,7 @@ const accountLinkShowsSettings = (f: NavFacts): boolean => !f.attract && isMatch
  * Watch (#3081) returns to the home entry, over every match and replay watched from it.
  * A tournament between devices (#2892) returns to the play screen, over the matches played in it; its form and a room that waits return to its list.
  * The choice of the ranked mode (#2926) returns there as well, over the searches started from it.
- * The playtest (#2982) returns to the news post it was opened from (#3082), without a known one to the newest post: the way into it is there.
+ * The playtest (#2982) returns to the news post (#3082) or the PLAY panel (#3084) it was opened from, without a known one to the newest post: a way into it is there.
  * So do the Bonus Run (#2976) and two against two (#3000), over the matches started from them.
  * Leaderboard Back opened from the home screen returns there, from a direct address to the lobby.
  */
@@ -170,7 +173,7 @@ function closeParent(button: string, s: DestinationState, f: NavFacts): string |
   const mode = f.mode === '2p' ? 'local' : f.mode;
   if (button === 'me-back') return f.from.ownProfile === 'pause' ? `/match/${mode}/pause` : '';
   if (button === 'm-news-back' || button === 'm-replays-back') return '';
-  if (button === 'pt-back') return `/news/${f.from.playtest ?? newestFirst(NEWS)[0].id}`;
+  if (button === 'pt-back') return f.from.playtest === 'panel' ? screenMeta('m-sub').path : `/news/${f.from.playtest ?? newestFirst(NEWS)[0].id}`;
   if (button === 'cup-back' && f.cupInside) return '/t';
   if (button === 'cup-back' || button === 'rk-back' || button === 'tm-back' || button === 'br-back') return screenMeta('m-sub').path;
   if (button === 'lb-back') return f.from.leaderboard === 'menu' ? '' : screenMeta('m-online').path;

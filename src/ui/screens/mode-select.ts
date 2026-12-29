@@ -8,13 +8,14 @@ import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
 import { PLAY_TABS, tabOfTile, type PlayTab, type PlayTile } from '../../config/play-tiles';
 import { lastPlayTile } from '../../profile/play-history';
-import type { SceneLook } from '../../render/mode-scenes';
+import type { ModeSceneId, SceneLook } from '../../render/mode-scenes';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
 import { toast } from '../components/toast';
 import { describeLock } from '../components/lock-reason';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
+import type { PlaytestPorts } from '../contracts/playtest';
 import { modeScene, paintModeScenes } from '../components/mode-icons';
 import { mountOnlineCard } from '../components/online-card';
 import { hasRankedModes, onePlace, profileRanks, type ModeRank } from '../components/profile-rank';
@@ -38,16 +39,22 @@ const careerEntryHtml = `<button type="button" class="modebtn" id="mode-career">
 /** The Bonus Run (#2976): opens its card. Purist keeps it. */
 const runEntryHtml = `<button type="button" class="modebtn" id="mode-run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span></button>`;
 
+/** A tile of the running playtest (#2982). */
+const playtestTile = (id: string, scene: ModeSceneId, name: TextKey) =>
+  `<button type="button" class="modebtn" id="play-pt-${id}">${modeScene(scene)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
+
 const TABS: Record<PlayTab, { panel: string; text: TextKey }> = {
   online: { panel: 'mg-online', text: 'menu.mode.online' },
   solo: { panel: 'mg-solo', text: 'menu.mode.groupSolo' },
   two: { panel: 'mg-local', text: 'menu.mode.groupTwo' },
+  playtest: { panel: 'mg-playtest', text: 'menu.mode.playtest' },
 };
 const TAB_IDS = Object.keys(TABS) as PlayTab[];
 /** Where each tile stands in the markup. */
 const TILE: Record<PlayTile, string> = {
   quick: '#oc-quick', ranked: '#oc-ranked', friend: '#oc-friend', cup: '#oc-cup', career: '#mode-career', run: '#mode-run',
   bot: '.modebtn[data-mode="bot"]', bots: '.modebtn[data-mode="bots"]', '2p': '.modebtn[data-mode="2p"]', tournament: '.modebtn[data-mode="tournament"]',
+  'pt-bot': '#play-pt-bot', 'pt-quick': '#play-pt-quick', 'pt-friend': '#play-pt-friend', 'pt-moves': '#play-pt-moves',
 };
 
 const tabPanel = (tab: PlayTab, body: string) =>
@@ -64,6 +71,7 @@ const HTML = `<div id="m-sub" class="xhost menu-style" hidden>
       ${tabPanel('online', '')}
       ${tabPanel('solo', `${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${careerEntryHtml}${runEntryHtml}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}`)}
       ${tabPanel('two', `${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}`)}
+      ${tabPanel('playtest', `${playtestTile('bot', 'bot', 'menu.mode.bot')}${playtestTile('quick', 'online', 'menu.online.quick')}${playtestTile('friend', 'friend', 'menu.online.friend')}${playtestTile('moves', 'spike', 'menu.mode.playtestMoves')}`)}
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
@@ -82,11 +90,13 @@ export interface ModeSelectHandle extends ScreenHandle {
 export interface ModeSelectPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openPlaytest'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'whenTournament' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
   career?: Pick<CareerPorts, 'open'>;
+  /** The running playtest (#2982): its tab is there while this is. */
+  playtest?: PlaytestPorts;
   bonusRun?: Pick<BonusRunPorts, 'open'>;
   /** The match in progress (#2407) closes the bot, career and run tiles. Absent: none. */
   openMatch?: OpenMatchPorts;
@@ -97,7 +107,7 @@ export interface ModeSelectPorts {
 }
 
 /**
- * The PLAY panel: the tabs Online, Solo and Two players (#3084). A mode click opens match setup or tournament setup; the Online tiles start
+ * The PLAY panel: the tabs Online, Solo and Two players, and Playtest while one runs (#3084). A mode click opens match setup or tournament setup; the Online tiles start
  * Quick-Match or Ranked, or open the lobby. It opens on the mode played last, which is yellow; a return from a setup, a search or a lobby
  * finds the tab and the mode it left.
  */
@@ -223,11 +233,48 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     career.setAttribute('aria-label', `${t('screens.career.title')}, ${label}`);
     careerLook = { item: thumb, fill: CAREER_LOOK_COLOR };
   }
+  const ptBot = tileEl('pt-bot'), ptOnline = [tileEl('pt-quick'), tileEl('pt-friend')];
+  /** Why no search can start now, or null. */
+  const unreachable = (): string | null => {
+    const { reach } = ctx.query.online;
+    return reach === 'offline' ? t('menu.online.offline') : reach === 'unreachable' ? t('menu.online.unreachable') : null;
+  };
+  ptBot.addEventListener('click', () => {
+    const reason = openMatchReason(ctx.openMatch);
+    if (reason) { toast(reason); return; }
+    returnFocus(ptBot.id); ctx.playtest?.startBot(ctx.playtest.level());
+  });
+  for (const [i, how] of (['quick', 'friend'] as const).entries()) ptOnline[i]!.addEventListener('click', () => {
+    const reason = unreachable();
+    if (reason) { toast(reason); return; }
+    returnFocus(ptOnline[i]!.id); ctx.playtest?.online?.[how]();
+  });
+  tileEl('pt-moves').addEventListener('click', () => { returnFocus('play-pt-moves'); ctx.actions.openPlaytest(); });
+  /** The playtest starts its online matches among its own players, so these tiles wait for the server's word, as on the card. */
+  function renderPlaytest(): void {
+    const port = ctx.playtest;
+    if (!port) return;
+    lock(ptBot, openMatchReason(ctx.openMatch), '');
+    for (const b of ptOnline) { b.hidden = !port.online || !port.feedback?.playsOnline(); lock(b, unreachable(), ''); }
+  }
+  /** The pictures of the playtest wait until its tab is open. */
+  function paint(): void { for (const id of TAB_IDS) if (id !== 'playtest' || tab === id) paintModeScenes($(TABS[id].panel), careerLook); }
+  /** The open tab asks for that word: the code of the playtest stays out of the panel until then. A failed load leaves the online tiles out and is tried again by the next visit or start. */
+  function askPlaytest(): void {
+    const port = ctx.playtest;
+    if (!port || tab !== 'playtest' || ctx.router.visible() !== 'm-sub') return;
+    paint();
+    void port.load().then(() => port.feedback?.refresh()).then(() => { renderPlaytest(); renderTabs(); }, () => {});
+  }
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
   /** The open tab and the yellow mode. A mode that is hidden here gives its place to the first one of its tab. */
   function renderTabs(): void {
     if (closed) { chosen = lastPlayTile(s) ?? 'career'; tab = tabOfTile(chosen); }
-    tabRow($('play-tabs'), TAB_IDS.map(id => ({ id, label: t(TABS[id].text), controls: TABS[id].panel, elId: `play-tab-${id}` })), tab, id => { tab = id as PlayTab; closed = false; renderTabs(); });
+    if (!ctx.playtest) {   // it ended, also after the last match or while its tab was open
+      if (tabOfTile(chosen) === 'playtest') chosen = 'career';
+      if (tab === 'playtest') tab = 'solo';
+    }
+    tabRow($('play-tabs'), TAB_IDS.filter(id => id !== 'playtest' || ctx.playtest).map(id => ({ id, label: t(TABS[id].text), controls: TABS[id].panel, elId: `play-tab-${id}` })), tab, id => { tab = id as PlayTab; closed = false; renderTabs(); askPlaytest(); });
     const home = tabOfTile(chosen), shown = tileEl(chosen).hidden ? PLAY_TABS[home].find(id => !tileEl(id).hidden) : chosen;
     for (const id of TAB_IDS) {
       $(TABS[id].panel).hidden = id !== tab;
@@ -243,12 +290,13 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     renderRun();
     onlineCard.render();
     renderCareer();
+    renderPlaytest();
     const two = tileEl('2p'), { locked, reason } = twoPlayerLock(ctx.deviceEnv());
     lock(two, locked ? reason : null, t('menu.mode.2pSub'));
     describeLock(two, $('m-sub-2p-reason'), reason);
     lock(tileEl('bot'), openMatchReason(ctx.openMatch), t('menu.mode.botSub'));
     renderTabs();
-    if (ctx.router.visible() === 'm-sub') paintModeScenes(el, careerLook);
+    if (ctx.router.visible() === 'm-sub') paint();
     // Back from a search or the lobby: the starting button takes the focus for every input kind; `primary` covers the delayed keyboard refocus.
     const back = el.dataset.returnFocus;
     if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();
@@ -257,8 +305,9 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     if (id === 'm-step1') closed = true;
     if (id !== 'm-sub') return;
     renderTabs(); closed = false;
+    askPlaytest();
     ctx.cloud?.leaderboard.refreshPlace();   // the player's own place for the Ranked tile: one read per 30 s at most (#2588)
-    paintModeScenes(el, careerLook);
+    paint();
   });
   applyI18n(el); render();
   return { el, def: MODE_SELECT_DEF, render, select, returnFocus };

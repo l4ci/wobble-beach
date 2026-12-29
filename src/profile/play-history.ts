@@ -34,7 +34,7 @@ export function firstMatchDue(s: Pick<Settings, 'purist'> & { readonly firstMatc
   return s.firstMatch === 'due' && !!s.profile && visibleFeatures(s).career;
 }
 
-/** Called once per actual match start (`mode` null: a match outside the history that has a tile, the Bonus Run); saturating avoids an invalid counter after a very long device lifetime. */
+/** Called once per actual match start (`mode` null: a match outside the history that has a tile, the Bonus Run or a playtest); saturating avoids an invalid counter after a very long device lifetime. */
 export function recordPlay(history: History, mode: PlayHistoryMode | null, tile: PlayTile | null): void {
   if (tile) history.lastPlayTile = tile;
   if (!mode) return;

@@ -52,7 +52,6 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
   const el = insertCard(root, PLAYTEST_DEF.id, HTML), port = ctx.playtest;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const question = port?.feedback ? mountPlaytestQuestion(document.body, port.feedback) : null;
-  let level = ctx.session.level;
   function render(): void {
     applyI18n(el);
     if (!el.hidden) { setCardTitle(t('menu.mode.playtest')); paintModeScenes(el, null); }
@@ -63,11 +62,11 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
       row.querySelector('.pt-how')!.textContent = t(how, { seconds: cooldown / TICK_HZ });
       for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump }));
     }
-    chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });
+    chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), port?.level() ?? ctx.session.level, v => { port?.pickLevel(v); render(); });
     $('pt-quick').hidden = $('pt-friend').hidden = !port?.online || !port.feedback?.playsOnline();
     $('pt-rate').hidden = !port?.feedback?.offers();
   }
-  $('pt-bot').addEventListener('click', () => port?.startBot(level));
+  $('pt-bot').addEventListener('click', () => port?.startBot(port.level()));
   $('pt-quick').addEventListener('click', () => port?.online?.quick());
   $('pt-friend').addEventListener('click', () => port?.online?.friend());
   $('pt-rate').addEventListener('click', () => question?.open(true));

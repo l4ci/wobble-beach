@@ -8,7 +8,7 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../../src/audio/ui-sounds', () => ({ uiSound: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
-const PANELS = { online: 'mg-online', solo: 'mg-solo', two: 'mg-local' } as const;
+const PANELS = { online: 'mg-online', solo: 'mg-solo', two: 'mg-local', playtest: 'mg-playtest' } as const;
 const panel = (opts: PlayOptions = {}, account = SIGNED_IN) => {
   const t = playScreen(account, { career: true, ...opts });
   const el = t.modes.el as unknown as ReturnType<typeof t.$>;
@@ -20,7 +20,7 @@ const panel = (opts: PlayOptions = {}, account = SIGNED_IN) => {
     press: (tab: string) => { el.querySelectorAll('button[role="tab"]').find(b => b.getAttribute('data-tab') === tab)!.click(); },
   };
 };
-const tileOf = (tile: PlayTile) => ({ quick: 'oc-quick', ranked: 'oc-ranked', friend: 'oc-friend', cup: 'oc-cup', career: 'mode-career', run: 'mode-run', bot: 'bot', bots: 'bots', '2p': '2p', tournament: 'tournament' })[tile];
+const tileOf = (tile: PlayTile) => ({ quick: 'oc-quick', ranked: 'oc-ranked', friend: 'oc-friend', cup: 'oc-cup', career: 'mode-career', run: 'mode-run', bot: 'bot', bots: 'bots', '2p': '2p', tournament: 'tournament', 'pt-bot': 'play-pt-bot', 'pt-quick': 'play-pt-quick', 'pt-friend': 'play-pt-friend', 'pt-moves': 'play-pt-moves' })[tile];
 
 describe('the PLAY panel (#3084)', () => {
   it('has the tabs Online, Solo and Two players, no heading, and one open tab (AC-2)', () => {
@@ -95,5 +95,53 @@ describe('the PLAY panel (#3084)', () => {
     const p = panel({ last: 'ranked' }, SIGNED_OUT);
     p.$('oc-ranked').click();
     expect(p.signIn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the Playtest tab of the PLAY panel (#3084)', () => {
+  const shown = (p: ReturnType<typeof panel>) => p.$('mg-playtest').querySelectorAll('.modebtn').filter(n => !n.hidden).map(n => n.id);
+  const ALL = ['play-pt-bot', 'play-pt-quick', 'play-pt-friend', 'play-pt-moves'];
+  it('is the last tab while a playtest runs, with its own four tiles', () => {
+    const p = panel({ playtest: { online: true } });
+    expect(p.tabs().map(([id]) => id)).toEqual(['online', 'solo', 'two', 'playtest']);
+    p.press('playtest');
+    expect([p.tab(), p.openPanels(), shown(p)]).toEqual(['playtest', ['playtest'], ALL]);
+  });
+  it('has the two online tiles only when the server pairs playtest players', async () => {
+    const p = panel({ playtest: { online: false } });
+    p.press('playtest'); await Promise.resolve();
+    expect(shown(p)).toEqual(['play-pt-bot', 'play-pt-moves']);
+  });
+  it('asks the server when the tab opens and not before, and shows the online tiles with the answer', async () => {
+    const p = panel({ playtest: { online: null } });
+    expect(p.playtest!.load).not.toHaveBeenCalled();
+    p.press('playtest');
+    expect(shown(p)).toEqual(['play-pt-bot', 'play-pt-moves']);
+    await vi.waitFor(() => { expect(shown(p)).toEqual(ALL); });
+    expect(p.playtest!.load).toHaveBeenCalledOnce();
+  });
+  it('starts what the buttons of the playtest card start, the bot at the level chosen there', () => {
+    const p = panel({ playtest: { online: true } }); p.press('playtest');
+    for (const id of ALL) p.$(id).click();
+    expect(p.playtestCalls).toEqual(['bot 2', 'quick', 'friend']);
+    expect(p.openPlaytest).toHaveBeenCalledOnce();
+  });
+  it('closes the online tiles with their reason while the server cannot be reached', () => {
+    const p = panel({ playtest: { online: true }, reach: 'unreachable' }); p.press('playtest');
+    expect(['play-pt-quick', 'play-pt-friend', 'play-pt-bot'].map(id => p.$(id).classList.contains('locked'))).toEqual([true, true, false]);
+    p.$('play-pt-quick').click(); p.$('play-pt-friend').click();
+    expect(p.playtestCalls).toEqual([]);
+    expect(p.$('play-pt-quick').title).not.toBe('');
+  });
+  it('opens on the playtest tile played last, and on Solo once the playtest ended', () => {
+    const last = 'pt-friend', running = panel({ playtest: { online: true }, last }), over = panel({ last });
+    expect([running.tab(), running.chosen()]).toEqual(['playtest', ['play-pt-friend']]);
+    expect([over.tab(), over.chosen()]).toEqual(['solo', ['mode-career']]);
+    expect(over.tabs().map(([id]) => id)).toEqual(['online', 'solo', 'two']);
+  });
+  it('goes to Solo when the playtest ends while its tab is open', () => {
+    const p = panel({ playtest: { online: true } }); p.press('playtest'); p.$('play-pt-moves').click();
+    p.endPlaytest(); p.modes.render();
+    expect([p.tab(), p.openPanels(), p.chosen()]).toEqual(['solo', ['solo'], ['mode-career']]);
   });
 });

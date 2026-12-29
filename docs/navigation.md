@@ -91,7 +91,10 @@ PLAY, the X, Escape, pad B, Back and a tap beside the panel close it, and the fo
 returns to PLAY. Code that asks whether the home screen is shown must also ask that
 no panel stands on it. A setup, search or lobby started in the panel returns to the
 same tab and tile (`returnFocus` sets both). `lastPlayTile` in the settings of the
-device names the tile of the last match.
+device names the tile of the last match. The tab Playtest is there only while
+`ctx.playtest` is; without it a stored playtest tile opens Solo. The Back of the
+playtest card returns to what opened it, the panel or a news post (`playtestFrom` in
+`app/navigation/wire.ts`).
 
 Goals, My profile, the profile editor, New profile, Account, Watch, News and Settings use the centred home
 scene when opened in the menu, including direct addresses. Credits keeps the

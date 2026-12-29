@@ -30,7 +30,7 @@ export class Node {
     const set = new Set(this.className.split(' ').filter(Boolean));
     return { contains: (c: string) => set.has(c), toggle: (c: string, on?: boolean) => { if (on ?? !set.has(c)) set.add(c); else set.delete(c); this.className = [...set].join(' '); }, add: (c: string) => { set.add(c); this.className = [...set].join(' '); }, remove: (c: string) => { set.delete(c); this.className = [...set].join(' '); } };
   }
-  set innerHTML(html: string) { this.parse(html); }
+  set innerHTML(html: string) { this.children = []; this.parse(html); }
   insertAdjacentHTML(_where: string, html: string) { this.parse(html); }
   /** Every tag becomes a child of the innermost open element; self-closing tags open nothing. The markup here has no void tags. */
   private parse(html: string) {
@@ -107,7 +107,7 @@ export const SIGNED_IN: PlayAccount = { enabled: true, session: { accountId: 'a1
 export const SIGNED_OUT: PlayAccount = { enabled: true, session: null };
 
 /** What the card reads of the online view; `ready: false` is an account lookup that has not settled yet. */
-export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** Holds the tournament back until its screens are loaded. */ readonly whenTournament?: (then: () => void) => void; /** Holds the match setup back the same way. */ readonly whenMatchSetup?: (then: () => void) => void; /** Leaves the play screen mounted but not shown. */ readonly closed?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly modes?: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number; /** What this player played last (#3084). */ readonly last?: PlayTile; /** With the career and the Bonus Run, as in the app. */ readonly career?: boolean; /** The ranked mode played last on this device (#2926). */ readonly lastMode?: 'classic' | 'turbo' }
+export interface PlayOptions { readonly reach?: OnlineReach; readonly connPhase?: OnlineConnPhase; readonly ready?: boolean; readonly weeklyEvent?: boolean; /** A playtest runs; `online`: the server pairs its players, null while its code has not loaded. */ readonly playtest?: { online: boolean | null }; /** Holds the tournament back until its screens are loaded. */ readonly whenTournament?: (then: () => void) => void; /** Holds the match setup back the same way. */ readonly whenMatchSetup?: (then: () => void) => void; /** Leaves the play screen mounted but not shown. */ readonly closed?: boolean; /** The leaderboard reply the card reads for the player's place; absent = the board was never read. */ readonly board?: { readonly me: unknown; readonly modes?: unknown; readonly boardProfileId?: string | null }; readonly eventNow?: () => number; /** What this player played last (#3084). */ readonly last?: PlayTile; /** With the career and the Bonus Run, as in the app. */ readonly career?: boolean; /** The ranked mode played last on this device (#2926). */ readonly lastMode?: 'classic' | 'turbo' }
 
 /** The play screen (`m-sub`) with its Online card in the tree DOM, a router, keyboard-nav and spies on every action the card reaches. */
 export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions = {}) {
@@ -127,13 +127,23 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   /** The app's Retry: the flag clears (the browser is online here). */
   const retryReach = vi.fn(() => { online.reach = 'ok'; });
   const openCareer = vi.fn(), openRun = vi.fn();
+  /** The running playtest (#3084); a test may take it away. */
+  const playtestCalls: string[] = [], openPlaytest = vi.fn();
+  const feedback = () => ({ playsOnline: () => opts.playtest?.online !== false, refresh: () => Promise.resolve() });
+  const playtest = opts.playtest && {
+    load: vi.fn(() => { playtest!.feedback = feedback(); return Promise.resolve(); }), level: () => 2, pickLevel() {},
+    startBot: (level: number) => { playtestCalls.push(`bot ${level}`); },
+    online: { quick: () => { playtestCalls.push('quick'); }, friend: () => { playtestCalls.push('friend'); } },
+    feedback: opts.playtest.online === null ? undefined : feedback() as ReturnType<typeof feedback> | undefined,
+  };
   const env = { coarseOnly: false, shortSide: 800, gamepads: 0 };
   /** Every render of the screen reads the device once (the 2-player lock), so its calls count renders. */
   const deviceEnv = vi.fn(() => env);
   const ctx = fakePorts<ModeSelectPorts>({
     session: { mode: 'bot', stats: {}, lastPlayedMode: null, ...(opts.last ? { lastPlayTile: opts.last } : {}), tour: { players: [] }, profile: { id: 'p1' } }, query: { online, ...(opts.career ? { features: { career: true } } : {}) }, router, deviceEnv,
     ...(opts.career ? { career: { open: openCareer }, bonusRun: { open: openRun } } : {}), home: { to: (id: ScreenId) => router.show(id) },
-    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), openRankedChoice, online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },
+    ...(playtest ? { playtest: playtest as never } : {}),
+    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), openRankedChoice, openPlaytest, online: { quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },
     screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn(), profilePlayer: vi.fn(), addPlayer: vi.fn() }, onlineStatus: { render: vi.fn(), open }, ...(opts.whenTournament ? { whenTournament: opts.whenTournament } : {}), ...(opts.whenMatchSetup ? { whenMatchSetup: opts.whenMatchSetup } : {}) },
     ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
     cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn }, leaderboard: { view: () => ({ status: 'ready', reply: leaderboard.reply }), refreshPlace, lastMode: () => opts.lastMode ?? null }, board: { view: () => ({ status: 'ready', visibility: 'public', saving: false, countryChangeAt: null, boardProfileId: opts.board?.boardProfileId ?? 'p1' }) } } : null,
@@ -156,5 +166,6 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const enter = () => keyboard.menuKey({ code: 'Enter', preventDefault() {} } as KeyboardEvent);
   /** The board answers with a new reply, as after a refresh; the app then renders the screen (`LeaderboardDeps.changed`). */
   const setBoard = (me: unknown): void => { leaderboard.reply = { top: [], asOf: 0, regional: [], me, activeDays: 30 } as LeaderboardReply; modes.render(); };
-  return { openCareer, openRun, env, home, session: ctx.session, applyModeDefaults: ctx.actions.applyModeDefaults, tournament, doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, signIn, open, popTo, enter, setBoard, refreshPlace, openRankedChoice };
+  const endPlaytest = (): void => { (ctx as { playtest?: unknown }).playtest = undefined; };
+  return { playtest, playtestCalls, openPlaytest, endPlaytest, openCareer, openRun, env, home, session: ctx.session, applyModeDefaults: ctx.actions.applyModeDefaults, tournament, doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, signIn, open, popTo, enter, setBoard, refreshPlace, openRankedChoice };
 }

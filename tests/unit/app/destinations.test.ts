@@ -247,6 +247,7 @@ describe('Back', () => {
     expect(parentOf('cup-back')).toBe('/play');
     expect(parentOf('cup-back', { cupInside: true }), 'the form and a room that waits lead to the list').toBe('/t');
     expect(parentOf('pt-back', { from: { ...base.from, playtest: 'v0-38-0' } }), 'over its matches to the post that opened it (#3082)').toBe('/news/v0-38-0');
+    expect(parentOf('pt-back', { from: { ...base.from, playtest: 'panel' } }), 'to the PLAY panel it was started from (#3084)').toBe('/play');
     expect(parentOf('pt-back'), 'without a known post to the newest one').toBe(`/news/${newestFirst(NEWS)[0].id}`);
   });
   it('a match of a tournament keeps its connection while the player looks around; another one does not (#2892)', () => {

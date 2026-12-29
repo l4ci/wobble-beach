@@ -40,12 +40,12 @@ describe('recording actual play starts', () => {
     expect(session.lastPlayedMode).toBe('online');
     expect(save).toHaveBeenCalledTimes(3);
   });
-  it('leaves a playtest out, and the first match of a new player still starts with it (#2982)', () => {
+  it('leaves a playtest out but for its tile, and the first match of a new player still starts with it (#2982)', () => {
     const session = fresh(), save = vi.fn(), before = { ...session.playCounts };
     session.firstMatch = 'due'; selectPlaytest(session, 1);
     recordStartedPlay(session, save);
     expect([session.playCounts, session.lastPlayedMode]).toEqual([before, null]);
-    expect(save).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledExactlyOnceWith(null, 'pt-bot');   // the PLAY panel opens on it again (#3084)
     expect(session.firstMatch).toBe('playing');
   });
   it('records a career match as career, not vs Bot (#1839)', () => {

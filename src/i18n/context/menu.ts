@@ -52,8 +52,9 @@ export const ctxMenu = {
   'menu.main.friendsOnline': "Accessible name suffix of the Friends button while {n} friends are online or in a match; the button shows a green dot with the number. Plural forms as in the other {n|..} keys of the language.",
 
   // mode selection
-  'menu.mode.playtest': 'Wide entry above the posts in the news and title of the card it opens: a test of new game mechanics with the players. A name; keep "Playtest" where it is understood. Keep under 14 characters.',
+  'menu.mode.playtest': 'Wide entry above the posts in the news, title of the card it opens, and last tab of the PLAY panel: a test of new game mechanics with the players. A name; keep "Playtest" where it is understood. Keep under 14 characters.',
   'menu.mode.playtestSub': 'Line beside the Playtest entry: what is tested now. A "move" is something a player does in a match. Keep under 34 characters.',
+  'menu.mode.playtestMoves': 'Tile in the Playtest tab of the PLAY panel, beside Vs Bot, Quick match and Invite a friend: opens the card that explains the new moves and takes the rating. The same word for "move" as menu.mode.playtestSub. Keep under 18 characters.',
   'menu.mode.groupSolo': 'Tab of the PLAY panel over the modes for one player (against a bot, career, Bonus Run, bot vs bot). Keep under 12 characters.',
   'menu.mode.groupTwo': 'Tab of the PLAY panel over the modes for two people sharing one device (2 players, tournament). Keep under 14 characters.',
   'menu.mode.online': 'Short name of the online mode: a tab of the PLAY panel, and used in the quest help. Keep under 12 characters.',

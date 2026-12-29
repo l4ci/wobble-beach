@@ -54,6 +54,7 @@ export const itMenu = {
   "menu.main.friendsOnline": "{n} {n|amico online|amici online}",
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Prova tre nuove azioni',
+  'menu.mode.playtestMoves': 'Nuove azioni',
   'menu.mode.groupSolo': 'Da solo',
   'menu.mode.groupTwo': 'In due',
   'menu.mode.online': 'Online',

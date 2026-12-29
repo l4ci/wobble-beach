@@ -306,14 +306,14 @@ for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) fo
     await page.setViewportSize({ width, height });
     const pad = await boot(page);
     await openPlay(page);
-    // This build has no account service, so Ranked stays hidden; the unit test pins its place in the order.
-    for (const [tab, tiles] of [['solo', ['mode-bot', 'mode-career', 'mode-run', 'mode-bots']], ['online', ['oc-quick', 'oc-friend', 'oc-cup']], ['two', ['mode-2p', 'mode-tournament']]] as const) {
+    // This build has no account service, so Ranked and the online tiles of the playtest stay hidden; the unit test pins their place in the order.
+    for (const [tab, tiles] of [['solo', ['mode-bot', 'mode-career', 'mode-run', 'mode-bots']], ['online', ['oc-quick', 'oc-friend', 'oc-cup']], ['two', ['mode-2p', 'mode-tournament']], ['playtest', ['play-pt-bot', 'play-pt-moves']]] as const) {
       await page.locator(`#play-tab-${tab}`).focus();
       if (input === 'arrows') await page.keyboard.press('Enter'); else await pad.tap(0);
       await expect(page.locator(`#play-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
       await waitForStable(page, () => [...document.querySelectorAll('#m-sub button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }).join('|'), 'panel layout');
       const all = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#m-sub button')].filter(b => !b.disabled && b.getClientRects().length && !b.closest('[hidden], [inert]')).map(b => b.id || `mode-${b.dataset.mode}`));
-      expect(all).toEqual(['m-sub-back', 'play-tab-online', 'play-tab-solo', 'play-tab-two', ...tiles]);
+      expect(all).toEqual(['m-sub-back', 'play-tab-online', 'play-tab-solo', 'play-tab-two', 'play-tab-playtest', ...tiles]);
       const idOf = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a ? a.id || `mode-${a.dataset.mode ?? ''}` : ''; });
       // A tile has no id and is named by its mode; a control with its own id (`#mode-career`, `#mode-run`) is found by it.
       const select = (id: string) => id.startsWith('mode-') ? `#m-sub #${id}, #m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;

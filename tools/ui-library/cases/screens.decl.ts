@@ -30,6 +30,9 @@ export const caseDecls = [
   kase('home-friends-signed-out', 'friends-tile-signed-out'),
   kase('mode-select', 'tab-solo', 'bot', 'career', 'run', 'bots'),
   kase('mode-select-two', 'tab-two', '2p', 'tournament'),
+  kase('mode-select-playtest', 'tab-playtest', 'phone', 'landscape'),
+  kase('mode-select-playtest-unreachable', 'playtest-unreachable'),
+  kase('mode-select-playtest-over', 'playtest-over'),
   kase('mode-select-match-running', 'locked'),
   kase('mode-select-career-complete', 'career-complete'),
   kase('mode-select-purist', 'purist'),
@@ -102,8 +105,9 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-ranking'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
   // The PLAY panel (#3084): one case per tab; the Online tab is the `online-card` group below.
-  at(`${U}mode-select.ts`, 'screen:m-sub', 'PLAY panel', ['tab-solo', 'tab-two', 'default'], ['mode-select', 'mode-select-two', 'online-card']),
-  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'locked'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked', 'mode-select-match-running']),
+  at(`${U}mode-select.ts`, 'screen:m-sub', 'PLAY panel', ['tab-solo', 'tab-two', 'tab-playtest', 'default'], ['mode-select', 'mode-select-two', 'mode-select-playtest', 'online-card']),
+  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'locked', 'tab-playtest', 'playtest-unreachable'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked', 'mode-select-match-running', 'mode-select-playtest', 'mode-select-playtest-unreachable']),
+  at(`${U}mode-select.ts`, 'control:button#play-pt-', 'tile of the running playtest', ['tab-playtest', 'phone', 'landscape', 'playtest-unreachable'], ['mode-select-playtest', 'mode-select-playtest-unreachable']),
   at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['run', 'purist', 'locked'], ['mode-select', 'mode-select-purist', 'mode-select-match-running']),
   // The career tile (#1725): the next opponent, the complete career, hidden in Purist.
   at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist', 'locked'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist', 'mode-select-match-running']),

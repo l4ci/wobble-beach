@@ -58,6 +58,7 @@ export const daMenu = {
   // mode choice
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Prøv tre nye bevægelser',
+  'menu.mode.playtestMoves': 'Nye bevægelser',
   'menu.mode.groupSolo': 'Alene',
   'menu.mode.groupTwo': 'To spillere',
   'menu.mode.online': "Online",

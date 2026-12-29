@@ -196,6 +196,41 @@ test('@desktop a cancelled online search returns to the playtest, and Back from 
   await expect(page.locator('#m-news')).toBeVisible();
   await expect(page).toHaveURL(address);
 });
+/** The PLAY panel stands on the Playtest tab with this tile in yellow (#3084). */
+async function onTab(page: Page, tile: string): Promise<void> {
+  await expect(page.locator('#play-tab-playtest')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#mg-playtest .modebtn.on')).toHaveId(tile);
+  await expect(page.locator('#mg-playtest')).toBeVisible();
+}
+const openTab = async (page: Page): Promise<void> => { await settleHome(page); await page.locator('#m-playbig').click(); await page.locator('#play-tab-playtest').click(); };
+test('@desktop @mobile #3084: a search, a room and the card opened from the Playtest tab of the panel lead back to it', async ({ page }) => {
+  await stubApi(page, { answer: (route, path) => path === '/api/playtest' ? route.fulfill({ json: { votes: true, online: true } }) : undefined });
+  await boot(page, {}, 'dist-cloud');
+  await openTab(page);
+  for (const [tile, screen, back] of [['play-pt-quick', '#m-online-status', '#os-back'], ['play-pt-friend', '#m-online-status', '#os-back'], ['play-pt-moves', '#m-playtest', '#pt-back']] as const) {
+    await page.locator(`#${tile}`).click();
+    await expect(page.locator(screen)).toBeVisible();
+    await page.locator(back).click();
+    await onTab(page, tile);
+    await expect(page).toHaveURL(/#\/play$/);
+  }
+});
+test('@desktop @mobile #3084: a match from the Playtest tab has the moves and leads back to it, also after a reload', async ({ page }) => {
+  await boot(page);
+  await openTab(page);
+  await expect(page.locator('#play-pt-quick')).toBeHidden();   // no server here pairs playtest players
+  await page.locator('#play-pt-bot').click();
+  await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+  expect((await seen(page)).moves).toBe(true);
+  await leave(page);
+  await page.locator('#pt-back').click();
+  await onTab(page, 'play-pt-bot');
+  await page.locator('#m-sub-back').click();
+  await page.reload();
+  await settleHome(page);
+  await page.locator('#m-playbig').click();
+  await onTab(page, 'play-pt-bot');
+});
 for (const input of ['keyboard', 'gamepad'] as const) test(`@desktop ${input}: the entry opens the playtest, and Back lands on it`, async ({ page }) => {
   const pad = input === 'gamepad' ? await installMenuPad(page) : null;
   await boot(page);

@@ -13,7 +13,7 @@ import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } f
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
-import { cardRoot, mountHomeMenu, mountPlayPanel, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
+import { cardRoot, mountHomeMenu, mountPlayPanel, playtestPorts, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
 import type { ScreenId } from '../../../src/config/screens';
 import type { PlayTile } from '../../../src/config/play-tiles';
 import type { AgainMode } from '../../../src/profile/play-history';
@@ -240,7 +240,7 @@ const homeCases: LibraryCase[] = [
 
 // ---------------------------------------------------------------- Mode select
 /** The panel opens on `last`; the Online cases open on their tab with Quick match. */
-async function mountModes(fixture: FixtureContext, options: ServiceOptions, { last, careerStep }: { last?: PlayTile; careerStep?: number } = {}): Promise<void> {
+async function mountModes(fixture: FixtureContext, options: ServiceOptions, { last, careerStep, playtest }: { last?: PlayTile; careerStep?: number; playtest?: boolean } = {}): Promise<void> {
   // The service model gives the Online tiles their online view and emitting online actions.
   const model = await serviceModel(fixture, options);
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
@@ -248,6 +248,10 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, { la
   model.ctx.bonusRun = bonusRunPorts(fixture);
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
+  if (playtest) {   // its card opens from the fourth tile: emitted
+    model.ctx.playtest = playtestPorts(fixture);
+    model.ctx.actions.openPlaytest = () => fixture.emit({ name: 'playtest.open' });
+  }
   await mountPlayPanel(model.ctx, last);
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
@@ -283,6 +287,41 @@ const modeCases: LibraryCase[] = [
       { state: 'tournament', selector: '#mg-local > .modebtn[data-mode="tournament"].on:last-child', role: 'button', text: () => t('menu.mode.tour') },
     ],
     mount: fixture => mountModes(fixture, {}, { last: 'tournament' }),
+  },
+  {
+    ...decl('mode-select-playtest'), title: 'PLAY panel · Playtest', group: 'Screens', description: `The fourth tab, there only while a playtest runs (#2982): a match against the bot, the two ways to play online among its players, and the card with the new moves. Vs Bot was played last and is yellow. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: ['A playtest that ends, and the way back from a match, a search and the card, are covered by tests/unit/ui/play-panel.test.ts and tests/visual/playtest.spec.ts.'], capabilities: 'Real mode-select factory over the real home screen; fixture playtest whose server pairs its players.',
+    viewports: { phone: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } },
+    expectations: [
+      { state: 'tab-playtest', selector: tabOpen('playtest', 'mg-playtest', ''), absent: '#mg-online:not([hidden]), #mg-solo:not([hidden]), #mg-local:not([hidden])' },
+      { state: 'tab-playtest', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
+      { state: 'tab-playtest', selector: '#play-pt-bot.on:first-child', role: 'button', text: () => t('menu.mode.bot') },
+      { state: 'tab-playtest', selector: '#play-pt-quick:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'tab-playtest', selector: '#play-pt-friend:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.friend') },
+      { state: 'tab-playtest', selector: '#play-pt-moves:last-child', role: 'button', text: () => t('menu.mode.playtestMoves') },
+      { state: 'phone', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
+      { state: 'landscape', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
+    ],
+    mount: fixture => mountModes(fixture, {}, { last: 'pt-bot', playtest: true }),
+  },
+  {
+    ...decl('mode-select-playtest-unreachable'), title: 'PLAY panel · Playtest, server unreachable', group: 'Screens', description: `The two online tiles are locked with the reason as their title, and a press names it; the bot and the card with the moves stay open. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture online view with reach unreachable.',
+    expectations: [
+      { state: 'playtest-unreachable', selector: '#play-pt-quick.locked[aria-disabled="true"][title]', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'playtest-unreachable', selector: '#play-pt-friend.locked[aria-disabled="true"][title]', role: 'button', text: () => t('menu.online.friend') },
+      { state: 'playtest-unreachable', selector: '#play-pt-bot:not(.locked)', role: 'button', text: () => t('menu.mode.bot') },
+    ],
+    mount: fixture => mountModes(fixture, { online: { reach: 'unreachable' } }, { last: 'pt-bot', playtest: true }),
+  },
+  {
+    ...decl('mode-select-playtest-over'), title: 'PLAY panel · Playtest over', group: 'Screens', description: `The last match was one of a playtest that ended since: the panel has three tabs again and opens on Solo with Career in yellow. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory over the real home screen; no playtest port.',
+    expectations: [
+      { state: 'playtest-over', selector: tabOpen('solo', 'mg-solo', ''), absent: '#play-tab-playtest, #mg-playtest:not([hidden])' },
+      { state: 'playtest-over', selector: '#mode-career.on', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, {}, { last: 'pt-bot' }),
   },
   {
     ...decl('mode-select-career-complete'), title: 'PLAY panel · career complete', group: 'Screens', description: `The career tile (#1725, #1818) once every opponent is beaten: the tag reads the complete state, the art shows the final boss's look; it still opens the career (emits career.open). ${FIXTURE_NOTE}`,
