@@ -25,8 +25,14 @@ const record = (page: Page) => page.evaluate(() => {
   }), 16);
 });
 const did = (page: Page) => page.evaluate(() => (window as unknown as { did: Record<'crouch' | 'dive' | 'spike', boolean[]> }).did);
-/** Runs, jumps twice, crouches and dives in turn. */
+/**
+ * Runs, jumps twice, crouches and dives in turn, until the page closes. One loop per page: a second one 1.3 to 1.5 s behind
+ * the first jumps just before each dive of the other, and a dive needs the ground (#3112).
+ */
 const play = (page: Page) => page.evaluate(() => {
+  const w = window as unknown as { plays?: true };
+  if (w.plays) return;
+  w.plays = true;
   const key = (type: string, code: string, k: string) => window.dispatchEvent(new KeyboardEvent(type, { code, key: k, bubbles: true }));
   const tap = (code: string, k: string, at: number, ms = 60) => { setTimeout(() => key('keydown', code, k), at); setTimeout(() => key('keyup', code, k), at + ms); };
   const round = () => { tap('KeyS', 's', 0, 300); tap('KeyD', 'd', 600, 400); tap('KeyS', 's', 700); tap('KeyS', 's', 820); tap('KeyW', 'w', 1700); tap('KeyW', 'w', 1950); tap('KeyA', 'a', 2300, 300); };
