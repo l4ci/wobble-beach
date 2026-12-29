@@ -30,6 +30,7 @@ export const itData = {
   'ach.reactions.name': 'Reazioni inviate', 'ach.reactions.t0': 'Chiacchierone', 'ach.reactions.t1': 'Fan delle emoji', 'ach.reactions.t2': 'Gira la ruota', 'ach.reactions.t3': 'Dillo con le emoji',
   'ach.replays.name': 'Replay guardati', 'ach.replays.t0': 'Riavvolgi', 'ach.replays.t1': 'Fan del rallenty', 'ach.replays.t2': 'Critico cinematografico', 'ach.replays.t3': 'Versione del regista',
   'ach.onlinewins.name': 'Vittorie online', 'ach.onlinewins.t0': 'Prima preda online', 'ach.onlinewins.t1': 'Surfista della rete', 'ach.onlinewins.t2': 'Schiacciatore globale', 'ach.onlinewins.t3': 'Re della sabbia del web',
+  'ach.runwins.name': 'Vittorie nella Corsa bonus', 'ach.runwins.t0': 'Partenza lanciata', 'ach.runwins.t1': 'Cacciatore di bonus', 'ach.runwins.t2': 'Fondista',
   'ach.goldearned.name': 'Oro guadagnato', 'ach.goldearned.t0': 'Spiccioli', 'ach.goldearned.t1': 'Barone della spiaggia', 'ach.goldearned.t2': 'Magnate della sabbia', 'ach.goldearned.t3': 'Paperon de’ Sabbioni',
   'ach.wardrobe.name': 'Oggetti estetici posseduti', 'ach.wardrobe.t0': 'Giro per vetrine', 'ach.wardrobe.t1': 'Alla moda', 'ach.wardrobe.t2': 'Cabina armadio', 'ach.wardrobe.t3': 'Collezionista di look',
   'ach.sets.name': 'Set completi', 'ach.sets.t0': 'Look coordinato', 'ach.sets.t1': 'Collezionista di set', 'ach.sets.t2': 'Collezione completa',

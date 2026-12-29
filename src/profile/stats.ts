@@ -3,6 +3,7 @@ import { RUN_WIN_STEP, runStart, type RunRules } from '../config/run-bonuses';
 import type { MatchStats } from '../sim/types';
 import type { ProfileStats } from '../config/types';
 import { CONTROL_HINT_GAME_LIMIT } from '../config/constants';
+import { runWinsCounted } from '../data/run-wins';
 
 export interface MatchResult {
   winner: 0 | 1;
@@ -145,11 +146,22 @@ export function recordRunSide(st: ProfileStats, r: MatchResult, run: RunRules, g
   if (won && run.step === RUN_WIN_STEP) st.wins++;
   if (!won && run.step <= RUN_WIN_STEP) st.losses++;
   addObservedCounters(st, 0, { ...r, points: [Math.max(0, r.points[0] - own), Math.max(0, r.points[1] - rival)], stats: { ...r.stats, longest: 0 } });
-  if (won) secret.runwins = (secret.runwins ?? 0) + 1;   // shown nowhere yet
+  if (won) secret.runwins = runWinsCounted(st) + 1;
   if (gaveUp) return;
   if (r.arena) secret[`arena_${r.arena}`] = 1;
   if (r.hour < 5) secret.owl = 1;
   if (!won && r.score[0] === 0) secret.zero = (secret.zero ?? 0) + 1;
+}
+
+/**
+ * Notes the wins of a Bonus Run; the most in one run stays. Returns whether `st` changed. The old best run is the start of `runwins`
+ * (#3101), so it is kept there before a higher one replaces it: this runs before or after `recordRunSide` of the same match.
+ */
+export function recordRunBest(st: ProfileStats, wins: number): boolean {
+  if (wins <= (st.runBest ?? 0)) return false;
+  (st.secret ??= {}).runwins ??= runWinsCounted(st);
+  st.runBest = wins;
+  return true;
 }
 
 /** Records one finished tournament for the profile; `won` = it took first place. No save. */

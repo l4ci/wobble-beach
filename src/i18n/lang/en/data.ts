@@ -33,6 +33,7 @@ export const enData = {
   'ach.reactions.name': 'Reactions sent', 'ach.reactions.t0': 'Chatterbox', 'ach.reactions.t1': 'Emoji Enthusiast', 'ach.reactions.t2': 'Wheel Spinner', 'ach.reactions.t3': 'Say It With Emojis',
   'ach.replays.name': 'Replays watched', 'ach.replays.t0': 'Rewind', 'ach.replays.t1': 'Slow-Mo Fan', 'ach.replays.t2': 'Film Critic', 'ach.replays.t3': 'Director\'s Cut',
   'ach.onlinewins.name': 'Online wins', 'ach.onlinewins.t0': 'First Blood Online', 'ach.onlinewins.t1': 'Net Surfer', 'ach.onlinewins.t2': 'Global Smasher', 'ach.onlinewins.t3': 'Sand King of the Web',
+  'ach.runwins.name': 'Bonus Run wins', 'ach.runwins.t0': 'Off and Running', 'ach.runwins.t1': 'Bonus Hunter', 'ach.runwins.t2': 'Long-Distance Runner',
   'ach.goldearned.name': 'Gold earned', 'ach.goldearned.t0': 'Pocket Change', 'ach.goldearned.t1': 'Beach Baron', 'ach.goldearned.t2': 'Sand Tycoon', 'ach.goldearned.t3': 'Scrooge McSandy',
   'ach.wardrobe.name': 'Cosmetics owned', 'ach.wardrobe.t0': 'Window Shopper', 'ach.wardrobe.t1': 'Fashionista', 'ach.wardrobe.t2': 'Walk-In Closet', 'ach.wardrobe.t3': 'Wardrobe Collector',
   'ach.sets.name': 'Complete cosmetic sets', 'ach.sets.t0': 'Matching Outfit', 'ach.sets.t1': 'Set Collector', 'ach.sets.t2': 'Full Ensemble',

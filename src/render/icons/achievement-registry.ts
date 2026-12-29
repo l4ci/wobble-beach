@@ -30,6 +30,8 @@ const GLYPHS = {
   zero: '<path d="M6 21C3 12 8 5 16 5s12 7 10 14l3 5c-2 4-8 1-11 3-4 2-5-2-8-1-6 2-9-2-4-5z" fill="#ffd21f"/><path d="M10 13l3 2-3 2M22 13l-3 2 3 2M13 21h6"/>',
   credits: '<rect x="5" y="11" width="23" height="17" rx="2" fill="#fff"/><path d="M4 6l22-4 1 6-22 4z" fill="#cfd6e6"/><path d="M10 5l3 5M18 3.5l3 5M10 17h13M10 22h8"/>',
   polyglot: '<path d="M14 4h15v14h-4v5l-6-5h-5z" fill="#7fb8ff"/><path d="M3 10h19v14H11l-5 5v-5H3z" fill="#fff"/><path d="M8 20l3-7 3 7M9 18h4M20 8h5M22.5 6v4"/>',
+  // The rising line of the Bonus Run tile (`MODE_ICON_PATHS.run`).
+  run: '<circle cx="16" cy="16" r="12.500" fill="#ffd21f"/><path d="M9 20.500l5-5.500 3.500 3 5-6"/><path d="M18 11.500H22.500V16"/>',
   star: '<path d="M16 3l3.800 8 8.700 1-6.500 6 1.800 8.600L16 22l-7.800 4.600L10 18 3.500 12l8.700-1z" fill="#ffd21f"/>',
   question: '<circle cx="16" cy="16" r="12" fill="#e0e5ee"/><path d="M12 13a4 4 0 1 1 6 3.500c-1.500.8-2 1.500-2 3"/><circle cx="16" cy="24" r="1.300" fill="#1d2340" stroke="none"/>',
 } as const;
@@ -53,6 +55,7 @@ export const GLYPH_OF: Readonly<Record<string, keyof typeof GLYPHS>> = {
   reactions: 'bubble',
   replays: 'film',
   onlinewins: 'globe',
+  runwins: 'run',
   goldearned: 'coin',
   wardrobe: 'hat',
   sets: 'hat',
