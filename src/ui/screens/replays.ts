@@ -162,7 +162,7 @@ function replayCard(doc: ReplayDoc, i: number, playable: boolean, canOpen: boole
 
 /** The list: one card per match, those that cannot play any more last. The ids number the cards in display order (`replayOrder`). */
 export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok', canOpen = false, canShare = false, now = Date.now()): string {
-  // The player's own wobble on the beach, as on the statistics without a match (screens/stats.css).
+  // The player's own wobble on the beach, as in the empty cup (`.st-hero`, screens/stats.css).
   if (!docs.length) return beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'st-hero st-empty' })
     + `<h3 class="st-none">${esc(t('screens.replays.emptyTitle'))}</h3><p class="st-none-text">${esc(t('screens.replays.emptyText'))}</p>`;
   return `<div class="rp-grid">${replayOrder(docs, verdict).map((doc, i) => replayCard(doc, i, verdict(doc) === 'ok', canOpen, canShare, now)).join('')}</div>`;

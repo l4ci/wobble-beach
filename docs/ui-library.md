@@ -113,7 +113,7 @@ Playwright starts the dedicated server without opening a desktop browser. Result
 
 ## Menu style
 
-Every menu panel follows these rules. Settings was the first screen that uses them (#3074), My profile is the next (#3076); the other screens follow in #3075, #3077 and #3078. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings.
+Every menu panel follows these rules. Settings is the first screen that uses them (#3074); the other screens follow in #3075 to #3078. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings.
 
 1. Rows sit in a cream card with a line between them. The name is on the left, the help button directly after it, the control on the right. Parts: `cardRow` and `settingCard` in `src/ui/components/setting-card.ts`, case `foundation-setting-card`.
 2. Row names use Fredoka. The comic font is for panel titles and section headings.
