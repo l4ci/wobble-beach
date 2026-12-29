@@ -36,6 +36,7 @@ const expectedPassive = [
   'GET /v4/account/referrals',
   'GET /v4/account/saves',
   'GET /v4/account/saves/poll',
+  'POST /account/friends/search',
   'POST /account/heartbeat',
   'POST /account/matches/tickets/:id/public-id',
 ];

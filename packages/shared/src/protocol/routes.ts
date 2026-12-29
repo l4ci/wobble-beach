@@ -10,7 +10,7 @@ import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
 import { isMatchPublicIdCheck, isMatchPublicIdVerdict, isPublicProfile } from './profile';
-import { isFriendRequestReply, isFriendRequestWrite, isFriendSettingsWrite, isFriendsReply } from './friends';
+import { isFriendRequestReply, isFriendRequestWrite, isFriendSearchReply, isFriendSearchRequest, isFriendSettingsWrite, isFriendsReply } from './friends';
 import { isPresencePass, isPresenceSettingsWrite } from './presence';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchStartReply, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
@@ -142,6 +142,8 @@ export const ROUTES = {
   publicProfile: { method: 'GET', path: '/profiles/:publicId', res: isPublicProfile },
   /** Friends (#2326): the signed-in account's friends, open requests both ways and its 'Allow friend requests' switch. */
   friendsRead: { method: 'GET', path: '/account/friends', res: isFriendsReply },
+  /** Finds players by name or number (#3067), at most 10. A POST so the text stays out of the URL; it changes nothing. */
+  friendSearch: { method: 'POST', path: '/account/friends/search', req: isFriendSearchRequest, res: isFriendSearchReply },
   /** Sends a request to a public id; refusals are `FriendRefusal` bodies. */
   friendRequestSend: { method: 'POST', path: '/account/friends/requests', req: isFriendRequestWrite, res: isFriendRequestReply },
   /** The receiver accepts the open request of `:publicId`; 204. */

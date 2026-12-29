@@ -34,7 +34,7 @@ const HOUR = 3600000, DAY = 86400000;
 // Unknown routes stay strict. HEAD runs the same handler and pays the same bucket as GET.
 const passiveRoutes = new Set([
   ROUTES.accountSession, ROUTES.accountSavesRead, ROUTES.accountSavesPoll, ROUTES.accountEconomy,
-  ROUTES.achievementRewards, ROUTES.friendsRead, ROUTES.boardEntryRead, ROUTES.accountRating,
+  ROUTES.achievementRewards, ROUTES.friendsRead, ROUTES.friendSearch, ROUTES.boardEntryRead, ROUTES.accountRating,
   ROUTES.leaderboard, ROUTES.publicProfile, ROUTES.accountReferrals, ROUTES.accountReplays,
   ROUTES.accountReplayRead, ROUTES.accountHeartbeat, ROUTES.matchPublicId,
 ].map(route => `${route.method} ${route.path}`));

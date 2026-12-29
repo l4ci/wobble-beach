@@ -43,7 +43,7 @@ export interface MemoryStoreOptions {
 }
 
 /** `ledger`: tests fund balances through `post`. `config`: the match config shared by all economy consumers; kept by reference. */
-export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={},config:Pick<MatchConfig,'economyLive'>={economyLive:false},auth?:Pick<MemoryAuthState,'isSessionLive'|'deletion'>): MemoryDocStore {
+export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),opts:MemoryStoreOptions={},config:Pick<MatchConfig,'economyLive'>={economyLive:false},auth?:Pick<MemoryAuthState,'isSessionLive'|'deletion'|'numberOf'>): MemoryDocStore {
   if('economyLive' in opts)throw new Error('memoryStore: pass the match config separately; economyLive is no longer an adapter option');
   const deviceLastActive=new Map<string,number>();
   const deviceCreatedAt=new Map<string,number>();
@@ -88,7 +88,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
   // `progress` is declared below; the source reads it only when a profile is read.
   const publicProfiles=memoryPublicProfileStore({entries:()=>boardEntries.entries(),ratings:mode=>ratings.all(mode),balance:(a,p)=>ledger.balance(a,p),progress:(a,p)=>progress.read(a,p),fenced});
   // `matches` is declared below; the source reads it only when a list or relation is read.
-  const friends=memoryFriendsStore({entries:()=>boardEntries.entries(),balance:(a,p)=>ledger.balance(a,p),fenced,headToHead:(a,others)=>matches.headToHead(a,others)});
+  const friends=memoryFriendsStore({entries:()=>boardEntries.entries(),balance:(a,p)=>ledger.balance(a,p),fenced,number:id=>auth?.numberOf(id)??null,headToHead:(a,others)=>matches.headToHead(a,others)});
   const quests=memoryQuestStore(ledger,accountId=>collections.get(accountId)?.collection,ECONOMY_VERSION,guard);
   const progress=memoryAchievementProgress(opts.startMarkSince);
   ledger.bindFirstWinReceipt((a,p)=>progress.read(a,p).baseline?.stats.firstWinGold===true);
