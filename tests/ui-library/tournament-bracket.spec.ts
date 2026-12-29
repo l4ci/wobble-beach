@@ -63,7 +63,7 @@ test('the title of the losers bracket stays inside the visible width of a phone 
     await open(page, 'tournament-double', [390, 844], locale);
     for (const share of [0, 1]) {
       await scrollBracket(page, share);
-      const [left, right] = await page.locator('#t-bracket .bracket > .label').evaluate(label => {
+      const [left, right] = await page.locator('#t-bracket .bracket > .section-head').evaluate(label => {
         const range = document.createRange(); range.selectNodeContents(label);
         const text = range.getBoundingClientRect(), view = label.parentElement!.getBoundingClientRect();
         return [text.left - view.left, view.right - text.right];

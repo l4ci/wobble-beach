@@ -8,7 +8,7 @@ const shown = (page: Page, selector: string) => expect(page.locator(selector)).t
 const gamepad = (picker: Locator) => picker.getByRole('button', { name: /Gamepad/ });
 const touch = (picker: Locator) => picker.getByRole('button', { name: /Touch/ });
 async function active(picker: Locator, count: number): Promise<void> {
-  await expect(picker.locator('.chip.on')).toHaveCount(count);
+  await expect(picker.locator('button[aria-pressed="true"]')).toHaveCount(count);
   await expect(picker).not.toContainText(/Alle Geräte|All devices/);
 }
 async function sensitivity(page: Page, root: string, available: boolean): Promise<void> {
