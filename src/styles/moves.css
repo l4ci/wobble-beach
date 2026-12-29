@@ -11,4 +11,4 @@
 .crouch-button .jumpbtn{bottom:calc(max(24px,env(safe-area-inset-bottom) + 24px) + 80px)}
 .crouch-button #hintR{margin-bottom:84px}
 /* A narrow window has no room for the help line beside the button: it goes above it. */
-@media (max-width:640px){.crouch-button body:has(#menubtn.in-match) #help{bottom:calc((96px + var(--safe-raw-bottom)) / var(--ui-scale,1))}}
+@media (max-width:640px){.crouch-button body:has(#menubtn.in-match:not(.at-result)) #help{bottom:calc((96px + var(--safe-raw-bottom)) / var(--ui-scale,1))}}
