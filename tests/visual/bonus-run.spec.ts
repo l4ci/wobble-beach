@@ -76,6 +76,53 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   expect(errors).toEqual([]);
 });
 
+/** Opens the pause over the result and stays there until the result would have left by itself (`RUN_END_MS`). */
+async function pauseResult(page: Page): Promise<void> {
+  await expect.poll(async () => (await state(page)).phase, { timeout: 10_000, intervals: [50] }).toBe('over');
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#p-resume')).toBeVisible();
+  await page.waitForTimeout(2_500);
+  await expect(page.locator('#p-resume')).toBeVisible();
+}
+
+test('@desktop @mobile the menu over a result and then Resume lead on in the run, after a win and after a loss (#3097)', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await pauseResult(page);
+  await page.locator('#p-resume').click();
+  await expect(card).toHaveAttribute('data-view', 'cards');
+  await expect(page.locator('#run-strip')).toBeHidden();
+  await page.locator('.br-card:not([data-bonus="second"])').first().click(); await go.click();
+  await expect(go).toHaveText('Fight');
+  await go.click();
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+  await finish(page, 'rival');
+  await pauseResult(page);
+  await page.locator('#p-resume').click();
+  await expect(card).toHaveAttribute('data-view', 'result');
+  await expect(page.locator('.br-wins b')).toHaveText('1');
+  expect(errors).toEqual([]);
+});
+
+test('@desktop the browser\'s Back out of the pause over a result keeps the win, and the next match starts (#3097)', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await pauseResult(page);
+  await page.goBack();
+  await expect(card).toHaveAttribute('data-view', 'cards');
+  await page.locator('.br-card').first().click(); await go.click();
+  await expect(go).toHaveText('Fight');
+  await go.click();
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+  expect(errors).toEqual([]);
+});
+
 test('@desktop Back at the cards keeps the run, giving up ends it', async ({ page }) => {
   const card = page.locator('#m-bonus-run');
   await boot(page);
