@@ -15,8 +15,10 @@ async function openStats(page: Page, stats: Record<string, unknown>, lang: strin
   await page.setViewportSize({ width: 390, height: 844 });
   await seedPage(page, { preset: seed, clear: true });
   await page.goto(`/dist/${lang}/index.html#/profile/stats`);
+  await page.reload();   // the same page with another # does not load again, so it would keep the numbers of the last player
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   await expect(page.locator('#me-body .beach-figure canvas[data-ready]')).toBeVisible();
+  await expect(page.locator('#pf-stats [data-stat="wins"] b')).toHaveText(String(stats.wins ?? 0));
   await page.evaluate(() => document.fonts.ready);
 }
 

@@ -73,7 +73,7 @@ export function mountStats(root: HTMLElement, ctx: StatsPorts, back: (from: Stat
   /** The tab row only over the pause list (#2325 T4). */
   function renderTabs(): void {
     $('st-tabs').hidden = statsFrom !== 'pause';
-    if (statsFrom === 'pause') statsTabs($('st-tabs'), 'ach', tab => ctx.actions.showStats('pause', tab));
+    statsTabs($('st-tabs'), 'ach', tab => ctx.actions.showStats('pause', tab));
   }
   /** The filter options in the current language; the chosen filter stays selected. */
   function renderFilter(): void {

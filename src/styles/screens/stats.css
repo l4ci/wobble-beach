@@ -37,6 +37,9 @@
   .st-none-text{margin:0;text-align:center;font-size:16px;line-height:1.4}
   @media (max-width:640px){
     .st-hero{--fig:170px;--beach-x:62%;height:220px}
+    /* Two facts in a line; a longer one takes a line of its own. */
+    .st-facts span{flex:1 0 40%}
+    .st-facts span:nth-child(even){text-align:right}
     .st-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
     .st-opponents{grid-template-columns:repeat(6,minmax(0,1fr))}
     .st-opponents .st-tile{grid-column:span 2}
