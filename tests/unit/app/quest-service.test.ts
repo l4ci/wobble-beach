@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQuestService, type QuestCreditEvent } from '../../../src/app/quest-service';
 import { activateQuests } from '../../../src/profile/quest-model';
-import { questEventAt } from '../../../src/profile/quest-catalogue';
+import { isRunQuest, questEventAt } from '../../../src/profile/quest-catalogue';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
@@ -138,9 +138,9 @@ it.each(['settlement', 'save'] as const)('announces no event gold when the event
   const state = f.stats.p!.quests as QuestState;
   const event = weeklyEventAt(initialNow), identity = questEventAt(initialNow)!;
   state.zone = 'America/Los_Angeles';
-  state.weekly.catalogueVersion = 2;
   const quest = state.weekly.quests.find(q => q.slot === 'V')!;
   Object.assign(quest, { typeId: 'W15', target: 3, progress: 2, receipt: undefined, distinct: [], params: { eventWeek: identity.weekId, eventId: identity.eventId } });
+  state.weekly.catalogueVersion = state.weekly.quests.some(q => isRunQuest(q.typeId)) ? 3 : 2;
   f.time(event.endsAt - 1);
   await f.service.activate('p', false);
   f.service.start([{ ...start, rules: eventRuleInputs(event, 'bot'), event: identity }]);

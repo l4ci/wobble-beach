@@ -7,7 +7,7 @@ import type {
 } from '../config/quests';
 import { calendarAt } from './quest-calendar';
 import {
-  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_CATALOGUE_VERSION, QUEST_EVENT_MIN_MS, WEEKLY_SLOTS, customQuestModifier, eventFitsWeek, questClaimable, questTier, type QuestDefinition,
+  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_EVENT_MIN_MS, QUEST_EVENT_VERSION, QUEST_RUN_VERSION, WEEKLY_SLOTS, customQuestModifier, eventFitsWeek, isRunQuest, questClaimable, questTier, type QuestDefinition,
 } from './quest-catalogue';
 import { questIncrement } from './quest-progress';
 
@@ -28,7 +28,7 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
   const event = kind === 'weekly' && input.event && input.event.startsAt <= input.now
     && Math.min(input.event.endsAt, weekEnd) - input.now >= QUEST_EVENT_MIN_MS
     && eventFitsWeek(input.event.weekId, key) ? input.event : null;
-  const version = event ? QUEST_CATALOGUE_VERSION : 1;
+  const version = event ? QUEST_EVENT_VERSION : 1;
   const rng = randomFor(`${input.profileId}:${kind}:${key}:${version}`);
   const pick = <T>(values: readonly T[]): T => values[Math.floor(rng() * values.length)]!;
   const inventory: QuestInventory = {
@@ -43,9 +43,9 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
     const family = tier === 'B'
       ? (rng() < 0.8 ? 'ordinary' : 'custom')
       : tier === 'R' ? (rng() < 0.75 ? 'ordinary' : 'custom') : 'ordinary';
-    // One quest per type in a period; when the drawn family has nothing left, the other family fills the slot.
+    // One quest per type in a period, and one about the Bonus Run (#3100); when the drawn family has nothing left, the other family fills the slot.
     const allowed = QUEST_CATALOGUE.filter(d =>
-      d.slot === tier && d.since <= version && !quests.some(q => q.typeId === d.id)
+      d.slot === tier && (d.restriction === 'run' ? !quests.some(q => isRunQuest(q.typeId)) : d.since <= version) && !quests.some(q => q.typeId === d.id)
       && !(d.id === 'W01' && remaining < 3)
       && !(d.id === 'D05' && !inventory.colors.length)
       && !(d.id === 'D06' && !inventory.items.length)
@@ -88,7 +88,7 @@ function period(kind: 'daily' | 'weekly', key: string, input: QuestActivation, r
       params,
     });
   }
-  return { key, kind, catalogueVersion: version, quests };
+  return { key, kind, catalogueVersion: quests.some(q => isRunQuest(q.typeId)) ? QUEST_RUN_VERSION : version, quests };
 }
 
 /**
