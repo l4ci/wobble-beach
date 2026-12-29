@@ -84,7 +84,7 @@ const DISPLAY = settingCard(
   cardRow({ text: 'screens.settings.graphics', nameId: 'l-graphics', layout: 'below', control: '<span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span>' }),
   cardRow({ text: 'screens.settings.fx.gimmicks', nameId: 'l-gimmicks', control: switchHost('c-gimmicks') }),
   cardRow({ text: 'screens.settings.fx.fps', nameId: 'l-fps', control: switchHost('c-fps') }),
-  '<div class="row card-row" id="settings-perf" hidden></div>',
+  cardRow({ id: 'settings-perf', hidden: true, text: 'perf.last.title', layout: 'wraps' }),
   cardRow({ text: 'screens.settings.fx.screenShake', nameId: 'l-shake', control: switchHost('c-shake') }),
   cardRow({ id: 'r-zoom', text: 'screens.settings.zoom', nameId: 'l-zoom', layout: 'wraps',
     note: `<output class="row-note" id="settings-zoom-value" for="settings-zoom"></output>${note('id="settings-zoom-note" data-i18n="screens.settings.zoomNone" hidden')}`,

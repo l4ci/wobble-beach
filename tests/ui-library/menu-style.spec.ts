@@ -64,7 +64,7 @@ for (const [locale, width, height, tab] of [['de', 844, 390, 'sound'], ['de', 39
     expect(scrolled, 'the rows scroll').toBeGreaterThan(20);
     expect(await bar()).toEqual(rest);
 
-    // From the last control back to the first, by Tab key and the way the arrow keys and the gamepad move (focus, then scroll into view).
+    // From the last control back to the first, by Tab key and the way the arrow keys and the gamepad scroll (gamepad-menu.spec.ts presses the real keys).
     const controls = page.locator(`#s-${tab} :is(button,input,a):visible:enabled`), count = await controls.count();
     const clear = () => page.evaluate(() => document.activeElement!.getBoundingClientRect().top - document.querySelector('.tab-head')!.getBoundingClientRect().bottom);
     expect(count).toBeGreaterThan(3);
@@ -78,6 +78,33 @@ for (const [locale, width, height, tab] of [['de', 844, 390, 'sound'], ['de', 39
     for (let i = count - 1; i >= 0; i--) {
       await controls.nth(i).evaluate(el => { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
       expect(await clear(), `arrow keys, control ${i}`).toBeGreaterThanOrEqual(0);
+    }
+  });
+}
+
+// `.menu-card` clips what sticks out, so the panel's scrollWidth says nothing: measure every part against its card.
+for (const [locale, width, percent] of [['de', 320, 100], ['pl', 320, 200], ['tr', 320, 200], ['de', 390, 200], ['fr', 390, 150]] as const) {
+  test(`no row cuts its content or breaks a name into letters in ${locale} at ${width}px and ${percent} % text`, async ({ page }) => {
+    await open(page, width, 844, locale);
+    await page.evaluate(percent => { document.documentElement.style.fontSize = `${percent}%`; }, percent);
+    for (const tab of TABS) {
+      await page.click(`#settings-tab-${tab}`);
+      const problems = await page.evaluate(tab => [...document.querySelectorAll<HTMLElement>(`#s-${tab} .menu-card`)].filter(card => card.offsetParent).flatMap(card => {
+        const box = card.getBoundingClientRect(), left = box.left + card.clientLeft, right = left + card.clientWidth;
+        return [...card.querySelectorAll<HTMLElement>('*')].filter(el => el.offsetParent && !el.closest('svg')).flatMap(el => {
+          const range = document.createRange(); range.selectNodeContents(el);
+          const text = !el.children.length && el.textContent!.trim() ? range.getBoundingClientRect() : null, r = el.getBoundingClientRect(), found: string[] = [];
+          const name = `${el.tagName.toLowerCase()}#${el.id || el.closest('[id]')!.id} "${el.textContent!.trim().slice(0, 20)}"`;
+          if (Math.max(r.right, text?.right ?? 0) > right + 0.5 || Math.min(r.left, text?.left ?? left) < left - 0.5) found.push(`${name} is cut by its card`);
+          if (el.matches('.rl') && text) {
+            // More lines than words (a long word may take a second line by hyphenation) means that the name has no room.
+            const lines = Math.round(text.height / parseFloat(getComputedStyle(el).lineHeight)), words = el.textContent!.trim().split(/\s+/).length;
+            if (lines > words + 1) found.push(`${name} takes ${lines} lines`);
+          }
+          return found;
+        });
+      }), tab);
+      expect(problems, tab).toEqual([]);
     }
   });
 }

@@ -281,7 +281,7 @@ export const ctxLateScreens = {
   'perf.path.unknown': 'Connection type in the performance overlay while the browser does not report it. Max ~22 characters.',
   'perf.waited': 'Performance overlay: how long this match has waited for the other player so far. {s} is a number such as 1.2, then the unit for seconds. Max ~20 characters.',
   'perf.last.open': 'Button on the online result board and in Settings, Display: opens the measurements of the last online match. Max ~26 characters.',
-  'perf.last.title': 'Title of the popup with the measurements of the last online match. Max ~22 characters.',
+  'perf.last.title': 'Title of the popup with the measurements of the last online match, and the name of its row in Settings, Display. Max ~22 characters.',
   'perf.last.fps': 'Heading over the small curve of the frame rate in the last online match.',
   'perf.last.delay': 'Heading over the small curve of the network delay in the last online match.',
   'perf.last.lost': 'One line in the popup of the last online match: no data came from the other player for {s} seconds. {time} is the time in the match, such as 2:05.',

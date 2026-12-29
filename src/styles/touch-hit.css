@@ -10,14 +10,17 @@
 .pclose > .x-label{position:absolute;inset:0}
 
 @media (pointer:coarse){
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt){position:relative}
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.x-label)::before{
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn){position:relative}
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn,.x-label)::before{
     /* Per axis: max(cap, min(44 px term, fill)). Unset half gap: the cap is out of reach and the fill is the border box, so the
        44 px term decides. Set: cap and fill both equal it. */
     --hit-x:max(calc(-1 * (var(--hit-b,3px) + var(--hit-half-x,99px))),min(calc((100% - 44px) / 2),calc(-1 * (var(--hit-b,3px) + var(--hit-half-x,0px)))));
     --hit-y:max(calc(-1 * (var(--hit-b,3px) + var(--hit-half-y,99px))),min(calc((100% - 44px) / 2),calc(-1 * (var(--hit-b,3px) + var(--hit-half-y,0px)))));
     content:"";position:absolute;top:var(--hit-top,var(--hit-y));bottom:var(--hit-bottom,var(--hit-y));left:var(--hit-x);right:var(--hit-x)
   }
+  /* An input has no `::before`: a slider in the menu style is 44 px high itself and takes no more room than before. Only its track and
+     thumb are painted, and they stay in the middle. */
+  #menu .menu-style .range-number input[type=range]{height:44px;margin-block:calc((var(--ctl-h) - 44px) / 2)}
   /* Borderless controls: the gap counts from the padding box. */
   :is(.legal-links a,.tabrow [role=tab],.strip-opt){--hit-b:0px}
   /* The options of a joined strip touch each other. */

@@ -377,4 +377,5 @@ it('gives the performance overlay its place under the switch, for the way to the
   mountSettings(d.root, ctx).render();
   expect(entry).toHaveBeenCalledTimes(1);
   expect(entry.mock.calls[0]![0].id).toBe('settings-perf');
+  expect(d.html(), 'the row has a name (rule 1)').toMatch(/id="settings-perf" hidden>.*?class="rl" data-i18n="perf\.last\.title"/);
 });

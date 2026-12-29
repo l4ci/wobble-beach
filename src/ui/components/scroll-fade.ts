@@ -9,9 +9,9 @@ import { menuZoom } from '../zoom';
 
 /** The scrolling areas of the menu: the body of the board on both hosts (card, game overlay #1204), the wardrobe's category list and grid, the colour strip of the selected-item bar (#1556, #1683), and the sideways chip rows. */
 const SCROLL_FADE_SELECTOR = '.cardwrap > .cv:not(#m-inventory), .board > .board-body, .inv-cats, .inv-grid, .item-bar-strip, .chip-row, .bracket';
-/** The card's own sticky footer stays opaque; the bottom fade ends above it. */
 /** The tab bar that stays at the top of the area (`tabHead`, setting-card.ts): the top fade starts below it. */
 const HEAD_SELECTOR = ':scope > .tab-head';
+/** The card's own sticky footer stays opaque; the bottom fade ends above it. */
 const FOOTER_SELECTOR = ':scope > .actions, :scope > .ob-body > .actions';
 type Edge = 't' | 'b' | 'l' | 'r';
 const EDGES: readonly Edge[] = ['t', 'b', 'l', 'r'];

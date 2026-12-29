@@ -231,6 +231,46 @@ test('Display settings keyboard and pad reach graphics then Gimmicks and FPS @de
   }
 });
 
+// Every card row (#3074) gets the focus in order: no row is skipped, whichever side its control is on.
+for (const input of ['arrow keys', 'pad'] as const) for (const [width, height] of [[1280, 800], [390, 844]] as const)
+  test(`Settings: down goes from the tab through every row and up comes back with ${input} at ${width}x${height} @desktop`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const pad = await boot(page);
+    const move = async (way: 'Down' | 'Up') => { if (input === 'pad') await pad.tap(way === 'Down' ? 13 : 12); else await page.keyboard.press(`Arrow${way}`); };
+    await page.click('#settings-button');
+    for (const tab of ['general', 'input', 'display', 'sound']) {
+      await page.click(`#settings-tab-${tab}`);
+      const rows = await page.evaluate(tab => {
+        const shown = [...document.querySelectorAll<HTMLElement>(`#s-${tab} .card-row`)].filter(row => row.offsetParent && row.querySelector('button:enabled,input,a'));
+        shown.forEach((row, i) => { row.dataset.walk = String(i); });
+        return shown.map(row => !!row.querySelector('.dd-btn,input'));
+      }, tab);
+      const at = () => page.evaluate(() => Number((document.activeElement?.closest('[data-walk]') as HTMLElement | null)?.dataset.walk ?? -1));
+      expect(rows.length, tab).toBeGreaterThan(2);
+      const walk = async (way: 'Down' | 'Up', from: number) => {
+        const seen = [from];
+        while (seen.at(-1)! !== (way === 'Down' ? rows.length - 1 : 0)) {
+          // By keyboard, up and down belong to a dropdown (its list) and a slider (its value): go on from the row after it.
+          if (input === 'arrow keys' && rows[seen.at(-1)!]) {
+            const next = seen.at(-1)! + (way === 'Down' ? 1 : -1);
+            await page.locator(`#s-${tab} [data-walk="${next}"] :is(button,input,a)`).last().focus(); seen.push(next); continue;
+          }
+          let row = seen.at(-1)!;
+          for (let step = 0; step < 4 && row === seen.at(-1); step++) { await move(way); row = await at(); }   // a row can hold several lines
+          seen.push(row);
+          if (seen.length > rows.length) break;
+        }
+        return seen;
+      };
+      await page.locator(`#settings-tab-${tab}`).focus();
+      await move('Down');
+      expect(await at(), `${tab}: first row`).toBe(0);
+      const order = rows.map((_, i) => i);
+      expect(await walk('Down', 0), `${tab}: down`).toEqual(order);
+      expect(await walk('Up', rows.length - 1), `${tab}: up`).toEqual(order.toReversed());
+    }
+  });
+
 for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / pad B: ${way} reaches the registered back button; dropdown takes Back first @desktop`, async ({ page }) => {
   await page.addInitScript(() => document.addEventListener('click', event => {
     if ((event.target as Element).closest?.('#t-back')) document.documentElement.dataset.tourBack = String(Number(document.documentElement.dataset.tourBack ?? 0) + 1);
