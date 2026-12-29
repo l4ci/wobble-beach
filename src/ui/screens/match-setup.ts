@@ -30,7 +30,7 @@ import { applyI18n } from '../i18n-dom';
 import { closeButton, closeLabel } from '../components/close-button';
 import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { insertCard, setCardTitle, type PreparedScreenHandle } from './types';
+import { insertCard, setCardTitle, type MatchSetupHandle } from './types';
 
 /** The strips of the "Match" section: row id, control id, label key. Rules and bot level share the first card; Sets and Tempo are the card of the standard game, which the Custom rules (`custom-rule-controls`, prefix `cu-`) replace. Locked, each label carries the lock mark. */
 const GAME_ROWS: readonly (readonly [row: string, controlId: string, label: TextKey])[] = [
@@ -87,7 +87,7 @@ export interface MatchSetupPorts extends DevicePorts, Pick<UiContext, 'padClaim'
 }
 
 /** Match-Setup card in #cardwrap (also the in-game "Match-Setup" from the pause menu, where rule rows are locked). `root` is #cardwrap. */
-export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): PreparedScreenHandle {
+export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchSetupHandle {
   const el = insertCard(root, MATCH_SETUP_DEF.id, HTML);
   const s = ctx.session, a = ctx.actions;
   const input = (id: string) => $<HTMLInputElement>(id);
@@ -253,17 +253,20 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): Prepar
 
   // The ribbon belongs to the open card: leaving clears it, as credits and shop do, so the pause or mode list never shows the setup title.
   $('m-back').addEventListener('click', () => ctx.home.to(ctx.query.phase === 'paused' ? 'm-pause' : 'm-sub'));
-  $('m-play').addEventListener('click', () => {
+  /** Starts the match unless the controls of the two players conflict. */
+  function start(): boolean {
     const paused = ctx.query.menuMode === 'pause';
-    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: startDevices(), environment: inputEnv(), padClaim: claimShown() && ctx.padClaim.state().needed })) { renderStep2(); return; }
+    if (setupConflict({ mode: s.mode, twoHumans: ctx.query.twoHumans(), paused, devices: startDevices(), environment: inputEnv(), padClaim: claimShown() && ctx.padClaim.state().needed })) return false;
     a.startMatch();
-  });
+    return true;
+  }
+  $('m-play').addEventListener('click', () => { if (!start()) renderStep2(); });
   $('pf-edit1').addEventListener('click', () => a.showProfile('step2'));
   $('n-name1').addEventListener('input', e => { s.playerNames[0] = (e.target as HTMLInputElement).value.trim() || s.playerNames[0]; a.saveSettings(); });
   $('n-name1').addEventListener('blur', () => { if (!input('n-name1').value.trim()) input('n-name1').value = s.playerNames[0]; });
   $('n-rnd1').addEventListener('click', () => { s.playerNames[0] = randomName(Math.random); input('n-name1').value = s.playerNames[0]; a.saveSettings(); renderStep2(); });
 
   applyI18n(el);
-  const handle: PreparedScreenHandle = { el, def: MATCH_SETUP_DEF, render: renderStep2, prepare };
+  const handle: MatchSetupHandle = { el, def: MATCH_SETUP_DEF, render: renderStep2, prepare, startNow: () => { prepare(); return start(); } };
   return handle;
 }

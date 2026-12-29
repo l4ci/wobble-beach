@@ -1,5 +1,6 @@
 import { MATCH_ERROR_CODES, type EventPlaylist, type MatchDeclared, type MatchJoinRequest, type MatchRankedPass, type MatchRankedPassRequest, type MatchStoredRules, type MatchTicket, type MatchTicketRequest, type TournamentBracket, type TournamentBracketRequest } from '@wobble/shared/protocol';
 import { samePlayRules, type RuleInputs } from '../config/rules';
+import type { RunRules } from '../config/run-bonuses';
 import { CLASSIC_PAIR } from '../config/bot-personality';
 import { personalityField, samePersonality, type PersonalityPair } from '../game/match-rules';
 import type { TicketMode } from '../game/session';
@@ -143,15 +144,25 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
       const reply = await run(profileId, signal);
       return !reply.ok && profileId !== null && reply.error === MATCH_ERROR_CODES.unknownProfile.error ? run(null, signal) : reply;
     });
+  /**
+   * A server from before #3099 refuses the arena of a run match as an unknown field. After a rollback open tabs meet one, so the
+   * request goes once more without it, under the same deadline: only the arena achievement misses that match.
+   */
+  async function issueRun(ask: TicketAsk, run: RunRules, signal: AbortSignal): Promise<Reply<MatchTicket>> {
+    const reply = await client.issue(ticketRequest(ask), { signal });
+    if (reply.ok || reply.error !== MATCH_ERROR_CODES.invalidTicket.error) return reply;
+    return client.issue(ticketRequest({ ...ask, rules: { ...ask.rules, run: { v: run.v, step: run.step, picks: run.picks } } }), { signal });
+  }
   const outcome = (r: TicketOutcome<MatchTicket>, fits: (t: MatchTicket) => boolean): IssueOutcome =>
     !r.ok ? { kind: 'failed', failure: r.failure } : fits(r.body) ? { kind: 'issued', ticket: r.body } : { kind: 'differs', ticket: r.body };
   return {
     wanted: () => client.usable() && deps.now() >= offUntil,
     retryInMs: () => Math.max(0, offUntil - deps.now()),
     async issue(ask) {
+      const { run } = ask.rules;
       const r = ask.mode === 'online'
         ? await sendFor(ask.profileId, (profileId, signal) => client.issue(ticketRequest({ ...ask, profileId }), { signal }))
-        : await send(signal => client.issue(ticketRequest(ask), { signal }));
+        : await send(signal => run?.arena === undefined ? client.issue(ticketRequest(ask), { signal }) : issueRun(ask, run, signal));
       if (!r.ok) failed(r.failure);
       return outcome(r, t => ticketFits(t, ask));
     },

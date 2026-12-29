@@ -19,7 +19,7 @@ import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 
 /**
  * In-match and global chrome: pause, tournament overlay, game over, tilt HUD, rotate hint, menu button, touch controls,
- * control hint, navigation dialog, brand, boot error and level ring. Every case mounts the production factory
+ * control hint, navigation dialog, brand and boot error. Every case mounts the production factory
  * through the same ports as the menu cases; ports emit visible events and never reach a service.
  */
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
@@ -658,27 +658,6 @@ const bootError: LibraryCase = {
   },
 };
 
-const levelRing: LibraryCase = {
-  ...decl('level-ring'), presentation: 'atom', title: 'Level ring · empty, partial and large', group: 'Controls',
-  description: 'The SVG ring around the level number: a fresh level (0 XP), partial progress and the large size used on the profile card.',
-  sources: [src(`${C}level-ring.ts`, 'levelRing', '.lvring')], owners: ['level-ring'],
-   obligations: ['The ring colour follows the --p colour of the owning card.'],
-  capabilities: 'Production levelRing() over real XP values.',
-  expectations: [
-    { state: 'empty', selector: '[data-ring="empty"] .lvring b', text: '1' },
-    { state: 'partial', selector: '[data-ring="partial"] .lvring svg circle:nth-child(2)' },
-    { state: 'large', selector: '[data-ring="large"] .lvring.lg' },
-  ],
-  async mount({ card }) {
-    const [{ levelRing: ring }] = await Promise.all([import('../../../src/ui/components/level-ring')]);
-    const root = specimen(card, 'levelRing');
-    const row = document.createElement('div'); row.className = 'row'; row.style.gap = '24px'; root.append(row);
-    for (const [name, xp, size] of [['empty', 0, 34], ['partial', 1450, 34], ['large', 1450, 56]] as const) {
-      const cell = document.createElement('span'); cell.dataset.ring = name; cell.innerHTML = ring(xp, size); row.append(cell);
-    }
-  },
-};
-
 const boardHosts: LibraryCase = {
   ...decl('board-hosts'), presentation: 'atom', title: 'Board · game overlay host beside the menu card', group: 'Controls',
   description: 'The beach board of #1204 on the game overlay host, inside a menu card specimen so both hosts stand side by side: same panel, ribbon, X and footer rules (base.css, typography.css, controls.css share them between .cardwrap and .board). Narrow with the X (pause), default without an X (result, online end), wide without an X and without a footer (bracket body).',
@@ -741,7 +720,7 @@ let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').
 
 export const chrome: LibraryCase[] = [
   pauseOverview, pauseActions, pauseGiveUp, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourPodium, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards, gameOverFigures,
-  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, levelRing, boardHosts, menuBrand,
+  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, boardHosts, menuBrand,
 ];
 
 /** Canonical group export consumed by manifest discovery. */

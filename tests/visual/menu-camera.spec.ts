@@ -38,7 +38,9 @@ async function padTap(page: Page, button: number) {
     pad.buttons[button] = { pressed: false, value: 0 }; window.__tick(2);
   }, button);
 }
-for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} ${lazy ? 'lazy ' : ''}keeps the home camera through keyboard/pad entry, reload and sibling navigation @desktop @mobile`, async ({ page }) => {
+for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} ${lazy ? 'lazy ' : ''}keeps the home camera through keyboard/pad entry, reload and sibling navigation @desktop @mobile`, async ({ page }, info) => {
+  // A phone taps: a mouse left where Back was opens the gear's label over the News icon (WebKit).
+  const press = (selector: string) => info.project.use.hasTouch ? page.tap(selector) : page.click(selector);
   await boot(page, lazy);
   const home = (await camera(page)).cur;
   await page.locator(menu.button).focus();
@@ -49,7 +51,7 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   await settle(page);
   expect((await camera(page)).cur, 'open').toEqual(home);
   const path = menu.path || new URL(page.url()).hash.slice(1);
-  await page.click(menu.back);
+  await press(menu.back);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   expect((await camera(page)).cur, 'closing keeps the camera before another tick').toEqual(home);
   await settle(page);
@@ -63,8 +65,8 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   expect((await camera(page)).cur, 'pad Back keeps the camera during the close').toEqual(home);
   await settle(page);
   expect((await camera(page)).cur, 'pad Back').toEqual(home);
-  await page.click(menu.button);
-  if (menu.row) await page.click(menu.row);
+  await press(menu.button);
+  if (menu.row) await press(menu.row);
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
   await page.reload();
   await expectBooted(page, `#${menu.id}`); await settle(page);

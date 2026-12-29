@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
-import { openPlay } from './menu-entry';
+import { openPlay, openSetup } from './menu-entry';
 
 async function boot(page: Page, preset = PRESETS.player) {
   await seedPage(page, { preset });
@@ -29,7 +29,10 @@ test('shared settings native Enter and Space preserve setup and restore focus @d
   await expect(gear).toHaveCount(1);
   await expect(page.locator('#m-settings1, #m-settings2')).toHaveCount(0);
   await expect(gear).toHaveAccessibleName(/Einstellungen|Settings/);
-  const home = await gearBounds(page);
+  // On the home the gear ends the icon row and grows with it (#3080); everywhere else it is 32 px.
+  const home = (await gear.boundingBox())!;
+  const k = await page.evaluate(() => Number.parseFloat(document.getElementById('app-controls')!.style.getPropertyValue('--home-k')) || 1);
+  expect(Math.abs(home.width - 32 * k), 'the gear follows the home factor').toBeLessThanOrEqual(0.05);
   for (const key of ['Enter', 'Space']) {
     await gear.focus(); await page.keyboard.press(key);
     await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
@@ -44,13 +47,12 @@ test('shared settings native Enter and Space preserve setup and restore focus @d
   // The play screen's Back X holds the corner (#2309) and the gear sits left of it, 8 px (the toolbar gap) from its edge. The X is a zoomed
   // menu control, the gear is not, so the step is no fixed multiple of the factor (#2584): the invariant is the 8 px gap in window pixels.
   const onPlay = await gearBounds(page);
-  expect({ ...onPlay, x: home.x }).toEqual(home);
   expect(onPlay.x, 'gear steps left').toBeLessThan(home.x);
   const back = (await page.locator('#m-sub-back').boundingBox())!;
   expect(back.x - (onPlay.x + onPlay.width), 'gap between the gear and the Back X').toBeCloseTo(8, 0);
   await page.click('[data-mode="bot"]'); await finishAnimations(page);
   const setup = await gearBounds(page);
-  expect(setup).toEqual(home);
+  expect(setup, 'the corner of the setup').toEqual({ ...onPlay, x: page.viewportSize()!.width - 12 - 32 });
   await gear.focus(); await page.keyboard.press('Enter');
   await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
   await page.click('#m-settings-back');
@@ -139,7 +141,7 @@ test('tournament setup on a tall phone keeps its close control clear of the tool
 test('shared settings reserves the corner beside setup and pause titles in short landscape @desktop', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 240 });
   await boot(page);
-  await page.click('[data-quick="bot"]'); await finishAnimations(page);
+  await openSetup(page); await finishAnimations(page);
   // Match setup is a card (#1441): neither its VS bar nor its ribbon title sits under the toolbar or the card's X.
   await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
   // A short screen narrows the card instead of pushing it down: the X stays clear on a smaller landscape phone too.
@@ -168,7 +170,7 @@ test('shared settings and menu leave the native tilt permission action clear @mo
   settings.devs = ['tilt', 'arrows'];
   settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['tilt'] }, recovery: {}, deleted: [] };
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) });
-  await page.click('[data-quick="bot"]'); await page.click('#m-play');
+  await openSetup(page); await page.click('#m-play');
   const permission = page.locator('#tiltperm');
   await expect(permission).toBeVisible();
   const overlaps = await permission.evaluate(el => {

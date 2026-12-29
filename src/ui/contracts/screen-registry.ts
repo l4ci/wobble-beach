@@ -1,4 +1,4 @@
-import type { PreparedScreenHandle, ScreenHandle } from '../screens/types';
+import type { MatchSetupHandle, ScreenHandle } from '../screens/types';
 import type { TournamentSetupHandle } from '../screens/tournament-setup';
 import type { OnlineStatusHandle } from '../screens/online-status';
 
@@ -6,7 +6,7 @@ import type { OnlineStatusHandle } from '../screens/online-status';
 export interface ScreenRegistry {
   readonly onboarding: ScreenHandle;
   readonly mainMenu: ScreenHandle;
-  readonly matchSetup: PreparedScreenHandle;
+  readonly matchSetup: MatchSetupHandle;
   /** Runs `then` once the match setup card is there (#2951); the view on show stays until then. Absent: it is there. */
   whenMatchSetup?(then: () => void): void;
   /** The same for the tournament: its setup and its bracket load together (#2980). */

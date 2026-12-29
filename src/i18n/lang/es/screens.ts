@@ -165,6 +165,7 @@ export const esScreens = {
   'screens.ach.goldAgain': 'Hazlo otra vez para ganar el oro',
   'screens.ach.goldKeepPlaying': 'Sigue jugando para ganar el oro',
   'screens.ach.noGold': 'Sin oro',
+  "screens.ach.notInRun": "No cuenta en la Carrera de bonus",
   'screens.ach.claimAria': "Cobrar {gold} de oro por {name}",
   'screens.ach.claimedTitle': "+{gold} de oro",
   'screens.ach.rewardReady': "Recompensa lista: {gold} de oro",

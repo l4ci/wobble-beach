@@ -32,14 +32,16 @@ export function questHelpWhat(q: QuestInstance): string {
   return t(questHelpKey(q.typeId), { n: q.target, name: questParamName(q), modifier: custom ? modifierText(q) : '' });
 }
 
-/** Panel content of a quest's help button: the task, then where it does not count, then what Custom rules do. Escaped markup. */
+/** Panel content of a quest's help button: the task, then where it does not count, then what Custom rules and a Bonus Run do. Escaped markup. */
 export function questHelpHtml(q: QuestInstance): string {
   const rules = questModeRules(q);
   const crossed = rules.crossed.map(mode => `<li data-mode="${mode}">${modeIconCrossed(mode)}<span>${esc(t(MODE_NAME[mode]))}</span></li>`);
   if (rules.custom === 'crossed') crossed.push(`<li data-mode="custom">${modeIconCrossed('custom')}<span>${esc(t('quests.help.customName'))}</span></li>`);
+  if (rules.run === 'crossed') crossed.push(`<li data-mode="run">${modeIconCrossed('run')}<span>${esc(t('menu.mode.run'))}</span></li>`);
+  const run = rules.run === 'one-match' ? t('quests.help.runMatch') : rules.run === 'one-win' ? t('quests.help.runWin') : '';
   const condition = rules.custom === 'min-points' ? t('quests.help.customMin')
     : rules.custom === 'mild' ? t('quests.help.customMild')
     : rules.custom === 'any' ? t('quests.help.customAny')
     : rules.custom === 'required' ? t('quests.help.customReq', { modifier: modifierText(q) }) : '';
-  return `<p class="hp-what">${esc(questHelpWhat(q))}</p>${crossed.length ? `<p class="hp-h">${esc(t('quests.help.crossed'))}</p><ul class="hp-list">${crossed.join('')}</ul>` : ''}${condition ? `<p class="hp-cust">${modeIcon('custom')}<span>${esc(condition)}</span></p>` : ''}`;
+  return `<p class="hp-what">${esc(questHelpWhat(q))}</p>${crossed.length ? `<p class="hp-h">${esc(t('quests.help.crossed'))}</p><ul class="hp-list">${crossed.join('')}</ul>` : ''}${condition ? `<p class="hp-cust">${modeIcon('custom')}<span>${esc(condition)}</span></p>` : ''}${run ? `<p class="hp-run">${modeIcon('run')}<span>${esc(run)}</span></p>` : ''}`;
 }

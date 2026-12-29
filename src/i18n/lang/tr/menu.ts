@@ -37,6 +37,7 @@ export const trMenu = {
   "menu.main.play": "OYNA",
   "menu.main.nav": "Ana menü",
   "menu.main.quickBot": "Bota karşı",
+  "menu.main.again": "Tekrar: {mode}",
   "menu.main.online": "Online",
   "menu.main.puristEdition": "Püristler Sürümü",
   "menu.news.icon": "Haberler",

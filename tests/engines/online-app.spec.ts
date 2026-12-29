@@ -1434,7 +1434,7 @@ test.describe('online duel in the app', () => {
       await a.page.click('#go-exit');
       await shown(a.page, '#m-step1');
       await expect(a.page.locator('#oq-text')).toHaveText('Suche Gegner …');
-      // On the home screen: in front of it, clear of the profile pill, the gold, the settings, the news and replays icons and the quick-play row.
+      // On the home screen: in front of it, clear of the profile pill, the gold, the settings, the news and replays icons and the row with the event and Again.
       const controls = ['#m-profile1', '#m-gold', '#settings-button', '#m-news-icon', '#m-replays1', '.home-quick'];
       for (const [width, height] of sizes) {
         await resize(width, height);

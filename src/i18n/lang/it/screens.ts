@@ -164,6 +164,7 @@ export const itScreens = {
   'screens.ach.goldAgain': 'Rifallo per avere l’oro',
   'screens.ach.goldKeepPlaying': 'Continua a giocare per avere l’oro',
   'screens.ach.noGold': 'Nessun oro',
+  "screens.ach.notInRun": "Non conta nella Corsa bonus",
   'screens.ach.claimAria': "Riscuoti {gold} oro per {name}",
   'screens.ach.claimedTitle': "+{gold} oro",
   'screens.ach.rewardReady': "Ricompensa pronta: {gold} oro",

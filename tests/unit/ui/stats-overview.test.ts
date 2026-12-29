@@ -58,6 +58,13 @@ describe('2881 statistics as a beach picture', () => {
     expect(open({ games: 2, wins: 2 }).html()).toMatch(/class="st-bar all"[^>]*><i style="width:100%"/);
     expect(open({ games: 2, losses: 2 }).html()).toMatch(/class="st-bar"[^>]*><\/div>/);
   });
+  it('never shows a win rate over 100 %, nor a broken one, when a run brought a win without its match (#3099)', () => {
+    for (const [games, wins, pct] of [[0, 1, 0], [1, 2, 100]] as const) {
+      const html = open({ games, wins, touches: 20 }).html();   // a won match always has touches
+      expect(html).toContain(t('screens.stats.won', { pct }));
+      expect(html).not.toMatch(/NaN|Infinity/);
+    }
+  });
   it('invites a new player to the first match instead of zeros', () => {
     const { d, to, html } = open({});
     expect(html()).toContain(t('screens.stats.emptyTitle'));

@@ -222,14 +222,14 @@ test('the home screen draws its choices when it opens, not when a late text arri
   await page.goto('/dist/index.html', { waitUntil: 'commit' });
   await (await texts).finished();
   await page.evaluate(() => new Promise<void>(done => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-  const quick = page.locator('#m-step1 .home-quick [data-quick]').first();
+  const again = page.locator('#m-again');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
-  await expect(quick).not.toHaveAttribute('data-quick', 'career');
+  await expect(again).toHaveJSProperty('hidden', true);
   code.release();
-  await expect(quick).toHaveAttribute('data-quick', 'career');
-  await quick.focus();
+  await expect(again).toHaveJSProperty('hidden', false);
+  await again.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/career$/);
+  await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);   // the next opponent's match starts (#3080)
 });
 
 test('the play list stays on show until the match setup is there @desktop', async ({ page }) => {

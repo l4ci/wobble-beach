@@ -3,7 +3,6 @@ import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import type { QuestState } from '../../../src/config/quests';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
-import { CAREER_LENGTH } from '../../../src/data/career';
 import { careerState } from '../../../src/profile/career';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
@@ -16,28 +15,15 @@ afterEach(() => vi.unstubAllGlobals());
 function dom() {
   return fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div') }) });
 }
-function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: MainMenuPorts['quests'], quickButtons = false) {
+function mount(profile: object | null = { id: 'p', inventory: [] }, quests?: MainMenuPorts['quests']) {
   const d = dom();
-  let quickWrites = 0;
-  if (quickButtons) {
-    const buttons = ['quick-last', 'quick-most'].map(id => {
-      const button = d.get(id);
-      let stored = '';
-      Object.defineProperty(button, 'innerHTML', {
-        get: () => stored.replace(/<(path|rect|circle)([^>]*?)\/>/g, '<$1$2></$1>'),
-        set: (value: string) => { stored = value; quickWrites++; },
-      });
-      return button;
-    });
-    Object.defineProperty(d.get('m-step1'), 'querySelectorAll', { value: (selector: string) => selector === '.home-quick [data-quick]' ? buttons : [] });
-  }
   const showQuests = vi.fn(), openWardrobe = vi.fn(), openReplays = vi.fn(), openNews = vi.fn();
-  const modeSelect = { render: vi.fn(), returnFocus: vi.fn() };
+  const modeSelect = { render: vi.fn() }, playAgain = vi.fn(() => true);
   const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn() }, screens: { modeSelect }, session: { profile, stats: { p: { ...newProfileStats(), gold: 245 } } },
     query: { itemSeasons: () => [], features: { inventory: true, replays: true, achievements: true, quests: true, progression: true } },
-    quests, actions: { showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
+    quests, actions: { playAgain, showQuests, openWardrobe, openReplays, openNews }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   const handle = mountMainMenu(d.root, ctx);
-  return { d, ctx, handle, showQuests, openWardrobe, modeSelect, quickWrites: () => quickWrites };
+  return { d, ctx, handle, showQuests, openWardrobe, modeSelect, playAgain };
 }
 /** The markup of one container element: everything from its opening tag to the matching close. */
 function section(html: string, open: string): string {
@@ -54,18 +40,15 @@ describe('1126 Lobby home', () => {
     expect(order.every(i => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
-  it('shows exactly the three quick-play chips of the mockup: bot, the event, online', () => {
+  it('has the event button and Again above the bar, and no mode buttons (#3080)', () => {
     const html = mount().d.html();
-    expect([...html.matchAll(/data-quick="([^"]+)"/g)].map(m => m[1])).toEqual(['bot', 'online']);
-    expect(html).toContain('id="m-event"');
+    expect(html).not.toContain('data-quick');
+    expect(html.indexOf('id="m-event"')).toBeGreaterThan(0);
+    expect(html.indexOf('id="m-again"')).toBeGreaterThan(html.indexOf('id="m-event"'));
   });
-  it('the online chip opens the play screen on the Online card\'s Quick-Match and starts no search (#1426)', () => {
-    const m = mount(undefined, undefined, true);
-    const online = m.d.get('quick-most');
-    expect(online.dataset).toMatchObject({ quick: 'online' });
-    online.fire('click');
-    expect(m.modeSelect.returnFocus).toHaveBeenCalledExactlyOnceWith('oc-quick');
-    expect(m.ctx.router.show).toHaveBeenCalledExactlyOnceWith('m-sub');
+  it('has no icon on PLAY (#3080)', () => {
+    const html = mount().d.html(), go = html.slice(html.indexOf('id="m-playbig"'));
+    expect(go.slice(0, go.indexOf('</button>'))).not.toContain('<svg');
   });
   it('drops the old home furniture: admin dock, wardrobe link, desktop news panel and quest card', () => {
     const html = mount().d.html();
@@ -161,14 +144,6 @@ describe('1126 Lobby home', () => {
 });
 
 
-it('keeps quick-chip children during an unchanged rerender even when the browser normalizes SVG markup', () => {
-  const m = mount(undefined, undefined, true);
-  const writes = m.quickWrites();
-  expect(writes).toBe(2);
-  m.handle.render();
-  expect(m.quickWrites()).toBe(writes);
-});
-
 describe('1406 achievement claims on the home entry', () => {
   it('badges the number of achievements with gold to claim and names it; hidden at 0, without a profile and in purist mode', () => {
     const m = mount();
@@ -192,37 +167,38 @@ describe('1406 achievement claims on the home entry', () => {
   });
 });
 
-describe('1839 Career in the quick play row', () => {
-  /** Career last played; the click opens the career screen with home as its Back target (#2408), never a match. */
-  function career(profile: object | null, careerStep: number) {
-    const m = mount(profile, undefined, true);
-    const start = vi.fn(), open = vi.fn();
-    Object.assign(m.ctx, { career: { start, open } });
-    Object.assign(m.ctx.query.features, { career: true });
-    Object.assign(m.ctx.session, { lastPlayedMode: 'career', playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 1 } });
-    m.ctx.session.stats.p!.careerStep = careerStep;
-    m.handle.render();
-    const button = m.d.get('quick-last');
-    expect(button.dataset).toMatchObject({ quick: 'career' });
-    button.fire('click');
-    return { start, open };
-  }
-  it.each([
-    ['with a next opponent', { id: 'p', inventory: [] }, 0],
-    ['without a profile', null, 0],
-    ['once the ladder is done', { id: 'p', inventory: [] }, CAREER_LENGTH],
-  ] as const)('opens the career screen from home and starts no match %s (#2408)', (_name, profile, step) => {
-    const { start, open } = career(profile, step);
-    expect(open).toHaveBeenCalledExactlyOnceWith('menu');
-    expect(start).not.toHaveBeenCalled();
-  });
-  it('does not offer Career in Purist, where the career screen cannot open', () => {
-    const m = mount(undefined, undefined, true);
+describe('3080 Again: the last played mode in one tap', () => {
+  function played(mode: 'bot' | '2p' | 'bots' | 'online' | 'tournament' | 'career' | 'event' | null, more: { phone?: boolean; purist?: boolean; open?: boolean } = {}) {
+    const m = mount();
     Object.assign(m.ctx, { career: { start: vi.fn(), open: vi.fn() } });
-    Object.assign(m.ctx.query.features, { career: false });
-    Object.assign(m.ctx.session, { lastPlayedMode: 'career', playCounts: { bot: 0, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 4 } });
+    Object.assign(m.ctx.query.features, { career: !more.purist });
+    if (more.phone) Object.assign(m.ctx, { deviceEnv: () => ({ coarseOnly: true, shortSide: 390, gamepads: 0 }) });
+    if (more.open) Object.assign(m.ctx, { openMatch: { view: () => ({ state: 'open' }) } });
+    Object.assign(m.ctx.session, { lastPlayedMode: mode });
     m.handle.render();
-    expect([m.d.get('quick-last').dataset, m.d.get('quick-most').dataset]).toMatchObject([{ quick: 'bot' }, { quick: 'online' }]);
+    return { ...m, button: m.d.get('m-again') };
+  }
+  it.each([null, 'event'] as const)('is not there after %s', mode => {
+    expect(played(mode).button.hidden).toBe(true);
+  });
+  it.each([['bot', 'Gegen Bot'], ['2p', '2 Spieler'], ['bots', 'Bot vs Bot'], ['online', 'Online'], ['tournament', 'Turnier'], ['career', 'Karriere']] as const)('names %s and repeats it', (mode, name) => {
+    const m = played(mode);
+    expect(m.button.hidden).toBe(false);
+    expect(m.d.get('m-again-text').textContent).toBe(`Nochmal: ${name}`);
+    m.button.fire('click');
+    expect(m.playAgain).toHaveBeenCalledOnce();
+  });
+  it('is not there when the mode cannot be played: 2 Players on a phone, Career in Purist', () => {
+    expect(played('2p', { phone: true }).button.hidden).toBe(true);
+    expect(played('career', { purist: true }).button.hidden).toBe(true);
+    expect(played('bot', { phone: true, purist: true }).button.hidden).toBe(false);
+  });
+  it('is locked with the reason while another match is open; the tap still reaches the action, which tells it', () => {
+    const m = played('2p', { open: true });
+    expect(m.button.attrs.get('aria-disabled')).toBe('true');
+    expect(m.button.title).toBe(t('screens.menu.openMatchBlocked'));
+    m.button.fire('click');
+    expect(m.playAgain).toHaveBeenCalledOnce();
   });
 });
 

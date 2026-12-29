@@ -41,6 +41,7 @@ export const deMenu = {
   'menu.main.play': 'SPIELEN',
   'menu.main.nav': 'Hauptmenü',
   'menu.main.quickBot': 'Gegen Bot',
+  'menu.main.again': 'Nochmal: {mode}',
   'menu.main.online': 'Online',
   'menu.main.puristEdition': 'Puristen-Edition',
 

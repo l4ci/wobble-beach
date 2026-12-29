@@ -33,6 +33,8 @@ export const enQuests = {
   "quests.help.customMin": "With Custom rules, the match counts from 15 points per set.",
   "quests.help.customMild": "With Custom rules, it counts only with these changes: Sets, 15+ points, Turbo, high net, Catch-up, Speed-up rally, Moon jump.",
   "quests.help.customAny": "Custom rules count too, with any settings.",
+  "quests.help.runMatch": "A Bonus Run counts as one match, after its first match.",
+  "quests.help.runWin": "A Bonus Run counts as one win, after your third win in it.",
   "quests.help.customReq": "Counts only with Custom rules: {modifier}, at least 15 points per set.",
   "quests.help.D01": "Finish one match normally.",
   "quests.help.points": "Score {n} points. Only matches that end normally count.",

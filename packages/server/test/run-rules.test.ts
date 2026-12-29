@@ -43,3 +43,15 @@ it('refuses a run outside a bot match by its shape (#2976)', () => {
   const online = { ...ask(), mode: 'online', rules: { ...ask().rules, mode: 'online' } };
   expect(isMatchTicketRequest(online)).toBe(false);
 });
+
+it('stores the arena a run names, only a known one, and none for a client that sends none (#3099)', () => {
+  expect(storedRules(ask({ ...RUN, arena: 'moon' }))?.run).toEqual({ ...RUN, arena: 'moon' });
+  expect(isMatchTicketRequest(ask({ ...RUN, arena: 'atlantis' }))).toBe(true);
+  expect(storedRules(ask({ ...RUN, arena: 'atlantis' }))).toBeNull();
+  expect(storedRules(ask())?.run).toEqual(RUN);
+});
+
+it('takes the name of an arena up to 16 characters (#3099)', () => {
+  expect(isMatchTicketRequest(ask({ ...RUN, arena: 'a'.repeat(16) }))).toBe(true);
+  for (const arena of ['a'.repeat(17), '', 1, null]) expect(isMatchTicketRequest(ask({ ...RUN, arena }))).toBe(false);
+});

@@ -61,7 +61,8 @@ export const MODE_SELECT_DEF: ScreenDef = screenDef('m-sub');
 export interface ModeSelectHandle extends ScreenHandle {
   /** Apply a setup destination in memory; only explicit user choices persist it. */
   openEvent?(): void;
-  select(mode: GameMode, persist?: boolean): boolean;
+  /** `now` (Again on the home screen, #3080): the match starts at once; the setup opens only when a control must be chosen first. */
+  select(mode: GameMode, persist?: boolean, now?: boolean): boolean;
   /** Focus target for the next return to this screen (one-shot): set when a card action leaves it, read by `primary` and `render`. */
   returnFocus(id: string): void;
 }
@@ -138,7 +139,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     retry: () => { ctx.actions.online.retryReach(); },
   });
   let preparedMode: GameMode | null = null;
-  function select(mode: GameMode, persist = false): boolean {
+  function select(mode: GameMode, persist = false, now = false): boolean {
     if (mode === 'online') {   // never a saved mode: the match sets it when it starts
       ctx.router.show('m-online'); ctx.screens.onlineLobby.render(); replay($('m-online'));
       return true;
@@ -164,7 +165,13 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       if (ctx.screens.whenTournament) ctx.screens.whenTournament(openTournament); else openTournament();
       return true;
     }
-    const open = late(() => { ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2')); });
+    const open = late(() => {
+      if (now) {
+        if (ctx.router.visible() !== 'm-step1') return;   // the player went elsewhere while the setup loaded
+        if (ctx.screens.matchSetup.startNow()) return;
+      }
+      ctx.router.show('m-step2'); enterScreen(ctx.screens.matchSetup); replay($('m-step2'));
+    });
     if (ctx.screens.whenMatchSetup) ctx.screens.whenMatchSetup(open); else open();
     return true;
   }

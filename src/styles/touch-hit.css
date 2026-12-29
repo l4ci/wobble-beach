@@ -11,7 +11,10 @@
 
 @media (pointer:coarse){
   :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn){position:relative}
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn,.x-label)::before{
+  /* The home's top row; `:where` keeps the weight of the list below. The gear only on the home: elsewhere other controls sit close. */
+  :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button){position:relative}
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.menu-style .btn,.x-label,
+    :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button))::before{
     /* Per axis: max(cap, min(44 px term, fill)). Unset half gap: the cap is out of reach and the fill is the border box, so the
        44 px term decides. Set: cap and fill both equal it. */
     --hit-x:max(calc(-1 * (var(--hit-b,3px) + var(--hit-half-x,99px))),min(calc((100% - 44px) / 2),calc(-1 * (var(--hit-b,3px) + var(--hit-half-x,0px)))));
@@ -31,7 +34,10 @@
   /* A card row (#3074) is higher than 44 px, so its controls need no limit. Wrapped buttons below a name are 8 px apart. */
   .row.card-row{--hit-half-y:initial}
   .card-row .chips{--hit-half-y:4px}
-  .home-rail{--hit-half-y:4px}
+  /* Home (#3080): profile, gold, icons and the settings gear sit 8 px apart in one row and reach 44 px high. */
+  :is(.home-top,.home-rail){--hit-half-x:4px}
+  #settings-button{--hit-half-x:4px}
+  @media (max-width:600px) and (orientation:portrait){.home-rail{--hit-half-x:initial;--hit-half-y:4px}}
   /* Chip groups set their chips --ctl-gap apart (32 px colour swatches, wide chips fill their half too). */
   :is(.chips,.chip-row){--hit-half-x:calc(var(--ctl-gap) / 2)}
   /* The category chip row scrolls sideways with 4 px padding above: a taller extender would let it scroll vertically too. */

@@ -59,7 +59,7 @@ test('openPlay opens the play screen while the home nav fly-in is still running 
 });
 
 // The entrance holds every home button at its start offset before the slide, so Playwright's own stability check passes there (#2752).
-for (const entry of ['#m-inv1', '#m-profile1', '[data-quick=bot]']) {
+for (const entry of ['#m-inv1', '#m-profile1', '#m-playbig']) {
   test(`settleHome ends the home entrance before a tap on ${entry} (#2752) @mobile`, async ({ page }) => {
     await seedPage(page, { preset: PRESETS.player });
     await page.addInitScript(() => {

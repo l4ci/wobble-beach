@@ -40,7 +40,7 @@ for (const lang of LANGS) test(`the flag covers nothing on any size, ${lang} @de
     await expect.poll(() => page.evaluate(slogans => {
       const flag = document.getElementById('m-week')!.getBoundingClientRect(), found: string[] = [];
       const check = (name: string, q: DOMRect, gap = 0) => { if (q.width && q.left < flag.right + gap && q.right > flag.left - gap && q.top < flag.bottom + gap && q.bottom > flag.top - gap) found.push(`${name} ${Math.round(q.left - flag.right)}`); };
-      document.querySelectorAll('#m-step1 button:not(#m-week), #app-controls button').forEach(b => check(b.id || (b as HTMLElement).dataset.quick || b.className, b.getBoundingClientRect()));
+      document.querySelectorAll('#m-step1 button:not(#m-week), #app-controls button').forEach(b => check(b.id || b.className, b.getBoundingClientRect()));
       document.querySelectorAll('#m-brand .logo .L, #m-brand .logo-ball').forEach(l => check(`logo ${l.textContent?.trim()}`, l.getBoundingClientRect(), 2));
       // The slogan is random: each one of the language must keep clear.
       const slogan = document.getElementById('m-main-tagline')!, shown = slogan.textContent, line = document.createRange();

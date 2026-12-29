@@ -31,8 +31,9 @@ export const ctxMenu = {
   'menu.main.accountNudge.saveProgress': 'Hint line on the main menu for guests without account, nudging them to register. One sentence, keep under 55 characters.',
   'menu.main.profile': 'Main menu button that opens the player profile. Keep under 14 characters.',
   'menu.main.play': 'Large primary button on the main menu that opens mode selection. Upper case on purpose. Keep under 12 characters.',
-  'menu.main.quickBot': 'Quick-start button on the main menu: one local human against a bot. Keep under 14 characters.',
-  'menu.main.online': 'Quick-start button on the main menu: online match with a code. Keep under 14 characters.',
+  'menu.main.quickBot': 'Name of the mode inside menu.main.again on the main menu: one local human against a bot. Keep under 14 characters.',
+  'menu.main.again': 'Button on the main menu that plays the last mode once more at once. {mode} is the name of the mode, for example Vs Bot, Career or Tournament. Keep {mode} and the colon. Keep the text without {mode} under 13 characters.',
+  'menu.main.online': 'Name of the online mode inside menu.main.again on the main menu, and on a replay card. Keep under 14 characters.',
   'menu.main.puristEdition': 'Small label under the main-menu logo while Purist mode is on; tapping it opens Settings. Keep under 20 characters.',
 
   // news

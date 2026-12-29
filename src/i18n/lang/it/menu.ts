@@ -37,6 +37,7 @@ export const itMenu = {
   'menu.main.play': 'GIOCA',
   'menu.main.nav': 'Menu principale',
   'menu.main.quickBot': 'Contro bot',
+  'menu.main.again': 'Di nuovo: {mode}',
   'menu.main.online': 'Online',
   'menu.main.puristEdition': 'Edizione purista',
   'menu.news.icon': 'Novità',
