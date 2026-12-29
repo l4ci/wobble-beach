@@ -1915,7 +1915,7 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
     await host.locator('#ol-rules button').last().click();
     await pickSetupInput(host.locator('#olcu-points'), /^to 5$/);
     // Without a two-point lead: idle players take turns at scoring, so a lead of two might never come.
-    await host.locator('#ol-custom .row', { hasText: 'Lead' }).locator('.chip', { hasText: 'Any' }).click();
+    await host.locator('#ol-custom .row', { hasText: 'Lead' }).locator('.strip-opt', { hasText: 'Any' }).click();
     await host.locator('#ol-create').click();
     await expect(host.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
     await guest.locator('#ol-code').fill((await host.locator('#os-code').textContent())!);

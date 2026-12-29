@@ -162,9 +162,9 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
       await control.evaluate(el => { el.scrollIntoView({ block: 'nearest' }); });
       await expect(control, `${where}: control in view`).toBeInViewport({ ratio: 1 });
       expect(await control.evaluate(el => {
-        const r = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      }), `${where}: control hit target ${await control.evaluate(el => el.id || el.parentElement!.id)}`).toBe(true);
+        const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return el.contains(hit) ? '' : `${el.closest('[id]')?.id} at ${Math.round(r.top)}-${Math.round(r.bottom)} is under ${hit?.closest('[id]')?.id} .${hit?.className}`;
+      }), `${where}: control hit target`).toBe('');
     }
     expect(await page.locator('#t-rules-pop-title').evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${where}: popup title not cut`).toBe(true);
     for (const label of await page.locator('#t-rules-pop .rl').all()) {

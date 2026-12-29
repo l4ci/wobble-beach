@@ -816,7 +816,7 @@ test.describe('online duel in the app', () => {
       await page.locator('#ol-rules button', { hasText: 'Eigener Modus' }).click();
       await expect(page.locator('#ol-custom')).toBeVisible();   // Custom is chosen; its rows are the panel the next lines drive
       await pickSetupInput(page.locator('#olcu-points'), /^bis 5$/);
-      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.strip-opt', { hasText: 'Egal' }).click();
       await page.locator('#ol-rules button').first().click();
       await page.locator('#ol-rules button').last().click();
       await expect(page.locator('#ol-custom .row').nth(2).locator('.dd-val')).toHaveText('bis 5');
@@ -866,7 +866,7 @@ test.describe('online duel in the app', () => {
       // Own mode, one set to 5 points without a lead: any point at 4:4 decides.
       await page.locator('#ol-rules button', { hasText: 'Eigener Modus' }).click();
       await pickSetupInput(page.locator('#olcu-points'), /^bis 5$/);
-      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.strip-opt', { hasText: 'Egal' }).click();
     });
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
@@ -900,7 +900,7 @@ test.describe('online duel in the app', () => {
     await pair(a, b, async page => {
       await page.locator('#ol-rules button', { hasText: 'Eigener Modus' }).click();
       await pickSetupInput(page.locator('#olcu-points'), /^bis 5$/);
-      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.strip-opt', { hasText: 'Egal' }).click();
     });
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
@@ -931,7 +931,7 @@ test.describe('online duel in the app', () => {
       // Own mode, one set to 5 points without a lead: any point at 4:4 decides.
       await page.locator('#ol-rules button', { hasText: 'Eigener Modus' }).click();
       await pickSetupInput(page.locator('#olcu-points'), /^bis 5$/);
-      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.strip-opt', { hasText: 'Egal' }).click();
     });
     await a.page.locator('#os-start').tap();
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
@@ -961,7 +961,7 @@ test.describe('online duel in the app', () => {
     await pair(a, b, async page => {
       await page.locator('#ol-rules button', { hasText: 'Eigener Modus' }).click();
       await pickSetupInput(page.locator('#olcu-points'), /^bis 5$/);
-      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+      await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.strip-opt', { hasText: 'Egal' }).click();
     });
     await a.page.click('#os-start');
     for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
@@ -2065,7 +2065,7 @@ test('273 serving equipment agrees on both apps through points, reconnect and re
   await pair(a, b, async page => {
     await page.locator('#ol-rules button', { hasText: 'Eigener Modus' }).click();
     await pickSetupInput(page.locator('#olcu-points'), /^bis 5$/);
-    await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
+    await page.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.strip-opt', { hasText: 'Egal' }).click();
   });
   await a.page.click('#os-start');
   for (const p of [a.page, b.page]) { await expect.poll(() => phase(p)).toBe('playing'); await expectServingBall(p); }
