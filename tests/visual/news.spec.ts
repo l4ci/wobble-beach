@@ -232,6 +232,7 @@ test.describe('phone icon and unread badge', () => {
     await expect(page.locator('#m-news-headline')).toHaveText(NEWEST_HEADLINE);   // the icon opens the newest post
     await page.click('#m-news-back');
     await expect(icon).toHaveAttribute('aria-label', `News, ${UNREAD - 1} unread`);   // the others are still unread
+    await page.mouse.move(0, 0);   // Back was where the gear is: WebKit may show the gear's label there, over the News icon
     await icon.click();
     for (let i = 1; i < UNREAD; i++) await page.click('#m-news-prev');   // the unread posts are the newest ones
     await page.click('#m-news-back');

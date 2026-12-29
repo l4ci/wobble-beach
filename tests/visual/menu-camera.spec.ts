@@ -63,6 +63,7 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   expect((await camera(page)).cur, 'pad Back keeps the camera during the close').toEqual(home);
   await settle(page);
   expect((await camera(page)).cur, 'pad Back').toEqual(home);
+  await page.mouse.move(0, 0);   // Back was where the gear is: WebKit may show the gear's label there, over the News icon
   await page.click(menu.button);
   if (menu.row) await page.click(menu.row);
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
