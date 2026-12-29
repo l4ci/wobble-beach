@@ -10,7 +10,7 @@ export const caseDecls = [
 ];
 export const decl = caseDeclaration(caseDecls);
 
-const S = `${U}bonus-run.ts`, P = 'src/ui/contracts/bonus-run.ts';
+const S = `${U}bonus-run.ts`;
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   ...([['ui-module', S], ['screen:m-bonus-run', 'src/ui/screens/defs.ts'], ['control:button#br-go', S], ['control:button.br-card', S], ['registry:RUN_STEPS.*computed', `${C}bonus-art.ts`]] as const)
