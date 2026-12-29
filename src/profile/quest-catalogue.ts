@@ -11,9 +11,9 @@ export interface QuestDefinition {
   family: 'ordinary' | 'custom';
   metric: 'matches' | 'points' | 'touches' | 'wins' | 'sets' | 'smashes' | 'dates' | 'colors' | 'levels';
   /** `anyCustom`: counts each Custom match whatever its values (#2587); `standard` counts Custom rules only when they are mild (#1946). */
-  restriction: 'standard' | 'anyCustom' | 'guarded' | 'custom' | 'visit' | 'event';
+  restriction: 'standard' | 'anyCustom' | 'guarded' | 'custom' | 'visit' | 'event' | 'run';
   /** The first catalogue version that holds the type; a board of an older version never holds it. */
-  since: 1 | 2;
+  since: 1 | 2 | 3;
 }
 
 const definition = (
@@ -47,6 +47,9 @@ export const QUEST_CATALOGUE: readonly QuestDefinition[] = [
   definition('D10', 'C', [2, 3], 'sets', 'standard'),
   definition('D11', 'C', [4, 6, 8], 'smashes', 'standard'),
   definition('D12', 'C', [1], 'matches', 'standard'),
+  // #3100: a run played, and a run with two won matches; W16 and W17 below are the weekly ones, with three.
+  definition('D19', 'A', [1], 'matches', 'run', 3),
+  definition('D20', 'C', [1], 'wins', 'run', 3),
   ...[13, 14, 15, 16, 17, 18].map(n => definition(`D${n}`, 'B', [1, 2], 'matches', 'custom')),
   definition('W01', 'R', [3, 4, 5], 'dates', 'visit'),
   definition('W02', 'R', [2, 3], 'colors', 'guarded'),
@@ -59,10 +62,16 @@ export const QUEST_CATALOGUE: readonly QuestDefinition[] = [
   ...[9, 10, 11, 12, 13, 14].map(n => definition(`W${n.toString().padStart(2, '0')}`, 'R', [4, 5, 6], 'matches', 'custom')),
   // #1586: three normally ended matches of the event the board names, against a bot (any level) or online; a win is not needed.
   definition('W15', 'V', [3], 'matches', 'event', 2),
+  definition('W16', 'R', [4, 5], 'matches', 'run', 3),
+  definition('W17', 'V', [2], 'wins', 'run', 3),
 ];
 
 /** The catalogue version a weekly board is drawn under: 2 with an event to name (#1586), else 1. Daily boards stay version 1. */
-export const QUEST_CATALOGUE_VERSION = 2;
+/** Version of a weekly board drawn with an event (#1586). */
+export const QUEST_EVENT_VERSION = 2;
+/** Version of a list that holds a run quest (#3100), and of no other: a client before it rejects the whole state with such a list, so only these lists carry it. */
+export const QUEST_RUN_VERSION = 3;
+export const isRunQuest = (typeId: QuestTypeId): boolean => questDefinition(typeId)?.restriction === 'run';
 /**
  * The late-draw cutoff of W15 (#1586): a week drawn less than a day before its event quest would end (the earlier of event
  * end and week end) draws no event, so a W15 never holds three matches with almost no time left.

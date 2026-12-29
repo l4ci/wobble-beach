@@ -41,7 +41,7 @@ it('retains complete offline boards with empty inventory and canonicalizes owned
     expect(state.weekly.quests).toHaveLength(5);
     expect(new Set(state.weekly.quests.map(q => q.typeId)).size).toBe(5);
     for (const q of [...state.daily.quests, ...state.weekly.quests]) {
-      expect(['D05', 'D06', 'D07', 'W02', 'W15', 'W16']).not.toContain(q.typeId);
+      expect(['D05', 'D06', 'D07', 'W02', 'W15']).not.toContain(q.typeId);
     }
   }
   expect(activate('same', { colors: ['Rot', 'Blau', 'Grün', 'Blau'], items: ['bumps', 'bumps'], balls: inventory.balls }))
