@@ -294,6 +294,11 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     if (run) d.afterRun?.(run);
     if (team) d.afterTeam?.();
   };
+  /**
+   * The pause lies over the finished match of a run (#3097). The run shows no result board, and the timer that leaves its result
+   * (`runEnds`) passed during the pause: a resume to that result would leave the player with nothing to press.
+   */
+  const pausedRunResult = (): boolean => { const s = app.session; return s.match.phase === 'paused' && s.pausedFrom === 'over' && runMatch(s) !== null; };
   return {
     /** Before an online match is left or played again (#2982): remembers a playtest, and whether it was played to its end. */
     noteOnlinePlaytest(leaves: boolean): void {
@@ -311,7 +316,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       return started;
     },
     pauseGame(reason?: Parameters<SessionOps['pauseGame']>[2]): void { endWait(); game.pauseGame(app, d.deps(), reason); announce(); },
-    resumeGame(): void { endWait(); game.resumeGame(app, d.deps()); announce(); },
+    resumeGame(): void {
+      if (pausedRunResult()) { toMainMenu(); return; }
+      endWait(); game.resumeGame(app, d.deps()); announce();
+    },
     startOrRestart(): void {
       if (waiting !== null) return;
       const over = app.session.match.phase === 'over';
@@ -334,6 +342,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     },
     startMatch(): void {
       if (waiting !== null) return;
+      if (pausedRunResult()) app.session.match.phase = 'over';   // Back left the pause for the card of the run: its match is a new one, not a resume
       const fresh = app.session.match.phase !== 'paused';
       if (fresh && (d.beforeNewMatch?.() === false || openBlocks())) return;
       if (fresh) start(deps => { tracked(() => game.startMatch(app, deps)); announce(false); });
