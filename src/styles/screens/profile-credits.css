@@ -271,6 +271,7 @@
   #ob-dev.strip{--ctl-h:var(--menu-ctl-h)}
   #ob-dev > .strip-opt.off{opacity:.45}
   #ob-dev > .strip-opt{padding-block:0}   /* the icon stands above the word on a phone; the strip stays 40 px high */
+  @media (orientation:landscape) and (max-height:400px){#ob-dev.strip{--ctl-h:2rem}}   /* no spare height there: the form must not scroll (#2317), and its X must stay clear of the language list */
   @container app-viewport (max-width:360px){#ob-dev > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}
   /* Profile rows (#2317): more room between them. The name row stays one line on a phone, the dice on the input's line. */
   #ob-profile > .row{margin-block:10px}
@@ -410,14 +411,14 @@
     .own-strip .inv-main{padding-inline:0;font-size:11px}
     .own-bar .item-bar-strip{gap:2px}
     .own-bar .item-bar-strip canvas{width:28px;height:28px}
-    .item-bar.own-bar .item-bar-row button{padding-inline:8px}
+    .item-bar.own-bar .item-bar-row button{padding-inline:6px}
   }
   @media (max-height:500px){
     .own-save.own-saving{display:none}
     .own-strip .inv-main{padding-inline:0;font-size:12px}
     .own-bar .item-bar-strip{gap:4px}
     .own-bar .item-bar-strip canvas{width:36px;height:36px}
-    .item-bar.own-bar .item-bar-row button{padding-inline:12px}
+    .item-bar.own-bar .item-bar-row button{padding-inline:10px}
     .cardwrap > .cv > .item-bar.own-bar{padding-top:4px;padding-bottom:max(6px,var(--safe-area-bottom))}
   }
 
