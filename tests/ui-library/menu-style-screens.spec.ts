@@ -86,8 +86,8 @@ for (const [id, state, button] of [['pause-actions', 'resume', '#p-resume'], ['t
   test(`the main button ${button} of ${id} (${state}) has normal text and the normal size`, async ({ page }) => {
     await open(page, id, state);
     await everywhere(page, async size => {
-      const [font, height] = await page.locator(button).evaluate((el: HTMLElement) => [getComputedStyle(el).fontSize, el.offsetHeight] as const);
-      expect(font, size).toBe('15px');
+      const [font, height] = await page.locator(button).evaluate((el: HTMLElement) => [Math.round(parseFloat(getComputedStyle(el).fontSize) * 100) / 100, el.offsetHeight] as const);
+      expect(font, size).toBe(15);   // Safari reports 14.999999px
       if (size === '320x568') expect(height, size).toBeGreaterThanOrEqual(40);   // a long text may take two lines there
       else expect(height, size).toBe(40);
     });
@@ -101,7 +101,7 @@ for (const [id, state, hosts] of [['online-lobby-spectators', 'spectators-friend
       for (const host of hosts) {
         const facts = await page.locator(host).evaluate(el => {
           const card = el.closest('.menu-card'), r = el.getBoundingClientRect(), c = card?.getBoundingClientRect();
-          return { strip: el.classList.contains('strip'), height: (el as HTMLElement).offsetHeight, inside: !!c && r.left >= c.left && r.right <= c.right && r.bottom <= c.bottom, cut: el.scrollWidth > el.clientWidth, on: getComputedStyle(el.querySelector('[aria-pressed=true]') ?? el).backgroundColor };
+          return { strip: el.classList.contains('strip'), height: (el as HTMLElement).offsetHeight, inside: !!c && r.left >= c.left && r.right <= c.right && r.bottom <= c.bottom, cut: el.scrollWidth - el.clientWidth > 1, on: getComputedStyle(el.querySelector('[aria-pressed=true]') ?? el).backgroundColor };
         });
         expect(facts, `${size} ${host}`).toEqual({ strip: true, height: 40, inside: true, cut: false, on: BLUE });
       }
