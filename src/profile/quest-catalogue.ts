@@ -66,8 +66,7 @@ export const QUEST_CATALOGUE: readonly QuestDefinition[] = [
   definition('W17', 'V', [2], 'wins', 'run', 3),
 ];
 
-/** The catalogue version a weekly board is drawn under: 2 with an event to name (#1586), else 1. Daily boards stay version 1. */
-/** Version of a weekly board drawn with an event (#1586). */
+/** Version of a weekly board drawn with an event (#1586). A list with neither an event nor a run quest, daily or weekly, is version 1. */
 export const QUEST_EVENT_VERSION = 2;
 /** Version of a list that holds a run quest (#3100), and of no other: a client before it rejects the whole state with such a list, so only these lists carry it. */
 export const QUEST_RUN_VERSION = 3;
