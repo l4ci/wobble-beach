@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { RunPlaceTicket } from '@wobble/shared/match';
 import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
 import { holdsProfile, withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { withTransaction } from './pg-transaction';
@@ -12,6 +13,7 @@ import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { liveAccount } from './pg-read-fence';
+import { inRunOrder, needsRunPlace, runPlaceOf, runTicketOf } from './run-order';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
 import { CloudUnavailableError } from './store';
@@ -273,6 +275,20 @@ async function version(client: Client, after: AfterCommit, t: StoredTicket, now:
   return (await load(client, t.id, false))!;
 }
 
+/**
+ * The run tickets of (account, profile) up to match `step`, but `except` (#3118). `match_tickets_profile_issued` finds the profile's
+ * tickets; the matches of a run are a part of them.
+ */
+async function runsIn(client: Client, accountId: string, profileId: string | null, step: number, now: number, except = ''): Promise<RunPlaceTicket[]> {
+  const res = await client.query<{ rules: MatchStoredRules; status: StoredTicket['status']; started_at: string | null; expires_at: string; winner: 0 | 1 | null; ending: VerifiedResult['ending'] | null }>(
+    `SELECT jsonb_build_object('run', t.rules->'run') AS rules, t.status, t.started_at, t.expires_at, r.winner, r.result->>'ending' AS ending
+      FROM match_tickets t LEFT JOIN match_results r ON r.ticket_id=t.id
+      WHERE t.account_id=$1 AND t.profile_id=$2 AND t.rules->'run' IS NOT NULL AND (t.rules->'run'->>'step')::int<=$3 AND t.id<>$4
+        AND (t.status='settled' OR (t.status='open' AND t.started_at IS NOT NULL AND t.expires_at>$5))`, [accountId, profileId, step, except, now]);
+  return res.rows.map(r => runTicketOf({ rules: r.rules, status: r.status, startedAt: r.started_at === null ? null : Number(r.started_at), expiresAt: Number(r.expires_at),
+    result: r.winner === null ? null : { winner: r.winner, ...(r.ending ? { ending: r.ending } : {}) } }, now));
+}
+
 /** Both issue paths hold their account locks before collecting admission facts and inserting one row. */
 async function issueIn(client: Client, accountId: string, t: NewTicket, maxOpen: number, guest?: IssueGuest): Promise<IssueResult> {
   const profiles: readonly (readonly [string, string | null])[] = [[accountId, t.profileId], guest ? [guest.accountId, guest.profileId] : [accountId, t.localSeat?.profileId ?? null]];
@@ -281,9 +297,10 @@ async function issueIn(client: Client, accountId: string, t: NewTicket, maxOpen:
   // FOR SHARE excludes a concurrent registration paying the bracket (FOR UPDATE); both hold the account row first.
   const bracket = t.bracketId ? await lockBracket<{ paid_at: string | null }>(client, t.bracketId, accountId, 'share') : undefined;
   const careerStep = t.career && t.profileId !== null ? await careerStepIn(client, accountId, t.profileId) : 0;
+  const runs = t.rules.run ? await runsIn(client, accountId, t.profileId, t.rules.run.step, t.issuedAt) : [];
   // The account lock serializes concurrent issues; only this issuer's unexpired tickets in the same cap count.
   const open = await client.query<{ n: string }>("SELECT count(*) AS n FROM match_tickets WHERE account_id=$1 AND status='open' AND expires_at>$2 AND (mode='online')=$3", [accountId, t.issuedAt, t.mode === 'online']);
-  const admitted = admitIssue({ profilesOwned, bracketUnpaid: !!bracket && bracket.paid_at === null, careerStep, open: Number(open.rows[0]!.n), maxOpen }, t);
+  const admitted = admitIssue({ profilesOwned, bracketUnpaid: !!bracket && bracket.paid_at === null, careerStep, runs, open: Number(open.rows[0]!.n), maxOpen }, t);
   if (admitted.kind !== 'ok') return admitted;
   const row = issuedRow(accountId, t, admitted.career, guest), seat = row.opponentDeclared;
   await client.query(
@@ -368,7 +385,9 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
         const locked = await load(client, id, true), seat = locked ? seatOf(locked, proof.accountId) : null, input = underLock(input0);
         if (!locked || seat === null) return { kind: 'not-found' as const };
         const t = await version(client, after, locked, input.now, input.serverVersion, input.endings);
-        const step = commitStep(t, seat, input);
+        const plain = commitStep(t, seat, input);
+        // A log arrives under its account's own lock (`withAccountTransaction`), so no other result of the run settles meanwhile.
+        const step = needsRunPlace(t, plain) ? inRunOrder(plain, runPlaceOf(t, await runsIn(client, proof.accountId, t.profileId, t.rules.run!.step, input.now, t.id)), seat, input) : plain;
         if (step.act === 'write') await writePatch(client, after, t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;
       }));

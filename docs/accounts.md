@@ -475,6 +475,17 @@ A guest receipt accepted by save selection is retained as a zero-gold row with t
 
 `ECONOMY_VERSION` was 3 when the first-win bonus shipped (now 5, `src/profile/canonical-match.ts`); old canonical tickets follow the version-void rule above, and a ticket of another economy version books nothing. Migration `048_first_win.sql` adds the ledger source and constrains its rows to the constant receipt, 0 (import) or 100 (payment) gold, no XP, no purchase request and no item. Reverting the code does not remove gold already paid.
 
+### Bonus Run order (#3118)
+
+A ticket request for a match of a Bonus Run may carry `runSeed`, the seed of the run (bot with `rules.run` only, else `400 invalid-ticket`). The server checks the place of the match in its run twice, under the account's lock:
+
+- At issue: a match that does not follow answers `409 run-order`. `reason` holds the number of the match the run goes on from; it is absent when the run is over. While the match before is started but undecided, the ticket is issued.
+- At settlement: while the match before is undecided, the log gets `503 verifier-busy` and the client sends it again. A match that does not follow closes as rejected with the reason `disagree` and books no gold, progress or quest.
+
+The state comes from the stored tickets of the profile, so there is no table for runs. The response never contains the seed. Servers before #3118 ignore `runSeed`.
+
+The client puts the log of a run match into the result queue before it sends it, while the economy is live for the profile. After `run-order` it goes back to the named match, with the bonuses it had there.
+
 ### Career (#1725)
 
 A career match is an ordinary bot ticket with the optional field `career`: the ID of an opponent on the shared ladder (`src/data/career.ts`, via `@wobble/shared/match`). Allowed only with `mode: 'bot'` and `profileId`, never with `event` or `bracketId`, else `400 invalid-ticket`. The server takes level, personality (`['classic', <own>]`) and rules (turbo off, one set) from the opponent's record; if the request differs or the ID is unknown, it answers `400 career-unavailable`. If the opponent is past the next open one, it answers `400 career-locked`; the next one and every beaten one are allowed. The ticket stores `{ id, next }` (`next`: the opponent was the next one at issue) and names `career` in the response.

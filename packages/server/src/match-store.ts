@@ -1,6 +1,6 @@
 import { seriesStart, utcDay } from './admin-store';
 import type { AdminBotDay } from '@wobble/shared';
-import { offRecordRules } from '@wobble/shared/match';
+import { offRecordRules, type RunPlaceTicket } from '@wobble/shared/match';
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { isMatchRejectReason, isMatchVoidReason, weekendBonusAt } from '@wobble/shared';
 import type { AccountCollection, EventPlaylist, HeadToHead, MatchDeclared, MatchTicket, MatchRejectReason, MatchStoredRules, MatchTicketMode, MatchVerdict, MatchVoidReason, VerifiedResult } from '@wobble/shared';
@@ -13,6 +13,7 @@ import type { ProgressCreditor, TicketGap } from './achievement-progress';
 import { logRatingSkip, type RatingBooker } from './rating';
 import type { EndingCounter } from './ending-counts';
 import type { QuestCreditor } from './quest-ledger';
+import { inRunOrder, needsRunPlace, runAdmission, runPlaceOf, runTicketOf } from './run-order';
 import { ticketClosing } from './ticket-closing';
 import { isConnectionFault, isLockConflict } from './store-faults';
 import {
@@ -118,7 +119,7 @@ export type NewTicket = Pick<StoredTicket, 'id' | 'ranked' | 'profileId' | 'decl
  */
 export const sameCap = (a: MatchTicketMode, b: MatchTicketMode): boolean => (a === 'online') === (b === 'online');
 
-export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'too-many' | 'unknown-profile' | 'unknown-bracket' | 'career-locked' };
+export type IssueResult = { kind: 'ok'; ticket: StoredTicket } | { kind: 'run-order'; from: number | null } | { kind: 'too-many' | 'unknown-profile' | 'unknown-bracket' | 'career-locked' };
 export interface JoinInput { now: number; /** Version the joiner names. */ version: string; /** Version of this server. */ serverVersion: string; profileId: string | null; declared: MatchDeclared;
   /** Only the server's ranked queue passes true: a ranked ticket binds only a ranked join, any other ticket only an ordinary one. */ ranked?: boolean;
   /** Read once under the locks: the join is judged and stamped by that time, never by `now` taken before the lock wait. Required, so no caller keeps the stale time. */ clock: () => number }
@@ -153,7 +154,7 @@ export interface CommitInput {
   endings: EndingLimits;
 }
 export type CommitResult =
-  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'digest' | 'receipt-lost' }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'digest' | 'receipt-lost' | /** A run match whose match before is undecided (#3118): the log comes again later. */ 'waits' }
   | { kind: 'void'; reason: MatchVoidReason }
   | { kind: 'verify'; ticket: StoredTicket }
   | { kind: 'verdict'; verdict: MatchVerdict };
@@ -162,8 +163,8 @@ export type CommitResult =
 export interface RankedSeat { proof: AccountProof; device: string; profileId: string | null; declared: MatchDeclared }
 
 /** Facts read under the issuing account's lock; authentication stays with the adapter. */
-export interface IssueFacts { profilesOwned: boolean; bracketUnpaid: boolean; careerStep: number; open: number; maxOpen: number }
-/** Production refusal precedence: both profiles, bracket, career, then the issuer's cap. */
+export interface IssueFacts { profilesOwned: boolean; bracketUnpaid: boolean; careerStep: number; /** The profile's other run tickets (#3118), for a match of a run. */ runs: readonly RunPlaceTicket[]; open: number; maxOpen: number }
+/** Production refusal precedence: both profiles, bracket, career, the order of a run, then the issuer's cap. */
 export function admitIssue(facts: IssueFacts, t: NewTicket): Exclude<IssueResult, { kind: 'ok' }> | { kind: 'ok'; career: TicketCareer | null } {
   if (!facts.profilesOwned) return { kind: 'unknown-profile' };
   if (t.bracketId && (t.mode !== 'tournament' || !facts.bracketUnpaid)) return { kind: 'unknown-bracket' };
@@ -173,6 +174,8 @@ export function admitIssue(facts: IssueFacts, t: NewTicket): Exclude<IssueResult
     if (admitted.kind !== 'ok') return admitted;
     career = admitted.career;
   }
+  const run = runAdmission(t, facts.runs);
+  if (run.kind !== 'ok') return run;
   if (facts.open >= facts.maxOpen) return { kind: 'too-many' };
   return { kind: 'ok', career };
 }
@@ -295,10 +298,16 @@ export const seatOf = (t: StoredTicket, accountId: string): 0 | 1 | null =>
   t.accountId === accountId ? 0 : t.opponentAccountId === accountId ? 1 : null;
 const digestOf = (t: StoredTicket, seat: 0 | 1): Buffer | null => (seat === 0 ? t.digest0 : t.digest1);
 /** What a seat reads of its ticket. */
+/** The rules as a client knows them: one from before #3118 refuses a run with a field it does not know. */
+function sentRules(rules: MatchStoredRules): MatchStoredRules {
+  if (rules.run?.seed === undefined) return rules;
+  const { seed: _, ...run } = rules.run;
+  return { ...rules, run };
+}
 export const ticketOf = (t: StoredTicket, side: 0 | 1): MatchTicket => ({
   weekendFactor: weekendBonusAt(t.issuedAt).factor,
   // A local ticket's seed goes out only with its start mark (#2706, `startMarkStep`): no log can be played before it.
-  id: t.id, side, mode: t.mode, ...(t.mode === 'online' ? { seed: t.seed } : {}), rules: t.rules, initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
+  id: t.id, side, mode: t.mode, ...(t.mode === 'online' ? { seed: t.seed } : {}), rules: sentRules(t.rules), initialFrame: t.initialFrame, version: t.version, expiresAt: t.expiresAt,
   // The seat's own claim exactly as stored at issue/join (a repeat never changes it).
   declared: side === 0 ? t.declared : t.opponentDeclared ?? t.declared,
   // Absent for a ticket without an event: older clients and servers never see the key.
@@ -686,6 +695,9 @@ export function memoryMatchStore(
   const gaps = (accountId: string, profileId: string): TicketGap[] => [...tickets.values()]
     .filter(u => (u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
     .map(u => ({ id: u.id, issuedAt: u.issuedAt, status: u.status, reason: u.reason, mode: u.mode, startedAt: u.startedAt, playtest: offRecordRules(u.rules) }));
+  /** The run tickets of (account, profile) but `except` (#3118). */
+  const runsOf = (accountId: string | null, profileId: string | null, now: number, except?: string): RunPlaceTicket[] => [...tickets.values()]
+    .filter(u => u.id !== except && u.accountId === accountId && u.profileId === profileId && u.rules.run).map(u => runTicketOf(u, now));
   /**
    * Applies a patch; a closing of a two-seat online ticket is counted (#1339), and one that settles the ticket rates a ranked
    * one (#1331) unless the counted pair is suspicious under `lim`'s rule, and books it (the ledger, #1343) in the same step; the
@@ -726,7 +738,7 @@ export function memoryMatchStore(
       profilesOwned: profiles.every(([owner, id]) => id === null || holdsProfile(collectionOf(owner), id)),
       bracketUnpaid: !!bracket && bracket.accountId === accountId && !bracket.paid,
       careerStep: t.career && t.profileId !== null ? careerStepOf(savedCareerStep(collection, t.profileId), careerWins(accountId, t.profileId)) : 0,
-      open, maxOpen,
+      runs: t.rules.run ? runsOf(accountId, t.profileId, t.issuedAt) : [], open, maxOpen,
     }, t);
     if (admitted.kind !== 'ok') return admitted;
     const row = issuedRow(accountId, t, admitted.career, guest);
@@ -835,7 +847,8 @@ export function memoryMatchStore(
         const t = tickets.get(id), seat = t ? seatOf(t, proof.accountId) : null;
         if (!t || seat === null) return { kind: 'not-found' };
         version(t, input.now, input.serverVersion, input.endings);
-        const step = commitStep(t, seat, input);
+        const plain = commitStep(t, seat, input);
+        const step = needsRunPlace(t, plain) ? inRunOrder(plain, runPlaceOf(t, runsOf(t.accountId, t.profileId, input.now, t.id)), seat, input) : plain;
         if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
         if (step.act === 'write') write(t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;

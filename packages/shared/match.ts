@@ -65,4 +65,7 @@ export { MOVES } from '../../src/sim/moves';
 export { installMoves } from '../../src/sim/moves-port';
 export { MOVES_STANDARD, isMovesRules, sameMoves, type MovesRules } from '../../src/config/moves';
 export { runRulesFit } from '../../src/config/rules';
-export { isRunRules, offRecordRules, runBotLevel } from '../../src/config/run-bonuses';
+export { isRunRules, offRecordRules, runBotLevel, type RunBonusId } from '../../src/config/run-bonuses';
+// The order of the matches in a Bonus Run (#3118): the server checks it with the client's own offers and styles.
+export { runPicksFollow, runStyleAt } from '../../src/game/run-offer';
+export { runBackTo, runPlace, type RunPlace, type RunPlaceTicket } from '../../src/game/run-order';
