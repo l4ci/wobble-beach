@@ -3,9 +3,9 @@ import { DIFF, type Difficulty } from './difficulty';
 
 /**
  * Bonus Run (#2976): the values of its bonuses, their limits and the rival of each step. One table for client and server. A match
- * carries only `RunRules`; everything else follows from it, so a changed value here changes the replay of a match already played.
+ * carries only `RunRules`; everything else follows from it, so a changed value here changes the replay of a match already played: it needs a new `v`.
  */
-export interface RunRules { v: 1; /** Number of the match in the run, from 1. */ step: number; /** Bonus ids in the order of the choice; an id twice is level 2. */ picks: readonly string[]; /** Where it is played (#3099): scenery only, for the arena achievement. Absent from clients before it. */ arena?: string }
+export interface RunRules { /** Which rivals wait after match 18, see `runVersion`. */ v: 1 | 2; /** Number of the match in the run, from 1. */ step: number; /** Bonus ids in the order of the choice; an id twice is level 2. */ picks: readonly string[]; /** Where it is played (#3099): scenery only, for the arena achievement. Absent from clients before it. */ arena?: string }
 
 /** Points that win the one set of a run match; no lead of two is needed. */
 export const RUN_POINTS = 5;
@@ -47,11 +47,18 @@ export function runPicksAllowed(picks: readonly unknown[]): picks is RunBonusId[
     && RUN_BONUS_IDS.every(id => runLevelOf(picks, id) <= RUN_BONUSES[id].levels.length)
     && !PAIR_LIMITS.some(([a, x, b, y]) => runLevelOf(picks, a) >= x && runLevelOf(picks, b) >= y);
 }
+/** The last match both versions of the rules play the same. */
+const LAST_SHARED_STEP = 18;
+/**
+ * The version a new match `step` plays by. In version 1 the rival of match 18 waits in every match after it; in version 2 each rival is
+ * stronger than the one before (#3094). Version 1 stays playable: released clients ask for it, and their matches are checked by it.
+ */
+export const runVersion = (step: number): RunRules['v'] => step > LAST_SHARED_STEP ? 2 : 1;
 /** A run this version can play; a match has at most one pick per win before it. */
 export function isRunRules(v: unknown): v is RunRules {
   if (typeof v !== 'object' || v === null) return false;
   const { v: version, step, picks, arena } = v as Partial<Record<keyof RunRules, unknown>>;
-  return version === 1 && typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= RUN_MAX_STEP
+  return typeof step === 'number' && (version === 1 || (version === 2 && runVersion(step) === 2)) && Number.isInteger(step) && step >= 1 && step <= RUN_MAX_STEP
     && Array.isArray(picks) && picks.length < step && runPicksAllowed(picks) && (arena === undefined || (ARENAS as readonly unknown[]).includes(arena));
 }
 /**
@@ -64,8 +71,8 @@ export function sameRun(a: RunRules | undefined, b: RunRules | undefined): boole
   return a.v === b.v && a.step === b.step && a.picks.length === b.picks.length && a.picks.every((p, i) => p === b.picks[i]);
 }
 
-/** `size`: factor on the rival's body, 1 when absent. */
-interface Rival extends Difficulty { size?: number }
+/** `size`: factor on the rival's body, `float`: on its fall force while it holds the jump; 1 when absent. */
+interface Rival extends Difficulty { size?: number; float?: number }
 /**
  * Rivals 1 to 10. The first of each group plays exactly today's level; the names stay those of the level. Above Hard the four numbers
  * of a level make a bot no stronger (measured, `tests/unit/sim/support/strength-run.ts`), so rivals 8 to 10 also get a bigger body.
@@ -83,15 +90,26 @@ const RIVALS: readonly Rival[] = [
   { ...HARD, err: 5, jumpP: 0.97, speed: 1.06, size: 1.1 },
   { ...HARD, react: 2, err: 4, jumpP: 1, speed: 1.1, size: 1.15 },
 ];
-/** After rival 10 each step adds this share of run speed, up to the step count, and every second step a point at the start. */
-const LATE_SPEED = 0.03, LATE_SPEED_STEPS = 8, LATE_START_MAX = 4;
+/** After rival 10 each step adds this share of run speed, up to match 18, and every second step a point at the start. */
+const LATE_SPEED = 0.03, LATE_SPEED_STEPS = LAST_SHARED_STEP - RIVALS.length, LATE_START_MAX = 4;
 const lateSteps = (step: number): number => Math.max(0, step - RIVALS.length);
 
 /** Bot level (index in `DIFF`) of match `step`: the gold factor and the label follow it. */
 export const runBotLevel = (step: number): number => step <= 3 ? 0 : step <= 6 ? 1 : 2;
-export function runRival(step: number): Rival {
+/**
+ * What rival 18 gains after match 18 on its way to a rival nobody meets: factor on run speed, added body size, added fall force in a
+ * held jump. Its own aim error goes to 0. Half of it is reached `ENDLESS_HALF` matches later, and every match adds some. The shorter
+ * jump and the aim make the rival stronger between bots (`endlessRivalTest`); higher jumps and harder hits made it weaker. The body
+ * ends inside the limits of `PAIR_LIMITS`, so the ball has room over it at every net.
+ */
+const ENDLESS = { speed: 0.5, size: 0.08, float: 0.8 }, ENDLESS_HALF = 20;
+export function runRival(step: number, v: RunRules['v'] = runVersion(step)): Rival {
   const row = RIVALS[Math.min(step, RIVALS.length) - 1]!, late = Math.min(LATE_SPEED_STEPS, lateSteps(step));
-  return late ? { ...row, speed: row.speed * (1 + LATE_SPEED * late) } : row;
+  if (!late) return row;
+  const rival = { ...row, speed: row.speed * (1 + LATE_SPEED * late) }, more = v === 2 ? step - LAST_SHARED_STEP : 0;
+  if (more <= 0) return rival;
+  const share = more / (more + ENDLESS_HALF);
+  return { ...rival, err: rival.err * (1 - share), speed: rival.speed * (1 + ENDLESS.speed * share), size: rival.size! + ENDLESS.size * share, float: 1 + ENDLESS.float * share };
 }
 /** Points the rival has when match `step` starts. */
 export const runRivalStart = (step: number): number => Math.min(LATE_START_MAX, Math.ceil(lateSteps(step) / 2));
@@ -121,10 +139,10 @@ export const runStart = (run: RunRules): Sides => [runValue(run, 'start', 0), ru
 /** Throws rather than play the match by the wrong rules. */
 export function runConfig(run: RunRules): RunConfig {
   if (!isRunRules(run)) throw new Error('unknown run rules');
-  const rival = runRival(run.step);
+  const rival = runRival(run.step, run.v);
   return {
     speed: [runValue(run, 'feet'), runValue(run, 'boots')], jump: [runValue(run, 'jump'), 1], size: [runValue(run, 'body'), rival.size ?? 1],
-    hit: [runValue(run, 'hit'), 1], float: [runValue(run, 'float'), 1], touches: [runValue(run, 'touch', 0), 0],
+    hit: [runValue(run, 'hit'), 1], float: [runValue(run, 'float'), rival.float ?? 1], touches: [runValue(run, 'touch', 0), 0],
     err: [0, runValue(run, 'dizzy', 0)], start: runStart(run),
     ballFall: runValue(run, 'feather'), rival,
   };

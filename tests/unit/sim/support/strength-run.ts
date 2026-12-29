@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { BotPersonalityId } from '../../../../src/config/bot-personality';
 import { DIFF } from '../../../../src/config/difficulty';
-import { runBotLevel, type RunRules } from '../../../../src/config/run-bonuses';
+import { runBotLevel, runConfig, runVersion, type RunBonusId, type RunRules } from '../../../../src/config/run-bonuses';
 import { CUSTOM_DEFAULT } from '../../../../src/config/rules';
 import { RUN_STYLES } from '../../../../src/game/run';
 import { newMatchState, restartMatch, stepMatch } from '../../../../src/sim/match';
@@ -14,7 +14,7 @@ const MAX_TICKS = 60 * 60 * 20;
 
 /** The config of match `step` without bonuses, a bot on both sides. */
 function stepConfig(step: number): MatchConfig {
-  const run: RunRules = { v: 1, step, picks: [] };
+  const run: RunRules = { v: runVersion(step), step, picks: [] };
   return { ...cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 0, run }) };
 }
 /** One seeded run match (first to 5) of the bots of `cfg`; returns the winner. */
@@ -65,12 +65,39 @@ export function lateRivalTest(steps: readonly number[]): void {
   }, 600_000);
 }
 
+const all = (levels: Partial<Record<RunBonusId, number>>): RunBonusId[] => (Object.entries(levels) as [RunBonusId, number][]).flatMap(([id, n]) => Array<RunBonusId>(n).fill(id));
+const COMMON = { feet: 3, jump: 3, hit: 2, touch: 2, float: 2, start: 2, second: 1, boots: 2, dizzy: 2, slow: 2, feather: 2 };
+/** The two largest sets of bonuses: the biggest body does not go with the lowest net or the biggest ball. */
+export const FULL_SETS = { body: all({ ...COMMON, body: 3, net: 1, ball: 1 }), ball: all({ ...COMMON, body: 2, net: 2, ball: 2 }) };
+/**
+ * Share of matches a player with the bonuses `picks` wins against the rival of `step`. The player is a Hard bot of the style that never
+ * jumps, the strongest stand-in with these bonuses. It has them all in every match, also where a run has fewer: only the rival differs.
+ */
+function playerRate(step: number, picks: readonly RunBonusId[], matches: number): number {
+  const run = runConfig({ v: 1, step: 60, picks }), rival = runConfig({ v: runVersion(step), step, picks: [] });
+  const cfg: MatchConfig = { ...cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 2, personality: ['wall', 'classic'], run: { v: 1, step: 60, picks } }),
+    run: { ...run, rival: rival.rival!, size: [run.size[0], rival.size[1]], float: [run.float[0], rival.float[1]], start: [run.start[0], rival.start[1]] } };
+  let wins = 0;
+  for (let i = 0; i < matches; i++) if (play(cfg, 5000 + i) === 0) wins++;
+  return wins / matches;
+}
+/** #3094: with all bonuses taken, the player wins fewer matches from each of these rivals to the next. */
+export function endlessRivalTest(set: keyof typeof FULL_SETS, steps: readonly number[]): void {
+  const rates = new Map<number, number>();
+  measured.each(steps)(`the player with all bonuses (${set}) against rival %i`, step => {
+    const rate = playerRate(step, FULL_SETS[set], MATCHES / 2), before = steps[steps.indexOf(step) - 1];
+    rates.set(step, rate);
+    console.log(`all bonuses (${set}), rival ${step}: the player wins ${percent(rate)}`);
+    if (before !== undefined) expect(rate).toBeLessThan(rates.get(before)!);
+  }, 600_000);
+}
+
 const STYLE_MATCHES = 600;
 /** Mean share of matches the rival of `step` wins with `style` against Easy, Medium and Hard Classic, so that no single pairing decides. */
 function styleRate(step: number, style: BotPersonalityId): number {
   let wins = 0;
   for (const reference of DIFF) {
-    const base = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: runBotLevel(step), personality: ['classic', style], run: { v: 1, step, picks: [] } });
+    const base = cfgFrom({ mode: 'bots', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: runBotLevel(step), personality: ['classic', style], run: { v: runVersion(step), step, picks: [] } });
     const cfg: MatchConfig = { ...base, difficulty: [reference, reference, reference] };
     for (let i = 0; i < STYLE_MATCHES; i++) if (play(cfg, 7000 + i) === 1) wins++;
   }

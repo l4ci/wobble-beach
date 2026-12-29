@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { isMatchTicketRequest, type MatchTicketRequest } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { runConfig, type RunRules } from '../../../src/config/run-bonuses';
 import { configFromRules } from '../../../src/sim/replay';
 import { storedRules } from '../src/match-submit';
 import { DECLARED } from './match-http';
@@ -31,11 +32,12 @@ it.each<[string, MatchTicketRequest]>([
   ['the moves of a playtest', ask(RUN, {}, { moves: 1 })],
   ['an unknown bonus', ask({ ...RUN, picks: ['wings'] })],
   ['a bonus above its highest level', ask({ v: 1, step: 5, picks: ['second', 'second'] })],
+  ['the rule version of later matches (#3094)', ask({ ...RUN, v: 2 })],
   ['more bonuses than matches won', ask({ v: 1, step: 5, picks: ['feet', 'feet', 'jump', 'hit', 'net'] })],
 ])('gives no ticket for a run with %s (#2976)', (_name, req) => { expect(storedRules(req)).toBeNull(); });
 
 it.each<[string, unknown]>([
-  ['another version', { ...RUN, v: 2 }], ['step 0', { ...RUN, step: 0 }], ['step 1000', { ...RUN, step: 1000 }], ['half a step', { ...RUN, step: 1.5 }],
+  ['another version', { ...RUN, v: 3 }], ['step 0', { ...RUN, step: 0 }], ['step 1000', { ...RUN, step: 1000 }], ['half a step', { ...RUN, step: 1.5 }],
   ['no list', { v: 1, step: 5 }], ['an unknown field', { ...RUN, gold: 1000 }], ['as many bonuses as matches', { v: 1, step: 2, picks: ['feet', 'jump'] }], ['a number as bonus', { ...RUN, picks: [1] }], ['null', null],
 ])('refuses the shape of a run with %s (#2976)', (_name, run) => { expect(isMatchTicketRequest(ask(run))).toBe(false); });
 
@@ -54,4 +56,16 @@ it('stores the arena a run names, only a known one, and none for a client that s
 it('takes the name of an arena up to 16 characters (#3099)', () => {
   expect(isMatchTicketRequest(ask({ ...RUN, arena: 'a'.repeat(16) }))).toBe(true);
   for (const arena of ['a'.repeat(17), '', 1, null]) expect(isMatchTicketRequest(ask({ ...RUN, arena }))).toBe(false);
+});
+
+it('plays a match after 18 by the version of the client that asks, so both sides have the same rival (#3094)', () => {
+  const rival = (v: number, step: number) => {
+    const run = { v, step, picks: ['feet', 'dizzy'] }, req = ask(run, { level: 2 });
+    expect([isMatchTicketRequest(req), storedRules(req)?.run]).toEqual([true, run]);
+    const server = configFromRules(storedRules(req)!).run!;
+    expect(server).toEqual(runConfig(run as RunRules));
+    return server;
+  };
+  expect(rival(1, 40)).toEqual(rival(1, 18));
+  expect(rival(2, 40)).not.toEqual(rival(1, 40));
 });
