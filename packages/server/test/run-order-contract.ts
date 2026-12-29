@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { VerifiedResult } from '@wobble/shared';
 import type { RunBonusId } from '@wobble/shared/match';
+import { runVersion } from '../../../src/config/run-bonuses';
 import { runOffer } from '../../../src/game/run-offer';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
@@ -34,9 +35,9 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
       const f = await make(), m = f.store.matches;
       await withProfile(f, f.proof, f.device, 'p1', 'p2');
       /** Asks for the ticket of match `step`. `seed` null: a client that names no run. */
-      const issue = async (step: number, { seed = 41 as number | null, picks = undefined as readonly string[] | undefined, profile = 'p1', at = 100 } = {}) => {
+      const issue = async (step: number, { seed = 41 as number | null, picks = undefined as readonly string[] | undefined, profile = 'p1', at = 100, v = runVersion(step) } = {}) => {
         const id = `run${++serial}`, t = ticket(id, 'bot', profile);
-        const res = await m.issue(f.proof, f.device, { ...t, issuedAt: at, expiresAt: at + DAY, rules: { ...t.rules, run: { v: 1, step, picks: [...picks ?? picksAfter(seed ?? 41, step - 1)], ...(seed === null ? {} : { seed }) } } }, limits);
+        const res = await m.issue(f.proof, f.device, { ...t, issuedAt: at, expiresAt: at + DAY, rules: { ...t.rules, run: { v, step, picks: [...picks ?? picksAfter(seed ?? 41, step - 1)], ...(seed === null ? {} : { seed }) } } }, limits);
         return { id, res };
       };
       const start = (id: string, at = 150) => m.markStarted(f.proof, f.device, id, at, ticket('x', 'bot', null).version);
@@ -79,6 +80,17 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
       await play(n + 1, 'lost');
       await play(n + 1); await play(n + 2, 'lost');
       expect((await issue(n + 2)).res).toMatchObject({ kind: 'run-order' });
+    });
+    it.each<[string, { seed?: null; v?: 1 }]>([['of the same version', {}], ['of a client that sends version 1 and no seed', { seed: null, v: 1 }]])('goes from version 1 to 2 after match 18, with the Second Chance at match 19 and a repeat %s', async (_name, repeat) => {
+      const { issue, play } = await setup();
+      for (let step = 1; step <= 18; step++) await play(step);
+      expect((await issue(20)).res).toEqual({ kind: 'run-order', from: 19 });
+      await play(19, 'lost');
+      expect((await issue(20)).res).toEqual({ kind: 'run-order', from: 19 });
+      await play(19, 'won', repeat);
+      for (const again of [{}, repeat]) expect((await issue(19, again)).res).toMatchObject({ kind: 'run-order' });
+      await play(20, 'lost');
+      expect((await issue(20)).res).toEqual({ kind: 'run-order', from: null });
     });
     it('waits with a result until the match before is decided, then takes it', async () => {
       const { issue, start, send, booked } = await setup();

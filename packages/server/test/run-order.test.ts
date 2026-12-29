@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CANONICAL_VERSION, runPlace, runStyleAt } from '@wobble/shared/match';
-import { ROUTES } from '@wobble/shared/protocol';
-import { RUN_BONUS_IDS } from '../../../src/config/run-bonuses';
+import { ROUTES, type MatchTicketRequest } from '@wobble/shared/protocol';
+import { RUN_BONUS_IDS, type RunBonusId } from '../../../src/config/run-bonuses';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { runOffer } from '../../../src/game/run-offer';
 import type { AppDeps } from '../src/app';
+import { storedRules } from '../src/match-submit';
 import { runTicketsOf, type RunRow } from '../src/run-order';
 import { DECLARED, TICKETS, authDeps, fixtureOf, login, resultUrl, startUrl, submissionOf } from './match-http';
 import { testApp } from './test-app';
@@ -67,4 +68,13 @@ it('3118 reads tickets settled at the same time by number and then by id, whatev
     expect(read.map(t => t.step)).toEqual(want);
     expect(runPlace({ step: 2, picks: ['feet'], seed: 41 }, runTicketsOf(input.filter(r => r.id === 'c' || r.id === 'a'), 600))).toBe('refused');
   }
+});
+
+it('3118 keeps the seed beside the version of a later match', () => {
+  const picks: RunBonusId[] = [];
+  let last: RunBonusId[] = [];
+  for (let n = 1; n <= 18; n++) { last = runOffer(41, n, picks, last); if (last.length) picks.push(last[0]!); }
+  const run = { v: 2 as const, step: 19, picks }, req = { version: CANONICAL_VERSION, declared: DECLARED, mode: 'bot', level: 2, profileId: 'p1', runSeed: 41, personality: ['classic', runStyleAt(41, 19)],
+    rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, run } } as unknown as MatchTicketRequest;
+  expect(storedRules(req)?.run).toEqual({ ...run, seed: 41 });
 });
