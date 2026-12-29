@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BOT_FACTOR } from '../../src/data/economy';
+import { installMenuPad } from '../support/menu-pad';
 import { collectPageErrors } from '../support/page-errors';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
@@ -50,6 +51,11 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   const chosen = page.locator('.br-card:not([data-bonus="start"],[data-bonus="second"])').first(), name = await chosen.locator('strong').innerText();
   await chosen.click();
   await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+  await go.dblclick();   // the second press of a double click does not start the match
+  await expect(card).toHaveAttribute('data-view', 'due');
+  await expect(go).toHaveText('Fight');
+  await expect(card.locator('.br-look.big[data-ready]')).toHaveCount(1);
+  expect((await state(page)).phase).toBe('menu');
   await go.click();
   await playing(page);
   await expect(page.locator('#run-strip')).toContainText('Match 2');
@@ -70,6 +76,53 @@ test('@desktop @mobile a win leads to three cards, the taken bonus counts in the
   expect(errors).toEqual([]);
 });
 
+/** Opens the pause over the result and stays there until the result would have left by itself (`RUN_END_MS`). */
+async function pauseResult(page: Page): Promise<void> {
+  await expect.poll(async () => (await state(page)).phase, { timeout: 10_000, intervals: [50] }).toBe('over');
+  await page.locator('#menubtn').click();
+  await expect(page.locator('#p-resume')).toBeVisible();
+  await page.waitForTimeout(2_500);
+  await expect(page.locator('#p-resume')).toBeVisible();
+}
+
+test('@desktop @mobile the menu over a result and then Resume lead on in the run, after a win and after a loss (#3097)', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await pauseResult(page);
+  await page.locator('#p-resume').click();
+  await expect(card).toHaveAttribute('data-view', 'cards');
+  await expect(page.locator('#run-strip')).toBeHidden();
+  await page.locator('.br-card:not([data-bonus="second"])').first().click(); await go.click();
+  await expect(go).toHaveText('Fight');
+  await go.click();
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+  await finish(page, 'rival');
+  await pauseResult(page);
+  await page.locator('#p-resume').click();
+  await expect(card).toHaveAttribute('data-view', 'result');
+  await expect(page.locator('.br-wins b')).toHaveText('1');
+  expect(errors).toEqual([]);
+});
+
+test('@desktop the browser\'s Back out of the pause over a result keeps the win, and the next match starts (#3097)', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await pauseResult(page);
+  await page.goBack();
+  await expect(card).toHaveAttribute('data-view', 'cards');
+  await page.locator('.br-card').first().click(); await go.click();
+  await expect(go).toHaveText('Fight');
+  await go.click();
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+  expect(errors).toEqual([]);
+});
+
 test('@desktop Back at the cards keeps the run, giving up ends it', async ({ page }) => {
   const card = page.locator('#m-bonus-run');
   await boot(page);
@@ -83,11 +136,53 @@ test('@desktop Back at the cards keeps the run, giving up ends it', async ({ pag
   await expect(card).toBeVisible();
   expect(await page.locator('.br-card strong').allInnerTexts()).toEqual(names);
   await page.locator('.br-card').nth(1).click(); await page.locator('#br-go').click();
+  await expect(page.locator('#br-go')).toHaveText('Fight');
+  await page.locator('#br-go').click();
   await playing(page);
   await page.evaluate(() => { window.__wbDebug!.session().match.score = [2, 1]; });
   await page.locator('#menubtn').click(); await page.locator('#p-main').click();
   await page.locator('#p-sure button').filter({ hasText: /give up/i }).click();
   await expect(card).toHaveAttribute('data-view', 'result', { timeout: 10_000 });
+});
+
+test('@desktop a held Enter takes the card and stops at the next rival; a new press starts the match', async ({ page }) => {
+  const card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 10_000 });
+  await page.locator('.br-card').first().press('Enter');
+  await go.focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.down('Enter');   // the first is the press, the others are its repeats
+  await expect(card).toHaveAttribute('data-view', 'due');
+  await page.waitForTimeout(100);   // longer than the menu's delayed refocus
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(go).toBeFocused();
+  expect((await state(page)).phase).toBe('menu');
+  await page.keyboard.press('Enter');
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
+});
+
+test('@desktop a held pad button takes the card and stops at the next rival; a new press starts the match', async ({ page }) => {
+  const card = page.locator('#m-bonus-run'), go = page.locator('#br-go'), pad = await installMenuPad(page);
+  await boot(page);
+  await go.click();
+  await finish(page, 'me');
+  await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 10_000 });
+  await page.locator('.br-card').first().focus();
+  await pad.tap(0);
+  await go.focus();
+  await pad.set([0]);
+  await expect(card).toHaveAttribute('data-view', 'due');
+  await page.waitForTimeout(600);   // longer than the repeat of a held direction
+  expect((await state(page)).phase).toBe('menu');
+  await pad.set([]);
+  await expect(go).toBeFocused();
+  await pad.tap(0);
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 2');
 });
 
 test('@desktop the strip comes when its code arrives after the match', async ({ page }) => {
@@ -117,6 +212,7 @@ test('@desktop a match left and given up before its first point leaves nothing o
   expect((await state(page)).score).toEqual([0, 0]);
   await page.getByRole('dialog', { name: /leave this match/i }).getByRole('button', { name: /^leave$/i }).click();
   await expect(page.locator('#m-bonus-run')).toHaveAttribute('data-view', 'due');
+  await expect(page.locator('#br-go')).toHaveText('Continue');
   await page.locator('#br-back').click();
   await page.locator('#m-sub [data-om-giveup]').click();
   await page.locator('#m-sub [data-om-sure] button').filter({ hasText: /give up/i }).click();
@@ -140,6 +236,14 @@ test('@desktop @mobile a reload keeps the three cards, and the match at its scor
   await expect(card).toHaveAttribute('data-view', 'cards');
   expect(await names.allInnerTexts()).toEqual(offered);
   await page.locator('.br-card').first().click(); await go.click();
+  // The next rival waits, also over a reload, with the bonus that was taken.
+  await expect(go).toHaveText('Fight');
+  const rival = await card.locator('.br-lead').innerText(), marks = await card.locator('.br-yours').innerHTML();
+  await reload();
+  await expect(card).toHaveAttribute('data-view', 'due');
+  await expect(go).toHaveText('Fight');
+  expect([await card.locator('.br-lead').innerText(), await card.locator('.br-yours').innerHTML()]).toEqual([rival, marks]);
+  await go.click();
   await expect(page.locator('#run-strip')).toContainText('Match 2');
   // Nobody plays, so the rival scores: the match is left at a score that a fresh start does not have.
   await expect.poll(async () => (await state(page)).score[1], { timeout: 30_000 }).toBeGreaterThan(0);

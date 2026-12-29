@@ -72,7 +72,7 @@ function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; ow
     session: { openClosesStart: () => facade.openClosesStart(), startMatch: () => facade.startMatch(), continueOpenMatch: () => { facade.continueOpenMatch(); } } });
   deps.runEnded = run.ended;
   const runLeft: string[] = [];
-  const facade: ReturnType<typeof createSessionFacade> = createSessionFacade({ runRival: async at => run.rivalOf(at), afterRun: o => { runLeft.push(o.end); run.left(o); }, app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
+  const facade: ReturnType<typeof createSessionFacade> = createSessionFacade({ runRival: async at => run.rivalOf(at), afterRun: o => { runLeft.push(o.end); }, app, deps: () => deps, navigation: () => ({ changed: noop }), game: G, rerollAfterQuit: noop, afterMainMenu: noop, ...(opt.skinParts ? { skinParts: opt.skinParts } : {}),
     tickets: { start: () => ({ kind: 'now', ticket: null, unpaid: false }), primeTournament: noop, restore: (id: string) => { restored.push(id); } } as unknown as LocalTickets,
     afterGiveUp: () => { calls.afterGiveUp++; }, matchStarted: (_m, how) => { calls.started.push(how); },
     openMatch: { entry: open.entry, claim: open.claim, now: () => clock.now, close: open.close, markUnpaid: open.markUnpaid, refused: () => { calls.refused++; }, unusable: () => { calls.unusable++; } } });
@@ -605,6 +605,70 @@ describe('#2976 a match of a Bonus Run', () => {
     expect(runMatch(a.s)).toBeNull();
     expect(a.open.entry()).toBeNull();
     expect(a.run.view().kind).toBe('due');
+  });
+  describe('the menu over the result of a match (#3097)', () => {
+    type Page = ReturnType<typeof page>;
+    /** The match on court ends for this side, and the player opens the pause over its result. */
+    const pausedResult = (a: Page, winner: 0 | 1) => {
+      a.s.match.sets = winner === 0 ? [1, 0] : [0, 1]; a.s.match.phase = 'over';
+      G.gameOver(a.app, winner, a.s.match.stats, a.deps);
+      a.facade.pauseGame();
+      expect([a.s.match.phase, a.s.pausedFrom]).toEqual(['paused', 'over']);
+    };
+    const begun = (kv = memoryKv()) => { const a = page(kv, { now: 1_000_000 }); a.run.start(); return a; };
+    const cards = (a: Page) => { const v = a.run.view(); if (v.kind !== 'cards') throw new Error(`expected cards, got ${v.kind}`); return v; };
+
+    it.each([[0, 'won', 'cards'], [1, 'lost', 'result']] as const)('Resume leads on in the run: %s %s', (winner, end, kind) => {
+      const a = begun();
+      pausedResult(a, winner);
+      a.facade.resumeGame();
+      expect(a.runLeft).toEqual([end]);
+      expect(a.s.match.phase).toBe('menu');
+      expect(a.run.view().kind).toBe(kind);
+    });
+    it('Resume after a lost match leads to the Second Chance, and each win on the way counts once', () => {
+      const a = begun();
+      let wins = 0;
+      for (; wins < 60 && !a.run.match().picks.includes('second'); wins++) {
+        pausedResult(a, 0); a.facade.resumeGame();
+        const { offer } = cards(a);
+        a.run.take(offer.find(id => id === 'second') ?? offer[0]!); a.run.play();
+      }
+      expect(a.run.running()!.wins).toBe(wins);
+      pausedResult(a, 1); a.facade.resumeGame();
+      expect(a.runLeft.at(-1)).toBe('lost');
+      expect(a.run.view()).toMatchObject({ kind: 'due', again: expect.any(String) as string });
+    });
+    it('the next match starts when the browser\'s Back left the pause for the card of the run', () => {
+      const a = begun();
+      pausedResult(a, 0);   // Back shows the card and leaves the session as it is
+      a.run.take(cards(a).offer[0]!);
+      const before = a.s.matchIdentity;
+      a.run.play();
+      expect(a.s.matchIdentity).toBe(before + 1);
+      expect(runMatch(a.s)!.rules.step).toBe(2);
+      expect(['paused', 'over']).not.toContain(a.s.match.phase);
+      expect(a.run.running()!.wins).toBe(1);
+    });
+    it('leaving it, or a reload on it, keeps the win and the cards', () => {
+      const kv = memoryKv(), a = begun(kv);
+      pausedResult(a, 0);
+      const before = cards(a);
+      expect(page(kv, { now: 1_000_000 }).run.view()).toEqual(before);
+      a.facade.toMainMenu();
+      expect(a.runLeft).toEqual(['won']);
+      expect(a.run.view()).toEqual(before);
+      expect(a.run.running()!.wins).toBe(1);
+      expect(a.open.entry()).toBeNull();
+    });
+    it('Resume over the result of an ordinary match shows that result again', () => {
+      const a = page(memoryKv(), { now: 1_000_000 });
+      a.facade.newGame();
+      pausedResult(a, 0);
+      a.facade.resumeGame();
+      expect(a.s.match.phase).toBe('over');
+      expect(a.runLeft).toEqual([]);
+    });
   });
   it('keeps the result when an online match opens over it, also over a pause (E)', async () => {
     for (const paused of [false, true]) {

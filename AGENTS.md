@@ -22,7 +22,7 @@ pnpm check        # typecheck, lint, licences, generated-file checks, test, buil
 pnpm test:assets  # node --test, 4 files at a time: asset scripts and part images (12 ports from `ROTA_PORT_BASE`, default 5199)
 pnpm test:deploy  # production Caddyfile vs built `dist` (language paths, redirect, cache headers, preview forwarding; needs Caddy or Docker, `pnpm test:deploy:build` builds first) + broken-Caddyfile counter-check, backup script test, third-party notices, edge redirects
 pnpm test:suites  # check:ui-library, test:ui-library, test:accounts, test:assets, test:deploy:build; after test:visual and test:engines, own ports and build dirs
-pnpm gate         # full gate: builds dist and dist-cloud once, independent steps parallel (--jobs N, --serial: shortest steps first, --plan); logs in tests/visual/__out__/gate
+pnpm gate         # full gate: builds dist and dist-cloud once, independent steps parallel (--jobs N, --serial: shortest steps first, --remote: a part on a second machine, see `docs/development.md`, --plan); logs in tests/visual/__out__/gate
 pnpm gate:changed # gate, only steps hit by changed paths (rules in scripts/gate-lib.mjs; unknown path: all; --base REF)
 pnpm gate:history # report on gate-history.jsonl (one line per gate run, in `$(rota git tmp-dir)`; "drift" section: unrenewed pixel diffs, first..last date): red rate, duration, red steps, failed tests by count, flake signal at same HEAD (--since DATE, --json)
 node scripts/affected-specs.mjs [--base REF] [--run] [--json] [files]  # spec files that name what the change touched (selector, text, key, count; importers of a changed test helper; engine harness for src/game); --run runs them in full, suite by suite

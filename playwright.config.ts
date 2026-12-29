@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 import { playwrightPorts } from './tests/support/playwright-ports';
+import { LINUX_FONT_ARGS } from './tests/support/linux-fonts';
 
 const { port: PORT, workers } = playwrightPorts('visual');
 // Chromium plays no sound in test runs (#987). WebKit is silenced by tests/support/mute-audio.js, served with every page.
-const launchOptions = { args: ['--mute-audio'] };
+const launchOptions = { args: ['--mute-audio', ...LINUX_FONT_ARGS] };
 
 export default defineConfig({
   testDir: 'tests/visual',

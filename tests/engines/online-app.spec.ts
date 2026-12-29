@@ -82,6 +82,11 @@ const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase
 /** The sim's own phase (`countdown`, `serve`, `play`, ...), not the online session phase above. */
 const simPhase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.world().phase);
 /** The 3-2-1 and the serve are over: blobs and the ball move for real. */
+/** The menu button keeps its match icon until the player leaves the result (#3098). */
+const keepsMenuIcon = async (page: Page) => {
+  await expect(page.locator('#menubtn .mb-burger')).toBeVisible();
+  await expect(page.locator('#menubtn .mb-text')).toBeHidden();
+};
 const inPlay = (page: Page) => expect.poll(() => simPhase(page), { timeout: 15_000 }).toBe('play');
 /** Ticks the paused side may still run while its frames drain (input delay and the other side's lead). */
 const HOLD_SLACK = 30;
@@ -869,6 +874,7 @@ test.describe('online duel in the app', () => {
     for (const p of [a.page, b.page]) {
       await expect(p.locator('#online-end')).toHaveJSProperty('hidden', false, { timeout: 60_000 });
       await expect(p.locator('#oe-rematch')).toHaveText('Rematch');
+      await keepsMenuIcon(p);
     }
 
     await a.page.click('#oe-rematch');
@@ -992,6 +998,7 @@ test.describe('online duel in the app', () => {
     await giveUpFrom(b.page);
     await settleAndPaint(a, b);
     await bothEnded(a, b);
+    for (const p of [a.page, b.page]) await keepsMenuIcon(p);
     await expect(b.page.locator('#oe-note')).toContainText('Du hast aufgegeben: Niederlage gewertet');
     await expect(a.page.locator('#oe-note')).toContainText('Gegner hat aufgegeben: Sieg gewertet');
     await expect(b.page.locator('#online-end-title')).toHaveText('Niederlage');
