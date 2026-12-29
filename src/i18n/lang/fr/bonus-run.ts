@@ -68,6 +68,6 @@ export const frBonusRun = {
   'bonusRun.card.name.xp': "XP",
   'bonusRun.card.text.gold': "{n} d'or au prochain match, gagné ou perdu.",
   'bonusRun.card.text.xp': "{n} XP au prochain match, gagné ou perdu.",
-  'bonusRun.card.due': "Ta carte rapporte avec ce match :",
-  'bonusRun.card.sum': "Grâce aux cartes :",
+  'bonusRun.card.due': "Ta carte rapporte avec ce match :",
+  'bonusRun.card.sum': "Grâce aux cartes :",
 } satisfies Record<string, Msg>;
