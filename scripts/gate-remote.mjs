@@ -66,7 +66,7 @@ export function listTests(root, line, record) {
     execFile('/bin/sh', ['-c', `${line} --list --add-reporter tests/support/ran-tests-reporter.mjs`], {
       cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, PATH: `${root}/node_modules/.bin:${process.env.PATH}`, WB_RAN_TESTS: record },
     }, (error, stdout, stderr) => {
-      if (error) reject(new Error(`cannot list the tests of "${line}": ${(stderr || stdout || error.message).trim().split('\n').at(-1)}`));
+      if (error) reject(new Error(`cannot list the tests of "${line}": ${/^.*Error.*$/m.exec(stderr + stdout)?.[0] ?? error.message}`));
       else resolve(parseRecord(readFileSync(record, 'utf8')).planned);
     }).stdin?.end();
   });

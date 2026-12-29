@@ -92,6 +92,37 @@ The 30-Hz scheduler carries paint remainders to average 30 Hz even at 144 Hz. Ra
 
 Each Playwright run uses 2 parallel tests unless `PW_WORKERS` (1 to 4) says otherwise. All runs of the checkout, in every worktree, share a limit of 4 browser workers at once (`WB_BROWSER_WORKERS`, `0` turns it off; pool in `.rota/tmp/browser-slots` of the main checkout). A run over the limit waits in `globalSetup`, first come, first served, and names the holders on stderr. While a train keeps its workers, a waiting run that fits the free workers starts before a larger one that cannot: a run with `PW_WORKERS=3` or `4` waits until the train ends without holding back the 2-worker runs behind it. `pnpm gate`, and `affected-specs --run` inside a merge train (or with `WB_BROWSER_RESERVE=1`), keep 2 workers (`PW_WORKERS`) for their whole run, also between suites, and their suites draw on them. A killed run's slots free themselves: an entry counts only while its pid runs with the start time it recorded.
 
+## A second machine
+
+`pnpm gate --remote` runs a part of the browser tests on a second machine while this one runs the rest. Without the flag nothing changes.
+
+The second machine gets the Chromium tests of the visual, UI library and engine suites and the whole accounts suite. Safari, the picture comparisons, `check`, assets and deploy stay here. Some Chromium tests also stay, because they compare with the reference pictures or measure letters and emoji that Linux draws differently. `LOCAL_ONLY` in `scripts/gate-split.mjs` lists them with the reason, and a unit test fails when a spec with a picture comparison is not in it. Reference pictures and tolerance are the same as without the flag.
+
+Before it starts, the gate asks Playwright for the full list of each suite and gives every test to one machine. Afterwards it compares the tests that ran with that list. A test that did not run, or ran twice, makes the gate red and is named in the summary.
+
+The second machine tests the same commit, sent as a git bundle over the connection. It checks the tree before the first step and after each one. Uncommitted files keep the whole gate on this machine. The summary and the history (`tree`, `machine` per step) say what ran where.
+
+When the second machine does not wake up, cannot install, is silent for 90 seconds or ends a step without a complete record, its unfinished steps run here and the output gives the reason (`! visual-away did not finish on ...`). A failed test there is red, like a failed test here.
+
+### Setup
+
+The second machine needs Linux with git, Node, pnpm, `flock` and Playwright's Chromium, and a clone of the repository that only the gate uses. Its settings are in `~/.config/wobble-beach/gate-remote.json`, or in the file `WB_GATE_REMOTE` names. Never commit that file.
+
+```json
+{
+  "name": "box",
+  "run": "ssh -o BatchMode=yes user@host \"bash -s\"",
+  "directory": "~/gate-remote",
+  "wake": "sh ~/.config/wobble-beach/wake.sh",
+  "pause": "sh ~/.config/wobble-beach/pause.sh",
+  "resume": "sh ~/.config/wobble-beach/resume.sh"
+}
+```
+
+`run` must start a bash there that reads its script from stdin. `wake`, `pause` and `resume` are optional and run here: `wake` ends with 0 once the machine answers, `pause` stops its idle sleep and should end by itself after a few hours, and `resume` takes the pause back after the run. More optional keys: `port` (24300, first of 40), `lockWaitSeconds` (600), `silenceSeconds` (90) and `maxMinutes` (90).
+
+`pnpm gate --remote --plan` prints the split without starting anything. For the merge gate and the train, add `--remote` to the `pnpm gate` command of `test.full` in the local rota settings.
+
 ## Memory server fixtures
 
 Use `memoryWorld()` from `packages/server/src/memory-world.ts` for paired in-memory auth and document stores:

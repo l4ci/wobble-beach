@@ -77,9 +77,9 @@ async function splitGate() {
   }));
   const split = twoMachineGroups(groups, parts, splitFiles);
   for (const g of split.filter(g => g.suite)) writeFileSync(g.env.WB_TEST_LIST, testListText(parts[g.suite][g.away ? 'remote' : 'local']));
-  return { settings, full, parts, split };
+  return { settings, full: Object.fromEntries(suites.map(g => [g.name, full[g.name]])), parts, split };
 }
-const two = flag('--remote') ? await splitGate() : null;
+const two = flag('--remote') ? await splitGate().catch(error => { console.error(`gate: --remote: ${error.message}`); process.exit(2); }) : null;
 if (two?.missing) console.log(`gate: --remote: all steps run on this machine (${two.missing})`);
 const machine = two?.settings?.name;
 if (two?.split) groups = two.split;
@@ -191,7 +191,7 @@ if (uncovered.length) failed = true;
 
 const identity = gitIdentity(root);
 console.log('\ngate summary');
-if (two?.full) console.log(`  tree ${identity.tree} on both machines`);
+if (two?.full) console.log(`  tree ${identity.tree}${[...done.values()].some(r => r.machine) ? ' on both machines' : ''}`);
 for (const g of groups) {
   const r = done.get(g.name);
   if (!r) { console.log(`  ${g.name}: not run`); continue; }
