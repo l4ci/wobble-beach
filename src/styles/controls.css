@@ -201,25 +201,30 @@
 .bind-panel .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
 .bind-foot{display:flex;margin-top:10px}
 
-/* Shared Custom editor: the label and its help stay together, with choices below on narrow cards. */
-.custom-rule-controls{min-width:0;max-width:100%}
+/* The shared rule controls in the menu style (#3075), also on screens that do not have the class `menu-style` yet: they set the
+   control height and the side padding of their panel (for the tab bar) themselves. */
+.rule-set,.custom-rule-controls{min-width:0;max-width:100%;--ctl-h:var(--menu-ctl-h)}
+:is(.cv:not(.menu-style),.board) .custom-rule-controls{--cv-pad:var(--space-6)}
 .custom-rule-controls[hidden],.custom-rule-controls [role=tabpanel][hidden]{display:none}
-/* Three equal tabs, but none narrower than its longest word (#2986): on a phone a long word takes room from the short ones.
-   In a very narrow card or with enlarged text, a tab that finds no room moves to a second line. */
-.custom-rule-controls .tabrow{flex-wrap:wrap;width:100%;height:auto;min-height:var(--ctl-h);border-radius:16px}
-.custom-rule-controls .tabrow [role=tab]{flex:1;min-width:min-content;height:auto;min-height:calc(var(--ctl-h) - 2 * var(--edge-w));padding:2px 4px;white-space:normal;overflow-wrap:normal;border-radius:12px}
+.strip.locked{opacity:.6;pointer-events:none;box-shadow:none}
+/* A name that finds no room in the bar moves to a second line and is never cut (#2986). */
+.custom-rule-controls .tabrow{flex-wrap:wrap;height:auto;min-height:var(--ctl-h);border-radius:1.25rem}
+.custom-rule-controls .tabrow [role=tab]{flex:1 0 auto;max-width:100%;height:calc(var(--ctl-h) - 2 * var(--edge-w))}
+@media(max-width:700px){.custom-rule-controls .tabrow [role=tab]{padding-inline:11px}}
 /* Only tabs on several lines have a row gap: it keeps their 44px touch areas (touch-hit.css) apart. */
 @media(pointer:coarse){.custom-rule-controls .tabrow{row-gap:calc(44px - var(--ctl-h) + 2 * var(--edge-w))}}
 .custom-rule-controls [role=tab][data-changed=true]::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:4px;border-radius:50%;background:currentColor;vertical-align:middle}
-.custom-rule-controls [role=tabpanel]{display:grid;gap:8px}
-.custom-rule-controls .cu-reset{display:flex;justify-content:center;margin-top:12px}
-.custom-rule-controls .row.cu{margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,180px);gap:8px}
-.custom-rule-controls .rule-label{display:flex;align-items:center;gap:8px;min-width:0}
-.custom-rule-controls .rule-label > span:last-child{margin-inline-start:auto;flex:none}
-.custom-rule-controls .rl{min-width:0;overflow-wrap:anywhere}
-.custom-rule-controls .chips,.custom-rule-controls .ddhost{min-width:0;max-width:100%}
+/* The bar covers the panel's top fade, and a focused row stops below the bar (custom-rule-controls.ts measures it). */
+.custom-rule-controls .tab-head{z-index:2}
+.custom-rule-controls [role=tabpanel] button{scroll-margin-top:var(--rule-tabs-h,60px)}
 .custom-rule-controls .helppanel{font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
-@media(max-width:600px){.custom-rule-controls .row.cu{grid-template-columns:minmax(0,1fr)}}
+/* The picture of the chosen arena (#2815): above its two rows in a narrow card, beside them in a wide one. */
+.arena-preview{height:120px;margin:10px 12px;border-width:3px;border-radius:10px}
+@container (min-width:28rem){
+  .arena-rows{display:grid;grid-template-columns:auto minmax(0,1fr)}
+  .arena-preview{width:132px;height:auto;margin:10px 0 10px 12px}
+  .arena-preview>canvas{height:0;min-height:100%}
+}
 
 /* Standard mouse feedback (#1896). The helpers expose the same rules in the catalog.
    Selected, semantic, colour-picker and unavailable controls keep their own fills;

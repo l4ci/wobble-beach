@@ -13,12 +13,13 @@ import { mathRng } from '../../sim/rng';
 import { COLORS, colorLabel, fallbackColor } from '../../data/colors';
 import { randomName } from '../../data/names';
 import { $ } from '../dom';
-import { chips, keepControlFocus } from '../components/chips';
-import { registry as questIcons } from '../../render/icons/quest-registry';
+import { keepControlFocus } from '../components/chips';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { ruleLabel, setsChoices } from '../components/rule-icons';
+import { setsChoices } from '../components/rule-icons';
 import { customRulePills, rulePills } from '../components/rule-pills';
-import { customRuleRowsHtml, renderCustomRuleControls } from '../components/custom-rule-controls';
+import { customRuleRowsHtml, renderCustomRuleControls, resetButtonHtml, ruleStrip, showCustomRules } from '../components/custom-rule-controls';
+import { rulesChoices, speedChoices } from '../components/rule-controls';
+import { cardRow, settingCard } from '../components/setting-card';
 import { TOURNAMENT_PLAYERS_MIN } from '@wobble/shared/protocol';
 import { PODIUM_MIN_WINS, PRIZE_MIN_POINTS, endsSetsEarly, podiumCanMiss, podiumCounts, type CustomRules } from '../../config/rules';
 import { renderSlot } from '../components/slot';
@@ -31,14 +32,11 @@ import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
+const RULE_ROWS = [['rules', 'menu.setup.rules'], ['sets', 'menu.setup.sets'], ['speed', 'menu.setup.speed'], ['format', 'menu.tsetup.format']] as const;
+
 const HTML = `<div id="m-tour" class="cv" hidden>
     <p class="hint" id="t-head"></p>
-    <div class="tour-rules">
-      <div class="row" id="t-rules-row"><span class="rl" data-i18n="menu.setup.rules"></span><span class="chips" id="t-rules"></span></div>
-      <div class="row" id="t-sets-row"><span class="rl" id="t-sets-label" data-i18n="menu.setup.sets"></span><span id="t-sets"></span></div>
-      <div class="row" id="t-speed-row"><span class="rl" data-i18n="menu.setup.speed"></span><span class="chips" id="t-speed"></span></div>
-      <div class="row" id="t-format-row"><span class="rl" data-i18n="menu.tsetup.format"></span><span class="chips" id="t-format"></span></div>
-    </div>
+    <div class="rule-set">${settingCard(...RULE_ROWS.map(([key, text]) => cardRow({ id: `t-${key}-row`, text, nameId: `t-${key}-label`, layout: 'wraps', control: `<span id="t-${key}"></span>` })))}</div>
     <div class="rule-pills" id="t-pills" hidden></div>
     <div class="t-rules-more" id="t-rules-more" hidden><button type="button" class="chip" id="t-rules-edit" aria-haspopup="dialog" aria-expanded="false" aria-controls="t-rules-pop" data-i18n="menu.tsetup.changeRules"></button><p class="hint" id="t-noprize" hidden></p></div>
     <div class="label" data-i18n="menu.setup.players"></div>
@@ -49,7 +47,8 @@ const HTML = `<div id="m-tour" class="cv" hidden>
     <div class="modal-pop rules-pop" id="t-rules-pop" role="dialog" aria-modal="true" aria-labelledby="t-rules-pop-title" hidden>
       <section class="board narrow">
         <div class="ptitle"><h1 id="t-rules-pop-title" data-i18n="menu.setup.rules"></h1></div>
-        <div class="board-body"><div class="sect">${customRuleRowsHtml('tcu-', '')}</div></div>
+        <div class="board-body"><div class="sect">${customRuleRowsHtml('tcu-')}</div></div>
+        <div class="actions board-foot">${resetButtonHtml('tcu-')}</div>
         ${closeButton('t-rules-close', 'screens.common.close')}
       </section>
     </div>
@@ -115,8 +114,12 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     $('t-head').textContent = t('menu.tsetup.sub', { n, format: tour.format === 'double' ? 'Double' : 'Single' });
     // Rules (#1667): the one Custom set of the solo setup; with Custom on, its pill line stands in for Sets and Tempo.
     const custom = s.custom;
-    chips($('t-rules'), [{ value: false, label: t('menu.setup.standard') }, { value: true, ...ruleLabel('menu.setup.custom') }], custom.on, v => { custom.on = v; saveAndRender(); });
-    $('t-sets-row').style.display = custom.on ? 'none' : ''; $('t-speed-row').style.display = custom.on ? 'none' : '';
+    const pick = <const T>(key: string, options: readonly { value: T; label: string }[], value: T, set: (v: T) => void): void => { ruleStrip($('t-' + key), options, value, v => { set(v); saveAndRender(); }, `t-${key}-label`); };
+    pick('rules', rulesChoices(), custom.on, v => { custom.on = v; });
+    pick('sets', setsChoices(), s.setsMode, v => { s.setsMode = v; });
+    pick('speed', speedChoices(), s.turbo, v => { s.turbo = v; });
+    pick('format', [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => { tour.format = v; });
+    $('t-sets-row').hidden = $('t-speed-row').hidden = custom.on;
     const pills = $('t-pills');
     pills.hidden = !custom.on;
     pills.innerHTML = custom.on ? rulePills(customRulePills(custom)) : '';
@@ -126,11 +129,9 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     const hint = noPrizeHint(custom);
     $('t-noprize').hidden = hint === null;
     $('t-noprize').textContent = hint ?? '';
+    showCustomRules('tcu-', custom.on);
     if (custom.on) renderCustomRuleControls('tcu-', custom, false, saveAndRender);
     else rules.close(false);
-    dropdown($('t-sets'), setsChoices().map(option => ({ ...option, icon: { id: 'quest:sets' as const, registry: questIcons } })), s.setsMode, v => { s.setsMode = v; saveAndRender(); }, { labelledBy: 't-sets-label' });
-    chips($('t-speed'), [{ value: false, label: t('menu.setup.speedNormal') }, { value: true, ...ruleLabel('menu.setup.speedTurbo') }], s.turbo, v => { s.turbo = v; saveAndRender(); });
-    chips($('t-format'), [{ value: 'single', label: t('menu.tsetup.single') }, { value: 'double', label: t('menu.tsetup.double') }], tour.format, v => { tour.format = v; saveAndRender(); });
     const box = $('t-players'); box.innerHTML = '';
     const rnd = tourRandomColors(tour.players, poolOf);
     tour.players.forEach((pl, i) => {

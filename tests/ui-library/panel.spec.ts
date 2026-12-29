@@ -417,8 +417,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
       return { viewport: [innerWidth, innerHeight], codeHeight: box('#ol-code').height, k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1,
         
         columns: Math.abs(create.top - join.top) < 1 ? 2 : 1,
-        setsDropdowns: root.querySelectorAll('#ol-sets [role=combobox]').length,
-        setsChips: root.querySelectorAll('#ol-sets .chip').length,
+        setsOptions: root.querySelectorAll('#ol-sets .strip-opt').length,
         defaultScroll: root.scrollHeight - root.clientHeight,
         overflow: document.body.scrollWidth > innerWidth };
     });
@@ -427,15 +426,15 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     expect(facts.defaultScroll, 'default room cards fit without scrolling').toBe(0);
     expectPx(facts.codeHeight, 32, facts.k, 'room code height');   // measured at 1280x800: 38.390625 for 32 x 1.2
     expect(facts.columns).toBe(width >= 640 ? 2 : 1);
-    expect(facts.setsDropdowns).toBe(1);
+    expect(facts.setsOptions).toBe(3);
     expect(facts.overflow).toBe(false);
     await expect(page.locator('#cardwrap #ol-back.pclose')).toBeVisible();
     await expect(page.locator('#m-title')).toHaveText('Online');
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-default.png`) });
     await page.locator('#ol-rules button').last().click();
-    await expect(page.locator('#ol-custom [role=combobox]')).toHaveCount(13);
-    await expect(page.locator('#ol-custom .chips .chip')).toHaveCount(8);
-    await expect(page.locator('#ol-custom #reset-olcu-')).toBeVisible();
+    await expect(page.locator('#ol-custom [role=combobox]')).toHaveCount(12);
+    await expect(page.locator('#ol-custom :is(.strip-opt, .swt)')).toHaveCount(8);
+    await expect(page.locator('#ol-go > #reset-olcu-')).toBeVisible();
     await page.locator('#ol-join').scrollIntoViewIfNeeded();
     await expect(page.locator('#ol-join')).toBeInViewport();
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-custom.png`) });

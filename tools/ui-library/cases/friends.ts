@@ -341,7 +341,7 @@ const challengeCase: LibraryCase = {
     ]),
     ...(phase === 'choosing' ? [
       { state, selector: '#fc-send:not([hidden])', text: key('screens.challenge.send') },
-      { state, selector: custom ? '#fc-rule-custom:not([hidden])' : '#fc-rule-speed:not([hidden])' },
+      { state, selector: custom ? '#fc-rule-custom:not([hidden])' : '#r-fc-rule-speed:not([hidden]) #fc-rule-speed' },
       { state, selector: '#fc-cancel:not([hidden])', text: key('screens.common.cancel') },
     ] : phase === 'incoming' ? [
       { state, selector: guarded ? '#fc-accept:not([hidden]):disabled' : '#fc-accept:not([hidden]):not(:disabled)', text: key('screens.friends.accept'), ...(!guarded ? { focused: true } : {}) },

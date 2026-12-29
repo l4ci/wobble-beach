@@ -4,6 +4,7 @@ import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { applyI18n } from '../i18n-dom';
 import { keepControlFocus } from './chips';
 import { mountRuleControls, ruleControlsHtml } from './rule-controls';
+import { resetButtonHtml, showCustomRules } from './custom-rule-controls';
 import { customRulePills, ruleChanges, rulePills } from './rule-pills';
 import { t, type TextKey } from '../../i18n';
 
@@ -35,7 +36,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     <div class="board-body"><p id="fc-message" role="status" aria-live="polite"></p>
       <div id="fc-editor">${ruleControlsHtml('fc-rule-', 'fccu-')}</div>
       <div id="fc-rules" class="fc-rules rule-pills"></div><p id="fc-unranked"></p><p id="fc-countdown" aria-live="off"></p></div>
-    <div class="actions board-foot"><button type="button" class="btn primary" id="fc-send"></button><button type="button" class="btn primary" id="fc-accept"></button>
+    <div class="actions board-foot">${resetButtonHtml('fccu-')}<button type="button" class="btn primary" id="fc-send"></button><button type="button" class="btn primary" id="fc-accept"></button>
       <button type="button" class="btn" id="fc-decline"></button><button type="button" class="btn" id="fc-cancel"></button>
       <button type="button" class="btn" id="fc-dismiss"></button></div></section>`;
   root.append(host);
@@ -150,7 +151,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     write('fc-message', t(CHALLENGE_MESSAGE[view.state], { name: view.name }));
     q('fc-editor').hidden = view.state !== 'choosing';
     q('fc-rules').hidden = view.state === 'choosing';
-    if (view.state === 'choosing') drawRules();
+    if (view.state === 'choosing') drawRules(); else showCustomRules('fccu-', false);
     const changes = view.rules ? (view.rules.custom.on ? customRulePills(view.rules.custom) : ruleChanges(view.rules)) : [];
     const ruleMarkup = rulePills(changes.length ? changes : [{ label: t('menu.setup.standard') }]);
     if (q('fc-rules').innerHTML !== ruleMarkup) q('fc-rules').innerHTML = ruleMarkup;

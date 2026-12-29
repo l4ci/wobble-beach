@@ -124,3 +124,76 @@ for (const width of [390, 1280]) test(`the sliders of the admin numbers stay ins
   await expect(page.locator('.an-row .range-number-controls').first()).toBeVisible();
   expect(await page.locator('.an-row .range-number-controls').evaluateAll(all => all.map(el => Math.round(el.getBoundingClientRect().right - el.closest('.an-row')!.getBoundingClientRect().right)).filter(out => out > 0))).toEqual([]);
 });
+
+// Match Setup and the custom rules (#3075).
+const openRules = async (page: Page, width: number, height: number, locale = 'de') => {
+  await page.setViewportSize({ width, height });
+  await openCase(page, 'setup-custom-rules', { frame: true, query: `&locale=${locale}&verify=off` });
+};
+const RULE_TABS = ['basic', 'environment', 'special'] as const;
+
+for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
+  test(`Match Setup and its custom rules follow the rules at ${width}x${height}`, async ({ page }) => {
+    await openRules(page, width, height);
+    for (const tab of RULE_TABS) {
+      await page.click(`#tab-cu-${tab}`);
+      const facts = await page.evaluate(() => {
+        const panel = document.getElementById('m-step2')!, css = (el: Element) => getComputedStyle(el), game = document.getElementById('m-game')!;
+        const shown = (root: Element, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].filter(el => el.offsetParent);
+        const play = document.getElementById('m-play')!.getBoundingClientRect(), reset = document.getElementById('reset-cu-')!.getBoundingClientRect(), frame = panel.getBoundingClientRect();
+        return {
+          heights: shown(panel, '.btn, .primary, .dd-btn, .strip, .custom-rule-controls .tabrow').map(el => [el.id || el.parentElement!.id, el.offsetHeight]).filter(([, h]) => h !== 40),
+          corners: [...new Set(shown(panel, '.menu-card').map(el => `${css(el).borderTopLeftRadius} ${css(el).boxShadow}`))],
+          loose: shown(game, '.row').filter(el => !el.closest('.menu-card')).length, cards: shown(game, '[role=tabpanel] .menu-card').length,
+          headings: shown(game, '.section-head').length,
+          help: shown(game, '.custom-rule-controls .card-row').filter(row => row.querySelector('.rl')!.parentElement!.children[1]?.querySelector('.helpbtn') === null).length,
+          tab: css(document.querySelector('#tabs-cu- [aria-selected=true]')!).backgroundColor, picked: [...new Set(shown(game, '.strip-opt[aria-pressed=true], .swt[aria-checked=true]').map(el => css(el).backgroundColor))],
+          wide: panel.scrollWidth - panel.clientWidth, footer: [play, reset].every(r => r.top >= frame.top && r.bottom <= frame.bottom + 1 && r.bottom <= innerHeight),
+          order: reset.right <= play.left && Math.abs(reset.top - play.top) < 2,
+        };
+      });
+      expect.soft(facts, tab).toEqual({ heights: [], corners: ['16px none'], loose: 0, cards: 1, headings: 2, help: 0, tab: 'rgb(255, 201, 60)', picked: ['rgb(39, 117, 214)'], wide: 0, footer: true, order: true });
+    }
+  });
+}
+
+for (const [width, height, tab] of [[390, 844, 'environment'], [844, 390, 'environment'], [844, 390, 'special'], [360, 640, 'basic']] as const) {
+  test(`the rule tab bar stays above the scrolled rules (${tab}) at ${width}x${height}`, async ({ page }) => {
+    await openRules(page, width, height);
+    await page.click(`#tab-cu-${tab}`);
+    const panel = page.locator('#m-step2'), first = page.locator(`#panel-cu-${tab} .card-row`).first();
+    // Scroll until half of the first rule is behind the bar.
+    await first.evaluate(el => { const box = document.getElementById('m-step2')!, head = document.querySelector('.tab-head')!.getBoundingClientRect(); box.scrollTop += el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2 - box.getBoundingClientRect().top - head.height; });
+    const bar = await page.evaluate(() => {
+      const head = document.querySelector<HTMLElement>('.tab-head')!, r = head.getBoundingClientRect(), panel = document.getElementById('m-step2')!;
+      return { gap: Math.round(r.top - panel.getBoundingClientRect().top), row: [0.02, 0.1, 0.5, 0.9, 0.97].flatMap(x => [1, r.height / 2, r.height - 2].map(y => document.elementFromPoint(r.left + r.width * x, r.top + y))).filter(el => el?.closest('[role=tabpanel]')).length };
+    });
+    expect(bar).toEqual({ gap: 0, row: 0 });
+    // Back through the rules, by key and by the way the arrow keys and the gamepad scroll: no control stops behind the bar.
+    const controls = page.locator(`#panel-cu-${tab} :is([role=combobox],.strip-opt,.swt):visible`), count = await controls.count();
+    const clear = () => page.evaluate(() => document.activeElement!.getBoundingClientRect().top - document.querySelector('.tab-head')!.getBoundingClientRect().bottom);
+    for (let i = count - 1; i >= 0; i--) {
+      await controls.nth(i).evaluate(el => { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+      expect(await clear(), `control ${i}`).toBeGreaterThanOrEqual(-1);
+    }
+    // A new tab starts at its top, just below the bar.
+    await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const next = tab === 'basic' ? 'environment' : 'basic';
+    await page.locator(`#tab-cu-${next}`).evaluate((el: HTMLElement) => { el.click(); });
+    expect(await page.locator(`#panel-cu-${next}`).evaluate(el => el.getBoundingClientRect().top - document.querySelector('.tab-head')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(-1);
+  });
+}
+
+for (const [locale, width, percent] of [['de', 320, 100], ['pl', 320, 130], ['fr', 390, 150]] as const) {
+  test(`no custom rule is cut by its card in ${locale} at ${width}px and ${percent} % text`, async ({ page }) => {
+    await openRules(page, width, 844, locale);
+    await page.evaluate(percent => { document.documentElement.style.fontSize = `${percent}%`; }, percent);
+    for (const tab of RULE_TABS) {
+      await page.click(`#tab-cu-${tab}`);
+      expect.soft(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#m-step2 .menu-card')].filter(card => card.offsetParent).flatMap(card => {
+        const right = card.getBoundingClientRect().right;
+        return [...card.querySelectorAll<HTMLElement>('.rl,.helpbtn,.strip,.strip-opt,.swt,.dd-btn')].filter(el => el.offsetParent && (el.getBoundingClientRect().right > right || el.scrollWidth > el.clientWidth + 1)).map(el => `${el.className} ${el.textContent}`);
+      })), tab).toEqual([]);
+    }
+  });
+}

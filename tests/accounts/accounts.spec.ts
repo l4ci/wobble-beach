@@ -1791,10 +1791,10 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     await challenge.click();
     await expect(first.locator('#fc-rule-rules button').first()).toHaveAttribute('aria-pressed', 'true');
     await first.locator('#fc-rule-speed button').last().click();
-    await first.locator('#fc-rule-sets [role="combobox"]').click();
-    await first.locator('#fc-rule-sets [role="option"]').filter({ hasText: /^Best of 5$/ }).click();
+    await first.locator('#fc-rule-sets button').filter({ hasText: /^Best of 5$/ }).click();
     await first.locator('#fc-rule-rules button').last().click();
-    for (const [id, label] of [['fccu-sets', /^Best of 3$/], ['fccu-points', /^to 5$/], ['fccu-touch', /^∞$/]] as const) {
+    await first.locator('#fccu-sets button').filter({ hasText: /^Best of 3$/ }).click();
+    for (const [id, label] of [['fccu-points', /^to 5$/], ['fccu-touch', /^∞$/]] as const) {
       await first.locator(`#${id} [role="combobox"]`).click();
       await first.locator(`#${id} [role="option"]`).filter({ hasText: label }).click();
     }
@@ -1912,7 +1912,7 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
     };
 
     for (const page of pages) { await openPlay(page); await page.locator('#oc-friend').click(); await expect(page.locator('#m-online')).toBeVisible(); }
-    await host.locator('#ol-rules .chip').last().click();
+    await host.locator('#ol-rules button').last().click();
     await pickSetupInput(host.locator('#olcu-points'), /^to 5$/);
     // Without a two-point lead: idle players take turns at scoring, so a lead of two might never come.
     await host.locator('#ol-custom .row', { hasText: 'Lead' }).locator('.chip', { hasText: 'Any' }).click();

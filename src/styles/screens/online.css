@@ -1,6 +1,5 @@
   .olcard{background:rgba(255,255,255,.92);border:4px solid var(--ink);border-radius:20px;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);padding:16px 18px;width:min(440px,calc(92 * var(--vw)));display:flex;flex-direction:column;gap:10px;color:var(--ink);box-sizing:border-box;min-width:0}
   .olcard .row[hidden]{display:none}
-  #ol-rules{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
   .olcard>.label{align-self:flex-start}
   #ol-code{font:inherit;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:clamp(34px,calc(8 * var(--vw)),52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
   #ol-join:disabled{opacity:.5;cursor:not-allowed}
@@ -8,39 +7,19 @@
   #m-online .olcols{display:grid;gap:var(--space-4);align-items:start}
   #m-online .olcard{width:auto;padding:10px 12px;gap:var(--space-2);border-width:3px;border-radius:16px;background:rgba(255,255,255,.55);box-shadow:0 3px 0 var(--ink)}
   #m-online .label{margin:0;font-size:20px;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
-  #m-online .row{margin:0;gap:var(--space-2);align-items:center}
-  #m-online .rl{min-width:0;font:700 16px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
-  #m-online #ol-speed .chip{padding-inline:var(--space-2)}
-  /* Rule rows with a dropdown share one label column (as wide as the longest label) and one dropdown column; chip rows span both and keep their wrap. */
-  #m-online #ol-create-card{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:var(--space-3);align-content:start}
-  #m-online :is(#ol-create-card,#ol-custom) > *{grid-column:1/-1}
-  #m-online #ol-custom{min-width:0}
-  #m-online .row:not([hidden]):has(> #ol-sets > .dd){display:grid;grid-template-columns:subgrid;column-gap:var(--space-3)}
-  #m-online .row:has(> #ol-sets > .dd) > .rl{white-space:nowrap}
-  #m-online #ol-sets:has(> .dd){display:block;min-width:0}
-  #m-online #ol-sets > .dd{display:block;width:min(180px,100%)}
-  #m-online #ol-sets .dd-btn{width:100%}
-  #m-online #ol-custom[hidden]{display:none}
-  /* Without subgrid (Chromium 105-116, Safari 15.4-15.6; the menu card needs :has() anyway) the custom box and each dropdown
-     row hand their children to the card grid, so label and dropdown still share its two columns (#1659). */
-  @supports not (grid-template-columns:subgrid){
-    #m-online .row:not([hidden]):has(> #ol-sets > .dd){display:contents}
-    #m-online .row:has(> #ol-sets > .dd) > *{align-self:center}
-  }
-  #m-online .btn.primary{align-self:flex-start;justify-self:start;background:linear-gradient(#fff09a,var(--sun))}
+  #m-online .row:not(.card-row){margin:0;gap:var(--space-2);align-items:center}
+  #m-online .row:not(.card-row) .rl{min-width:0;font:700 16px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
+  /* The tab bar of the rules covers the card, which is lighter than the panel behind it. */
+  #m-online .custom-rule-controls{--cv-pad:12px}
+  #m-online .tab-head{background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.55)),linear-gradient(var(--panel-fill),var(--panel-shade)) 0 calc(-1 * var(--head-y,0px))/100% var(--panel-h,100%) no-repeat var(--panel-fill)}
+  /* Stacked, the main button is on top. */
+  .ol-go{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:var(--space-2) var(--ctl-gap)}
+  #m-online .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
   #m-online .ol-code-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
   #m-online #ol-code{flex:1 1 110px;min-width:0;width:110px;height:var(--ctl-h);padding:0 10px;border-radius:var(--radius-pill);font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:.2em;background:var(--surface-fill);color:var(--ink)}
   @media (min-width:640px){#m-online .olcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
-  /* The rules need more room than the code field (#2865): from 740px the longest word of a label, its "?" button and the control fit one
-     row, and the join button stays beside the field. Below that the two cards are phone-narrow, so a control stands under its label as on a phone. */
-  #rules-olcu- .rule-label .rl{flex:0 1 auto;overflow-wrap:break-word}
-  @media (min-width:740px){
-    #m-online .olcols{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
-    #rules-olcu- .row.cu{grid-template-columns:minmax(0,1fr) minmax(0,174px)}
-  }
-  @media (max-width:739px){#rules-olcu- .row.cu{grid-template-columns:minmax(0,1fr)}}
-  /* The narrowest phones: the two frames of the card leave 204px, and the three Polish tab words need 225px at the usual size (#2986). */
-  @media (max-width:359px){#rules-olcu- .tabrow [role=tab]{font-size:.8125rem}}
+  /* The rules need more room than the code field (#2865); the join button stays beside the field. */
+  @media (min-width:740px){#m-online .olcols{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
   /* Online status (#1204 T10, #1623): a board card in #cardwrap; one centred column, the actions stand in the dashed foot. */
   #menu:has(#m-online-status:not([hidden])) .cardwrap{width:min(520px,100%)}
   #m-online-status:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:var(--space-2);text-align:center}

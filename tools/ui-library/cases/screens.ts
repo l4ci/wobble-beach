@@ -521,7 +521,7 @@ const setupCases: LibraryCase[] = [
      [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'bot', selector: '#m-vs [data-icon="achievement:robot"] > svg' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' }, { state: 'profile-slot', selector: '#pf-chip1 .flag-icon img[alt]:not([alt=""])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
-      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary.big' },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary:not(.big)' },
       { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
       // #1815: no personality row; every bot match draws one at random and never shows it.
       { state: 'bot', selector: '#m-step2 #r-diff', absent: '#r-pers, #c-pers, #m-pers-hint' },
@@ -553,7 +553,7 @@ const setupCases: LibraryCase[] = [
       { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([style*="none"])',
         act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.7 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
-  setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two-option rules stay chips.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
+  setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two or three options are a joined strip, on and off is a switch, and Reset stands in the bottom row.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
       { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
       { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
@@ -567,8 +567,8 @@ const setupCases: LibraryCase[] = [
       { state: 'locked-controls', selector: '#cu-points [role=combobox]:disabled', also: '#c-rules.locked', act: () => { const api = setupApi(); mutableQuery(api).menuMode = 'pause'; api.render(); document.getElementById('tab-cu-basic')!.click(); } },
       // Reset to defaults (#1965): disabled while every rule is standard, enabled after a change, disabled in a locked panel.
       // Acts run in order in one frame: reset-enabled leaves the pause that locked-controls entered.
-      { state: 'reset-disabled', selector: '#reset-cu-:disabled', text: () => t('menu.setup.resetRules') },
-      { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.resetRules'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'start'; api.render(); } },
+      { state: 'reset-disabled', selector: '#reset-cu-:disabled', text: () => t('menu.setup.reset') },
+      { state: 'reset-enabled', selector: '#reset-cu-:not(:disabled)', text: () => t('menu.setup.reset'), act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'start'; api.render(); } },
       { state: 'reset-locked', selector: '#reset-cu-:disabled', also: '#cu-points [role=combobox]:disabled', act: () => { const api = setupApi(); api.ctx.session.custom.gravity = .7; mutableQuery(api).menuMode = 'pause'; api.render(); } },
       { state: 'arena-preview', selector: '#pv-cu-arena > canvas[data-shows="1/4"]', act: () => showArena(1, 4) },
       { state: 'arena-preview-night', selector: '#pv-cu-arena > canvas[data-shows="4/5"]', act: () => showArena(4, 5) },
@@ -586,7 +586,7 @@ const setupCases: LibraryCase[] = [
   { ...setup('setup-vs-two-names', 'Setup · VS bar, two long names', 'Two players with long names: each stays on one line inside its plate and ends in an ellipsis instead of wrapping.', { mode: '2p', devs: ['wasd', 'arrows'] },
      [{ state: 'vs-two-names', selector: '#m-vs .pl:last-child .pname b', text: 'Asynchroner Praktikant' }]),
     mount: fixture => mountSetup(fixture, { mode: '2p', devs: ['wasd', 'arrows'] }, api => { api.ctx.session.playerNames[0] = 'BeachVolleyPlayerX'; api.ctx.session.playerNames[1] = 'Asynchroner Praktikant'; api.render(); }) },
-  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule chips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
+  setup('setup-paused', 'Setup · paused match', 'Opened from the pause menu: the primary button reads Resume, the rule strips are locked and each locked row carries the lock mark under the hint.', { mode: 'bot', paused: true, profile: true },
      [{ state: 'paused-resume', selector: '#c-sets.locked' },
       { state: 'custom-locked', selector: '#cu-points [role=combobox]:disabled', also: '#l-cu-points .lockmark svg', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); } },
       { state: 'close-to-pause', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.setup.backToPause') }, { state: 'locked-hint', selector: '#m-locked-hint:not([hidden])', also: '#l-sets .lockmark svg' }]),
@@ -620,12 +620,11 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
     { state: 'setup-flow', selector: '#m-tour > .actions #t-start' },
-    { state: 'turbo', selector: '#t-speed .on [data-icon="achievement:bolt"] svg', attribute: ['aria-hidden', 'true'], act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
-    { state: 'sets-open', selector: '#t-sets [role=listbox]:not([hidden])', act: () => click('#t-sets [role=combobox]') },
+    { state: 'turbo', selector: '#t-speed .strip-opt:last-child[aria-pressed=true]', act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
     { state: 'input-open', selector: '#t-slot-device-0 [role=listbox]:not([hidden])', act: async () => { const button = document.querySelector<HTMLElement>('#t-slot-device-0 [role=combobox]')!; button.scrollIntoView({ block: 'center' }); await wait(0); button.click(); } },
     { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); } },
-    { state: 'rules-standard', selector: '#t-rules .chip.on', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([style*="none"]) #t-speed', absent: '#t-pills:not([hidden])' },
-    { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[style*="none"]',
+    { state: 'rules-standard', selector: '#t-rules .strip-opt[aria-pressed=true]', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([hidden]) #t-speed', absent: '#t-pills:not([hidden])' },
+    { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[hidden]',
       act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
     // #2670: three players in single elimination give one seat a bye, so its champion can end below the award's won matches.
     { state: 'award-hint', selector: '#t-award-hint:not([hidden])', text: () => t('menu.tsetup.awardWins', { n: PODIUM_MIN_WINS }),

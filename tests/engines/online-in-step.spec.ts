@@ -137,7 +137,7 @@ test('a rematch starts in step as well', async ({ browser }) => {
     await inStep(host, guest);
     await sameChecksum(host, guest, 60);
   }, async host => {
-    await host.locator('#ol-rules .chip', { hasText: 'Eigener Modus' }).click();
+    await host.locator('#ol-rules button', { hasText: 'Eigener Modus' }).click();
     await pickSetupInput(host.locator('#olcu-points'), /^bis 5$/);
     await host.locator('#ol-custom .row', { hasText: 'Vorsprung' }).locator('.chip', { hasText: 'Egal' }).click();
   });

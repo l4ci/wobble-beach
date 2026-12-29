@@ -51,7 +51,7 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.click('#m-settings-back');
     expect(await looks()).toEqual(initial);
     for (const difficulty of [0, 1, 2]) {
-      await page.locator('#c-diff .chip').nth(difficulty).click();
+      await page.locator('#c-diff button').nth(difficulty).click();
       const label = ['Leicht', 'Mittel', 'Schwer'][difficulty];
       await expect(page.locator('#m-vs .pl:last-child .pn > small')).toHaveText(label);
       expect(await looks()).toEqual(initial);

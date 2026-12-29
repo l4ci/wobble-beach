@@ -82,6 +82,7 @@ export const frMenu = {
   "menu.setup.game": "Match",
   "menu.setup.rules": "Règles",
   "menu.setup.resetRules": "Rétablir par défaut",
+  "menu.setup.reset": "Rétablir",
   "menu.setup.sets": "Sets",
   "menu.setup.speed": "Vitesse",
   "menu.setup.points": "Points",

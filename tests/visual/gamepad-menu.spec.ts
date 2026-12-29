@@ -185,7 +185,7 @@ test('no key or pad button reaches the setup behind the open tournament rules po
   await openPlay(page);
   await page.click('.modebtn[data-mode="tournament"]');
   await page.click('#m-tour .slot.add');
-  await page.locator('#t-rules .chip').nth(1).click();   // Custom
+  await page.locator('#t-rules button').nth(1).click();   // Custom
   await expect(page.locator('#t-start')).toBeEnabled();
   for (const press of ['Enter', 'pad A'] as const) {
     await page.click('#t-rules-edit');
@@ -281,7 +281,7 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     await page.evaluate(() => {
       document.documentElement.dataset.tourBack = '0';
     });
-    const combo = page.locator('#t-sets [role=combobox]');
+    const combo = page.locator('#t-slot-device-0 [role=combobox]');
     await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
     await combo.focus(); await combo.press('Enter');
     await expect(combo).toHaveAttribute('aria-expanded', 'true');

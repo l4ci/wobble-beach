@@ -68,12 +68,12 @@ function renderedSetup() {
 }
 
 describe('tournament setup board', () => {
-  it('renders concrete devices as comboboxes and leaves two-choice rules on chips', () => {
+  it('renders concrete devices as comboboxes and shows the rules with two or three choices as strips', () => {
     const { element } = renderedSetup();
     const devices = element('t-players').descendants().filter(el => el.getAttribute('role') === 'combobox');
     expect(devices).toHaveLength(2);
     expect(devices.map(el => el.getAttribute('aria-label'))).toEqual(['Spieler 1: Eingabe', 'Spieler 2: Eingabe']);
-    expect(element('t-sets').descendants().filter(el => el.getAttribute('role') === 'combobox')).toHaveLength(1);
+    expect(element('t-sets').children).toHaveLength(3);
     expect(element('t-speed').children).toHaveLength(2);
     expect(element('t-format').children).toHaveLength(2);
   });
