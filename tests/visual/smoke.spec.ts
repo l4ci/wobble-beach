@@ -152,8 +152,8 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expectBooted(page, '#m-onboard');
   const home = page.locator('#m-step1');
   // The Lobby home (#1126): icons in the bottom bar and the top-right rail; the bar entries show their label, the rail icons rely on a tooltip.
-  // Guests and players see Wardrobe, Play, Quests and Achievements in the dock.
-  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(4);
+  // Guests and players see Wardrobe, Play and Goals in the dock without the account service.
+  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(3);
   const inventory = page.locator('#m-inv1');
   await expect(page.locator('#m-shop1')).toHaveCount(0);
   await expect(inventory).toHaveAttribute('aria-disabled', 'true');
@@ -165,7 +165,7 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await shown(page, '#m-step1');
   await expect(page.locator('#m-admin1')).toHaveCount(0);   // the admin entry moved to Settings
   await expect(page.locator('#m-shop1')).toHaveCount(0);
-  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(4);
+  await expect(home.locator('nav.home-nav button:not([hidden])')).toHaveCount(3);
   await expect(inventory).toHaveAttribute('aria-disabled', 'false');
   await expect(page.locator('#m-inv1-reason')).toHaveText('');
   await expect(inventory).toHaveCSS('opacity', '1');

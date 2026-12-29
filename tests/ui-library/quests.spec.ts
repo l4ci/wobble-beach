@@ -103,7 +103,7 @@ for (const viewport of ['390x844', '1280x800']) {
     const retry = frame.locator('[data-quest-retry]');
     const size = await retry.boundingBox();
     console.log('QUEST_RETRY_METRIC', viewport, size);
-    expectPx(size!.height, 32, await menuScale(frame), 'retry height');   // measured 38.390625 for 38.4 at 1280x800 (0.01 px)
+    expectPx(size!.height, 40, await menuScale(frame), 'retry height');   // the button of the menu style
     await expect(retry).toHaveClass('btn');
     await retry.click();
     await expect(page.locator('#events')).toContainText('quests.retry');
@@ -218,8 +218,8 @@ test('quest card preserves tabs, participant choice, screen-card focus and retry
   await weekly.press('Home');
   await expect(frame.locator('#m-quests-screen [data-tab="daily"]')).toBeFocused();
   await frame.locator('#m-quests-screen [data-tab="daily"]').press('End');
-  await expect(weekly).toBeFocused();
-  await weekly.press('ArrowRight');
+  await expect(frame.locator('#goals-tab-ach')).toBeFocused();
+  await frame.locator('#goals-tab-ach').press('ArrowRight');
   await expect(frame.locator('#m-quests-screen [data-tab="daily"]')).toBeFocused();
   await frame.locator('#quest-close').focus();
   await frame.locator('#quest-close').click();
@@ -233,10 +233,10 @@ test('quest card preserves tabs, participant choice, screen-card focus and retry
   await expect(frame.locator('#m-quests-screen [data-quest-row]')).toHaveCount(3);
 });
 
-test('quest empty states focus their close X', async ({ page }) => {
+test('quest empty states focus the open tab, the way to the achievements', async ({ page }) => {
   for (const state of ['loading', 'unsupported', 'no-profile']) {
     const frame = await openQuest(page, `quests-${state}`, '&verify=off&viewport=320x568');
-    await expect(frame.locator('#m-quests-screen > #quest-close')).toBeFocused();
+    await expect(frame.locator('#goals-tabs [aria-selected=true]')).toBeFocused();
     await expect(frame.locator('#quest-close')).toBeInViewport();
   }
 });
@@ -495,6 +495,7 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
       await expect(page.locator('#expectations li[data-state="countdown-weekly"]')).toHaveAttribute('data-status', 'pass');
       await expect(page.locator('#diagnostics')).toHaveText('');
       const reset = frame.locator('[data-quest-reset]');
+      await reset.scrollIntoViewIfNeeded();   // on 320px the card scrolls
       const metrics = await reset.evaluate(el => {
         const panel = el.closest('.cv')!.getBoundingClientRect();
         const box = el.getBoundingClientRect();

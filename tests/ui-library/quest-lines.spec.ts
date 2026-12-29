@@ -59,8 +59,8 @@ const scaleOf = (frame: ReturnType<Page['frameLocator']>): Promise<Scale> => fra
   const font = (s: string) => parseFloat(getComputedStyle(card.querySelector(s)!).fontSize) * z, height = (s: string) => card.querySelector(s)!.getBoundingClientRect().height;
   return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, tab: font('[role=tab]'), name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-help .helpbtn'), reset: font('.quest-reset') };
 });
-// The sizes at factor 1: name 16px, numbers 12.5px, bar 6px, gold 13px, help button 32px, tabs 15px, reset line 13px, card 720px.
-const BASE = { name: 16, count: 12.5, bar: 6, gold: 13, help: 32, tab: 15, reset: 13, width: 720 } as const;
+// The sizes at factor 1: name 16px, numbers 12.5px, bar 6px, gold 13px, help button 40px, tabs 15px, reset line 13px, card 720px.
+const BASE = { name: 16, count: 12.5, bar: 6, gold: 13, help: 40, tab: 15, reset: 13, width: 720 } as const;
 test('desktop: the quest screen takes the menu factor and matches the achievements tab', async ({ page }) => {
   await page.setViewportSize({ width: 2700, height: 1600 });
   for (const [viewport, factor] of [['1280x800', 1.2], ['1920x1080', 1.48], ['2560x1440', 1.8]] as const) {
@@ -101,7 +101,7 @@ test('desktop: the refusal of a claim scales with the lines', async ({ page }) =
     const offline = await open(page, 'quests-claim-offline', viewport);
     await expect(page.locator('#viewport')).toHaveValue(viewport);
     const claim = offline.locator('#m-quests-screen button.ach-claim:disabled').first();
-    expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(32 * unit, 1);
+    expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(40 * unit, 1);
     expect(await claim.evaluate(el => parseFloat(getComputedStyle(el).fontSize) * (Number.parseFloat(getComputedStyle(el.closest('#menu')!).zoom) || 1)), `offline claim text at ${viewport}`).toBeCloseTo(15 * unit, 1);
   }
 });

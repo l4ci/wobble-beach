@@ -70,7 +70,7 @@ test('a card with little content keeps its content height on a tall desktop wind
 // Phone and tablet keep the window-relative limit; the test windows 1280x720 and 1280x800 lie below the bound.
 for (const [viewport, expected] of [['768x1024', 976], ['390x844', 796], ['1280x800', 752], ['1280x720', 672]] as const) {
   test(`the card limit stays window-relative at ${viewport}`, async ({ page }) => {
-    const frame = await open(page, 'stats-achievement-rows', viewport);
+    const frame = await open(page, 'replays-long', viewport);
     // The 48 px of room around the card are the menu's lengths too: the window pixels left are the window height over the factor, less 48.
     const k = await menuScale(frame), local = Math.round((expected + 48) / k - 48);
     expect(Math.round(await maxHeight(frame))).toBe(local);

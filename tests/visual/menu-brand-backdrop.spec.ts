@@ -43,7 +43,7 @@ test('logo stays behind the scrim without replaying while home-backed cards open
     expect(behind).toMatchObject({ hidden: false, inert: true, count: 1 });
     expect(behind.box).toEqual(home.box);
     // A screen in the menu style hides the logo while its panel is open (#3074); it keeps its place for the way back.
-    for (const part of ['.logo', '.menu-subtitle']) await expect(page.locator(`#m-brand ${part}`)).toBeVisible({ visible: card !== '#m-settings' });
+    for (const part of ['.logo', '.menu-subtitle']) await expect(page.locator(`#m-brand ${part}`)).toBeVisible({ visible: card !== '#m-settings' && card !== '#m-quests-screen' });
     await expect(page.locator('#m-brand .menu-version')).toHaveCount(1);   // the version stays above the logo (#1232)
     await expect(page.locator('#version')).toBeHidden();
     // #menu must not scroll sideways: the rotated logo overflows it by a few px on narrow screens (focus would scroll it)

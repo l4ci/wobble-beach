@@ -90,25 +90,25 @@ test('home bottom bar labels fit their buttons on a phone in every language', as
   for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
     const frame = await openCase(page, 'home-profile', { query: `&locale=${locale}&viewport=390x844` });
     const labels = await fitReport(frame, '.home-nav-side .nav-label');
-    expect(labels.length, locale).toBe(3);
+    expect(labels.length, locale).toBe(2);   // Friends and Ranking need the account service: goals.spec.ts
     for (const label of labels) expect(label, `${locale} ${label.id}`).toMatchObject({ fits: true });
     if (locale === 'de') for (const label of labels) expect(label.size, `${locale} ${label.id}`).toBe('12.5px');
   }
 });
 
-// Quests re-render #m-quests and the quest root with innerHTML: the new label sits in the same box, and a later resize
+// A re-render with innerHTML: the new label sits in the same box, and a later resize
 // with no other menu mutation must still refit it.
 test('a label re-rendered inside the same box still refits on resize', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await openCase(page, 'home-profile', { frame: true, query: '&locale=da&verify=off' });
+  await openCase(page, 'home-profile', { frame: true, query: '&locale=tr&verify=off' });
   const label = page.locator('#m-quests .nav-label');
-  await expect(label).toHaveText('Præstationer');
+  await expect(label).toHaveText('Hedefler');
   await expect(label).not.toHaveAttribute('style', /font-size/);   // fits at 1280: nothing to shrink yet
   const size = await label.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
   await page.locator('#m-quests').evaluate(button => { button.innerHTML = button.innerHTML; });
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   // Narrow only the box: an inline style is no menu mutation the fit listens to, so only the box observer can refit.
-  await page.locator('#m-quests').evaluate(button => { button.style.maxWidth = '60px'; });
+  await page.locator('#m-quests').evaluate(button => { button.style.maxWidth = '50px'; });
   await expect.poll(() => label.evaluate(element => parseFloat(getComputedStyle(element).fontSize))).toBeLessThan(size);
   const overflow = await label.evaluate(element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().width - element.getBoundingClientRect().width; });
   expect(overflow).toBeLessThanOrEqual(0.25);

@@ -334,7 +334,7 @@ test.describe('home bottom bar touch geometry', () => {
       // Measured at 1280x800 (k 1.2) and 867x669: bar, side and Play heights and the bottom distance are within 0.0125 px of the factor times the menu value.
       // The bottom bar belongs to the home block: it follows --home-k, the menu factor lowered to keep the wobble large (#2584).
       expectPx(height - facts.bar.bottom, width > 900 ? 24 : 0, facts.homeK || facts.k, 'bar distance from the bottom');
-      expect(facts.buttons).toHaveLength(4);
+      expect(facts.buttons).toHaveLength(3);
       for (const b of facts.buttons) {
         expect(b.height, `${b.id} tap height`).toBeGreaterThanOrEqual(44);
         expect(b.width, `${b.id} tap width`).toBeGreaterThanOrEqual(44);
@@ -349,7 +349,7 @@ test.describe('home bottom bar touch geometry', () => {
       }
       for (const id of ['m-inv1', 'm-quests', 'm-playbig']) await page.locator(`#${id}`).tap();
       await expect.poll(() => page.evaluate(() => Reflect.get(window, '__homeActions'))).toEqual(expect.arrayContaining([
-        'inventory.open', 'quests.show', 'stats.show', 'screens.modeSelect.render',
+        'inventory.open', 'quests.show', 'screens.modeSelect.render',
       ]));
       // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
       // The bar sizes are the menu's own lengths times the factor (#2584).

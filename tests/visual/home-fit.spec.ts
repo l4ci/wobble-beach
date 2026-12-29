@@ -51,14 +51,14 @@ test('home #1096: landscape entries shrink from the unchanged portrait sizes @de
   }, selectors);
   await openHome(page, 390, 844);
   const portrait = await measure();
-  expect(portrait.heights, 'portrait retains the Lobby home sizes').toEqual([58, 58, 58, 58, 40, 40]);
+  expect(portrait.heights, 'portrait retains the Lobby home sizes').toEqual([58, 58, 58, 40, 40]);
   for (const [width, height] of [[844, 390], [740, 360], [640, 360]]) {
     await openHome(page, width, height);
     const landscape = await measure();
     console.log('HOME #1096', JSON.stringify({ width, height, portrait, landscape }));
     for (const [i, selector] of selectors.entries()) {
       expect(landscape.heights[i], `${selector} shrinks at ${width}x${height}`).toBeLessThan(portrait.heights[i]);
-      expect(landscape.heights[i], `${selector} retains its minimum`).toBeGreaterThanOrEqual(i < 4 ? 44 : 32);
+      expect(landscape.heights[i], `${selector} retains its minimum`).toBeGreaterThanOrEqual(i < 3 ? 44 : 32);
     }
     expect(landscape.entriesHeight, 'the entries also span fewer pixels vertically').toBeLessThan(portrait.entriesHeight);
   }

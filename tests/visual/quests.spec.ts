@@ -7,8 +7,6 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 import { openPlay, settleHome } from './menu-entry';
-import { homeLayout } from './home-scene';
-import { BALL_R0 } from '../../src/config/constants';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
 
 let modulePort: number;
@@ -110,7 +108,7 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await boot(page);
   const opener = page.locator('#m-quests');
   await expect(opener).toBeVisible();
-  await expect(opener).toHaveAccessibleName(/quest/i);
+  await expect(opener).toHaveAccessibleName('Goals');
   await expectProfileQuestEntry(page);
   const b = (await opener.boundingBox())!;
   expect(b.x).toBeGreaterThanOrEqual(0);
@@ -235,9 +233,9 @@ test('quests pay their gold once at the claim @desktop @mobile', async ({ page }
     await finishAnimations(page);
   }
   await expect(page.locator('#m-quests')).toBeVisible();
-  // The home badge counts the gold to collect.
-  await expect(page.locator('#m-quests-badge')).toHaveText('1');
-  await expect(page.locator('#m-quests')).toHaveAccessibleName(/1 reward to claim/);
+  // The home badge counts the gold to collect: this quest and the three achievements the finished match reached.
+  await expect(page.locator('#m-quests-badge')).toHaveText('4');
+  await expect(page.locator('#m-quests')).toHaveAccessibleName(/4 rewards to claim/);
   await page.click('#m-quests');
   await finishAnimations(page);
   const row = page.locator('#m-quests-screen .quest-line').first();
@@ -441,28 +439,19 @@ test('leaving quests keeps a background quick search @desktop', async ({ page })
   }
 });
 
-// #2725: the card starts below the logo block (the rule of Settings, base.css), so no end of the tagline shows beside its ribbon and no edge of the ball shows below it.
-// At 2560x1440 the three-row daily card ends 39px above the bottom of the ball (210px before #2725), so the ball is checked up to 1920px.
+// #3074: a menu-style card opens at one height and hides the logo behind it, so nothing of the logo shows beside the card.
 for (const [width, height] of [[1280, 800], [1920, 1080], [2560, 1440]] as const) {
-  test(`the quest card leaves the tagline whole and covers the ball up to 1920px: ${width}x${height} @desktop`, async ({ page }, info) => {
+  test(`Goals hides the logo and ends inside the window on every tab: ${width}x${height} @desktop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await boot(page);
-    await finishAnimations(page);
-    const { ball, transform } = (await homeLayout(page)).placement, v = transform!;
-    const ballBottom = (ball.y + BALL_R0) * v.s + v.oy;
     await settleHome(page);
     await page.click('#m-quests');
-    for (const tab of ['daily', 'weekly']) {
-      await page.locator(`#m-quests-screen [data-tab="${tab}"]`).click();
+    for (const tab of ['daily', 'weekly', 'ach']) {
+      await page.click(`#goals-tab-${tab}`);
       await finishAnimations(page);
-      const at = await page.evaluate(() => {
-        const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-        return { tagline: box('#m-main-tagline').bottom, ribbon: box('#cardwrap > .ptitle').top, card: box('#cardwrap').bottom };
-      });
-      await page.screenshot({ path: info.outputPath(`quests-${tab}.png`) });
-      expect.soft(at.ribbon, `${tab}: the ribbon starts below the tagline`).toBeGreaterThanOrEqual(at.tagline);
-      if (width <= 1920) expect.soft(at.card, `${tab}: the card ends below the ball`).toBeGreaterThanOrEqual(ballBottom);
-      expect.soft(at.card, `${tab}: the card ends inside the window`).toBeLessThanOrEqual(height);
+      await expect(page.locator('#m-main-tagline')).toBeHidden();
+      const card = (await page.locator('#cardwrap').boundingBox())!;
+      expect.soft(card.y + card.height, tab).toBeLessThanOrEqual(height);
     }
   });
 }

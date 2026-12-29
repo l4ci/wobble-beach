@@ -66,9 +66,9 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await page.click('#m-settings-back');
       await expect(button).toBeVisible();
       await expect(button).not.toHaveClass(/account-signed-out/);
-      // Purist (#2542, AC-10): the wardrobe and Achievements are gone; the Friends tile stays and is the only tile left of Play.
+      // Purist (#2542, AC-10): the wardrobe and Goals are gone; Friends stays left of Play and Ranking right of it.
       await expect(page.locator('#m-friends1')).toBeVisible();
-      expect(await visibleTiles(page)).toEqual({ left: 1, right: 0 });
+      expect(await visibleTiles(page)).toEqual({ left: 1, right: 1 });
       await expect(button).toHaveAttribute('aria-label', guestLabel);
       expect(await button.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
       // A fragment-only confirmation changes the existing page's session.

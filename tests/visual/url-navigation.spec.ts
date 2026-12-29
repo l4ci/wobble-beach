@@ -114,7 +114,7 @@ for (const initial of ['en', 'de']) {
 const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
-  ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/profile/achievements', 'm-quests-screen'],
+  ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/quests', 'm-quests-screen'],
   ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/watch', 'm-replays'],
 ] as const;
 
@@ -127,6 +127,10 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await page.reload();
     await expect(page.locator(`#${screen}`)).toHaveJSProperty('hidden', false);
   }
+  // #3085: the former address of the achievements opens their tab of Goals.
+  await page.goto('/dist/de/#/profile/achievements');
+  await expect(page.locator('#goals-tab-ach')).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/#\/quests$/);
   // #670: unknown addresses show the 404 screen and keep the address.
   for (const route of ['/unknown']) {
     await page.goto(`/dist/de/#${route}`);
