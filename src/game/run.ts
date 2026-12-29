@@ -1,6 +1,6 @@
 import { ARENAS } from '../config/arenas';
 import type { BotPersonalityId } from '../config/bot-personality';
-import { RUN_MAX_STEP, RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
+import { isRunCard, RUN_CARDS, RUN_MAX_STEP, RUN_BONUSES, RUN_BONUS_IDS, runBotLevel, runPicksAllowed, type RunBonusId, type RunCard, type RunChoice } from '../config/run-bonuses';
 import { DAYTIMES } from '../config/sky';
 import { CAREER_OPPONENTS } from '../data/career';
 import { FREE_COLORS, type ColorName } from '../data/colors';
@@ -13,7 +13,7 @@ import type { RunRival } from './run-match';
  * it. Everything random follows from `seed` with its own random source, never from the stream of a match, so a reload shows the same.
  */
 export type { RunState };
-export const newRun = (seed: number): RunState => ({ seed: seed >>> 0, wins: 0, picks: [], offer: null, lastOffer: [], usedSecondChance: false, over: false });
+export const newRun = (seed: number): RunState => ({ seed: seed >>> 0, wins: 0, picks: [], offer: null, lastOffer: [], usedSecondChance: false, card: null, over: false });
 /** Number of the match that is due or running, from 1. */
 export const runStep = (run: RunState): number => run.wins + 1;
 
@@ -43,16 +43,25 @@ export function runOffer(seed: number, wins: number, picks: readonly RunBonusId[
   return shuffled(chosen, rng);
 }
 
-/** The run after its match ended. A win offers bonuses, or goes on at once when none is left; a loss uses the Second Chance or ends it. */
+/** The cards beside `bonuses` offered after win `wins` (#3093): both when a place is left for them, one drawn from the seed when only one is free. */
+function runCardsBeside(seed: number, wins: number, bonuses: number): readonly RunCard[] {
+  const free = OFFER_SIZE - bonuses;
+  return free <= 0 ? [] : free === 1 ? [RUN_CARDS[Math.floor(drawOf(seed, 7, wins).next() * RUN_CARDS.length)]!] : RUN_CARDS;
+}
+/** All that the player can choose from now: the offered bonuses, then the cards. Follows from the run, so a run stored before #3093 gets its cards too. */
+export const runChoices = (run: RunState): readonly RunChoice[] => run.offer ? [...run.offer, ...runCardsBeside(run.seed, run.wins, run.offer.length)] : [];
+
+/** The run after its match ended, which paid its card. A win gives a choice; a loss uses the Second Chance or ends the run. */
 export function runAfterMatch(run: RunState, won: boolean): RunState {
   if (run.over || run.offer) return run;
-  if (!won) return run.picks.includes('second') && !run.usedSecondChance ? { ...run, usedSecondChance: true } : { ...run, over: true };
+  if (!won) return run.picks.includes('second') && !run.usedSecondChance ? { ...run, usedSecondChance: true, card: null } : { ...run, card: null, over: true };
   const wins = Math.min(run.wins + 1, RUN_MAX_STEP), offer = runOffer(run.seed, wins, run.picks, run.lastOffer);
-  return { ...run, wins, offer: offer.length ? offer : null, lastOffer: offer };
+  return { ...run, wins, offer, lastOffer: offer, card: null };
 }
-/** The run with bonus `id` of its offer taken; unchanged for anything that is not offered. */
-export function runPick(run: RunState, id: RunBonusId): RunState {
-  return run.offer?.includes(id) && !run.over ? { ...run, picks: [...run.picks, id], offer: null } : run;
+/** The run with bonus or card `id` of its choice taken; unchanged for anything that is not offered. */
+export function runPick(run: RunState, id: RunChoice): RunState {
+  if (run.over || !runChoices(run).includes(id)) return run;
+  return isRunCard(id) ? { ...run, card: id, offer: null } : { ...run, picks: [...run.picks, id], offer: null };
 }
 
 /**
@@ -77,4 +86,4 @@ export function runRivalAt(seed: number, step: number, mine: ColorName | 'random
 /** The player ends the run between two matches: the wins stand, a choice that waits is dropped. */
 export const runStopped = (run: RunState): RunState => ({ ...run, offer: null, over: true });
 /** The run after its player gave a match up: over, Second Chance or not. */
-export const runGivenUp = (run: RunState): RunState => run.over || run.offer ? run : { ...run, over: true };
+export const runGivenUp = (run: RunState): RunState => run.over || run.offer ? run : { ...run, card: null, over: true };

@@ -7,7 +7,7 @@ import { stubDom } from '../../support/dom-stub';
 vi.mock('../../../src/ui/components/figure-canvases', () => ({ drawFigures: () => ({ disconnect() {} }) }));
 
 const CARDS: RunView = { kind: 'cards', beaten: 'Kai', score: '5 : 1', next: 'Rex', offer: ['feet', 'body', 'net'], picks: [] };
-const DUE: RunView = { kind: 'due', again: null, open: false, next: { name: 'Rex', skin: { id: 'bumps', parts: [] }, color: 'Rot' }, picks: ['feet'] };
+const DUE: RunView = { kind: 'due', again: null, open: false, next: { name: 'Rex', skin: { id: 'bumps', parts: [] }, color: 'Rot' }, picks: ['feet'], card: null };
 
 /** The mounted screen over a course whose view the test sets; no match ever starts, as when its outfits fail to load. */
 function mount() {
@@ -69,5 +69,25 @@ describe('the Bonus Run screen (#2976)', () => {
     screen.interrupted();
     expect(d.get('run-strip').hidden).toBe(true);
     expect((d.get('p-run') as unknown as { remove(): void }).remove).toHaveBeenCalled();
+  });
+  it('#3093 shows what a gold and an XP card pay before one is taken, and hands the chosen one over', () => {
+    const { d, course, screen, show } = mount(), body = () => d.get('br-body').innerHTML;
+    show({ ...CARDS, offer: ['feet', 'gold', 'xp'] }); screen.open();
+    expect(body()).toContain('5 gold with the next match, won or lost.');
+    expect(body()).toContain('25 XP with the next match, won or lost.');
+    d.get('br-body').fire('click', { target: { closest: () => ({ dataset: { bonus: 'gold' } }) } });
+    expect(d.get('br-go').textContent).toBe('Take: Gold');
+    d.get('br-go').fire('click', { detail: 1 });
+    expect(course.take).toHaveBeenCalledExactlyOnceWith('gold');
+  });
+  it('#3093 names the card before the match that pays it, and the sum of all cards on the result', () => {
+    const { d, screen, show } = mount(), line = () => /br-from">(.*?)<\/p>/.exec(d.get('br-body').innerHTML)?.[1]?.replace(/<[^>]*>/g, '');
+    const over: RunView = { kind: 'result', wins: 31, beaten: [], last: DUE.kind === 'due' ? DUE.next : null!, end: 'lost', gold: 90, xp: 300, cards: { gold: 10, xp: 25 }, before: 0, best: 31, newBest: true, score: '2 : 5', picks: [] };
+    show({ ...DUE, card: 'xp' } as RunView); screen.open();
+    expect(line()).toBe('Your card pays with this match: +25 XP');
+    show(over); screen.render();
+    expect(line()).toBe('From cards: +25 XP +10 gold');
+    show({ ...over, cards: { gold: 0, xp: 0 } }); screen.render();
+    expect(line()).toBeUndefined();
   });
 });

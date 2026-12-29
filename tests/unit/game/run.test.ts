@@ -1,17 +1,18 @@
 import { FREE_COLORS } from '../../../src/data/colors';
 import { describe, expect, it } from 'vitest';
-import { RUN_BONUSES, runLevelOf, runPicksAllowed, type RunBonusId } from '../../../src/config/run-bonuses';
-import { newRun, runAfterMatch, runOffer, runPick, runRivalAt, runStep, type RunState } from '../../../src/game/run';
+import { isRunCard, RUN_BONUSES, runLeft, runPicksAllowed, type RunBonusId } from '../../../src/config/run-bonuses';
+import { newRun, runAfterMatch, runChoices, runOffer, runPick, runRivalAt, runStep, type RunState } from '../../../src/game/run';
 import { seededRng } from '../../../src/sim/rng';
 
 const group = (id: RunBonusId) => RUN_BONUSES[id].group;
 /** Wins `wins` matches of run `seed`, taking a random card each time; `see` gets each state with an offer. */
-function play(seed: number, wins: number, see: (run: RunState) => void = () => {}): RunState {
+function play(seed: number, wins: number, see: (run: RunState) => void = () => {}, dry: (wins: number) => void = () => {}): RunState {
   const rng = seededRng(seed + 1);
   let run = newRun(seed);
   for (let i = 0; i < wins; i++) {
     run = runAfterMatch(run, true);
-    if (run.offer) { see(run); run = runPick(run, run.offer[Math.floor(rng.next() * run.offer.length)]!); }
+    if (!run.offer) dry(run.wins);
+    if (run.offer) { see(run); const all = runChoices(run); run = runPick(run, all[Math.floor(rng.next() * all.length)]!); }
   }
   return run;
 }
@@ -66,10 +67,28 @@ describe('#2976 the course of a run', () => {
     expect([again.over, again.usedSecondChance, runStep(again)]).toEqual([false, true, 5]);
     expect(runAfterMatch(again, false).over).toBe(true);
   });
-  it('goes on without cards when no bonus is left', () => {
-    const run = play(1, 60);
-    expect([run.wins, run.offer]).toEqual([60, null]);
-    expect(runLevelOf(run.picks, 'feet')).toBe(3);
+  it('#3093 gold and XP cards fill the places without a bonus, and none while three bonuses are left', () => {
+    const wrong: string[] = [], third = new Set<string>();
+    for (let seed = 0; seed < 200; seed++) play(seed, 34, run => {
+      const all = runChoices(run), cards = all.filter(isRunCard).join(), left = Math.min(3, runLeft(run.picks).filter(id => id !== 'second' || run.wins >= 3).length);
+      if (left === 2) third.add(cards);
+      if (all.slice(0, left).join() !== run.offer!.join() || (left === 2 ? cards !== 'gold' && cards !== 'xp' : cards !== (left === 3 ? '' : 'gold,xp'))) wrong.push(`seed ${seed} win ${run.wins}: ${all.join()}`);
+    });
+    expect(wrong).toEqual([]);
+    expect([...third].sort()).toEqual(['gold', 'xp']);
+    expect(runChoices(runAfterMatch(play(1, 60), true))).toEqual(['gold', 'xp']);
+  });
+  it('#3093 a taken card is no bonus, waits for the next match, and goes with it', () => {
+    const at = runAfterMatch(play(1, 60), true), run = runPick(at, 'gold');
+    expect([run.card, run.offer, run.picks]).toEqual(['gold', null, at.picks]);
+    expect([runAfterMatch(run, true).card, runAfterMatch(run, false).card]).toEqual([null, null]);
+    expect(runPick(runAfterMatch(newRun(3), true), 'gold').card).toBeNull();
+  });
+  it('#3093 every win gives a choice, also when no bonus is left', () => {
+    const dry: number[] = [], run = play(1, 60, () => {}, wins => { dry.push(wins); });
+    expect(dry).toEqual([]);
+    expect(run.wins).toBe(60);
+    expect(runLeft(run.picks)).toEqual([]);
   });
 });
 

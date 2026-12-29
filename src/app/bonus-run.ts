@@ -1,5 +1,5 @@
-import { RUN_MAX_STEP, runVersion, type RunBonusId } from '../config/run-bonuses';
-import { newRun, runAfterMatch, runGivenUp, runPick, runRivalAt, runStep, runStopped, type RunState } from '../game/run';
+import { RUN_MAX_STEP, runVersion, type RunCard, type RunChoice } from '../config/run-bonuses';
+import { newRun, runAfterMatch, runChoices, runGivenUp, runPick, runRivalAt, runStep, runStopped, type RunState } from '../game/run';
 import { runMatch, selectRunMatch, type RunOutcome, type RunRival } from '../game/run-match';
 import type { Session } from '../game/state';
 import { t } from '../i18n';
@@ -31,7 +31,7 @@ export interface BonusRun extends BonusRunCourse {
   /** The match of the run ended: stored at once, before the open match goes, so a reload can neither repeat nor lose it. */
   ended(outcome: RunOutcome): void;
   /** What that match paid, with the gold of a new level: the result shows the sum of the run. */
-  paid(award: { readonly gold: number; readonly xp: number; readonly levelGold?: number } | null): void;
+  paid(award: { readonly gold: number; readonly xp: number; readonly levelGold?: number; readonly card?: { readonly gold: number; readonly xp: number } } | null): void;
   /** The run that goes on, or null. */
   running(): RunState | null;
   /** The player ends the run between two matches. */
@@ -56,7 +56,7 @@ export const wireBonusRun = ({ S, kv, rng, openMatches, profiles, session }: Bon
 
 const step = (r: RunState): number => Math.min(runStep(r), RUN_MAX_STEP);
 /** Whether the match `at` of a run with these rules is the one that is due. */
-const isDue = (r: RunState, at: { seed: number; again?: boolean }, m: { step: number; picks: readonly string[] } | undefined): boolean => !r.over && !r.offer && at.seed === r.seed && !!at.again === r.usedSecondChance && m?.step === step(r) && m.picks.join() === r.picks.join();
+const isDue = (r: RunState, at: { seed: number; again?: boolean }, m: { step: number; picks: readonly string[]; card?: RunCard } | undefined): boolean => !r.over && !r.offer && at.seed === r.seed && !!at.again === r.usedSecondChance && m?.step === step(r) && m.picks.join() === r.picks.join() && (m.card ?? null) === r.card;
 const fits = (r: RunState, { variant: v, replay }: OpenMatch): boolean => v?.kind === 'run' && isDue(r, v, replay.rules.run);
 
 /** The course of a Bonus Run (#2976): which match is due, what was picked, what the screen shows. Each step is stored on the device. */
@@ -87,7 +87,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
     if (openDue(r)) { d.continueOpen(); return; }
     if (d.openRun()) d.closeOpen(); else if (d.closed()) return;
     const next = rivalAt(r.seed, step(r));
-    selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: runVersion(step(r)), step: step(r), picks: [...r.picks], arena: next.arena }, rival: next });
+    selectRunMatch(d.session, { seed: r.seed, again: r.usedSecondChance, rules: { v: runVersion(step(r)), step: step(r), picks: [...r.picks], arena: next.arena, ...(r.card && { card: r.card }) }, rival: next });
     d.startMatch();
   }
   return {
@@ -96,17 +96,17 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       const s = own();
       if (!s) return { kind: 'start', rivals: rivals(seed, 10), best: d.best() };
       const { run: r, last } = s, score = (last?.score ?? [0, 0]).join('\u00a0:\u00a0'), next = rival(r.seed, step(r)), { picks } = r;
-      if (r.over) return { kind: 'result', wins: r.wins, beaten: rivals(r.seed, r.wins), last: next, end: last?.end === 'gaveUp' || last?.end === 'stopped' ? last.end : 'lost', score, picks, gold: s.gold, xp: s.xp, before: s.before, best: Math.max(s.before, r.wins), newBest: r.wins > s.before };
-      if (r.offer) return { kind: 'cards', beaten: rival(r.seed, r.wins).name, score, next: next.name, offer: r.offer, picks };
-      return { kind: 'due', again: last?.end === 'lost' ? score : null, open: openDue(r) !== null, next, picks };
+      if (r.over) return { kind: 'result', wins: r.wins, beaten: rivals(r.seed, r.wins), last: next, end: last?.end === 'gaveUp' || last?.end === 'stopped' ? last.end : 'lost', score, picks, gold: s.gold, xp: s.xp, cards: s.cards, before: s.before, best: Math.max(s.before, r.wins), newBest: r.wins > s.before };
+      if (r.offer) return { kind: 'cards', beaten: rival(r.seed, r.wins).name, score, next: next.name, offer: runChoices(r), picks };
+      return { kind: 'due', again: last?.end === 'lost' ? score : null, open: openDue(r) !== null, next, picks, card: r.card };
     },
     start() {
       if (d.openRun()) d.closeOpen(); else if (d.closed()) return;
-      save({ run: newRun(seed), last: null, before: d.best(), gold: 0, xp: 0 });
+      save({ run: newRun(seed), last: null, before: d.best(), gold: 0, xp: 0, cards: { gold: 0, xp: 0 } });
       seed = d.seed();
       play();
     },
-    take(id: RunBonusId) { const s = own(); if (!s) return; const run = runPick(s.run, id); if (run !== s.run) save({ ...s, run }); },
+    take(id: RunChoice) { const s = own(); if (!s) return; const run = runPick(s.run, id); if (run !== s.run) save({ ...s, run }); },
     match: () => { const r = own()?.run; return { step: r ? step(r) : 1, picks: r?.picks ?? [] }; },
     ended({ end, score }) {
       const s = own(), m = runMatch(d.session);
@@ -117,7 +117,7 @@ export function createBonusRun(d: BonusRunDeps): BonusRun {
       if (end === 'won') d.noteBest(run.wins);
       save({ ...s, run, last: { end, score } });
     },
-    paid(award) { const s = own(); if (s && counted && award) save({ ...s, gold: s.gold + award.gold + (award.levelGold ?? 0), xp: s.xp + award.xp }); },
+    paid(award) { const s = own(); if (s && counted && award) save({ ...s, gold: s.gold + award.gold + (award.levelGold ?? 0), xp: s.xp + award.xp, cards: { gold: s.cards.gold + (award.card?.gold ?? 0), xp: s.cards.xp + (award.card?.xp ?? 0) } }); },
     running() { const r = own()?.run; return r && !r.over ? r : null; },
     stop() { const s = own(); if (s && !s.run.over && !d.openRun()) save({ ...s, run: runStopped(s.run), last: { end: 'stopped', score: [0, 0] } }); },
     rivalOf(open) { const r = own()?.run; return r && fits(r, open) ? rivalAt(r.seed, step(r)) : null; },

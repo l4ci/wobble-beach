@@ -56,7 +56,7 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
     && runRulesFit({ mode: 'bot', custom, turbo: req.rules.turbo, setsMode: req.rules.setsMode, run }) && level === runBotLevel(run.step))) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
-    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }) } }),
+    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(run.card && { card: run.card }) } }),
   };
 }
 

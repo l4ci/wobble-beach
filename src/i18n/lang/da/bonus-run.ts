@@ -62,4 +62,12 @@ export const daBonusRun = {
   'bonusRun.text.slow': 'Hvert slag er {n} % langsommere for begge.',
   'bonusRun.text.ball': 'Bolden er {n} % større for begge.',
   'bonusRun.text.feather': 'Bolden falder langsommere for begge.',
+  'bonusRun.card.choose': "Vælg et kort",
+  'bonusRun.card.next': "Næste kamp",
+  'bonusRun.card.name.gold': "Guld",
+  'bonusRun.card.name.xp': "XP",
+  'bonusRun.card.text.gold': "{n} guld med næste kamp, uanset om du vinder.",
+  'bonusRun.card.text.xp': "{n} XP med næste kamp, uanset om du vinder.",
+  'bonusRun.card.due': "Dit kort betaler med denne kamp:",
+  'bonusRun.card.sum': "Fra kort:",
 } satisfies Record<string, Msg>;

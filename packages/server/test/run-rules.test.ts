@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { isMatchTicketRequest, type MatchTicketRequest } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { runConfig, type RunRules } from '../../../src/config/run-bonuses';
 import { configFromRules } from '../../../src/sim/replay';
+import { FULL_SETS } from '../../../tests/unit/sim/support/strength-run';
 import { storedRules } from '../src/match-submit';
 import { DECLARED } from './match-http';
 import '../src/match-verifier';
@@ -68,4 +69,26 @@ it('plays a match after 18 by the version of the client that asks, so both sides
   };
   expect(rival(1, 40)).toEqual(rival(1, 18));
   expect(rival(2, 40)).not.toEqual(rival(1, 40));
+});
+
+describe('#3093 the card of a run match', () => {
+  const late = (picks: readonly string[], step: number, card?: unknown) => ask({ v: 2, step, picks, ...(card === undefined ? {} : { card }) }, { level: 2 });
+  const all = FULL_SETS.body;
+
+  it('stores one card when fewer than three bonuses are left, and none for a client that sends none', () => {
+    for (const card of ['gold', 'xp']) {
+      expect(isMatchTicketRequest(late(all, 32, card))).toBe(true);
+      expect(storedRules(late(all, 32, card))?.run).toEqual({ v: 2, step: 32, picks: all, card });
+      expect(storedRules(late(all.slice(0, -2), 32, card))?.run?.card).toBe(card);
+    }
+    expect(storedRules(late(all, 32))?.run).not.toHaveProperty('card');
+  });
+  it('gives no ticket for a card while three bonuses are left, or when each win gave a bonus', () => {
+    expect(storedRules(late(all.slice(0, -3), 32, 'gold'))).toBeNull();
+    expect(storedRules(late(all, all.length + 1, 'gold'))).toBeNull();
+    expect(storedRules(late(all, all.length + 2, 'gold'))).not.toBeNull();
+  });
+  it.each([['an unknown card', 'silver'], ['two cards', ['gold', 'xp']], ['an amount', 1000], ['null', null]])('refuses the shape of %s', (_name, card) => {
+    expect(isMatchTicketRequest(late(all, 32, card))).toBe(false);
+  });
 });

@@ -62,4 +62,12 @@ export const enBonusRun = {
   'bonusRun.text.slow': 'Every hit is {n} % slower for both.',
   'bonusRun.text.ball': 'The ball is {n} % bigger for both.',
   'bonusRun.text.feather': 'The ball falls slower for both.',
+  'bonusRun.card.choose': "Choose a card",
+  'bonusRun.card.next': "Next match",
+  'bonusRun.card.name.gold': "Gold",
+  'bonusRun.card.name.xp': "XP",
+  'bonusRun.card.text.gold': "{n} gold with the next match, won or lost.",
+  'bonusRun.card.text.xp': "{n} XP with the next match, won or lost.",
+  'bonusRun.card.due': "Your card pays with this match:",
+  'bonusRun.card.sum': "From cards:",
 } satisfies Record<string, Msg>;

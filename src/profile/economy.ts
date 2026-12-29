@@ -1,7 +1,7 @@
 import { customOn, effSets, effTarget, endsSetsEarly, goldenOn, targetScore, timeLimitTicks, type GameMode, type RuleInputs } from '../config/rules';
 import type { SeasonId } from '../config/sky';
 import { runValue, type RunRules } from '../config/run-bonuses';
-import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, RUN_XP_PER_POINT, RUN_XP_PER_SMASH, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
+import { AFK_WINNER_MIN_GOLD, FULL_MATCH_POINTS, BOT_FACTOR, GAME_EXTRA, GOLD_PER_POINT, GOLD_TOURNAMENT_WIN, RUN_CARD_PAY, RUN_XP_PER_POINT, RUN_XP_PER_SMASH, SET_EXTRA, SET_EXTRA_BY_TARGET, XP_PER_GAME, XP_PER_POINT, XP_PER_SMASH, XP_WIN_BONUS } from '../data/economy';
 import { cosmeticById, itemInSeason } from '../data/items';
 import { LEVEL_GOLD, MILESTONE_GOLD_START, MILESTONE_ITEMS, MILESTONE_STEP } from '../data/level-rewards';
 import { levelFor, thresholdFor } from './level';
@@ -41,6 +41,8 @@ export interface Award {
   gold: number; xp: number;
   /** Gold parts of a finished match, before bot factor and win streak. */
   goldPoints?: number; goldSets?: number; goldGame?: number;
+  /** The part of `gold` and `xp` that a card of a Bonus Run paid (#3093). */
+  card?: { readonly gold: number; readonly xp: number };
 }
 
 export interface GameResult {
@@ -73,11 +75,12 @@ export const pointPlayed = (m: { score: readonly number[]; sets: readonly number
 
 /**
  * A match of a Bonus Run (#2976), finished or given up, won or lost: own points and smashes times the bot factor. Nothing for a set,
- * a win or taking part, so short matches pay no more than long ones. Points a bonus gave at the start were not played.
+ * a win or taking part, so short matches pay no more than long ones. Points a bonus gave at the start were not played. A card (#3093)
+ * adds its fixed amount, without the bot factor.
  */
 function runAward(run: RunRules, points: number, smashes: number, botLevel: number): Award {
-  const f = BOT_FACTOR[botLevel] ?? 1, own = Math.max(0, points - runValue(run, 'start', 0)), goldPoints = own * GOLD_PER_POINT;
-  return { gold: Math.round(goldPoints * f), xp: Math.round((own * RUN_XP_PER_POINT + smashes * RUN_XP_PER_SMASH) * f), goldPoints, goldSets: 0, goldGame: 0 };
+  const f = BOT_FACTOR[botLevel] ?? 1, own = Math.max(0, points - runValue(run, 'start', 0)), goldPoints = own * GOLD_PER_POINT, card = run.card && RUN_CARD_PAY[run.card];
+  return { gold: Math.round(goldPoints * f) + (card?.gold ?? 0), xp: Math.round((own * RUN_XP_PER_POINT + smashes * RUN_XP_PER_SMASH) * f) + (card?.xp ?? 0), goldPoints, goldSets: 0, goldGame: 0, ...(card && { card }) };
 }
 
 /** Gold and XP of one side for a finished game. Bot vs. bot pays nothing. */
@@ -190,6 +193,8 @@ export interface GameAwardView {
   streakCount?: number; streakTenths?: number; streakExtraXp?: number; streakExtraGold?: number;
   /** Match-start weekend boost, applied after the streak and already included in the totals. */
   weekendExtraXp?: number; weekendExtraGold?: number;
+  /** What a card of a Bonus Run paid (#3093), with the weekend boost, already inside `xp`/`gold`. */
+  card?: { readonly gold: number; readonly xp: number };
   /** Gold of the level-ups this settlement paid (already inside the profile, not inside `gold`); absent without one. */
   levelGold?: number;
   /** Cosmetic ids granted by the milestone levels of this settlement; absent without one. */

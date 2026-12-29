@@ -60,4 +60,12 @@ export const ctxBonusRun = {
   'bonusRun.text.slow': 'What the bonus does, on its card. {n} is a number. Keep under 55 characters.',
   'bonusRun.text.ball': 'What the bonus does, on its card. {n} is a number. Keep under 55 characters.',
   'bonusRun.text.feather': 'What the bonus does, on its card. Keep under 55 characters.',
+  'bonusRun.card.choose': 'Title of the choice after a win when no bonus is left, only a gold card and an XP card. Keep under 22 characters.',
+  'bonusRun.card.next': 'Label on a gold or XP card: it is paid with the next match. Keep under 18 characters.',
+  'bonusRun.card.name.gold': 'Name of a card that pays gold, the money of the game. Also in `bonusRun.take`. Keep under 20 characters.',
+  'bonusRun.card.name.xp': 'Name of a card that pays XP, experience points. Also in `bonusRun.take`. Keep under 20 characters.',
+  'bonusRun.card.text.gold': 'What the card pays. {n} is a number, today 5. It is paid whatever the result of the match is. Keep under 55 characters.',
+  'bonusRun.card.text.xp': 'What the card pays. {n} is a number, today 25. It is paid whatever the result of the match is. Keep under 55 characters.',
+  'bonusRun.card.due': 'Before a match, in front of what the taken card pays, such as "+5 gold". Keep under 40 characters.',
+  'bonusRun.card.sum': 'On the result of a run, in front of what all gold and XP cards paid, such as "+15 gold +50 XP"; the total above has it already. Keep under 22 characters.',
 };
