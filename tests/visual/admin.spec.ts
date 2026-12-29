@@ -1,3 +1,4 @@
+import { MOVES_STANDARD } from '../../src/config/moves';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -34,6 +35,7 @@ type Lang = 'de' | 'en' | 'da' | 'es' | 'fr' | 'it' | 'pl' | 'tr';
 async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true, publishedNames = false) {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   let botStats = stats.bots;
+  const sets: { set: number; numbers: typeof MOVES_STANDARD }[] = [{ set: 1, numbers: MOVES_STANDARD }];
   const hits: string[] = [], errors = collectPageErrors(page);
   await seedPage(page, { preset: PRESETS.player, clear: true }, ({ lang }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!); settings.lang = lang; localStorage.setItem('bv.settings', JSON.stringify(settings));
@@ -46,6 +48,18 @@ async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true
       return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, votesOn: true, players: touch ? 1 : 3, matches: { bot: 7, online: 2 },
         moves: { crouch: { up: touch ? 1 : 3, down: touch ? 0 : 1 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 1 } },
         comments: [{ day: '2026-11-02', device: 'touch', mode: 'bot', votes: { crouch: 'up' }, comment: q.has('cursor') ? 'Second page' : `<b>x</b> https://example.com ${'w'.repeat(200)}` }], nextCursor: q.has('cursor') ? null : '1793577600000-1' } });
+    }
+    if (path === '/api/admin/playtest/numbers') {
+      const write = route.request().method() === 'PUT' ? route.request().postDataJSON() as { numbers: typeof MOVES_STANDARD; from: number } : null;
+      if (write) {
+        hits.push(`save ${write.from}`);
+        if (statsStatus !== 200) return route.fulfill({ status: statsStatus, json: {} });
+        if (write.from !== sets[0]!.set) return route.fulfill({ status: 409, json: { error: 'numbers-changed' } });
+        sets.unshift({ set: sets.length + 1, numbers: write.numbers });
+      }
+      return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, active: { no: sets[0]!.set, numbers: sets[0]!.numbers },
+        log: sets.slice(0, -1).map(s => ({ ...s, at: stats.asOf, accountId: null, name: s.set === 2 ? 'Mika <b>' : null })),
+        sets: sets.map(s => ({ set: s.set, players: 1, moves: { crouch: { up: 1, down: 0 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 0 } }, matches: { bot: 2, online: 1 } })) } });
     }
     if (path === '/api/account/logout') { admin = null; return route.fulfill({ status: 204 }); }
     if (path === '/api/profiles/AAAAAAAAAAAAAAAAAAAAAA') {
@@ -67,7 +81,7 @@ async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true
   await page.goto('/dist-cloud/index.html');
   await expectBooted(page);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
-  return { errors, hits, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; }, bots(value: AdminStats['bots']) { botStats = value; } };
+  return { errors, hits, sets, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; }, bots(value: AdminStats['bots']) { botStats = value; } };
 }
 /** The admin entry lives in Settings since the Lobby home (#1126). */
 async function openAdmin(page: Page) { await page.click('#settings-button'); await page.click('#settings-admin'); }
@@ -451,8 +465,42 @@ test('3065 the Numbers page: a value out of range, a trial match with both sets,
   expect(state.hits.slice(hits).filter(h => /matches|votes/.test(h))).toEqual([]);
   expect(state.errors).toEqual([]);
 });
+test('3065 an admin saves numbers, sees who changed what, meets the change of another admin, and loads an older set @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await openAdmin(page);
+  await page.locator('#admin-tab-playtest').click();
+  const power = page.locator('#an-spikePower'), save = page.locator('#admin-numbers-save'), status = page.locator('#admin-numbers-status'), rows = page.locator('#admin-numbers-history li');
+  await expect(status).toHaveText('No changes');
+  await save.click({ force: true });
+  expect(state.hits.filter(h => h.startsWith('save'))).toEqual([]);
+  await power.fill('180'); await save.click();
+  await expect(status).toHaveText('Set 2 is saved. New playtest matches use it within 1 minute. Matches that run keep their numbers.');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Mika <b>'); await expect(rows.first()).toContainText('160 → 180'); await expect(rows.first()).toContainText('Matches: 3');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Another admin saves meanwhile: this save is refused, the typed number stays, and the next one starts from the new set.
+  state.sets.unshift({ set: 3, numbers: { ...MOVES_STANDARD, diveTicks: 30 } });
+  await power.fill('190'); await save.click();
+  await expect(status).toContainText('another admin changed the numbers');
+  await expect(rows).toHaveCount(3); await expect(power).toHaveValue('190'); await expect(page.locator('#an-diveTicks')).toHaveValue('0.50');
+  await save.click(); await expect(status).toContainText('Set 4 is saved');
+  state.fail(); await power.fill('150'); await save.click();
+  await expect(status).toContainText('Not saved: the server did not take the numbers'); await expect(power).toHaveValue('150');
+  state.recover();
+  await rows.locator('[data-load]').first().click();
+  await expect(power).toHaveValue('160'); await settled(page, '#admin-numbers-save');
+  await page.locator('#admin-playtest-view [data-view="votes"]').click();
+  await page.locator('#admin-playtest-sets [data-set="2"]').click();
+  await expect(page.locator('#admin-playtest-sets [data-set="2"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(state.hits.filter(h => h.startsWith('playtest?')).at(-1)).toBe('playtest?set=2');
+  expect(state.hits.filter(h => h.startsWith('save'))).toEqual(['save 1', 'save 2', 'save 3', 'save 4']);
+  expect(state.errors).toEqual([]);
+});
 test('3065 a trial given up shows its end, saves nothing and leads back to the numbers @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
+  // The tracker keeps its events for the last message of the page: `pagehide` sends them.
+  await page.addInitScript(() => { const sent: string[] = []; Object.assign(window, { sentVisits: sent }); navigator.sendBeacon = (_url, body) => { void (body as Blob).text().then(text => { sent.push(text); }); return true; }; });
+  const visits = async (): Promise<string> => { await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); }); await page.waitForTimeout(50); return page.evaluate(() => (window as unknown as { sentVisits: string[] }).sentVisits.join()); };
   await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
   await openAdmin(page); await page.locator('#admin-tab-playtest').click();
   const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => /stats|quest|playtest|history|match/.test(key)).sort()));
@@ -468,7 +516,22 @@ test('3065 a trial given up shows its end, saves nothing and leads back to the n
   await expect(page.locator('#trial-bar')).toBeHidden(); await expect(page.locator('#admin-numbers')).toBeVisible();
   expect(await saved()).toBe(before);
   expect(state.hits.slice(hits).filter(h => /matches|votes/.test(h))).toEqual([]);
+  expect(await visits()).not.toMatch(/match-(start|end)/);
+  // The counter-check: a normal match against the bot is reported.
+  await page.goto('/dist-cloud/index.html?wbdebug=1&next'); await expectBooted(page);
+  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase), { timeout: 15_000 }).toBe('play');
+  expect(await visits()).toContain('match-start');
   expect(state.errors).toEqual([]);
+});
+test('3065 "Try it" says that a match is still open @desktop', async ({ page }) => {
+  await setup(page, 'en');
+  await page.goto('/dist-cloud/index.html?wbdebug=1'); await expectBooted(page);
+  await openAdmin(page); await page.locator('#admin-tab-playtest').click(); await expect(page.locator('#admin-numbers-try')).toBeVisible();
+  await page.evaluate(() => { window.__wbDebug!.session().match.phase = 'paused'; });
+  await page.locator('#admin-numbers-try').click();
+  await expect(page.locator('#admin-numbers-status')).toHaveText('The trial match did not start: another match is still open. End it first.');
+  await expect(page.locator('#trial-bar')).toBeHidden();
 });
 test('3065 a trial whose code does not load says so @desktop', async ({ page }) => {
   const state = await setup(page, 'en');

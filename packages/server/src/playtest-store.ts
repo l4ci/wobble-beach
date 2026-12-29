@@ -7,10 +7,10 @@ export const PLAYTEST_PURGE_INTERVAL_MS = 60 * 60 * 1000;
 export const PLAYTEST_MAX_ROWS = 50_000;
 export const playtestCutoff = (now: number): number => now - PLAYTEST_KEEP_DAYS * 86_400_000;
 
-/** A stored vote as the maintainer reads it: without the number of the device. */
-export type PlaytestRow = Omit<PlaytestVoteMessage, 'id'> & { at: number };
+/** A stored vote as the maintainer reads it: without the number of the device. `old`: the device has a newer vote, on another set of numbers (#3065). */
+export type PlaytestRow = Omit<PlaytestVoteMessage, 'id'> & { at: number; old?: true };
 export interface PlaytestStore {
-  /** Replaces what this number stored; an empty opinion deletes it. False: the table is full and the number is new. */
+  /** Replaces what this number stored for the same set (#3065); an empty opinion deletes its votes on every set. False: the store is full and the vote is new. */
   save(vote: PlaytestVoteMessage, now: number): Promise<boolean>;
   /** Newest first, in the same order each time. */
   all(): Promise<PlaytestRow[]>;
@@ -20,19 +20,25 @@ export interface PlaytestStore {
 export const isEmptyVote = (v: PlaytestVoteMessage): boolean => Object.keys(v.votes).length === 0 && v.comment.trim() === '';
 
 export function memoryPlaytestStore(maxRows = PLAYTEST_MAX_ROWS): PlaytestStore {
-  const rows = new Map<string, PlaytestRow>();
+  /** By device number, then by set; 0 stands for the votes from before the sets. */
+  const devices = new Map<string, Map<number, PlaytestRow>>();
+  const size = (): number => [...devices.values()].reduce((n, sets) => n + sets.size, 0);
   return {
     save({ id, ...vote }, now) {
-      if (isEmptyVote({ id, ...vote })) { rows.delete(id); return Promise.resolve(true); }
-      if (!rows.has(id) && rows.size >= maxRows) return Promise.resolve(false);
-      rows.set(id, { ...vote, votes: { ...vote.votes }, at: now });
+      if (isEmptyVote({ id, ...vote })) { devices.delete(id); return Promise.resolve(true); }
+      const sets = devices.get(id) ?? new Map<number, PlaytestRow>(), set = vote.set ?? 0;
+      if (!sets.has(set) && size() >= maxRows) return Promise.resolve(false);
+      devices.set(id, sets.set(set, { ...vote, votes: { ...vote.votes }, at: now }));
       return Promise.resolve(true);
     },
-    all: () => Promise.resolve([...rows.values()].sort((a, b) => b.at - a.at)),
+    all() {
+      const newest = (a: PlaytestRow, b: PlaytestRow): number => b.at - a.at || (b.set ?? 0) - (a.set ?? 0);
+      return Promise.resolve([...devices.values()].flatMap(sets => [...sets.values()].sort(newest).map((r, i): PlaytestRow => i ? { ...r, old: true } : r)).sort(newest));
+    },
     purge(now) {
-      const before = rows.size;
-      for (const [id, r] of rows) if (r.at < playtestCutoff(now)) rows.delete(id);
-      return Promise.resolve(before - rows.size);
+      const before = size();
+      for (const sets of devices.values()) for (const [set, r] of sets) if (r.at < playtestCutoff(now)) sets.delete(set);
+      return Promise.resolve(before - size());
     },
   };
 }

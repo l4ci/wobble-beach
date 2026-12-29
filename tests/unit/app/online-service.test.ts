@@ -7,7 +7,9 @@ import { createOnlineService, failureOf, TICKET_DEADLINE_MS, type OnlineService,
 import { RECONNECT_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { isPlaytest, PLAYTEST_RULES } from '../../../src/game/playtest';
+import { isPlaytest, PLAYTEST_RULES, playtestRules } from '../../../src/game/playtest';
+import { MOVE_NUMBERS } from '../../../src/config/moves';
+import { MOVE_NUMBER_NAMES } from '@wobble/shared/protocol';
 import { MOVES } from '../../../src/sim/moves';
 import { MOVES_STANDARD } from '../../../src/config/moves';
 import { installMoves } from '../../../src/sim/moves-port';
@@ -1579,6 +1581,71 @@ describe('online playtest (#2982)', () => {
       expect((link.channel as ReturnType<typeof handChannel>).sent.map(m => m.t)).not.toContain('accept');
       t.svc.leave();
     }
+  });
+  const OTHER = { ...MOVES_STANDARD, spikePower: 1.2, diveTicks: 30 }, edge = (end: 'min' | 'max') => ({ v: 2 as const, ...Object.fromEntries(MOVE_NUMBER_NAMES.map(n => [n, MOVE_NUMBERS[n][end]])) }) as typeof MOVES_STANDARD;
+  const meet = async (t: ReturnType<typeof make>, moves: unknown) => {
+    const link = fakeLink();
+    t.svc.quick(undefined, true); await flush();
+    t.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD'); t.attempts[0]!.resolve(link); await flush();
+    link.channel.deliver(hello({ ...PLAYTEST_RULES, moves: moves as never })); await flush();
+    const sent = (link.channel as ReturnType<typeof handChannel>).sent.map(m => m.t);
+    return { sent, rules: t.app.session.online.rules };
+  };
+  it('3065 AC-4 a guest of a playtest search plays the numbers of the host, also when they changed after its own search began', async () => {
+    for (const numbers of [MOVES_STANDARD, OTHER, edge('min'), edge('max')]) {
+      const t = make(moves()), met = await meet(t, numbers);
+      expect(met.sent, JSON.stringify(numbers)).toEqual(['welcome', 'accept']); expect(met.rules.moves).toEqual(numbers);
+      t.svc.leave();
+    }
+  });
+  it('3065 AC-4 a guest refuses broken, missing and extreme numbers before the match sees them', async () => {
+    const { diveTicks: _gone, ...missing } = OTHER;
+    for (const bad of [missing, {}, null, [], 'x', 2, { ...OTHER, v: 3 }, { ...OTHER, more: 1 }, { ...OTHER, spikePower: 1e9 }, { ...OTHER, spikePower: -1 }, { ...OTHER, spikePower: NaN }, { ...OTHER, spikePower: Infinity }, { ...OTHER, diveTicks: 0 }, { ...OTHER, diveTicks: 20.5 }, { ...OTHER, crouchHeight: '0.3' }]) {
+      const t = make(moves()), met = await meet(t, bad);
+      expect(met.sent, JSON.stringify(bad)).toEqual(['reject']);
+      expect(t.app.session.online.phase).not.toBe('playing');
+      t.svc.leave();
+    }
+  });
+  it('3065 AC-3 a search and a room carry the active numbers', async () => {
+    const t = make(moves()); t.app.session.playtestNumbers = OTHER;
+    t.svc.quick(undefined, true); await flush();
+    expect(t.app.session.online.rules.moves).toEqual(OTHER);
+    t.svc.leave(); t.svc.host(playtestRules(t.app.session)); await flush();
+    expect(t.app.session.online.rules.moves).toEqual(OTHER);
+    t.svc.leave();
+  });
+  it('3065 AC-3 AC-4 a rematch takes the numbers the host knows then, and the guest plays them', async () => {
+    const t = make(moves()), link = fakeLink(), ch = link.channel as ReturnType<typeof handChannel>;
+    t.svc.quick(undefined, true); await flush();
+    t.attempts[0]!.opts.quick!.onSeat('host', 'ABCD'); t.attempts[0]!.resolve(link); await flush();
+    const answers = async (): Promise<unknown> => {
+      const sent = ch.sent.filter(m => m.t === 'hello').at(-1) as Extract<NetMsg, { t: 'hello' }>;
+      ch.deliver({ t: 'welcome', cosmetics: sent.cosmetics });
+      for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+      ch.deliver({ t: 'accept' }); await flush();
+      return sent.rules.moves;
+    };
+    const o = t.app.session.online;
+    expect(await answers()).toEqual(MOVES_STANDARD); expect(o.rules.moves).toEqual(MOVES_STANDARD);
+    await vi.advanceTimersByTimeAsync(1500); expect(o.phase).toBe('playing');
+    ch.deliver({ t: 'leave', match: o.seed }); t.app.session.playtestNumbers = OTHER;
+    t.svc.rematch(); await flush();
+    expect(await answers()).toEqual(OTHER); expect(o.rules.moves).toEqual(OTHER);
+    t.svc.leave();
+
+    const g = make(moves()), guest = fakeLink(), gc = guest.channel as ReturnType<typeof handChannel>, og = g.app.session.online;
+    g.svc.quick(undefined, true); await flush();
+    g.attempts[0]!.opts.quick!.onSeat('guest', 'ABCD'); g.attempts[0]!.resolve(guest); await flush();
+    gc.deliver(hello({ ...PLAYTEST_RULES })); await flush();
+    gc.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 }); await flush();
+    expect([og.phase, og.rules.moves]).toEqual(['playing', MOVES_STANDARD]);
+    gc.deliver({ t: 'leave', match: og.seed });
+    g.svc.rematch(); await flush();
+    gc.deliver(hello({ ...PLAYTEST_RULES, moves: OTHER })); await flush();
+    gc.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 }); await flush();
+    expect(og.rules.moves).toEqual(OTHER);
+    g.svc.leave();
   });
   it('a room with the moves lets nobody watch, whatever the player chose for normal rooms', async () => {
     for (const [rules, spectators] of [[PLAYTEST_RULES, 'none'], [NORMAL, 'friends']] as const) {

@@ -40,7 +40,7 @@ export function readNumber(f: NumberField, text: string): number | null {
 
 /** The numbers on the page: what they are now, what the admin changed, and typed text that is no valid value. */
 export function createNumberDraft(active: MoveNumbers) {
-  const now: MoveNumbers = { ...active };
+  let now: MoveNumbers = { ...active };
   let draft: MoveNumbers = { ...active };
   const refused = new Map<MoveNumber, string>();
   const put = (id: MoveNumber, raw: number): void => { refused.delete(id); draft = { ...draft, [id]: raw }; };
@@ -54,6 +54,11 @@ export function createNumberDraft(active: MoveNumbers) {
     type(f: NumberField, text: string): void { const raw = readNumber(f, text); if (raw === null) refused.set(f.id, text); else put(f.id, raw); },
     put,
     toStandard(id: MoveNumber): void { put(id, MOVES_STANDARD[id]); },
+    isStandard: (): boolean => refused.size === 0 && NUMBER_FIELDS.every(f => draft[f.id] === MOVES_STANDARD[f.id]),
+    /** Other numbers became active: what the admin changed stays, the rest follows. */
+    load(next: MoveNumbers): void { draft = Object.fromEntries(NUMBER_FIELDS.map(({ id }) => [id, draft[id] === now[id] ? next[id] : draft[id]])) as unknown as MoveNumbers; now = { ...next }; },
+    /** Puts a whole set into the fields. */
+    fill(set: MoveNumbers): void { refused.clear(); draft = { ...set }; },
     discard(): void { refused.clear(); draft = { ...now }; },
   };
 }

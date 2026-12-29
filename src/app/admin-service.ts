@@ -1,7 +1,7 @@
-import type { AdminAccounts, AdminPlaytest, AdminStats } from '@wobble/shared';
-import { ROUTES, type AdminConnections } from '@wobble/shared/protocol';
+import type { AdminAccounts, AdminPlaytest, AdminPlaytestNumbers, AdminStats } from '@wobble/shared';
+import { ROUTES, type AdminConnections, type PlaytestSet } from '@wobble/shared/protocol';
 import type { AccountView } from '../ui/contracts/account';
-import type { AdminView, PlaytestQuery } from '../ui/contracts/admin';
+import type { AdminView, PlaytestQuery, PlaytestSave } from '../ui/contracts/admin';
 import type { AccountReply, AccountRequests } from './account-request';
 
 interface AdminDeps {
@@ -27,7 +27,8 @@ const idleRead = <T>(): AdminRead<T> => ({ data: null, status: 'idle', request: 
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
   let generation = 0;
-  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), connections = idleRead<AdminConnections>(), playtest = idleRead<AdminPlaytest>(), reads = [stats, accounts, connections, playtest];
+  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), connections = idleRead<AdminConnections>(), playtest = idleRead<AdminPlaytest>(), numbers = idleRead<AdminPlaytestNumbers>(), reads = [stats, accounts, connections, playtest, numbers];
+  let saving = false;
   let previousSession = d.account().session, previousKey = authKey();
   let deniedSession: AccountView['session'] | undefined;
   /** A 429 holds all admin reads until this time: refusals are shown, never retried in a loop (#1655). */
@@ -70,9 +71,18 @@ export function createAdminService(d: AdminDeps) {
     get connectionsStatus() { return allowed() ? connections.status : 'denied'; },
     get playtest() { return allowed() ? playtest.data : null; },
     get playtestStatus() { return allowed() ? playtest.status : 'denied'; },
+    get playtestNumbers() { return allowed() ? numbers.data : null; },
+    get playtestNumbersStatus() { return allowed() ? numbers.status : 'denied'; },
     get accountsStatus() { return allowed() ? accounts.status : 'denied'; },
     get status() { return allowed() ? stats.status : 'denied'; },
   };
+  /** Denial on one request closes all surfaces until the account is revalidated. */
+  async function deny(): Promise<void> {
+    deniedSession = d.account().session; generation++;
+    for (const r of reads) { r.data = null; r.status = 'denied'; }
+    d.changed();
+    await d.refreshAccount(); sync();
+  }
   /** The one request lifecycle of all reads: guard, stale-drop, denial, 429, reply check. */
   async function load<T>(read: AdminRead<T>, route: { method: string; path: string; res(v: unknown): v is T }, query = '', keep = false): Promise<void> {
     if (!allowed()) { read.data = null; d.changed(); return; }
@@ -86,11 +96,7 @@ export function createAdminService(d: AdminDeps) {
       if (!currentRequest()) return;
       const status = statusOf(reply);
       if (status === 401 || status === 403) {
-        // Denial on one read closes all surfaces until the account is revalidated.
-        deniedSession = d.account().session; generation++;
-        for (const r of reads) { r.data = null; r.status = 'denied'; }
-        d.changed();
-        await d.refreshAccount(); sync(); return;
+        await deny(); return;
       }
       if (rateLimited(reply)) { read.data = null; read.status = 'rate-limited'; return; }
       const data = reply.kind === 'ok' ? reply.body : null;
@@ -105,11 +111,32 @@ export function createAdminService(d: AdminDeps) {
     loadAccounts: (cursor?: string) => load(accounts, ROUTES.adminAccounts, cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`),
     loadConnections: () => load(connections, ROUTES.adminConnections),
     loadPlaytest: (query: PlaytestQuery) => {
-      const q = new URLSearchParams({ ...query }).toString();
+      const q = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString();
       // Only the next page of the same choice may stand beside the old one. Another choice clears it, also when the request must wait.
       const nextPage = query.cursor !== undefined;
       if (!nextPage) playtest.data = null;
       return load(playtest, ROUTES.adminPlaytest, q && `?${q}`, nextPage);
+    },
+    loadPlaytestNumbers: () => load(numbers, ROUTES.adminPlaytestNumbers, '', true),
+    /** Makes these numbers active for every new playtest match (#3065). `from`: the set the admin changed. A failed save leaves the page as it is. */
+    async savePlaytestNumbers(next: PlaytestSet['numbers'], from: number): Promise<PlaytestSave> {
+      if (saving || !allowed()) return 'failed';
+      if (waiting()) return 'rate-limited';
+      const auth = generation;
+      saving = true;
+      try {
+        const reply = await d.api!.send(ROUTES.adminPlaytestNumbersWrite, { auth: SESSION_ONLY, body: { numbers: next, from } });
+        sync();
+        if (auth !== generation || !allowed()) return 'failed';
+        const status = statusOf(reply);
+        if (status === 401 || status === 403) { await deny(); return 'failed'; }
+        if (status === 409) return 'conflict';
+        if (status === 429) return 'rate-limited';   // the limit of changes alone: the reads go on
+        if (reply.kind !== 'ok' || !ROUTES.adminPlaytestNumbersWrite.res(reply.body)) return 'failed';
+        numbers.request++; numbers.data = reply.body; numbers.status = 'ready';
+        return 'saved';
+      } catch { return 'failed'; }
+      finally { saving = false; d.changed(); }
     },
     syncAuth() { sync(); d.changed(); },
   };

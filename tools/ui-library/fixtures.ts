@@ -18,11 +18,11 @@ import type { FixtureContext } from './types';
 /** The admin port over a fixture view: every call emits `admin.<call>` and changes nothing. */
 export function adminPorts(fixture: FixtureContext, view: AdminView): AdminUi {
   const emit = (name: string, value?: unknown) => fixture.emit({ name, value });
-  return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), loadConnections: async () => emit('admin.loadConnections'), loadPlaytest: async query => emit('admin.loadPlaytest', query), open: () => emit('admin.open') };
+  return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), loadConnections: async () => emit('admin.loadConnections'), loadPlaytest: async query => emit('admin.loadPlaytest', query), loadPlaytestNumbers: async () => emit('admin.loadPlaytestNumbers'), savePlaytestNumbers: async (_numbers, from) => { emit('admin.savePlaytestNumbers', from); return 'failed'; }, open: () => emit('admin.open') };
 }
 
 /** An admin view that is allowed and has read nothing yet; fresh per call, so no two mounts share one view object. */
-export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle' });
+export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle' });
 
 type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants' | 'admin';
 
@@ -44,7 +44,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     replay: id => { const el = document.getElementById(id); if (el) replay(el, true); },
   });
   const session: SessionView = {
-    profile: null, profiles: [], stats: {}, firstMatch: null, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
+    profile: null, profiles: [], stats: {}, firstMatch: null, playtestNumbers: null, mode: paused ? '2p' : 'bot', level: 1, setsMode: 3, turbo: false,
     playerColor: 'Orange', botColorChoice: 'Blau', devs: ['wasd', 'arrows'], playerNames: ['Ada', 'Bo'], coopProf: [null, null],
     inputPreferences: emptyInputPreferences(), bindings: cloneBindings(DEFAULT_BINDINGS), custom: { ...CUSTOM_DEFAULT }, tour: newTournament(),
     fx: { gimmicks: true, clouds: true, sun: true, sea: true, shadows: true, particles: true, fps: false, screenShake: true },

@@ -31,3 +31,13 @@ it('3065 counts changes, keeps refused text, and goes back to now or to standard
   d.discard();
   expect([d.counts().changed, d.draft.spikePower]).toEqual([0, 1.7]);
 });
+it('3065 keeps the changes of the admin when other numbers become active, and puts a set of the history into the fields', () => {
+  const d = createNumberDraft(MOVES_STANDARD);
+  d.put('spikePower', 1.8);
+  d.load({ ...MOVES_STANDARD, diveTicks: 30 });
+  expect([d.draft.spikePower, d.draft.diveTicks, d.now.diveTicks, d.counts().changed]).toEqual([1.8, 30, 30, 1]);
+  d.fill({ ...MOVES_STANDARD, crouchHeight: .4 });
+  expect([d.draft.spikePower, d.draft.crouchHeight, d.counts().changed]).toEqual([MOVES_STANDARD.spikePower, .4, 2]);
+  d.type(NUMBER_FIELDS.find(f => f.id === 'spikePower')!, '999'); d.fill(MOVES_STANDARD);
+  expect([d.counts().refused, d.isStandard()]).toEqual([0, true]);
+});

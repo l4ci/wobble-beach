@@ -20,7 +20,11 @@ export interface PlaytestVoteMessage {
   mode: PlaytestMatch;
   votes: PlaytestThumbs;
   comment: string;
+  /** The set of numbers the player rates (#3065), as `GET /playtest` names it. Absent: version 1 of the moves, from before the sets. */
+  set?: number;
 }
+/** The number of a set, as the server counts them. */
+export const isPlaytestSetNo = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0 && v < 2 ** 31;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // eslint-disable-next-line no-control-regex
@@ -32,13 +36,19 @@ const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 
 /** The exact shape and nothing else, so no other data can come along. A comment may hold line breaks and no other control character. */
 export function isPlaytestVoteMessage(v: unknown): v is PlaytestVoteMessage {
-  return plain(v) && Object.keys(v).length === KEYS.length && KEYS.every(k => Object.hasOwn(v, k))
+  return plain(v) && Object.keys(v).length === KEYS.length + (Object.hasOwn(v, 'set') ? 1 : 0) && KEYS.every(k => Object.hasOwn(v, k))
+    && (!Object.hasOwn(v, 'set') || isPlaytestSetNo(v.set))
     && typeof v.id === 'string' && UUID.test(v.id)
     && (PLAYTEST_DEVICES as readonly unknown[]).includes(v.device) && (PLAYTEST_MATCHES as readonly unknown[]).includes(v.mode)
     && isPlaytestVotes(v.votes)
     && typeof v.comment === 'string' && v.comment.length <= PLAYTEST_COMMENT_MAX && !CONTROL.test(v.comment);
 }
 
-/** Answer of `GET /playtest`: whether the server takes votes now, and whether it pairs playtest players online. */
-export interface PlaytestState { votes: boolean; online?: true }
-export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean' && (v.online === undefined || v.online === true);
+/** A set of numbers of the moves (#3065). Only the shape is checked here; the ranges are the simulation's (`isMovesRules`). */
+export interface PlaytestSet { no: number; numbers: Readonly<Record<string, number>> }
+export const isPlaytestNumbers = (v: unknown): v is PlaytestSet['numbers'] => plain(v) && Object.values(v).every(n => typeof n === 'number' && Number.isFinite(n));
+export const isPlaytestSet = (v: unknown): v is PlaytestSet => plain(v) && isPlaytestSetNo(v.no) && isPlaytestNumbers(v.numbers);
+
+/** Answer of `GET /playtest`: whether the server takes votes now, whether it pairs playtest players online, and the numbers new matches use. `set` null: the server has sets but cannot name the active one now (not readable, or `PLAYTEST=off`), so the game keeps the last one it knows. No `set`: a server from before the sets (#3065), where the standard numbers apply. */
+export interface PlaytestState { votes: boolean; online?: true; set?: PlaytestSet | null }
+export const isPlaytestState = (v: unknown): v is PlaytestState => plain(v) && typeof v.votes === 'boolean' && (v.online === undefined || v.online === true) && (v.set === undefined || v.set === null || isPlaytestSet(v.set));
