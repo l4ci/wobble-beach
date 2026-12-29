@@ -116,7 +116,7 @@ for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online l
   await openPlay(page);
   await page.click('#oc-friend');
   await settle(page);
-  const buttons = await page.locator('#m-online .olcard .btn').evaluateAll(els => els.map(el => {
+  const buttons = await page.locator('#m-online .olcard .btn:visible').evaluateAll(els => els.map(el => {
     const r = el.getBoundingClientRect(), frame = el.closest('#m-online')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return {

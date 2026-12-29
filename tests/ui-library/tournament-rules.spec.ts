@@ -158,7 +158,8 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
     expect(facts.wide, `${where}: popup body has no sideways scroll`).toBe(false);
     for (const control of await page.locator('#t-rules-pop :is([role=combobox], .strip-opt, .swt, .pclose)').all()) {
       await control.evaluate(el => { const panel = el.closest('[role=tabpanel]'); if (panel) document.querySelector<HTMLButtonElement>(`[aria-controls="${panel.id}"]`)!.click(); });
-      await control.scrollIntoViewIfNeeded();
+      // The way the arrow keys and the gamepad scroll: a control behind the tab bar comes out below it.
+      await control.evaluate(el => { el.scrollIntoView({ block: 'nearest' }); });
       await expect(control, `${where}: control in view`).toBeInViewport({ ratio: 1 });
       expect(await control.evaluate(el => {
         const r = el.getBoundingClientRect();

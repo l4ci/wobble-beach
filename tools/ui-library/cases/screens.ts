@@ -550,7 +550,7 @@ const setupCases: LibraryCase[] = [
     [{ state: 'pads-claimed', selector: '#m-pad-claim[data-phase=idle] .pad-claim-name[title]', also: '#m-play:not(:disabled)' }]),
   setup('setup-tournament-match', 'Setup · tournament match', 'The next tournament pairing with its fixed colours and input rows. In a run that started with Custom rules (#1667) the step shows the run\'s copy of the seven rules, locked, never Sets and Tempo from the settings.', { mode: 'tournament' },
     [{ state: 'tournament-match', selector: '#m-vs' },
-      { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([style*="none"])',
+      { state: 'custom-run-locked', selector: '#cu-points [role=combobox]:disabled', text: () => t('menu.setup.to', { n: 21 }), also: '#l-cu-points .lockmark svg', absent: '#r-sets:not([hidden])',
         act: () => { const api = setupApi(), s = api.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.7 }); Object.assign(s, { setsMode: 3, turbo: true }); s.custom.on = false; api.render(); } }],
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two or three options are a joined strip, on and off is a switch, and Reset stands in the bottom row.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },

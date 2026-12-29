@@ -215,7 +215,11 @@
 @media(pointer:coarse){.custom-rule-controls .tabrow{row-gap:calc(44px - var(--ctl-h) + 2 * var(--edge-w))}}
 .custom-rule-controls [role=tab][data-changed=true]::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:4px;border-radius:50%;background:currentColor;vertical-align:middle}
 /* The bar covers the panel's top fade, and a focused row stops below the bar (custom-rule-controls.ts measures it). */
-.custom-rule-controls .tab-head{z-index:2}
+.custom-rule-controls .tab-head{z-index:2;top:calc(-1 * var(--space-2))}   /* a bar that sticks starts below the panel's top padding: take it back */
+/* The longest word of a rule name stays whole (#2865): a dropdown that finds no room beside it moves below the name. */
+.custom-rule-controls .card-row{flex-wrap:wrap}
+.custom-rule-controls .card-row:not(.wraps) > .row-text{flex:1 1 min-content;display:flex;flex-direction:column}
+.custom-rule-controls .card-row .rl{hyphens:manual}
 .custom-rule-controls [role=tabpanel] button{scroll-margin-top:var(--rule-tabs-h,60px)}
 .custom-rule-controls .helppanel{font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
 /* The picture of the chosen arena (#2815): above its two rows in a narrow card, beside them in a wide one. */

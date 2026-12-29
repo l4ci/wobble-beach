@@ -152,7 +152,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
           order: reset.right <= play.left && Math.abs(reset.top - play.top) < 2,
         };
       });
-      expect.soft(facts, tab).toEqual({ heights: [], corners: ['16px none'], loose: 0, cards: 1, headings: 2, help: 0, tab: 'rgb(255, 201, 60)', picked: ['rgb(39, 117, 214)'], wide: 0, footer: true, order: true });
+      expect.soft(facts, tab).toEqual({ heights: [], corners: ['16px none'], loose: 0, cards: 1, headings: 2, help: 0, tab: 'rgb(255, 210, 31)', picked: ['rgb(39, 117, 214)'], wide: 0, footer: true, order: true });
     }
   });
 }

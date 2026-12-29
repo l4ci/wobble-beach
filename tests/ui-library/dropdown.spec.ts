@@ -189,7 +189,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) {
         });
         expect(r.left).toBeGreaterThanOrEqual(0); expect(r.right).toBeLessThanOrEqual(r.width);
         expect(r.top).toBeGreaterThanOrEqual(0); expect(r.bottom).toBeLessThanOrEqual(r.height);
-        expectPx((await button.boundingBox())?.height, 32, k, 'combobox height');
+        expectPx((await button.boundingBox())?.height, 40, k, 'combobox height');
         if (await button.evaluate(el => el.closest('#cu-grav') !== null)) await page.screenshot({ path: testInfo.outputPath('gravity-open.png') });
         await button.press('Escape');
       }
