@@ -8,6 +8,13 @@
 .live-strip-go{flex:none;width:8px;height:8px;border:solid currentColor;border-width:3px 3px 0 0;border-radius:1px;transform:rotate(45deg)}
 @media (hover:hover){.live-strip:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink),0 16px 20px rgba(0,0,0,.2)}}
 .live-strip:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+/* The strip is a row more on the play screen. The zoomed menu is only 667 px high in its own lengths at 1280x800 and 643 at 1280x720: the tiles
+   give their height back first, then the room above the heading, so the last row stays whole. Without the strip nothing changes. */
+#m-sub:has(.live-strip:not([hidden])){--strip-h:var(--app-height,calc(100 * var(--vh)))}
+#m-sub:has(.live-strip:not([hidden])) :is(.modebtn,.mode-career){height:clamp(71px,calc(var(--strip-h) - 620px),84px)}
+@media (min-width:701px) and (min-height:521px){
+  #m-sub:has(.live-strip:not([hidden])):not([hidden]){padding-top:max(calc(9 * var(--vh)),calc(clamp(94px,calc(var(--strip-h) - 549px),116px) + var(--safe-area-top)))}
+}
 /* 375x667: the playtest entry (#2982) is a row of its own below the groups, so the gaps give a little more. The tiles stay in view, the entry may need a scroll (#2976). */
 @media (max-height:700px) and (max-width:639px){#m-sub:has(#playtest-strip:not([hidden])) > .cards{gap:var(--space-2)}#m-sub:has(#playtest-strip:not([hidden])) :is(.modebtn,.mode-career){height:64px}}
 @media (max-height:600px) and (max-width:639px){#m-sub:has(.live-strip:not([hidden])) :is(.modebtn,.mode-career){height:68px}.live-strip{height:40px}}
@@ -24,6 +31,11 @@
   .online-card:has(.oc-acts > :not([hidden])) .live-strip{display:none}
 }
 @media (max-width:360px){.live-strip{gap:var(--space-2);padding-inline:var(--space-2)}.live-strip small{font-size:12px}}
+
+/* 812x375 and 667x375 */
+@media (max-height:385px) and (min-width:640px){
+  .live-strip{height:65px}
+}
 
 /* The eye with the number of spectators. */
 .live-count{display:inline-flex;align-items:center;gap:6px;font-size:15px;line-height:1;font-variant-numeric:tabular-nums}

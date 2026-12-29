@@ -1,4 +1,4 @@
-/* Live matches of others (#2895): their section on Watch with the cards of replays.css, and the spectator's view. */
+/* Live matches of others (#2895): their tab on Watch with the cards of replays.css, and the spectator's view. */
 /* Watch (#3081): two tabs. The number of running matches stands beside the name of the Live tab. */
 #watch-tabs[hidden],#wl-live[hidden],#wl-live [hidden],#rp-own[hidden]{display:none}
 .tab-count{display:inline-block;box-sizing:border-box;min-width:22px;margin-left:6px;padding:0 5px;border:2px solid var(--ink);border-radius:99px;background:#fff;font-size:13px;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
