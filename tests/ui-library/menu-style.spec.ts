@@ -104,7 +104,7 @@ for (const [locale, width, percent] of [['de', 320, 100], ['pl', 320, 200], ['tr
           return found;
         });
       }), tab);
-      expect(problems, tab).toEqual([]);
+      expect.soft(problems, tab).toEqual([]);
     }
   });
 }

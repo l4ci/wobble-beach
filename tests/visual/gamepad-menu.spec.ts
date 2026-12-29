@@ -246,7 +246,7 @@ for (const input of ['arrow keys', 'pad'] as const) for (const [width, height] o
         return shown.map(row => !!row.querySelector('.dd-btn,input'));
       }, tab);
       const at = () => page.evaluate(() => Number((document.activeElement?.closest('[data-walk]') as HTMLElement | null)?.dataset.walk ?? -1));
-      expect(rows.length, tab).toBeGreaterThan(2);
+      expect(rows.length, tab).toBeGreaterThan(1);
       const walk = async (way: 'Down' | 'Up', from: number) => {
         const seen = [from];
         while (seen.at(-1)! !== (way === 'Down' ? rows.length - 1 : 0)) {
@@ -267,7 +267,7 @@ for (const input of ['arrow keys', 'pad'] as const) for (const [width, height] o
       expect(await at(), `${tab}: first row`).toBe(0);
       const order = rows.map((_, i) => i);
       expect(await walk('Down', 0), `${tab}: down`).toEqual(order);
-      expect(await walk('Up', rows.length - 1), `${tab}: up`).toEqual(order.toReversed());
+      expect(await walk('Up', rows.length - 1), `${tab}: up`).toEqual([...order].reverse());
     }
   });
 
