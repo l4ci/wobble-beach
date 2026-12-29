@@ -85,7 +85,7 @@ function playerRate(step: number, picks: readonly RunBonusId[], matches: number)
 export function endlessRivalTest(set: keyof typeof FULL_SETS, steps: readonly number[]): void {
   const rates = new Map<number, number>();
   measured.each(steps)(`the player with all bonuses (${set}) against rival %i`, step => {
-    const rate = playerRate(step, FULL_SETS[set], MATCHES / 2), before = steps[steps.indexOf(step) - 1];
+    const rate = playerRate(step, FULL_SETS[set], MATCHES), before = steps[steps.indexOf(step) - 1];
     rates.set(step, rate);
     console.log(`all bonuses (${set}), rival ${step}: the player wins ${percent(rate)}`);
     if (before !== undefined) expect(rate).toBeLessThan(rates.get(before)!);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_R0, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, NET_TOP, NET_W, NET_X } from '../../../src/config/constants';
+import { BALL_R0, BLOB_SPEED, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, NET_TOP, NET_W, NET_X } from '../../../src/config/constants';
 import { RUN_BONUSES, RUN_BONUS_IDS, isRunRules, RUN_MAX_STEP, RUN_POINTS, runBotLevel, runConfig, runPicksAllowed, runRival, runRivalStart, runVersion } from '../../../src/config/run-bonuses';
 
 const times = (id: string, n: number): string[] => Array<string>(n).fill(id);
@@ -53,6 +53,13 @@ describe('#3094 the rivals after match 18', () => {
       expect([b.rival!.speed > a.rival!.speed, b.rival!.err < a.rival!.err, b.size[1] > a.size[1], b.float[1] > a.float[1]], `match ${step}`).toEqual([true, true, true, true]);
       expect(b.rival!.err).toBeGreaterThan(0);
     }
+  });
+  it('move less than 8 px per tick, the width of the zone in which a bot stands still: a longer step jumps over it and trembles', () => {
+    for (let step = 1; step <= RUN_MAX_STEP; step++) {
+      const c = at(step);
+      expect(BLOB_SPEED * c.rival!.speed * c.speed[1], `match ${step}`).toBeLessThan(8);
+    }
+    for (let level = 0; level <= RUN_BONUSES.boots.levels.length; level++) expect(at(RUN_MAX_STEP, times('boots', level)).speed[1]).toBeLessThanOrEqual(1);
   });
   it('never start with the points that win', () => {
     for (let step = 1; step <= RUN_MAX_STEP; step++) expect(runRivalStart(step), `match ${step}`).toBeLessThan(RUN_POINTS);

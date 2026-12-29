@@ -101,8 +101,9 @@ export const runBotLevel = (step: number): number => step <= 3 ? 0 : step <= 6 ?
  * held jump. Its own aim error goes to 0. Half of it is reached `ENDLESS_HALF` matches later, and every match adds some. The shorter
  * jump and the aim make the rival stronger between bots (`endlessRivalTest`); higher jumps and harder hits made it weaker. The body
  * ends inside the limits of `PAIR_LIMITS`, so the ball has room over it at every net.
+ * The speed stays under 8 px per tick: a bot stands still within 4 px of its target, and a longer step jumps over that zone and trembles.
  */
-const ENDLESS = { speed: 0.5, size: 0.08, float: 0.8 }, ENDLESS_HALF = 20;
+const ENDLESS = { speed: 0.06, size: 0.08, float: 0.8 }, ENDLESS_HALF = 30;
 export function runRival(step: number, v: RunRules['v'] = runVersion(step)): Rival {
   const row = RIVALS[Math.min(step, RIVALS.length) - 1]!, late = Math.min(LATE_SPEED_STEPS, lateSteps(step));
   if (!late) return row;
