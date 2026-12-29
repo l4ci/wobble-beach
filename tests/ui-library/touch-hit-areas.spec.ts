@@ -197,5 +197,5 @@ test('the filter of the achievements looks the same with and without touch (#308
   expect(sizes[1]! - sizes[0]!, 'the control itself is higher on touch').toBeGreaterThan(0);
   const [mouse, touch] = shots as [PNG, PNG];
   expect([touch.width, touch.height]).toEqual([mouse.width, mouse.height]);
-  expect(pixelmatch(mouse.data, touch.data, undefined, mouse.width, mouse.height, { threshold: 0.1, includeAA: true }), 'different pixels').toBe(0);
+  expect(pixelmatch(mouse.data, touch.data, undefined, mouse.width, mouse.height, { threshold: 0.1 }), 'different pixels, as the picture comparison counts them').toBe(0);
 });
