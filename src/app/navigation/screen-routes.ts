@@ -121,7 +121,7 @@ export function createScreenRoutes(d: RouteDeps) {
   let missing = '';
   function show(id: ScreenId): void {
     const back = returning;
-    d.whenMounted(id, () => { d.menu.showContainer(); d.router.show(id); render(id); d.replayScreen(id, back); });
+    d.whenMounted(id, () => { const stood = d.router.standsUnder(id); d.menu.showContainer(); d.router.show(id); render(id); if (!stood) d.replayScreen(id, back); });
   }
   function unavailable(): void { d.notice(t('screens.navigation.unavailable')); show('m-step1'); }
   /** Truly unknown paths only; known-but-gated routes keep `unavailable()`. */

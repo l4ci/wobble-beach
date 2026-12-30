@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
@@ -12,7 +13,7 @@ async function openWheel(page: Page, query: string): Promise<void> {
   await page.clock.install();
   await page.goto(`/dist/index.html?wbdebug=1${query}`);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect.poll(async () => {

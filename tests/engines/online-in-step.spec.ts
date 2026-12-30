@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { testApp } from '../../packages/server/test/test-app';
@@ -56,9 +57,9 @@ async function duel(browser: Browser, clockAlign: boolean, during: (host: Page, 
       await page.click('#m-playbig');
       if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
     }
-    await a!.page.click('#oc-friend'); await rules(a!.page); await a!.page.click('#ol-create');
+    await clickTile(a!.page, '#oc-friend'); await rules(a!.page); await a!.page.click('#ol-create');
     await expect(a!.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
-    await b!.page.click('#oc-friend'); await b!.page.fill('#ol-code', (await a!.page.locator('#os-code').textContent())!); await b!.page.click('#ol-join');
+    await clickTile(b!.page, '#oc-friend'); await b!.page.fill('#ol-code', (await a!.page.locator('#os-code').textContent())!); await b!.page.click('#ol-join');
     for (const s of [a!, b!]) await expect(s.page.locator('#os-title')).toHaveText('Match gefunden', { timeout: 20_000 });
     await a!.page.click('#os-start');
     for (const s of [a!, b!]) await inPhase(s.page, 'playing');

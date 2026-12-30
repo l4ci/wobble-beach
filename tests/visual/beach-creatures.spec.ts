@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS, withDevice } from './presets';
@@ -9,7 +10,7 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
-  await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => {
     window.__tick(100);
     window.__wbDebug!.setGimmicks([{ type: 'clam', x: 470, y: 565, t: 100, dir: 1, done: false, opening: 0, pearl: false }]);
@@ -58,7 +59,7 @@ test('small creature touch halos stay in CSS pixels on a phone @mobile', async (
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
-  await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(100));
   const metrics = [];
   for (const type of ['clam', 'starfish', 'hermitCrab', 'octopus'] as const) {
@@ -92,7 +93,7 @@ for (const touch of [false, true]) test(`hermit crab hides from native ${touch ?
   await seedPage(page, { preset: withDevice(PRESETS.twoPlayersGimmicks!, touch ? 'touch' : 'wasd'), clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.evaluate(() => window.__tick(5));
-  await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => {
     window.__tick(100);
     window.__wbDebug!.setGimmicks([{ type: 'hermitCrab', x: 470, y: 565, t: 100, dir: 1, done: false, v: .22, hiding: 0 }]);

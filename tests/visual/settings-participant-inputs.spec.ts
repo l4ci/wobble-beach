@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -7,7 +8,7 @@ import { openPlay, pickSetupInput } from './menu-entry';
 for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participant inputs still control their own player through Settings @desktop`, async ({ page }) => {
   await seedPage(page, { preset: mode === '2p' ? PRESETS.twoPlayers : PRESETS.tournament, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await openPlay(page); await page.click(`[data-mode="${mode}"]`);
+  await openPlay(page); await clickTile(page, `.modebtn[data-mode="${mode}"]`);
   if (mode === '2p') {
     for (const [side, label] of ['Maus|Mouse', '← ↑ →'].entries()) {
       await pickSetupInput(page.locator('#m-slots > .slot').nth(side).locator(':scope > .chips').last(), new RegExp(label));

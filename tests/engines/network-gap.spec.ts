@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { connect, createServer, type Socket } from 'node:net';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -61,7 +62,7 @@ async function online(page: Page): Promise<void> {
   await dismissFullscreenOffer(page);
   await page.click('#m-playbig');
   if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
-  await page.click('#oc-quick');
+  await clickTile(page, '#oc-quick');
 }
 
 /** Changes of direction and jumps, so that a wrong guess of the other side shows as a correction. */

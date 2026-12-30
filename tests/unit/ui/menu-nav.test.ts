@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { backStep, createOutsideTap, menuBack, outsideTapStep } from '../../../src/ui/menu-nav';
+import { backStep, bindOutsideTap, createOutsideTap, menuBack, outsideTapStep } from '../../../src/ui/menu-nav';
 import { ScreenRouter } from '../../../src/ui/router';
 import { dismissStack } from '../../../src/ui/dismiss-stack';
 import type { ScreenId } from '../../../src/config/screens';
@@ -45,6 +45,20 @@ describe('createOutsideTap: only a tap that starts and ends outside (#1142)', ()
   it('a click on the panel does not close', () => { const g = tap(); g.down(overlay); expect(g.click(board)).toBe(false); });
   it('the press counts for one click only', () => { const g = tap(); g.down(overlay); g.click(overlay); expect(g.click(overlay)).toBe(false); });
   it('cancel discards the press', () => { const g = tap(); g.down(overlay); g.cancel(); expect(g.click(overlay)).toBe(false); });
+});
+
+describe('bindOutsideTap: the second press of a double click (#3084)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const setup = () => {
+    const back = { click: vi.fn() }, on: Record<string, (e: unknown) => void> = {};
+    stubDocument({ getElementById: (id: string) => id === 'br-back' ? back : null });
+    const menu = { addEventListener: (type: string, run: (e: unknown) => void) => { on[type] = run; }, querySelector: () => ({}) } as unknown as HTMLElement;
+    const router = new ScreenRouter(); router.register({ id: 'm-bonus-run', group: 'menu' }, { hidden: false });
+    bindOutsideTap(menu, { router, tourDone: () => false, tourOpen: () => false });
+    return { back, press: (detail: number) => { on.pointerdown!({ target: menu }); on.click!({ target: menu, detail }); } };
+  };
+  it('a press beside the card closes it', () => { const t = setup(); t.press(1); expect(t.back.click).toHaveBeenCalledTimes(1); });
+  it('a card that got smaller under a double click stays open', () => { const t = setup(); t.press(2); expect(t.back.click).not.toHaveBeenCalled(); });
 });
 
 describe('menuBack with an open layer above the screen (#2221)', () => {

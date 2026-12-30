@@ -162,7 +162,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
   if (profile && !options.openClaims) settleClaims(session.stats[profile.id]!, profile);
   if (options.skinParts && profile) profile.skin = { id: 'bumps', parts: [...options.skinParts] } as Profile['skin'];
   if (options.custom) session.custom = { ...session.custom, on: true };
-  if (options.playtest) { ctx.playtest = { load: () => Promise.resolve(), startBot: level => emit('playtest.bot', level) }; session.newsRead.push(...NEWS.map(e => e.id)); }
+  if (options.playtest) { ctx.playtest = { load: () => Promise.resolve(), level: () => 1, pickLevel() {}, startBot: level => emit('playtest.bot', level) }; session.newsRead.push(...NEWS.map(e => e.id)); }
   const q = query as Mutable<typeof query>;
   q.phase = options.paused ? 'paused' : 'menu'; q.menuMode = options.paused ? 'pause' : 'start';
   q.twoHumans = () => twoHumans({ session } as AppState);

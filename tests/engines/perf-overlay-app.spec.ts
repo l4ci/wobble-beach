@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, type Page } from '@playwright/test';
 import { test } from './signaling';
 import { closeOpenedPages, openApp } from './online-player';
@@ -34,7 +35,7 @@ test('shows the real connection to the player with the switch on, and keeps the 
   }
   await a.page.setViewportSize(shown);
 
-  for (const page of [a.page, b.page]) { await page.click('#m-playbig'); await page.click('#oc-quick'); }
+  for (const page of [a.page, b.page]) { await page.click('#m-playbig'); await clickTile(page, '#oc-quick'); }
   await expect.poll(() => phase(a.page), { timeout: 30_000 }).toBe('playing');
   await expect(overlay).toHaveAttribute('data-link', '');
   await expect(overlay.locator('.po-fps')).toHaveText(/^\d+ FPS · \d+\.\d ms$/);

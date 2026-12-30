@@ -6,7 +6,7 @@ import { waitForBuildBoot } from './wait-for-state';
 import { openPlay } from './menu-entry';
 
 for (const active of [true, false]) {
-  test(`Weekend Bonus built home and play ${active ? 'active' : 'inactive'} @desktop @mobile`, async ({ page }) => {
+  test(`Weekend Bonus built home ${active ? 'active' : 'inactive'} @desktop @mobile`, async ({ page }) => {
     await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
     // Deterministic harness base is Thursday; shift only the wall clock to Sunday for the active scenario.
     await page.addInitScript(enabled => {
@@ -21,12 +21,9 @@ for (const active of [true, false]) {
     if (active) await expect(home.locator('.wk-x2, .wk-ribbon')).toHaveText(['×2', 'Weekend']);
     else await expect(home).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`weekend-home-${active}.png`) });
+    // The PLAY panel covers the medal and has none of its own (#3084).
     await openPlay(page);
-    await finishAnimations(page);
-    const play = page.locator('#m-sub .weekend-bonus');
-    if (active) await expect(play.locator('.wk-x2')).toHaveText('×2');
-    else await expect(play).toHaveCount(0);
-    await page.screenshot({ path: test.info().outputPath(`weekend-play-${active}.png`) });
+    await expect(page.locator('.weekend-bonus:visible')).toHaveCount(0);
     expect(await page.locator('body').evaluate(el => el.scrollWidth <= innerWidth)).toBe(true);
   });
 }
@@ -38,20 +35,17 @@ test('Weekend Bonus badge: arrow focus, Enter opens, Escape returns the focus @d
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/dist/index.html');
   await expect(page.locator('#m-playbig')).toBeVisible();
-  for (const [screen, start] of [['#m-step1', '#m-event'], ['#m-sub', '#weekly-event-toggle']] as const) {
-    if (screen === '#m-sub') await openPlay(page);
-    await finishAnimations(page);
-    const badge = page.locator(`${screen} .weekend-bonus`);
-    await page.locator(start).focus();
-    await page.keyboard.press('ArrowUp');
-    await expect(badge).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.locator(`${screen} .weekend-pop`)).toBeVisible();
-    await expect(page.locator(`${screen} .weekend-pop .pclose`)).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(page.locator(`${screen} .weekend-pop`)).toHaveCount(0);
-    await expect(badge).toBeFocused();
-  }
+  await finishAnimations(page);
+  const badge = page.locator('#m-step1 .weekend-bonus');
+  await page.locator('#m-event').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(badge).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#m-step1 .weekend-pop')).toBeVisible();
+  await expect(page.locator('#m-step1 .weekend-pop .pclose')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-step1 .weekend-pop')).toHaveCount(0);
+  await expect(badge).toBeFocused();
 });
 
 /** The built app on a Sunday at `width`x`height`; the medal arrives a moment after the home screen. */
@@ -109,15 +103,14 @@ test('Weekend medal loads after the home screen and is tried again when its file
   await expect(page.locator('#m-playbig')).toBeVisible();
   // The build's preload link asks for the first address too. A second address is asked for only after an import was rejected.
   const again = page.waitForEvent('requestfailed', request => /weekend-medal-.*\?/.test(request.url()));
-  await openPlay(page);
+  const visitHome = async () => { await page.click('#settings-button'); await page.click('#m-settings-back'); await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false); };
+  await visitHome();
   await again;
   await expect(page.locator('.weekend-bonus')).toHaveCount(0);
-  await page.click('#m-sub-back');
-  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   expect(failed.size, 'two addresses failed').toBeGreaterThanOrEqual(2);
   blocked = false;
-  await openPlay(page);
-  const medal = page.locator('#m-sub .weekend-bonus');
+  await visitHome();
+  const medal = page.locator('#m-step1 .weekend-bonus');
   await expect(medal).toBeVisible();
   await expect(medal, 'the medal arrives with its styles').toHaveCSS('position', 'absolute');
   // WebKit keeps the failure of each address, so the third try needs one that never failed.

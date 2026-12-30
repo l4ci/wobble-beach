@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
@@ -59,7 +60,7 @@ test('an invitation waits behind an open native dialog and shows when it closes 
 test('an invitation waits while the bracket on this device covers the menu @desktop', async ({ page }) => {
   const server = await boot(page);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="tournament"]');
+  await clickTile(page, '.modebtn[data-mode="tournament"]');
   await page.click('#t-players .slot.add');
   await page.click('#t-start');
   await expect(page.locator('#tour')).toBeVisible(); await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);

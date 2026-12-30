@@ -1,8 +1,10 @@
+import { clickTile } from '../support/play-panel';
 import { MOVES_STANDARD } from '../../src/config/moves';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { accountJson } from './panel-boot';
+import { pickLang } from './settings-lang';
 import type { AdminStats } from '../../packages/shared';
 import { expectBooted } from './wait-for-state';
 import { CONNECT_FAILURE_REASONS } from '../../packages/shared/src/protocol/connect-failure';
@@ -32,7 +34,7 @@ const stats: AdminStats = {
   rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: Array.from({ length: 30 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, 5 + index)).toISOString().slice(0, 10), code: index < 28 ? null : index, quick: index < 28 ? null : 0, coverage: index < 28 ? 'uninstrumented' : 'incomplete' })) },
 };
 type Lang = 'de' | 'en' | 'da' | 'es' | 'fr' | 'it' | 'pl' | 'tr';
-async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true, publishedNames = false) {
+async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true, publishedNames = false, address = '') {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   let botStats = stats.bots;
   const sets: { set: number; numbers: typeof MOVES_STANDARD }[] = [{ set: 1, numbers: MOVES_STANDARD }];
@@ -78,7 +80,7 @@ async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true
     if (path === '/api/admin/stats') return route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, bots: botStats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} });
     return undefined;
   } });
-  await page.goto('/dist-cloud/index.html');
+  await page.goto(`/dist-cloud/index.html${address}`);
   await expectBooted(page);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
   return { errors, hits, sets, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; }, bots(value: AdminStats['bots']) { botStats = value; } };
@@ -519,7 +521,7 @@ test('3065 a trial given up shows its end, saves nothing and leads back to the n
   expect(await visits()).not.toMatch(/match-(start|end)/);
   // The counter-check: a normal match against the bot is reported.
   await page.goto('/dist-cloud/index.html?wbdebug=1&next'); await expectBooted(page);
-  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await page.click('#m-playbig'); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase), { timeout: 15_000 }).toBe('play');
   expect(await visits()).toContain('match-start');
   expect(state.errors).toEqual([]);
@@ -561,4 +563,63 @@ test('3065 a trial does not start when the page was left while its code loaded @
   await page.locator('#admin-tab-home').click(); await expect(page.locator('#admin-numbers')).toBeHidden();
   go(); await page.waitForLoadState('networkidle');
   expect(await phase()).toBe('menu'); await expect(page.locator('#m-admin')).toBeVisible(); await expect(page.locator('#trial-bar')).toBeHidden();
+});
+
+// #3129: the admin texts are a file of their own, which only the admin screens fetch.
+const ADMIN_TEXTS = /\/assets\/lang-(\w+)-admin-[\w-]{8}\.js$/;
+/** An admin text that is shown as its key. */
+const ADMIN_KEY = /\badmin\.[a-zA-Z]/;
+test('3129 the admin texts come with the first admin screen, and Settings stays on show meanwhile @desktop', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; }), asked: string[] = [];
+  await page.route(ADMIN_TEXTS, async route => { asked.push(ADMIN_TEXTS.exec(route.request().url())![1]!); await held; await route.continue(); });
+  const state = await setup(page, 'de', true, false, '?wblazy=1');
+  await openSettings(page);
+  await expect(page.locator('#r-admin')).toContainText('Admin');
+  await expect(page.locator('#r-admin')).not.toContainText(ADMIN_KEY);
+  expect(asked).toEqual([]);
+  await page.click('#settings-admin');
+  await expect.poll(() => asked).toEqual(['de']);
+  await expect(page.locator('#m-settings')).toBeVisible();   // no empty card while the texts are on their way
+  await expect(page.locator('#m-admin')).toHaveCount(0);
+  release();
+  await expect(page.locator('#m-admin')).toBeVisible();
+  await page.locator('#admin-tab-accounts').click();
+  await expect(page.locator('#admin-figures')).toContainText('Historische Konten');
+  expect(await page.locator('#m-admin').innerText()).not.toMatch(ADMIN_KEY);
+  expect(state.errors).toEqual([]);
+});
+
+test('3129 a language change after the admin screen brings its texts along @desktop', async ({ page }) => {
+  await setup(page, 'de', true, false, '?wblazy=1');
+  await openAdmin(page);
+  await expect(page.locator('#m-admin')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  const asked = page.waitForRequest(request => ADMIN_TEXTS.exec(request.url())?.[1] === 'pl');
+  await pickLang(page, 'Polish / Polski');
+  await asked;
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
+  await page.click('#settings-admin');
+  await expect(page.locator('#m-admin')).toBeVisible();
+  await page.locator('#admin-tab-accounts').click();
+  await expect(page.locator('#admin-figures dt').first()).toBeVisible();
+  const text = await page.locator('#m-admin').innerText();
+  expect(text).not.toMatch(ADMIN_KEY);
+  expect(text).not.toContain('Historische Konten');
+});
+
+test('3129 admin texts that fail to load say so, and the retry opens the screen @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  await setup(page, 'de', true, false, '?wblazy=1');
+  await page.route(ADMIN_TEXTS, route => route.abort('internetdisconnected'));
+  await openAdmin(page);
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#m-admin')).toHaveCount(0);
+  await page.unroute(ADMIN_TEXTS);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#m-admin')).toBeVisible();
+  expect(await page.locator('#m-admin').innerText()).not.toMatch(ADMIN_KEY);
 });

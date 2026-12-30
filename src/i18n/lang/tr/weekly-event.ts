@@ -22,7 +22,6 @@ export const trWeeklyEvent = {
   "event.remainingHours": "{hours}{hours||} saat ve {minutes}{minutes||} dakika kaldı",
   "event.remainingMinutes": "{minutes}{minutes||} dakika kaldı",
   "event.shortDays": "{days}g {hours}sa", "event.shortHours": "{hours}sa {minutes}dk", "event.shortMinutes": "{minutes}dk",
-  "event.bannerDays": "{days}{days||} gün", "event.bannerHours": "{hours} sa", "event.bannerMinutes": "{minutes} dk",
   "event.format": "1 set 15'e kadar · 2 puan fark · en fazla 3 vuruş",
   'event.ends': 'Bitiş: {date}, {time}',
   "event.difficulty": "Bot zorluğu",

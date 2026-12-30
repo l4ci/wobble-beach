@@ -3,7 +3,7 @@ import { cloudOf } from '../cloud-fixture';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 export { order } from './screens.decl';
 import type { LibraryCase, StateExpectation, FixtureContext } from '../types';
-import { bonusRunPorts, careerPorts, economyPorts, screenModel, tourPlayers, weeklyEventPorts, type ScreenOptions } from '../screen-fixture';
+import { bonusRunPorts, careerPorts, economyPorts, screenModel, tourPlayers, type ScreenOptions } from '../screen-fixture';
 import { serviceModel, type ServiceOptions } from '../net-fixture';
 import { getLang, t } from '../../../src/i18n';
 import { NEWS, type NewsEntry, type NewsText } from '../../../src/data/news';
@@ -14,13 +14,13 @@ import { HOME_NEWS_UNREAD, MIDDLE_NEWS, NEWEST_NEWS, NEWS_CLOCK, OLDEST_NEWS } f
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import type { ScreenRouter } from '../../../src/ui/router';
 import { click, wait, until } from '../acts';
-import { cardRoot, mountHomeMenu, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
+import { cardRoot, mountHomeMenu, mountPlayPanel, playtestPorts, PORTS_NOTE as FIXTURE_NOTE, screenSrc as src, showToolbar } from '../case-setup';
 import type { ScreenId } from '../../../src/config/screens';
+import type { PlayTile } from '../../../src/config/play-tiles';
 import type { AgainMode } from '../../../src/profile/play-history';
 import type { OpenMatchPorts } from '../../../src/ui/contracts/open-match';
 import { PODIUM_MIN_WINS } from '../../../src/config/rules';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
-import { weeklyEventAt } from '@wobble/shared/protocol';
 
 const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const key = (target: EventTarget, name: string): void => { target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })); };
@@ -186,7 +186,7 @@ const homeCases: LibraryCase[] = [
     { profile: true, purist: true }, [
       { state: 'purist-no-dock', selector: '.home-nav.bare #m-playbig', absent: '#m-friends1:not([hidden])' },
     ]),
-  home('home-event', 'Home · weekly event chip', 'The event button above the bar shows the name and the time left of this week\'s event; it opens the play screen with the event details. The clock is pinned (fixture port).',
+  home('home-event', 'Home · weekly event chip', 'The event button above the bar shows the name and the time left of this week\'s event; it opens the event details (weekly-event cases). The clock is pinned (fixture port).',
     { profile: true, weeklyEvent: true }, [
       { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-name:not(:empty)' }, { state: 'event-chip', selector: '#m-event:not([hidden]) #m-event-time:not(:empty)' },
     ]),
@@ -266,143 +266,159 @@ const homeCases: LibraryCase[] = [
 ];
 
 // ---------------------------------------------------------------- Mode select
-/** The event week whose name is the longest in the current language, one minute after it starts. */
-function longestEventClock(): number {
-  const weeks = Array.from({ length: 6 }, (_, i) => weeklyEventAt(Date.parse('2026-11-12T12:00:00Z') + i * 604800000));
-  const longest = weeks.reduce((a, b) => t(b.nameKey).length > t(a.nameKey).length ? b : a);
-  return longest.startsAt + 60000;
-}
-/** Clocks in that week for the widest form of each unit: "6 days", "23 h" and "59 min" (the short countdown shows only the largest unit). */
-function countdownClocks(start: number): number[] {
-  const end = weeklyEventAt(start).endsAt;
-  return [start, end - (23 * 60 + 59) * 60000, end - 59 * 60000];
-}
-async function mountModes(fixture: FixtureContext, options: ServiceOptions, event: false | 'default' | 'long-name' = false, careerStep?: number): Promise<void> {
-  // The service model gives the Online card its online view and emitting online actions.
-  const [{ mountModeSelect }, model] = await Promise.all([import('../../../src/ui/screens/mode-select'), serviceModel(fixture, options)]);
+/** The panel opens on `last`; the Online cases open on their tab with Quick match. */
+async function mountModes(fixture: FixtureContext, options: ServiceOptions, { last, careerStep, playtest }: { last?: PlayTile; careerStep?: number; playtest?: boolean } = {}): Promise<void> {
+  // The service model gives the Online tiles their online view and emitting online actions.
+  const model = await serviceModel(fixture, options);
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
   model.ctx.career = careerPorts(fixture);
   model.ctx.bonusRun = bonusRunPorts(fixture);
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
-  let clock = event === 'long-name' ? longestEventClock() : Date.parse('2026-11-12T12:00:00Z');
-  if (event) {
-    model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
+  if (playtest) {   // its card opens from the fourth tile: emitted
+    model.ctx.playtest = playtestPorts(fixture);
+    model.ctx.actions.openPlaytest = () => fixture.emit({ name: 'playtest.open' });
   }
-  const modes = mountModeSelect(menuRoot(), model.ctx);
-  model.ctx.router.register(modes.def, modes.el);
-  model.ctx.router.show('m-sub');
-  modes.render();
-  // As in the game: no match to return to, so the menu button hides and the shared gear sits left of the Back X (#2309).
-  document.getElementById('menubtn')!.classList.add('hidden');
-  showToolbar(model.ctx);
-  if (event === 'long-name') {
-    // The widest countdown differs by language (de "23 Std." is wider than "6 Tage"): measure each form in the real banner and keep the widest.
-    await document.fonts.ready;
-    const countdown = modes.el.querySelector<HTMLElement>('#weekly-event-toggle [data-event-countdown]')!;
-    const widths = countdownClocks(clock).map(at => { clock = at; modes.render(); return { at, width: countdown.getBoundingClientRect().width }; });
-    clock = widths.reduce((a, b) => b.width > a.width ? b : a).at; modes.render();
-  }
+  await mountPlayPanel(model.ctx, last);
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
 const careerEntrySources = [src('mode-select.ts', 'mountModeSelect', '#mode-career'), { file: 'src/ui/screens/career-model.ts', symbol: 'careerEntry' }];
 const lastBoss = CAREER_OPPONENTS[CAREER_OPPONENTS.length - 1]!;
-const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '.online-card')];
+const onlineCardSources = [{ file: 'src/ui/components/online-card.ts', symbol: 'mountOnlineCard' }, { file: 'src/ui/components/online-card.ts', symbol: 'onlineCardModel' }, src('mode-select.ts', 'mountModeSelect', '#mg-online')];
+const tabOpen = (tab: string, panel: string, others: string) => `.play-board > #play-tabs[role="tablist"]:has(> #play-tab-${tab}[aria-selected="true"]) ~ #${panel}[role="tabpanel"][aria-labelledby="play-tab-${tab}"]:not([hidden])${others}`;
 const modeCases: LibraryCase[] = [
   {
-    ...decl('mode-select'), title: 'Mode select · event banner and the three groups', group: 'Screens', description: `The play screen: the weekly event banner, then Online (Quick-Match, Ranked and Freund einladen: three tiles of one size in one row, #2588), Allein (Gegen Bot, Bot vs Bot and the Karriere card, as big as the bot tiles, with the next opponent's look and name, #1818), Zu zweit an einem Gerät (2 Spieler, Turnier), nothing scrolls at 390×844. The tiles enter together in 300 ms (250 ms on return); a press during the entrance stays with its tile. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. Tap the banner for the event popup (weekly-event cases). Click on a tile emits mode.pick. ${FIXTURE_NOTE}`,
+    ...decl('mode-select'), title: 'PLAY panel · Solo', group: 'Screens', description: `The panel above the bar of the home screen (#3084): three tabs, one row of tiles (two rows on an upright phone), the same height in every tab. A player without a match finds Solo with Career in yellow. The career tile has the next opponent in its picture and as its tag. PLAY, the X, Escape, Back and a tap beside the panel close it. Pick Portrait 390×844 or Landscape 844×390 in the viewport control. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'],
-    obligations: ['Pointer hover/press art over the scene backdrop is not part of this frame; portrait and landscape geometry is selectable via the viewport control.'],
-    capabilities: 'Real mode-select factory with a fixture weekly event port.',
+    obligations: ['The wobble behind the panel is part of the canvas and not of this frame.'],
+    capabilities: 'Real mode-select factory over the real home screen.',
     expectations: [
-      { state: 'all-modes', selector: '#m-sub .cards > .weekly-event:first-child + #mg-online + #mg-solo + #mg-local:last-child' },
-      { state: 'event-banner', selector: '#weekly-event-toggle[aria-haspopup="dialog"][aria-expanded="false"]' },
-      ...(['bot', 'bots', '2p', 'tournament'] as const).map(mode => ({ state: mode, selector: `button.modebtn[data-mode="${mode}"]`, role: 'button' })),
-      { state: 'career', selector: '#mg-solo > .tiles > #mode-run + #mode-career[data-mode="career"]:not([hidden]) > .mode-name + #mode-career-next', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
+      { state: 'tab-solo', selector: tabOpen('solo', 'mg-solo', ''), absent: '#m-sub h2, #mg-online:not([hidden]), #mg-local:not([hidden])' },
+      { state: 'tab-solo', selector: '#play-tab-solo[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.groupSolo') },
+      { state: 'tab-solo', selector: '#m-step1.covered #m-playbig[aria-expanded="true"]', role: 'button' },
+      { state: 'bot', selector: '#mg-solo > .modebtn[data-mode="bot"]:first-child', role: 'button', text: () => t('menu.mode.bot') },
+      { state: 'career', selector: '#mg-solo > .modebtn[data-mode="bot"] + #mode-career.on[aria-current="true"]:not([hidden]) > .mode-tag', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
-      { state: 'online-search-tiles', selector: '#oc-quick.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-i18n="menu.online.quick"]' },
-      { state: 'online-search-tiles', selector: '#oc-ranked.modebtn > .mode-scene[aria-hidden="true"] + .mode-name#oc-ranked-name' },
-      { state: 'online-search-tiles', selector: '#oc-friend.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-i18n="menu.online.friend"]' },
-      { state: 'online-card', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby]) #oc-quick', role: 'button' },
-      ...([['group-solo', 'mg-solo', 'mg-solo-title', 'menu.mode.groupSolo', ['bot', 'bots']], ['group-local', 'mg-local', 'mg-local-title', 'menu.mode.groupLocal', ['2p', 'tournament']]] as const).flatMap(([state, id, heading, key, modes]) => [
-        { state, selector: `#${id}[role="group"][aria-labelledby="${heading}"] > h2#${heading}.mode-group-title:first-child`, text: () => t(key) },
-        // The Bonus Run and the career stand between the two bot tiles (#1818, #2976).
-        { state, selector: `#${id} > .tiles > ${modes.map((m, i) => `.modebtn[data-mode="${m}"]${i === 0 ? ':first-child' : ''}${i === modes.length - 1 ? ':last-child' : ''}`).join(' ~ ')}`, role: 'button' },
-      ]),
-      { state: 'group-solo', selector: '#mg-solo > .tiles > .modebtn[data-mode="bot"] + #mode-run:not([hidden]) + #mode-career #mode-career-next' },
-      { state: 'group-solo', selector: '#mode-run #mode-run-sub', text: () => t('menu.mode.runSub') },
-      { state: 'group-online', selector: '#mg-online[role="group"][aria-labelledby="oc-title"] > h2#oc-title.mode-group-title:first-child', text: () => t('menu.online.title'), absent: '.online-card #oc-title' },
+      { state: 'run', selector: '#mode-career + #mode-run:not([hidden]) > .mode-name', text: () => t('menu.mode.run') },
+      { state: 'bots', selector: '#mode-run + .modebtn[data-mode="bots"]:last-child', role: 'button', text: () => t('menu.mode.bots') },
     ],
-    mount: fixture => mountModes(fixture, {}, 'default'),
+    mount: fixture => mountModes(fixture, {}),
   },
   {
-    ...decl('mode-select-career-complete'), title: 'Mode select · career complete', group: 'Screens', description: `The career card (#1725, #1818) once every opponent is beaten: the name line reads the complete state, the art shows the final boss's look; it still opens the career (emits career.open). ${FIXTURE_NOTE}`,
+    ...decl('mode-select-two'), title: 'PLAY panel · Two players', group: 'Screens', description: `The third tab has two tiles in the middle and the height of the others. The tournament was played last and is yellow. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory over the real home screen.',
+    expectations: [
+      { state: 'tab-two', selector: tabOpen('two', 'mg-local', ''), absent: '#mg-online:not([hidden]), #mg-solo:not([hidden])' },
+      { state: 'tab-two', selector: '#play-tab-two[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.groupTwo') },
+      { state: '2p', selector: '#mg-local > .modebtn[data-mode="2p"]:first-child:not(.on)', role: 'button', text: () => t('menu.mode.2p') },
+      { state: 'tournament', selector: '#mg-local > .modebtn[data-mode="tournament"].on:last-child', role: 'button', text: () => t('menu.mode.tour') },
+    ],
+    mount: fixture => mountModes(fixture, {}, { last: 'tournament' }),
+  },
+  {
+    ...decl('mode-select-playtest'), title: 'PLAY panel · Playtest', group: 'Screens', description: `The fourth tab, there only while a playtest runs (#2982): a match against the bot, the two ways to play online among its players, and the card with the new moves. Vs Bot was played last and is yellow. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: ['A playtest that ends, and the way back from a match, a search and the card, are covered by tests/unit/ui/play-panel.test.ts and tests/visual/playtest.spec.ts.'], capabilities: 'Real mode-select factory over the real home screen; fixture playtest whose server pairs its players.',
+    viewports: { phone: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } },
+    expectations: [
+      { state: 'tab-playtest', selector: tabOpen('playtest', 'mg-playtest', ''), absent: '#mg-online:not([hidden]), #mg-solo:not([hidden]), #mg-local:not([hidden])' },
+      { state: 'tab-playtest', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
+      { state: 'tab-playtest', selector: '#play-pt-bot.on:first-child', role: 'button', text: () => t('menu.mode.bot') },
+      { state: 'tab-playtest', selector: '#play-pt-quick:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'tab-playtest', selector: '#play-pt-friend:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.friend') },
+      { state: 'tab-playtest', selector: '#play-pt-moves:last-child', role: 'button', text: () => t('menu.mode.playtestMoves') },
+      { state: 'phone', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
+      { state: 'landscape', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
+    ],
+    mount: fixture => mountModes(fixture, {}, { last: 'pt-bot', playtest: true }),
+  },
+  {
+    ...decl('mode-select-playtest-unreachable'), title: 'PLAY panel · Playtest, server unreachable', group: 'Screens', description: `The two online tiles are locked with the reason as their title, and a press names it; the bot and the card with the moves stay open. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture online view with reach unreachable.',
+    expectations: [
+      { state: 'playtest-unreachable', selector: '#play-pt-quick.locked[aria-disabled="true"][title]', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'playtest-unreachable', selector: '#play-pt-friend.locked[aria-disabled="true"][title]', role: 'button', text: () => t('menu.online.friend') },
+      { state: 'playtest-unreachable', selector: '#play-pt-bot:not(.locked)', role: 'button', text: () => t('menu.mode.bot') },
+    ],
+    mount: fixture => mountModes(fixture, { online: { reach: 'unreachable' } }, { last: 'pt-bot', playtest: true }),
+  },
+  {
+    ...decl('mode-select-playtest-over'), title: 'PLAY panel · Playtest over', group: 'Screens', description: `The last match was one of a playtest that ended since: the panel has three tabs again and opens on Solo with Career in yellow. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory over the real home screen; no playtest port.',
+    expectations: [
+      { state: 'playtest-over', selector: tabOpen('solo', 'mg-solo', ''), absent: '#play-tab-playtest, #mg-playtest:not([hidden])' },
+      { state: 'playtest-over', selector: '#mode-career.on', role: 'button' },
+    ],
+    mount: fixture => mountModes(fixture, {}, { last: 'pt-bot' }),
+  },
+  {
+    ...decl('mode-select-career-complete'), title: 'PLAY panel · career complete', group: 'Screens', description: `The career tile (#1725, #1818) once every opponent is beaten: the tag reads the complete state, the art shows the final boss's look; it still opens the career (emits career.open). ${FIXTURE_NOTE}`,
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture profile at career step 20, emitting career port.',
     expectations: [
       { state: 'career-complete', selector: '#mode-career #mode-career-next', text: () => t('screens.career.entryDone') },
       { state: 'career-complete', selector: `#mode-career > .mode-scene[data-drawn="career ${lastBoss.skin.parts[0]}"][data-ready]` },
     ],
-    mount: fixture => mountModes(fixture, { profile: true }, false, CAREER_OPPONENTS.length),
+    mount: fixture => mountModes(fixture, { profile: true }, { careerStep: CAREER_OPPONENTS.length }),
   },
   {
-    ...decl('mode-select-purist'), title: 'Mode select · Purist', group: 'Screens', description: `Purist hides the career with the rest of the progression (#1725): the Allein group keeps Gegen Bot, the Bonus Run and Bot vs Bot, which share the row. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-purist'), title: 'PLAY panel · Purist', group: 'Screens', description: `Purist hides the career with the rest of the progression (#1725): Solo keeps Vs Bot, the Bonus Run and Bot vs Bot, and Vs Bot is yellow without a match. ${FIXTURE_NOTE}`,
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory with the Purist setting on.',
     expectations: [
-      { state: 'purist', selector: '#mg-solo > .tiles > #mode-run:not([hidden]) ~ .modebtn[data-mode="bots"]:last-child', absent: '#mode-career:not([hidden])' },
+      { state: 'purist', selector: '#mg-solo > .modebtn[data-mode="bot"].on ~ #mode-run:not([hidden]) ~ .modebtn[data-mode="bots"]:last-child', absent: '#mode-career:not([hidden])' },
     ],
     mount: fixture => mountModes(fixture, { purist: true }),
   },
   {
-    ...decl('mode-select-event-long-name'), title: 'Mode select · banner with the longest event name', group: 'Screens', description: `The 48 px event banner with the longest event name of the current language and its widest countdown (6 days, 23 h or 59 min, measured in the banner), name and countdown on one line, the badge on its edge. Pick Portrait 320×568 in the viewport control. ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory with a fixture weekly event port set to the week of the longest name, one minute after its start.',
-    expectations: [
-      { state: 'banner-long-name', selector: '#weekly-event-toggle [data-event-name]', text: () => { const clock = longestEventClock(); return t(weeklyEventAt(clock).nameKey); } },
-      { state: 'banner-long-name', selector: '.weekly-event > .event-badge + #weekly-event-toggle [data-event-name] + [data-event-countdown]' },
-    ],
-    mount: fixture => mountModes(fixture, {}, 'long-name'),
+    ...decl('mode-select-match-running'), title: 'PLAY panel · match in progress', group: 'Screens', description: `A bot match in progress (#2407) closes Vs Bot, Career and the Bonus Run, each with the reason. The card of that match stands on the home screen only. ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; a fixed match in progress, no store.',
+    expectations: ['.modebtn[data-mode="bot"]', '#mode-career', '#mode-run'].map(tile => ({ state: 'locked', selector: `${tile}.locked[aria-disabled="true"]`, attribute: ['title', () => t('screens.menu.openMatchBlocked')] as const })),
+    mount: async fixture => {
+      const { ctx } = await serviceModel(fixture, { account: 'signed-in', profile: true }), now = Date.parse('2026-12-14T12:00:00Z');
+      ctx.career = careerPorts(fixture); ctx.bonusRun = bonusRunPorts(fixture);
+      ctx.openMatch = { view: () => ({ state: 'open', opponent: 'Mia', sets: [1, 0], score: [7, 5], expiresAt: now + 3_600_000 }), now: () => now, continue() {}, giveUp() {} };
+      await mountPlayPanel(ctx, 'bot');
+    },
   },
   {
-    ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online tiles before the solo and local modes, signed in, no leaderboard place known: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby; the three are tiles of one size in one row, Ranked shows its name alone. The leaderboard is the icon on the home screen. ${FIXTURE_NOTE}`,
+    ...decl('online-card'), title: 'Online card · signed in', group: 'Screens', description: `The Online tab of the PLAY panel, signed in, no leaderboard place known: Quick-Match and Ranked start a search (emit online.quick, online.ranked), Freund einladen opens the lobby, Turnier its room; Ranked shows its name alone. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view, signed-in account and emitting online actions, no weekly event port.',
     expectations: [
-      { state: 'default', selector: '#m-sub .cards > #mg-online:first-child + #mg-solo + #mg-local:last-child' },
+      { state: 'default', selector: tabOpen('online', 'mg-online', ' > #oc-quick.on'), absent: '#mg-solo:not([hidden]), #mg-local:not([hidden])' },
       { state: 'default', selector: '#oc-quick.modebtn > .mode-scene[aria-hidden="true"][data-ready]' },
-      { state: 'default', selector: '#oc-ranked.modebtn > .mode-scene[aria-hidden="true"] + .mode-name[data-fit]' },
-      { state: 'default', selector: '#mg-online > #oc-title + .online-card:not([aria-labelledby])' },
-      { state: 'default', selector: '#mg-online > #oc-title', text: () => t('menu.online.title') },
-      { state: 'default', selector: '.online-card #oc-quick.modebtn:enabled', role: 'button', text: () => t('menu.online.quick') },
-      { state: 'default', selector: '.online-card #oc-ranked.modebtn:enabled', role: 'button', text: () => t('menu.online.ranked') },
-      { state: 'default', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
+      { state: 'default', selector: '#oc-ranked.modebtn > .mode-scene[aria-hidden="true"] ~ .mode-name[data-fit]' },
+      { state: 'default', selector: '#play-tab-online[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.online') },
+      { state: 'default', selector: '#mg-online #oc-quick.modebtn:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'default', selector: '#mg-online #oc-ranked.modebtn:enabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'default', selector: '#mg-online #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
       { state: 'default', selector: '#oc-quick.modebtn + #oc-ranked.modebtn + #oc-friend.modebtn + #oc-cup.modebtn > .mode-scene[aria-hidden="true"][data-ready]' },
-      { state: 'default', selector: '.online-card #oc-cup:enabled', role: 'button', text: () => t('cup.title') },
+      { state: 'default', selector: '#mg-online #oc-cup:enabled', role: 'button', text: () => t('cup.title') },
       // Without a place Ranked shows only its name; the leaderboard link is gone from the card.
-      { state: 'default', selector: '#oc-ranked #oc-ranked-place[hidden]', absent: '.online-card #oc-leaderboard, .online-card .oc-link, #oc-ranked-place:not([hidden])' },
+      { state: 'default', selector: '#oc-ranked #oc-ranked-place[hidden]', absent: '#mg-online #oc-leaderboard, #mg-online .oc-link, #oc-ranked-place:not([hidden])' },
     ],
-    mount: fixture => mountModes(fixture, { account: 'signed-in' }),
+    mount: fixture => mountModes(fixture, { account: 'signed-in' }, { last: 'quick' }),
   },
   {
-    ...decl('online-card-rank'), title: 'Online card · Ranked with the leaderboard place', group: 'Screens', description: `Signed in with a leaderboard place: Ranked shows the place below its name in the profile header's wording (the same board read, #2588); the tile keeps its height. ${FIXTURE_NOTE}`,
+    ...decl('online-card-rank'), title: 'Online card · Ranked with the leaderboard place', group: 'Screens', description: `Signed in with a leaderboard place: Ranked shows the place as its tag in the profile header's wording (the same board read, #2588); the tile keeps its height. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture signed-in account and a public leaderboard view with the profile listed at place 12.',
     expectations: [
-      { state: 'ranked-place', selector: '.online-card #oc-ranked:enabled > .mode-name + #oc-ranked-place.mode-sub:not([hidden])', text: () => t('screens.profile.rank', { rank: 12 }) },
-      { state: 'ranked-place', selector: '.online-card #oc-ranked:enabled > .mode-name', text: () => t('menu.online.ranked') },
+      { state: 'ranked-place', selector: '#mg-online #oc-ranked:enabled > #oc-ranked-place.mode-tag:not([hidden])', text: () => t('screens.profile.rank', { rank: 12 }) },
+      { state: 'ranked-place', selector: '#mg-online #oc-ranked:enabled > .mode-name', text: () => t('menu.online.ranked') },
     ],
     mount: fixture => mountModes(fixture, { account: 'signed-in', profile: true, board: { status: 'ready' }, leaderboard: { status: 'ready', reply: {
       top: [], asOf: 0, activeDays: 30, regional: [], me: { state: 'listed', row: { rank: 12, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } },
-    } } }),
+    } } }, { last: 'ranked' }),
   },
   {
     ...decl('online-card-rank-turbo'), title: 'Online card · Ranked with the Turbo place', group: 'Screens', description: `A player with places in Classic and Turbo (#2926): Ranked shows the one of the mode played last, with its name. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture signed-in account, a leaderboard view with both modes, and Turbo as the mode played last.',
-    expectations: [{ state: 'ranked-place-turbo', selector: '.online-card #oc-ranked:enabled > .mode-name + #oc-ranked-place.mode-sub:not([hidden])', text: () => t('screens.profile.rankIn', { mode: t('menu.online.rankedTurbo'), rank: 5 }) }],
+    expectations: [{ state: 'ranked-place-turbo', selector: '#mg-online #oc-ranked:enabled > #oc-ranked-place.mode-tag:not([hidden])', text: () => t('screens.profile.rankIn', { mode: t('menu.online.rankedTurbo'), rank: 5 }) }],
     mount: fixture => {
       const place = (rank: number) => ({ state: 'listed' as const, row: { rank, name: 'Ada', country: 'DE', rating: 1500, games: 30, provisional: false, you: true } });
       return mountModes(fixture, { account: 'signed-in', profile: true, board: { status: 'ready' }, lastRankedMode: 'turbo', leaderboard: { status: 'ready', reply: {
         top: [], asOf: 0, activeDays: 30, regional: [], me: place(3), mode: 'classic', modes: { classic: place(3), turbo: place(5) },
-      } } });
+      } } }, { last: 'ranked' });
     },
   },
   {
@@ -410,74 +426,74 @@ const modeCases: LibraryCase[] = [
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view and signed-out account.',
     expectations: [
-      { state: 'signed-out', selector: '.online-card #oc-ranked:enabled', role: 'button', text: () => t('menu.online.rankedSignIn') },
-      { state: 'signed-out', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
-      { state: 'signed-out', selector: '.online-card #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend'), absent: '.online-card #oc-ranked-place:not([hidden]), .online-card #oc-leaderboard' },
+      { state: 'signed-out', selector: '#mg-online #oc-ranked:enabled', role: 'button', text: () => t('menu.online.rankedSignIn') },
+      { state: 'signed-out', selector: '#mg-online #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'signed-out', selector: '#mg-online #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend'), absent: '#mg-online #oc-ranked-place:not([hidden]), #mg-online #oc-leaderboard' },
     ],
-    mount: fixture => mountModes(fixture, { account: 'signed-out' }),
+    mount: fixture => mountModes(fixture, { account: 'signed-out' }, { last: 'quick' }),
   },
   {
     ...decl('online-card-lookup'), title: 'Online card · account lookup pending', group: 'Screens', description: `Accounts on, the first account lookup has not answered: Ranked reads Ranked but stays disabled until it is known whether to search or to ask for sign-in (rankedStart: wait). Quick-Match stays open. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view and an account lookup that has not settled.',
     expectations: [
-      { state: 'lookup-pending', selector: '.online-card #oc-ranked:disabled', role: 'button', text: () => t('menu.online.ranked') },
-      { state: 'lookup-pending', selector: '.online-card #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
+      { state: 'lookup-pending', selector: '#mg-online #oc-ranked:disabled', role: 'button', text: () => t('menu.online.ranked') },
+      { state: 'lookup-pending', selector: '#mg-online #oc-quick:enabled', role: 'button', text: () => t('menu.online.quick') },
     ],
-    mount: fixture => mountModes(fixture, { account: 'loading' }),
+    mount: fixture => mountModes(fixture, { account: 'loading' }, { last: 'quick' }),
   },
   {
     ...decl('online-card-accounts-off'), title: 'Online card · accounts off', group: 'Screens', description: `Without the account service there is no Ranked; Quick-Match and Freund einladen stay. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture account view with accounts disabled.',
     expectations: [
-      { state: 'accounts-off', selector: '.online-card #oc-quick:enabled', role: 'button', absent: '.online-card #oc-ranked:not([hidden])' },
+      { state: 'accounts-off', selector: '#mg-online #oc-quick:enabled', role: 'button', absent: '#mg-online #oc-ranked:not([hidden])' },
     ],
-    mount: fixture => mountModes(fixture, { accountView: { enabled: false } }),
+    mount: fixture => mountModes(fixture, { accountView: { enabled: false } }, { last: 'quick' }),
   },
   {
-    ...decl('online-card-unreachable'), title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" show; a place on Ranked stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
+    ...decl('online-card-unreachable'), title: 'Online card · server unreachable', group: 'Screens', description: `The last online attempt could not reach the signalling server: Quick-Match, Ranked and Freund einladen are disabled, "Server nicht erreichbar" and "Erneut versuchen" stand over the tiles, inside the same height; a place on Ranked stays. Retry (emits online.retryReach) clears the flag, opens the buttons and focuses Quick-Match. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view with reach unreachable; Retry sets it back to ok.',
     expectations: [
-      { state: 'unreachable', selector: '.online-card #oc-quick:disabled', role: 'button' },
-      { state: 'unreachable', selector: '.online-card #oc-ranked:disabled', role: 'button' },
-      { state: 'unreachable', selector: '.online-card #oc-friend:disabled', role: 'button' },
-      { state: 'unreachable', selector: '.online-card #oc-cup:disabled', role: 'button' },
-      { state: 'unreachable', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.unreachable') },
-      { state: 'unreachable', selector: '.online-card #oc-retry:enabled:not([hidden])', role: 'button', text: () => t('menu.online.retry') },
-      { state: 'retried', selector: '.online-card #oc-quick:enabled', act: () => document.querySelector<HTMLButtonElement>('#oc-retry')!.click(), absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
+      { state: 'unreachable', selector: '#mg-online #oc-quick:disabled', role: 'button' },
+      { state: 'unreachable', selector: '#mg-online #oc-ranked:disabled', role: 'button' },
+      { state: 'unreachable', selector: '#mg-online #oc-friend:disabled', role: 'button' },
+      { state: 'unreachable', selector: '#mg-online #oc-cup:disabled', role: 'button' },
+      { state: 'unreachable', selector: '#mg-online #oc-status:not([hidden])', text: () => t('menu.online.unreachable') },
+      { state: 'unreachable', selector: '#mg-online #oc-retry:enabled:not([hidden])', role: 'button', text: () => t('menu.online.retry') },
+      { state: 'retried', selector: '#mg-online #oc-quick:enabled', act: () => document.querySelector<HTMLButtonElement>('#oc-retry')!.click(), absent: '#mg-online #oc-status:not([hidden]), #mg-online #oc-retry:not([hidden])' },
     ],
-    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'unreachable' } }),
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'unreachable' } }, { last: 'quick' }),
   },
   {
     ...decl('online-card-offline'), title: 'Online card · browser offline', group: 'Screens', description: `The browser reports no network: the three buttons are disabled, "Keine Internetverbindung" and "Erneut versuchen" show. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view with reach offline.',
     expectations: [
-      { state: 'offline', selector: '.online-card #oc-quick:disabled', role: 'button' },
-      { state: 'offline', selector: '.online-card #oc-status:not([hidden])', text: () => t('menu.online.offline') },
-      { state: 'offline', selector: '.online-card #oc-retry:not([hidden])', role: 'button' },
+      { state: 'offline', selector: '#mg-online #oc-quick:disabled', role: 'button' },
+      { state: 'offline', selector: '#mg-online #oc-status:not([hidden])', text: () => t('menu.online.offline') },
+      { state: 'offline', selector: '#mg-online #oc-retry:not([hidden])', role: 'button' },
     ],
-    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'offline' } }),
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { reach: 'offline' } }, { last: 'quick' }),
   },
   {
     ...decl('online-card-search-running'), title: 'Online card · search running', group: 'Screens', description: `A search is under way (the card renders behind the search screen): Quick-Match, Ranked and Freund einladen are disabled so no second search starts. No status line. ${FIXTURE_NOTE}`,
     sources: onlineCardSources, owners: ['m-sub'], obligations: [],
     capabilities: 'Real mode-select factory; fixture online view with a waiting quick search.',
     expectations: [
-      { state: 'search-running', selector: '.online-card #oc-quick:disabled', role: 'button', absent: '.online-card #oc-status:not([hidden]), .online-card #oc-retry:not([hidden])' },
-      { state: 'search-running', selector: '.online-card #oc-ranked:disabled', role: 'button' },
-      { state: 'search-running', selector: '.online-card #oc-friend:disabled', role: 'button' },
-      { state: 'search-running', selector: '.online-card #oc-cup:disabled', role: 'button' },
+      { state: 'search-running', selector: '#mg-online #oc-quick:disabled', role: 'button', absent: '#mg-online #oc-status:not([hidden]), #mg-online #oc-retry:not([hidden])' },
+      { state: 'search-running', selector: '#mg-online #oc-ranked:disabled', role: 'button' },
+      { state: 'search-running', selector: '#mg-online #oc-friend:disabled', role: 'button' },
+      { state: 'search-running', selector: '#mg-online #oc-cup:disabled', role: 'button' },
     ],
-    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }),
+    mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }, { last: 'quick' }),
   },
   {
-    ...decl('mode-select-two-player-locked'), title: 'Mode select · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
-    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad. No weekly event port: no banner; the Allein group heading comes first.',
-    expectations: [{ state: '2p-locked', selector: 'button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'no-event', selector: '#m-sub .cards > #mg-online:first-child > #oc-title:first-child', absent: '.weekly-event' }],
-    mount: fixture => mountModes(fixture, { phone: true }),
+    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
+    sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',
+    expectations: [{ state: '2p-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }],
+    mount: fixture => mountModes(fixture, { phone: true }, { last: '2p' }),
   },
 ];
 

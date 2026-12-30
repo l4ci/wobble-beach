@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { expectMatchesRef } from './compare';
@@ -71,7 +72,7 @@ for (const [width, height, target] of [[1280, 800, 'desktop'], [320, 568, 'mobil
     });
     await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
     await page.evaluate(async () => { await document.fonts.ready; window.__wbDebug!.pinSeason(null); });
-    await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+    await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     for (const safeTop of [0, 30]) for (const position of ['left', 'center', 'right'] as const) {
       const result = await page.evaluate(({ position, safeTop }) => {

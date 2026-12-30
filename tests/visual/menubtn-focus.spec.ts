@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -16,7 +17,7 @@ const ring = (page: Page) => focusMark(page.locator('#menubtn'));
 async function startMatch(page: Page) {
   await boot(page);
   await settleHome(page);
-  await page.click('#m-playbig'); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await page.click('#m-playbig'); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
 }
 

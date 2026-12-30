@@ -63,7 +63,8 @@ export function bindOutsideTap(menu: HTMLElement, d: { router: Pick<ScreenRouter
   menu.addEventListener('pointerdown', e => gesture.down(e.target));
   menu.addEventListener('pointercancel', () => gesture.cancel());
   menu.addEventListener('click', e => {
-    if (!gesture.click(e.target) || d.tourOpen() || !menu.querySelector('.cv:not([hidden])')) return;
+    // The second press of a double click belongs to the first: a card that got smaller under it stays open.
+    if (!gesture.click(e.target) || e.detail > 1 || d.tourOpen() || !menu.querySelector('.cv:not([hidden])')) return;
     const step = outsideTapStep(d.router.visible(), d.tourDone());
     if (step) $(step.click).click();
   });

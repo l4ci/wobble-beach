@@ -71,7 +71,7 @@ Open **Catalog coverage** to see all four counters. **Show outstanding checks** 
 
 ## Menu, profile, wardrobe and registry cases
 
-`cases/screens.ts` (home incl. the news panel and unread icon, mode select, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (the profile menu, My profile, New profile, the editor with its danger-link delete confirmation), `cases/wardrobe.ts` (wardrobe including colour tiers and showcase tabs), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
+`cases/screens.ts` (home incl. the news panel and unread icon, the PLAY panel over the home screen, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (the profile menu, My profile, New profile, the editor with its danger-link delete confirmation), `cases/wardrobe.ts` (wardrobe including colour tiers and showcase tabs), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
 
 The signpost of the desktop home has the cases `home-sign`, `home-sign-new`, `home-sign-career-done`, `home-sign-purist` and `home-sign-night` (#3083).
 
@@ -120,7 +120,7 @@ Every menu panel follows these rules. Settings (#3074), Match Setup with the cus
 1. Rows sit in a cream card with a line between them. The name is on the left, the help button directly after it, the control on the right. Parts: `cardRow` and `settingCard` in `src/ui/components/setting-card.ts`, case `foundation-setting-card`.
 2. Row names use Fredoka. The comic font is for panel titles and section headings.
 3. Section headings are plain dark comic text without a pill or an outline. Part: `sectionHeading`, case `foundation-section-heading`.
-4. The selected option and a switch that is on are blue.
+4. The selected option and a switch that is on are blue. Exception: the chosen mode of the play panel is yellow (`src/ui/screens/mode-select.ts`, #3084).
 5. Tabs are a small centred bar; the selected tab is yellow. The bar stays at the top of the panel while the rows scroll, also when the names need two lines. Rows vanish below it, a focused row stops below it, and a new tab starts at its top. Part: `tabHead` in `src/ui/components/setting-card.ts`, a direct child of the panel, filled with `tabRow`. The custom rules have their bar in the middle of a panel; `custom-rule-controls.ts` gives that bar the same behavior.
 6. One choice of two or three options is a joined strip (`choiceStrip` in `src/ui/components/choice-strip.ts`, case `foundation-choice-strip`). More options are a dropdown. On and off is a switch. Buttons that can be on together, such as Graphics, stay separate and sit below the name.
 7. The main button is yellow, on the right or on top.

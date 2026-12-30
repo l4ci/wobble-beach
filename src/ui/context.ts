@@ -54,7 +54,7 @@ export interface UiContext extends DevicePorts {
   team?: TeamPorts;
   /** The solo run with bonuses (#2976). */
   bonusRun?: BonusRunPorts;
-  /** The open bot match of the shown profile (#2407): the notice on the home and play screens. Absent: none. */
+  /** The open bot match of the shown profile (#2407): the notice on the home screen and the locked tiles of the PLAY panel. Absent: none. */
   openMatch?: OpenMatchPorts;
   /** Starts a career match (#1725); absent, the career screen offers no Play. */
   career?: CareerPorts;

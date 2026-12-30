@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 /** Load stages in check order: the menu's first paint, then what loads later (vite.config.ts places each lazy chunk). */
-export const STAGES = ['menu', 'game-view', 'arenas', 'screen', 'language', 'parts'];
+export const STAGES = ['menu', 'game-view', 'arenas', 'screen', 'language', 'admin-texts', 'parts'];
 
 /** The account server address in the deployed image (deploy/docker-compose.yml). It adds code to the first load, so the limits hold for this form only (#2973). */
 const DEPLOYED_API_ORIGIN = '/api';

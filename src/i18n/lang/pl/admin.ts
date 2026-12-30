@@ -137,7 +137,6 @@ export const plAdmin = {
   'admin.trial.back': 'Wróć do liczb',
   'admin.tab.system': 'System',
   'admin.home.statistics': 'Zobacz statystyki',
-  'admin.title': 'Admin',
   'admin.accountList.title': "Ostatnia aktywność kont",
   'admin.accountList.hint': "UUID kont · najnowsza zapisana aktywność na początku · nieznane czasy na końcu. Do 50 kont na stronę. Odświeżenie wraca do pierwszej strony. Czasy mogą być opóźnione i nie dowodzą obecności online.",
   'admin.accountList.unknown': "Nieznana",

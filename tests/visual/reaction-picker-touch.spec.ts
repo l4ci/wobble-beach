@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -29,7 +30,7 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
     });
   }
   await openPlay(page);
-  await page.click(`.modebtn[data-mode="${o.mode ?? 'bot'}"]`);
+  await clickTile(page, `.modebtn[data-mode="${o.mode ?? 'bot'}"]`);
   if (o.mode === '2p') {   // both players on touch: the left half is P1's, the right half P2's
     const slots = page.locator('#m-slots > .slot');
     for (let i = 0; i < 2; i++) await pickSetupInput(slots.nth(i).locator(':scope > .chips').last(), /Touch/);

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { dismissFullscreenOffer, openPlay } from './menu-entry';
 import { expect, test, type Page } from '@playwright/test';
@@ -79,7 +80,7 @@ test('repeated mobile rotation keeps a tilt match, score and native tap coordina
   await page.locator('#ob-dev').getByRole('button', { name: /Tilt|Neigung/ }).click();
   await page.locator('#ob-go').click(); await dismissFullscreenOffer(page);
   await openPlay(page);
-  await page.locator('.modebtn[data-mode="bot"]').click();
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.locator('#m-play').click();
   await page.evaluate(() => { window.__tick(200); window.__wbDebug!.setScore([3, 2]); });
   const sizes = [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 390, height: 844 }];
@@ -121,7 +122,7 @@ test('offset viewport keeps native controls and touch effects aligned @mobile', 
   await boot(page);
   await page.locator('#ob-go').click(); await dismissFullscreenOffer(page);
   await openPlay(page);
-  await page.locator('.modebtn[data-mode="bot"]').click();
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.locator('#m-play').click();
   await viewport(page, 320, 600, 24, 60);
   await page.evaluate(() => window.__tick(200));
@@ -170,7 +171,7 @@ test('landscape toolbar viewport keeps every pause action reachable @mobile', as
   await boot(page);
   await page.locator('#ob-go').click(); await dismissFullscreenOffer(page);
   await openPlay(page);
-  await page.locator('.modebtn[data-mode="bot"]').click();
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.locator('#m-play').click();
   await page.evaluate(() => window.__tick(200));
   await viewport(page, 844, 240, 0, 40);

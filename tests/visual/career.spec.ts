@@ -8,7 +8,7 @@ import { collectPageErrors } from '../support/page-errors';
 // #1725 T3: the career from the play-screen entry to a won match and the unlocked next opponent, and Purist (no entry,
 // `/career` leads to the play screen, the start port refuses).
 
-const entry = (page: Page) => page.locator('#m-sub #mode-career[data-mode="career"]');
+const entry = (page: Page) => page.locator('#m-sub #mode-career');
 const court = (page: Page) => page.evaluate(() => {
   const { arena, daytime } = window.__wbDebug!.session();
   return [arena, daytime];
@@ -42,7 +42,7 @@ test('the play-screen entry opens the career; a won match unlocks the next oppon
   await boot(page);
   await expect(entry(page), 'career entry not found').toBeVisible({ timeout: BOOT_TIMEOUT_MS });
   await expect(entry(page)).toHaveAccessibleName('Career, Next: Sunny');
-  await expect(entry(page).locator('.mode-sub')).toHaveText('Sunny');
+  await expect(entry(page).locator('.mode-tag')).toHaveText('Sunny');
   await entry(page).click();
   await expect(page).toHaveURL(/#\/career$/);
   await expect(page.locator('#m-career')).toHaveJSProperty('hidden', false);
@@ -144,8 +144,8 @@ for (const mode of ['bot', 'online', 'bots'] as const) {
   });
 }
 
-// #1818: Career is a mode card of its own in the Allein row, the size of the vs Bot card; no pill above the row. Its look,
-// title and next opponent, and every Allein name, stay whole inside their tiles: in the longest locales (Spanish and Polish
+// #1818, #3084: Career is the second tile of the Solo tab, the size of the Vs Bot tile. Its look,
+// next opponent and title, and every Solo name, stay whole inside their tiles: in the longest locales (Spanish and Polish
 // "Bot contra bot", "Przeciw botowi") and at a 130 % root font size, which stands in for the browser text size (#1801).
 for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) for (const lang of ['en', 'de', 'es', 'pl'] as const) for (const root of ['100%', '130%']) {
   test(`career card at ${width}x${height} (${lang}, ${root} text): own tile, as big as vs Bot, content whole @desktop`, async ({ page }) => {
@@ -165,22 +165,22 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) fo
     const facts = await page.evaluate(() => {
       const card = document.getElementById('mode-career')!, bot = document.querySelector<HTMLElement>('#mg-solo .modebtn[data-mode="bot"]')!;
       const c = card.getBoundingClientRect(), b = bot.getBoundingClientRect();
-      const parts = [...card.querySelectorAll<HTMLElement>('canvas, .mode-name, .mode-sub')];
+      const parts = [...card.querySelectorAll<HTMLElement>('canvas, .mode-name, .mode-tag')];
       const inside = parts.every(p => { const r = p.getBoundingClientRect(); return r.width > 0 && r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5; });
       const nameWhole = [...document.querySelectorAll<HTMLElement>('#mg-solo .mode-name')].every(n => {
         const tile = n.closest('button')!.getBoundingClientRect(), r = n.getBoundingClientRect();
         return n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1 && r.top >= tile.top - 0.5 && r.bottom <= tile.bottom + 0.5;
       });
-      const sub = card.querySelector<HTMLElement>('.mode-sub')!;
+      const sub = card.querySelector<HTMLElement>('.mode-tag')!;
       return {
-        subWhole: sub.textContent !== '' && sub.scrollHeight <= sub.clientHeight + 1,
-        inRow: card.parentElement === bot.parentElement && card.matches('.tiles > #mode-run + .mode-career'),
-        sameSize: Math.abs(c.width - b.width) <= 1 && Math.abs(c.height - b.height) <= 1, sameRow: Math.abs(c.top - b.top) <= 1 || (innerWidth < 640 && Math.abs(c.left - b.left) <= 1),   // on a phone the four Solo tiles stand two by two (#2976)
+        subWhole: sub.textContent !== '' && sub.scrollHeight <= sub.clientHeight + 1 && sub.scrollWidth <= sub.clientWidth + 1,
+        inRow: card.parentElement === bot.parentElement && card.matches('#mg-solo > [data-mode="bot"] + #mode-career'),
+        sameSize: Math.abs(c.width - b.width) <= 1 && Math.abs(c.height - b.height) <= 1, sameRow: Math.abs(c.top - b.top) <= 1,
         parts: parts.map(p => p.tagName === 'CANVAS' ? 'look' : p.classList.contains('mode-name') ? 'title' : 'next'),
-        inside, nameWhole, pill: !!document.querySelector('#mg-solo > #mode-career'),
+        inside, nameWhole,
       };
     });
-    expect(facts).toEqual({ subWhole: true, inRow: true, sameSize: true, sameRow: true, parts: ['look', 'title', 'next'], inside: true, nameWhole: true, pill: false });
+    expect(facts).toEqual({ subWhole: true, inRow: true, sameSize: true, sameRow: true, parts: ['look', 'next', 'title'], inside: true, nameWhole: true });
   });
 }
 

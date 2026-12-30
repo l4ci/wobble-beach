@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { RUN_BONUSES, RUN_BONUS_IDS } from '../../src/config/run-bonuses';
 import { BOT_FACTOR } from '../../src/data/economy';
@@ -220,8 +221,9 @@ test('@desktop a match left and given up before its first point leaves nothing o
   await expect(page.locator('#m-bonus-run')).toHaveAttribute('data-view', 'due');
   await expect(page.locator('#br-go')).toHaveText('Continue');
   await page.locator('#br-back').click();
-  await page.locator('#m-sub [data-om-giveup]').click();
-  await page.locator('#m-sub [data-om-sure] button').filter({ hasText: /give up/i }).click();
+  await page.locator('#m-sub-back').click();   // the notice stands on the home screen only (#3084)
+  await page.locator('#m-step1 [data-om-giveup]').click();
+  await page.locator('#m-step1 [data-om-sure] button').filter({ hasText: /give up/i }).click();
   await expect(page.locator('#m-bonus-run')).toBeVisible();
   await expect(page.locator('#run-strip')).toBeHidden();
   await expect(page.locator('#p-run')).toHaveCount(0);
@@ -271,30 +273,29 @@ test('@desktop @mobile a reload keeps the three cards, and the match at its scor
   expect(errors).toEqual([]);
 });
 
-test('@desktop @mobile from the tile through a run: one card shows it at home and on the play screen, and its end shows the pay', async ({ page }) => {
-  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), sub = page.locator('#mode-run-sub'), notes = page.locator('.open-match:visible');
+test('@desktop @mobile from the tile through a run: one card shows it at home, and its end shows the pay', async ({ page }) => {
+  const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), notes = page.locator('.open-match:visible');
   await boot(page, '/play', '#m-sub');
-  await expect(sub).toHaveText('With bonuses');
   await expect(notes).toHaveCount(0);
-  await page.locator('#mode-run').click();
+  await clickTile(page, '#mode-run');
   await expect(card).toHaveAttribute('data-view', 'start');
   await page.locator('#br-go').click();
   await finish(page, 'me');
   await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 15_000 });
   await page.locator('#br-back').click();
-  await expect(sub).toHaveText('1 win so far');
-  await expect(notes).toHaveCount(1);
-  await expect(notes.locator('[data-om-title]')).toHaveText('Your Bonus Run: 1 win');
+  await expect(notes, 'the card stands on the home screen, under the panel').toHaveCount(0);
   // Between two matches the run closes no other mode.
   await expect(page.locator('.modebtn[data-mode="bot"]')).not.toHaveClass(/locked/);
   // After a reload the card is there before the code of the run.
   await page.reload();
   await page.locator('#m-sub-back').click();
   await expect(notes).toHaveCount(1);
+  await expect(notes.locator('[data-om-title]')).toHaveText('Your Bonus Run: 1 win');
   await expect(notes.locator('[data-om-line]')).toHaveText('Next: choose a bonus, then match 2');
   await notes.locator('[data-om-continue]').click();
   await expect(card).toHaveAttribute('data-view', 'cards');
   await page.locator('#br-back').click();
+  await page.locator('#m-sub-back').click();
   await notes.locator('[data-om-giveup]').click();
   await notes.locator('[data-om-cancel]').click();
   await expect(notes).toHaveCount(1);
@@ -305,7 +306,6 @@ test('@desktop @mobile from the tile through a run: one card shows it at home an
   const gold = await page.evaluate(() => { const s = window.__wbDebug!.session(); return s.stats[s.profile!.id]!.gold; });
   await expect(card.locator('.br-pay .gold')).toHaveText(`+${gold} gold`);
   await page.locator('#br-back').click();
-  await expect(sub).toHaveText('Best: 1 win');
   await expect(notes).toHaveCount(0);
   expect(errors).toEqual([]);
 });

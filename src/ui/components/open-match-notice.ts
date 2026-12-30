@@ -26,10 +26,10 @@ export function toastOpenMatchNotStored(current: () => boolean): void {
 }
 
 /**
- * The "match in progress" notice (#2407) on the home and play screens: opponent, score, the time left to continue, and the
+ * The "match in progress" notice (#2407) on the home screen: opponent, score, the time left to continue, and the
  * actions Continue and Give up (after a confirmation). Past the limit it says so and offers the result instead. It stays hidden
  * without an open match. An online match of a closed page (#2964) takes the same card: back into it or give it up while the other player
- * waits, then how it ended. Classes and data attributes only, so the home and the play screen can each mount one.
+ * waits, then how it ended. Classes and data attributes only.
  */
 export function mountOpenMatchNotice(container: HTMLElement, ports: OpenMatchPorts) {
   const el = document.createElement('section');

@@ -1,8 +1,9 @@
+import { clickTile } from '../support/play-panel';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { isWeeklyEventDescriptor, weeklyEventAt, type WeeklyEventDescriptor } from '../../packages/shared/src/protocol'; // relative: Playwright's loader ignores the Vite alias (#1224)
 import { eventRuleInputs } from '../../src/config/weekly-event';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
-import { playFirstMatch } from '../support/first-match';
+import { openWeeklyEvent, playFirstMatch } from '../support/first-match';
 import { test } from './signaling';
 import { closeOpenedPages, openApp } from './online-player';
 
@@ -38,12 +39,12 @@ async function captureHello(page: Page, messages: Record<string, unknown>[]): Pr
   });
 }
 async function eventEntry(page: Page): Promise<string> {
-  await page.click('#m-playbig'); await page.click('#weekly-event-toggle');
+  await openWeeklyEvent(page);
   await expect(page.locator('#weekly-event-quick')).toBeEnabled();
-  return (await page.locator('#weekly-event-toggle [data-event-name]').textContent())!.trim();
+  return (await page.locator('#m-event-name').textContent())!.trim();
 }
 async function lobby(page: Page): Promise<void> {
-  await page.click('#m-playbig'); await page.click('#oc-friend');
+  await page.click('#m-playbig'); await clickTile(page, '#oc-friend');
   await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#ol-create')).toBeVisible();
 }
@@ -73,7 +74,7 @@ test('weekly event quick pair uses real capability/RTC and stays separate from a
   test.setTimeout(90_000);
   const standard = await openEventApp(browser, 'Standard');
   const a = await openEventApp(browser, 'Event A'), b = await openEventApp(browser, 'Event B');
-  await standard.page.click('#m-playbig'); await standard.page.click('#oc-quick');
+  await standard.page.click('#m-playbig'); await clickTile(standard.page, '#oc-quick');
   const name = await eventEntry(a.page); await a.page.click('#weekly-event-quick');
   await expect(a.page.locator('#os-title')).toContainText(name);
   await eventEntry(b.page); await b.page.click('#weekly-event-quick');
