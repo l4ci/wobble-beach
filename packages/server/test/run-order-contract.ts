@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import type { VerifiedResult } from '@wobble/shared';
 import type { RunBonusId } from '@wobble/shared/match';
-import { runVersion } from '../../../src/config/run-bonuses';
+import { runVersion, type RunCard } from '../../../src/config/run-bonuses';
+import { RUN_CARD_PAY } from '../../../src/data/economy';
 import { runOffer } from '../../../src/game/run-offer';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
@@ -35,9 +36,9 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
       const f = await make(), m = f.store.matches;
       await withProfile(f, f.proof, f.device, 'p1', 'p2');
       /** Asks for the ticket of match `step`. `seed` null: a client that names no run. */
-      const issue = async (step: number, { seed = 41 as number | null, picks = undefined as readonly string[] | undefined, profile = 'p1', at = 100, v = runVersion(step) } = {}) => {
+      const issue = async (step: number, { seed = 41 as number | null, picks = undefined as readonly string[] | undefined, profile = 'p1', at = 100, v = runVersion(step), card = undefined as RunCard | undefined } = {}) => {
         const id = `run${++serial}`, t = ticket(id, 'bot', profile);
-        const res = await m.issue(f.proof, f.device, { ...t, issuedAt: at, expiresAt: at + DAY, rules: { ...t.rules, run: { v, step, picks: [...picks ?? picksAfter(seed ?? 41, step - 1)], ...(seed === null ? {} : { seed }) } } }, limits);
+        const res = await m.issue(f.proof, f.device, { ...t, issuedAt: at, expiresAt: at + DAY, rules: { ...t.rules, run: { v, step, picks: [...picks ?? picksAfter(seed ?? 41, step - 1)], ...(card && { card }), ...(seed === null ? {} : { seed }) } } }, limits);
         return { id, res };
       };
       const start = (id: string, at = 150) => m.markStarted(f.proof, f.device, id, at, ticket('x', 'bot', null).version);
@@ -195,6 +196,15 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
       await play(1, 'won', { seed: null }); await play(2, 'won', { seed: null });
       await play(3); await play(4);
       expect((await issue(3, { seed: null })).res).toMatchObject({ kind: 'run-order' });
+    });
+    it.each<RunCard>(['gold', 'xp'])('pays a %s card with its match, and the repeat of the Second Chance without it (#3093)', async card => {
+      const { f, issue, play } = await setup(), full = picksAfter(41, 60).length, at = full + 2;
+      const paid = async (id: string) => { const e = (await f.store.ledger.entries(f.proof.accountId)).find(x => x.ticketId === id && x.source === 'match')!; return { gold: e.gold, xp: e.xp }; };
+      for (let step = 1; step < at; step++) await play(step);
+      const first = await paid(await play(at, 'lost', { card }));
+      expect((await issue(at, { card })).res).toMatchObject({ kind: 'run-order' });
+      const repeat = await paid(await play(at, 'lost'));
+      expect({ gold: first.gold - repeat.gold, xp: first.xp - repeat.xp }).toEqual(RUN_CARD_PAY[card]);
     });
     it('sends the client no field it did not know before', async () => {
       const { ticketOf } = await import('../src/match-store'), { issue } = await setup(), { res } = await issue(1);
