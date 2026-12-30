@@ -1,10 +1,9 @@
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { ReplayWatch } from '../ui/contracts/admin';
-import type { createAdminService } from './admin-service';
 import type { ReplayService } from './replay-service';
 
 interface WatchDeps {
-  load: ReturnType<typeof createAdminService>['loadFeedbackReplay'];
+  load(id: string): Promise<{ doc: unknown } | Exclude<ReplayWatch, 'playing' | 'unplayable'>>;
   verify: ReplayService['verify'];
   /** The code of two against two, which such a replay needs before it can be checked (#3000). */
   loadTeam(): Promise<unknown>;

@@ -1,4 +1,4 @@
-import { PRESENCE_PING_MS, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
+import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
 import { connectTimeBucket } from '@wobble/shared/protocol';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -157,7 +157,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ||(isPreviousSavePath(path)&&await economyLive(deps))) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
-    if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path||path===ROUTES.feedback.path){
+    if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path||path===FEEDBACK_ROUTES.feedback.path){
       // Anonymous reports and visit messages (sendBeacon preflights a JSON body) may come from another origin than the page (dev, tests): open these routes, no credentials.
       reply.header('access-control-allow-origin','*');
       if(req.method==='OPTIONS')return reply.code(204).headers({'access-control-allow-methods':'POST','access-control-allow-headers':'content-type','access-control-max-age':'600'}).send();

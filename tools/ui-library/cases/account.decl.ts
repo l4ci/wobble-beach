@@ -115,7 +115,6 @@ export const obligations: readonly Obligation[] = [
   ...same(XA, 'AccountSaveView.status', ['disabled', 'signed-out', 'conflict', 'ready', 'pending', 'paused', 'device-bound', 'rate-limited', 'error', 'local-error'], 'cloud save status', 'account-save-status'),
   ...same(XM, 'AdminView.accountsStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'account list status', 'admin-accounts'),
   ...same(XM, 'AdminView.playtestStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'playtest status', 'admin-playtest'),
-  ...(['feedbackRatingsStatus', 'feedbackStatus', 'bugsStatus'] as const).flatMap(name => (['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'] as const).map(s => at(XM, `state:AdminView.${name}.${s}`, 'feedback status', [s === 'ready' ? 'bugs' : s], ['admin-feedback']))),
   ...([['playing', 'bugs'], ['stale', 'bugs'], ['unplayable', 'replay-unplayable'], ['gone', 'replay-gone'], ['failed', 'replay-failed'], ['rate-limited', 'replay-rate-limited']] as const).map(([result, state]) => at(XM, `state:ReplayWatch.${result}`, 'replay of a bug report', [state], ['admin-feedback'])),
   ...same(XM, 'AdminView.connectionsStatus', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'connections status', 'admin-connections'),
   ...same(XM, 'AdminView.status', ['idle', 'loading', 'ready', 'error', 'denied', 'rate-limited'], 'admin status', 'admin-status'),

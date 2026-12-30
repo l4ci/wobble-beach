@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { FEEDBACK_BODY_BYTES, REPLAY_BODY_BYTES, ROUTES, type FeedbackReply, type FeedbackState } from '@wobble/shared/protocol';
+import { FEEDBACK_BODY_BYTES, REPLAY_BODY_BYTES, FEEDBACK_ROUTES, type FeedbackReply, type FeedbackState } from '@wobble/shared/protocol';
 import { clientKey, registrationNetworkKey } from '../client-ip';
 import { replaySize, type FeedbackStore } from '../feedback-store';
 import { createFixedWindow } from '../fixed-window';
@@ -18,21 +18,21 @@ export const FEEDBACK_REPLAY_BYTES_PER_DAY = { address: 4 * 1024 * 1024, all: 40
  */
 export function feedbackRoutes(app: FastifyInstance, store: FeedbackStore, options: { on: boolean; cloudReady: () => boolean; perMinute?: number }): void {
   const now = app.now;
-  app.get(ROUTES.feedback.path, (_req, reply) => reply.header('Cache-Control', 'no-store').send({ on: options.on } satisfies FeedbackState));
+  app.get(FEEDBACK_ROUTES.feedback.path, (_req, reply) => reply.header('Cache-Control', 'no-store').send({ on: options.on } satisfies FeedbackState));
   const hourly = createFixedWindow(now, HOUR_MS, { messages: FEEDBACK_PER_HOUR, bytes: Infinity }, false), total = createHourlyTotal(now, TOTAL);
   const replays = { address: createFixedWindow(now, 24 * HOUR_MS, { messages: Infinity, bytes: FEEDBACK_REPLAY_BYTES_PER_DAY.address }, false),
     all: createFixedWindow(now, 24 * HOUR_MS, { messages: Infinity, bytes: FEEDBACK_REPLAY_BYTES_PER_DAY.all }, false) };
   const sweep = setInterval(() => { hourly.prune(); replays.address.prune(); }, HOUR_MS);
   sweep.unref();
   app.addHook('onClose', () => { clearInterval(sweep); });
-  app.post(ROUTES.feedbackSend.path, {
+  app.post(FEEDBACK_ROUTES.feedbackSend.path, {
     bodyLimit: FEEDBACK_BODY_BYTES + REPLAY_BODY_BYTES,
     config: { quietErrors: true, rateLimit: { max: options.perMinute ?? FEEDBACK_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `feedback:${clientKey(req.ip)}` } },
   }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     if (!options.on) return reply.code(404).send({ error: 'feedback-off' });
     const message = req.body;
-    if (!ROUTES.feedbackSend.req(message)) return reply.code(400).send({ error: 'invalid-feedback' });
+    if (!FEEDBACK_ROUTES.feedbackSend.req(message)) return reply.code(400).send({ error: 'invalid-feedback' });
     if (!message.account && (req.headers.authorization !== undefined || cookieSecret(req))) return reply.code(400).send({ error: 'login-with-anonymous' });
     if (message.account && !options.cloudReady()) return reply.code(503).send({ error: 'cloud-unavailable' });
     const accountId = message.account ? (await app.accountGuard.requireSession(req)).accountId : null, address = clientKey(req.ip);

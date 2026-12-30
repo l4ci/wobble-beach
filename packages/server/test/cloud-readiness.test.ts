@@ -3,7 +3,7 @@ import net from 'node:net';
 import { buildApp, type AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { memoryStore } from '../src/memory-store';
-import { ROUTES, isCloudPath, routePath } from '@wobble/shared';
+import { FEEDBACK_ROUTES, ROUTES, isCloudPath, routePath } from '@wobble/shared';
 
 const apps: Awaited<ReturnType<typeof buildApp>>[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map(app => app.close())); });
@@ -25,7 +25,7 @@ const encodeOne = (path: string): string => path.replace(/[a-z]/i, c => '%' + c.
 
 it('705 percent-encoded spellings of every cloud route stay closed while the cloud is not ready', async () => {
   const app = await testApp({ hashSecret: secret => secret, newSecret: () => 'test-705', cloudReady: () => false }); apps.push(app);
-  const routes = Object.values(ROUTES).filter(r => r.path !== ROUTES.connectFailure.path && r.path !== ROUTES.connectSuccess.path && r.path !== ROUTES.visit.path && r.path !== ROUTES.replayShared.path && r.path !== ROUTES.watchMatches.path && r.path !== ROUTES.tournamentPass.path && r.path !== ROUTES.tournamentRooms.path && r.path !== ROUTES.playtest.path && r.path !== ROUTES.playtestVote.path && r.path !== ROUTES.feedback.path); // visit, shared-replay reads and the matches in memory are not cloud paths
+  const routes = Object.values({ ...ROUTES, ...FEEDBACK_ROUTES }).filter(r => r.path !== ROUTES.connectFailure.path && r.path !== ROUTES.connectSuccess.path && r.path !== ROUTES.visit.path && r.path !== ROUTES.replayShared.path && r.path !== ROUTES.watchMatches.path && r.path !== ROUTES.tournamentPass.path && r.path !== ROUTES.tournamentRooms.path && r.path !== ROUTES.playtest.path && r.path !== ROUTES.playtestVote.path && r.path !== FEEDBACK_ROUTES.feedback.path); // visit, shared-replay reads and the matches in memory are not cloud paths
   for (const { method, path } of routes) {
     const concrete = routePath(path, { id: 'abc', shareId: 'abc', code: 'ABCD2345' });
     for (const url of [concrete, encodeOne(concrete), encodeLetters(concrete)]) {

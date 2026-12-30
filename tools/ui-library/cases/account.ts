@@ -217,15 +217,16 @@ async function mountAdminScreen(fixture: Parameters<LibraryCase['mount']>[0], op
   const refresh = admin.refresh.bind(admin);
   admin.refresh = async () => { await refresh(); handle.render(); };
   click(`#admin-tab-${tab}`);
+  if (tab === 'feedback') await import('../../../src/ui/screens/admin-feedback').then(() => new Promise(done => { setTimeout(done); }));   // a part of its own too
   if (tab === 'playtest') await import('../../../src/ui/screens/admin-numbers').then(() => new Promise(done => { setTimeout(done); }));   // the Numbers page is a part of its own
 }
 const setAdmin = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().adminView, patch); cur().render(); };
 /** Opens a page of the Feedback tab with the demo data, changed by `patch`. */
-const feedbackPage = (page: string, patch: Record<string, unknown>) => (): void => { setAdmin({ allowed: true, ...patch })(); click(`#admin-feedback-pages [data-page="${page}"]`); };
+const feedbackPage = (page: string, patch: Record<string, unknown>) => (): void => { Object.assign(cur().feedbackView, patch); setAdmin({ allowed: true })(); click(`#admin-feedback-pages [data-page="${page}"]`); };
 /** Selects the replay of the first report; `answer` says how that ends. Leaving the tab for a moment ends an earlier wait. */
 const watchReplay = (answer: () => Promise<ReplayWatch>) => (): void => {
   setAdmin({ allowed: false })(); feedbackPage('bugs', { bugs: demoAdminBugs() })();
-  cur().ctx.cloud!.admin.watchFeedbackReplay = answer;
+  cur().adminFeedback.watchReplay = answer;
   click('#admin-feedback-body [data-replay]');
 };
 const FULL = { bytes: 350_000_000_000, limit: 350_000_000_000, resets: '2027-01-01' };
@@ -355,13 +356,13 @@ const adminCases: LibraryCase[] = [
   adminCase('admin-feedback', 'Admin · feedback and bug reports', 'Ratings with their weekly average, the texts of players and their bug reports. Every text is plain text. A replay opens in the viewer.', [
     { state: 'ratings', selector: '#admin-feedback-body [data-rating="5"] b', text: () => '71', act: feedbackPage('ratings', {}) },
     { state: 'ratings', selector: '#admin-feedback-weeks svg' },
-    { state: 'no-ratings', selector: '.ap-empty', text: key('admin.feedback.noRatings'), act: feedbackPage('ratings', { feedbackRatings: { ...demoAdminRatings(), counts: [0, 0, 0, 0, 0], weeks: [] } }) },
-    { state: 'texts', selector: '#admin-feedback-body li:nth-child(3) .ap-text', text: () => '<b>Not bold</b> <img src=x onerror=alert(1)> https://example.com', act: feedbackPage('texts', { feedbackRatings: demoAdminRatings() }) },
+    { state: 'no-ratings', selector: '.ap-empty', text: key('admin.feedback.noRatings'), act: feedbackPage('ratings', { ratings: { ...demoAdminRatings(), counts: [0, 0, 0, 0, 0], weeks: [] } }) },
+    { state: 'texts', selector: '#admin-feedback-body li:nth-child(3) .ap-text', text: () => '<b>Not bold</b> <img src=x onerror=alert(1)> https://example.com', act: feedbackPage('texts', { ratings: demoAdminRatings() }) },
     { state: 'texts', selector: '#admin-feedback-next:not([hidden])', text: key('admin.feedback.next') },
-    { state: 'loading-more', selector: '#admin-feedback-next[aria-disabled="true"]', act: feedbackPage('texts', { feedbackStatus: 'loading' }) },
-    { state: 'last-page', selector: '#admin-feedback-next[hidden]', act: feedbackPage('texts', { feedback: { ...demoAdminFeedback(), nextCursor: null }, feedbackStatus: 'ready' }) },
-    { state: 'no-texts', selector: '.ap-empty', text: key('admin.feedback.noTexts'), act: feedbackPage('texts', { feedback: { ...demoAdminFeedback(), messages: [], nextCursor: null } }) },
-    { state: 'long-texts', selector: '#admin-feedback-body li:nth-child(2)', act: feedbackPage('texts', { feedback: { ...demoAdminFeedback(), messages: demoAdminFeedback().messages.map((m, i) => ({ ...m, text: i % 2 ? 'x'.repeat(1000) : 'The dive is good. '.repeat(55) })) } }) },
+    { state: 'loading-more', selector: '#admin-feedback-next[aria-disabled="true"]', act: feedbackPage('texts', { textsStatus: 'loading' }) },
+    { state: 'last-page', selector: '#admin-feedback-next[hidden]', act: feedbackPage('texts', { texts: { ...demoAdminFeedback(), nextCursor: null }, textsStatus: 'ready' }) },
+    { state: 'no-texts', selector: '.ap-empty', text: key('admin.feedback.noTexts'), act: feedbackPage('texts', { texts: { ...demoAdminFeedback(), messages: [], nextCursor: null } }) },
+    { state: 'long-texts', selector: '#admin-feedback-body li:nth-child(2)', act: feedbackPage('texts', { texts: { ...demoAdminFeedback(), messages: demoAdminFeedback().messages.map((m, i) => ({ ...m, text: i % 2 ? 'x'.repeat(1000) : 'The dive is good. '.repeat(55) })) } }) },
     { state: 'bugs', selector: '#admin-feedback-body [data-replay]', text: key('admin.feedback.watch'), act: feedbackPage('bugs', {}) },
     { state: 'bugs', selector: '#admin-feedback-body li:nth-child(3) .af-tech:last-child', text: key('admin.feedback.dropped') },
     { state: 'no-bugs', selector: '.ap-empty', text: key('admin.feedback.noBugs'), act: feedbackPage('bugs', { bugs: { ...demoAdminBugs(), messages: [] } }) },
@@ -371,8 +372,8 @@ const adminCases: LibraryCase[] = [
     { state: 'replay-gone', selector: '[data-replay-status]:not(:empty)', text: key('admin.feedback.gone'), act: watchReplay(async () => 'gone') },
     { state: 'replay-failed', selector: '[data-replay-status]:not(:empty)', text: key('admin.feedback.replayFailed'), act: watchReplay(async () => 'failed') },
     { state: 'replay-rate-limited', selector: '[data-replay-status]:not(:empty)', text: key('admin.rate-limited'), act: watchReplay(async () => 'rate-limited') },
-    { state: 'switched-off', selector: '#admin-feedback-off:not([hidden])', text: key('admin.feedback.off'), act: setAdmin({ feedbackRatings: { ...demoAdminRatings(), on: false } }) },
-    { state: 'idle', selector: '#admin-feedback-status', text: key('admin.idle'), act: feedbackPage('bugs', { feedbackRatings: demoAdminRatings(), bugs: null, bugsStatus: 'idle' }) },
+    { state: 'switched-off', selector: '#admin-feedback-off:not([hidden])', text: key('admin.feedback.off'), act: feedbackPage('bugs', { ratings: { ...demoAdminRatings(), on: false } }) },
+    { state: 'idle', selector: '#admin-feedback-status', text: key('admin.idle'), act: feedbackPage('bugs', { ratings: demoAdminRatings(), bugs: null, bugsStatus: 'idle' }) },
     { state: 'loading', selector: '#admin-feedback-status', text: key('admin.feedback.loading'), act: feedbackPage('bugs', { bugsStatus: 'loading' }) },
     { state: 'error', selector: '#admin-feedback-status', text: key('admin.feedback.error'), act: feedbackPage('bugs', { bugsStatus: 'error' }) },
     { state: 'rate-limited', selector: '#admin-feedback-status', text: key('admin.rate-limited'), act: feedbackPage('bugs', { bugsStatus: 'rate-limited' }) },

@@ -1,5 +1,6 @@
 import { BUILD_ID } from '../config/build';
 import { getLang } from '../i18n';
+import { mountFeedback, type FeedbackPorts } from '../ui/screens/feedback';
 import type { FeedbackUi } from '../ui/contracts/feedback';
 import { accountApi } from './account-request';
 import { accountApiOrigin } from './account-service';
@@ -8,7 +9,7 @@ import type { Host } from './host';
 import type { AccountGroup } from './wire/account';
 
 /** The form's way to the server, with the real browser behind it (#3096). Loads with the form. */
-export function feedbackPort({ S, replayService }: Pick<Host, 'S' | 'replayService'>, { identity, board }: Pick<AccountGroup, 'identity' | 'board'>): FeedbackUi {
+function feedbackPort({ S, replayService }: Pick<Host, 'S' | 'replayService'>, { identity, board }: Pick<AccountGroup, 'identity' | 'board'>): FeedbackUi {
   const origin = accountApiOrigin(import.meta.env.VITE_API_ORIGIN, location.origin);
   return createFeedbackService({
     origin, fetch: (url, init) => fetch(url, { referrerPolicy: 'no-referrer', ...init }), newId: () => crypto.randomUUID(), offline: () => !navigator.onLine,
@@ -29,3 +30,6 @@ export function feedbackPort({ S, replayService }: Pick<Host, 'S' | 'replayServi
     },
   });
 }
+/** Mounts the form on it. `h`: the wiring's own groups. */
+export const feedbackForm = (root: HTMLElement, ctx: FeedbackPorts, h: { core: { host: Parameters<typeof feedbackPort>[0] }; account: Parameters<typeof feedbackPort>[1] }): ReturnType<typeof mountFeedback> =>
+  mountFeedback(root, ctx, feedbackPort(h.core.host, h.account));

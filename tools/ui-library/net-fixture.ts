@@ -1,7 +1,7 @@
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { cloudOf } from './cloud-fixture';
 import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
-import type { AdminView } from '../../src/ui/contracts/admin';
+import type { AdminFeedbackUi, AdminFeedbackView, AdminView } from '../../src/ui/contracts/admin';
 import type { OnlineView } from '../../src/config/online-view';
 import { UNRATED } from '../../src/config/match-policy';
 import type { RatingRead } from '../../src/ui/contracts/online';
@@ -162,9 +162,10 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     open: section => emit('account.open', section),
     openConflict: () => emit('account.openConflict'),
   };
-  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', connections: demoAdminConnections(), connectionsStatus: 'ready', playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: null, playtestNumbersStatus: 'idle',
-    feedbackRatings: demoAdminRatings(), feedbackRatingsStatus: 'ready', feedback: demoAdminFeedback(), feedbackStatus: 'ready', bugs: demoAdminBugs(), bugsStatus: 'ready', ...options.admin };
-  cloudOf(ctx).admin = adminPorts(fixture, adminView);
+  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', connections: demoAdminConnections(), connectionsStatus: 'ready', playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: null, playtestNumbersStatus: 'idle', ...options.admin };
+  const feedbackView: Writable<AdminFeedbackView> = { get allowed() { return adminView.allowed; }, ratings: demoAdminRatings(), ratingsStatus: 'ready', texts: demoAdminFeedback(), textsStatus: 'ready', bugs: demoAdminBugs(), bugsStatus: 'ready' };
+  const adminFeedback: AdminFeedbackUi = { view: feedbackView, loadRatings: async () => emit('admin.loadRatings'), loadMessages: async (kind, cursor) => emit('admin.loadMessages', cursor ?? kind), watchReplay: async id => { emit('admin.watchReplay', id); return 'unplayable'; } };
+  cloudOf(ctx).admin = { ...adminPorts(fixture, adminView), feedback: () => import('../../src/ui/screens/admin-feedback').then(m => m.adminFeedbackCode(adminFeedback)) };
 
   let docs = [...(options.docs ?? [])];
   const flags = options.replayFlags ?? {};
@@ -200,7 +201,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     endPause: action('online.endPause'), leave: action('online.leave'), giveUp: () => { action('online.giveUp')(); return true; },
   };
   return {
-    ctx, accountView, saves, adminView, online, setRender: (fn: () => void) => { rerender = fn; },
+    ctx, accountView, saves, adminView, feedbackView, adminFeedback, online, setRender: (fn: () => void) => { rerender = fn; },
     flags, emit, setDocs: (next: readonly ReplayDoc[]) => { docs = [...next]; }, setShare: (mode: NonNullable<ServiceOptions['replayFlags']>['share']) => { flags.share = mode; },
     setRating: (next: RatingRead) => { rating = next; },
   };

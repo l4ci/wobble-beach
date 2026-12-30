@@ -248,7 +248,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const newProfileScreen = lazy.screen(NEW_PROFILE_DEF, () => import('../../ui/screens/new-profile').then(m => () => m.mountNewProfile(cardwrap, uiCtx)), {}).handle;
   const questScreen = lazy.screen(QUESTS_DEF, () => import('../../ui/screens/quests').then(m => () => m.mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from))), { close: () => {}, leave: () => {} }).handle;
   const credits = lazy.screen(CREDITS_DEF, () => import('../../ui/screens/credits').then(m => () => m.mountCredits(cardwrap, uiCtx)), {}).handle;
-  const feedbackScreen = lazy.screen(FEEDBACK_DEF, () => Promise.all([import('../../ui/screens/feedback'), import('../feedback')]).then(([m, { feedbackPort }]) => () => m.mountFeedback(cardwrap, uiCtx, feedbackPort(h.core.host, h.account))), {}).handle;
+  const feedbackScreen = lazy.screen(FEEDBACK_DEF, () => import('../feedback').then(m => () => m.feedbackForm(cardwrap, uiCtx, h)), {}).handle;
   const career = lazy.screen(CAREER_DEF, () => import('../../ui/screens/career').then(m => () => m.mountCareer(cardwrap, uiCtx)), {}).handle;
   const notFound = mountNotFound(cardwrap, uiCtx);
   const addedNews = new Map<string, NewsText>();

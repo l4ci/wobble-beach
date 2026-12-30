@@ -24,6 +24,7 @@ export * from './watch';
 export * from './playtest';
 export * from './feedback';
 export * from './admin-feedback';
+export * from './feedback-routes';
 export * from './tournament-room';
 export * from './event-admission';
 export * from './room-code';

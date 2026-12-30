@@ -1,4 +1,4 @@
-import { FEEDBACK_TEXT_MAX, isFeedbackReply, isFeedbackState, REPLAY_BODY_BYTES, ROUTES, type FeedbackMessage, type FeedbackTech } from '@wobble/shared/protocol';
+import { FEEDBACK_TEXT_MAX, isFeedbackReply, isFeedbackState, REPLAY_BODY_BYTES, FEEDBACK_ROUTES, type FeedbackMessage, type FeedbackTech } from '@wobble/shared/protocol';
 import type { FeedbackAccount, FeedbackDraft, FeedbackOutcome, FeedbackUi } from '../ui/contracts/feedback';
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { AccountRequests } from './account-request';
@@ -59,12 +59,12 @@ export function createFeedbackService(d: FeedbackDeps): FeedbackUi {
   async function post(message: FeedbackMessage, accountId: string | null): Promise<{ status: number; body: unknown }> {
     if (accountId !== null) {
       if (!d.api || account()?.id !== accountId) return { status: 401, body: null };
-      const reply = await d.api.send(ROUTES.feedbackSend, { auth: { session: 'required', device: 'none' }, body: message });
+      const reply = await d.api.send(FEEDBACK_ROUTES.feedbackSend, { auth: { session: 'required', device: 'none' }, body: message });
       return reply.kind === 'signed-out' ? { status: 401, body: null } : { status: reply.status, body: reply.body };
     }
     try {
       return await requestDeadline(async signal => {
-        const res = await d.fetch(d.origin + ROUTES.feedbackSend.path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message), signal });
+        const res = await d.fetch(d.origin + FEEDBACK_ROUTES.feedbackSend.path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message), signal });
         return { status: res.status, body: res.ok ? await res.json() as unknown : null };
       }, FEEDBACK_SEND_MS);
     } catch { return { status: 0, body: null }; }
@@ -94,7 +94,7 @@ export function createFeedbackService(d: FeedbackDeps): FeedbackUi {
       if (d.origin === null) return;
       try {
         const on = await requestDeadline(async signal => {
-          const res = await d.fetch(d.origin + ROUTES.feedback.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
+          const res = await d.fetch(d.origin + FEEDBACK_ROUTES.feedback.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
           if (res.status === 404) return false;   // a server from before the form
           const state: unknown = res.ok ? await res.json() : null;
           return isFeedbackState(state) ? state.on : null;
