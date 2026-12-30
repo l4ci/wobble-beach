@@ -234,9 +234,18 @@ export const deMenu = {
   "menu.setup.help.catchup": "Die im aktuellen Satz führende Figur läuft langsamer. Je größer der Vorsprung, desto stärker die Verlangsamung.",
   "menu.setup.help.speedup": "Der Ball wird mit jeder Berührung im Ballwechsel bis zu einer Grenze schneller. Beim nächsten Ballwechsel beginnt das Tempo von vorn.",
   "menu.setup.help.jump": "Ändert, wie hoch beide Figuren springen können.",
+  "menu.week.newYear": "Neujahr",
+  "menu.week.valentine": "Valentins\u00adtag",
+  "menu.week.stPatrick": "St. Patrick",
+  "menu.week.easter": "Ostern",
+  "menu.week.midsummer": "Mitt\u00adsommer",
+  "menu.week.halloween": "Halloween",
+  "menu.week.christmas": "Weih\u00adnachten",
+  "menu.week.winter": "Winter",
   "menu.week.weekFairy": "Märchen\u00adwoche",
   "menu.week.weekSpace": "Weltraum\u00adwoche",
   "menu.week.until": "bis Sonntag",
+  "menu.week.daysLeft": "noch {n} Tage",
   "menu.week.lastDay": "letzter Tag",
 
 } as const satisfies Record<string, Msg>;

@@ -53,6 +53,8 @@ Selected holidays occasionally replace familiar decorations. The device's local 
 
 All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leaving restores the saved choice. They affect neither rules nor rewards, appear at most two at once, and overlapping holidays never increase spawn frequency. With system reduced motion, existing rockets/bats replace fireworks/fireflies. Pumpkins/snowmen ignore touches/landings. Winter applies worldwide. Online uses the host's sky ([shared scenery](online.md#shared-scenery)), removing timezone differences.
 
+Each of them also hangs a flag on the main menu, the same one as a [theme week](#theme-weeks) (#3142): the ball of the season, its name (`menu.week.<season>`, part of the first load) and the days that are left, "last day" at the end. It opens the season in the wardrobe. Of all that run on a day, holidays and theme weeks alike, the one that ends first has the flag. So Christmas shows until December 26, New Year until January 8, and winter on the days without a shorter one.
+
 ## Theme weeks
 
 Six theme weeks a year (#2950) fill gaps between the holidays. A week is a season of its own (`ThemeWeekId`), so shop and server use the same sale window code. It runs Monday to Sunday by the device's local calendar and changes no visitors.

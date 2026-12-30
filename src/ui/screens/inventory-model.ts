@@ -18,6 +18,14 @@ const RANDOM_PART = 'random';
 /** A theme week ends in words, without a counter (#2950): on its last day at most 24 hours are left. */
 export const weekEndKey = (remaining: number | undefined) => remaining === undefined || remaining > 86_400_000 ? 'menu.week.until' : 'menu.week.lastDay';
 
+/**
+ * The days a season still runs, today included, from the time to its end at a midnight. Counted from the last midnight, so a day of 23 or
+ * 25 hours at a change of the clocks does not shift the number.
+ */
+export function seasonDaysLeft(remaining: number, now = Date.now()): number {
+  return Math.round((now + remaining - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+}
+
 /** First showcase destination, independent of ownership. */
 export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: string): ShopTabId {
   return featuredShop(seasons, upTo).newest?.items.length ? FEATURED_TAB : seasons.length ? seasonTab(seasons[0]) : SETS_TAB;

@@ -235,9 +235,18 @@ export const plMenu = {
   "menu.setup.help.catchup": "Gracz prowadzący w bieżącym secie biega wolniej. Większa przewaga zwiększa spowolnienie.",
   "menu.setup.help.speedup": "Piłka przyspiesza z każdym dotknięciem w wymianie, do ustalonego limitu. Prędkość wraca do początkowej przy następnej wymianie.",
   "menu.setup.help.jump": "Zmienia wysokość skoku obu graczy.",
+  "menu.week.newYear": "Nowy Rok",
+  "menu.week.valentine": "Walen\u00adtynki",
+  "menu.week.stPatrick": "Św. Patryk",
+  "menu.week.easter": "Wielkanoc",
+  "menu.week.midsummer": "Przesi\u00adlenie",
+  "menu.week.halloween": "Halloween",
+  "menu.week.christmas": "Boże Narodze\u00adnie",
+  "menu.week.winter": "Zima",
   "menu.week.weekFairy": "Tydzień Baśni",
   "menu.week.weekSpace": "Tydzień Kosmosu",
   "menu.week.until": "do niedzieli",
+  "menu.week.daysLeft": "jeszcze {n} dni",
   "menu.week.lastDay": "ostatni dzień",
 
 } as const satisfies Record<keyof typeof deMenu, Msg>;
