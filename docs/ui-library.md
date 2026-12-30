@@ -120,7 +120,7 @@ Every menu panel follows these rules. Settings (#3074), Match Setup with the cus
 1. Rows sit in a cream card with a line between them. The name is on the left, the help button directly after it, the control on the right. Parts: `cardRow` and `settingCard` in `src/ui/components/setting-card.ts`, case `foundation-setting-card`.
 2. Row names use Fredoka. The comic font is for panel titles and section headings.
 3. Section headings are plain dark comic text without a pill or an outline. Part: `sectionHeading`, case `foundation-section-heading`.
-4. The selected option and a switch that is on are blue.
+4. The selected option and a switch that is on are blue. Exception: the chosen mode of the play panel is yellow (`src/ui/screens/mode-select.ts`, #3084).
 5. Tabs are a small centred bar; the selected tab is yellow. The bar stays at the top of the panel while the rows scroll, also when the names need two lines. Rows vanish below it, a focused row stops below it, and a new tab starts at its top. Part: `tabHead` in `src/ui/components/setting-card.ts`, a direct child of the panel, filled with `tabRow`. The custom rules have their bar in the middle of a panel; `custom-rule-controls.ts` gives that bar the same behavior.
 6. One choice of two or three options is a joined strip (`choiceStrip` in `src/ui/components/choice-strip.ts`, case `foundation-choice-strip`). More options are a dropdown. On and off is a switch. Buttons that can be on together, such as Graphics, stay separate and sit below the name.
 7. The main button is yellow, on the right or on top.

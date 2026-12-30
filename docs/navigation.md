@@ -20,7 +20,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | none, `#/` | Main menu; onboarding without a profile |
 | `#/play` | The PLAY panel over the home screen, on the tab of the mode played last |
 | `#/play/bot`, `#/play/bots` | Bot match setup, without starting a match |
-| `#/play/local` | Local setup; an unavailable device returns to mode selection with its explanation |
+| `#/play/local` | Local setup; an unavailable device returns to the play panel with its explanation |
 | `#/play/tournament` | Tournament setup; retains the current participant draft |
 | `#/play/online` | Online lobby; never creates a room or starts matchmaking by history |
 | `#/play/online/status` | Current waiting, connected or failed connection; otherwise lobby |
@@ -43,7 +43,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/leaderboard` | Leaderboard when the account service is enabled |
 | `#/friends` | Friends list when signed in or when the account service is enabled |
 | `#/p/<id>` | Public player profile, signed in or not; an unknown, malformed or private id shows not found |
-| `#/career` | Career; leads to mode selection when the career is hidden (Purist) |
+| `#/career` | Career; leads to the play panel when the career is hidden (Purist) |
 | `#/admin` | Administration only with current administrator authorization |
 | `#/onboarding` | Onboarding; an existing profile replaces this with the main menu |
 | `#/tournament` | Current in-memory tournament bracket; fresh load opens tournament setup |
