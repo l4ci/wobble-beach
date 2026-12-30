@@ -216,6 +216,7 @@ export const trMenu = {
   "menu.setup.help.jump": "İki oyuncunun ne kadar yükseğe zıplayabileceğini değiştirir.",
   "menu.week.weekFairy": "Masal Haftası",
   "menu.week.weekSpace": "Uzay Haftası",
+  "menu.week.weekOcean": "Okyanus Haftası",
   "menu.week.until": "pazara kadar",
   "menu.week.lastDay": "son gün",
 

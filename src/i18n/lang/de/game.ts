@@ -110,6 +110,8 @@ export const deGame = {
   "ball.frogking": "Goldene Kugel",
   "ball.comet": "Komet",
   "ball.icecomet": "Eiskomet",
+  "ball.porthole": "Bullauge",
+  "ball.pearl": "Perle",
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",

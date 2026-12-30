@@ -610,16 +610,19 @@ it('a theme week shows its ball first with the end in words, then its sets with 
   vi.advanceTimersByTime(1000);
 });
 
-it('Space Week shows both comets before its sets, the gold one first and on the tab, with a note for two balls (#2950)', () => {
+it.each([
+  ['weekSpace', 'Weltraum', ['ball:comet', 'ball:icecomet'], ['astronaut', 'robot', 'alien']],
+  ['weekOcean', 'Meer', ['ball:porthole', 'ball:pearl'], ['olddiver', 'merfolk', 'octopus']],
+] as const)('%s shows its balls before its sets, with a note that fits their number (#2950)', (week, tab, balls, sets) => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
-    query: { blobColor: () => 'Orange', itemSeasons: () => ['weekSpace'], itemSeasonRemaining: () => 2 * 86_400_000 },
+    query: { blobColor: () => 'Orange', itemSeasons: () => [week], itemSeasonRemaining: () => 2 * 86_400_000 },
   });
-  m.screen.show({ tab: 'seasonal:weekSpace' });
+  m.screen.show({ tab: `seasonal:${week}` });
   const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
-  const order = ['Nur diese Woche', 'data-part="ball:comet"', 'data-part="ball:icecomet"', 'Beide Bälle kommen jedes Jahr wieder', 'Sets der Woche', 'data-set="astronaut"', 'data-set="robot"', 'data-set="alien"'].map(at);
+  const order = ['Nur diese Woche', ...balls.map(id => `data-part="${id}"`), balls.length > 1 ? 'Beide Bälle kommen jedes Jahr wieder' : 'Der Ball kommt jedes Jahr wieder', 'Sets der Woche', ...sets.map(id => `data-set="${id}"`)].map(at);
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(m.cats.innerHTML).toContain('Weltraum');
+  expect(m.cats.innerHTML).toContain(tab);
   m.screen.el.hidden = true;
 });
 

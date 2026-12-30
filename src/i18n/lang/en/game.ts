@@ -111,6 +111,8 @@ export const enGame = {
   "ball.frogking": "Frog King’s Ball",
   "ball.comet": "Comet",
   "ball.icecomet": "Ice Comet",
+  "ball.porthole": "Porthole",
+  "ball.pearl": "Pearl",
   "hud.time.nextPoint": "Next point wins",
   "hud.catchup": "Speed −{n}%",
   "hud.speedup": "Ball +{n}%",

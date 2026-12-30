@@ -237,6 +237,7 @@ export const plMenu = {
   "menu.setup.help.jump": "Zmienia wysokość skoku obu graczy.",
   "menu.week.weekFairy": "Tydzień Baśni",
   "menu.week.weekSpace": "Tydzień Kosmosu",
+  "menu.week.weekOcean": "Tydzień Oceanu",
   "menu.week.until": "do niedzieli",
   "menu.week.lastDay": "ostatni dzień",
 

@@ -20,7 +20,7 @@ describe('theme week dates (#2950)', () => {
   });
   it('has a date for every open week in 2027 and 2028: the week comes back every year', () => {
     for (const year of [2027, 2028]) for (const id of OPEN_WEEKS) expect(THEME_WEEKS[year]?.[id], `${year} ${id}`).toBeDefined();
-    expect(THEME_WEEKS[2028]).toEqual({ weekFairy: [4, 24], weekSpace: [5, 15] });
+    expect(THEME_WEEKS[2028]).toEqual({ weekFairy: [4, 24], weekSpace: [5, 15], weekOcean: [7, 17] });
   });
   describe.each(Object.keys(THEME_WEEKS).map(Number))('%i', year => {
     const dated = THEME_WEEK_IDS.filter(id => THEME_WEEKS[year]![id]);
@@ -54,14 +54,16 @@ describe('theme week dates (#2950)', () => {
     expect([23, 24, 30].map(d => activeSeasons(2028, 4, d))).toEqual([[], ['weekFairy'], ['weekFairy']]);
     expect(activeSeasons(2028, 5, 1)).toEqual([]);
   });
-  it('opens Space Week: off the day before, on from its Monday to its Sunday, off the day after', () => {
-    expect([16, 17, 23, 24].map(d => activeSeasons(2027, 5, d))).toEqual([[], ['weekSpace'], ['weekSpace'], []]);
-    expect([14, 15, 21, 22].map(d => activeSeasons(2028, 5, d))).toEqual([[], ['weekSpace'], ['weekSpace'], []]);
-  });
-  it('sells one ball in Fairy Tale Week and both comets in Space Week, the gold one first: the flag and the category show it', () => {
-    const balls = (id: ThemeWeekId) => BALL_ITEMS.filter(ball => ball.season === id).map(ball => ball.id);
-    expect([balls('weekFairy'), balls('weekSpace')]).toEqual([['ball:frogking'], ['ball:comet', 'ball:icecomet']]);
-    expect(weekBall('weekSpace')?.id).toBe('ball:comet');
+  it.each([
+    ['weekFairy', [4, 19], [4, 24], ['ball:frogking']],
+    ['weekSpace', [5, 17], [5, 15], ['ball:comet', 'ball:icecomet']],
+    ['weekOcean', [7, 19], [7, 17], ['ball:porthole', 'ball:pearl']],
+  ] as const)('opens %s from its Monday to its Sunday, and its first ball stands for it on the flag and the category', (id, in2027, in2028, balls) => {
+    for (const [year, [m, monday]] of [[2027, in2027], [2028, in2028]] as const) {
+      expect([-1, 0, 6, 7].map(day => activeSeasons(year, m, monday + day)), `${year}`).toEqual([[], [id], [id], []]);
+    }
+    expect(BALL_ITEMS.filter(ball => ball.season === id).map(ball => ball.id)).toEqual(balls);
+    expect(weekBall(id)?.id).toBe(balls[0]);
   });
   it('gives every open week balls for 110 gold that are on sale only then and are part of no set', () => {
     for (const id of OPEN_WEEKS) {

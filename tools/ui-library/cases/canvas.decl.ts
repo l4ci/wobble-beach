@@ -14,8 +14,9 @@ import type { Obligation } from '../types.ts';
 export const order = 19;
 export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'fish', 'jellyfish', 'octopus', 'worm', 'crab', 'clam', 'starfish', 'hermitCrab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'bats', 'hedgehog', 'pumpkins', 'fireworks', 'heartBirds', 'rainbow', 'fireflies', 'santa', 'partyCrab', 'bunny', 'snowman'] as const;
 /** The weeks with a decoration (`WEEK_DECOR`), also those that are not open yet. */
-export const DECORATED_WEEKS = ['weekFairy', 'weekSpace'] as const satisfies readonly ThemeWeekId[];
-/** Moon Base in Space Week on these screens: its flag and telescope follow the screen and keep clear of the poles. 1180 x 820 has no room for the telescope. */
+export const DECORATED_WEEKS = ['weekFairy', 'weekSpace', 'weekOcean'] as const satisfies readonly ThemeWeekId[];
+/** The weeks whose figures follow the screen and keep clear of the poles, shown on `WEEK_SCREENS`. Moon Base has no room for its telescope at 1180 x 820. */
+export const SCREEN_WEEKS = DECORATED_WEEKS.filter(week => week !== 'weekFairy');
 export const WEEK_SCREENS = [[390, 844], [768, 1024], [844, 390], [1180, 820], [1280, 800], [1920, 1080]] as const;
 /** Arena and sea gimmick pairs, one state each: the kind at its three distances in the water of the arena. */
 export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap(arena => VISITORS.filter(id => GIMMICKS[id].layer === 'sea' && arenaAllows(arena, id)).map(id => `${arena}-${id}`));
@@ -38,6 +39,9 @@ export const REACTION_STATES = ['emoji', 'sign'].flatMap(kind => REACTION_IDS.ma
 /** The screens on which each arena shows whole (#2942): width and height in CSS pixels. */
 export const ARENA_SCREENS = { wide: [844, 390], upright: [768, 1024], tall: [390, 844] } as const;
 export const ARENA_SCREEN_STATES = ARENAS.flatMap(arena => Object.keys(ARENA_SCREENS).map(screen => `${arena}-${screen}`));
+/** The balls of a theme week at three sizes and four spin angles. */
+const ballStates = (ids: readonly string[]) => ids.flatMap(id => ['small', 'match', 'large'].flatMap(size => [0, 1, 2, 3].map(turn => `${id}-${size}-${turn}`)));
+
 export const caseDecls = [
   kase('canvas-smash-shake', 'normal', 'smash', 'reduced-motion', 'recovered'),
   kase('canvas-ball-impact', 'round', 'player', 'ground', 'wall', 'net', 'recovered'),
@@ -48,7 +52,7 @@ export const caseDecls = [
   kase('canvas-hud-match-point', 'desktop', 'phone'),
   kase('canvas-hud-resume', 'desktop', 'phone', 'phone-landscape', 'reduced-motion'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),
-  kase('canvas-arena-weeks', ...DECORATED_WEEKS.flatMap(week => ['noon', 'dusk', 'night'].map(day => `${week}-${day}`)), ...WEEK_SCREENS.map(([w, h]) => `weekSpace-${w}x${h}`)),
+  kase('canvas-arena-weeks', ...DECORATED_WEEKS.flatMap(week => ['noon', 'dusk', 'night'].map(day => `${week}-${day}`)), ...SCREEN_WEEKS.flatMap(week => WEEK_SCREENS.map(([w, h]) => `${week}-${w}x${h}`))),
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
   kase('canvas-arena-actors', ...ACTOR_STATES),
   kase('canvas-arena-extras', ...EXTRA_STATES),
@@ -70,7 +74,8 @@ export const caseDecls = [
   kase('canvas-set-thumbnails', 'leprechaun', 'easterbunny', 'gingerbread', 'frog', 'giraffe'),
   kase('canvas-gold', ...['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['tongue', 'fangs', 'whistle', 'sunglasses', 'buttoneyes', 'sleepyeyes'].flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])].flatMap(state => [state, `${state}-small`])),
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
-  kase('canvas-comet-balls', ...['comet', 'icecomet'].flatMap(id => ['small', 'match', 'large'].flatMap(size => [0, 1, 2, 3].map(turn => `${id}-${size}-${turn}`)))),
+  kase('canvas-comet-balls', ...ballStates(['comet', 'icecomet'])),
+  kase('canvas-ocean-balls', ...ballStates(['porthole', 'pearl'])),
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`)))
 ];
 export const decl = caseDeclaration(caseDecls);

@@ -110,6 +110,8 @@ export const frGame = {
   "ball.frogking": "Boule du Roi Grenouille",
   "ball.comet": "Comète",
   "ball.icecomet": "Comète de glace",
+  "ball.porthole": "Hublot",
+  "ball.pearl": "Perle",
   "hud.time.nextPoint": "Point décisif",
   "hud.catchup": "Vitesse −{n} %",
   "hud.speedup": "Balle +{n} %",

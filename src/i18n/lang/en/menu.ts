@@ -237,6 +237,7 @@ export const enMenu = {
   "menu.setup.help.jump": "Changes how high both players can jump.",
   "menu.week.weekFairy": "Fairy Tale Week",
   "menu.week.weekSpace": "Space Week",
+  "menu.week.weekOcean": "Ocean Week",
   "menu.week.until": "until Sunday",
   "menu.week.lastDay": "last day",
 

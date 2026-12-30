@@ -109,6 +109,8 @@ export const itGame = {
   "ball.frogking": "Palla del Re Ranocchio",
   "ball.comet": "Cometa",
   "ball.icecomet": "Cometa di ghiaccio",
+  "ball.porthole": "Oblò",
+  "ball.pearl": "Perla",
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
   "hud.speedup": "Palla +{n}%",
