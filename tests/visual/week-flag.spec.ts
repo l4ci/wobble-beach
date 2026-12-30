@@ -102,3 +102,48 @@ test('Back from the wardrobe returns to the flag @desktop', async ({ page }) => 
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-week')).toBeFocused();
 });
+
+/** A day of each holiday, and a day of winter with the longest count (#3142). */
+const HOLIDAYS = { newYear: '2026-12-27', valentine: '2027-02-01', stPatrick: '2027-03-04', easter: '2027-03-18', midsummer: '2027-06-14', halloween: '2027-10-18', christmas: '2026-12-13', winter: '2026-12-01' };
+for (const lang of LANGS) test(`the name and the days of each holiday fit on the flag, ${lang} @desktop`, async ({ page }) => {
+  await openHome(page, HOLIDAYS.newYear, lang);
+  for (const [season, date] of Object.entries(HOLIDAYS)) {
+    await page.clock.setFixedTime(new Date(`${date}T12:00:00`));
+    await expect(page.locator('#m-week')).toHaveAttribute('data-week', season);
+    await expect(page.locator('#m-week-end')).toHaveText(/\d/);
+    for (const { width, height, full } of SIZES) {
+      if (!full) continue;
+      await page.setViewportSize({ width, height });
+      // The painted text, not the box: a word that is too long sticks out of a box that keeps its size.
+      const cut = await page.evaluate(() => {
+        const flag = document.getElementById('m-week')!.getBoundingClientRect(), line = document.createRange(), found: string[] = [];
+        for (const id of ['m-week-name', 'm-week-end']) {
+          line.selectNodeContents(document.getElementById(id)!);
+          const rows = [...line.getClientRects()];
+          if (rows.length > 3) found.push(`${id} has ${rows.length} lines`);
+          for (const q of rows) if (q.left < flag.left + 3 || q.right > flag.right - 3) found.push(`${id} "${line.toString()}" ${Math.round(q.width)} of ${Math.round(flag.width - 6)} px`);
+        }
+        return found;
+      });
+      expect.soft(cut, `${season} ${width}x${height}`).toEqual([]);
+    }
+  }
+});
+
+for (const [name, date, purist, shown] of [
+  ['Christmas goes before New Year on 26 December', '2026-12-26', false, 'letzter Tag'], ['New Year from 27 December', '2026-12-27', false, 'noch 13 Tage'],
+  ['Winter from 9 January', '2027-01-09', false, 'noch 51 Tage'], ['none in Purist', '2027-01-09', true, null], ['none on a day without a season', '2027-04-10', false, null],
+] as const) test(`holiday flag: ${name} @desktop`, async ({ page }) => {
+  await openHome(page, date, 'de', purist);
+  if (shown === null) await expect(page.locator('#m-week')).toBeHidden();
+  else await expect(page.locator('#m-week-end')).toHaveText(shown);
+});
+
+test('the flag of a holiday opens its category, and Back returns to the flag @desktop', async ({ page }) => {
+  await openHome(page, '2027-01-20');
+  await page.locator('#m-week').click();
+  await expect(page.locator('#m-inventory')).toBeVisible();
+  await expect(page.locator('#inv-cats [aria-selected="true"]')).toHaveAttribute('data-chip', 'seasons');   // the button of all running seasons: only winter on this day
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-week')).toBeFocused();
+});

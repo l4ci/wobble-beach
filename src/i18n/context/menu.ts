@@ -7,6 +7,8 @@ const taglines = prefixed(
   'Joke tagline under the logo on the main menu; one is picked at random per visit. Gamer-slang humour, not a literal statement: adapt the joke, do not translate word for word. Keep under 45 characters, no end punctuation.',
 );
 
+const HOLIDAY_FLAG = 'Short name of a holiday, or of the winter season, on the same small flag as a theme week, 74 px wide: up to three short lines. A long single word needs a soft hyphen (\\u00ad). The wardrobe has a tab of the same name.';
+
 export const ctxMenu = {
   // shared
   'menu.back': 'Back button in the top corner of menu and setup screens; returns to the previous screen. Keep the arrow. Keep under 14 characters.',
@@ -234,6 +236,14 @@ export const ctxMenu = {
   "menu.setup.help.catchup": "Help tip for the custom rule catchup; explain the existing behavior in one or two sentences.",
   "menu.setup.help.speedup": "Help tip for the custom rule speedup; explain the existing behavior in one or two sentences.",
   "menu.setup.help.jump": "Help tip for the custom rule jump; explain the existing behavior in one or two sentences.",
+  'menu.week.newYear': HOLIDAY_FLAG,
+  'menu.week.valentine': HOLIDAY_FLAG,
+  'menu.week.stPatrick': HOLIDAY_FLAG,
+  'menu.week.easter': HOLIDAY_FLAG,
+  'menu.week.midsummer': HOLIDAY_FLAG,
+  'menu.week.halloween': HOLIDAY_FLAG,
+  'menu.week.christmas': HOLIDAY_FLAG,
+  'menu.week.winter': HOLIDAY_FLAG,
   'menu.week.weekFairy': 'Name of a theme week on a small flag in the main menu, 74 px wide: up to three short lines. A long single word needs a soft hyphen (\\u00ad). The wardrobe sells fairy tale costumes in this week.',
   'menu.week.weekSpace': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells astronaut, robot and alien costumes in this week.',
   'menu.week.weekOcean': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells deep-sea diver, merfolk and octopus costumes in this week.',
@@ -241,6 +251,7 @@ export const ctxMenu = {
   'menu.week.weekHeroes': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells five superhero costumes in this week.',
   'menu.week.weekTime': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells Stone Age, pharaoh and knight costumes in this week.',
   'menu.week.until': 'On that flag, and beside the heading "Only this week" in the wardrobe: the theme week ends on Sunday evening. Lower case, max ~18 characters.',
-  'menu.week.lastDay': 'In place of "until Sunday" on the last day of the theme week. Lower case, max ~18 characters.',
+  'menu.week.daysLeft': 'On that flag, for a holiday or for winter: the days it still runs, today included. {n} is a whole number from 2 to about 90. Lower case, max ~18 characters.',
+  'menu.week.lastDay': 'In place of "until Sunday" or "9 days left" on the last day of a theme week or a holiday. Lower case, max ~18 characters.',
 
 } as const satisfies Record<keyof typeof deMenu, string>;

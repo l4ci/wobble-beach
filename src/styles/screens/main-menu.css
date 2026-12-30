@@ -72,7 +72,7 @@
   .account-nudge-live{position:absolute;left:0;top:calc(100% + 14px);z-index:3;width:min(270px,calc(calc(100 * var(--vw)) - 76px))}
   #m-account-nudge::after{content:"";position:absolute;left:22px;top:-10px;width:14px;height:14px;background:#fff;border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
 
-  /* Flag of a theme week (#2950) under the profile chip. The notice of a match in progress and the account hint take the same place and go first. */
+  /* Flag of a theme week (#2950) or a holiday (#3142) under the profile chip. The notice of a match in progress and the account hint take the same place and go first. */
   .week-flag{position:absolute;left:var(--home-edge);top:calc(var(--home-top) + var(--ctl-h) + 12px);box-sizing:border-box;width:76px;height:auto;min-height:80px;padding:7px 3px 24px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#fff;cursor:pointer;font-family:Fredoka,"Fredoka Fallback",sans-serif;text-align:center;filter:drop-shadow(0 4px 0 var(--ink))}
   .week-flag[hidden]{display:none}
   #m-step1:has(>.open-match:not([hidden]),#m-account-nudge:not([hidden]))>.week-flag{display:none}

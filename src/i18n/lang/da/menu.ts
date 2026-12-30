@@ -222,6 +222,14 @@ export const daMenu = {
   "menu.setup.help.catchup": "Spilleren, der fører i det aktuelle sæt, løber langsommere. Et større forspring giver en større nedsættelse af farten.",
   "menu.setup.help.speedup": "Bolden bliver hurtigere med hver berøring i duellen, op til en grænse. Farten nulstilles ved næste duel.",
   "menu.setup.help.jump": "Ændrer, hvor højt begge spillere kan hoppe.",
+  "menu.week.newYear": "Nytår",
+  "menu.week.valentine": "Valentins\u00addag",
+  "menu.week.stPatrick": "Sankt Patrick",
+  "menu.week.easter": "Påske",
+  "menu.week.midsummer": "Mid\u00adsommer",
+  "menu.week.halloween": "Halloween",
+  "menu.week.christmas": "Jul",
+  "menu.week.winter": "Vinter",
   "menu.week.weekFairy": "Eventyr\u00adugen",
   "menu.week.weekSpace": "Rumugen",
   "menu.week.weekOcean": "Havugen",
@@ -229,6 +237,7 @@ export const daMenu = {
   "menu.week.weekHeroes": "Helte\u00adugen",
   "menu.week.weekTime": "Tidsrejse\u00adugen",
   "menu.week.until": "til søndag",
+  "menu.week.daysLeft": "{n} dage tilbage",
   "menu.week.lastDay": "sidste dag",
 
 } as const satisfies Record<keyof typeof deMenu, Msg>;

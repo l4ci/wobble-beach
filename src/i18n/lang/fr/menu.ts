@@ -214,6 +214,14 @@ export const frMenu = {
   "menu.setup.help.catchup": "Le joueur qui mène dans le set court plus lentement. Une avance plus grande augmente le ralentissement.",
   "menu.setup.help.speedup": "Le ballon accélère à chaque touche pendant l’échange, jusqu’à une limite. La vitesse repart de zéro à l’échange suivant.",
   "menu.setup.help.jump": "Modifie la hauteur à laquelle les deux joueurs peuvent sauter.",
+  "menu.week.newYear": "Nouvel An",
+  "menu.week.valentine": "Saint-Valentin",
+  "menu.week.stPatrick": "Saint-Patrick",
+  "menu.week.easter": "Pâques",
+  "menu.week.midsummer": "Solstice",
+  "menu.week.halloween": "Halloween",
+  "menu.week.christmas": "Noël",
+  "menu.week.winter": "Hiver",
   "menu.week.weekFairy": "Semaine des contes",
   "menu.week.weekSpace": "Semaine de l’espace",
   "menu.week.weekOcean": "Semaine de l’océan",
@@ -221,6 +229,7 @@ export const frMenu = {
   "menu.week.weekHeroes": "Semaine des héros",
   "menu.week.weekTime": "Semaine des époques",
   "menu.week.until": "jusqu’à dimanche",
+  "menu.week.daysLeft": "encore {n} jours",
   "menu.week.lastDay": "dernier jour",
 
 } as const satisfies Record<keyof typeof deMenu, Msg>;
