@@ -75,12 +75,12 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   // The card scales while it opens (#1116): measure the painted box once the animation has ended.
   await settled(page);
   const k = await menuFactor(page);
-  for (const id of ['#pf-del-cancel', '#pf-del-go']) expectPx((await page.locator(id).boundingBox())!.height, 32, k, `${id} height is 32`);   // measured at 1280x800: 38.390625 for 38.4 (0.01 px)
+  for (const id of ['#pf-del-cancel', '#pf-del-go']) expectPx((await page.locator(id).boundingBox())!.height, 40, k, `${id} height is 40`);
   await page.click('#pf-del-cancel');
   await expect(page.locator('#pf-del')).toBeVisible();
   await expect(page.locator('#pf-del')).toBeFocused();
   await settled(page);
-  expectPx((await page.locator('#pf-del').boundingBox())!.height, 32, await menuFactor(page), '#pf-del height is 32');   // measured at 1280x800: 38.390625 for 38.4 (0.01 px)
+  expectPx((await page.locator('#pf-del').boundingBox())!.height, 40, await menuFactor(page), '#pf-del height is 40');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!))).toHaveLength(1);
   await confirmDeletion(page);
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);

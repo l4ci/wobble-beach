@@ -105,7 +105,11 @@ test('Credits inherits home or court; pause Settings keeps the match background 
   await page.evaluate(() => { location.hash = '/play/bot'; });
   await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
   await page.click('#m-play'); await page.evaluate(() => window.__tick(200));
-  await page.click('#menubtn'); await page.click('#p-settings');
+  await page.click('#menubtn');
+  // The pause opens at the height of every panel (#3078), so the notice of the Credits achievement can lie over its first button: a click sends it away.
+  const notice = page.locator('#toast > .achtoast');
+  if (await notice.count()) { await notice.click(); await expect(notice).toHaveCount(0); }
+  await page.click('#p-settings');
   const paused = (await camera(page)).cur;
   expect(paused).toEqual(court);
   const world = () => page.evaluate(() => window.__wbDebug!.online.world());

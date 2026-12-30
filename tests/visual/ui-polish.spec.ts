@@ -130,7 +130,7 @@ test('variant bar stays aligned with its action row and restores its position af
   expect(await geometry()).toEqual(owned);
 });
 
-test('menu controls are 32px and the buy buttons keep their pill shape @desktop @mobile', async ({ page }, info) => {
+test('home controls are 32px, the buy buttons 40px and keep their pill shape @desktop @mobile', async ({ page }) => {
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
   const top = await page.locator('#m-profile1, .home-rail button:not([hidden])').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   expect(top.length).toBeGreaterThanOrEqual(3);
@@ -148,7 +148,7 @@ test('menu controls are 32px and the buy buttons keep their pill shape @desktop 
   expect(buyButtons.length).toBeGreaterThan(0);
   // The purchase row is a docked footer; its controls retain pill shapes.
   for (const button of buyButtons) {
-    expectPx(button.height, info.project.use.hasTouch ? 44 : 32, await menuFactor(page), 'buy button height');   // 44px upright (#2934)
+    expectPx(button.height, 40, await menuFactor(page), 'buy button height');   // touch-hit-areas.spec.ts checks the 44px touch area
     expect.soft(button.radius).toBeGreaterThanOrEqual(button.height / 2 / await menuFactor(page));
   }
 });

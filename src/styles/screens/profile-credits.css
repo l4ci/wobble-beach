@@ -90,7 +90,7 @@
   .inv-tile.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 var(--tile-edge) 0 var(--o-fill)}
   .inv-tile.picked{border-color:var(--o-fill)}
   .inv-tile.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
-  .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;line-height:1.2;text-align:center;position:relative}
+  .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:var(--text-smallest);line-height:1.2;text-align:center;position:relative}
   /* The whole card sinks into its edge; a worn or selected one keeps its blue ring (#3088). */
   .inv-tile:has(> button.inv-main:is(:active,.pressed)){--tile-edge:1px;transform:translateY(2px)}
   .inv-main b{max-width:100%;overflow-wrap:anywhere}
@@ -364,7 +364,7 @@
   .inv-main .cosmetic-name b.fit-parts{hyphens:manual;-webkit-hyphens:manual}
   /* The wardrobe sets its two lines closer and its tiles take 6px padding, so one row still shows above the footer at 386x534 (#1556).
      A name uses 5px of that padding at each side: the longest names need it for two lines. */
-  .inv-main .cosmetic-name{align-self:stretch;max-width:none;margin-inline:-5px;font-size:var(--text-smallest);line-height:1.1;min-height:2.2em}
+  .inv-main .cosmetic-name{align-self:stretch;max-width:none;margin-inline:-5px;line-height:1.1;min-height:2.2em}
   .rarity-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;height:20px;padding:0 4px;border-radius:999px;border:2px solid var(--ink);box-shadow:0 1px 0 var(--ink);background:var(--rarity-pill)}
   .rarity-pill svg{display:block;width:13px;height:13px}
   .rarity-help-row{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin:8px 0;font-size:14px;line-height:1.35;font-weight:600}
@@ -408,14 +408,16 @@
   .own-signin .btn{min-height:var(--menu-ctl-h)}
   /* A 320px phone: both pictures of the question stay in view beside the two buttons. */
   @media (max-width:360px){
-    .own-strip .inv-main{padding-inline:0;font-size:var(--text-smallest)}
+    .inv-main{gap:1px}   /* two whole rows above the edge at 320x568 */
+    .own-strip{gap:5px;margin-inline:0}
+    .own-strip .inv-main{padding-inline:0}
     .own-bar .item-bar-strip{gap:2px}
     .own-bar .item-bar-strip canvas{width:28px;height:28px}
     .item-bar.own-bar .item-bar-row button{padding-inline:6px}
   }
   @media (max-height:500px){
     .own-save.own-saving{display:none}
-    .own-strip .inv-main{padding-inline:0;font-size:12px}
+    .own-strip .inv-main{padding-inline:0}
     .own-bar .item-bar-strip{gap:4px}
     .own-bar .item-bar-strip canvas{width:36px;height:36px}
     .item-bar.own-bar .item-bar-row button{padding-inline:10px}

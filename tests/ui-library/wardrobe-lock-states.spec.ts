@@ -33,8 +33,9 @@ test('shape, not colour alone, tells owned, for sale and not for sale apart', as
   for (const state of ['buyable', 'short', 'level', 'season']) {
     await expect(column(state).locator('.inv-tile')).toHaveCSS('border-top-style', 'dashed');
     const line = column(state).locator('.inv-lock');
-    if (state === 'buyable') await expect(line).not.toHaveCSS('box-shadow', 'none');
-    else await expect(line).toHaveCSS('box-shadow', 'none');
+    // For sale: a tag with an ink edge (#3078). It has no lower edge, since the tile is what a player taps.
+    await expect(line).toHaveCSS('border-top-width', state === 'buyable' ? '2px' : '0px');
+    await expect(line).toHaveCSS('box-shadow', 'none');
   }
   await expect(column('season').locator('.inv-lock svg')).toHaveAccessibleName('gesperrt, Winter');
 });

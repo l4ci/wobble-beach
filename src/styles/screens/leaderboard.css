@@ -86,7 +86,7 @@
   .lb-row.place-3 .lb-rank{--medal:#d98a4e}
 
   /* The own bar. */
-  #lb-foot{flex:none;display:flex;align-items:center;gap:12px;min-height:52px;box-sizing:border-box;padding:8px var(--px) 10px;border-top:2px dashed var(--panel-line);font-size:15px;font-weight:600;line-height:1.25}
+  #lb-foot{flex:none;display:flex;align-items:center;gap:12px;min-height:60px;box-sizing:border-box;padding:8px var(--px) 10px;border-top:2px dashed var(--panel-line);font-size:15px;font-weight:600;line-height:1.25}
   .beach.lb-face{--fig:68px;flex:none;width:46px;height:46px;border:3px solid var(--ink);border-radius:50%}
   .lb-face > .beach-figure{left:50%;top:-5px;transform:translateX(-50%)}
   .lb-say{flex:1 1 auto;min-width:0}
@@ -123,7 +123,7 @@
     .lb-plate-rating{font-size:16px}
     .lb-plate-foot .flag-icon{width:18px;height:13.5px}
     .lb-board .lb-row{min-height:44px}
-    #lb-foot{min-height:44px;padding-block:4px 6px}
+    #lb-foot{min-height:52px;padding-block:4px 6px}
     .beach.lb-face{--fig:57px;width:38px;height:38px}
   }
 

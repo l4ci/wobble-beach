@@ -67,10 +67,12 @@ for (const [width, height, idle, bar, pulled] of [[390, 844, 9, 6, 12], [390, 66
         expect((await measure(page)).pickedClear, `${tab} ${index} stays clear of the bar`).toBeGreaterThanOrEqual(0);
       }
     }
-    for (const button of await page.locator('#m-inventory .ov-head button:visible, #inv-back, #inv-foot button:visible').all()) {
+    for (const button of await page.locator('#inv-pull, #inv-back').all()) {
       const box = (await button.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
     }
+    // The filter and the buttons of the bar have the common 40px; touch-hit-areas.spec.ts checks their 44px touch area (#3078).
+    for (const button of await page.locator('#m-inventory .rarity-filter-trigger:visible, #inv-foot button:not(.inv-sw):visible').all()) expect((await button.boundingBox())!.height).toBeCloseTo(40, 0);
   });
 }
 

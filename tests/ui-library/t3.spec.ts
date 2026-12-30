@@ -630,7 +630,7 @@ test('news: long and short posts show the same board height; the long one scroll
   expect(new Set(heights).size, `board heights ${heights.join(', ')}`).toBe(1);
 });
 
-test('news: footer keeps the Newer label on desktop and shrinks to a named 32 px arrow on a phone (#1053)', async ({ page }) => {
+test('news: footer keeps the Newer label on desktop and shrinks to a named 40 px arrow on a phone (#1053)', async ({ page }) => {
   let frame = await openCase(page, 'news', { query: '&locale=en&verify=off' });
   await expect(frame.locator('#m-news-pos')).toHaveCount(0);
   await expect(frame.locator('#m-news-next .news-label')).toBeVisible();
@@ -639,7 +639,7 @@ test('news: footer keeps the Newer label on desktop and shrinks to a named 32 px
   await expect(frame.locator('#m-news-next .news-label')).toBeHidden();
   await expect(frame.locator('#m-news-next')).toHaveAccessibleName('Newer');
   const next = await frame.locator('#m-news-next').boundingBox();
-  expect(next!.width).toBeGreaterThanOrEqual(32); expect(next!.height).toBe(32);
+  expect(next!.width).toBeGreaterThanOrEqual(32); expect(next!.height).toBe(40);
   await expect(frame.locator('#m-news-back')).toBeVisible();   // the close X sits at the panel corner, not in the row
 });
 
