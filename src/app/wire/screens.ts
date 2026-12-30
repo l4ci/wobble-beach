@@ -277,7 +277,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
     service: replayService, whenMounted: run => { lazy.when(REPLAY_VIEWER_DEF.id, run); }, session: h.core.host.S, state: h.context.replayState,
     yieldFrame: () => new Promise(resolve => requestAnimationFrame(() => resolve())),
     show: () => { h.router.show('m-replay-viewer'); }, render: () => { replayViewer.handle.render(); }, started: () => { h.core.profiles.secret('replays'); },
-    failed: back => { if (back) back(); else replays.handle.open(); toast(t('screens.replayViewer.failed')); },
+    failed: (shared, back) => {
+      if (back) back(); else if (shared) uiCtx.home.to('m-step1'); else replays.handle.open();
+      toast(t(shared && !back ? 'screens.replays.gone' : 'screens.replayViewer.failed'));
+    },
   });
   lazy.part(loadOldVisitors);   // the stand-in for late arena art gets its visitors with the idle downloads
   // Like the replay viewer: the HUD and every part a player can wear come first.

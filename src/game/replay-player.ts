@@ -1,5 +1,6 @@
 import { daytimeAtSet, type Daytime } from '../data/daytime';
-import { configFromRules, type InputLog, type PlaceFrames, type ReplayHead } from '../sim/replay';
+import { checksumMatch } from '../sim/checksum';
+import { configFromRules, type PlaceFrames, type ReplayHead } from '../sim/replay';
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import { matchPointSides } from '../sim/rules';
@@ -7,7 +8,7 @@ import { touchLimit } from '../sim/side';
 import { snapshotMatch, restoreMatch, type MatchSnapshot } from '../sim/snapshot';
 import type { MatchConfig } from '../sim/types';
 import type { SimEvent } from '../sim/events';
-import { decodeReplay, type ReplayDoc } from '../storage/replay-codec';
+import { readReplay, type ReplayDoc } from '../storage/replay-codec';
 import { createHud, syncPendingZoom, tickHud, type HudState } from './hud-state';
 import { tickFaces, type Faces } from './faces';
 import { handleSimEvents, type EffectSinks } from './effects-bridge';
@@ -78,26 +79,32 @@ export class ReplayPlayer extends MatchPlayer {
   private shared = false;
   private ready = false;
   private disposed = false;
-  private log: InputLog<PlaceFrames> | null = null;
+  private frames: PlaceFrames[] = [];
   private keys: Keyframe[] = [];
   constructor(private readonly yieldFrame: () => Promise<void> = async () => {}) { super(); }
   get length(): number { return this.doc?.length ?? 0; }
   get marks(): ReplayDoc['marks'] { return this.doc?.marks ?? []; }
 
-  /** `shared`: the own side is the player who shared the replay, so the callouts ignore it (#2887). The end sound still follows `doc.ownSide`. */
+  /**
+   * Reads and plays the match once in pieces of `INTERVAL` ticks, with a frame of the screen between them. Rejects when the match does not end in the recorded state (#3152).
+   * `shared`: the own side is the player who shared the replay, so the callouts ignore it (#2887). The end sound still follows `doc.ownSide`.
+   */
   async load(doc: ReplayDoc, shared = false): Promise<void> {
     this.shared = shared;
     this.ready = false; this.playing = false; this.disposed = false;
-    this.log = decodeReplay<PlaceFrames>(doc);
-    this.begin(structuredClone(doc), this.log);
+    const { head, frames } = readReplay<PlaceFrames>(doc);
+    this.frames = [];
+    this.begin(structuredClone(doc), head);
     this.keys = []; this.capture();
-    while (this.tick < this.length) {
+    for (const frame of frames) {
+      this.frames.push(frame);
       this.runTick();
       if (this.tick % INTERVAL === 0 || this.tick === this.length) {
         this.capture(); await this.yieldFrame();
         if (this.disposed) return;
       }
     }
+    if (checksumMatch(this.match) !== doc.finalChecksum) throw new Error('Replay checksum mismatch');
     this.ready = true; this.seek(0);
   }
   play(): void { if (!this.ready) return; if (this.tick === this.length) this.seek(0); this.playing = this.length > 0; }
@@ -122,6 +129,6 @@ export class ReplayPlayer extends MatchPlayer {
   private capture(): void {
     this.keys.push({ tick: this.tick, match: snapshotMatch(this.match), rng: this.rng.state(), hud: structuredClone(this.hud), faces: structuredClone(this.faces) });
   }
-  protected frame(tick: number): PlaceFrames { return this.log!.frames[tick]!; }
+  protected frame(tick: number): PlaceFrames { return this.frames[tick]!; }
   protected override lossDoc(doc: ReplayDoc): ReplayDoc { return this.shared ? withoutOwnSide(doc) : doc; }
 }

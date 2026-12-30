@@ -1,6 +1,8 @@
+import { clipPlayerName } from '@wobble/shared/protocol';
 import { ReplayPlayer } from '../game/replay-player';
 import type { Session } from '../game/state';
 import type { ReplayDoc } from '../storage/replay-codec';
+import { FALLBACK_PLAYER_NAME } from '../storage/profile-codec';
 import type { ReplayViewerUi } from '../ui/contracts/replay';
 
 export interface ReplayState {
@@ -37,13 +39,21 @@ interface OpenerDeps {
   show(): void;
   render(): void;
   started(): void;
-  failed(back?: () => void): void;
+  /** `shared`: from a link or a bug report, not from the list. */
+  failed(shared: boolean, back?: () => void): void;
+}
+const TEAM_JOIN = ' + ';
+/** A replay from elsewhere as the viewer gets it (#3152): its names follow the rule of the game, each name of a team (`teamName`) by itself, and it carries no profile ids. */
+function sharedDoc({ publicIds: _ids, ...doc }: ReplayDoc): ReplayDoc {
+  const clip = (name: string): string => clipPlayerName(name) || FALLBACK_PLAYER_NAME;
+  const rule = (name: string): string => (doc.rules.team ? name.split(TEAM_JOIN).slice(0, 2).map(clip).join(TEAM_JOIN) : clip(name));
+  return { ...doc, names: [rule(doc.names[0]), rule(doc.names[1])] };
 }
 /** Gives the replay service its opener and returns the one for shared links, whose own side is not the viewer's (#2887). */
 export function bindReplayOpener(d: OpenerDeps): (doc: ReplayDoc, back?: () => void) => void {
   const open = (doc: ReplayDoc, shared: boolean, back?: () => void): void => { d.whenMounted(() => { void play(d, doc, shared, back); }); };
   d.service.setOpener(doc => { open(doc, false); });
-  return (doc, back) => { open(doc, true, back); };
+  return (doc, back) => { open(sharedDoc(doc), true, back); };
 }
 async function play({ session: S, state, ...d }: OpenerDeps, doc: ReplayDoc, shared: boolean, back?: () => void): Promise<void> {
   const player = new ReplayPlayer(d.yieldFrame);
@@ -56,7 +66,7 @@ async function play({ session: S, state, ...d }: OpenerDeps, doc: ReplayDoc, sha
     await loading;
     if (S.replayPlayer === player) { player.play(); d.started(); }
   } catch {
-    if (S.replayPlayer === player) { S.replayPlayer = null; state.loading = false; state.back = undefined; d.failed(back); }
+    if (S.replayPlayer === player) { S.replayPlayer = null; state.loading = false; state.back = undefined; d.failed(shared, back); }
   } finally {
     if (S.replayPlayer === player) { state.loading = false; d.render(); }
   }

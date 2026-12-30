@@ -19,7 +19,7 @@ type Mode = 'bot' | '2p' | 'run';
 function rig(mode: Mode = 'bot') {
   const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = mode === '2p' ? '2p' : 'bot'; s.level = 1; s.devs = mode === '2p' ? ['gamepad', 'gamepad'] : ['auto', 'auto'];
-  s.custom.on = true; s.custom.points = 3; s.custom.deuce = false;
+  s.custom.on = true; s.custom.points = 5; s.custom.deuce = false;
   if (mode === 'run') selectRunMatch(s, { seed: 9, rules: { v: 1, step: 4, picks: ['feet', 'start'] }, rival: runRivalAt(newRun(9).seed, 4, 'random') });
   const docs: ReplayDoc[] = [], ends: MatchTicketEnd[] = [], writes: OpenMatchSnapshot[] = [];
   const deps: SessionDeps = {
