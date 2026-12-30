@@ -182,6 +182,8 @@ async function profile(page: Page, name: string, played = false): Promise<void> 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   if (played) {
+    // The app stores the first statistics just after the profile list; written before them, the game below would be overwritten.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.stats.' + localStorage.getItem('bv.activeProfile')))).not.toBeNull();
     await page.evaluate(() => {
       const key = 'bv.stats.' + localStorage.getItem('bv.activeProfile');
       localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), games: 1, losses: 1 }));
