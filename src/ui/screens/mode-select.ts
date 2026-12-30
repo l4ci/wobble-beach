@@ -93,7 +93,7 @@ export interface ModeSelectHandle extends ScreenHandle {
 export interface ModeSelectPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
-  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openPlaytest'>;
+  actions: Pick<UiActions, 'applyModeDefaults' | 'saveSettings' | 'online' | 'openRankedChoice' | 'openPlaytest' | 'openTeam'>;
   screens: Pick<ScreenRegistry, 'matchSetup' | 'whenMatchSetup' | 'whenTournament' | 'onlineLobby' | 'onlineStatus' | 'tournamentSetup'>;
   session: SessionView;
   query: Pick<UiContext['query'], 'online' | 'features'>;
@@ -160,7 +160,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     },
     signIn: () => { ctx.cloud?.account.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
-    team: () => { returnFocus('oc-team'); ctx.actions.online.hostTeam?.(); showSearch(); },
+    team: () => { returnFocus('oc-team'); ctx.actions.online.hostTeam(); showSearch(); },
     cup: () => {
       const { cup } = ctx;
       returnFocus('oc-cup');
@@ -212,7 +212,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
     if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
   });
-  $('mode-team').addEventListener('click', () => { returnFocus('mode-team'); ctx.router.show('m-team'); });
+  $('mode-team').addEventListener('click', () => { returnFocus('mode-team'); ctx.actions.openTeam(); });
   /** A closed tile stays in view with its reason as the title; its click names the reason. */
   function lock(b: HTMLElement, reason: string | null, title: string): void {
     b.classList.toggle('locked', reason !== null); b.setAttribute('aria-disabled', String(reason !== null));

@@ -58,6 +58,8 @@ export interface UiActions {
   openRankedChoice(): void;
   /** Opens the card of the running playtest (#2982). */
   openPlaytest(): void;
+  /** Opens the set-up for two against two on one device (#3000). */
+  openTeam(): void;
   /** The running matches a player may watch (#2895). */
   openWatchList(): void;
   /** Opens the inventory; in purist mode back to the main menu. */

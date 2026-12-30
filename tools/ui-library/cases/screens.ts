@@ -290,6 +290,7 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, { la
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
   model.ctx.career = careerPorts(fixture);
   model.ctx.bonusRun = bonusRunPorts(fixture);
+  model.ctx.actions.openTeam = () => fixture.emit({ name: 'team.open' });
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
   if (playtest) {   // its card opens from the fourth tile: emitted

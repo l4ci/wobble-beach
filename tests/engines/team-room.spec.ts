@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { leaveFirstMatch } from '../support/first-match';
 import { clickTile } from '../support/play-panel';
 import { appUrl, closeOpenedPages, openApp } from './online-player';
 import { test } from './signaling';
@@ -15,7 +16,9 @@ const xs = (page: Page) => page.evaluate(() => window.__wbDebug!.session().match
 
 /** From the home screen into a room, as a player does it. */
 async function openRoom(page: Page): Promise<void> {
-  await page.locator('#m-playbig').click();
+  await page.click('#m-playbig');
+  // The first PLAY after onboarding starts a match at once (#2160): leave it and press PLAY again.
+  if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
   await clickTile(page, '#oc-team');
 }
 
