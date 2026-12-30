@@ -64,7 +64,7 @@ for (const locale of ['de-DE', 'en-US']) {
           return inside ? 'inside' : `tile ${tile.top}..${tile.bottom} outside grid ${grid.top}..${grid.bottom}`;
         }, part)).toBe('inside');
         const order = await page.locator('#m-inventory button').evaluateAll(buttons => buttons.map(button => button.id).filter(id => id && !id.includes('-chip-')));   // the chips are one tab stop of their own
-        expect(order).toEqual(['inv-pull', 'inv-buy', 'inv-no', 'inv-back']);   // the arrow shows upright only
+        expect(order).toEqual(['inv-pull', 'inv-no', 'inv-buy', 'inv-back']);   // the arrow shows upright only
         await page.locator('#inv-no').focus();
         await page.locator('#inv-no').press('Enter');
         await expect(page.locator('#inv-foot')).toBeHidden();

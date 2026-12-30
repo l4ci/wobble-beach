@@ -31,4 +31,4 @@
     #m-inventory .own-bar .item-bar-strip:has(.own-arrow){flex:0 0 0;visibility:hidden}
     #m-inventory .own-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
-  @media (orientation:landscape) and (max-width:640px){#m-inventory .item-bar.own-bar .item-bar-row button{padding-inline:8px}}
+  @media (orientation:landscape) and (max-width:640px){#m-inventory .item-bar.own-bar .item-bar-row button{padding-inline:6px}}

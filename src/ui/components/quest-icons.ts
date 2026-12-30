@@ -22,9 +22,6 @@ export function questIcon(typeId: QuestInstance['typeId']): string {
   return renderQuestIcon(questIconName(typeId));
 }
 
-/** Gold coin before the reward amount. */
-export const QUEST_COIN = icon('quest:coin', registry, { inheritStyle: true });
-
 /** Check mark of a credited quest; the status is also text for screen readers. */
 export const QUEST_CHECK = icon('quest:check', registry, { inheritStyle: true });
 

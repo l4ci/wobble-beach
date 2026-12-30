@@ -73,8 +73,8 @@ const lobbySpectators: LibraryCase = {
   sources: [{ file: 'src/ui/components/spectator-choice.ts', symbol: 'spectatorChoice', selector: '#ol-watch' }], owners: ['m-online'], obligations,
   capabilities: 'Real lobby factory; the choice is kept in the frame and reported as an event.',
   expectations: [
-    { state: 'spectators-friends', selector: '#ol-watch:not([hidden]) #ol-spectators .chip:first-child.on', text: key('online.spectators.friends'), act: watchers(0) },
-    { state: 'spectators-none', selector: '#ol-watch:not([hidden]) #ol-spectators .chip:last-child.on', text: key('online.spectators.none'), act: watchers(1) },
+    { state: 'spectators-friends', selector: '#ol-watch:not([hidden]) #ol-spectators .strip-opt:first-child[aria-pressed="true"]', text: key('online.spectators.friends'), act: watchers(0) },
+    { state: 'spectators-none', selector: '#ol-watch:not([hidden]) #ol-spectators .strip-opt:last-child[aria-pressed="true"]', text: key('online.spectators.none'), act: watchers(1) },
     { state: 'spectators-standard', selector: '#ol-watch[hidden]', act: () => { document.querySelector<HTMLButtonElement>('#ol-rules button')!.click(); } },
   ],
   mount(fixture) {
