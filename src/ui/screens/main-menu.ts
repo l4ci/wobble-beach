@@ -312,18 +312,17 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   });
   // A new player's first PLAY starts the first career match, an Easy one-set bot, without the play screen (#2160).
   $('m-playbig').addEventListener('click', () => { if (covered) $('m-sub-back').click(); else if (ctx.career && firstMatchDue(ctx.session)) startNextCareer(ctx.career, ctx.session); else openPlay(); });
-  // The weekly event (#1115, #3084): its details open here. A search or a room that starts in them leads back to the button that opened them.
+  // The weekly event (#1115, #3084): its details open here. A search or a room that starts in them leads back to their control.
   const events = ctx.weeklyEvent;
-  let eventOpener: HTMLElement = $('m-event');
-  const backToEvent = (): void => { el.dataset.returnFocus = eventOpener.id; };
+  /** The event has one button at a time: its board of the signpost (#3083) or the event button. A new player's signpost has no such board. */
+  const eventControl = (): HTMLElement => $(!el.classList.contains('has-sign') ? 'm-event' : $('m-sign-event').hidden ? 'm-playbig' : 'm-sign-event');
+  const backToEvent = (): void => { el.dataset.returnFocus = eventControl().id; };
   const eventDialog = events ? mountWeeklyEventDialog(el, {
     ...events,
     quick: event => { backToEvent(); events.quick(event); },
     host: event => { backToEvent(); events.host(event); },
-  }, eventOpener) : null;
-  /** The event has one button at a time: its board of the signpost (#3083) or the event button. A new player's signpost has no such board. */
-  const eventControl = (): HTMLElement => $(!el.classList.contains('has-sign') ? 'm-event' : $('m-sign-event').hidden ? 'm-playbig' : 'm-sign-event');
-  function openEvent(opener: HTMLElement = eventControl()): void { eventOpener = opener; eventDialog?.open(opener); }
+  }, $('m-event'), eventControl) : null;
+  function openEvent(opener: HTMLElement = eventControl()): void { eventDialog?.open(opener); }
   $('m-event').addEventListener('click', () => openEvent($('m-event')));
   $('m-sign-event').addEventListener('click', () => openEvent($('m-sign-event')));
   $('m-sign-career').addEventListener('click', () => {

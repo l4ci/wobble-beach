@@ -59,13 +59,13 @@ describe('the weekly event is a dialog of the home screen (#3084 AC-11)', () => 
     expect(dialog.open).toHaveBeenLastCalledWith(h.d.get('m-playbig'));
   });
 
-  it('opens for another button, which gets the focus back', () => {
-    const h = home(), sign = h.d.get('m-week');
-    h.handle.openEvent(sign as unknown as HTMLElement);
-    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(sign);
+  it('a search leads back to the control in view, also when the signpost came after the details opened', () => {
+    const h = home();
+    h.d.get('m-event').fire('click');
+    h.handle.el.classList.add('has-sign');
     dialog.ports.quick({} as never);
     expect(h.quick).toHaveBeenCalledOnce();
-    expect(h.handle.el.dataset.returnFocus).toBe('m-week');
+    expect(h.handle.el.dataset.returnFocus).toBe('m-sign-event');
   });
 
   it('a search or a room of the event leads back to the event button', () => {

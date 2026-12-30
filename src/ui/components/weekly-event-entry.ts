@@ -48,7 +48,7 @@ export function eventRuleNotes(r: WeeklyEventDescriptor['rules']): string {
  * button that opens it and gets the focus back; `open(from)` names another one.
  * Call render on foreground/boundary; dispose on unmount.
  */
-export function mountWeeklyEventDialog(host: HTMLElement, ports: WeeklyEventPorts, opener: HTMLElement) {
+export function mountWeeklyEventDialog(host: HTMLElement, ports: WeeklyEventPorts, opener: HTMLElement, heir?: () => HTMLElement) {
   const pop = document.createElement('div'); pop.className = 'modal-pop event-pop'; pop.id = 'weekly-event-details'; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', 'weekly-event-pop-title');
   pop.innerHTML = `<section class="event-board xhost"><div class="event-ribbon"><span id="weekly-event-pop-title" data-event-label></span></div>
@@ -119,7 +119,7 @@ export function mountWeeklyEventDialog(host: HTMLElement, ports: WeeklyEventPort
     } catch { if (disposed || token !== generation) return; notice = 'event.unavailable'; }
     pending = false; update();
   }
-  const popup = mountModalPopup({ pop, host, opener, closeButton: q('#weekly-event-close') });
+  const popup = mountModalPopup({ pop, host, opener, heir, closeButton: q('#weekly-event-close') });
   const close = popup.close;
   function open(from = opener): void {
     render();

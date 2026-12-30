@@ -1,3 +1,4 @@
+import { EVENT_CONTROL } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
 import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
@@ -42,8 +43,8 @@ test.describe('touch hover feedback', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     let frame = await open(page, 'home-event');
     expect(await frame.locator('body').evaluate(() => matchMedia('(hover:hover)').matches)).toBe(false);
-    await frame.locator('#m-event').tap();
-    await expect(frame.locator('#m-event')).toHaveCSS('transform', 'none');
+    await frame.locator(EVENT_CONTROL).tap();
+    await expect(frame.locator(EVENT_CONTROL)).toHaveCSS('transform', 'none');
 
     for (const [id, selector] of [['controls-compact', '.pclose'], ['online-quick-bar', '#oq-cancel']] as const) {
       frame = await open(page, id);

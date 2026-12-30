@@ -7,7 +7,7 @@ import { dismissStack } from '../dismiss-stack';
  * `pop` is the backdrop element and the dialog (`role="dialog"`, `aria-modal`, class `modal-pop`), a child of `host`.
  * A menu (#2888) has no close button; `first` names the row that gets the focus.
  */
-export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; opener: HTMLElement } & ({ closeButton: HTMLElement } | { first(): HTMLElement | null })) {
+export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; opener: HTMLElement; /** Takes the focus on close when the opener left the view meanwhile. */ heir?(): HTMLElement } & ({ closeButton: HTMLElement } | { first(): HTMLElement | null })) {
   const { pop, host } = parts;
   let { opener } = parts;
   const setBackgroundInert = (inert: boolean): void => {
@@ -35,7 +35,7 @@ export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; op
     if (!shown) return;
     shown = false; pop.hidden = true; setBackgroundInert(false);
     leaveStack?.(); leaveStack = null;
-    opener.setAttribute('aria-expanded', 'false'); if (restoreFocus) opener.focus();
+    opener.setAttribute('aria-expanded', 'false'); if (restoreFocus) (parts.heir && !opener.getClientRects().length ? parts.heir() : opener).focus();
   }
   if ('closeButton' in parts) parts.closeButton.addEventListener('click', () => close());
   pop.addEventListener('click', e => { if (e.target === pop) close(); });

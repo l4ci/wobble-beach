@@ -1,6 +1,6 @@
-import { EVENT_CONTROL, clickTile } from '../support/play-panel';
+import { clickTile } from '../support/play-panel';
 import { expect, type Browser, type Page } from '@playwright/test';
-import { playFirstMatch } from '../support/first-match';
+import { openWeeklyEvent, playFirstMatch } from '../support/first-match';
 import { appUrl, closeOpenedPages, openApp, type Side } from './online-player';
 import { test } from './signaling';
 
@@ -116,7 +116,7 @@ test('a match of the weekly event goes on after a crash, as the same event', asy
   const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
   await Promise.all([a, b].map(s => playFirstMatch(s.page)));
   for (const { page } of [a, b]) {
-    await page.click(EVENT_CONTROL);
+    await openWeeklyEvent(page);
     await page.click('#weekly-event-quick');
   }
   await playing(a.page, b.page);

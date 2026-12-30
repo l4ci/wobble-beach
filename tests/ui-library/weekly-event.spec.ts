@@ -1,3 +1,4 @@
+import { EVENT_CONTROL } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '@playwright/test';
 import { openVerifiedFrame } from './verified-frame';
@@ -24,7 +25,7 @@ test('weekly event difficulty chips expose the chosen level and keep keyboard fo
   await expect(choices.nth(2)).toBeFocused();
   await expect(choices.nth(2)).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await frame.locator('#m-event').click();
+  await frame.locator(EVENT_CONTROL).click();
   await expect(choices.nth(2)).toHaveAttribute('aria-pressed', 'true');
   await expect(group.locator('.chip.on')).toHaveCount(1);
 });
@@ -56,7 +57,7 @@ test('weekly event library opens each chosen difficulty directly', async ({ page
 test('weekly event emits all bot levels and exact online snapshot without saving settings', async ({ page }) => {
   const frame = await open(page);
   await expect(frame.locator('#weekly-event-quick')).toBeEnabled();
-  const reopen = async () => { if (await frame.locator('#weekly-event-details').isHidden()) await frame.locator('#m-event').click(); await expect(frame.locator('#weekly-event-quick')).toBeEnabled(); };   // a start button closes the popup
+  const reopen = async () => { if (await frame.locator('#weekly-event-details').isHidden()) await frame.locator(EVENT_CONTROL).click(); await expect(frame.locator('#weekly-event-quick')).toBeEnabled(); };   // a start button closes the popup
   for (const level of ['0', '1', '2']) {
     await reopen();
     await frame.locator(`.event-body .chip[value="${level}"]`).click();
@@ -103,11 +104,12 @@ test('weekly event rollover changes the card and disables old online admission w
 test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps keyboard focus', async ({ page }) => {
   for (const locale of ['de', 'en']) for (const size of ['320x568', '390x844', '844x390', '1280x800']) {
     const frame = await open(page, 'compound', locale, size);
-    const toggle = frame.locator('#m-event'), pop = frame.locator('#weekly-event-details');
+    const toggle = frame.locator(EVENT_CONTROL), pop = frame.locator('#weekly-event-details');
     await expect(pop).toBeVisible();
     await expect(frame.locator('.event-body .rule-pills .pill').last()).toBeVisible();
     await expect(frame.locator('#weekly-event-close')).toBeFocused();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // The details of this state open with the home, before the signpost of a desktop has its place: one of the two controls opened them.
+    await expect(frame.locator('#m-event[aria-expanded=true], #m-sign-event[aria-expanded=true]')).toHaveCount(1);
     await frame.locator('.event-board').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // the open lift scales the box
     const facts = await frame.locator('.event-board').evaluate(el => {
       const box = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
@@ -154,7 +156,7 @@ test('weekly event popup shows its special rules as pills with a drawing and doe
 
 test('weekly event popup closes with its control, Escape and a tap outside, and holds the focus inside', async ({ page, browserName }) => {
   const frame = await open(page);
-  const toggle = frame.locator('#m-event'), pop = frame.locator('#weekly-event-details');
+  const toggle = frame.locator(EVENT_CONTROL), pop = frame.locator('#weekly-event-details');
   await frame.locator('#weekly-event-close').click();
   await expect(pop).toBeHidden();
   await toggle.click();
@@ -189,7 +191,7 @@ test('the popup closes on every start action and when the home screen is left, s
   await fixture(page).evaluate(() => window.__weeklyEventFixture!.leave());
   await fixture(page).evaluate(() => window.__weeklyEventFixture!.enter());
   await expect(frame.locator('#weekly-event-details')).toBeHidden();
-  await expect(frame.locator('#m-event')).toHaveAttribute('aria-expanded', 'false');
+  await expect(frame.locator(EVENT_CONTROL)).toHaveAttribute('aria-expanded', 'false');
   await expect(frame.locator('#m-step1 > .home-nav')).toHaveJSProperty('inert', false);
   await expect(frame.locator('#m-playbig')).toHaveJSProperty('inert', false);
   await frame.locator('#m-playbig').click({ trial: true });   // the home screen takes presses again
@@ -212,7 +214,7 @@ test('menu actions (gamepad, Escape) move inside the open popup and Back closes 
   await expect(pop).toBeHidden();
   await expect(frame.locator('#m-playbig')).toBeVisible();   // Back closed the popup, it did not leave the screen
   await page.waitForTimeout(150);                              // the keyboard refocus runs after 30 ms
-  await expect(frame.locator('#m-event')).toBeFocused();
+  await expect(frame.locator(EVENT_CONTROL)).toBeFocused();
   await expect(frame.locator('#m-step1 > .home-nav')).toHaveJSProperty('inert', false);
 });
 
