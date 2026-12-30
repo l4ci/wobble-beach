@@ -55,6 +55,7 @@ canvas-present-ball single-sheet-atom
 canvas-reaction-bubbles single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-sea-distances single-sheet-atom
+canvas-season-balls single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-set-thumbnails single-sheet-atom
 canvas-visitors single-sheet-atom
@@ -430,9 +431,12 @@ wardrobe-present-owned composition
 wardrobe-preview-purchase composition
 wardrobe-random-ball composition
 wardrobe-rarity-help composition
+wardrobe-season-autumn composition
 wardrobe-season-overlap composition
 wardrobe-season-new-year composition
 wardrobe-season-no-sets composition
+wardrobe-season-spring composition
+wardrobe-season-summer composition
 wardrobe-space-week composition
 wardrobe-theme-week composition
 wardrobe-theme-week-last-day composition

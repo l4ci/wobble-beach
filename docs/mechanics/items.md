@@ -443,3 +443,6 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:frogking | 110 | Shell | weekFairy | ![ball:frogking](../item-images/ball%253Afrogking.png) |
 | ball:comet | 110 | Shell | weekSpace | ![ball:comet](../item-images/ball%253Acomet.png) |
 | ball:icecomet | 110 | Shell | weekSpace | ![ball:icecomet](../item-images/ball%253Aicecomet.png) |
+| ball:blossom | 110 | Shell | spring | ![ball:blossom](../item-images/ball%253Ablossom.png) |
+| ball:palm | 110 | Shell | summer | ![ball:palm](../item-images/ball%253Apalm.png) |
+| ball:leaf | 110 | Shell | autumn | ![ball:leaf](../item-images/ball%253Aleaf.png) |

@@ -16,6 +16,7 @@ import { ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../..
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
+import { seasonPicks, type SeasonPicks } from '../../data/season-picks';
 import { themeWeekOf } from '../../data/theme-weeks';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setLoadoutIds } from '../../profile/cosmetic-sets';
@@ -40,7 +41,7 @@ import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { shownEconomy } from '../../profile/economy';
-import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, seasonNameKey, setCategoryKey } from '../text-keys';
+import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, seasonKey, seasonNameKey, setCategoryKey } from '../text-keys';
 import { INVENTORY_DEF } from './defs';
 import { runPurchase } from '../purchase-flow';
 
@@ -184,7 +185,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** A season tab's sets (#2491): the same entries and cards as the Sets tab. */
   const seasonSets = (season: SeasonId | undefined) => season && ctx.sets && s.profile ? wardrobeSeasonSets(s.profile, ctx.sets.list, season, ctx.query.itemSeasons?.() ?? [], shown) : [];
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
-   * `lock`: the level the player still needs, in a theme week, which shows every set. Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
+   * `lock`: the level the player still needs, in a theme week or a season, which show every set. Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet, lock?: Parameters<typeof tileLockHtml>[0]): string {
     const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
     const saving = w.fullPrice - w.price;
@@ -278,18 +279,29 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
   const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season))) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  /** A set card with the level its player still needs. */
+  function leveledSetHtml(set: WardrobeSet): string {
+    const p = s.profile, own = p && s.stats[p.id], definition = ctx.sets?.list.find(entry => entry.id === set.id);
+    if (!p || !own || !definition || set.complete) return setCardHtml(set);
+    const { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
+    const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
+    return setCardHtml(set, status.kind === 'level' ? { status, price: set.price } : undefined);
+  }
   /** A theme week (#2950): the balls that are sold only now, then the sets of the week, each with the level it still needs. */
   function weekHtml(week: SeasonId, balls: readonly string[], sets: readonly WardrobeSet[]): string {
-    const p = s.profile, own = p && s.stats[p.id];
-    const lockOf = (set: WardrobeSet) => {
-      const definition = ctx.sets?.list.find(entry => entry.id === set.id); if (!p || !own || !definition || set.complete) return undefined;
-      const { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
-      const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
-      return status.kind === 'level' ? { status, price: set.price } : undefined;
-    };
     return `<h2 class="inv-setsec inv-week-head">${esc(t('screens.inv.week.only'))} <small id="inv-countdown" data-season="${esc(week)}">${esc(countdownLabel(week))}</small></h2>` +
       `${balls.join('')}<p class="inv-week-note">${esc(t(balls.length > 1 ? 'screens.inv.week.noteAll' : 'screens.inv.week.note'))}</p>` +
-      `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(set => setCardHtml(set, lockOf(set))).join('')}`;
+      `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(leveledSetHtml).join('')}`;
+  }
+  /** Spring, summer or autumn (#3143): what is sold only now, then the sets and the items that fit and stay on sale all year. */
+  function seasonHtml(season: SeasonId, picks: SeasonPicks, tiles: readonly { tile: Tile; html: string }[], sets: readonly WardrobeSet[]): string {
+    const fits = ({ tile }: { tile: Tile }) => picks.items.includes(tile.id) || picks.items.includes(tile.part), fitting = (set: WardrobeSet) => picks.sets.includes(set.id);
+    const head = (id: string, text: string, small: string) => `<h2 class="inv-setsec inv-week-head"${id && ` id="${id}"`}>${esc(text)} ${small}</h2>`;
+    const allYear = `<small>${esc(t('screens.inv.fit.year'))}</small>`;
+    return head('', t(seasonKey(season)), `<small id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>`) +
+      sets.filter(set => !fitting(set)).map(leveledSetHtml).join('') + tiles.filter(entry => !fits(entry)).map(entry => entry.html).join('') +
+      head('inv-season-sets', t('screens.inv.fit.sets'), allYear) + sets.filter(fitting).map(leveledSetHtml).join('') +
+      head('inv-season-items', t('screens.inv.fit.items'), allYear) + tiles.filter(fits).map(entry => entry.html).join('');
   }
   let ticker: ReturnType<typeof setInterval> | undefined;
   let disposed = false;
@@ -373,7 +385,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
     const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + sectionHead('items', 'screens.inv.items') : '';
     const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked));
-    if (season && themeWeekOf(season)) $('inv-grid').innerHTML = weekHtml(season, tilesHtml, setsOfSeason);
+    const picks = seasonPicks(season);
+    if (season && picks) $('inv-grid').innerHTML = seasonHtml(season, picks, view.tiles.map((tile, i) => ({ tile, html: tilesHtml[i]! })), setsOfSeason);
+    else if (season && themeWeekOf(season)) $('inv-grid').innerHTML = weekHtml(season, tilesHtml, setsOfSeason);
     else $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml.join('');
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);

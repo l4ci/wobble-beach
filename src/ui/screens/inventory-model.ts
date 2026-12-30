@@ -1,9 +1,10 @@
 import { RARITIES, rarityOf, gateLevelOf, setGateLevel, type Rarity } from '../../data/rarity';
 import { BALL_ITEMS, ballById, DEFAULT_BALL } from '../../data/balls';
-import { ITEM_SLOT_ORDER, ITEMS, itemById, cosmeticById, colorItemId, colorOfItem } from '../../data/items';
+import { ITEM_SLOT_ORDER, ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type CosmeticItem } from '../../data/items';
 import { COLOR_NAMES, FREE_COLORS } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
+import { seasonPicks } from '../../data/season-picks';
 import { WEEK_SETS, themeWeekOf } from '../../data/theme-weeks';
 import { wornIn, withItem } from '../../profile/inventory';
 import { categoryOfSlot, slotsInCategory, type CosmeticCategory } from '../../profile/categories';
@@ -49,12 +50,18 @@ export function tabOfEntry(tabs: readonly InventoryTab[], entry: WardrobeCategor
   return own.find(tab => tab === remembered) ?? own[0];
 }
 
+/** The single items that fit spring, summer or autumn and stay on sale all year, every colour of them (#3143). */
+const pickedItems = (season: SeasonId): CosmeticItem[] => (seasonPicks(season)?.items ?? []).flatMap((id): CosmeticItem[] => {
+  const variants = ITEMS.filter(item => item.part === id), single = cosmeticById(id);
+  return variants.length ? variants : single ? [single] : [];
+});
+
 /** Tiles of a slot in `ITEMS` order; the category "hair" lists the head shapes first, then the hairstyles (the tile `slot` stays the item's). Owned = any item of the part in the inventory; "on" = an item of the part is worn. */
 export function tilesFor(slot: InventoryTab, p: InventoryTileInput, labels: InventoryLabels, shown: ReadonlySet<Rarity> = new Set(Object.keys(RARITIES) as Rarity[])): Tile[] {
   if (slot === SETS_TAB) return [];
   const season = shopTabSeason(slot);
   if (slot === FEATURED_TAB || season) {
-    const items = season ? seasonalShop(p.seasons ?? []).filter(i => 'season' in i && i.season === season) : featuredShop(p.seasons, p.newUpTo).newest?.items ?? [];
+    const items = season ? [...seasonalShop(p.seasons ?? []).filter(i => 'season' in i && i.season === season), ...pickedItems(season)] : featuredShop(p.seasons, p.newUpTo).newest?.items ?? [];
     const ids = new Set(items.map(i => i.id));
     const categories: CosmeticCategory[] = ['color', 'ball', ...new Set(ITEM_SLOT_ORDER.map(categoryOfSlot))];
     return categories.flatMap(category => categoryTilesFor(category, p, labels, !!season, shown)).flatMap(tile => {
@@ -161,12 +168,13 @@ export function wardrobeSetSections(p: Pick<Profile, 'skin' | 'inventory' | 'col
 
 /**
  * A season tab's sets (#2491): the Sets tab's entries of that season, in the Sets tab's order, so both tabs show one state.
- * A theme week shows all its sets, also those of a rarity the filter hides (#2950).
+ * A theme week shows all its sets, also those of a rarity the filter hides (#2950). Spring, summer and autumn add all sets that fit (#3143).
  */
 export function wardrobeSeasonSets(p: Pick<Profile, 'skin' | 'inventory' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, sets: readonly CosmeticSet[], season: SeasonId, seasons: readonly SeasonId[] = [], shown?: ReadonlySet<Rarity>): WardrobeSet[] {
   const byId = new Map(sets.map(set => [set.id, set])), week = themeWeekOf(season);
   if (week) return wardrobeSets(p, (WEEK_SETS[week] ?? []).flatMap(id => byId.get(id) ?? []), seasons);
-  return wardrobeSetSections(p, sets, seasons, shown).flatMap(section => section.entries).filter(w => setSeason(byId.get(w.id)!) === season);
+  const own = wardrobeSetSections(p, sets, seasons, shown).flatMap(section => section.entries).filter(w => setSeason(byId.get(w.id)!) === season);
+  return [...own, ...wardrobeSets(p, (seasonPicks(season)?.sets ?? []).flatMap(id => byId.get(id) ?? []), seasons)];
 }
 
 /** Ownership as the tiles see it: free colours need no inventory entry. */

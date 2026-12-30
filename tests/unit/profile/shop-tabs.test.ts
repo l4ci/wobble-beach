@@ -8,18 +8,20 @@ const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 const everything = [...new Set([...saleCatalogue().map(i => i.id), ...COSMETIC_SETS.flatMap(s => s.items)])];
 
 describe('shopTabs (#1684: New, Seasonal and Sets only)', () => {
-  it('lists New and Sets outside a season, New, Seasonal and Sets in winter', () => {
-    expect(shopTabs([], summer, COSMETIC_SETS)).toEqual(['featured', 'sets']);
+  it('lists New, the running season and Sets', () => {
+    expect(shopTabs([], [], COSMETIC_SETS)).toEqual(['featured', 'sets']);
+    expect(shopTabs([], summer, COSMETIC_SETS)).toEqual(['featured', 'seasonal:summer', 'sets']);
     expect(shopTabs([], winter, COSMETIC_SETS)).toEqual(['featured', 'seasonal:winter', 'sets']);
   });
   it('has no category tab, whatever is owned', () => {
     for (const owned of [[], ['cap:rot'], everything]) for (const seasons of [summer, winter]) {
-      for (const tab of shopTabs(owned, seasons, COSMETIC_SETS)) expect(['featured', 'seasonal:winter', 'sets']).toContain(tab);
+      for (const tab of shopTabs(owned, seasons, COSMETIC_SETS)) expect(['featured', 'seasonal:summer', 'seasonal:winter', 'sets']).toContain(tab);
     }
   });
   it('keeps the New tab when everything is owned, so the shop never opens empty (AC-4)', () => {
     expect(shopTabs(everything, winter, COSMETIC_SETS)).toEqual(['featured', 'seasonal:winter']);
-    expect(shopTabs(everything, summer)).toEqual(['featured']);
+    expect(shopTabs(everything, summer)).toEqual(['featured', 'seasonal:summer']);
+    expect(shopTabs(everything, [])).toEqual(['featured']);
   });
 });
 

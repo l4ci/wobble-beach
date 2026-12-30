@@ -130,7 +130,7 @@ describe('handshake', () => {
     ['missing daytime', m => ({ ...m, daytime: undefined })],
     ['unknown daytime', m => ({ ...m, daytime: 'teatime' })],
     ['missing seasons', m => ({ ...m, seasons: undefined })],
-    ['unknown season', m => ({ ...m, seasons: ['summer'] })],
+    ['unknown season', m => ({ ...m, seasons: ['monsoon'] })],
     ['repeated season', m => ({ ...m, seasons: ['winter', 'winter'] })],
     ['seasons as string', m => ({ ...m, seasons: 'winter' })],
   ];

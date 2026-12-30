@@ -64,6 +64,13 @@ describe('server sale catalogue', () => {
     expect([on(5, 16, 9), on(5, 16, 10), on(5, 17), on(5, 23), on(5, 24, 11), on(5, 24, 12)]).toEqual([false, true, true, true, true, false]);
     for (const set of ['astronaut', 'robot', 'alien']) expect(quoteSet(set, [], CATALOGUE_VERSION), set).toMatchObject({ kind: 'ok', seasons: [] });
   });
+  it('sells the balls of spring, summer and autumn in their months only, with the time-zone span at the edges (#3143)', () => {
+    const on = (id: 'spring' | 'summer' | 'autumn', m: number, d: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, d, h)).includes(id);
+    for (const [ball, season] of [['ball:blossom', 'spring'], ['ball:palm', 'summer'], ['ball:leaf', 'autumn']]) expect(quote(ball!, CATALOGUE_VERSION), ball).toEqual({ kind: 'ok', price: 110, season });
+    expect([on('spring', 2, 28, 9), on('spring', 2, 28, 10), on('spring', 6, 1, 11), on('spring', 6, 1, 12)]).toEqual([false, true, true, false]);
+    expect([on('summer', 5, 31, 9), on('summer', 5, 31, 10), on('summer', 9, 1, 11), on('summer', 9, 1, 12)]).toEqual([false, true, true, false]);
+    expect([on('autumn', 8, 31, 9), on('autumn', 8, 31, 10), on('autumn', 12, 1, 11), on('autumn', 12, 1, 12)]).toEqual([false, true, true, false]);
+  });
   it('sells the ball of a theme week in its week only, with the time-zone span at the edges (#2950)', () => {
     const on = (m: number, d: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, d, h)).includes('weekFairy');
     expect(quote('ball:frogking', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 110, season: 'weekFairy' });

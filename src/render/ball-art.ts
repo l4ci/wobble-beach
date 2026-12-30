@@ -234,6 +234,25 @@ export const BALL_ART = {
     path(ctx, 'M-13 9L-14.5-8L-7-1L0-13L7-1L14.5-8L13 9Z', '#38a852', '#1c5a2c', 2);
     for (const x of [-7.5, 0, 7.5]) dot(ctx, x, 4.4, 1.9, '#fff3a8');
   }) },
+  'ball:blossom': { draw: ball(ctx => {                      // Cherry Blossom: one pink blossom with five notched petals on fresh green; the pale rim shows at night
+    dot(ctx, 0, 0, 29, '#e4ffc4'); dot(ctx, 0, 0, 25.8, '#3f9f3d', '#1f6a2c', 1.4);
+    spin(ctx, 5, () => path(ctx, 'M0-3C-7-7-12.4-16-6.8-23.6L0-19.6L6.8-23.6C12.4-16 7-7 0-3Z', '#ffb8da', '#a3215f', 1.7));
+    spin(ctx, 5, () => line(ctx, 0, -4, 0, -13, '#e2559a', 2));
+    dot(ctx, 0, 0, 5.4, '#ffd23f', '#a05a00', 1.3);
+  }) },
+  'ball:palm': { draw: ball(ctx => {                         // Palm Island: one large palm, a stripe of sea and a stripe of sand in flat colours, so it reads when small; no sun, that is Midsummer's ball
+    dot(ctx, 0, 0, 29, '#fff6d8'); dot(ctx, 0, 0, 25.6, '#ffd447');
+    path(ctx, 'M-25 5.5H25A25.6 25.6 0 0 1-25 5.5Z', '#1596d6'); path(ctx, 'M-22 13C-12 7.5 12 7.5 22 13A25.6 25.6 0 0 1-22 13Z', '#fff0b8');
+    path(ctx, 'M-3 17C-5 8-4 0-1-6L4-6C1 1 2 9 5 17Z', '#8a4a1f', '#43230d');
+    path(ctx, 'M1-6C-7-12-19-10-22.5 5C-14-2-7-1 1-6ZM1-6C9-12 19-10 23.5 4C15-2 9-1 1-6ZM1-6C-3-17-12-22-21-15C-13-15-6-11 1-6ZM1-6C4-17 13-22 21.5-15C14-15 7-11 1-6ZM1-6C-5-13-4-21 1-25C6-21 7-13 1-6Z', '#1f9d45', '#0b4a22', 1.8);
+  }) },
+  'ball:leaf': { draw: ball(ctx => {                         // Maple Leaf: a tilted leaf, one half yellow and one half orange, on dark red; two colours, so it is no flag
+    dot(ctx, 0, 0, 29, '#ffe9c2'); dot(ctx, 0, 0, 25.8, '#8b2436', '#4d0f1b', 1.4);
+    ctx.rotate(Math.PI / 10); ctx.scale(0.96, 0.96);
+    path(ctx, 'M0-24L4.4-15.6L9.6-18.4L7.4-7.6L14.4-14.4L16.4-9.8L24-11L20.8-4L24.4-.6L12.4 9.4L13.8 14L1.7 12.2L2.2 23H-2.2L-1.7 12.2L-13.8 14L-12.4 9.4L-24.4-.6L-20.8-4L-24-11L-16.4-9.8L-14.4-14.4L-7.4-7.6L-9.6-18.4L-4.4-15.6Z', '#ffb21f', '#5e1410', 1.7);
+    at(ctx, 0, 0, 0, 0.94, () => path(ctx, 'M0 22V-24L4.4-15.6L9.6-18.4L7.4-7.6L14.4-14.4L16.4-9.8L24-11L20.8-4L24.4-.6L12.4 9.4L13.8 14L1.7 12.2L2.2 22Z', '#f0701c'));
+    path(ctx, 'M0 22V-17M0 6L-15-3.4M0 6L15-3.4M0-3L-7-11M0-3L7-11', null, '#5e1410', 1.6);
+  }) },
   'ball:comet': { draw: ball(ctx => {                        // Comet: a gold head with a blue tail around the ball; the light rim shows at night
     dot(ctx, 0, 0, 29, '#d6f9ff'); dot(ctx, 0, 0, 24.6, '#1c2c80');
     path(ctx, 'M17 14C4 27-19 20-22-1C-23-10-19-17-13-21C-15-8-7 2 7 1Z', '#2f7be8');

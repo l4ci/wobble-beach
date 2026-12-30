@@ -2,6 +2,7 @@ import { caseDeclaration, kase } from '../case-declaration.ts';
 import { COLORS, FREE_COLOR_NAMES, SLOTS, colorTierState, C, U, at, members } from '../obligations.ts';
 import { COSMETIC_SETS, SET_CATEGORIES } from '../../../src/data/cosmetic-sets.ts';
 import { OPEN_WEEKS } from '../../../src/data/theme-weeks.ts';
+import { QUARTER_IDS } from '../../../src/config/sky.ts';
 import type { Obligation } from '../types.ts';
 
 /** One selected-item bar, compared between showcase and category tabs. */
@@ -25,6 +26,9 @@ export const caseDecls = [
   kase('wardrobe-season-no-sets', 'valentine-tab', 'no-set-section', 'season-items'),
   kase('wardrobe-theme-week', 'week-first', 'until-sunday', 'week-ball', 'week-sets', 'set-level', 'week-ball-bought'),
   kase('wardrobe-space-week', 'two-balls', 'space-sets'),
+  kase('wardrobe-season-spring', 'season-now', 'season-ball', 'fitting-sets', 'fitting-items', 'set-level'),
+  kase('wardrobe-season-summer', 'season-now', 'season-ball', 'fitting-sets', 'fitting-items'),
+  kase('wardrobe-season-autumn', 'season-tabs', 'season-now', 'season-ball', 'fitting-sets', 'fitting-items'),
   kase('wardrobe-theme-week-last-day', 'last-day', 'week-ball-owned', 'week-set-owned', 'week-set-buyable'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
   kase('wardrobe-random-ball', 'random-ball'),
@@ -72,6 +76,8 @@ const BAR = 'src/ui/item-foot.ts';
 export const obligations: readonly Obligation[] = [
   ...OPEN_WEEKS.flatMap(id => [`src/config/sky.ts#state:ThemeWeekId.${id}`, `src/config/sky.ts#registry:THEME_WEEK_IDS.${id}`, `src/data/theme-weeks.ts#registry:WEEK_SETS.${id}`]
     .map(key => ({ key, family: 'theme week', states: ['week-first', 'week-ball', 'week-sets'], cases: ['wardrobe-theme-week'] }))),
+  ...QUARTER_IDS.flatMap(id => [`src/config/sky.ts#state:QuarterId.${id}`, `src/config/sky.ts#registry:QUARTER_IDS.${id}`, `src/data/season-picks.ts#registry:SEASON_PICKS.${id}`]
+    .map(key => ({ key, family: 'season', states: ['season-now', 'season-ball', 'fitting-sets', 'fitting-items'], cases: [`wardrobe-season-${id}`] }))),
   at(BAR, 'control:button.primary', 'primary button of the selected-item bar', [
     // wardrobe
     'purchase-confirm', 'affordable', 'unaffordable', 'footer-not-owned', 'footer-affordable', 'footer-too-expensive', 'footer-owned', 'footer-equipped', 'needs-connection', 'buy-pending',
