@@ -25,7 +25,6 @@ const POPUP_STACK_GAP = 6;
 /** Every control kind. A tab row counts as one control; its tabs are measured through it. The options of a joined strip take the height of the strip. */
 const CONTROLS = 'button, [role=tab], [role=switch], a[role=button], input:not([type=hidden]), select, textarea, .tabrow';
 /** The parts of the visibility choice in the Account window (#2888) join into one pill, so they keep no gap between each other. */
-const JOINED = ' in #account-vis ';
 
 /** Controls that keep their own size on purpose. Every entry needs its reason. */
 export const EXEMPT: readonly { selector: string; reason: string }[] = [
@@ -47,10 +46,10 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
   { selector: '#ob-lang', height: 44, reason: 'shared onboarding language dropdown (#2318 AC-6): the phone touch target is at least 44px; clipping, text and spacing checks still apply' },
   { selector: '#menu .pform-line :is(input, select, .btn), #account-form input', height: 46, reason: 'fields of the profile forms and the e-mail field of the Account window (#2888): fixed 46px in profile.css' },
-  { selector: '#account-logout, #account-vis .chip', height: 44, reason: 'Log out and the visibility choice in the Account window (#2888): fixed 44px touch targets in profile.css' },
+  { selector: '#account-logout', height: 44, reason: 'Log out in the Account window (#2888): fixed 44px touch target in profile.css' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, #inv-rarity-help > .helpbtn, #inv-buybar button, .inv-sw)', height: 44, reason: 'edge controls, item bar buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
   { selector: ':is(.menu-style, .rule-set, .custom-rule-controls) :is(.tabrow, .btn, .chip, .dd-btn), .strip-opt, .menu-style :is(.prow, .who) input, #m-play, #reset-cu-', height: 40, reason: 'rule 9 of the menu style (#3074, docs/ui-library.md): 40px before the menu zoom, a strip with its border; switches and help buttons keep 32px. The rule controls (#3075) bring that height into other screens, and the buttons of Match Setup stand in the foot outside its panel' },
-  { selector: '.actions .big', height: 40, reason: 'board call-to-action (Anpfiff!): 40px `.btn.big` in docs/design/2026-11-23-match-screens.html (#1441)' },
+  { selector: ':is(#m-pause, #tour, #gameover, #online-end) .board-foot button, #tour .board-foot-start button, #m-tour > .actions button, #br-go', height: 40, reason: 'rule 9 of the menu style on the pause, the match end, the tournaments and the Bonus Run (#3077)' },
   { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
   { selector: '.menu-style :is(.ach-claim, select)', height: 40, reason: 'rule 9 of the menu style: the claim button and the filter of the achievements in Goals (#3085)' },
   { selector: ':is(.rp-foot, .rp-acts) .btn', height: 'ctl-h', reason: 'replay Share, Delete and the delete confirmation (#2612, #2883): 36px with a mouse, 44px under a coarse pointer (the --ctl-h of the card foot)' },
@@ -184,7 +183,7 @@ export function problems(boxes: Box[]): { small: string[]; wrong: string[]; over
     // Neighbours in one row: share most of their height and sit closer than the gap token.
     const sameRow = dy > 0.5 * Math.min(a.h, b.h);
     const gap = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
-    const joined = (a.label.includes(JOINED) && b.label.includes(JOINED)) || (a.strip >= 0 && a.strip === b.strip);
+    const joined = a.strip >= 0 && a.strip === b.strip;
     if (sameRow && !joined && gap >= -0.5 && gap < CTL_GAP - 0.5) tight.push(`${a.label} ${gap.toFixed(1)}px from ${b.label}`);
   }
   const small = boxes.filter(b => b.minText < MIN_TEXT).map(b => `${b.label} has ${b.minText}px text`);

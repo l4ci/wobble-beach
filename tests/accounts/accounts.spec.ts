@@ -1510,8 +1510,8 @@ test('2882 the leaderboard bar of a private profile leads to the visibility in t
     await account(page);
     await confirmLink(page, await requestLink(page, 'bar-private@example.test'));
     await account(page);
-    await page.locator('#account-vis .chip', { hasText: 'Private' }).click();
-    await expect(page.locator('#account-vis .chip', { hasText: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#account-vis .strip-opt', { hasText: 'Private' }).click();
+    await expect(page.locator('#account-vis .strip-opt', { hasText: 'Private' })).toHaveAttribute('aria-pressed', 'true');
     await closeProfile(page);
     await openBoard();
     await expect(page.locator('#lb-foot .lb-say')).toHaveText('Your profile is not public. You are not on the list.');
@@ -1519,7 +1519,7 @@ test('2882 the leaderboard bar of a private profile leads to the visibility in t
     await expect(page.locator('#m-leaderboard .chip')).toHaveCount(0);
     await page.locator('#lb-change').click();
     await expect(page.locator('#account-vis')).toBeInViewport();
-    await page.locator('#account-vis .chip', { hasText: 'Public' }).click();
+    await page.locator('#account-vis .strip-opt', { hasText: 'Public' }).click();
     await page.locator('#ac-back').click();
     await expect(page.locator('#m-leaderboard')).toBeVisible();
     await expect(page.locator('#lb-play')).toHaveText('Play Ranked');

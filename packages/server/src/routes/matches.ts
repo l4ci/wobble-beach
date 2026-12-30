@@ -116,6 +116,8 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
       case 'unknown-bracket': return sendMatchError(reply, MATCH_ERROR_CODES.unknownBracket);
       // A career opponent beyond the profile's next one (#1725).
       case 'career-locked': return sendMatchError(reply, MATCH_ERROR_CODES.careerLocked);
+      // A match that does not follow in its Bonus Run (#3118).
+      case 'run-order': return sendMatchError(reply, MATCH_ERROR_CODES.runOrder, issued.from === null ? undefined : { reason: String(issued.from) });
       case 'too-many': return sendMatchError(reply, MATCH_ERROR_CODES.tooManyTickets);
     }
   });
@@ -173,6 +175,8 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
       // No penalty: the deploy changed the canonical version (this server cannot verify the old one; start a new ticket), or an
       // agreed idle log had no winner (slice 3).
       case 'void': return sendMatchError(reply, MATCH_ERROR_CODES.ticketVoid, { reason: res.reason });
+      // The match before in the run is undecided (#3118): every client keeps such a log and sends it again.
+      case 'waits':
       case 'busy': return sendMatchError(reply, MATCH_ERROR_CODES.verifierBusy);
     }
   }

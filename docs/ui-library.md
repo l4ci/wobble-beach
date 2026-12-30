@@ -115,7 +115,7 @@ Playwright starts the dedicated server without opening a desktop browser. Result
 
 ## Menu style
 
-Every menu panel follows these rules. Settings (#3074), Match Setup with the custom rules (#3075) and My profile (#3076) use them; the other screens follow in #3077 and #3078. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings and Match Setup.
+Every menu panel follows these rules. Settings (#3074), Match Setup with the custom rules (#3075) and My profile (#3076) use them. The Account window, the online lobby, cups, tournaments, the wardrobe, the pause, onboarding and Bonus Run follow rules 3, 4, 5, 7 and 9 for the parts that #3077 changed; #3078 brings the rest. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings and Match Setup, `menu-style-screens.spec.ts` those of #3077.
 
 1. Rows sit in a cream card with a line between them. The name is on the left, the help button directly after it, the control on the right. Parts: `cardRow` and `settingCard` in `src/ui/components/setting-card.ts`, case `foundation-setting-card`.
 2. Row names use Fredoka. The comic font is for panel titles and section headings.

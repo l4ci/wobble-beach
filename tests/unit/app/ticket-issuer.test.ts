@@ -232,7 +232,7 @@ describe('the backoff rule of each mode (AC-2)', () => {
   // Every wire code is explicitly classified; a new code requires an expectation here.
   const KINDS = {
     invalidTicket: 'final', versionMismatch: 'final', careerUnavailable: 'final', eventUnavailable: 'final',
-    unknownProfile: 'final', unknownBracket: 'final', careerLocked: 'final', tooManyTickets: 'transient',
+    unknownProfile: 'final', unknownBracket: 'final', careerLocked: 'final', runOrder: 'final', tooManyTickets: 'transient',
     invalidPassRequest: 'final', invalidJoin: 'final', notFound: 'transient', ticketTaken: 'final', sameAccount: 'final',
     ticketExpired: 'final', ticketVoid: 'final', ticketUnjoined: 'final', ticketUsed: 'final', verifierTimeout: 'transient',
     verifierBusy: 'transient', invalidLog: 'final', logTooLarge: 'final', logTooLong: 'final', invalidCheckpoint: 'final',

@@ -40,8 +40,9 @@ test('leaderboard keeps one card size and list area in loading, the board, the e
 
 test('quest coins stand at one x whatever the gold amount', async ({ page }) => {
   await openVerifiedFrame(page, 'quests-pause', 'open');
-  const coins = await page.locator('.quest-line .quest-gold .quest-coin').evaluateAll(els => els.map(el => el.getBoundingClientRect().left));
+  const coins = await page.locator('.quest-line .quest-gold .gold-icon').evaluateAll(els => els.map(el => el.getBoundingClientRect().left));
   const amounts = await page.locator('.quest-line .quest-gold > span[aria-hidden="true"]').allTextContents();
+  expect(coins.length, 'one coin per amount').toBe(amounts.length);
   expect(new Set(amounts).size, amounts.join()).toBeGreaterThan(1);
   expect(Math.max(...coins) - Math.min(...coins), amounts.join()).toBeLessThan(0.5);
   expect(await page.locator('.quest-line .quest-gold').first().evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');

@@ -19,7 +19,7 @@ import { setsChoices } from '../components/rule-icons';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { customRuleRowsHtml, renderCustomRuleControls, resetButtonHtml, ruleStrip, showCustomRules } from '../components/custom-rule-controls';
 import { rulesChoices, speedChoices } from '../components/rule-controls';
-import { cardRow, settingCard } from '../components/setting-card';
+import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
 import { TOURNAMENT_PLAYERS_MIN } from '@wobble/shared/protocol';
 import { PODIUM_MIN_WINS, PRIZE_MIN_POINTS, endsSetsEarly, podiumCanMiss, podiumCounts, type CustomRules } from '../../config/rules';
 import { renderSlot } from '../components/slot';
@@ -39,10 +39,10 @@ const HTML = `<div id="m-tour" class="cv" hidden>
     <div class="rule-set">${settingCard(...RULE_ROWS.map(([key, text]) => cardRow({ id: `t-${key}-row`, text, nameId: `t-${key}-label`, layout: 'wraps', control: `<span id="t-${key}"></span>` })))}</div>
     <div class="rule-pills" id="t-pills" hidden></div>
     <div class="t-rules-more" id="t-rules-more" hidden><button type="button" class="chip" id="t-rules-edit" aria-haspopup="dialog" aria-expanded="false" aria-controls="t-rules-pop" data-i18n="menu.tsetup.changeRules"></button><p class="hint" id="t-noprize" hidden></p></div>
-    <div class="label" data-i18n="menu.setup.players"></div>
+    ${sectionHeading('menu.setup.players')}
     <div class="slots" id="t-players"></div>
     <p class="hint" id="t-award-hint" hidden></p>
-    <div class="actions"><button class="btn primary big" id="t-start"></button></div>
+    <div class="actions"><button class="btn primary" id="t-start"></button></div>
     ${closeButton('t-back', 'menu.back')}
     <div class="modal-pop rules-pop" id="t-rules-pop" role="dialog" aria-modal="true" aria-labelledby="t-rules-pop-title" hidden>
       <section class="board narrow">

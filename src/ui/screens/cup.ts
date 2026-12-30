@@ -12,10 +12,12 @@ import type { ResultFigure } from '../../render/skins/item-image';
 import { beachFigure, beachPart, beachPicture, profileFigure } from '../components/beach-picture';
 import { bracketHtml } from '../components/bracket';
 import { mountOpenMatchNotice } from '../components/open-match-notice';
-import { chips, keepControlFocus } from '../components/chips';
+import { keepControlFocus } from '../components/chips';
+import { choiceStrip } from '../components/choice-strip';
 import { closeButton } from '../components/close-button';
 import { createPodium } from '../components/podium';
 import { mountRuleControls, ruleControlsHtml } from '../components/rule-controls';
+import { cardRow, settingCard } from '../components/setting-card';
 import { resetButtonHtml } from '../components/custom-rule-controls';
 import { tourRuleLine, tourRulePills } from '../components/rule-pills';
 import { toast } from '../components/toast';
@@ -37,12 +39,9 @@ export { CUP_DEF } from './defs';
 const HTML = `<div id="m-cup" class="cv" hidden>
   ${closeButton('cup-back', 'screens.common.close')}
   <div id="cup-new" hidden>
-    <div id="cup-access" hidden>
-      <div class="row"><span class="rl" data-i18n="cup.room"></span><span class="chips" id="cup-open"></span></div>
-      <p class="hint" id="cup-open-note"></p>
-    </div>
-    <div class="row"><span class="rl" data-i18n="cup.places"></span><span class="chips" id="cup-places"></span></div>
-    <p class="hint" id="cup-length"></p>
+    ${settingCard(
+      cardRow({ id: 'cup-access', hidden: true, text: 'cup.room', nameId: 'l-cup-open', layout: 'wraps', note: '<p class="row-note" id="cup-open-note"></p>', control: '<span id="cup-open"></span>' }),
+      cardRow({ text: 'cup.places', nameId: 'l-cup-places', layout: 'wraps', note: '<p class="row-note" id="cup-length"></p>', control: '<span id="cup-places"></span>' }))}
     ${ruleControlsHtml('cup-', 'cupcu-')}
   </div>
   <p id="cup-link" class="cup-note" role="status" hidden data-i18n="cup.reconnect"></p>
@@ -108,11 +107,14 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
   function drawForm(): void {
     const open = openable(), list = cup.list(), isOpen = open && draft.open;
     $('cup-access').hidden = !open && list.profile !== false;
-    chips($('cup-open'), [{ value: false, label: t('cup.private') }, ...(open ? [{ value: true, label: t('cup.public') }] : [])], isOpen, open => { draft.open = open; render(); });
+    // Without a public room there is nothing to choose: the row names the room and the note says why.
+    if (open) choiceStrip($('cup-open'), [{ value: false, label: t('cup.private') }, { value: true, label: t('cup.public') }], isOpen, open => { draft.open = open; render(); }, 'l-cup-open');
+    else $('cup-open').textContent = t('cup.private');
+    $('cup-open').className = open ? 'strip' : 'row-value';
     const note = cupNote(list, isOpen);
     $('cup-open-note').hidden = !note;
     $('cup-open-note').textContent = note ? t(note) : '';
-    chips($('cup-places'), TOUR_PLACES.map(value => ({ value, label: String(value) })), draft.places, places => { draft.places = places; render(); });
+    choiceStrip($('cup-places'), TOUR_PLACES.map(value => ({ value, label: String(value) })), draft.places, places => { draft.places = places; render(); }, 'l-cup-places');
     Object.assign(draft.rules, { setsMode: cupRules(draft.places, draft.rules).setsMode });
     draft.rules.custom.sets = Math.min(draft.rules.custom.sets, cupMaxSets(draft.places));
     const min = cupMinutes(draft.places, draft.rules);
@@ -252,7 +254,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     // A match of more sets tells only its last set, so its points would mislead.
     const rows = cupTable(tour, v.matches).map(r => `<tr><td><i class="dot" style="background:${COLORS[tour.players[r.player]!.color][0]}"></i>${esc(tour.players[r.player]!.name)}</td>${cell(r.games)}${cell(r.wins)}${sets === 1 ? cell(r.points) : ''}</tr>`);
     const head = (['menu.tour.col.player', 'menu.tour.col.games', 'menu.tour.col.wins', ...(sets === 1 ? ['menu.tour.col.points' as const] : [])] as const).map(k => `<th>${esc(t(k))}</th>`).join('');
-    writeMain(`<div class="label">${esc(t('menu.tour.stats'))}</div><div class="statscroll"><table class="stats"><tr>${head}</tr>${rows.join('')}</table></div><div class="cup-bracket">${bracketHtml(tour, { next: null, foot: m => { const r = v.matches[tour.order.indexOf(m)]; return r?.how === 'played' ? `<span class="match-score">${(sets > 1 ? r.sets : r.score).join(':')}</span>` : ''; } })}</div>`, []);
+    writeMain(`<h2 class="section-head">${esc(t('menu.tour.stats'))}</h2><div class="statscroll"><table class="stats"><tr>${head}</tr>${rows.join('')}</table></div><div class="cup-bracket">${bracketHtml(tour, { next: null, foot: m => { const r = v.matches[tour.order.indexOf(m)]; return r?.how === 'played' ? `<span class="match-score">${(sets > 1 ? r.sets : r.score).join(':')}</span>` : ''; } })}</div>`, []);
     writeFoot(`<span class="left">${button('menu', 'cup.menu')}</span>${button('new', 'cup.new', 'primary')}`);
   }
 

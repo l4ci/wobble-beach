@@ -567,7 +567,7 @@ test('input selection mobile shares onboarding and solo choices @mobile', async 
   const draft = page.locator('#ob-dev');
   await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(draft.getByRole('button', { name: /Gamepad/ })).toBeDisabled(); // listed, no pad connected
-  await expect(draft.locator('.chip.on')).toHaveCount(1);
+  await expect(draft.locator('.strip-opt[aria-pressed="true"]')).toHaveCount(1);
   await draft.getByRole('button', { name: /Neigung/ }).click();
   await expect(draft.getByRole('button', { name: /Neigung/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(draft.getByRole('button', { name: /Touch/ })).toHaveAttribute('aria-pressed', 'false');
@@ -678,7 +678,7 @@ test('tilt sensitivity changed in pause affects the running match @mobile', asyn
   await page.evaluate(() => window.__tick(5));
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.click('#ob-new'); await page.fill('#ob-name', 'Tilt');
-  await page.locator('#ob-dev .chip', { hasText: 'Neigung' }).click();
+  await page.locator('#ob-dev .strip-opt', { hasText: 'Neigung' }).click();
   await page.click('#ob-go'); await dismissFullscreenOffer(page);
   await openPlay(page);
   await clickTile(page, '.modebtn[data-mode="bot"]');

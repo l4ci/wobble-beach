@@ -1,4 +1,4 @@
-import { MATCH_TICKET_TTL_MS, sameEventPlaylist, type EventPlaylist, type MatchDeclared, type MatchSubmission, type TournamentFormat, type TournamentRegistration } from '@wobble/shared/protocol';
+import { MATCH_ERROR_CODES, MATCH_TICKET_TTL_MS, sameEventPlaylist, type EventPlaylist, type MatchDeclared, type MatchSubmission, type TournamentFormat, type TournamentRegistration } from '@wobble/shared/protocol';
 import { samePlayRules, type GameMode, type RuleInputs } from '../config/rules';
 import { isTicketMode, type MatchTicketEnd, type MatchTicketGrant, type TicketMode } from '../game/session';
 import type { SeatLog, SeatTimers, TicketClient } from './online/match-ticket';
@@ -9,6 +9,7 @@ import { trialMatch } from '../game/playtest';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
 import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { careerMatch } from '../game/career';
+import { runMatch } from '../game/run-match';
 import { estimateFor, type MatchAwards } from './settlement';
 import type { CareerConfirmation, ResultParticipant } from '../storage/account-economy';
 
@@ -46,7 +47,7 @@ export const SESSION_WAIT_MS = 1_500;
 export type SideProfiles = [string | null, string | null];
 /** What a match start asks for: its mode, rules and bot level, the scene frame now, the profile on each side, a tournament's server bracket. */
 /** `personality`: the concrete bot pair the match plays (#1724), resolved before the request; Classic on both sides is not sent. */
-interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist; career?: string }
+interface LocalTicketRequest { mode: TicketMode; rules: RuleInputs; level: number; initialFrame: number; profiles: SideProfiles; personality?: PersonalityPair; bracketId?: string; event?: EventPlaylist; career?: string; /** The Bonus Run the match belongs to (#3118). */ runSeed?: number }
 /** A log the server did not take (no answer, a network error, a busy server): the result queue sends it later, with all affected profile sides. `lateGiveUp`: a bot give-up, which the server books after the ticket's expiry too (#2683). `unread`: its answer was a success that could not be read (#2788). */
 export interface UnsentLocal { accountId: string; ticketId: string; participants: ResultParticipant[]; submission: MatchSubmission; expiresAt: number; career?: CareerConfirmation; state?: 'pending'; lateGiveUp?: true; unread?: true }
 /** The profile id on a side of the match a ticket is for; null: a guest or a bot. */
@@ -63,7 +64,7 @@ interface StartSnapshot {
   live: boolean;
 }
 /** A ticket decision ready now: `ticket` (null: without one); `unpaid`: no reward; `refusal`: why a ticket was refused; `blocked`: this match must not start without verification; `retryInMs`: the remaining request backoff for a blocked start. */
-export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string; blocked?: boolean; retryInMs?: number }
+export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid: boolean; refusal?: string; blocked?: boolean; retryInMs?: number; /** The match a refused Bonus Run goes on from (#3118); null: the server has its end. */ runFrom?: number | null; /** A match of a Bonus Run that needs a connection (#3118): the run waits at it. */ runWaits?: true }
 /** What a match start does about its ticket: start or refuse now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resume(): StartNow; cancel?(): void };
 
@@ -78,11 +79,11 @@ function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): L
   // a local match needs a profile on a side, and the server takes no profile twice
   if (mode !== 'bot' && ((profiles[0] === null && profiles[1] === null) || profiles[0] === profiles[1])) return null;
   if (mode !== 'tournament') {
-    const e = botEvent(s), career = careerMatch(s);
+    const e = botEvent(s), career = careerMatch(s), run = runMatch(s);
     return { mode, rules: ruleInputs(s), level: effectiveBotLevel(s), initialFrame: s.match.frame, profiles, personality,
       ...(e ? { event: { kind: e.kind, catalogVersion: e.catalogVersion, weekId: e.weekId, eventId: e.eventId } } : {}),
       // A career match (#1725) names its opponent: the server books its step and first-win gold only on such a ticket.
-      ...(career ? { career: career.id } : {}) };
+      ...(career ? { career: career.id } : {}), ...(run ? { runSeed: run.seed } : {}) };
   }
   // a tournament match belongs to the server bracket of its run (#1497); without one it asks for nothing
   const bracketId = s.tour.bracketId;
@@ -149,6 +150,8 @@ export interface LocalTicketsDeps {
     /** The rewards of the match on court, taken when its log goes out (#2716): a later match does not change them. */
     awards(): MatchAwards;
     queue(e: UnsentLocal): void;
+    /** Whether the queue takes the results of this profile. */
+    takes?(profileId: string): boolean;
   };
   /** The server accepted the log of a ticket this module took: called once per profile side, so the shown economy is read again (#1548). */
   settled?(profileId: string): void;
@@ -162,6 +165,8 @@ export interface LocalTicketsDeps {
    * Absent: never waits.
    */
   sessionPending?(): Promise<void> | null;
+  /** The device holds an account, but the server has not said yet who plays (#3118): no answer to the session read. */
+  sessionUnknown?(): boolean;
   log: SeatLog;
   deadlineMs?: number;
   timers?: SeatTimers;
@@ -180,7 +185,7 @@ interface Spare {
 /** A ticket a match is played on, as far as the issue order goes. Every ticket lives equally long on the server's clock, so the one that expires first was issued first. */
 export interface PlayedTicket { account: string | null; profiles: readonly (string | null)[]; expiresAt: number }
 /** What a taken ticket remembers until its match ends: the account that held it and the profiles that played it. */
-export interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation }
+export interface Taken { account: string | null; profiles: SideProfiles; expiresAt: number; career?: CareerConfirmation; /** A match of a Bonus Run: its log is stored before it is sent. */ run?: true }
 
 export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const { client, log } = deps;
@@ -293,7 +298,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (!issuer) return;
     const generation = ticketGeneration;
     const account = deps.account(), d0 = deps.declared(0), d1 = req.profiles[1] === null ? null : deps.declared(1);
-    const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}), ...(req.career ? { career: req.career } : {}) });
+    const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}), ...(req.career ? { career: req.career } : {}), ...(req.runSeed === undefined ? {} : { runSeed: req.runSeed }) });
     // a cancelled start gives its late ticket back
     if (generation !== ticketGeneration) { if (got.kind !== 'failed') giveBack(got.ticket.id, account); return; }
     if (got.kind === 'failed') { fail(got.failure); return; }
@@ -317,7 +322,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   // an event ticket serves only its event match: W15 counts from the ticket's event
   const sameEvent = (a?: EventPlaylist, b?: EventPlaylist): boolean => (a === undefined && b === undefined) || sameEventPlaylist(a, b);
   const sameProfiles = (a: SideProfiles, b: SideProfiles): boolean => a[0] === b[0] && a[1] === b[1];
-  const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && s.req.career === req.career && sameProfiles(s.req.profiles, req.profiles)
+  const fits = (s: Spare, req: LocalTicketRequest): boolean => s.req.mode === req.mode && s.req.level === req.level && s.req.bracketId === req.bracketId && sameEvent(s.req.event, req.event) && s.req.career === req.career && s.req.runSeed === req.runSeed && sameProfiles(s.req.profiles, req.profiles)
     && samePlayRules(s.req.rules, req.rules) && samePersonality(s.req.personality, req.personality) && deps.now() - s.at < (s.marked ? MARKED_MAX_AGE_MS : SPARE_MAX_AGE_MS) && s.account === deps.account() && s.declared === claimNow(req);
   /** The server did not take the log (no answer, network error, busy): hand over the ticket with its profile sides, under the account that took the ticket. */
   function handOver(end: MatchTicketEnd, submission: MatchSubmission, t: Taken | undefined, awards: MatchAwards | undefined, lateGiveUp: boolean, how: { state?: 'pending'; unread?: true } = {}): void {
@@ -336,6 +341,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   async function upload(end: MatchTicketEnd, t: Taken | undefined, awards: MatchAwards | undefined, botGiveUp: boolean): Promise<void> {
     if (!client || end.frames.length === 0) return;
     const submission = matchSubmission(end);
+    // The next match of a run counts only after this one (#3118): the queue stores the log first, so a tab closed now does not lose it.
+    if (t?.run && t.profiles[0] !== null && deps.unsent?.takes?.(t.profiles[0])) { handOver(end, submission, t, awards, botGiveUp); return; }
     const reply = await client.submit(end.id, submission);
     // Only the account that took the ticket hears of it, like `settled`.
     if (uploadOutcome(reply) === 'final' && t && t.account !== null && t.account === deps.account()) deps.refused?.(end.id, t.profiles.filter(p => p !== null));
@@ -379,7 +386,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (req.mode !== 'tournament' && (seed === null || (!next.rules.run && !atHand(next)))) fetchNext(next);   // no spare for a run (#2976): its next match has other rules
     if (!s || seed === null) return null;
     botTicket = req.mode === 'bot' ? s.grant.id : null;
-    taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt, ...(req.mode === 'bot' && req.career && req.profiles[0] ? { career: { profileId: req.profiles[0], opponentId: req.career } } : {}) });
+    taken.clear(); taken.set(s.grant.id, { account: s.account, profiles: req.profiles, expiresAt: s.expiresAt, ...(req.mode === 'bot' && req.career && req.profiles[0] ? { career: { profileId: req.profiles[0], opponentId: req.career } } : {}), ...(req.runSeed === undefined ? {} : { run: true }) });
     return { ...s.grant, seed };
   }
   /**
@@ -417,18 +424,25 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   /** Seated signed-in bots wait for verification, including before economy cutover. Offline fallback is decided at admission. */
   const verifiedBot = (snap: StartSnapshot): boolean => snap.req?.mode === 'bot' && snap.req.profiles[0] !== null && !!client?.usable() && deps.account() !== null;
+  /** No answer from the server, or none it can give now. Verification that is off (404) counts too, as for a career match. */
+  const unreachable = (f: TicketFailure | null): boolean => f !== null && (f.offline || f.status === 404 || f.status === 408 || f.status >= 500);
+  /** A seated match of a Bonus Run on a device whose account is not known yet: it must not start as a guest's (#3118). */
+  const unknownRun = (snap: StartSnapshot): boolean => snap.req?.runSeed !== undefined && snap.req.profiles[0] !== null && deps.account() === null && !!deps.sessionUnknown?.();
   /** The ticket at hand when it fits (a bot or 2p take asks for the next one), else none; a ticket-mode start without one while offline or live pays nothing. */
   function startNow(snap: StartSnapshot): StartNow {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
+    if (unknownRun(snap)) return { kind: 'now', ticket: null, unpaid: false, blocked: true, runWaits: true };
     unseeded(snap.req);
     // Regular bot practice stays available during known outages. Only network failures are called offline; an HTTP outage
-    // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career always needs a ticket.
-    const bot = verifiedBot(snap), ordinaryBot = bot && snap.req?.career === undefined;
+    // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career and a Bonus Run (#3118) always need a ticket.
+    const bot = verifiedBot(snap), isRun = snap.req?.runSeed !== undefined, ordinaryBot = bot && snap.req?.career === undefined && !isRun;
     const serverOutage = lastFailure !== null && (lastFailure.status === 408 || lastFailure.status >= 500);
-    const practiceFallback = ordinaryBot && lastFailure !== null && (lastFailure.offline || lastFailure.status === 404 || serverOutage);
+    const practiceFallback = ordinaryBot && unreachable(lastFailure);
     const needsTicket = bot && !practiceFallback;
     const retryInMs = issuer?.retryInMs() ?? 0;
-    const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy', ...(retryInMs > 0 ? { retryInMs } : {}) };
+    const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy', ...(retryInMs > 0 ? { retryInMs } : {}),
+      ...(lastFailure?.why === MATCH_ERROR_CODES.runOrder.error ? { runFrom: Number(lastFailure.reason) || null } : {}),
+      ...(isRun && unreachable(lastFailure) ? { runWaits: true as const } : {}) };
     // Taking asks ahead. A refused start must not spend another request on a match that never opened.
     if (needsTicket && (!snap.req || (atHand(snap.req)?.seed ?? null) === null)) return blocked;
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
@@ -460,7 +474,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
    */
   function ticketWait(snap: StartSnapshot): TicketWait | null {
     const req = snap.req;
-    if (!snap.ticketing || (!snap.live && !verifiedBot(snap)) || (req && atHand(req))) return null;
+    if (!snap.ticketing || unknownRun(snap) || (!snap.live && !verifiedBot(snap)) || (req && atHand(req))) return null;
     // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
     const other = requests.size > 0;
     if (req && !other) fetchNext(req);
@@ -503,6 +517,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     start(s, seat, live) {
       drawKept(s, seat);
       const snap = startSnapshot(s, seat, live);
+      // The run waits for the connection, and each press tries again (#3118). A pause the server asked for (429) stays.
+      if (snap.req?.runSeed !== undefined && unreachable(lastFailure)) issuer?.askAgain();
       const resume = (): StartNow => startNow(startSnapshot(s, seat, live));
       const session = sessionWait(snap);
       if (session) {
@@ -528,7 +544,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     primeTournament,
     onlinePlayed: dropOlder,
     takenOf: id => taken.get(id) ?? null,
-    restore(id, t) { botTicket = id; taken.clear(); taken.set(id, { account: t.account, profiles: [t.profiles[0], t.profiles[1]], expiresAt: t.expiresAt, ...(t.career ? { career: { ...t.career } } : {}) }); },
+    restore(id, t) { botTicket = id; taken.clear(); taken.set(id, { account: t.account, profiles: [t.profiles[0], t.profiles[1]], expiresAt: t.expiresAt, ...(t.career ? { career: { ...t.career } } : {}), ...(t.run ? { run: true } : {}) }); },
     ended(end) {
       const t = taken.get(end.id), awards = deps.unsent?.awards(); taken.delete(end.id);
       if (awards) awards.ticketId = end.id;   // the board of this match can be found again by its ticket (`endUnpaid`)
