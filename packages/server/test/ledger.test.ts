@@ -2,7 +2,7 @@ import { memoryWorld } from '../src/memory-world';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ECONOMY_VERSION, atSetBreak, newProfileStats, resimulate, settleSide } from '@wobble/shared/match';
 import { weekendBonusAt } from '@wobble/shared';
-import { MATCH_TICKET_TTL_MS, ROUTES } from '@wobble/shared/protocol';
+import { MATCH_TICKET_TTL_MS, ROUTES, type VerifiedResult } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { decodeFrames, driveLog, encodeFrames, type ConformanceFixture } from '../../../tests/fixtures/conformance/conformance';
 import type { AppDeps } from '../src/app';
@@ -12,10 +12,11 @@ import { giveUpBase } from '../../../src/profile/economy';
 import { settleGame } from '../../../src/profile/settle';
 import { matchResultOf } from '../../../src/profile/canonical-match';
 import { accountHarness } from './account-saves-contract';
-import { ledgerContract } from './ledger-contract';
+import { ledgerContract, ticket } from './ledger-contract';
 import { careerContract } from './career-contract';
 import { ledgerPostContract } from './ledger-post-contract';
 import { memoryLedgerStore, postEntries } from '../src/ledger';
+import { issuedRow, type MemoryMatches } from '../src/match-store';
 
 // The shadow ledger (#1343): every ticket the server settles as verified books its awards per (account, profile), with the
 // client's own settlement rules. Nothing serves it yet; these tests read the store directly.
@@ -112,7 +113,9 @@ describe('shadow ledger: a local give-up (#2410)', () => {
   it('books a match of a Bonus Run once: own points and smashes times the bot factor, no win, streak or level of a normal match (#2976)', async () => {
     const r = await setup(), a = await r.account('ledger-run'), seed = 21;
     await r.addProfile(a, 'p1');
-    const rules = { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, run: { v: 1, step: 4, picks: ['start', 'touch'] } } as unknown as ConformanceFixture['rules'];
+    const rules = { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, run: { v: 1, step: 4, picks: ['start', 'touch', 'second'] } } as unknown as ConformanceFixture['rules'];
+    // The match before it in the run is won (#3118).
+    (r.store.matches as MemoryMatches).seed({ ...issuedRow(a.id, { ...ticket('before', 'bot', 'p1'), rules: { ...ticket('before', 'bot', 'p1').rules, run: { v: 1, step: 3, picks: ['start', 'touch'] } } }, null), status: 'settled', result: { winner: 0 } as VerifiedResult });
     const log = driveLog(seed, rules, [2, null]), outcome = resimulate(log), s = outcome.state, own = s.setScores[0]![0] - 1;   // one point came with the bonus
     expect(outcome.finish).not.toBeNull(); expect(own).toBeGreaterThan(0);
     const fx = { seed, rules, frames: encodeFrames(log.frames), expected: { checksum: (outcome.checksum >>> 0).toString(16) } } as unknown as ConformanceFixture;

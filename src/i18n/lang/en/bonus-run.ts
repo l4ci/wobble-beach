@@ -26,6 +26,8 @@ export const enBonusRun = {
   'bonusRun.stopped': '{name} stopped you: {score}',
   'bonusRun.gaveUp': 'You gave up against {name}.',
   'bonusRun.ended': "You ended the run.",
+  'bonusRun.back': 'Some matches did not reach the server. Your run goes on from match {n}.',
+  'bonusRun.waits': 'You need a connection to go on. Your run waits at match {n}.',
   'bonusRun.bonuses': 'Your bonuses',
   'bonusRun.match': 'Match {n} · first to {points}',
   'bonusRun.you': 'Only you',
