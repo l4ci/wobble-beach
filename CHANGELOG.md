@@ -1,5 +1,43 @@
 # Changelog
 
+## v0.40.0 — 2026-12-30
+
+A tidier home screen, all ways to play in one panel, and more reasons to go on a long Bonus Run.
+
+## New
+
+- PLAY opens a small panel over the home screen with every way to play. "Again" next to it starts the mode you played last with one tap.
+- On a desktop, a signpost on the beach shows the weekly event, your next career opponent and today's quests.
+- Goals puts daily quests, weekly quests and achievements on one screen.
+- Watch shows live matches and your replays in one place.
+- Search for players by name on the Friends screen and send them a friend request. With the exact # and number you find a player directly.
+- Send feedback, rate the game or report a bug from the settings. Feedback is anonymous unless you choose your name.
+
+## Bonus Run
+
+- The next opponent waits until you press "Fight".
+- A run now counts for quests and achievements. There are four new quests, and an achievement for 1, 10 and 100 won matches.
+- When you have collected almost all bonuses, you can pick gold or XP cards for the next match.
+- After match 18 the opponents keep getting stronger.
+
+## Improved
+
+- All menus share one look: the same sizes for buttons, cards and badges, and panels that open at the same height.
+- Your statistics are now on My profile.
+- Match Setup and the custom rules are easier to read.
+- The playtest invitation is now in the news.
+
+## Fixed
+
+- A Bonus Run no longer gets stuck when you open the menu after a match and then resume.
+- The menu button keeps its icon after a match.
+- In Safari, buttons stay pressed while you hold them.
+
+## Stats
+321 commits, 1307 files changed, +19796 −8341 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.39.0...v0.40.0
+
 ## v0.39.0 — 2026-12-29
 
 A new solo mode: win short matches, pick a bonus after each win and see how far you get.
