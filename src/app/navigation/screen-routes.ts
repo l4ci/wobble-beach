@@ -62,6 +62,8 @@ interface RouteDeps {
   /** The tournament between devices (#2892): the room on show, the list of rooms, and the way into another room. */
   cup: { room(): string | null; list(): void; join(room: string): void };
   openAdmin(): void;
+  /** Feedback and bug reports (#3096); `from` is the screen left for it. */
+  openFeedback(from: ScreenId): void;
   openLeaderboard(from: LeaderboardFrom): void;
   /** Opener of the leaderboard card: Back from a player profile reopens the leaderboard with it. */
   leaderboardFrom(): LeaderboardFrom;
@@ -207,6 +209,7 @@ export function createScreenRoutes(d: RouteDeps) {
       return;
     }
     if (path === screenPath('m-credits')) { show('m-credits'); return; }
+    if (path === screenPath('m-feedback')) { d.menu.showContainer(); d.openFeedback(previous ?? 'm-feedback'); return; }
     // Purist hides the career (#1725): its address leads to the play screen, where its entry would be.
     if (path === screenPath('m-career')) { show(visibleFeatures(s).career ? 'm-career' : 'm-sub'); return; }
     if (path.startsWith('/news/')) {

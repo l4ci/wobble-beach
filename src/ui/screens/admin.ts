@@ -1,6 +1,6 @@
 import { VISIT_MODES, type AdminAccounts, type AdminGrowthDay, type AdminStats, type AdminVisitDay, type VisitMode } from '@wobble/shared';
 import { isPublicId } from '@wobble/shared/protocol';
-import type { AdminUi } from '../contracts/admin';
+import type { AdminFeedbackTab, AdminUi, RatingWeeks } from '../contracts/admin';
 import type { PlaytestPorts } from '../contracts/playtest';
 import type { ScreenRouter } from '../router';
 import { tabRow } from '../components/tab-row';
@@ -35,14 +35,15 @@ const HTML = `<div id="m-admin" class="cv" hidden>
   </section>
   ${ADMIN_CONNECTIONS_HTML}
   ${ADMIN_PLAYTEST_HTML}
+  <section id="admin-feedback" class="sect" hidden></section>
   <button id="admin-go-statistics" class="btn" data-i18n="admin.home.statistics"></button>
   </div>
   ${closeButton('admin-back', 'screens.common.close')}
 </div>`;
 export { ADMIN_DEF } from './defs';
 
-type AdminTab = 'home' | 'statistics' | 'accounts' | 'connections' | 'playtest' | 'system';
-const TABS: readonly AdminTab[] = ['home', 'statistics', 'accounts', 'connections', 'playtest', 'system'];
+type AdminTab = 'home' | 'statistics' | 'accounts' | 'connections' | 'playtest' | 'feedback' | 'system';
+const TABS: readonly AdminTab[] = ['home', 'statistics', 'accounts', 'connections', 'playtest', 'feedback', 'system'];
 
 const number = (value: number) => value.toLocaleString(getLang());
 function readableBytes(value: number): string {
@@ -127,7 +128,7 @@ const chartsOf = (specs: ChartSpec[], id: string) => specs.find(c => c.spec.id =
 
 /** Only known aggregate keys enter the screen; zeros and unknowns stay distinct. */
 export function adminFigures(stats: AdminStats, tab: AdminTab = 'home', period: 7 | 30 = 7, view: AdminChartView = {}): string {
-  if (tab === 'connections' || tab === 'playtest') return '';   // their own data, not the statistics (admin-connections.ts, admin-playtest.ts)
+  if (tab === 'connections' || tab === 'playtest' || tab === 'feedback') return '';   // their own data, not the statistics (admin-connections.ts, admin-playtest.ts, admin-feedback.ts)
   const charts = adminCharts(stats, tab, period, view);
   function group(name: AdminGroup, hint?: TextKey): string {
     const values: Record<string, number | null> = stats[name];
@@ -189,6 +190,9 @@ function roomFigures(rooms: AdminStats['rooms'], charts: ChartSpec[], asTable: b
   </section>`;
 }
 
+/** The scale is always 0 to 5, so that weeks compare. */
+export const ratingChart = ({ title, days, ...line }: RatingWeeks): LineChartSpec => ({ id: 'admin-feedback-weeks', title, days, top: 5, series: [{ id: 'average', style: CHART_STYLES.blue, ...line }] });
+
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface AdminPorts {
   router: Pick<ScreenRouter, 'show'>;
@@ -208,6 +212,20 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   const el = insertCard(root, ADMIN_DEF.id, HTML);
   const connections = mountAdminConnections(() => ctx.cloud?.admin);
   const playtest = mountAdminPlaytest(() => ctx.cloud?.admin, () => ctx.playtest?.trial);
+  let feedback: AdminFeedbackTab | null = null, feedbackLoading = false;
+  /** The Feedback tab (#3096) is a part of its own: its code comes at the first look, and again at the next one or on Refresh when that failed. */
+  function openFeedback(): void {
+    const admin = ctx.cloud?.admin;
+    if (feedback) { feedback.open(); return; }
+    if (feedbackLoading || !admin?.view.allowed) return;
+    const section = $('admin-feedback'), say = (key: TextKey) => { section.innerHTML = `<p role="status">${esc(t(key))}</p>`; };
+    feedbackLoading = true; say('admin.feedback.loading');
+    void admin.feedback().then(code => {
+      section.innerHTML = code.html; applyI18n(section);
+      feedback = code.mount({ tile: adminTile, chart: (host, weeks) => { mountLineChart(host, ratingChart(weeks)); } });
+      render(); if (tab === 'feedback') feedback.open();
+    }).catch(() => { say('admin.feedback.error'); }).finally(() => { feedbackLoading = false; });
+  }
   let tab: AdminTab = 'home', period: 7 | 30 = 7, accountsLoaded = false, roomsTable = false;
   const modes = new Set<VisitMode>();
   let botLevel: BotLevelFilter = 'all';
@@ -216,6 +234,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     render();
     if (tab === 'connections') connections.open();
     if (tab === 'playtest') playtest.open();
+    if (tab === 'feedback') openFeedback();
     if (tab === 'accounts' && !accountsLoaded && ctx.cloud?.admin.view.allowed) {
       accountsLoaded = true;
       void ctx.cloud?.admin.loadAccounts();
@@ -238,17 +257,18 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
       $(`admin-period-${days}`).setAttribute('aria-pressed', String(period === days));
     }
     $('admin-go-statistics').hidden = tab !== 'home';
-    const shown = tab === 'connections' ? view?.connections : tab === 'playtest' ? view?.playtest : stats;
-    $('admin-asof').textContent = shown ? t('admin.asOf', { time: new Date(shown.asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
+    const asOf = tab === 'feedback' ? feedback?.asOf() : (tab === 'connections' ? view?.connections : tab === 'playtest' ? view?.playtest : stats)?.asOf;
+    $('admin-asof').textContent = asOf ? t('admin.asOf', { time: new Date(asOf).toLocaleString(getLang(), { timeZoneName: 'short' }) }) : '';
     $('admin-status').textContent = !allowed ? t('admin.denied') : view.status === 'ready' ? '' : t(`admin.${view.status}`);
     $('admin-figures').setAttribute('aria-busy', String(view?.status === 'loading'));
     const page = allowed ? view.accounts : null;
     const accountStatus = allowed ? view.accountsStatus : 'denied';
     $('admin-accounts').hidden = tab !== 'accounts';
     // A 429 waits out its Retry-After: Refresh stays off until the service ends the wait (#1655).
-    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || [view?.status, accountStatus, view?.connectionsStatus, view?.playtestStatus].some(st => st === 'loading' || st === 'rate-limited');
+    $<HTMLButtonElement>('admin-refresh').disabled = !allowed || !!feedback?.busy() || [view?.status, accountStatus, view?.connectionsStatus, view?.playtestStatus].some(st => st === 'loading' || st === 'rate-limited');
     connections.render(tab === 'connections');
     playtest.render(tab === 'playtest');   // after Refresh: it may move the focus there
+    if (feedback) feedback.render(tab === 'feedback'); else $('admin-feedback').hidden = tab !== 'feedback' || !allowed;
     $('admin-account-list').innerHTML = page ? `<dl>${page.accounts.map(a => `<div data-account-row><dt>${esc(a.accountId)}</dt>${accountName(a)}<dd>${a.lastOnlineAt === null ? esc(t('admin.accountList.unknown')) : `<time datetime="${esc(a.lastOnlineAt)}">${esc(new Date(a.lastOnlineAt).toLocaleString(getLang(), { timeZoneName: 'short' }))}</time>`}</dd></div>`).join('')}</dl>` : '';
     $('admin-account-list').setAttribute('aria-busy', String(accountStatus === 'loading'));
     $('admin-accounts-status').textContent = !allowed ? t('admin.denied') : accountStatus === 'ready' ? (page?.accounts.length ? '' : t('admin.accountList.empty')) : accountStatus === 'denied' ? t('admin.denied') : t(`admin.accountList.${accountStatus}`);
@@ -284,6 +304,7 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
     if (accountsLoaded) void ctx.cloud?.admin.loadAccounts();
     connections.refresh(tab === 'connections');
     playtest.refresh();
+    if (feedback) feedback.refresh(tab === 'feedback'); else if (tab === 'feedback') openFeedback();
   }
   $('admin-refresh').addEventListener('click', refresh);
   $('admin-go-statistics').addEventListener('click', () => { selectTab('statistics'); $('admin-tab-statistics').focus(); });
@@ -294,7 +315,9 @@ export function mountAdmin(root: HTMLElement, ctx: AdminPorts, back: () => void)
   });
   function show(): void {
     if (!ctx.cloud?.admin.view.allowed) return;
-    tab = 'home'; period = 7; accountsLoaded = false; connections.reset(); playtest.reset(); roomsTable = false; modes.clear(); botLevel = 'all';
+    // Back from the viewer, by its button or the browser: the page as it was, without loading it again.
+    if (feedback?.returning()) { ctx.router.show(ADMIN_DEF.id); render(); feedback.returned(); return; }
+    tab = 'home'; period = 7; accountsLoaded = false; connections.reset(); playtest.reset(); feedback?.reset(); roomsTable = false; modes.clear(); botLevel = 'all';
     ctx.router.show(ADMIN_DEF.id); render(); refresh();
   }
   render();

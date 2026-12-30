@@ -30,7 +30,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     // The screen this one stands on (#3084): its bar stays in reach, the rest of it is inert.
     const below = dialog || !isScreenId(v.id) ? undefined : screenMeta(v.id).over;
     if (below) shared.push(...$opt(below)?.querySelectorAll('button') ?? []);
-    return ([...(dialog ?? v).querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...shared] as HTMLElement[]).filter(el => {
+    return ([...(dialog ?? v).querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]'), ...shared] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [inert]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });

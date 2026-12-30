@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ROUTES, isCloudPath, routePath, type SyncDoc, type VisitMessage } from '@wobble/shared';
+import { FEEDBACK_ROUTES, ROUTES, isCloudPath, routePath, type SyncDoc, type VisitMessage } from '@wobble/shared';
 import type { FastifyInstance, HTTPMethods } from 'fastify';
 import { createAccountService } from '../../../src/app/account-service';
 import { createAdminService } from '../../../src/app/admin-service';
@@ -17,6 +17,9 @@ import { testApp } from './test-app';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal } from '../src/deletion-journal';
 import { memoryVisitStore } from '../src/visit-store';
+
+/** Both route tables of the contract. */
+const ALL_ROUTES = { ...ROUTES, ...FEEDBACK_ROUTES };
 
 /** The routes of the table that exist only with `MATCH_VERIFY=1` (#1078, dark). Every other route is always registered. */
 const MATCH_VERIFY_ROUTES = { matchTicket: true, matchJoin: true, matchResult: true, matchCheckpoint: true, matchStatus: true, matchStart: true, matchRelease: true, matchPublicId: true, matchRankedPass: true, questVisit: true, questClaim: true, shopPurchase: true, shopSetPurchase: true, achievementClaim: true, achievementRewards: true, tournamentRegistration: true, accountEconomy: true, tournamentBracket: true } satisfies Partial<Record<keyof typeof ROUTES, true>>;
@@ -72,17 +75,17 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
 
   describe('wire contract', () => {
     // a `:param` path is the registered pattern
-    const registered = (app: FastifyInstance) => Object.fromEntries(Object.entries(ROUTES).map(([name, r]) => [name, app.hasRoute({ method: r.method, url: r.path })]));
+    const registered = (app: FastifyInstance) => Object.fromEntries(Object.entries(ALL_ROUTES).map(([name, r]) => [name, app.hasRoute({ method: r.method, url: r.path })]));
     it('the server registers every fixed route of the table with its method, except the dark ones while their flag is off', async () => {
       const app = await server();
       await app.ready();
-      const expected = Object.fromEntries(Object.keys(ROUTES).map(name => [name, !(name in MATCH_VERIFY_ROUTES)]));
+      const expected = Object.fromEntries(Object.keys(ALL_ROUTES).map(name => [name, !(name in MATCH_VERIFY_ROUTES)]));
       expect(registered(app)).toEqual(expected);
     });
     it('registers every route of the table once MATCH_VERIFY is on', async () => {
       const app = await server({ matches: { enabled: true } });
       await app.ready();
-      expect(registered(app)).toEqual(Object.fromEntries(Object.keys(ROUTES).map(name => [name, true])));
+      expect(registered(app)).toEqual(Object.fromEntries(Object.keys(ALL_ROUTES).map(name => [name, true])));
     });
     it('derives the cloud-readiness paths from the table', () => {
       for (const r of [ROUTES.deviceCreate, ROUTES.syncPush, ROUTES.syncPull, ROUTES.accountSavesRead, ROUTES.accountSavesWrite, ROUTES.adminStats, ROUTES.replayShare]) expect(isCloudPath(r.path), r.path).toBe(true);
@@ -211,7 +214,7 @@ export function protocolRoundtrip(backend: () => Promise<Backend>): void {
     });
     it('serves no ICE discovery route: signalling names the STUN server and the TURN credentials', async () => {
       const app = await server({ turn: { urls: ['turn:relay.example:3478?transport=udp'], secret: 'a'.repeat(40) } });
-      expect(Object.values(ROUTES).map((r): string => r.path)).not.toContain('/ice');
+      expect(Object.values(ALL_ROUTES).map((r): string => r.path)).not.toContain('/ice');
       expect((await via(app)('/ice')).status).toBe(404);
     });
     it('account replays and shares', async () => {

@@ -45,6 +45,8 @@ export interface LineChartSpec {
   days: readonly string[];
   /** null: the server did not deliver this data. */
   series: readonly LineSeries[] | null;
+  /** A fixed top of the scale with a line at every unit; without it the scale follows the values. */
+  top?: number;
   /** Custom empty state retains the legend and accessible value table. */
   emptyText?: string;
 }
@@ -85,6 +87,7 @@ function geometry(spec: LineChartSpec, width: number, top: number): Geometry {
 }
 const shown = (spec: LineChartSpec) => (spec.series ?? []).filter(s => !s.hidden);
 function scale(spec: LineChartSpec): { step: number; top: number } {
+  if (spec.top) return { step: 1, top: spec.top };
   const max = Math.max(1, ...shown(spec).flatMap(s => s.values.filter((v): v is number => v !== null && Number.isFinite(v))));
   const step = niceStep(max);
   return { step, top: Math.ceil(max / step) * step };

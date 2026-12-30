@@ -21,13 +21,13 @@ const statusOf = (res: AccountReply): number => res.kind === 'signed-out' ? 0 : 
 export const ADMIN_RATE_LIMIT_WAIT_MS = 60_000;
 
 /** One admin read: its data, its status and the counter whose newest request alone may land. */
-interface AdminRead<T> { data: T | null; status: AdminView['status']; request: number }
+export interface AdminRead<T> { data: T | null; status: AdminView['status']; request: number; /** The HTTP status of its last reply. */ code?: number }
 const idleRead = <T>(): AdminRead<T> => ({ data: null, status: 'idle', request: 0 });
 
 /** Uses the existing account cookie and identity; aggregates never enter persisted saves. */
 export function createAdminService(d: AdminDeps) {
   let generation = 0;
-  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), connections = idleRead<AdminConnections>(), playtest = idleRead<AdminPlaytest>(), numbers = idleRead<AdminPlaytestNumbers>(), reads = [stats, accounts, connections, playtest, numbers];
+  const stats = idleRead<AdminStats>(), accounts = idleRead<AdminAccounts>(), connections = idleRead<AdminConnections>(), playtest = idleRead<AdminPlaytest>(), numbers = idleRead<AdminPlaytestNumbers>(), reads: AdminRead<unknown>[] = [stats, accounts, connections, playtest, numbers];
   let saving = false;
   let previousSession = d.account().session, previousKey = authKey();
   let deniedSession: AccountView['session'] | undefined;
@@ -94,7 +94,7 @@ export function createAdminService(d: AdminDeps) {
     try {
       const reply = await d.api!.send(route, { auth: SESSION_ONLY, query });
       if (!currentRequest()) return;
-      const status = statusOf(reply);
+      const status = read.code = statusOf(reply);
       if (status === 401 || status === 403) {
         await deny(); return;
       }
@@ -106,7 +106,9 @@ export function createAdminService(d: AdminDeps) {
     finally { d.changed(); }
   }
   return {
-    view,
+    view, load,
+    /** A tab whose code comes late adds its own: they are dropped, denied and held back with the others. */
+    reads,
     refresh: () => load(stats, ROUTES.adminStats),
     loadAccounts: (cursor?: string) => load(accounts, ROUTES.adminAccounts, cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`),
     loadConnections: () => load(connections, ROUTES.adminConnections),

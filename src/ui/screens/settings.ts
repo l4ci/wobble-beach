@@ -57,6 +57,7 @@ const GENERAL = settingCard(
   cardRow({ text: 'screens.settings.purist', nameId: 'l-purist', helpId: 'h-purist', control: switchHost('c-purist') }),
 ) + sectionHeading('screens.settings.about') + settingCard(
   cardRow({ text: 'screens.settings.version', control: '<span class="row-value" id="settings-version"></span>' }),
+  cardRow({ id: 'r-feedback', text: 'feedback.entry', nameId: 'l-feedback', control: '<button id="settings-feedback" type="button" class="btn" aria-labelledby="l-feedback settings-feedback" data-i18n="feedback.write"></button>' }),
   cardRow({ id: 'r-credits', text: 'menu.main.credits', nameId: 'l-credits', control: '<button id="settings-credits" type="button" class="btn" aria-labelledby="l-credits settings-credits" data-i18n="screens.settings.view"></button>' }),
   cardRow({ id: 'r-legal', text: 'screens.settings.legal', layout: 'wraps', control: legalLinksHost('settings-legal') }),
   cardRow({ id: 'r-admin', hidden: true, text: 'admin.title', nameId: 'l-admin', control: '<button id="settings-admin" type="button" class="btn" aria-labelledby="l-admin settings-admin" data-i18n="screens.settings.view"></button>' }),
@@ -120,7 +121,7 @@ export interface SettingsHandle extends ScreenHandle {
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad' | 'padClaim' | 'viewZoom'> {
   router: Pick<ScreenRouter, 'show'>;
-  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'openCredits' | 'returnFromSettings' | 'saveBindings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
+  actions: Pick<UiActions, 'recalibrateTilt' | 'requestTilt' | 'openCredits' | 'openFeedback' | 'returnFromSettings' | 'saveBindings' | 'saveSettings' | 'secret' | 'setLanguage' | 'setPurist'>;
   profileActions: Pick<ProfileActions, 'setInputs'>;
   query: Pick<SessionQuery, 'features' | 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
@@ -311,7 +312,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('settings-version').textContent = document.getElementById('version')?.textContent ?? '';
     $('r-admin').hidden = !ctx.cloud?.admin.view.allowed;
     renderLegalLinks($('settings-legal'));   // also over a match: the pages open in a new tab (#1378)
-    $('r-credits').hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for the credits would abandon it
+    for (const row of ['r-credits', 'r-feedback']) $(row).hidden = settingsFrom?.kind !== 'screen';   // over a match or tournament, leaving for them would abandon it
     toggleSwitch($('c-purist'), s.purist, v => { a.setPurist(v); renderSettingsKeepingPlace(); }, { labelledBy: 'l-purist' });   // the Gimmicks switch follows Purist
     toggleSwitch($('c-sound'), !audio.muted, v => { setMuted(!v); a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-sound' });   // on = not muted; mutes music and UI sounds too
     volume.render(audio.volume, t('screens.settings.volume'));
@@ -383,6 +384,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   $('m-settings-back').addEventListener('click', settingsBack);
   $('settings-bindings-toggle').addEventListener('click', () => setBindingsOpen(!bindingsOpen));
   $('settings-credits').addEventListener('click', () => a.openCredits());
+  // A bug report names the screen under the settings: every report comes through them.
+  $('settings-feedback').addEventListener('click', () => a.openFeedback(settingsFrom?.kind === 'screen' ? settingsFrom.screen : 'm-settings'));
   // The settings card closes so the court is visible; Save or Cancel brings it back on the same tab.
   $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();

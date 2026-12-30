@@ -535,3 +535,16 @@ describe('input runtime', () => {
   });
 
 });
+
+describe('text fields in a menu', () => {
+  it.each(['INPUT', 'TEXTAREA'])('%s keeps its keys, and Escape leaves the field instead of the screen (#3096)', tagName => {
+    const t = setup(), menuKey = vi.fn(), escape = vi.fn(), preventDefault = vi.fn(), blur = vi.fn();
+    Object.assign(t.host, { menuKey, escape }); t.menu(true);
+    const target = { tagName, blur, closest: () => null };
+    for (const code of ['Space', 'Enter', 'ArrowUp', 'KeyA']) t.emit('keydown', { code, target, preventDefault });
+    expect(preventDefault).not.toHaveBeenCalled();
+    t.emit('keydown', { code: 'Escape', target, preventDefault });
+    expect(blur).toHaveBeenCalledOnce();
+    expect(menuKey).not.toHaveBeenCalled(); expect(escape).not.toHaveBeenCalled();
+  });
+});

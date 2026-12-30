@@ -79,7 +79,7 @@ describe('legal pages', () => {
 
   it.each(['de', 'en'] as const)('names the random player number and its unlinked retention in %s', lang => {
     const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
-    const stored = section(5), deleted = section(11);
+    const stored = section(5), deleted = section(12);
     if (lang === 'de') {
       expect(stored).toContain('zufällig vergebene Spielernummer');
       expect(deleted).toMatch(/bloße Spielernummer[\s\S]*ohne Verknüpfung[\s\S]*nicht erneut vergeben/);
@@ -91,7 +91,7 @@ describe('legal pages', () => {
 
   it.each(['de', 'en'] as const)('2365 describes the public profile, how to make it private and what deletion removes in %s', lang => {
     const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
-    const board = section(7), online = section(6), replays = section(8), deleted = section(11);
+    const board = section(7), online = section(6), replays = section(8), deleted = section(12);
     if (lang === 'de') {
       expect(board).toMatch(/öffentliches Profil/);
       for (const shown of ['Stufe', 'Wertung', 'Rang', 'Partien', 'Siegquote', 'Siegesserie', 'Online-Siege', 'Schmetterbälle', 'Spielzeit', 'Aussehen']) expect(board).toContain(shown);
@@ -118,7 +118,7 @@ describe('legal pages', () => {
 
   it.each(['de', 'en'] as const)('2467 describes friends and the board everyone can read in %s', lang => {
     const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
-    const stored = section(5), board = section(7), deleted = section(11);
+    const stored = section(5), board = section(7), deleted = section(12);
     if (lang === 'de') {
       expect(stored).toContain('Freundschaften');
       expect(board).toMatch(/ersten 100, sieht jeder[\s\S]*auch ohne Konto/);
@@ -154,7 +154,7 @@ describe('legal pages', () => {
 
   it.each(['de', 'en'] as const)('2982 describes the playtest votes, their limits and how to delete one in %s', lang => {
     const source = LEGAL_PAGES[lang].privacy.source, section = (number: number) => source.split(`## ${number}. `)[1].split('\n## ')[0];
-    const votes = section(9), kept = section(10);
+    const votes = section(9), kept = section(11);
     expect(votes).toContain(String(PLAYTEST_COMMENT_MAX));
     if (lang === 'de') {
       expect(votes).toMatch(/zufällige Nummer[\s\S]*Name, Konto und IP-Adresse speichere ich nicht dazu[\s\S]*löscht jede Bewertung 90 Tage nach ihrer letzten Änderung[\s\S]*leere den Kommentar[\s\S]*löscht deine Bewertungen zu allen Einstellungen/);
@@ -164,6 +164,20 @@ describe('legal pages', () => {
       expect(votes).toMatch(/random number[\s\S]*I do not store your name, account or IP address with it[\s\S]*deletes each rating 90 days after its last change[\s\S]*clear the comment[\s\S]*deletes your ratings for all settings/);
       expect(votes).toMatch(/which setting of the moves you rated[\s\S]*each device counts once per setting/); // #3065
       expect(kept).toContain('Playtest ratings: 90 days after the last change.');
+    }
+  });
+
+  it.each(['de', 'en'] as const)('3096 names the feedback, the choice of the sender, the technical data, the replay with all names and the 180 days in %s', lang => {
+    const source = LEGAL_PAGES[lang].privacy.source, section = (number: number) => source.split(`## ${number}. `)[1].split('\n## ')[0];
+    const feedback = section(10), kept = section(11), deleted = section(12);
+    if (lang === 'de') {
+      expect(feedback).toMatch(/höchstens 1\.000 Zeichen[\s\S]*Vorausgewählt ist „Anonym“[\s\S]*weder deine Anmeldung noch deinen Geräteschlüssel[\s\S]*keine anonyme Auswahl[\s\S]*Spielst du ohne Konto, speichert er ihn ohne Konto[\s\S]*ohne Konto auf die volle Stunde abgerundet[\s\S]*Spielversion, Browser und Betriebssystem, Geräteart, Bildschirmgröße, Sprache[\s\S]*unveränderte Kopie der Wiederholung[\s\S]*Namen und das Aussehen aller Spieler[\s\S]*nie deinen Text und keine Adressen[\s\S]*nach 180 Tagen[\s\S]*Daran kann man dich erkennen, auch wenn du beim Senden nicht mehr angemeldet bist[\s\S]*auch nach der Löschung deines Kontos/);
+      expect(feedback).toMatch(/fragt das Formular den Server nur[\s\S]*anonymen Nachricht auf die volle Stunde abgerundet[\s\S]*statt „Anonym“ deinen Namen wählst/); expect(feedback).not.toContain('Local Storage');
+      expect(kept).toMatch(/Fehlerberichte mit ihren Wiederholungen: 180 Tage/); expect(deleted).toContain('mit dem Konto gesendeten Nachrichten (Abschnitt 10)');
+    } else {
+      expect(feedback).toMatch(/at most 1,000 characters[\s\S]*"Anonymous" is preselected[\s\S]*neither your sign-in nor your device key[\s\S]*no anonymous choice[\s\S]*play without an account, it stores the report without one[\s\S]*rounded down to the full hour without an account[\s\S]*game version, browser and operating system, type of device, screen size, language[\s\S]*unchanged copy of the replay[\s\S]*names and the look of all players[\s\S]*never your text and no addresses[\s\S]*after 180 days[\s\S]*You can be recognised by this, even if you are no longer signed in[\s\S]*stays stored after you delete your account/);
+      expect(feedback).toMatch(/it only asks the server[\s\S]*rounded down to the full hour for an anonymous message[\s\S]*choose your name instead of "Anonymous"/); expect(feedback).not.toContain('local storage');
+      expect(kept).toMatch(/bug reports with their replays: 180 days/); expect(deleted).toContain('messages you sent with the account (section 10)');
     }
   });
 

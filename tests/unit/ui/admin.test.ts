@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { afterEach, vi } from 'vitest';
 import { mountAdmin, adminFigures } from '../../../src/ui/screens/admin';
+import { adminFeedbackCode } from '../../../src/ui/screens/admin-feedback';
 import { setLang } from '../../../src/i18n';
 import { backStep } from '../../../src/ui/menu-nav';
 import type { AdminView } from '../../../src/ui/contracts/admin';
@@ -21,9 +22,9 @@ function dom() {
   const get = (id: string) => appended.get(id) ?? d.get(id);
   return { ...d, get };
 }
-function context(view: Omit<AdminView, 'accounts' | 'accountsStatus' | 'connections' | 'connectionsStatus' | 'playtest' | 'playtestStatus' | 'playtestNumbers' | 'playtestNumbersStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
+function context(view: Pick<AdminView, 'allowed' | 'stats' | 'status'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), loadPlaytest: vi.fn(async () => {}), loadPlaytestNumbers: vi.fn(async () => {}), savePlaytestNumbers: vi.fn(async () => 'failed' as const), open } }, router: { show }});
+  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), loadPlaytest: vi.fn(async () => {}), loadPlaytestNumbers: vi.fn(async () => {}), savePlaytestNumbers: vi.fn(async () => 'failed' as const), feedback: vi.fn(() => Promise.reject(new Error('not here'))), open } }, router: { show }});
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
@@ -247,4 +248,21 @@ it('2982 the Playtest tab shows its own data only, with their time', () => {
   expect(d.get('admin-asof').textContent).toContain('12/28');
   d.get('admin-tab-home').fire('click');
   expect(d.get('admin-asof').textContent).toContain('11/3');
+});
+
+it('3096 the code of the Feedback tab comes at its first look; the tab says when it fails, and Refresh or the next look tries again', async () => {
+  setLang('en');
+  const d = dom(), c = context({ allowed: true, stats, status: 'ready' }), admin = c.ctx.cloud!.admin, section = d.get('admin-feedback');
+  const port = { view: { allowed: true, ratings: { asOf: '2026-12-28T10:00:00.000Z', on: true, counts: [0, 0, 0, 0, 0], weeks: [] }, ratingsStatus: 'ready' as const, texts: null, textsStatus: 'idle' as const, bugs: null, bugsStatus: 'idle' as const }, loadRatings: vi.fn(async () => {}), loadMessages: vi.fn(async () => {}), watchReplay: vi.fn(async () => 'playing' as const) };
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  screen.show(); d.get('admin-refresh').fire('click'); expect(admin.feedback).not.toHaveBeenCalled();
+  d.get('admin-tab-feedback').fire('click'); d.get('admin-refresh').fire('click');
+  expect(section.innerHTML).toContain('Loading feedback …'); expect(section.hidden).toBe(false); expect(admin.feedback).toHaveBeenCalledOnce();
+  await vi.waitFor(() => { expect(section.innerHTML).toContain('The feedback could not be loaded.'); });
+  vi.mocked(admin.feedback).mockImplementation(() => Promise.resolve(adminFeedbackCode(port)));
+  await vi.waitFor(() => { d.get('admin-refresh').fire('click'); expect(admin.feedback).toHaveBeenCalledTimes(2); });
+  await vi.waitFor(() => { expect(port.loadRatings).toHaveBeenCalledOnce(); });
+  d.get('admin-tab-home').fire('click'); d.get('admin-tab-feedback').fire('click'); expect(port.loadRatings).toHaveBeenCalledOnce();
+  expect(d.get('admin-figures').innerHTML).toBe(''); expect(d.get('admin-asof').textContent).toContain('12/28');
+  d.get('admin-refresh').fire('click'); expect(port.loadRatings).toHaveBeenCalledTimes(2); expect(admin.feedback).toHaveBeenCalledTimes(2);
 });

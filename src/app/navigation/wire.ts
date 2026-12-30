@@ -97,7 +97,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),
     openReplays: h.screenNav.openReplays, watching: () => h.uiCtx.live?.match != null,
     cup: { room: () => cupAddress(h.uiCtx.cup?.view()), list: () => { h.uiCtx.cup?.go('list'); }, join: room => { h.uiCtx.cup?.join(room); } },
-    openAdmin: () => h.adminScreen.show(), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
+    openAdmin: () => h.adminScreen.show(), openFeedback: from => h.uiCtx.actions.openFeedback(from), openLeaderboard: from => h.leaderboardScreen.show(from), leaderboardFrom: () => h.leaderboardScreen.from(),
     rankedModes: () => hasRankedModes(h.uiCtx.cloud?.leaderboard.view()),
     accountEnabled: () => h.identity.view.enabled, adminAllowed: () => h.adminService.view.allowed,
     notice: text => toast(text), pause: () => h.session.pauseGame('menu'),

@@ -1,4 +1,6 @@
 import type { WardrobeOpenOptions } from './inventory';
+import type { FeedbackRating } from '@wobble/shared/protocol';
+import type { ScreenId } from '../../config/screens';
 import type { WatchTab } from './live-watch';
 import type { InputSelection } from '../../profile/input-selection';
 import type { SettingsReturnTarget } from '../settings-return';
@@ -40,6 +42,8 @@ export interface UiActions {
   showSettings(): void;
   returnFromSettings(target: SettingsReturnTarget): void;
   openCredits(): void;
+  /** Feedback and bug reports (#3096): `from` is the screen the player comes from, `rating` a face already tapped there. */
+  openFeedback(from: ScreenId, rating?: FeedbackRating): void;
   /** News overlay on `id`, the newest entry when omitted. */
   openNews(id?: string): void;
   /** Leaderboard card; Back returns to `from` (a direct address returns to the online lobby). Nothing opens without the account service. */

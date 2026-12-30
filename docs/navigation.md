@@ -36,6 +36,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/inventory` | Wardrobe when enabled and a profile exists |
 | `#/shop` | Old alias of `#/inventory`, starting on New, the first active season or Sets; the address is rewritten to `#/inventory` |
 | `#/credits` | Credits |
+| `#/feedback` | Rating, feedback and bug report (#3096) |
 | `#/news/<id>` | News article over the main menu; an unknown id replaces with the main menu and an explanation |
 | `#/watch` | Watch: running matches of others and the replay library on two tabs, when enabled; the former `#/replays` opens it too |
 | `#/replays/view` | Current in-memory replay viewer; fresh load replaces with the library |
@@ -97,8 +98,8 @@ playtest card returns to what opened it, the panel or a news post (`playtestFrom
 `app/navigation/wire.ts`).
 
 Goals, My profile, the profile editor, New profile, Account, Watch, News and Settings use the centred home
-scene when opened in the menu, including direct addresses. Credits keeps the
-camera and scene of its opener. The PLAY panel keeps the home scene and moves the
+scene when opened in the menu, including direct addresses. Credits and
+Feedback keep the camera and scene of their opener. The PLAY panel keeps the home scene and moves the
 wobble above its top edge (`menu-scene-layout.ts`). Setups, leaderboard and career keep the
 court view; Settings over a paused match keeps that match behind it.
 

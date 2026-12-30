@@ -1355,3 +1355,21 @@ describe('migration 060 (won matches of the Bonus Run, #3101)', () => {
     expect(await db.wins(a)).toBe(2);
   });
 });
+
+describe('migration 061 (feedback and bug reports, #3096)', () => {
+  it('adds one empty table, changes no other, and its account rows go with the account', async () => {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '061')));
+    const columns = async () => (await pool.query("SELECT table_name,column_name,data_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema=current_schema() AND table_name<>'feedback_messages' ORDER BY 1,2")).rows;
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('a@example.com') RETURNING id")).id as string, before = await columns();
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= '061'));
+    expect(files).toContain('061_feedback_messages.sql');
+    expect(await columns()).toEqual(before);
+    expect(await one(pool, 'SELECT count(*)::int AS n FROM feedback_messages')).toEqual({ n: 0 });
+    const add = (account: string | null) => pool.query("INSERT INTO feedback_messages(id,kind,rating,body,account_id,at) VALUES(gen_random_uuid(),'feedback',3,'',$1,now())", [account]);
+    await add(a); await add(null);
+    await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
+    expect((await pool.query('SELECT account_id FROM feedback_messages')).rows).toEqual([{ account_id: null }]);
+    expect(await migrate(pool)).toEqual([]);
+  });
+});

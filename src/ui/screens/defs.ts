@@ -48,6 +48,7 @@ export const TEAM_DEF: ScreenDef = screenDef('m-team');
 export const BONUS_RUN_DEF: ScreenDef = screenDef('m-bonus-run');
 export const CUP_DEF: ScreenDef = screenDef('m-cup');
 export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
+export const FEEDBACK_DEF: ScreenDef = screenDef('m-feedback');
 export const QUESTS_DEF: ScreenDef = screenDef('m-quests-screen');
 export const CAREER_DEF: ScreenDef = screenDef('m-career');
 export const PLAYER_DEF: ScreenDef = screenDef('m-player');

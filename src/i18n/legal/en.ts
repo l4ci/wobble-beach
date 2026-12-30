@@ -93,9 +93,10 @@ An account is optional. If you create one, I store:
 - per profile, the in-game currency on the server: balance, bookings, purchases with in-game currency and the state of your quests,
 - your match results and your rating,
 - your invite code and, if you came through an invite link or invited others, the link between the accounts with the time of the invitation and of the payout (section 4),
-- your friendships and friend requests with their times (section 7).
+- your friendships and friend requests with their times (section 7),
+- feedback and bug reports you send with the account (section 10).
 
-This data is deleted with the account; the player number is kept without a link to the account (section 11).
+This data is deleted with the account; the player number is kept without a link to the account (section 12).
 
 To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter.
 
@@ -125,7 +126,7 @@ For ranked matches your game sends the server the log of your inputs. The server
 
 Legal basis: Art. 6 (1) (b) GDPR; for preventing cheating Art. 6 (1) (f) GDPR.
 
-For online matches between two accounts, the server counts how the matches end. It keeps counters per account and per pair of accounts: how often the two have played each other, how the matches ended (normally or suspiciously, for example because a player left the match or did not send a complete input log) and how many suspicious ranked results count against each of the two. The counters serve to detect arranged or manipulated results, so that ratings stay fair (section 16). The counters of an account are deleted with the account, the counters of a pair as soon as either of the two accounts is deleted. Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is a fair rating without cheating.
+For online matches between two accounts, the server counts how the matches end. It keeps counters per account and per pair of accounts: how often the two have played each other, how the matches ended (normally or suspiciously, for example because a player left the match or did not send a complete input log) and how many suspicious ranked results count against each of the two. The counters serve to detect arranged or manipulated results, so that ratings stay fair (section 17). The counters of an account are deleted with the account, the counters of a pair as soon as either of the two accounts is deleted. Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is a fair rating without cheating.
 
 ## 7. Leaderboard, profile name and public profile
 
@@ -151,11 +152,11 @@ Player search: signed-in players can search for others by name or player number 
 
 In your friends list and in requests you see of the other person the public ID, name and flag of their entry, their level and the look of their profile. They see the same details of you. This also applies if a profile is set to “Friends” or “Private”. They do not see your e-mail address or your account ID.
 
-In the profile settings you switch “Allow friend requests” on or off; at the start the switch is on. If it is off, nobody can send you a request, and the sender gets the same answer as for an unknown ID. Existing friendships stay, and requests that are already open you can still accept. The server stores the switch and the visibility of your profile with your entry. Friendships and requests are deleted with the account (section 11).
+In the profile settings you switch “Allow friend requests” on or off; at the start the switch is on. If it is off, nobody can send you a request, and the sender gets the same answer as for an unknown ID. Existing friendships stay, and requests that are already open you can still accept. The server stores the switch and the visibility of your profile with your entry. Friendships and requests are deleted with the account (section 12).
 
 Online status: while you are signed in, your entry has a name and the game is open and visible, the game keeps a connection to the server. Over it, your friends see whether you are online and whether you are in a match, also in matches on your device, such as against bots, in the career or in a tournament. They do not see the mode, the opponent or the score. Nobody else sees your status: not players whose request is open or was declined, and no public address returns it. Over the same connection the game learns when your friends or requests change. For the connection the game first fetches a single-use key, which the server holds in memory for at most 60 seconds. The server holds your status only in memory, while you are connected and for 15 seconds after your last connection closed, so that a reload does not show you as offline. It stores no history of your online times.
 
-In the profile settings you switch “Show my status to friends” on or off; at the start the switch is on. If it is off, all your friends see you as offline. The server stores this switch with your entry; it is deleted with the account (section 11).
+In the profile settings you switch “Show my status to friends” on or off; at the start the switch is on. If it is off, all your friends see you as offline. The server stores this switch with your entry; it is deleted with the account (section 12).
 
 Legal basis: Art. 6 (1) (b) GDPR.
 
@@ -184,27 +185,59 @@ The server deletes each rating 90 days after its last change. You can delete it 
 
 Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve new moves with the opinion of the players.
 
-## 10. Retention
+## 10. Feedback and bug reports
+
+You can rate the game, write feedback or report a bug, also without an account. This is voluntary. When you open the form, it only asks the server whether it accepts messages right now. The game sends none of your entries before you tap "Send".
+
+For a rating or feedback, my server stores:
+
+- your rating from 1 to 5, if you give one,
+- your text, if you write one (at most 1,000 characters),
+- the time, rounded down to the full hour for an anonymous message,
+- your account, but only if you are signed in and choose your name instead of "Anonymous".
+
+"Anonymous" is preselected. The game then sends neither your sign-in nor your device key, and I store no account, device, name, IP address or match number with it.
+
+A bug report has no anonymous choice. If you are signed in, the server stores it with your account. If you play without an account, it stores the report without one, but the technical data and the replay with the player names are part of it in both cases. A bug report consists of:
+
+- your text (at most 1,000 characters) and the time, rounded down to the full hour without an account,
+- technical data: game version, browser and operating system, type of device, screen size, language and the screen in the game you came from,
+- an unchanged copy of the replay of your last finished match, if one is stored on your device. It contains the names and the look of all players in that match, the inputs and, for signed-in players, the public ID (section 8).
+
+The form shows you the technical data and the match before you send. Please do not write personal details in the text.
+
+Only confirmed administrators read the messages and play the replays. For a message sent with an account they see the internal account ID and the name of your leaderboard entry. The server uses the IP address only in memory, to limit requests. For these messages too, the request log contains the route pattern, status code and duration (section 3), but never your text and no addresses.
+
+The server deletes messages and replays after 180 days. If space runs short, it deletes the oldest replays earlier. Messages sent with an account are deleted with the account, together with their replays. I cannot match anonymous ratings and anonymous feedback to anyone, so I cannot find them on request either.
+
+A bug report without an account is different: the replay shows which player you were, with the name. If you were signed in during that match, it also holds your public ID. You can be recognised by this, even if you are no longer signed in when you send the report. Such a report is not tied to your account. It therefore stays stored after you delete your account, for 180 days at most. If you want it deleted earlier, write to me and give the name and the approximate time of the match.
+
+If another player reported a match you played together, your name stays in that replay until their report is deleted, after 180 days at the latest.
+
+Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve the game and to find and fix bugs.
+
+## 11. Retention
 
 - Account data: until you delete the account.
 - Sign-in links and expired sessions: cleaned up technically after they expire.
 - Playtest ratings: 90 days after the last change.
+- Feedback and bug reports with their replays: 180 days; those sent with an account no longer than the account exists.
 - Server logs: there is no access log; the application logs contain no addresses and are overwritten continuously.
-- Backups: database backups made before updates are deleted after 14 days. The host keeps daily backups of the server for 7 days. The deletion log (section 11) makes sure that a restored backup does not bring a deleted account back.
+- Backups: database backups made before updates are deleted after 14 days. The host keeps daily backups of the server for 7 days. The deletion log (section 12) makes sure that a restored backup does not bring a deleted account back.
 
-## 11. Deleting your account
+## 12. Deleting your account
 
-You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. The replays in your account are deleted with it. A shared link is not tied to an account. It stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data. In addition, the database keeps the hash values of revoked device keys with no expiry, so that a deleted device cannot come back. They too contain no e-mail address and no game data.
+You can delete your account yourself in the game. You confirm the deletion through a fresh sign-in link. The account, all sessions, open sign-in links and the linked game data are deleted. The replays in your account and the messages you sent with the account (section 10) are deleted with it. A shared link is not tied to an account. It stays available until its 30 days end, also after account deletion. On request I remove it earlier. I keep a deletion log, so that a restored backup does not bring deleted accounts back. It holds the internal account ID and hash values of the device keys, no e-mail address and no game data. In addition, the database keeps the hash values of revoked device keys with no expiry, so that a deleted device cannot come back. They too contain no e-mail address and no game data.
 
 Your leaderboard entry and your public profile are deleted with the account, including its public ID and the published look. Your friendships and all friend requests from you and to you are deleted too; you disappear from the other players' friends lists. The profile's address then shows “not found”, within 30 seconds. Other players' replays and shared replays may still contain the public ID; their link then shows “not found” as well.
 
 After deletion, the bare player number stays in the database with no expiry, linked to nothing: no account or other data, so that it is not issued again.
 
-## 12. Recipients
+## 13. Recipients
 
 Your data goes only to the processors named above (hosting, e-mail sending, connection for online matches) and, as described in sections 6 to 8, to other players and visitors of public profiles. I do not sell data and do not pass it on for advertising.
 
-## 13. Your rights
+## 14. Your rights
 
 You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18) and data portability (Art. 20).
 
@@ -214,19 +247,19 @@ To do so, write to [admin@volkerotto.net](mailto:admin@volkerotto.net).
 
 You can also lodge a complaint with a supervisory authority (Art. 77 GDPR). The authority responsible for me is the Unabhängiges Landeszentrum für Datenschutz Schleswig-Holstein (ULD), Holstenstraße 98, 24103 Kiel, Germany.
 
-## 14. Obligation to provide data
+## 15. Obligation to provide data
 
 You do not have to provide any data to play. An account needs an e-mail address; without it I cannot create an account.
 
-## 15. Children
+## 16. Children
 
 Wobble Beach is not aimed at children under 16. If you are younger, ask your parents before you create an account. You can always play without an account.
 
-## 16. Automated decisions
+## 17. Automated decisions
 
 A fixed rule decides, without human review of the individual case, whether a ranked result changes your rating. It is based on the counters from section 6. If many suspicious results count against an account in its ranked matches against the same opponent, and they make up a large share of those matches, the account counts as suspicious for that pair. If it wins a ranked match against that opponent, the rating of neither player changes. The rule does not block any account and restricts nothing else. If you think such a decision is wrong, write to [admin@volkerotto.net](mailto:admin@volkerotto.net). It is not a decision with legal or similarly significant effect within the meaning of Art. 22 GDPR.
 
-## 17. Changes
+## 18. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 28 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 30 December 2026.
 `;

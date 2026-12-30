@@ -305,6 +305,14 @@ it('a held Enter clicks a focused button once: the browser gets no repeat to cli
   expect(preventDefault).toHaveBeenCalledOnce();
   expect(t.primary.click).not.toHaveBeenCalled();
 });
+it('a held Enter in a text field stays with the browser, which makes the new lines (#3096)', () => {
+  const t = setup(), preventDefault = vi.fn();
+  Object.assign(t.primary, { tagName: 'TEXTAREA' });
+  (document as unknown as { activeElement: unknown }).activeElement = t.primary;
+  for (const repeat of [false, true, true]) t.keyboard.menuKey({ code: 'Enter', repeat, preventDefault } as unknown as KeyboardEvent);
+  expect(preventDefault).not.toHaveBeenCalled();
+  expect(t.primary.click).not.toHaveBeenCalled();
+});
 
 // #1818: Escape from the career returns to the play screen; the screen change and the Escape action each schedule a refocus.
 // The play screen puts the focus back on the career card first; a later refocus keeps a focus that moved onto the visible
@@ -396,4 +404,10 @@ it('stays with the items beside a column of tabs on a press up or down', () => {
   expect(document.activeElement, 'past the column to the controls above').toBe(head);
   t.keyboard.menuAction('down');
   expect(document.activeElement).not.toBe(head);
+});
+
+it('reaches a text field with the arrows and the pad, like the other controls (#3096)', () => {
+  const t = setup();
+  t.primary.focus(); t.keyboard.menuAction('down');
+  expect(t.view.querySelectorAll).toHaveBeenCalledWith(expect.stringMatching(/\btextarea\b/));
 });
