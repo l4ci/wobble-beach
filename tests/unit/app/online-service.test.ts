@@ -1584,6 +1584,24 @@ describe('a room for two against two (#3000)', () => {
     t.svc.leave();
   });
 
+  it('a rematch keeps the line-up and asks for no ticket; an ordinary room asks for one', async () => {
+    const plain: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
+    for (const rules of [TEAM, plain]) {
+      const issue = vi.fn(() => Promise.resolve({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }));
+      const t = make({ tickets: { usable: () => true, issue } as unknown as OnlineDeps['tickets'] }), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+      t.app.session.profile = { id: 'p', name: 'Mia', ball: 'ball:logo', color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'bumps', parts: [] }, inventory: [] } as unknown as typeof t.app.session.profile;
+      t.svc.host(rules); await flush(); t.attempts[0]!.opts.onRoom!('ABCD'); t.attempts[0]!.resolve(link); await answer(ch);
+      if (rules.team) { t.svc.lineUp({ place: 2, level: 0 }); ch.deliver({ t: 'lineup', seats: [2, 3], level: 0 }); }
+      t.svc.start(); await flush(); expect(o.phase).toBe('playing');
+      ch.deliver({ t: 'giveUp', match: o.seed }); issue.mockClear();
+      t.svc.rematch(); await flush(); await answer(ch); await vi.advanceTimersByTimeAsync(1500);
+      expect(o.phase).toBe('playing'); expect(ch.sent.filter(m => m.t === 'hello')).toHaveLength(2);
+      expect(o.rules.team?.online).toEqual(rules.team ? { seats: [2, 3], level: 0 } : undefined);
+      expect(issue).toHaveBeenCalledTimes(rules.team ? 0 : 1);
+      t.svc.leave();
+    }
+  });
+
   it('without the code nobody joins such a match', async () => {
     const t = make({ teamCode: () => Promise.reject(new Error('offline')) }), link = fakeLink(), ch = link.channel as Fake;
     t.svc.join('ABCD'); await flush(); t.attempts[0]!.resolve(link); await flush();

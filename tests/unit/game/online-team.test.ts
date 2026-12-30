@@ -101,6 +101,13 @@ describe.each(LINE_UPS)('an online match of two against two, people %s (#3000)',
     for (const p of peers) { expect(isPlaytest(p.app.session)).toBe(false); expect(offRecord(p.app.session)).toBe(true); }
   });
 
+  it('serves with the ball of the person on that side, of the host for two people, and of the other side for bots alone', () => {
+    const hs = result(seats), clock = { ms: 0 }, link = fakeLink({ seed: 11 });
+    hs.cosmetics = [cos('Hanna', 'Orange', 'ball:earth'), cos('Gus', 'Orange', 'ball:swirl')];
+    const [host, guest] = seats.map(p => p & 1), want = [0, 1].map(side => (side === guest && host !== guest ? 'ball:swirl' : 'ball:earth'));
+    for (const side of [0, 1] as const) expect(peer(side, link, hs, clock).app.session.ballBySide).toEqual(want);
+  });
+
   it('knows on which side the player of this device is', () => {
     const { peers } = pair(seats);
     peers.forEach((p, seat) => { for (const w of [0, 1] as const) expect(deviceLost(p.app, w)).toBe((seats[seat]! & 1) !== w); });
