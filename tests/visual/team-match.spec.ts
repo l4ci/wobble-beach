@@ -58,7 +58,7 @@ test('@desktop two people play on one side after one press of jump', async ({ pa
 test('@desktop two people play on opposite sides after a tap on a place', async ({ page }) => {
   await boot(page);
   await place(page, 1).click();
-  await page.locator('.tm-opt[data-set="wasd"]').click();
+  await page.locator('#tm-opts .chip', { hasText: 'WASD' }).click();
   await kickOff(page);
   expect(await bots(page)).toEqual([true, false, true, false]);
 });

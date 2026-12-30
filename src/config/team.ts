@@ -16,6 +16,8 @@ export function peopleSide(bots: readonly boolean[]): 0 | 1 | null {
 }
 
 export type TeamPlace = 0 | 1 | 2 | 3;
+/** The places from left to right: the back ones at the walls, the front ones at the net, where the bots wait too. */
+export const ON_SCREEN: readonly TeamPlace[] = [0, 2, 3, 1];
 /** A team match between two devices: the places of the host and of the guest, and the level of the bots on the other two. */
 export interface TeamOnline { readonly seats: readonly [TeamPlace, TeamPlace]; readonly level: number }
 /** The line-up of an online team match: who has no seat is a bot. */

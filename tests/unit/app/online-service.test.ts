@@ -1602,6 +1602,60 @@ describe('a room for two against two (#3000)', () => {
     }
   });
 
+  it('a host alone swaps with the place that waits for the guest, and a level sent with it counts', async () => {
+    const t = make(), o = t.app.session.online;
+    t.svc.host(TEAM); await flush();
+    t.svc.lineUp({ place: 1, level: 2 });
+    expect(o.rules.team!.online).toEqual({ seats: [1, 0], level: 2 });
+    t.svc.leave();
+  });
+
+  it('with a guest the place of the guest stays theirs, and a level sent with it counts', async () => {
+    const t = make(), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.host(TEAM); await flush(); t.attempts[0]!.opts.onRoom!('ABCD'); t.attempts[0]!.resolve(link); await answer(ch);
+    t.svc.lineUp({ place: 1, level: 2 });
+    expect(o.rules.team!.online).toEqual({ seats: [0, 1], level: 2 });
+    t.svc.leave();
+  });
+
+  it('a new try opens the room with the places and the level chosen last, also by the guest', async () => {
+    const t = make(), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.host(TEAM); await flush();
+    t.svc.lineUp({ place: 3, level: 0 }); t.svc.retry(); await flush();
+    expect(o.rules.team!.online).toEqual({ seats: [3, 1], level: 0 });
+    const at = t.attempts.at(-1)!;
+    at.opts.onRoom!('ABCD'); at.resolve(link); await answer(ch);
+    t.svc.lineUp({ level: 2 }); ch.deliver({ t: 'lineup', seats: [3, 2], level: 2 });
+    t.svc.retry(); await flush();
+    expect(o.rules.team!.online).toEqual({ seats: [3, 2], level: 2 }); expect(o.conn.policy).toMatchObject({ ticket: 'none', pays: false });
+    t.svc.leave(); t.svc.host(TEAM); await flush();
+    expect(o.rules.team!.online).toEqual(TEAM.team!.online);   // a room made anew starts with its own rules
+    t.svc.leave();
+  });
+
+  it('nobody changes the line-up of a match that runs or ended', async () => {
+    const t = make(), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.host(TEAM); await flush(); t.attempts[0]!.opts.onRoom!('ABCD'); t.attempts[0]!.resolve(link); await answer(ch);
+    t.svc.start(); await flush();
+    t.svc.lineUp({ place: 2, level: 0 }); expect(o.rules.team).toEqual(TEAM.team);
+    ch.deliver({ t: 'giveUp', match: o.seed }); expect(o.phase).toBe('ended');
+    t.svc.lineUp({ place: 2, level: 0 }); expect(o.rules.team).toEqual(TEAM.team);
+    t.svc.rematch(); await flush(); t.svc.lineUp({ place: 2, level: 0 });
+    expect(o.rules.team).toEqual(TEAM.team);
+    await answer(ch); await vi.advanceTimersByTimeAsync(1500); expect(o.phase).toBe('playing'); expect(o.rules.team).toEqual(TEAM.team);
+    t.svc.leave();
+  });
+
+  it('a guest keeps the last word of the host: the own wish shows only once it is granted', async () => {
+    const t = make(), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.join('ABCD'); await flush(); t.attempts[0]!.resolve(link); await flush();
+    ch.deliver({ t: 'hello', build: 'b', seed: 5, daytime: 'dusk', seasons: [], cosmetics: COS, rules: TEAM } as unknown as NetMsg); await flush();
+    t.svc.lineUp({ place: 2 }); await flush();
+    expect(ch.sent.at(-1)).toMatchObject({ t: 'lineup', seats: [0, 2] }); expect(o.rules.team).toEqual(TEAM.team);
+    ch.deliver({ t: 'lineup', seats: [2, 1], level: 1 }); expect(o.rules.team!.online!.seats).toEqual([2, 1]);   // the host was faster
+    t.svc.leave();
+  });
+
   it('without the code nobody joins such a match', async () => {
     const t = make({ teamCode: () => Promise.reject(new Error('offline')) }), link = fakeLink(), ch = link.channel as Fake;
     t.svc.join('ABCD'); await flush(); t.attempts[0]!.resolve(link); await flush();

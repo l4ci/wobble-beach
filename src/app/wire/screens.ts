@@ -10,7 +10,7 @@ import { mountMainMenu } from '../../ui/screens/main-menu';
 import { mountModeSelect } from '../../ui/screens/mode-select';
 import { mountOnlineLobby } from '../../ui/screens/online-lobby';
 import { mountOnlineStatus } from '../../ui/screens/online-status';
-import { mountOnlineEnd } from '../../ui/screens/online-end';
+import type { mountOnlineEnd } from '../../ui/screens/online-end';
 import { mountOnlineQuickBar } from '../../ui/screens/online-quick-bar';
 import { effectiveCourtZoom, fitView } from '../../render/view';
 import { createHudPresentation, type HudPresentation } from '../hud-presentation';
@@ -71,7 +71,7 @@ import { loadLateStyles } from '../late-styles';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FEEDBACK_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FEEDBACK_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, ONLINE_END_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -184,7 +184,7 @@ export interface MatchScreens {
   rotateHint: ReturnType<typeof mountRotateHint>;
   tiltHud: ReturnType<typeof mountTiltHud>;
   gameOver: ReturnType<typeof mountGameOver>;
-  onlineEnd: ReturnType<typeof mountOnlineEnd>;
+  onlineEnd: LazyScreen<ReturnType<typeof mountOnlineEnd>>;
   quickBar: ReturnType<typeof mountOnlineQuickBar>;
   linkStatus: ReturnType<typeof mountLinkStatus>;
   /** What the line of the performance overlay needs from the match screen. */
@@ -349,7 +349,8 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
   };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);
-  const onlineEnd = mountOnlineEnd(uiCtx);
+  // Comes with the code of an online match (`matchCode`), so no match starts without it.
+  const onlineEnd = h.lazy.screen(ONLINE_END_DEF, () => import('../../ui/screens/online-end').then(m => () => { const end = m.mountOnlineEnd(uiCtx); watchToastContext(end.el); return end; }), { render: () => {} });
   // The search indicator keeps clear of the score of the match on screen: the box the HUD draws at camera zoom 1 (#1719).
   const { app } = h.core.host;
   const hud = createHudPresentation();
