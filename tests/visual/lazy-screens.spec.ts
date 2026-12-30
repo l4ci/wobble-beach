@@ -257,6 +257,41 @@ test('late texts that fail to load say so in the page language, and the retry op
   await expect(page.locator('#m-settings')).toBeVisible();
 });
 
+// #3122: the names of goals and achievements are late texts too. The home screen needs none of them.
+test('the home screen asks for no late text, and the Goals card opens with its texts @desktop', async ({ page }) => {
+  const texts = await hold(page, LATE_TEXTS);
+  await boot(page);
+  await page.waitForTimeout(500);   // a missed text would ask at once
+  expect(texts.asked()).toBe(false);
+  await page.click('#m-quests');
+  await expect.poll(texts.asked).toBe(true);
+  await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+  await expect(page.locator('#m-quests-screen')).toHaveCount(0);
+  texts.release();
+  await expect(page.locator('#m-quests-screen')).toBeVisible();
+  expect(await page.locator('#m-quests-screen').innerText()).not.toMatch(/\b(quests|ach|screens)\.[a-zA-Z]/);
+});
+
+const kickLogo = (page: Page) => page.evaluate(() => {
+  for (let i = 0; i < 12; i++) document.getElementById('m-logo-ball')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+});
+test('an achievement unlocked on the home screen waits for its name @desktop', async ({ page }) => {
+  const texts = await hold(page, LATE_TEXTS);
+  await boot(page);
+  await kickLogo(page);
+  await expect.poll(texts.asked).toBe(true);
+  await expect(page.locator('.toast-item')).toHaveCount(0);
+  texts.release();
+  await expect(page.locator('.toast-item', { hasText: 'Ballkind' })).toBeVisible();
+});
+test('an achievement unlocked without a connection shows no text key @desktop', async ({ page }) => {
+  await page.route(LATE_TEXTS, route => route.abort('internetdisconnected'));
+  await boot(page);
+  await kickLogo(page);
+  await expect(page.locator('.toast-item', { hasText: 'Ziele' })).toBeVisible();
+  await expect(page.locator('.toast-item')).not.toContainText('ach.');
+});
+
 test('an address of a late card opens it before the menu shows @desktop', async ({ page }) => {
   await seedPage(page, { preset: PRESETS.playerGold });
   const part = await hold(page, SETTINGS);

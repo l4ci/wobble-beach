@@ -41,6 +41,11 @@ it('leaves the Settings, Account and match setup cards, the tournament and the c
   expect([...START.keys()].filter(f => /^src\/(ui\/screens\/(settings|account|match-setup|tournament-setup|tournament-overlay)|net\/(webrtc|handshake|lockstep|runner))\.ts$/.test(f))).toEqual([]);
 });
 
+// The start used one small function of each (#3122).
+it('leaves the achievement row and the invite list out of the start', () => {
+  expect([...START.keys()].filter(f => /^src\/ui\/(components\/(achievement-row|achievement-list|quests)|screens\/referral)\.ts$/.test(f))).toEqual([]);
+});
+
 // The painted arenas draw their own visitors, so the drawings of the old beach are for old replays and the stand-in only (#3046).
 it('leaves the visitors of the old beach out of the start and of the arenas', () => {
   const drawings = (files: Map<string, string>): string[] => [...files.keys()].filter(f => /^src\/render\/gimmicks\/(index|santa|octopus|castle)\.ts$/.test(f));
@@ -91,6 +96,17 @@ describe('texts of the late screens', () => {
     expect(start.filter(key => /^(screens\.(inv\.(back|equip|equipped|ownSets|items|categories)|shop\.(buy|sets|buying)|ach\.filter\w+|padClaim\.(title|prompt|start))|menu\.(news\.(title|prev|next)|tour\.\w+|tsetup\.(title|format|start|addPlayer)))$/.test(key))).toEqual([]);
   });
 
+  // Only the Goals screen, the invite list and toasts that wait for the late texts show these (#3122).
+  it('keeps the achievements, the goals and the invite list out of the start', () => {
+    const extra = (texts: Record<string, unknown>): string[] => Object.keys(texts).filter(key => /^(ach|quests|referral|screens\.ach)\./.test(key));
+    expect(extra(table(START_TEXTS, 'de')).sort()).toEqual([
+      'quests.claimCount', 'quests.refused.ended', 'quests.refused.other', 'quests.refused.profile', 'quests.refused.unfinished', 'quests.title',
+      'referral.offer.accept', 'referral.offer.body', 'referral.offer.bodyNameless', 'referral.offer.decline', 'referral.offer.title', 'referral.toast', 'referral.toastSub',
+      'screens.ach.claimedTitle', 'screens.ach.markLocked', 'screens.ach.rewardReady', 'screens.ach.secretUnlocked',
+    ]);
+    expect(extra(table(LATE_FILES, 'de')).length).toBeGreaterThan(280);
+  });
+
   // Every costume adds names in eight languages, so they must not grow the first load (#2947).
   it('keeps the names of items, colours, sets, categories and seasons out of the start', () => {
     const names = (texts: Record<string, unknown>): string[] => Object.keys(texts).filter(key => /^screens\.(item|variant|cosmeticSet|setCategory|part|inv\.cat|shop\.season(Name)?)\./.test(key));
@@ -119,6 +135,8 @@ describe('texts of the late screens', () => {
       // `cosmetic-tiles` names the season on wardrobe tiles only.
       if (file !== 'src/ui/text-keys.ts' && file !== 'src/ui/cosmetic-tiles.ts' && /\b(seasonKey|seasonNameKey)\(/.test(text)) found.push(`${file}: builds the late keys of the theme weeks`);
       if (file === 'src/ui/text-keys.ts') continue;   // its builders are checked by their users below
+      // It defines the getters; the unlock toast waits for the texts, and `lazy-screens.spec.ts` proves that the home screen reads none (#3122).
+      if (file === 'src/data/achievements.ts') continue;
       for (const [, prefix] of text.matchAll(/['"`]([a-z][\w-]*(?:\.[\w-]+)*\.[\w-]*)(?:\$\{|['"`]\s*\+)/gi)) {
         const hit = late.find(key => key.startsWith(prefix));
         if (hit) found.push(`${file}: ${prefix}… reaches ${hit}`);

@@ -68,6 +68,10 @@ async function want(part: Part): Promise<void> {
   while (!hasPart(current, part)) await loadPart(current, part);
 }
 export const loadLateTexts = (): Promise<void> => want('late');
+/** Runs `show` once the late texts of the active language are there: in the same turn when they are, else after their load, and `without` when that fails. */
+export function withLateTexts(show: () => void, without: () => void): void {
+  if (hasPart(current, 'late')) show(); else loadLateTexts().then(show, without);
+}
 export const loadPlaytestTexts = (): Promise<void> => want('playtest');
 export const loadTeamTexts = (): Promise<void> => want('team');
 /** Resolves once late texts that were asked for are there or have failed: the late card then reports it. */

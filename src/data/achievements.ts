@@ -26,7 +26,7 @@ const TIERS = new Map(ACH_TIERS.map(a => [a.id, a]));
 /**
  * Defines an achievement: name and tier titles come as getters from the dictionary (`ach.<id>.name`, `ach.<id>.t<n>`); thresholds,
  * value and flags come from the tier table (`ACH_TIERS`). `titleOf` picks the title key per step when steps can drop out (sets);
- * by default step i reads `t<i>`.
+ * by default step i reads `t<i>`. The names are late texts (#3122): code of the start counts `thresholds`, never `tiers`, which reads every title.
  */
 function def(id: string, ic: AchievementIconId, extra: { titleOf?: (n: number, i: number) => number; fmt?: (v: number) => string } = {}): AchievementDef {
   const a = TIERS.get(id);
