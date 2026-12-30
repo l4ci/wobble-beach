@@ -73,6 +73,8 @@ Open **Catalog coverage** to see all four counters. **Show outstanding checks** 
 
 `cases/screens.ts` (home incl. the news panel and unread icon, mode select, setup, tournament setup, onboarding, credits, news overlay), `cases/profile.ts` (the profile menu, My profile, New profile, the editor with its danger-link delete confirmation), `cases/wardrobe.ts` (wardrobe including colour tiers and showcase tabs), `cases/stats.ts` (the stats/achievements screen and its two openers) and `cases/registry.ts` mount the real screen factories through `screen-fixture.ts`, a full `UiContext` over the Settings fixture. Its ports mutate the fixture session or emit visible events (`mode.pick`, `match.start`, `profile.equip`, …); screens the catalog does not mount are stub handles that emit `screens.<name>.<call>`.
 
+The signpost of the desktop home has the cases `home-sign`, `home-sign-new`, `home-sign-career-done`, `home-sign-purist` and `home-sign-night` (#3083).
+
 For phone-fit reviews, compare `home-again-none` and `home-again-bot` at 844×390, 740×360 and 640×360; compare `mode-select` and `mode-select-two-player-locked` at 390×844, 375×667 and 320×568. Set the Viewport selector or pass an exact preset value, such as `viewport=375x667`. Unsupported viewport URL values fall back to Auto.
 
 Compare `wardrobe-owned` and `wardrobe-colors` with the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets. The inventory factory measures the free grid area and fits bounded thumbnails or colour cells into it; a native resize observer updates sizes and canvas resolution after rotation. Viewports with either axis below 600 px retain the compact sizes. The category buttons have two forms (#2934): `wardrobe-upright` shows the row of a screen at least as high as it is wide, `wardrobe-side` the column of a wider one, with the half button that tells that more categories follow.
@@ -136,6 +138,8 @@ Every menu panel follows these rules. Settings (#3074), Match Setup with the cus
 | smallest | `--text-smallest` | 12 px (0.75rem) |
 
 The shared values are in `:root` in `src/styles/base.css`.
+
+A pressed control sinks into its own lower edge: the edge gets shorter by the distance the control moves, so nothing below is covered. A wardrobe item moves as a whole card. A tab has no edge of its own and gets darker instead. `tests/ui-library/press-feedback.spec.ts` checks this with a mouse and on touch screens (#3088).
 
 The custom rules are one implementation for five places: Match Setup, the tournament popup, the online room, the tournament room and the friend challenge. A screen places `customRuleRowsHtml(prefix)` in its content and `resetButtonHtml(prefix)` in its bottom row, before the main button, and shows both with `showCustomRules`. A strip or switch that is locked in the pause can be read but not changed.
 

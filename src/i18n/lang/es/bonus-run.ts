@@ -26,6 +26,8 @@ export const esBonusRun = {
   'bonusRun.stopped': '{name} te ha parado: {score}',
   'bonusRun.gaveUp': 'Te has rendido contra {name}.',
   'bonusRun.ended': "Has terminado la carrera.",
+  'bonusRun.back': 'Algunos partidos no llegaron al servidor. Tu carrera sigue desde el partido {n}.',
+  'bonusRun.waits': 'Necesitas conexión para seguir. Tu carrera espera en el partido {n}.',
   'bonusRun.bonuses': 'Tus bonus',
   'bonusRun.match': 'Partido {n} · a {points}',
   'bonusRun.you': 'Solo tú',

@@ -288,7 +288,7 @@ for (const viewport of ['900x600', '768x1024', '320x568', '390x844', '844x400', 
     await expect(frame.locator('#m-quests')).toBeVisible();
     const result = await frame.locator('#m-quests').evaluate(el => {
       const rect = el.getBoundingClientRect();
-      const candidates = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-board1:not([hidden]),.home-icon,#settings-button,.logo .L,.logo-ball')];
+      const candidates = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,.sign-board,#m-inv1,#m-board1:not([hidden]),.home-icon,#settings-button,.logo .L,.logo-ball')];
       const overlaps = candidates.filter(other => {
         if (getComputedStyle(other).display === 'none') {
           return false;
@@ -425,7 +425,7 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
         const button = el.getBoundingClientRect();
         const badge = document.getElementById('m-quests-badge')!.getBoundingClientRect();
         const painted = { left: Math.min(button.left, badge.left), top: Math.min(button.top, badge.top), right: Math.max(button.right, badge.right), bottom: Math.max(button.bottom, badge.bottom) };
-        const obstacles = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,#m-inv1,#m-board1:not([hidden]),.home-icon,.logo .L,.logo-ball,#settings-button,#m-account-nudge')];
+        const obstacles = [...document.querySelectorAll('#m-playbig,#m-profile1,.home-quick button,.sign-board,#m-inv1,#m-board1:not([hidden]),.home-icon,.logo .L,.logo-ball,#settings-button,#m-account-nudge')];
         const overlaps = obstacles.filter(other => {
           const box = other.getBoundingClientRect();
           return box.width > 0 && box.height > 0 && painted.left < box.right && painted.right > box.left && painted.top < box.bottom && painted.bottom > box.top;

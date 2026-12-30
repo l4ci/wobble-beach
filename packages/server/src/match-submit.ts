@@ -1,5 +1,5 @@
 import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
-import { DIFF, MOVES_STANDARD, ONLINE_LEVEL, idleSides, isBotPersonality, isMovesRules, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, runBotLevel, runRulesFit, sameMoves, scanInputBody, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { DIFF, MOVES_STANDARD, ONLINE_LEVEL, idleSides, isBotPersonality, isMovesRules, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, runBotLevel, runPicksFollow, runRulesFit, runStyleAt, runVersion, sameMoves, scanInputBody, type RunBonusId, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
@@ -54,9 +54,13 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
   const { run } = req.rules;
   if (run !== undefined && !(isRunRules(run) && req.mode === 'bot' && req.profileId !== undefined && moves === undefined && !req.event && !req.career
     && runRulesFit({ mode: 'bot', custom, turbo: req.rules.turbo, setsMode: req.rules.setsMode, run }) && level === runBotLevel(run.step))) return null;
+  // The run it names (#3118) must offer these bonuses and this rival; its place in the run is the store's check.
+  if (run && req.runSeed !== undefined && !(runPicksFollow(req.runSeed, run.step, run.picks as RunBonusId[], run.card) && (personality?.[1] ?? 'classic') === runStyleAt(req.runSeed, run.step))) return null;
+  // A client that names its run also knows the rule version of the later matches; an older one names none (#3094).
+  if (run?.v === 1 && req.runSeed !== undefined && runVersion(run.step) !== 1) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
-    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(run.card && { card: run.card }) } }),
+    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(run.card && { card: run.card }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),
   };
 }
 
@@ -124,7 +128,7 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
 
 export type SubmitLogResult =
   | { kind: 'verdict'; verdict: MatchVerdict }
-  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'timeout' | 'invalid-log' }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'busy' | 'waits' | 'timeout' | 'invalid-log' }
   | { kind: 'void'; reason: MatchVoidReason };
 
 /**
@@ -175,7 +179,7 @@ export async function submitLog(
   switch (res.kind) {
     case 'receipt-lost': return { kind: 'timeout' };
     case 'digest': case 'verify': throw new Error('commit asked for the same step twice');
-    case 'not-found': case 'unjoined': case 'used': case 'expired': return { kind: res.kind };
+    case 'not-found': case 'unjoined': case 'used': case 'expired': case 'waits': return { kind: res.kind };
     case 'void': return res;
     case 'verdict': {
       if (res.verdict.status === 'rejected') {

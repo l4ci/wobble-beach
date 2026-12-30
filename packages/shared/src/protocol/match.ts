@@ -44,6 +44,8 @@ export const MATCH_ERROR_CODES = {
   ticketStarted: { error: 'ticket-started', status: 409 },
   /** A start mark or release of an online ticket: its join and checkpoints tell the server instead (#2706). */
   ticketOnline: { error: 'ticket-online', status: 409 },
+  /** A match of a Bonus Run that does not follow from the matches the server has checked (#3118). `reason`: the number of the match the run goes on from; absent when the run is over. */
+  runOrder: { error: 'run-order', status: 409 },
 } as const;
 
 /** `bots` (bot against bot) is not a ticket mode: it settles nothing. */
@@ -84,7 +86,7 @@ export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomR
  */
 export type MatchBotPersonality = 'classic' | 'wall' | 'smasher' | 'lobber' | 'trickster' | 'sprinter';
 /** Rules as the server stores and the verifier replays them. `personality` per side; absent (tickets from before #1724, online) plays `classic`. */
-export interface MatchStoredRules extends MatchRequestRules { level: number; personality?: [MatchBotPersonality, MatchBotPersonality] }
+export interface MatchStoredRules extends MatchRequestRules { level: number; personality?: [MatchBotPersonality, MatchBotPersonality]; run?: MatchRunRules & { /** `runSeed` of the request; the server keeps it and never sends it. */ seed?: number } }
 
 /**
  * What a seat claims at match start (design note: "owned loadout and quest-period IDs"), fixed before the outcome is known.
@@ -140,6 +142,11 @@ export interface MatchTicketRequest {
    * an unknown one or other rules `400 career-unavailable`.
    */
   career?: string;
+  /**
+   * The run a match of a Bonus Run belongs to (#3118): its seed, from which its offers and rivals follow. The server then takes the
+   * match only as the next one of that run, else `409 run-order`. Servers before it ignore the field.
+   */
+  runSeed?: number;
 }
 export interface MatchTicket {
   id: string;
@@ -327,7 +334,8 @@ export const isMatchTicketRequest = (v: unknown): v is MatchTicketRequest =>
   && (v.mode === 'tournament' ? isBracketId(v.bracketId) : v.bracketId === undefined)
   && (v.event === undefined || (isEventPlaylist(v.event) && hasOnly(v.event as unknown as Record<string, unknown>, EVENT_KEYS) && (v.mode === 'bot' || v.mode === 'online')))
   // A career match is a plain bot match of a profile: never an event, never a bracket (#1725).
-  && (v.career === undefined || (isCareerId(v.career) && v.mode === 'bot' && v.profileId !== undefined && v.event === undefined && v.bracketId === undefined));
+  && (v.career === undefined || (isCareerId(v.career) && v.mode === 'bot' && v.profileId !== undefined && v.event === undefined && v.bracketId === undefined))
+  && (v.runSeed === undefined || (isInt(v.runSeed, 0, 2 ** 32 - 1) && (v.rules as MatchRequestRules).run !== undefined));
 
 const isSideProfile = (v: unknown): v is string | null => v === null || isProfileId(v);
 /** `profiles` and `declared1` of a ticket request: two-player and tournament only, never with `profileId`, two different profiles. */

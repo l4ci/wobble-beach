@@ -6,7 +6,9 @@
   .career-opp{display:grid;grid-template-columns:var(--fig-col) minmax(0,1fr) auto;align-items:center;gap:var(--space-2);padding:6px 10px;border-radius:12px;color:var(--ink)}
   .career-opp:nth-child(odd){background:rgba(29,35,64,.06)}
   .career-opp[data-state="next"]{background:var(--sun);border:2px solid var(--ink);padding:4px 8px}
-  .career-opp[data-state="locked"] :is(.career-look,.career-who){opacity:.55}
+  /* A locked row: the figure is pale, the text stays readable (#3088). */
+  .career-opp[data-state="locked"] .career-look{opacity:.55}
+  .career-opp[data-state="locked"] .career-who{opacity:.8}
   /* The whole dressed wobble (#2821), larger for the next opponent and the bosses. CSS fixes its size, so a row does not move when
      its outfit arrives. The drawing keeps free room at both sides: a large figure reaches out of the column, and all names align.
      base.css fixes every canvas over the screen (the court): the figures are static and hand touch to the list. */

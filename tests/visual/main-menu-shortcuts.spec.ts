@@ -20,7 +20,7 @@ async function lastMode(page: Page, mode: string, more: { devs?: [string, string
 test.use({ locale: 'de-DE' });
 
 test.beforeEach(async ({ page }) => {
-  await seedPage(page, { preset: PRESETS.playerGold, missing: 'bv.identities' });
+  await seedPage(page, { preset: PRESETS.playerSignpost, missing: 'bv.identities' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(BUILD);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
@@ -73,8 +73,8 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       };
       await again.click();
       await onQuick();
-      // Again follows the event button in the native Tab order.
-      await page.locator('#m-event').focus();
+      // Again follows the event button in the native Tab order; on a desktop, the last board of the signpost (#3083).
+      await page.locator('#m-event:visible, #m-sign-quests:visible').focus();
       // WebKit on macOS uses Option+Tab to include buttons in sequential navigation.
       await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
       await expect(again).toBeFocused();
@@ -186,7 +186,7 @@ test('Again starts the last mode in one tap and counts the match; a tournament o
   await shown(page, '#m-tour');
   await page.click('#t-back');
   await page.goto(BUILD); await settleHome(page);
-  await page.locator('#m-event').click();
+  await page.locator('#m-event:visible, #m-sign-event:visible').click();
   await shown(page, '#m-sub');
   await expect(page.locator('#weekly-event-details')).toBeVisible();
 });

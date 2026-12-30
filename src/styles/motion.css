@@ -5,12 +5,12 @@
     .cardwrap.is-closing{animation-name:panel-fade-out;animation-duration:var(--motion-panel)}
     .fly,.modebtn,.mode-career{animation-duration:.01ms!important;animation-delay:0s!important}
     .ghostknob,.ghostjump,.logo .L,.logo-ball,.logo-ball .core{animation:none}
-    .home-nav .home-go,.home-nav-side>button,.home-quick button,.home-icon,.reaction-slot,.ach-claim{transition:none}
+    .home-nav .home-go,.home-nav-side>button,.home-quick button,.sign-board,.home-icon,.reaction-slot,.ach-claim{transition:none}
     .jumpfx{animation:none;display:none}
     #toast,#toast.show{transition:opacity .2s}
   }
 
 /* Shared hover/press feedback is immediate when motion is reduced (#1896). */
 @media (prefers-reduced-motion:reduce){
-  .btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip{transition:none}
+  .btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.inv-tile,.slot.add,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip{transition:none}
 }

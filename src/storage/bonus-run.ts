@@ -13,6 +13,8 @@ export interface RunState {
   readonly usedSecondChance: boolean;
   /** The gold or XP card that the due match pays (#3093). */
   readonly card: RunCard | null;
+  /** The wins after which the player took a card and no bonus: which bonuses an earlier match had follows from them. */
+  readonly cardWins: readonly number[];
   readonly over: boolean;
 }
 export interface StoredRun {
@@ -53,7 +55,7 @@ function runOf(v: Record<string, unknown>): StoredRun | null {
   if (last !== null && !(isObj(last) && (last.end === 'won' || last.end === 'lost') && Array.isArray(last.score) && last.score.length === 2 && last.score.every(natural))) return null;
   // A run from before #3093 has no card; one that cannot be paid at this match goes, the run stays.
   const card = isRunCard(v.card) && !offer && runCardFits(wins + 1, picks) ? v.card : null, cards = isObj(v.cards) ? v.cards : {};
-  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, card, over: false }, last: last as StoredRun['last'], before,
+  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, card, cardWins: Array.isArray(v.cardWins) && v.cardWins.every(natural) ? v.cardWins : [], over: false }, last: last as StoredRun['last'], before,
     // Only shown, never paid from: a missing or damaged sum counts as 0 and never costs the run.
     gold: sum(v.gold), xp: sum(v.xp), cards: { gold: sum(cards.gold), xp: sum(cards.xp) } };
 }

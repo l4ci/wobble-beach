@@ -5,6 +5,7 @@ import { RUN_CARD_PAY } from '../../data/economy';
 import { onLangChange, t, type TextKey } from '../../i18n';
 import { bonusPictureSvg, RUN_STEPS } from '../components/bonus-art';
 import { closeButton } from '../components/close-button';
+import { toast } from '../components/toast';
 import { drawFigures } from '../components/figure-canvases';
 import { bonusListHtml, bonusName, bonusText, cardName, cardText, groupLabel, marksHtml, payHtml, stripHtml } from '../components/run-marks';
 import type { SessionQuery } from '../context';
@@ -68,7 +69,7 @@ export interface BonusRunScreenPorts {
 }
 
 /** The Bonus Run (#2976): how it works, the choice after a win, the match that is due, the result; and the strip beside the court. */
-export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): ScreenHandle & { open(): void; started(): void; interrupted(): void; left(): void } {
+export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): ScreenHandle & { open(): void; started(): void; interrupted(): void; left(): void; wentBack(to: number | null): void; waits(): void } {
   const el = insertCard(root, BONUS_RUN_DEF.id, HTML), course: BonusRunCourse | undefined = ctx.bonusRun?.course;
   const body = el.querySelector<HTMLElement>('.br-body')!, yours = el.querySelector<HTMLElement>('.br-yours')!, go = el.querySelector<HTMLButtonElement>('#br-go')!;
   const strip = insertBefore('help', 'run-strip', '<div id="run-strip" hidden></div>');
@@ -126,5 +127,9 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
     interrupted() { drawMatch(false); },
     /** Back from a match of the run: the cards, the match that is due or the result. */
     left() { drawMatch(false); open(); },
+    /** The server has not confirmed the run up to here (#3118): it goes on from match `to`, or is over (null). */
+    wentBack(to) { open(); if (to !== null) toast(t('bonusRun.back', { n: to })); },
+    /** The next match needs a connection (#3118): the run stays at it, and the button tries again. */
+    waits() { if (el.hidden) open(); else render(); if (course) toast(t('bonusRun.waits', { n: course.match().step })); },
   };
 }

@@ -47,6 +47,8 @@ export const ctxMenu = {
   'menu.main.watch': 'Name of the main menu icon and title of the screen behind it: watch running matches of other players and the own replays. Keep under 14 characters.',
   'menu.main.nav': 'Accessible name of the bottom navigation bar on the home screen (Wardrobe, Friends, Play, Goals, Ranking). Two words.',
   'menu.main.ranking': 'Label in the bottom bar of the home screen; opens the leaderboard (the ranking of all players). A short name: keep under 11 characters. The screen itself has the title screens.title.leaderboard.',
+  'menu.sign.quests': 'Bold name on a wooden board of the signpost on the desktop home screen: the quests of today. Not the word for Goals (quests.title), which also covers achievements. Keep under 12 characters.',
+  'menu.sign.questsDone': 'Second line on that board, beside three dots: how many of today\'s quests are finished. {n} is 0 to {total}, {total} is normally 3. Keep under 16 characters with the numbers.',
   'menu.main.friends': "Main menu button that opens the friends list (bottom bar, signed-in players only). Keep under 14 characters.",
   'menu.main.friendRequests': "Accessible name suffix of the Friends button while {n} received friend requests wait. Plural forms as in the other {n|..} keys of the language.",
   'menu.main.friendsOnline': "Accessible name suffix of the Friends button while {n} friends are online or in a match; the button shows a green dot with the number. Plural forms as in the other {n|..} keys of the language.",

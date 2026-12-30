@@ -1,6 +1,6 @@
 # Visual regression harness
 
-346 pixel scenarios (230 desktop, 116 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
+348 pixel scenarios (232 desktop, 116 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
 The scenario matrix runs 689 comparisons (230 in desktop, 228 in webkit, 116 in mobile, 115 in webkit-mobile; the two streak crops and `main-menu-duo-browser-landscape` skip webkit). `__refs__/` also holds the references of focused specs: 793 PNGs in all (263 desktop, 261 webkit, 135 mobile, 134 webkit-mobile).
 Inventory: 2026-12-26. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
@@ -208,7 +208,7 @@ The wrong-icon ratios below were measured when these crops were introduced. The 
 | Dice mark | `.inv-tile:has(.inv-dice)` | `gold-wardrobe` | 0.042592 |
 | Award card (streak flame) | `#gameover .awline.streak` | bot match won (own run) | 0.031746 |
 | Toast icon | `#toast .toast-item .ic` | wardrobe purchase (own run) | 0.347578 |
-| Home row above the bar (event, Again) | `.home-quick` | `main-menu-history` | 0.003085 for Again, 0.005366 for the event (#3080; mobile 0.002393 and 0.004901; an Again arrow that only turns the other way stays near the limit, 0.0008 to 0.0012) |
+| Home row above the bar (Again; the event on phones, #3083) | `.home-quick` | `main-menu-history` | 0.003085 for Again, 0.005366 for the event (#3080; mobile 0.002393 and 0.004901; an Again arrow that only turns the other way stays near the limit, 0.0008 to 0.0012) |
 | Home icon row (replays, news) | `.home-rail` | `main-menu` | 0.020399 |
 
 Add a crop when a new icon surface is small against its screen. The streak crops run in chromium only (`chromiumOnly`): the bot match takes 2.7 minutes in webkit.
