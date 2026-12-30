@@ -113,6 +113,51 @@ describe('3096 feedback over http', () => {
 });
 
 describe('3096 limits and the account', () => {
+  /** One address in each of many networks. */
+  const place = (n: number): string => `10.${n >> 8}.${n & 255}.7`;
+  it('stores the full hour alone for a message without an account, so it cannot be matched with a log line', async () => {
+    const { post, login, at, store } = await make();
+    at(START + 50_000); await post(feedback(1, { text: 'Mine', account: true }), login);
+    at(START + 1_234_567); await post(feedback(2, { text: 'Nice' })); await post(bug(3));
+    const times = [...await store.feedback.page('feedback', null), ...await store.feedback.page('bug', null)].map(r => [r.text, r.at - START]);
+    expect(Object.fromEntries(times)).toEqual({ Mine: 50_000, Nice: 0, 'The ball is stuck': 0 });
+  });
+  it('takes 600 messages an hour from all networks', async () => {
+    const { post, at } = await make({ feedback: { perMinute: 1000 } });
+    for (let i = 0; i < 600; i++) expect((await post(feedback(i), {}, place(i))).statusCode).toBe(200);
+    expect((await post(feedback(600), {}, place(600))).statusCode).toBe(429);
+    at(START + 3_600_000);
+    expect((await post(feedback(600), {}, place(600))).statusCode).toBe(200);
+  });
+  it('takes 200 messages a day from one network, also over many addresses, and still those of others', async () => {
+    const { post, at } = await make({ feedback: { perMinute: 1000 } });
+    const inside = (n: number): string => `2001:db8:1:${n.toString(16)}::1`;
+    for (let i = 0; i < 200; i++) expect((await post(feedback(i), {}, inside(i))).statusCode).toBe(200);
+    expect((await post(feedback(200), {}, inside(200))).statusCode).toBe(429);
+    expect((await post(feedback(201), {}, '2001:db8:2::1')).statusCode).toBe(200);
+    at(START + 86_400_000);
+    expect((await post(feedback(200), {}, inside(200))).statusCode).toBe(200);
+  });
+  it('takes 2,000 messages a day from all networks', async () => {
+    const { post, at } = await make({ feedback: { perMinute: 1000 } });
+    for (let i = 0; i < 2000; i++) { if (i % 500 === 0) at(START + i / 500 * 3_600_000); expect((await post(feedback(i, { account: false }), {}, place(i))).statusCode).toBe(200); }
+    at(START + 5 * 3_600_000);
+    expect((await post(feedback(2000), {}, place(2000))).statusCode).toBe(429);
+    at(START + 86_400_000);
+    expect((await post(feedback(2000), {}, place(2000))).statusCode).toBe(200);
+  });
+  it('keeps 8 MB of replays a day from one network and 40 MB from all', async () => {
+    const { post, at } = await make({ feedback: { perMinute: 1000 } });
+    const large = { log: 'x'.repeat(500_000) };
+    let n = 0;
+    const kept = async (address: string): Promise<boolean> => (await post(bug(n++, { replay: large }), {}, address)).json().replay;
+    /** Four addresses of a network, five replays each: 16 fit into its 8 MB. */
+    const network = async (k: number): Promise<number> => { let count = 0; for (let i = 0; i < 20; i++) if (await kept(`2001:db8:${k}:${i % 4}::1`)) count++; return count; };
+    expect([await network(1), await network(2), await network(3), await network(4), await network(5)]).toEqual([16, 16, 16, 16, 16]);
+    expect(await network(6)).toBe(3);   // 83 replays are 41.5 million bytes, under 40 MB; the next is over it
+    at(START + 86_400_000);
+    expect(await kept('2001:db8:6::1')).toBe(true);
+  });
   it('takes only so many messages of one address in an hour, and again in the next', async () => {
     const { post, at } = await make({ feedback: { perMinute: 1000 } });
     for (let i = 0; i < 40; i++) expect((await post(feedback(i))).statusCode).toBe(200);

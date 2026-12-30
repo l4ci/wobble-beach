@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { ADMIN_FEEDBACK_PAGE, FEEDBACK_RATINGS, type FeedbackRating, type FeedbackTech } from '@wobble/shared/protocol';
-import { FEEDBACK_LIMITS, feedbackCutoff, replaySize, type FeedbackRow, type FeedbackStore } from './feedback-store';
+import { FEEDBACK_LIMITS, feedbackCutoff, replaySize, storedText, type FeedbackRow, type FeedbackStore } from './feedback-store';
 import { withTransaction } from './pg-transaction';
 
 interface Row { id: string; at: Date; body: string; account_id: string | null; name: string | null; rating: FeedbackRating | null; tech: FeedbackTech | null; kept: boolean; replay_bytes: number }
@@ -9,7 +9,7 @@ export function pgFeedbackStore(pool: pg.Pool, limits = FEEDBACK_LIMITS): Feedba
   return {
     async save(m, accountId, now, keepReplay = true) {
       const { bytes, fits } = replaySize(m), bug = m.kind === 'bug' ? m : null;
-      const values = [m.id, m.kind, bug ? null : m.kind === 'feedback' ? m.rating : null, m.text, accountId, bug && JSON.stringify(bug.tech), bug?.replay && keepReplay && fits ? JSON.stringify(bug.replay) : null, bytes, new Date(now)];
+      const values = [m.id, m.kind, bug ? null : m.kind === 'feedback' ? m.rating : null, storedText(m), accountId, bug && JSON.stringify(bug.tech), bug?.replay && keepReplay && fits ? JSON.stringify(bug.replay) : null, bytes, new Date(now)];
       try {
         return await withTransaction(pool, async client => {
           // New messages queue here, so the count and the sum below hold until the row is in.
@@ -44,7 +44,7 @@ export function pgFeedbackStore(pool: pg.Pool, limits = FEEDBACK_LIMITS): Feedba
     async page(kind, from, limit = ADMIN_FEEDBACK_PAGE + 1) {
       const r = await pool.query<Row>(`SELECT f.id,f.at,f.body,f.account_id,e.name,f.rating,f.tech,f.replay IS NOT NULL AS kept,f.replay_bytes
         FROM feedback_messages f LEFT JOIN board_entries e ON e.account_id=f.account_id
-        WHERE f.kind=$1 AND f.body ~ '\\S' AND ($2::timestamptz IS NULL OR (f.at,f.id) < ($2::timestamptz,$3::uuid)) ORDER BY f.at DESC,f.id DESC LIMIT $4`,
+        WHERE f.kind=$1 AND f.body <> '' AND ($2::timestamptz IS NULL OR (f.at,f.id) < ($2::timestamptz,$3::uuid)) ORDER BY f.at DESC,f.id DESC LIMIT $4`,
         [kind, from && new Date(from.at), from?.id ?? null, limit]);
       return r.rows.map((x): FeedbackRow => ({ id: x.id, at: x.at.getTime(), text: x.body, sender: x.account_id === null ? null : { accountId: x.account_id, name: x.name }, rating: x.rating,
         ...(x.tech && { tech: x.tech, replay: x.kept ? 'kept' : x.replay_bytes ? 'dropped' : 'none' }) }));

@@ -36,6 +36,8 @@ export function replaySize(message: FeedbackMessage): { bytes: number; fits: boo
   const bytes = message.kind === 'bug' && message.replay ? Buffer.byteLength(JSON.stringify(message.replay)) : 0;
   return { bytes, fits: bytes > 0 && bytes <= REPLAY_BODY_BYTES };
 }
+/** The text to store: none when it is blank. One rule for both stores, because PostgreSQL has another idea of white space. */
+export const storedText = (message: FeedbackMessage): string => message.text.trim() ? message.text : '';
 /** The Monday of the week, UTC. */
 const weekOf = (at: number): string => { const d = new Date(at); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (d.getUTCDay() + 6) % 7)).toISOString().slice(0, 10); };
 
@@ -65,7 +67,7 @@ export function memoryFeedbackStore(nameOf: (accountId: string) => string | null
       return Promise.resolve({ counts, weeks: [...weeks.values()].sort((a, b) => a.week < b.week ? -1 : 1) });
     },
     page(kind, from, limit = ADMIN_FEEDBACK_PAGE + 1) {
-      return Promise.resolve(newest().filter(r => r.message.kind === kind && r.message.text.trim() && (!from || r.at < from.at || (r.at === from.at && r.message.id < from.id))).slice(0, limit)
+      return Promise.resolve(newest().filter(r => r.message.kind === kind && storedText(r.message) && (!from || r.at < from.at || (r.at === from.at && r.message.id < from.id))).slice(0, limit)
         .map(({ message: m, accountId, at, bytes, replay }): FeedbackRow => ({ id: m.id, at, text: m.text, sender: accountId === null ? null : { accountId, name: nameOf(accountId) },
           ...(m.kind === 'bug' ? { rating: null, tech: m.tech, replay: replay !== null ? 'kept' : bytes ? 'dropped' : 'none' } : { rating: m.rating }) })));
     },

@@ -26,6 +26,12 @@ export function feedbackStoreContract(name: string, make: (limits?: Partial<Feed
       expect(JSON.stringify((await store.replay(messageId(3)))!.body)).toBe('{"z":1,"a":["Ann"]}');
       expect(await store.replay(messageId(1))).toBeNull();
     });
+    it('counts a rating whose text is blank, and lists no text for it', async () => {
+      const { store } = await make();
+      for (const [i, text] of ['', ' \n', '\u00a0', '\u2003\u3000', '\ufeff'].entries()) await store.save(note(i, { text }), null, NOW + i);
+      await store.save(note(9, { text: '\u00a0Fun' }), null, NOW);
+      expect([(await store.page('feedback', null)).map(r => r.text), (await store.ratings()).counts]).toEqual([['\u00a0Fun'], [0, 0, 0, 6, 0]]);
+    });
     it('stores a message once per id', async () => {
       const { store } = await make();
       await store.save(report(1, { replay: { a: 1 } }), null, NOW);
