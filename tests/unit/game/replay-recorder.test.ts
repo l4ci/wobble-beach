@@ -32,7 +32,7 @@ const noop = () => {};
 function setup(mode: 'bot' | '2p' | 'tournament' | 'bots') {
   const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = mode; s.devs = ['wasd', 'arrows']; s.turbo = true; s.level = 1;
-  s.custom.on = true; s.custom.points = 1; s.custom.deuce = false;
+  s.custom.on = true; s.custom.points = 5; s.custom.deuce = false;
   if (mode === 'tournament') {
     s.tour.players = ['A', 'B'].map((name, i) => ({ name, color: i ? 'Blau' : 'Orange', device: i ? 'arrows' : 'wasd', profileId: null, stats: newPlayerStats() }));
     startRun(s.tour, rng); nextMatch(s.tour);
