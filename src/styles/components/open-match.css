@@ -1,6 +1,6 @@
 /* The "match in progress" notice (#2407): one card on the home and the play screen, above the entries. */
 .open-match{position:relative;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);width:100%;margin:0 0 var(--space-3);padding:var(--space-2) var(--space-3);color:var(--ink);
-  background:linear-gradient(var(--pl),var(--p));border:var(--edge-w-card) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink),0 12px 18px rgba(0,0,0,.2)}
+  background:linear-gradient(var(--pl),var(--p));border:var(--edge-w-card) solid var(--edge);border-radius:var(--card-corner);box-shadow:0 12px 18px rgba(0,0,0,.2)}
 .open-match[hidden]{display:none}
 .open-match .om-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 200px}
 .open-match .om-title{font:400 16px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}

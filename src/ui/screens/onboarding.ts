@@ -27,7 +27,7 @@ import { icon } from '../components/icon';
 import { closeButton } from '../components/close-button';
 import { registry as achievementIcons } from '../../render/icons/achievement-registry';
 
-const HTML = `<div id="m-onboard" class="cv" hidden>
+const HTML = `<div id="m-onboard" class="cv menu-style" hidden>
       <div class="ob-language"><span aria-hidden="true">${icon('achievement:globe', achievementIcons)}</span><select id="ob-lang" data-i18n-aria-label="screens.settings.language"></select></div>
       <div id="ob-start">
         <div class="ob-brand"><h1 id="ob-heading">${logoHtml('ob-logo-ball', 'wb-ob')}</h1></div>

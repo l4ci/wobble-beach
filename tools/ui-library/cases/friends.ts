@@ -161,7 +161,7 @@ const friendsCase: LibraryCase = {
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:nth-child(2) .fr-score', text: '0 : 0' },
     { state: 'friends-list', selector: `#fr-body button.fr-dots[data-act="menu"][data-id="${ADA.publicId}"]`, role: 'button', attribute: ['aria-label', key('screens.friends.more')] },
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:nth-child(3) .fr-avatar:empty', absent: '#fr-retry' },
-    { state: 'remove-confirm', selector: `#fr-body button.danger[data-act="remove-go"][data-id="${ADA.publicId}"]`, text: key('screens.friends.removeGo'), act: async () => { await set('ready', FULL)(); click(`#fr-menu-${ADA.publicId}`); click('.popup-menu [data-entry="remove"]'); }, absent: '.popup-menu' },
+    { state: 'remove-confirm', selector: `#fr-body button.danger-fill[data-act="remove-go"][data-id="${ADA.publicId}"]`, text: key('screens.friends.removeGo'), act: async () => { await set('ready', FULL)(); click(`#fr-menu-${ADA.publicId}`); click('.popup-menu [data-entry="remove"]'); }, absent: '.popup-menu' },
     { state: 'remove-confirm', selector: `#fr-body button[data-act="remove-cancel"][data-id="${ADA.publicId}"]`, text: key('screens.common.cancel') },
     { state: 'requests', selector: '#fr-tab-requests[aria-selected="true"]', act: set('ready', FULL, 'requests') },
     { state: 'requests', selector: '#fr-body .fr-head:first-of-type', text: key('screens.friends.incoming') },

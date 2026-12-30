@@ -18,7 +18,7 @@ import { CAREER_DEF } from './defs';
  * The complete career shows a closing state. Purist hides the screen (`VisibleFeatures.career`); the route and the start port
  * refuse there too.
  */
-const HTML = `<div id="m-career" class="cv" hidden>
+const HTML = `<div id="m-career" class="cv menu-style" hidden>
       <div class="career" id="career-list"></div>
       ${closeButton('career-back', 'screens.common.close')}
     </div>`;

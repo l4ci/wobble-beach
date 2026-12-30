@@ -115,7 +115,7 @@ Playwright starts the dedicated server without opening a desktop browser. Result
 
 ## Menu style
 
-Every menu panel follows these rules. Settings (#3074), Match Setup with the custom rules (#3075) and My profile (#3076) use them. The Account window, the online lobby, cups, tournaments, the wardrobe, the pause, onboarding and Bonus Run follow rules 3, 4, 5, 7 and 9 for the parts that #3077 changed; #3078 brings the rest. A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings and Match Setup, `menu-style-screens.spec.ts` those of #3077.
+Every menu panel follows these rules, and so do the boards of the pause, the result and the running tournament (#3074 to #3078). A screen opts in with the class `menu-style` on its root. `tests/ui-library/menu-style.spec.ts` checks the measurable rules on Settings and Match Setup, `menu-style-screens.spec.ts` those of #3077, `menu-sizes.spec.ts` the sizes and places of #3078.
 
 1. Rows sit in a cream card with a line between them. The name is on the left, the help button directly after it, the control on the right. Parts: `cardRow` and `settingCard` in `src/ui/components/setting-card.ts`, case `foundation-setting-card`.
 2. Row names use Fredoka. The comic font is for panel titles and section headings.
@@ -126,10 +126,10 @@ Every menu panel follows these rules. Settings (#3074), Match Setup with the cus
 7. The main button is yellow, on the right or on top.
 8. Cards have 16 px corners (`--card-corner`). Only a card the player can tap has a dark lower edge.
 9. Buttons, text fields, dropdowns, strips and tabs are 40 px high (`--menu-ctl-h`) on every device, before the menu zoom. The touch area is at least 44 px.
-10. A destructive button is white with red text. The button that confirms it is filled red.
+10. A destructive button is white with red text (class `danger`). The button that confirms it is filled red (`danger-fill`). Parts: `dangerAsk` and `confirmButtons` in `src/ui/components/confirm.ts`. An entry of a popup menu keeps its form with red text.
 11. Badges have one size: 24 px high (`--badge-h`) with 13 px text (`--badge-font`).
-12. Panels open at the same height, and the logo is hidden while a panel is open. In a match the panel keeps clear of the menu button.
-13. Small text has three fixed sizes, listed below. Names in the wardrobe wrap to two lines.
+12. Panels open at the same height, and the logo is hidden while a panel is open. In a match the panel keeps clear of the menu button. A small question and the match result stay in the middle of the screen.
+13. Small text has three fixed sizes, listed below. Names on wardrobe tiles are 12 px and take at most two lines; `breakNames` in `src/ui/components/text-fit.ts` breaks inside a word where it must. Give a long name soft hyphens (`\u00ad`) in its translation.
 
 | Name | CSS value | Size |
 | --- | --- | --- |

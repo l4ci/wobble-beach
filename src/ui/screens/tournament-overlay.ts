@@ -29,11 +29,11 @@ import { rewardSound } from '../../audio/reward-sounds';
 // (Abbrechen, the device chips, Spiel starten). In a running tournament Abbrechen asks first (#1203 choice 6).
 const HTML = boardHtml({
   id: 'tour', titleKey: 'menu.tsetup.title', size: 'wide',
-  footStart: `<button id="t-abort" type="button"></button>
+  footStart: `<button id="t-abort" class="danger" type="button"></button>
       <div id="t-abort-box" role="group" aria-labelledby="t-abort-text" hidden>
         <p id="t-abort-text" role="alert" data-i18n="menu.tour.abortAsk"></p>
         <button id="t-abort-cancel" type="button" data-i18n="screens.common.back"></button>
-        <button id="t-abort-go" class="danger" type="button" disabled data-i18n="menu.tour.abortGo"></button>
+        <button id="t-abort-go" class="danger-fill" type="button" disabled data-i18n="menu.tour.abortGo"></button>
       </div>`,
   body: `<p class="hint" id="t-sub"></p>
       <div class="rule-pills" id="t-rule-pills" hidden></div>

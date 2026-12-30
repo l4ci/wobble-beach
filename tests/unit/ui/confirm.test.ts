@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmButtons, dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../../../src/ui/components/confirm';
+import { confirmButtons, dangerAsk, openConfirm, resetConfirmIdle, setupConfirm } from '../../../src/ui/components/confirm';
 import { fakeDom } from './fake-dom';
 
 function dom() {
@@ -70,20 +70,20 @@ describe('confirmButtons', () => {
     const html = confirmButtons('rp-del-0', 'screens.replays.delete', 'replay-delete');
     expect(html).toContain('<button id="rp-del-0" class="btn danger replay-delete">');
     expect(html).toContain('<button id="rp-del-0-cancel" class="btn" hidden>');
-    expect(html).toContain('<button id="rp-del-0-go" class="btn danger" hidden disabled></button>');
+    expect(html).toContain('<button id="rp-del-0-go" class="btn danger-fill" hidden disabled></button>');
     expect(confirmButtons('x', 'screens.replays.delete')).toContain('<button id="x" class="btn danger">');
   });
   it('draws an icon trigger and keeps the label as its accessible name (#2612)', () => {
     const html = confirmButtons('rp-del-0', 'screens.replays.delete', 'rp-ib', '<svg/>');
     expect(html).toContain('<button id="rp-del-0" class="btn danger rp-ib" aria-label="Löschen"><svg/></button>');
-    expect(html).toContain('<button id="rp-del-0-go" class="btn danger" hidden disabled></button>');
+    expect(html).toContain('<button id="rp-del-0-go" class="btn danger-fill" hidden disabled></button>');
   });
 });
 
-describe('dangerLink', () => {
+describe('dangerAsk', () => {
   it('renders the link, the grouped box, the text and the cancel/go row', () => {
-    const html = dangerLink('pf-del', 'screens.profile.delete', 'screens.profile.deleteGo', 'screens.profile.deleteGo');
-    expect(html).toContain('<button class="dz" id="pf-del"');
+    const html = dangerAsk('pf-del', 'screens.profile.delete', 'screens.profile.deleteGo', 'screens.profile.deleteGo');
+    expect(html).toContain('<button class="danger" id="pf-del"');
     expect(html).toContain('id="pf-del-box" role="group"');
     for (const id of ['pf-del-text', 'pf-del-cancel', 'pf-del-go']) expect(html).toContain(`id="${id}"`);
   });

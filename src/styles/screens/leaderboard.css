@@ -57,12 +57,14 @@
   .lb-plate-rating{font:400 19px/1 var(--digits)}
   a.lb-plate:focus-visible,#menu.kb a.lb-plate:focus{outline:3px solid var(--focus);outline-offset:-6px}
 
-  /* The shared player row (#2326); long names wrap to two lines at a 12px floor, then ellipsis. The friends list sets its own columns. */
+  /* The shared player row (#2326); long names wrap to two lines in the small text sizes on a phone, then ellipsis. The friends list sets its own columns. */
   .lb-list{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:4px}
   .lb-row{display:grid;grid-template-columns:3.2em 1.6em minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;color:var(--ink)}
   .lb-row:nth-child(odd){background:rgba(29,35,64,.06)}
   .lb-row.you{background:var(--sun);border:2px solid var(--ink);padding:4px 8px;font-weight:700}
-  .lb-name{font-size:clamp(12px,calc(3.6 * var(--vw)),15px);line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  .lb-name{font-size:15px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  @media (max-width:416px){.lb-name{font-size:var(--text-small)}}
+  @media (max-width:360px){.lb-name{font-size:var(--text-smallest)}}
   /* A listed name links to the public profile (#2325): it reads like the plain name; focus shows the card controls' ring. */
   a.lb-name{color:inherit;text-decoration:none}
   a.lb-name:focus-visible,#menu.kb a.lb-name:focus{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
@@ -88,7 +90,7 @@
   .beach.lb-face{--fig:68px;flex:none;width:46px;height:46px;border:3px solid var(--ink);border-radius:50%}
   .lb-face > .beach-figure{left:50%;top:-5px;transform:translateX(-50%)}
   .lb-say{flex:1 1 auto;min-width:0}
-  #lb-foot > .btn{flex:0 1 auto}
+  #lb-foot > .btn{flex:none;white-space:nowrap}
   #lb-foot > .btn:disabled{opacity:.45;cursor:default}
   /* The label of the rating wraps first, that of the rank only when a phone has no room left. */
   #lb-foot > .lb-place{flex:0 1 auto;margin-right:auto;display:flex;align-items:center;gap:8px}

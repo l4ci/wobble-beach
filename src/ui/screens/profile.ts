@@ -9,7 +9,7 @@ import { levelProgress } from '../../profile/economy';
 import { randomName } from '../../data/names';
 import { $, esc, replay } from '../dom';
 import { toast } from '../components/toast';
-import { setupConfirm, resetConfirmIdle, dangerLink } from '../components/confirm';
+import { setupConfirm, resetConfirmIdle, dangerAsk } from '../components/confirm';
 import { renderCountrySelect, showFlagPreview } from '../components/country-select';
 import { profileFigure } from '../components/beach-picture';
 import { mountProfileFace, profileFormHtml } from '../components/profile-form';
@@ -20,10 +20,10 @@ import { applyI18n } from '../i18n-dom';
 import { clipPlayerName } from '@wobble/shared/protocol';
 import { t } from '../../i18n';
 
-const HTML = `<div id="m-profile" class="cv" hidden>
+const HTML = `<div id="m-profile" class="cv menu-style" hidden>
       ${profileFormHtml('pf', '<p class="pf-note" id="pf-country-lock" hidden></p>')}
       <div class="actions">
-        <span class="left" id="pf-delgrp">${dangerLink('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
+        <span class="left" id="pf-delgrp">${dangerAsk('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
         <button class="btn primary" id="pf-done" type="button" data-i18n="screens.profile.done"></button>
       </div>
       ${closeButton('pf-back', 'screens.common.close')}

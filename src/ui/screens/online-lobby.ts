@@ -14,7 +14,7 @@ import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { sectionHeading } from '../components/setting-card';
 
-const HTML = `<div id="m-online" class="cv" hidden>
+const HTML = `<div id="m-online" class="cv menu-style" hidden>
     ${closeButton('ol-back', 'menu.back')}
     <div class="olcols">
       <div class="olcard" id="ol-create-card">

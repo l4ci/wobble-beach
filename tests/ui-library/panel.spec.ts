@@ -183,7 +183,7 @@ for (const [name, id] of CARD_CASES.filter(([n]) => ['credits', 'settings', 'new
 
 test('the danger link in the profile footer has 4.5:1 on both sand stops', async ({ page }) => {
   const frame = await open(page, 'profile-settings', '1280x800');
-  const color = await frame.locator('.cv:not([hidden]) > .actions .dz').first().evaluate(el => getComputedStyle(el).color);
+  const color = await frame.locator('.cv:not([hidden]) > .actions .danger').first().evaluate(el => getComputedStyle(el).color);
   expect(contrast(color, '#f4e2b8'), 'on the light stop').toBeGreaterThanOrEqual(4.5);
   expect(contrast(color, '#e9d09a'), 'on the shaded footer').toBeGreaterThanOrEqual(4.5);
 });

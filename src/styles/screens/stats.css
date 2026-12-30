@@ -2,7 +2,7 @@
   .stat .si{flex:none;display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;background:var(--g);color:#fff}
   .stat-icon{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .stat .si .stat-icon{width:17px;height:17px}
-  .stat{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--panel-light);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
+  .stat{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--panel-light);border:2px solid var(--ink);border-radius:var(--card-corner)}
   /* The value shrinks with its length so six digits or a points pair stay inside the tile: --n is the character count, .6em a digit of the display face with its outline. */
   .stat .sv{min-width:0;flex:1 1 0;container-type:inline-size}
   .stat b{display:block;font:400 min(24px,calc(100 * var(--cqw) / (var(--n,1) * .6)))/1.15 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
@@ -29,7 +29,7 @@
   .st-tile span{display:block;hyphens:manual;overflow-wrap:anywhere;font-size:var(--text-smaller);font-weight:600;line-height:1.2;color:var(--text-hint)}
 
   /* The picture of an empty list: replays and tournaments between devices. */
-  .st-hero{--fig:154px;height:178px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}
+  .st-hero{--fig:154px;height:178px;border:3px solid var(--ink);border-radius:var(--card-corner)}
   .st-hero .beach-figure{left:50%;bottom:12px;transform:translateX(-50%)}
   .st-none{margin:16px 0 0;text-align:center;font:400 22px/1.2 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
   .st-none-text{margin:0;text-align:center;font-size:16px;line-height:1.4}

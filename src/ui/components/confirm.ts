@@ -18,21 +18,21 @@ const confirmTimers: Record<string, ReturnType<typeof setInterval>> = {};
 const confirmLabels: Record<string, TextKey> = {};
 const confirmOpts: Record<string, ConfirmOptions> = {};
 
-/** Markup of a red text link that expands to a box with one sentence and a cancel/go row. Wire it with `setupConfirm(id, goKey, …, { box: id + '-box' })`. */
-export function dangerLink(id: string, labelKey: TextKey, textKey: TextKey, goKey: TextKey): string {
-  return `<button class="dz" id="${id}" data-i18n="${labelKey}"></button>`
+/** Markup of a white button with red text that expands to a box with one sentence and a cancel/go row. Wire it with `setupConfirm(id, goKey, …, { box: id + '-box' })`. */
+export function dangerAsk(id: string, labelKey: TextKey, textKey: TextKey, goKey: TextKey): string {
+  return `<button class="danger" id="${id}" type="button" data-i18n="${labelKey}"></button>`
     + `<div class="dzbox" id="${id}-box" role="group" aria-labelledby="${id}" hidden><p id="${id}-text">${esc(t(textKey))}</p>`
-    + `<div class="row"><button id="${id}-cancel" data-i18n="screens.common.cancel"></button><button id="${id}-go" class="danger" disabled data-i18n="${goKey}"></button></div></div>`;
+    + `<div class="row"><button id="${id}-cancel" data-i18n="screens.common.cancel"></button><button id="${id}-go" class="danger-fill" disabled data-i18n="${goKey}"></button></div></div>`;
 }
 
-/** Markup of an inline confirm row: the red trigger, then a hidden cancel and a hidden, disabled go button beside it (the go label comes from the countdown). Wire it with `setupConfirm(id, goKey, …)` without `box`. `triggerClass` adds classes to the trigger only. */
+/** Markup of an inline confirm row: the trigger in red text, then a hidden cancel and a hidden, disabled go button beside it (the go label comes from the countdown). Wire it with `setupConfirm(id, goKey, …)` without `box`. `triggerClass` adds classes to the trigger only. */
 export function confirmButtons(id: string, labelKey: TextKey, triggerClass = '', triggerIcon = ''): string {
   // An icon trigger (drawn markup, `aria-hidden`) keeps the label as its accessible name.
   const trigger = triggerIcon ? `<button id="${id}" class="btn danger${triggerClass ? ` ${triggerClass}` : ''}" aria-label="${esc(t(labelKey))}">${triggerIcon}</button>`
     : `<button id="${id}" class="btn danger${triggerClass ? ` ${triggerClass}` : ''}">${esc(t(labelKey))}</button>`;
   return trigger
     + `<button id="${id}-cancel" class="btn" hidden>${esc(t('screens.common.cancel'))}</button>`
-    + `<button id="${id}-go" class="btn danger" hidden disabled></button>`;
+    + `<button id="${id}-go" class="btn danger-fill" hidden disabled></button>`;
 }
 
 export function resetConfirmIdle(id: string): void {

@@ -6,7 +6,7 @@ import { $, closestTarget, esc } from '../dom';
 import { t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 import { accountStatusHintKey, accountStatusKey, type AccountStatusId } from '../text-keys';
-import { dangerLink, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
+import { dangerAsk, openConfirm, resetConfirmIdle, setupConfirm } from '../components/confirm';
 import { pickSoleProfileSave } from '../components/sole-profile-save';
 import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 import { mountSignOutOthers, signOutOthersHtml } from '../components/sign-out-others';
@@ -21,7 +21,7 @@ import { ACCOUNT_DEF } from './defs';
 
 export { collectionSummary } from '../components/collection-summary';
 
-const HTML = `<div id="m-account" class="cv" hidden>
+const HTML = `<div id="m-account" class="cv menu-style" hidden>
     <div id="account-hero" hidden></div>
     <div class="ac-panel" id="account-state">
       <div id="account-status" class="kstatus" role="status" aria-live="polite"></div>
@@ -37,7 +37,7 @@ const HTML = `<div id="m-account" class="cv" hidden>
     ${profileVisibilityHtml}
     <div class="ac-foot">
       ${signOutOthersHtml('account-others')}
-      <div id="account-deletion" class="actions" hidden><span class="left">${dangerLink('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>
+      <div id="account-deletion" class="actions" hidden><span class="left">${dangerAsk('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>
       ${legalLinksHost('account-legal')}
     </div>
     ${closeButton('ac-back', 'screens.common.close')}

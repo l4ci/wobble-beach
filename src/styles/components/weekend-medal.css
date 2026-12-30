@@ -48,7 +48,7 @@
 .weekend-pop .board-body{display:grid;gap:12px;text-align:center}
 .weekend-pop .board-body p{margin:0;font-weight:600;font-size:15px;line-height:1.35}
 .weekend-pop .wk-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.weekend-pop .wk-tiles p{display:grid;justify-items:center;gap:4px;padding:12px 6px 10px;border:3px solid var(--ink);border-radius:16px;background:linear-gradient(#935fff,#7a45f0);color:#fff;box-shadow:0 3px 0 var(--ink)}
+.weekend-pop .wk-tiles p{display:grid;justify-items:center;gap:4px;padding:12px 6px 10px;border:3px solid var(--ink);border-radius:var(--card-corner);background:linear-gradient(#935fff,#7a45f0);color:#fff}
 .weekend-pop .wk-tiles svg{width:52px;height:52px;stroke-width:3;color:var(--ink)}
 .weekend-pop .wk-tiles b{font-size:20px;line-height:1.1}
 .weekend-pop .board-body .wk-left{justify-self:center;padding:6px 14px;border:2px solid var(--ink);border-radius:999px;background:#fff;font-size:17px;line-height:1.2}

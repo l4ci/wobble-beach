@@ -1,9 +1,11 @@
 /* Replays (#2883): one card per match. The picture shows both wobbles as they were worn and the score; below it stand the names with
    the date, the Play button and "…", which puts Share and Delete in place of the text. The empty list has the beach
    picture of the empty cup (`.st-hero`, screens/stats.css). */
-.rp-note{margin:0 0 12px;padding:9px 14px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:15px;font-weight:600;line-height:1.35}
+.rp-note{margin:0 0 12px;padding:9px 14px;border:2px solid var(--ink);border-radius:var(--card-corner);background:#fff;color:var(--ink);font-size:15px;font-weight:600;line-height:1.35}
 .rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.rp-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:3px solid var(--ink);border-radius:16px;background:var(--panel-light);box-shadow:0 4px 0 var(--ink);color:var(--ink)}
+.rp-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:3px solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink)}
+/* The picture of a replay or a live match opens it, so the card has the lower edge (rule 8). */
+#replays-list .rp-card:not([data-unplayable]),.rp-card:has(.live-pic){box-shadow:0 4px 0 var(--ink)}
 .rp-pic{--fig:92px;flex:none;height:112px;border-bottom:2px solid var(--ink)}
 #replays-list .rp-card:not([data-unplayable],:has(.replay-delete[hidden])) .rp-pic{cursor:pointer}
 /* The backdrop is the first child, the wobbles are the second and the third. */
@@ -13,11 +15,10 @@
 .rp-pic.won-1 .beach-figure:nth-child(2){--fig:66px;left:13%}
 .rp-pic.won-0 .beach-figure:nth-child(3){--fig:66px;right:13%}
 .rp-score{position:absolute;left:0;right:0;bottom:14px;text-align:center;font:400 42px/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-shadow:0 .07em 0 var(--ink);white-space:nowrap}
-.rp-tag{position:absolute;top:6px;left:50%;transform:translateX(-50%);padding:5px 11px 1px;border:2px solid var(--ink);border-radius:99px;background:#157a4b;color:#fff;font:400 15px/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;white-space:nowrap}
+.rp-tag{position:absolute;top:6px;left:50%;transform:translateX(-50%);box-sizing:border-box;height:var(--badge-h);padding:4px 9px 0;border:2px solid var(--ink);border-radius:99px;background:#157a4b;color:#fff;font:400 var(--badge-font)/1 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;white-space:nowrap}
 .rp-tag.loss{background:#c9331f}
-.rp-foot,.rp-acts{--ctl-h:36px;display:flex;flex:1;align-items:center;gap:6px;box-sizing:border-box;min-height:56px;padding:6px 8px 6px 12px}
+.rp-foot,.rp-acts{display:flex;flex:1;align-items:center;gap:6px;box-sizing:border-box;min-height:56px;padding:6px 8px 6px 12px}
 .rp-acts{flex-wrap:wrap;gap:8px;padding:6px 8px 6px 10px}
-@media (pointer:coarse){.rp-foot,.rp-acts{--ctl-h:44px}}
 .rp-info{flex:1 1 0;min-width:0}
 .rp-title{display:block;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
 .rp-vs{font-weight:500;color:var(--text-hint)}
@@ -32,8 +33,6 @@
 .rp-round:is([data-replay-open],[data-live-open]):is(:active,.pressed) span{box-shadow:none}
 .rp-card .btn{padding-inline:10px;font-size:15px;white-space:nowrap}
 .rp-acts .btn{flex:1 1 auto}
-.rp-card .btn.danger{color:var(--danger-text)}
-.rp-card .btn.danger:not(.replay-delete){background:linear-gradient(#d34330,#c9331f);color:#fff}
 .rp-card .btn:disabled{opacity:.45;cursor:default}
 /* While Delete asks, only its two buttons show (the shared confirm hides the Delete button). */
 .rp-foot:has(.replay-delete[hidden]) .btn{flex:1 1 auto}

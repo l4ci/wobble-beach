@@ -8,6 +8,10 @@
 /* Overlay roots sit outside #menu; body text and inherited button fonts need the same stack. */
 .board-host{font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
 .board-host[hidden]{display:none}
+/* These boards open at the height of the menu panels, so nothing moves when their content changes (rule 12). A question and the result, whose
+   wobbles stand on the board's edge, stay in the middle. The pause clears the menu button, which grows with the menu's zoom (base.css). */
+:is(#m-pause,#online-pause,#tour).board-host{align-items:flex-start}
+#m-pause.board-host{padding-top:calc(12px / var(--ui-scale,1) + 60px + var(--safe-area-top))}
 /* The native modal host (boardHtml modal): the board host's own box replaces the dialog's UA frame; the host dims, not ::backdrop. */
 dialog.board-host{width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;color:inherit}
 dialog.board-host:not([open]){display:none}

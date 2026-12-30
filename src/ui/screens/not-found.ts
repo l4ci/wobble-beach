@@ -9,7 +9,7 @@ import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
 
 /** The 0 of 404 is the menu logo ball (same markup, CSS and spin), with its own ids so the logo keeps its own. */
-const HTML = `<div id="m-notfound" class="cv" hidden>
+const HTML = `<div id="m-notfound" class="cv menu-style" hidden>
       <div class="notfound">
         <p class="nf-code" aria-hidden="true">4${ballHtml('m-nf-ball', 'wb-nf')}4</p>
         <h3 data-i18n="screens.notFound.title"></h3>

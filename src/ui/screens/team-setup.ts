@@ -7,7 +7,7 @@ import type { Place } from '../../sim/types';
 import { teamDevice } from '../../config/team';
 import { t } from '../../i18n';
 import { preferredInputs } from '../../profile/input-selection';
-import { chips } from '../components/chips';
+import { choiceStrip } from '../components/choice-strip';
 import { closeButton } from '../components/close-button';
 import { deviceIcon } from '../components/device-icons';
 import { drawFigures } from '../components/figure-canvases';
@@ -29,11 +29,11 @@ const placeHtml = (place: Place): string => `<button type="button" class="tm-pla
 const sideHtml = (side: 0 | 1): string => `<div class="tm-side" data-side="${side}"><span class="tm-label" data-i18n="team.${side ? 'right' : 'left'}"></span>
     ${ON_SCREEN.filter(p => (p & 1) === side).map(placeHtml).join('')}</div>`;
 
-const HTML = `<div id="m-team" class="cv" hidden>
+const HTML = `<div id="m-team" class="cv menu-style" hidden>
   <p class="tm-lead"></p>
   <div class="tm-court">${sideHtml(0)}<i class="tm-net" aria-hidden="true"></i>${sideHtml(1)}</div>
   <div class="actions tm-foot">
-    <div class="tm-level"><b data-i18n="team.bots"></b><span class="chips" id="tm-level"></span></div>
+    <div class="tm-level"><b id="tm-level-name" data-i18n="team.bots"></b><span id="tm-level"></span></div>
     <p class="tm-note" data-i18n="team.note"></p>
     <button type="button" class="btn primary" id="tm-go" data-i18n="menu.setup.kickoff"></button>
   </div>
@@ -123,7 +123,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
       b.setAttribute('aria-label', t('team.change', { place: t(p & 1 ? 'team.right' : 'team.left'), name: nameOf(s) }));
     }
     el.querySelector<HTMLElement>('.tm-level')!.hidden = l.every(Boolean);
-    chips($('tm-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); });
+    choiceStrip($('tm-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); }, 'tm-level-name');
     options(l); draw(l);
   }
   const change = (l: LineUp): boolean => { if (l === seats) return false; seats = l; render(); return true; };

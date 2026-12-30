@@ -4,9 +4,8 @@
   #ol-join:disabled{opacity:.5;cursor:not-allowed}
   /* Lobby (#1204 T9): the shared menu board contains two small cards on sand. */
   #m-online .olcols{display:grid;gap:var(--space-4);align-items:start}
-  #m-online .olcard{width:auto;padding:10px 12px;gap:var(--space-2);border-width:3px;border-radius:16px;background:rgba(255,255,255,.55);box-shadow:0 3px 0 var(--ink)}
+  #m-online .olcard{width:auto;padding:10px 12px;gap:var(--space-2);border-width:3px;border-radius:var(--card-corner);background:rgba(255,255,255,.55);box-shadow:none}
   #m-online .olcard>.section-head{margin:0}
-  #ol-watch{--ctl-h:var(--menu-ctl-h)}
   #m-online .row:not(.card-row){margin:0;gap:var(--space-2);align-items:center}
   #m-online .row:not(.card-row) .rl{min-width:0;font:700 16px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
   /* The tab bar of the rules covers the card, which is lighter than the panel behind it. */
@@ -35,11 +34,11 @@
   .os-spin .ws-ball{width:56px;height:56px}
   .os-spin .ws-msg{min-height:1.3em;max-width:none;font-size:14px;color:var(--text-hint);text-shadow:none}
   .ostitle{font:400 clamp(20px,calc(4.4 * var(--vw)),26px)/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;overflow-wrap:anywhere}
-  .osdetail,.osrating{font-weight:600;font-size:14.5px;color:var(--text-hint);font-variant-numeric:tabular-nums}
+  .osdetail,.osrating{font-weight:600;font-size:var(--text-small);color:var(--text-hint);font-variant-numeric:tabular-nums}
   .osdetail:empty{display:none}
   .osrating{font-weight:700;color:var(--ink)}
   /* Ranked: somebody waits in the other mode (#2926). */
-  .osother{display:flex;align-items:center;gap:10px;padding:6px 14px;border:3px solid var(--ink);border-radius:16px;background:#fff;font-weight:700}
+  .osother{display:flex;align-items:center;gap:10px;padding:6px 14px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#fff;font-weight:700}
   .osother[hidden]{display:none}
   .osother::before{content:'';flex:none;width:12px;height:12px;border:2px solid var(--ink);border-radius:50%;background:#22a05a}
   /* A short screen has no room for the hint and the loading line, which only decorates. */
@@ -47,10 +46,10 @@
     #m-online-status:has(> .osother:not([hidden])) .ws-msg{display:none}
     #m-online-status:has(> .osother:not([hidden])) .os-spin .ws-ball{width:44px;height:44px}
   }
-  .oscode{padding:4px 18px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 4px 0 var(--ink);font:400 clamp(34px,calc(8 * var(--vw)),42px)/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.18em;user-select:all}
+  .oscode{padding:4px 18px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#fff;font:400 clamp(34px,calc(8 * var(--vw)),42px)/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.18em;user-select:all}
   .osplayers{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:6px 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;font-weight:700}
   .osplayers small{font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--o)}
-  .oslink{font-weight:600;font-size:14.5px;color:var(--text-hint)}
+  .oslink{font-weight:600;font-size:var(--text-small);color:var(--text-hint)}
   /* Room code, room link and QR code (#2586): stacked, or code and link beside the QR code on a short screen, so Copy stays in view. */
   .osroom{align-self:stretch;display:grid;justify-items:center;gap:var(--space-2)}
   .osroom:not(:has(> :not([hidden]))){display:none}
@@ -115,7 +114,7 @@
     #online-end .board-foot > .left{order:1;margin-right:0}
     #online-end .board-foot > .left > .btn{flex:1 1 auto}
   }
-  #online-end .onote{margin:0 0 var(--space-3);padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);font:600 14px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
+  #online-end .onote{margin:0 0 var(--space-3);padding:8px 12px;border-radius:var(--card-corner);background:rgba(255,255,255,.55);border:3px solid var(--ink);font:600 14px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
   /* A weekly event names itself and its full rules before the explicit rematch (rule pills, as on the online status). */
   #online-end .oe-event{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 var(--space-3)}
   #online-end .oe-event-name{margin:0;font:400 18px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-align:center}
@@ -128,9 +127,9 @@
   #online-pause .board-foot{align-items:center;justify-content:center;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   #online-pause .board-foot:not(:has(#op-end:not([hidden]))){display:none}
   #online-pause .board-body:not(:has(~ .board-foot #op-end:not([hidden]))){padding-bottom:var(--space-5)}
-  #online-pause #op-note{margin:0 0 var(--space-3);padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);font:600 14px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-align:center}
+  #online-pause #op-note{margin:0 0 var(--space-3);padding:8px 12px;border-radius:var(--card-corner);background:rgba(255,255,255,.55);border:3px solid var(--ink);font:600 14px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-align:center}
   #online-pause #op-note:empty{display:none}
-  #online-pause #op-afk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 var(--space-3);padding:8px 12px;border-radius:12px;background:#fff4cc;border:3px solid var(--ink);font:700 14px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink)}
+  #online-pause #op-afk{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 var(--space-3);padding:8px 12px;border-radius:var(--card-corner);background:#fff4cc;border:3px solid var(--ink);font:700 14px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink)}
   #online-pause #op-afk-count{flex:none;white-space:nowrap;font:400 22px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif}
   #online-pause #op-afk[hidden]{display:none}
   #online-pause #op-end[hidden]{display:none}

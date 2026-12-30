@@ -33,7 +33,7 @@ export const plCosmetics = {
   'screens.item.sunglasses': "Okulary słoneczne",
   'screens.item.nerdglasses': "Okulary nerda",
   'screens.item.monocle': "Monokl",
-  'screens.item.divingmask': "Maska do nurkowania z fajką",
+  'screens.item.divingmask': "Maska do nurko\u00adwania z fajką",
   'screens.item.heartglasses': "Okulary serca",
   'screens.item.starglasses': "Okulary gwiazdy",
   'screens.item.glasses3d': "Okulary 3D",

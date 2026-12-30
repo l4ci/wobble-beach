@@ -30,7 +30,7 @@ import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foo
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
-import { fitNames } from '../components/text-fit';
+import { breakNames } from '../components/text-fit';
 import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
 import { bindCategoryNav, centreCategory, renderCategoryNav } from '../components/category-nav';
 import { bindPullSheet } from '../components/pull-sheet';
@@ -456,21 +456,6 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (sw.left - room < row.left) strip.scrollLeft -= row.left - sw.left + room;
     else if (sw.right + room > row.right) strip.scrollLeft += sw.right - row.right + room;
   }
-  /** Names break between words only (#2814). A row whose longest name needs a third line gives every name that room, so its prices stay on one line. */
-  function fitTileNames(grid: HTMLElement): void {
-    const names = [...grid.querySelectorAll<HTMLElement>('.inv-main .cosmetic-name')], rows = new Map<number, HTMLElement[]>();
-    for (const name of names) name.style.removeProperty('min-height');
-    fitNames(grid, names.map(name => name.querySelector('b')!), b => b.closest<HTMLElement>('.inv-main')!);
-    for (const name of names) {
-      const top = name.closest<HTMLElement>('.inv-tile')!.offsetTop;
-      rows.set(top, [...rows.get(top) ?? [], name]);
-    }
-    const heights = [...rows.values()].map(row => ({ row, all: row.map(name => parseFloat(getComputedStyle(name).height)) }));
-    for (const { row, all } of heights) {
-      const tallest = Math.max(...all);
-      if (all.some(height => height < tallest)) for (const name of row) name.style.minHeight = `${tallest}px`;
-    }
-  }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
     const grid = $('inv-grid');
@@ -486,7 +471,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       el.style.setProperty('--inv-thumb', `${size}px`);
       el.style.setProperty('--inv-scale', String(size / 64));
     }
-    fitTileNames(grid);
+    breakNames([...grid.querySelectorAll<HTMLElement>('.inv-main .cosmetic-name > b')]);
     paintItemThumbs(grid, ctx.query.blobColor(0));
     const dpr = Math.min(2, devicePixelRatio || 1);
     for (const img of grid.querySelectorAll<HTMLImageElement>('img[data-ball-thumb]')) {

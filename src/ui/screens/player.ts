@@ -17,7 +17,7 @@ import { t } from '../../i18n';
 import { PLAYER_DEF } from './defs';
 import { drawProfileWobble } from '../../render/skins/item-image';
 
-const HTML = `<div id="m-player" class="cv" hidden>
+const HTML = `<div id="m-player" class="cv menu-style" hidden>
   <div id="pl-body"></div>
   <div id="pl-friend" class="pl-friend"></div>
   <div id="pl-own" class="pl-own" hidden>

@@ -213,7 +213,7 @@ export const deCosmetics = {
   'screens.item.sellerhat': 'Papiermütze',
   'screens.item.stripedapron': 'Streifenschürze',
   'screens.item.icecreamcone': 'Eiswaffel',
-  'screens.item.lifeguardswimsuit': 'Rettungs\u00adschwimmer\u00adanzug',
+  'screens.item.lifeguardswimsuit': 'Rettungs-Badeanzug',
   'screens.item.ninjasuit': 'Ninja-Anzug',
   'screens.item.deerstalker': 'Jagdmütze',
   'screens.item.checkedcoat': 'Karomantel',

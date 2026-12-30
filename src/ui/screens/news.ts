@@ -10,7 +10,7 @@ import { NEWS, newsLang, neighbours, newestFirst, PLAYTEST_NEWS_ID, type NewsEnt
 import { renderMarkdown } from '../markdown';
 import { newsDate } from '../news-format';
 
-const HTML = `<div id="m-news" class="cv" hidden data-i18n-aria-label="menu.news.title">
+const HTML = `<div id="m-news" class="cv menu-style" hidden data-i18n-aria-label="menu.news.title">
       <button type="button" class="news-playtest" id="m-news-playtest"><span class="news-playtest-mark" aria-hidden="true">!</span><strong data-i18n="menu.mode.playtest"></strong><small data-i18n="menu.mode.playtestSub"></small><svg class="news-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3l5 5-5 5"/></svg></button>
       <article id="m-news-article" class="news-article" aria-labelledby="m-news-headline">
         <p class="news-date"><time id="m-news-date"></time></p>

@@ -159,7 +159,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
   }
 }
 
-const HTML = `<div id="m-online-status" class="cv" hidden>
+const HTML = `<div id="m-online-status" class="cv menu-style" hidden>
     ${closeButton('os-back', 'menu.back')}
     <div class="os-spin" id="os-spinner" hidden></div>
     <div class="ostitle" id="os-title" role="status"></div>

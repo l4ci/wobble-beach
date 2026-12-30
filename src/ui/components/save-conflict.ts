@@ -56,7 +56,7 @@ export function mountSaveConflict(root: HTMLElement, ports: SaveConflictPorts, o
       const kept = conflict[keep], deleted = conflict[keep === 'local' ? 'other' : 'local'];
       const text = t('account.save.confirmText', { kept: `${place(kept)} (${collectionSummary(kept)})`, deleted: `${place(deleted)} (${collectionSummary(deleted)})` });
       return { title: t('account.save.confirmTitle'), body: `<p id="save-conflict-text">${esc(text)}</p>`,
-        foot: `<button class="btn" data-act="back"${off}>${esc(t('account.save.back'))}</button><button class="btn danger" data-act="confirm"${off}>${esc(t('account.save.confirmGo'))}</button>` };
+        foot: `<button class="btn" data-act="back"${off}>${esc(t('account.save.back'))}</button><button class="btn danger-fill" data-act="confirm"${off}>${esc(t('account.save.confirmGo'))}</button>` };
     }
     const note = options.guestImportNote?.() ? `<p class="sc-note">${esc(t('account.save.guestImportNote'))}</p>` : '';
     return { title: t('account.save.title'), body: `<p id="save-conflict-text">${esc(t('account.save.text'))}</p>${note}`

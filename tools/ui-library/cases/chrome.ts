@@ -120,7 +120,7 @@ const pauseGiveUp: LibraryCase = {
   capabilities: 'Real pause factory; each state presses Give up in a bot match; the second Give up emits match.giveUp.',
   expectations: [
     { state: 'confirm', selector: '#p-sure:not([hidden]) [data-om-sure-text]', text: key('screens.menu.openMatchSure'), absent: '#p-list:not([hidden]), #p-main:not([hidden])', act: askSure },
-    { state: 'confirm', selector: '#p-sure [data-om-yes].danger', role: 'button', text: key('menu.pause.giveUp') },
+    { state: 'confirm', selector: '#p-sure [data-om-yes].danger-fill', role: 'button', text: key('menu.pause.giveUp') },
     { state: 'confirm', selector: '#p-sure [data-om-cancel]:focus', role: 'button', text: key('screens.common.cancel') },
     { state: 'cancelled', selector: '.actions .left #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.querySelector<HTMLElement>('#p-sure [data-om-cancel]')!.click(); } },
     { state: 'closed-x', selector: '.actions .left #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.getElementById('p-close')!.click(); } },
@@ -283,7 +283,7 @@ const tourAbortConfirm: LibraryCase = {
   capabilities: 'Real overlay and the real confirm component; Turnier beenden emits tournament.leave after the countdown.',
   expectations: [
     { state: 'ask', selector: '#tour .board-foot-start > #t-abort-box:not([hidden]) > #t-abort-text[role="alert"]', text: key('menu.tour.abortAsk') },
-    { state: 'countdown', selector: '#t-abort-go.danger:disabled', role: 'button', text: key('menu.tour.abortGo') },
+    { state: 'countdown', selector: '#t-abort-go.danger-fill:disabled', role: 'button', text: key('menu.tour.abortGo') },
     { state: 'back', selector: '#t-abort-cancel', role: 'button', text: key('screens.common.back'), focused: true },
     { state: 'start-hidden', selector: '#t-abort-box:not([hidden])', absent: '#t-go:not([hidden])' },
   ],

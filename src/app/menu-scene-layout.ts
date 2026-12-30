@@ -32,7 +32,7 @@ interface SignRead { size: { width: number; height: number }; k: number; obstacl
 /** DOM boundary for scene geometry; rendering and camera math only receive numbers. */
 /** `menuScale` is the menu's zoom factor (#2584); 1 for a window that keeps the phone-sized menu. */
 export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: () => void, menuScale: () => number = () => 1) {
-  let brandClearPublished = false, homeKPublished = false;
+  let homeKPublished = false;
   let home: { width: number; height: number; x: number; placement: MenuBallPlacement } | undefined;
   let wardrobe: WardrobeViewport | undefined;
   let lowered: WardrobeViewport | undefined;   // the upright free area over the lowered sheet
@@ -156,10 +156,6 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const top = Math.max(boxed(rects.brand) ? rects.brand.bottom : 0, 0) + 4;
     const bottom = boxed(rects.quick) ? rects.quick.top - 8 : m.height * 0.7;
     const stage: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
-    // Cards that must clear the logo (Settings) start below its block (in the menu's zoomed lengths); only above factor 1.
-    const clear = k > 1 && boxed(rects.brand) ? `${Math.ceil((rects.brand.bottom + 8) / k)}px` : '';
-    if (clear) { root.style.setProperty('--brand-clear', clear); brandClearPublished = true; }
-    else if (brandClearPublished) { root.style.removeProperty('--brand-clear'); brandClearPublished = false; }
     placeSign(rects.sign, stage);
     // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
     if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = stage;
@@ -184,7 +180,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
   return {
     invalidate,
     /**
-     * Re-reads the home layout now and publishes `--home-k` and `--brand-clear` for the new window. The resize handler calls it, outside any observer:
+     * Re-reads the home layout now and publishes `--home-k` for the new window. The resize handler calls it, outside any observer:
      * left to the ResizeObserver below, the same writes resize the observed boxes inside the callback, which WebKit reports as an uncaught
      * "ResizeObserver loop" error when the window shrinks with a card open (#2584).
      */

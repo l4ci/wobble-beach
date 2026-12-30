@@ -36,7 +36,7 @@ import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
 export { CUP_DEF } from './defs';
 
-const HTML = `<div id="m-cup" class="cv" hidden>
+const HTML = `<div id="m-cup" class="cv menu-style" hidden>
   ${closeButton('cup-back', 'screens.common.close')}
   <div id="cup-new" hidden>
     ${settingCard(
@@ -237,8 +237,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
       if (at && scroller) scroller.scrollLeft = at.offsetLeft - (scroller.clientWidth - at.offsetWidth) / 2;
     }
     const waits = turn.kind === 'ready' && !v.matches[turn.index]!.ready[turn.side];
-    writeFoot(asking ? `<p>${esc(t('cup.giveUpAsk'))}</p><span class="left">${button('stay', 'screens.common.back')}</span>${button('leave', 'cup.giveUpGo', 'danger')}`
-      : `<span class="left">${turn.kind === 'out' ? `${button('menu', 'cup.menu')}${button('new', 'cup.new')}` : button('ask', 'cup.giveUp')}</span>${waits ? button('ready', 'cup.ready', 'primary', {}, !v.linked) : ''}`);
+    writeFoot(asking ? `<p>${esc(t('cup.giveUpAsk'))}</p><span class="left">${button('stay', 'screens.common.back')}</span>${button('leave', 'cup.giveUpGo', 'danger-fill')}`
+      : `<span class="left">${turn.kind === 'out' ? `${button('menu', 'cup.menu')}${button('new', 'cup.new')}` : button('ask', 'cup.giveUp', 'danger')}</span>${waits ? button('ready', 'cup.ready', 'primary', {}, !v.linked) : ''}`);
   }
   function setPrize(gold: number | null): void {
     const el = $('cup-prize'), html = gold === null ? '' : `<span class="pill changed">${esc(t('cup.prize', { n: gold }))}</span>`;

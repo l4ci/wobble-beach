@@ -25,7 +25,7 @@ import { LIVE_PANEL, mountLivePanel, type LivePanelPorts } from './watch-list';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { REPLAYS_DEF } from './defs';
 
-const HTML = `<div id="m-replays" class="cv" hidden>
+const HTML = `<div id="m-replays" class="cv menu-style" hidden>
   <div id="watch-tabs" hidden></div>
   ${LIVE_PANEL}
   <div id="rp-own">
