@@ -46,7 +46,8 @@ import { shownEconomy } from '../../profile/economy';
 
 /** The name on the menu flag of each open theme week (#2950). It is in the first load, so a week gets its name here only when it opens. */
 export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace', weekOcean: 'menu.week.weekOcean' };
-/** The same for the holidays and winter (#3142): the names in the wardrobe load later. */
+
+/** The name on that flag of each holiday and of winter (#3142), also in the first load: the names in the wardrobe come later. */
 export const HOLIDAY_NAMES: Readonly<Record<HolidayId, TextKey>> = {
   newYear: 'menu.week.newYear', valentine: 'menu.week.valentine', stPatrick: 'menu.week.stPatrick', easter: 'menu.week.easter',
   midsummer: 'menu.week.midsummer', halloween: 'menu.week.halloween', christmas: 'menu.week.christmas', winter: 'menu.week.winter',
