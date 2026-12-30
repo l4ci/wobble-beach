@@ -104,9 +104,10 @@ async function mountLockStates(fixture: FixtureContext): Promise<void> {
 const wardrobeShowcases: LibraryCase[] = [
   {
     ...invMeta, ...decl('wardrobe-seasonal'), title: 'Wardrobe · Christmas · owned and unowned',
-    description: `Christmas has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
+    description: `The Seasons button shows the ball of Christmas (#3137). Christmas has its own countdown, then its sets under a Sets heading (#2491: the Sets tab's cards, Buy for incomplete Santa, Wear for complete Elf), then its single items under an Items heading, including the owned Santa hat and unowned present ball. Buy uses the shared item bar. ${NOTE}`,
     expectations: [
       { state: 'christmas-tab', selector: '#inv-cats [data-chip="seasons"].on', absent: '#inv-subcats:not([hidden])' },
+      { state: 'season-ball', selector: '#inv-cats [data-chip="seasons"] img.cat-art' },
       { state: 'countdown', selector: '#inv-grid > .inv-countdown[data-season="christmas"]', text: '3d 04:12:09' },
       { state: 'season-sets', selector: '#inv-grid > .inv-countdown + h2.inv-setsec#inv-season-sets:has(+ .inv-set[data-set="santa"])', text: () => t('screens.shop.sets') },
       { state: 'season-set-buy', selector: '#inv-grid .inv-set[data-set="santa"]:not(.complete) [data-buy-set="santa"] .inv-set-prices' },
@@ -137,6 +138,15 @@ const wardrobeShowcases: LibraryCase[] = [
       { state: 'christmas-sets', selector: '#inv-grid .inv-set[data-set="santa"]', absent: '#inv-grid .inv-set[data-set="gingerbread"]', act: () => pickTab('seasonal:christmas') },
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas', 'winter'], tab: 'seasonal:winter' }),
+  },
+  {
+    ...invMeta, ...decl('wardrobe-season-new-year'), title: 'Wardrobe · New Year and Winter',
+    description: `Two running seasons (#3137): the Seasons button shows the ball of the first, the fireworks of New Year. Each button in the row above the items shows its own ball, for Winter the ice crystal. ${NOTE}`,
+    expectations: [
+      { state: 'first-season-ball', selector: '#inv-cats [data-chip="seasons"].on img.cat-art' },
+      { state: 'row-balls', selector: '#inv-subcats:not([hidden]) > [data-chip="seasonal:newYear"]:has(img.cat-art) + [data-chip="seasonal:winter"]:last-child img.cat-art' },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['newYear', 'winter'], tab: 'seasonal:newYear' }),
   },
   {
     ...invMeta, ...decl('wardrobe-season-no-sets'), title: 'Wardrobe · Valentine · season without sets',

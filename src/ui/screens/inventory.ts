@@ -201,9 +201,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
       `<span class="sr-only">${esc(spoken)}</span></div>`;
   }
+  /** A ball as the picture on a button. */
+  const ballArt = (id: BallId): string => `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[id])}">`;
+  /** The ball of a holiday or a theme week (#3137); none when it has no ball, then its button keeps the clock. */
+  const seasonArt = (season: SeasonId | undefined): string | undefined => { const ball = season && weekBall(season); return ball && ballArt(ball.id); };
   const tabChip = (id: InventoryTab): ChipSpec => {
     const season = shopTabSeason(id), category = SLOTS.find(c => c.slot === id);
-    return { id, icon: season ? 'achievement:clock' : category!.ic, label: season ? t(seasonNameKey(season)) : t(inventoryCategoryKey(category!.slot)) };
+    return { id, icon: season ? 'achievement:clock' : category!.ic, label: season ? t(seasonNameKey(season)) : t(inventoryCategoryKey(category!.slot)), art: seasonArt(season) };
   };
   /** The worn item of a category, as the picture on its button; none for New, Seasons, Sets and an empty slot. */
   function wornArt(id: WardrobeCategory): string | undefined {
@@ -213,15 +217,15 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const item = worn.part === RANDOM_PART ? id === 'ball' ? p.ball ?? DEFAULT_BALL : null : worn.swatches.find(w => w.on)?.id ?? worn.id;
     const color = item ? colorOfItem(item) : p.color, ball = item ? ballById(item) : undefined;
     return color ? `<span class="cat-art cat-color" style="background:${colorBackground(color)}"></span>`
-      : ball ? `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">` : `<canvas class="cat-art" width="54" height="54" data-thumb="${esc(item!)}"></canvas>`;
+      : ball ? ballArt(ball.id) : `<canvas class="cat-art" width="54" height="54" data-thumb="${esc(item!)}"></canvas>`;
   }
-  /** The button of a theme week (#2950) shows its name and its ball, in the place of Seasons. */
-  function weekChip(): ChipSpec | null {
-    const week = themeWeekOf(shopTabSeason(shownTabs[0] ?? '')), ball = week && weekBall(week);
-    return week ? { id: 'seasons', icon: 'achievement:clock', label: t(seasonNameKey(week)), art: ball && `<img class="cat-art" alt="" src="${ballThumb(BALL_STYLES[ball.id])}">` } : null;
+  /** One button for all running seasons, with the ball of the first (#3137). A theme week (#2950) stands first and gives it its name. */
+  function seasonsChip(): ChipSpec {
+    const first = shownTabs.map(shopTabSeason).find(Boolean), week = themeWeekOf(first);
+    return { id: 'seasons', icon: 'achievement:clock', label: week ? t(seasonNameKey(week)) : t('screens.inv.seasons'), art: seasonArt(first) };
   }
   const categorySpec = (id: WardrobeCategory): ChipSpec => id === 'featured' ? { id, icon: 'achievement:star', label: t('screens.shop.new') }
-    : id === 'seasons' ? weekChip() ?? { id, icon: 'achievement:clock', label: t('screens.inv.seasons') }
+    : id === 'seasons' ? seasonsChip()
       : id === 'sets' ? { id, icon: SETS_ICON, label: t('screens.shop.sets') } : { ...tabChip(id), art: wornArt(id) };
   /** The selected chip of the lowest row shown: where keyboard and pad focus lands after a swipe or a tab that went away. */
   const activeChip = (): HTMLElement | null => $($('inv-subcats').hidden ? 'inv-cats' : 'inv-subcats').querySelector('[data-chip][aria-selected="true"]');

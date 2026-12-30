@@ -9,7 +9,8 @@ import { mountInventory, SLOTS, tilesFor } from '../../../src/ui/screens/invento
 import { tapTarget, variantBarFor } from '../../../src/ui/screens/inventory-model';
 import { COLOR_NAMES as ALL_COLOR_NAMES } from '../../../src/data/colors';
 import { colorItemId, cosmeticById } from '../../../src/data/items';
-import { BALL_ITEMS } from '../../../src/data/balls';
+import { BALL_ITEMS, weekBall } from '../../../src/data/balls';
+import { SEASON_IDS, type SeasonId } from '../../../src/data/seasons';
 import { priceOf } from '../../../src/data/rarity';
 
 /** The wardrobe leaves out seasonal colours until they are owned (#1236). */
@@ -24,7 +25,10 @@ import { fakeDom, stubDocument } from './fake-dom';
 import type { Profile } from '../../../src/config/types';
 import { fakePorts } from './fake-ports';
 
-vi.mock('../../../src/render/ball-styles', async importOriginal => ({ ...(await importOriginal<object>()), ballThumb: () => 'thumb' }));
+vi.mock('../../../src/render/ball-styles', async importOriginal => {
+  const real = await importOriginal<typeof import('../../../src/render/ball-styles')>();
+  return { ...real, ballThumb: (style: unknown) => `thumb:${Object.entries(real.BALL_STYLES).find(([, own]) => own === style)?.[0]}` };
+});
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 const prof = (skin: SkinRef, inventory: string[]) => ({ skin, inventory });
 const bare: SkinRef = { id: 'bumps', parts: [] };
@@ -617,6 +621,39 @@ it('Space Week shows both comets before its sets, the gold one first and on the 
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(m.cats.innerHTML).toContain('Weltraum');
   m.screen.el.hidden = true;
+});
+
+/** The ball picture, or the clock, of one button in a row's markup. */
+const buttonArt = (html: string, chip: string): string | undefined => {
+  const button = html.split('<button').find(part => part.includes(`data-chip="${chip}"`)) ?? '';
+  return button.match(/<img class="cat-art"[^>]* src="([^"]+)"/)?.[1] ?? (button.includes('<svg') ? 'clock' : undefined);
+};
+const inSeasons = (seasons: readonly SeasonId[]) => {
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, { query: { blobColor: () => 'Orange', itemSeasons: () => seasons, itemSeasonRemaining: () => 86_400_000 } });
+  m.screen.show({ tab: `seasonal:${seasons[0]}` });
+  return m;
+};
+
+it.each([['newYear', 'ball:fireworks'], ['valentine', 'ball:hearts'], ['stPatrick', 'ball:luckycoin'], ['easter', 'ball:easteregg'], ['midsummer', 'ball:sun'],
+  ['halloween', 'ball:pumpkin'], ['christmas', 'ball:present'], ['winter', 'ball:icecrystal'], ['weekFairy', 'ball:frogking']] as const)('the Seasons button shows the ball of %s (#3137)', (season, ball) => {
+  const m = inSeasons([season]);
+  expect(buttonArt(m.cats.innerHTML, 'seasons')).toBe(`thumb:${ball}`);
+  expect(m.cats.innerHTML).toContain(season === 'weekFairy' ? 'Märchen' : t('screens.inv.seasons'));
+});
+
+it('two running seasons: Seasons shows the ball of the first, each button in the row its own (#3137)', () => {
+  const m = inSeasons(['newYear', 'winter']);
+  expect(buttonArt(m.cats.innerHTML, 'seasons')).toBe('thumb:ball:fireworks');
+  expect(buttonArt(m.subcats.innerHTML, 'seasonal:newYear')).toBe('thumb:ball:fireworks');
+  expect(buttonArt(m.subcats.innerHTML, 'seasonal:winter')).toBe('thumb:ball:icecrystal');
+});
+
+const noBall = SEASON_IDS.find(season => !weekBall(season));
+it.runIf(noBall)('a season without a ball keeps the clock (#3137)', () => {
+  const m = inSeasons([noBall!, 'winter']);
+  expect(buttonArt(m.cats.innerHTML, 'seasons')).toBe('clock');
+  expect(buttonArt(m.subcats.innerHTML, `seasonal:${noBall!}`)).toBe('clock');
+  expect(buttonArt(m.subcats.innerHTML, 'seasonal:winter')).toBe('thumb:ball:icecrystal');
 });
 
 it('Sets selects an incomplete set in the canonical purchase bar and keeps complete sets wearable (#2296)', () => {
