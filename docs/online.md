@@ -49,6 +49,7 @@ Two people play in a room with a code, bots take the other two places. There is 
 - Side of the court: `online.side` is the seat (0 = host). `courtSide` (`src/config/team.ts`) is the side a player is on; both people can be on the same one.
 - Early ends: when a player leaves, gives up, is away too long or uses up the pause, nobody wins, for every line-up.
 - Such a match pays nothing and has no server ticket (`TEAM_ROOM` in `src/config/match-policy.ts`). Its replay stays on the device, nobody can watch it, and there are no reactions.
+- Corrections in the picture: a wobble on a teammate's head moves with it, so one late input shifts two wobbles, by up to 80 px. With four wobbles an error of up to 100 px blends out over six ticks (two wobbles: 30 px, three ticks), and the step from the preview to the confirmed match blends as well (`src/render/interpolate.ts`).
 - Test: `tests/engines/team-rollback.spec.ts` plays two linked devices with lost and late packets in every engine.
 
 ## Online playtest (#2982)

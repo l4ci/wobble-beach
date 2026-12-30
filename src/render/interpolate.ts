@@ -10,6 +10,12 @@ export interface PositionSnapshot { src: MatchState; frame: number; phase: Match
 
 /** Largest per-tick move that still counts as motion; anything above is a teleport and is drawn unblended (ball smash < 40, blob dash < 20). */
 const MAX_BALL_STEP = 60, MAX_BLOB_STEP = 30;
+/**
+ * How a prediction correction blends out: the largest error of a wobble that still blends, and the ticks it takes. Four wobbles (#3000)
+ * get more of both: a wobble that stands on its teammate moves with it, so one late input of the teammate shifts two of them, further.
+ */
+const CORRECTION = { two: { blob: MAX_BLOB_STEP, ticks: 3 }, four: { blob: 100, ticks: 6 } };
+const correctionOf = (m: MatchState) => (m.blobs.length > 2 ? CORRECTION.four : CORRECTION.two);
 /** Phases entered by a position reset (serve reset, set start, new match): the entering tick teleports. */
 const RESET_PHASES: readonly MatchState['phase'][] = ['menu', 'countdown', 'serve'];
 
@@ -25,11 +31,11 @@ const dist = (a: Pt, b: Pt): number => Math.hypot(b.x - a.x, b.y - a.y);
 const len = (p: Pt): number => Math.hypot(p.x, p.y);
 
 /** True when `prev` -> `m` is exactly one ordinary tick of the same match, i.e. safe to blend. */
-function continuous(m: MatchState, prev: PositionSnapshot): boolean {
+function continuous(m: MatchState, prev: PositionSnapshot, blobStep = MAX_BLOB_STEP): boolean {
   if (prev.src !== m || m.frame !== prev.frame + 1) return false;   // other match, replay seek, prediction correction
   if (m.trail.length < prev.trail.length) return false;             // resetPositions clears the trail
   if (m.phase !== prev.phase && RESET_PHASES.includes(m.phase)) return false;
-  return dist(prev.ball, m.ball) <= MAX_BALL_STEP && m.blobs.length === prev.blobs.length && m.blobs.every((b, p) => dist(prev.blobs[p]!, b) <= MAX_BLOB_STEP);
+  return dist(prev.ball, m.ball) <= MAX_BALL_STEP && m.blobs.length === prev.blobs.length && m.blobs.every((b, p) => dist(prev.blobs[p]!, b) <= blobStep);
 }
 
 /**
@@ -61,8 +67,6 @@ export function interpolateMatch(m: MatchState, prev: PositionSnapshot | null, a
   return { ...m, frame: lerp(prev.frame, m.frame, a), ball, blobs: m.blobs.map(blob) as MatchState['blobs'], trail };
 }
 
-/** Ticks over which a prediction correction is blended into the drawing, the correction tick included. */
-const CORRECTION_TICKS = 3;
 /** Draw-only error laid over the live ball and blob positions while a correction blends out. */
 type Offsets = { ball: Pt; blobs: readonly Pt[] };
 const NONE: Pt = { x: 0, y: 0 }, ZERO: Offsets = { ball: NONE, blobs: [NONE, NONE, NONE, NONE] };
@@ -76,8 +80,8 @@ const shift = (p: Pt, a: Pt, b: Pt, t: number): Pt => ({ x: p.x + lerp(a.x, b.x,
 /**
  * Render-side holder of the previous-tick snapshot. `corrections` is the online prediction's correction counter
  * (0 offline): a correction rebuilds the preview in place with the frame counter still +1. A rise across a tick
- * keeps the drawing where it was and blends the error out over `CORRECTION_TICKS` ticks; an error above the
- * teleport limits drops the snapshot and the corrected position is drawn at once.
+ * keeps the drawing where it was and blends the error out over a few ticks (`CORRECTION`); an error above its
+ * limits drops the snapshot and the corrected position is drawn at once.
  */
 export function createInterpolator() {
   let snap: PositionSnapshot | null = null, mark = 0;
@@ -86,15 +90,19 @@ export function createInterpolator() {
   return {
     beginTick(m: MatchState, corrections = 0): void { snap = snapshotPositions(m); mark = corrections; from = to; },
     endTick(m: MatchState, corrections = 0, previousPositions?: PreviousPositions | null): void {
-      if (!snap || !continuous(m, snap)) { from = to = err = null; return; }
-      if (corrections !== mark) {
+      const { blob: maxError, ticks } = correctionOf(m), corrected = corrections !== mark;
+      // With all inputs known, the online runner shows its confirmed match instead of the preview: another object, the same tick after `snap`.
+      if (snap && m.blobs.length > 2 && previousPositions?.frame === snap.frame) snap = { ...snap, src: m };
+      // The snapshot still holds the wrong prediction, so on the tick of a correction the move includes the error.
+      if (!snap || !continuous(m, snap, corrected ? maxError : MAX_BLOB_STEP)) { from = to = err = null; return; }
+      if (corrected) {
         if (!previousPositions || previousPositions.frame !== snap.frame) {
           snap = null; from = to = err = null; return;
         }
         const at = from ?? ZERO;
         const e: Offsets = { ball: errorOf(snap.ball, at.ball, previousPositions.ball),
           blobs: snap.blobs.map((b, p) => errorOf(b, at.blobs[p]!, previousPositions.blobs[p]!)) };
-        if (len(e.ball) > MAX_BALL_STEP || e.blobs.some(b => len(b) > MAX_BLOB_STEP)) {
+        if (len(e.ball) > MAX_BALL_STEP || e.blobs.some(b => len(b) > maxError)) {
           snap = null; from = to = err = null; return;
         }
         // Interpolate the corrected motion, then fade only the actual prediction error over it.
@@ -103,9 +111,9 @@ export function createInterpolator() {
           ball: { ...snap.ball, x: previousPositions.ball.x, y: previousPositions.ball.y },
           blobs: snap.blobs.map((b, p) => ({ ...b, x: previousPositions.blobs[p]!.x, y: previousPositions.blobs[p]!.y })) as PerPlace<BlobSnapshot>,
         };
-        from = err = e; left = CORRECTION_TICKS;
+        from = err = e; left = ticks;
       }
-      if (err && --left > 0) to = scaled(err, left / CORRECTION_TICKS);
+      if (err && --left > 0) to = scaled(err, left / ticks);
       else { to = null; err = null; }
     },
     /** Blob movement over the newest tick (after `endTick`), from the corrected start; null when it was no ordinary tick (seek, new match, teleport, dropped correction, pause). */
