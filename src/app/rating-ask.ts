@@ -12,9 +12,9 @@ type Kv = { get(key: string): string | null; set(key: string, value: string): vo
 interface Kept { matches: number; days: number; last: string; asked: number | null }
 const count = (v: unknown): number => Number.isSafeInteger(v) && (v as number) > 0 ? v as number : 0;
 function read(kv: Kv): Kept {
-  let v: Partial<Record<keyof Kept, unknown>> | null = null;
-  try { v = JSON.parse(kv.get(KEYS.ratingAsk) ?? 'null') as typeof v; } catch { /* unreadable: starts over */ }
-  return { matches: count(v?.matches), days: count(v?.days), last: typeof v?.last === 'string' ? v.last : '', asked: count(v?.asked) || null };
+  let v: Partial<Record<keyof Kept, unknown>> = {};
+  try { v = JSON.parse(kv.get(KEYS.ratingAsk) ?? 'null') as typeof v ?? {}; } catch { /* unreadable: starts over */ }
+  return { matches: count(v.matches), days: count(v.days), last: typeof v.last === 'string' ? v.last : '', asked: count(v.asked) || null };
 }
 /** The player rated the game in the form: the next question waits as after an answer. */
 export function noteRated(kv: Kv, now: Date): void {

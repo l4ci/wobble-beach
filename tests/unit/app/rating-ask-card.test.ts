@@ -11,7 +11,7 @@ vi.mock('../../../src/app/late-styles', () => ({ loadLateStyles: () => Promise.r
 const settle = (): Promise<void> => new Promise(resolve => { setTimeout(resolve, 20); });
 /** A device one match before the first question, on the home screen of a server whose form is on. */
 function setup(over: { on?: boolean; purist?: boolean } = {}) {
-  const store = new Map([[KEYS.ratingAsk, JSON.stringify({ matches: 9, days: 2, last: '2026-1-1', asked: null })]]);
+  const store = new Map<string, string>([[KEYS.ratingAsk, JSON.stringify({ matches: 9, days: 2, last: '2026-1-1', asked: null })]]);
   vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } });
   vi.stubGlobal('location', { origin: 'https://wobble.test' });
   vi.stubEnv('VITE_API_ORIGIN', '/api');

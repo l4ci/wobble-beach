@@ -60,7 +60,7 @@ describe('when the card comes (#3096)', () => {
     d.setHome(true); d.ask().homeShown();
     expect(d.shown()).toBe(true);
   });
-  it.each([[false, 'the form is switched off'], [null, 'the server gave no answer']])('stays away when the server says %s: %s', async open => {
+  it.each([[false, 'the form is switched off'], [null, 'the server gave no answer']])('stays away when the server says %s: %s', async (open, _why) => {
     const d = make({ open }); await d.due(); d.ask().homeShown();
     expect(d.shown()).toBe(false);
     expect(d.record()).not.toContain('"asked":1');
