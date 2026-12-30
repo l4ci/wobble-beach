@@ -64,10 +64,10 @@ export function interpolateMatch(m: MatchState, prev: PositionSnapshot | null, a
 /** Ticks over which a prediction correction is blended into the drawing, the correction tick included. */
 const CORRECTION_TICKS = 3;
 /** Draw-only error laid over the live ball and blob positions while a correction blends out. */
-type Offsets = { ball: Pt; blobs: [Pt, Pt] };
-const ZERO: Offsets = { ball: { x: 0, y: 0 }, blobs: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
-const scaled = (o: Offsets, k: number): Offsets =>
-  ({ ball: { x: o.ball.x * k, y: o.ball.y * k }, blobs: [{ x: o.blobs[0].x * k, y: o.blobs[0].y * k }, { x: o.blobs[1].x * k, y: o.blobs[1].y * k }] });
+type Offsets = { ball: Pt; blobs: readonly Pt[] };
+const NONE: Pt = { x: 0, y: 0 }, ZERO: Offsets = { ball: NONE, blobs: [NONE, NONE, NONE, NONE] };
+const times = (p: Pt, k: number): Pt => ({ x: p.x * k, y: p.y * k });
+const scaled = (o: Offsets, k: number): Offsets => ({ ball: times(o.ball, k), blobs: o.blobs.map(p => times(p, k)) });
 /** Drawn minus the exact corrected position one tick back, including any still-decaying drawing offset. */
 const errorOf = (drawn: Pt, at: Pt, corrected: Pt): Pt =>
   ({ x: drawn.x + at.x - corrected.x, y: drawn.y + at.y - corrected.y });
@@ -93,16 +93,15 @@ export function createInterpolator() {
         }
         const at = from ?? ZERO;
         const e: Offsets = { ball: errorOf(snap.ball, at.ball, previousPositions.ball),
-          blobs: [errorOf(snap.blobs[0], at.blobs[0], previousPositions.blobs[0]), errorOf(snap.blobs[1], at.blobs[1], previousPositions.blobs[1])] };
-        if (len(e.ball) > MAX_BALL_STEP || len(e.blobs[0]) > MAX_BLOB_STEP || len(e.blobs[1]) > MAX_BLOB_STEP) {
+          blobs: snap.blobs.map((b, p) => errorOf(b, at.blobs[p]!, previousPositions.blobs[p]!)) };
+        if (len(e.ball) > MAX_BALL_STEP || e.blobs.some(b => len(b) > MAX_BLOB_STEP)) {
           snap = null; from = to = err = null; return;
         }
         // Interpolate the corrected motion, then fade only the actual prediction error over it.
         // Prediction supplies coordinates only; retain the captured rotation and cosmetic buffers.
         snap = { ...snap,
           ball: { ...snap.ball, x: previousPositions.ball.x, y: previousPositions.ball.y },
-          blobs: [{ ...snap.blobs[0], x: previousPositions.blobs[0].x, y: previousPositions.blobs[0].y },
-            { ...snap.blobs[1], x: previousPositions.blobs[1].x, y: previousPositions.blobs[1].y }],
+          blobs: snap.blobs.map((b, p) => ({ ...b, x: previousPositions.blobs[p]!.x, y: previousPositions.blobs[p]!.y })) as PerPlace<BlobSnapshot>,
         };
         from = err = e; left = CORRECTION_TICKS;
       }
@@ -121,7 +120,7 @@ export function createInterpolator() {
       if (v === m || (!from && !to)) return v;
       const a = from ?? ZERO, b = to ?? ZERO, t = Math.max(0, alpha);
       const ball = { ...v.ball, ...shift(v.ball, a.ball, b.ball, t) };
-      const blobs: MatchState['blobs'] = [{ ...v.blobs[0], ...shift(v.blobs[0], a.blobs[0], b.blobs[0], t) }, { ...v.blobs[1], ...shift(v.blobs[1], a.blobs[1], b.blobs[1], t) }];
+      const blobs = v.blobs.map((blob, p) => ({ ...blob, ...shift(blob, a.blobs[p]!, b.blobs[p]!, t) })) as MatchState['blobs'];
       const n = v.trail.length;
       const trail = n > 0 && v.phase === 'play' ? [...v.trail.slice(0, n - 1), { x: ball.x, y: ball.y }] : v.trail;
       return { ...v, ball, blobs, trail };
