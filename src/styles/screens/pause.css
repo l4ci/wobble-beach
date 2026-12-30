@@ -75,7 +75,8 @@
   @keyframes figure-sigh{0%,100%{transform:none}50%{transform:scale(1.025,.96)}}
   @media (prefers-reduced-motion:reduce){.board-figure[data-place]{animation:none}}
   /* The board sits outside #menu, so the footer takes the menu's button font itself (#1578). */
-  :is(#gameover,#online-end) .board-foot{--ctl-h:var(--menu-ctl-h)}   /* as the pause footer */
+  /* Buttons as in the pause footer; the padding gives back their extra 8 px, so the board stays as high and its body does not scroll (#2809). */
+  :is(#gameover,#online-end) .board-foot{--ctl-h:var(--menu-ctl-h);padding-block:var(--space-2) var(--space-4)}
   #gameover .board-foot{align-items:center;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */
   #gameover .board-foot > .left{order:-1}
