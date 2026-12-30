@@ -108,6 +108,8 @@ export const trGame = {
   'ball.haybale': 'Saman Balyası',
   'ball.fossil': 'Fosil',
   "ball.frogking": "Kurbağa Kral’ın Topu",
+  "ball.comet": "Kuyruklu Yıldız",
+  "ball.icecomet": "Buzlu Kuyruklu Yıldız",
   "hud.time.nextPoint": "Sonraki sayı kazanır",
   "hud.catchup": "Hız −%{n}",
   "hud.speedup": "Top +%{n}",

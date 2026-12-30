@@ -107,6 +107,8 @@ export const itGame = {
   'ball.haybale': 'Balla di fieno',
   'ball.fossil': 'Fossile',
   "ball.frogking": "Palla del Re Ranocchio",
+  "ball.comet": "Cometa",
+  "ball.icecomet": "Cometa di ghiaccio",
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
   "hud.speedup": "Palla +{n}%",

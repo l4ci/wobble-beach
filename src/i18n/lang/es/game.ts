@@ -108,6 +108,8 @@ export const esGame = {
   'ball.haybale': 'Bala de heno',
   'ball.fossil': 'Fósil',
   "ball.frogking": "Bola del Rey Rana",
+  "ball.comet": "Cometa espacial",
+  "ball.icecomet": "Cometa de hielo",
   "hud.time.nextPoint": "Próximo punto gana",
   "hud.catchup": "Ritmo −{n} %",
   "hud.speedup": "Balón +{n} %",

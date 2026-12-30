@@ -441,3 +441,5 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:haybale | 40 | Pebble | – | ![ball:haybale](../item-images/ball%253Ahaybale.png) |
 | ball:fossil | 110 | Shell | – | ![ball:fossil](../item-images/ball%253Afossil.png) |
 | ball:frogking | 110 | Shell | weekFairy | ![ball:frogking](../item-images/ball%253Afrogking.png) |
+| ball:comet | 110 | Shell | weekSpace | ![ball:comet](../item-images/ball%253Acomet.png) |
+| ball:icecomet | 110 | Shell | weekSpace | ![ball:icecomet](../item-images/ball%253Aicecomet.png) |

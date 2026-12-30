@@ -58,6 +58,12 @@ describe('server sale catalogue', () => {
     expect(quoteSet('surfer', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
   });
 
+  it('sells both comets in Space Week only, with the time-zone span at the edges (#2950)', () => {
+    const on = (m: number, d: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, d, h)).includes('weekSpace');
+    for (const id of ['ball:comet', 'ball:icecomet']) expect(quote(id, CATALOGUE_VERSION), id).toEqual({ kind: 'ok', price: 110, season: 'weekSpace' });
+    expect([on(5, 16, 9), on(5, 16, 10), on(5, 17), on(5, 23), on(5, 24, 11), on(5, 24, 12)]).toEqual([false, true, true, true, true, false]);
+    for (const set of ['astronaut', 'robot', 'alien']) expect(quoteSet(set, [], CATALOGUE_VERSION), set).toMatchObject({ kind: 'ok', seasons: [] });
+  });
   it('sells the ball of a theme week in its week only, with the time-zone span at the edges (#2950)', () => {
     const on = (m: number, d: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, d, h)).includes('weekFairy');
     expect(quote('ball:frogking', CATALOGUE_VERSION)).toEqual({ kind: 'ok', price: 110, season: 'weekFairy' });

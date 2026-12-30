@@ -108,6 +108,8 @@ export const deGame = {
   'ball.haybale': 'Heuballen',
   'ball.fossil': 'Fossil',
   "ball.frogking": "Goldene Kugel",
+  "ball.comet": "Komet",
+  "ball.icecomet": "Eiskomet",
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",

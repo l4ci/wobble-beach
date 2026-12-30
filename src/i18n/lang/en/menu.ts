@@ -236,6 +236,7 @@ export const enMenu = {
   "menu.setup.help.speedup": "The ball gets faster with each touch during a rally, up to a limit. The speed resets for the next rally.",
   "menu.setup.help.jump": "Changes how high both players can jump.",
   "menu.week.weekFairy": "Fairy Tale Week",
+  "menu.week.weekSpace": "Space Week",
   "menu.week.until": "until Sunday",
   "menu.week.lastDay": "last day",
 

@@ -422,5 +422,6 @@ export const trLateScreens = {
   "screens.shop.season.weekTime": "Yalnızca Çağlar Haftası'nda",
   "screens.inv.week.only": "Yalnızca bu hafta",
   "screens.inv.week.note": "Her yıl geri gelir. Bir kez alırsan hep senin kalır.",
+  "screens.inv.week.noteAll": "İkisi de her yıl geri gelir. Bir kez alırsan hep senin kalır.",
   "screens.inv.week.sets": "Haftanın setleri",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

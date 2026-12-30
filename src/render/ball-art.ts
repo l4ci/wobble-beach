@@ -234,4 +234,22 @@ export const BALL_ART = {
     path(ctx, 'M-13 9L-14.5-8L-7-1L0-13L7-1L14.5-8L13 9Z', '#38a852', '#1c5a2c', 2);
     for (const x of [-7.5, 0, 7.5]) dot(ctx, x, 4.4, 1.9, '#fff3a8');
   }) },
+  'ball:comet': { draw: ball(ctx => {                        // Comet: a gold head with a blue tail around the ball; the light rim shows at night
+    dot(ctx, 0, 0, 29, '#d6f9ff'); dot(ctx, 0, 0, 24.6, '#1c2c80');
+    path(ctx, 'M17 14C4 27-19 20-22-1C-23-10-19-17-13-21C-15-8-7 2 7 1Z', '#2f7be8');
+    path(ctx, 'M15 14C4 22-13 16-17 0C-18-6-17-11-14-16C-13-4-5 5 8 4Z', '#7fe0ff');
+    path(ctx, 'M13 13C4 17-7 12-11 1C-6 7 1 8 9 6Z', '#ffffff');
+    dot(ctx, 11.5, 8.5, 8.6, '#ffc62e', '#7a4300', 1.8); dot(ctx, 10, 7, 4.6, '#fff6c8');
+    for (const [x, y, r] of [[4, -15, 2.6], [17, -9, 1.9], [-3, -7, 1.5]]) at(ctx, x, y, 0, r, () => polygon(ctx, [0, -2, 0.6, -0.6, 2, 0, 0.6, 0.6, 0, 2, -0.6, 0.6, -2, 0, -0.6, -0.6], '#ffffff'));
+  }) },
+  'ball:icecomet': { draw: ball(ctx => {                     // Ice Comet: a cracked ice core on one side, its blue flames stream to the other, so it reads as a comet when small
+    dot(ctx, 0, 0, 29, '#e2fbff'); dot(ctx, 0, 0, 25.4, '#123a8c');
+    path(ctx, 'M20-3C16-13 6-15 2-24C-3-19-4-15-5-10.5C-9-15-13-17-19-16C-16-12-14-8-12-4C-17-4-20-2-24 3C-15 4-11 9-6 19C3 27 21 21 21 8Z', '#2f9df2');
+    path(ctx, 'M17-3C12-10 5-11 2-18C0-13-1-10-2-6C-6-10-9-11.5-14-12C-12-8-10-5-8-1C-12-1-15 0-18 2C-10 4-6 8-3 15C5 23 19 18 19 7Z', '#8fe6ff');
+    path(ctx, 'M13-2C8-6 5-7 3-11C2-7 1-5 0-3C-4-5-6-6-10-8C-8-4-6-2-5 1C-7 1-9 1-11 2C-6 4-3 7-1 11C6 18 16 14 16 6Z', '#f2fdff');
+    const ice = ctx.createRadialGradient(6, 6, 0, 6, 6, 14);
+    ice.addColorStop(0, '#ffffff'); ice.addColorStop(0.6, '#d3f5ff'); ice.addColorStop(1, '#8bd8f7');
+    ctx.beginPath(); ctx.arc(8, 8, 10.5, 0, TAU); paint(ctx, '#d3f5ff', '#0f2f74', 2); ctx.beginPath(); ctx.arc(8, 8, 9.5, 0, TAU); ctx.fillStyle = ice; ctx.fill();
+    path(ctx, 'M2 3L6 5L5 9L9 11L8 15M9 11L14 8', null, '#4aa6d8', 1.6);
+  }) },
 } satisfies Partial<Record<BallId, BallStyle>>;

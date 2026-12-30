@@ -236,6 +236,7 @@ export const plMenu = {
   "menu.setup.help.speedup": "Piłka przyspiesza z każdym dotknięciem w wymianie, do ustalonego limitu. Prędkość wraca do początkowej przy następnej wymianie.",
   "menu.setup.help.jump": "Zmienia wysokość skoku obu graczy.",
   "menu.week.weekFairy": "Tydzień Baśni",
+  "menu.week.weekSpace": "Tydzień Kosmosu",
   "menu.week.until": "do niedzieli",
   "menu.week.lastDay": "ostatni dzień",
 

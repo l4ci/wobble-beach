@@ -12,7 +12,7 @@ export const BALL_ITEMS: readonly BallItem[] = BALL_IDS.map(id => {
 });
 const BY_ID = new Map<string, BallItem>(BALL_ITEMS.map(item => [item.id, item]));
 
-/** The one ball that is sold only in `season`, for a theme week (#2950). */
+/** The ball that stands for a theme week (#2950): the first of those sold only in `season`. A week can have more than one. */
 export const weekBall = (season: SeasonId): BallItem | undefined => BALL_ITEMS.find(item => item.season === season);
 export const ballById = (id: string): BallItem | undefined => BY_ID.get(id);
 export function equippedBall(profile: { ball: unknown; inventory: readonly string[] } | null | undefined): BallId {

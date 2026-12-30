@@ -274,8 +274,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
   const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season))) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
-  /** A theme week (#2950): the ball that is sold only now, then the sets of the week, each with the level it still needs. */
-  function weekHtml(week: SeasonId, ball: string, sets: readonly WardrobeSet[]): string {
+  /** A theme week (#2950): the balls that are sold only now, then the sets of the week, each with the level it still needs. */
+  function weekHtml(week: SeasonId, balls: readonly string[], sets: readonly WardrobeSet[]): string {
     const p = s.profile, own = p && s.stats[p.id];
     const lockOf = (set: WardrobeSet) => {
       const definition = ctx.sets?.list.find(entry => entry.id === set.id); if (!p || !own || !definition || set.complete) return undefined;
@@ -284,7 +284,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       return status.kind === 'level' ? { status, price: set.price } : undefined;
     };
     return `<h2 class="inv-setsec inv-week-head">${esc(t('screens.inv.week.only'))} <small id="inv-countdown" data-season="${esc(week)}">${esc(countdownLabel(week))}</small></h2>` +
-      `${ball}<p class="inv-week-note">${esc(t('screens.inv.week.note'))}</p>` +
+      `${balls.join('')}<p class="inv-week-note">${esc(t(balls.length > 1 ? 'screens.inv.week.noteAll' : 'screens.inv.week.note'))}</p>` +
       `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(set => setCardHtml(set, lockOf(set))).join('')}`;
   }
   let ticker: ReturnType<typeof setInterval> | undefined;
@@ -368,9 +368,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     // A season with sets shows them first under their own heading, then its single items (#2491); no set, no headings.
     const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
     const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + sectionHead('items', 'screens.inv.items') : '';
-    const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked)).join('');
+    const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked));
     if (season && themeWeekOf(season)) $('inv-grid').innerHTML = weekHtml(season, tilesHtml, setsOfSeason);
-    else $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml;
+    else $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml.join('');
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));

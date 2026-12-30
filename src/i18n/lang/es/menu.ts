@@ -215,6 +215,7 @@ export const esMenu = {
   "menu.setup.help.speedup": "El balón acelera con cada toque del intercambio hasta un límite. La velocidad se reinicia en el siguiente intercambio.",
   "menu.setup.help.jump": "Cambia la altura a la que pueden saltar ambos jugadores.",
   "menu.week.weekFairy": "Semana de los Cuentos",
+  "menu.week.weekSpace": "Semana del Espacio",
   "menu.week.until": "hasta el domingo",
   "menu.week.lastDay": "último día",
 

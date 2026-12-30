@@ -235,6 +235,7 @@ export const ctxMenu = {
   "menu.setup.help.speedup": "Help tip for the custom rule speedup; explain the existing behavior in one or two sentences.",
   "menu.setup.help.jump": "Help tip for the custom rule jump; explain the existing behavior in one or two sentences.",
   'menu.week.weekFairy': 'Name of a theme week on a small flag in the main menu, 74 px wide: up to three short lines. A long single word needs a soft hyphen (\\u00ad). The wardrobe sells fairy tale costumes in this week.',
+  'menu.week.weekSpace': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells astronaut, robot and alien costumes in this week.',
   'menu.week.until': 'On that flag, and beside the heading "Only this week" in the wardrobe: the theme week ends on Sunday evening. Lower case, max ~18 characters.',
   'menu.week.lastDay': 'In place of "until Sunday" on the last day of the theme week. Lower case, max ~18 characters.',
 

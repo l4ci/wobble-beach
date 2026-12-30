@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SEASON_IDS, THEME_WEEK_IDS, activeSeasons, seasonLastDay, type ThemeWeekId } from '../../../src/data/seasons';
-import { BALL_ITEMS } from '../../../src/data/balls';
+import { BALL_ITEMS, weekBall } from '../../../src/data/balls';
 import { COSMETIC_SETS, cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { setOffer, setSeason } from '../../../src/profile/cosmetic-sets';
 import { shopItems } from '../../../src/profile/shop';
@@ -20,7 +20,7 @@ describe('theme week dates (#2950)', () => {
   });
   it('has a date for every open week in 2027 and 2028: the week comes back every year', () => {
     for (const year of [2027, 2028]) for (const id of OPEN_WEEKS) expect(THEME_WEEKS[year]?.[id], `${year} ${id}`).toBeDefined();
-    expect(THEME_WEEKS[2028]).toEqual({ weekFairy: [4, 24] });
+    expect(THEME_WEEKS[2028]).toEqual({ weekFairy: [4, 24], weekSpace: [5, 15] });
   });
   describe.each(Object.keys(THEME_WEEKS).map(Number))('%i', year => {
     const dated = THEME_WEEK_IDS.filter(id => THEME_WEEKS[year]![id]);
@@ -54,14 +54,23 @@ describe('theme week dates (#2950)', () => {
     expect([23, 24, 30].map(d => activeSeasons(2028, 4, d))).toEqual([[], ['weekFairy'], ['weekFairy']]);
     expect(activeSeasons(2028, 5, 1)).toEqual([]);
   });
-  it('gives every open week one ball for 110 gold that is on sale only then and is part of no set', () => {
+  it('opens Space Week: off the day before, on from its Monday to its Sunday, off the day after', () => {
+    expect([16, 17, 23, 24].map(d => activeSeasons(2027, 5, d))).toEqual([[], ['weekSpace'], ['weekSpace'], []]);
+    expect([14, 15, 21, 22].map(d => activeSeasons(2028, 5, d))).toEqual([[], ['weekSpace'], ['weekSpace'], []]);
+  });
+  it('sells one ball in Fairy Tale Week and both comets in Space Week, the gold one first: the flag and the category show it', () => {
+    const balls = (id: ThemeWeekId) => BALL_ITEMS.filter(ball => ball.season === id).map(ball => ball.id);
+    expect([balls('weekFairy'), balls('weekSpace')]).toEqual([['ball:frogking'], ['ball:comet', 'ball:icecomet']]);
+    expect(weekBall('weekSpace')?.id).toBe('ball:comet');
+  });
+  it('gives every open week balls for 110 gold that are on sale only then and are part of no set', () => {
     for (const id of OPEN_WEEKS) {
       const balls = BALL_ITEMS.filter(ball => ball.season === id);
-      expect(balls.map(ball => [ball.price, ball.rarity]), id).toEqual([[110, 'shell']]);
+      expect(balls.length, id).toBeGreaterThan(0);
+      expect(balls.filter(ball => ball.price !== 110 || ball.rarity !== 'shell'), id).toEqual([]);
       expect(SEASON_IDS.filter(season => shopItems([season]).some(item => item.id === balls[0]!.id)), id).toEqual([id]);
-      expect(COSMETIC_SETS.filter(set => set.items.includes(balls[0]!.id)), id).toEqual([]);
+      expect(COSMETIC_SETS.filter(set => balls.some(ball => set.items.includes(ball.id))), id).toEqual([]);
     }
-    expect(BALL_ITEMS.find(ball => ball.season === 'weekFairy')?.id).toBe('ball:frogking');
   });
   it('gives every open week at least two sets, and all of them stay on sale all year', () => {
     for (const id of OPEN_WEEKS) {

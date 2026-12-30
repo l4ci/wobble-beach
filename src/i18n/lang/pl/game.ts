@@ -109,6 +109,8 @@ export const plGame = {
   'ball.haybale': 'Bela siana',
   'ball.fossil': 'Skamielina',
   "ball.frogking": "Kula Żabiego Króla",
+  "ball.comet": "Kometa",
+  "ball.icecomet": "Lodowa kometa",
   "hud.time.nextPoint": "Następny punkt wygrywa",
   "hud.catchup": "Tempo −{n}%",
   "hud.speedup": "Piłka +{n}%",

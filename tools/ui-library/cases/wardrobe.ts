@@ -164,6 +164,15 @@ const wardrobeShowcases: LibraryCase[] = [
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekFairy'], tab: 'seasonal:weekFairy', gold: 640, xp: 0 }),
   },
   {
+    ...invMeta, ...decl('wardrobe-space-week'), title: 'Wardrobe · Space Week · new player',
+    description: `Space Week (#2950) sells two balls: Comet, which is also the picture of the category, and Ice Comet. The note for both stands under them, then the three sets with the level this new player still needs. ${NOTE}`,
+    expectations: [
+      { state: 'two-balls', selector: '#inv-grid > .inv-week-head + .inv-tile.locked:has([data-part="ball:comet"]) + .inv-tile.locked:has([data-part="ball:icecomet"]) + .inv-week-note', text: () => t('screens.inv.week.noteAll') },
+      { state: 'space-sets', selector: '#inv-grid > #inv-season-sets + [data-set="astronaut"] + [data-set="robot"] + [data-set="alien"]:last-child .inv-lock' },
+    ],
+    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekSpace'], tab: 'seasonal:weekSpace', gold: 640, xp: 0 }),
+  },
+  {
     ...invMeta, ...decl('wardrobe-theme-week-last-day'), title: 'Wardrobe · Fairy Tale Week · last day, owned',
     description: `The Sunday of a theme week (#2950): "last day" in place of "until Sunday". The player owns the ball and the wizard set and has the level for the others. ${NOTE}`,
     expectations: [

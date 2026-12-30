@@ -36,6 +36,7 @@ canvas-arena-weeks single-sheet-atom
 canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
+canvas-comet-balls single-sheet-atom
 canvas-crabs single-sheet-atom
 canvas-daytimes single-sheet-atom
 canvas-faces single-sheet-atom
@@ -116,6 +117,7 @@ goals-tabs composition
 home-ach-claims composition
 home-ach-claims-none composition
 home-news-playtest composition
+home-space-week composition
 home-theme-week composition
 home-theme-week-last-day composition
 home-event composition
@@ -430,6 +432,7 @@ wardrobe-random-ball composition
 wardrobe-rarity-help composition
 wardrobe-season-overlap composition
 wardrobe-season-no-sets composition
+wardrobe-space-week composition
 wardrobe-theme-week composition
 wardrobe-theme-week-last-day composition
 wardrobe-seasonal composition

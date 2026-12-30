@@ -422,5 +422,6 @@ export const daLateScreens = {
   "screens.shop.season.weekTime": "Kun i tidsrejseugen",
   "screens.inv.week.only": "Kun denne uge",
   "screens.inv.week.note": "Den kommer igen hvert år. Når du har købt den, er den din for altid.",
+  "screens.inv.week.noteAll": "Begge kommer igen hvert år. Når du har købt en, er den din for altid.",
   "screens.inv.week.sets": "Ugens sæt",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

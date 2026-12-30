@@ -700,6 +700,28 @@ const canvasPresentBall: LibraryCase = {
   },
 };
 
+const canvasCometBalls: LibraryCase = {
+  ...decl('canvas-comet-balls'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · balls of Space Week', group: 'Canvas',
+  description: 'Comet and Ice Comet (#2950), drawn by the production renderer on a day sky and a night sky at four spin angles: small as on an upright phone (28 px), as in a match on a desktop (75 px), and large (150 px).',
+  sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-art.ts', symbol: 'BALL_ART' }],
+  owners: ['ball'], capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
+  expectations: decl('canvas-comet-balls').states.map(state => ({ state, selector: `canvas[data-comet="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBall }, { BALL_STYLES }, { BALL_R0 }] = await Promise.all([import('../../../src/render/ball'), import('../../../src/render/ball-styles'), import('../../../src/config/constants')]);
+    const grid = sheet('Comet and Ice Comet · 28, 75 and 150 px · four spin angles');
+    for (const id of ['comet', 'icecomet'] as const) for (const [size, px] of [['small', 28], ['match', 75], ['large', 150]] as const) for (let turn = 0; turn < 4; turn++) {
+      const { canvas, paint } = figure(grid, 'comet', `${id}-${size}-${turn}`, 330, 170);
+      for (const [x, sky] of [[0, '#8fd8f8'], [165, '#0d0f3d']] as const) {
+        paint.fillStyle = sky; paint.fillRect(x, 0, 165, 170);
+        paint.save(); paint.translate(x + 82.5, 85); paint.scale(px / 2 / BALL_R0, px / 2 / BALL_R0);
+        drawBall(paint, { x: 0, y: 0, ang: turn * Math.PI / 2, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, BALL_R0, null, BALL_STYLES[`ball:${id}`]);
+        paint.restore();
+      }
+      drawn(canvas);
+    }
+  },
+};
+
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;
 const canvasWinter: LibraryCase = {
   ...decl('canvas-winter'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
@@ -1018,7 +1040,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaWeeks, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasCometBalls, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaWeeks, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

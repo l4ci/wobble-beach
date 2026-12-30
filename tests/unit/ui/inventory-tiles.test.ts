@@ -606,6 +606,19 @@ it('a theme week shows its ball first with the end in words, then its sets with 
   vi.advanceTimersByTime(1000);
 });
 
+it('Space Week shows both comets before its sets, the gold one first and on the tab, with a note for two balls (#2950)', () => {
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['weekSpace'], itemSeasonRemaining: () => 2 * 86_400_000 },
+  });
+  m.screen.show({ tab: 'seasonal:weekSpace' });
+  const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
+  const order = ['Nur diese Woche', 'data-part="ball:comet"', 'data-part="ball:icecomet"', 'Beide Bälle kommen jedes Jahr wieder', 'Sets der Woche', 'data-set="astronaut"', 'data-set="robot"', 'data-set="alien"'].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(m.cats.innerHTML).toContain('Weltraum');
+  m.screen.el.hidden = true;
+});
+
 it('Sets selects an incomplete set in the canonical purchase bar and keeps complete sets wearable (#2296)', () => {
   const chef = COSMETIC_SETS.find(s => s.id === 'chef')!;
   const buySet = vi.fn(() => true), equipSet = vi.fn();
