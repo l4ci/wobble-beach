@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -16,7 +17,7 @@ async function startMatch(page: Page, touchJump: 'stick' | 'button', overrides: 
   }, { mode: touchJump, extra: overrides });
   await page.goto('/dist/index.html?wbdebug=1');
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
 }
@@ -96,7 +97,7 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   await page.click('#menubtn');
   await page.click('#p-main');
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('.ghoststick')).toBeVisible();
   expect(await shape(page.locator('.ghoststick'))).toEqual(pill);

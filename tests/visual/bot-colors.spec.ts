@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Locator } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -8,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await openPlay(page);
-  await page.locator('.modebtn[data-mode="bots"]').click();
+  await clickTile(page, '.modebtn[data-mode="bots"]');
 });
 
 test('bot setup hides both color pickers and the color heading @desktop @mobile', async ({ page }) => {
@@ -41,7 +42,7 @@ test('human profile and guest color pickers remain usable after bot setup @deskt
   await expect(red).toHaveAttribute('aria-pressed', 'true');
   await activate(page.locator('#inv-back'));
   await page.locator('#m-playbig').click();
-  await page.locator('.modebtn[data-mode="bot"]').click();
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await expect(page.locator('#m-vs .pl').first().locator('.dot')).toHaveCSS('background-color', 'rgb(230, 57, 70)');
   // Local play is available on a touch device with a connected mouse, as in the setup scenarios.
   await page.evaluate(() => {
@@ -52,7 +53,7 @@ test('human profile and guest color pickers remain usable after bot setup @deskt
   // Reopen mode selection so it projects the newly connected input capability.
   await page.locator('#m-sub-back').click();
   await page.locator('#m-playbig').click();
-  await page.locator('.modebtn[data-mode="2p"]').click();
+  await clickTile(page, '.modebtn[data-mode="2p"]');
   const guest = page.locator('#m-slots .slot').nth(1);
   const green = guest.locator('.sw button[title="Grün"]');
   await activate(green);

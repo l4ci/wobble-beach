@@ -4,21 +4,20 @@ import type { LibraryCase } from '../types';
 import { t } from '../../../src/i18n';
 import { serviceModel } from '../net-fixture';
 import { weeklyEventPorts } from '../screen-fixture';
+import { mountHomeMenu } from '../case-setup';
 import { EVENT_SWITCH_MS, weeklyEventAt } from '@wobble/shared/protocol';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
 import { menuBack } from '../../../src/ui/menu-nav';
 
 const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'error', 'compound', 'boundary', 'no-profile', 'purist', 'mismatch', 'late-rules', 'blitz', 'giants', 'trampoline'].map(state => ({
   ...decl(`weekly-event-${state}`), title: `Weekly event · ${state}`, group: 'Screens',
-  description: 'Canonical event banner with its popup open (rules, difficulty, status line, start buttons) and fixture action ports. Bot play never needs an online capability.',
-  sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventEntry' }, { file: 'src/ui/screens/mode-select.ts', symbol: 'mountModeSelect' }],
-  owners: ['m-sub'],
+  description: 'The event dialog of the home screen, opened by the event button (rules, difficulty, status line, start buttons), with fixture action ports. Bot play never needs an online capability.',
+  sources: [{ file: 'src/ui/components/weekly-event-entry.ts', symbol: 'mountWeeklyEventDialog' }, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }],
+  owners: ['m-step1'],
   capabilities: 'Frozen global UTC schedule, real expandable rules and actions; no profile or quest services.',
   obligations: ['Running-match and online lifecycle status belong to integration fixtures; this case proves event admission controls only.'],
   expectations: [
-    { state, selector: '.weekly-event', absent: '.weekly-event .quest' },
-    { state, selector: '#weekly-event-toggle > .mode-icon[aria-hidden="true"] :is(path, rect, circle)' },
-    { state, selector: '#weekly-event-toggle[aria-expanded="true"]' },
+    { state, selector: '#m-event[aria-haspopup="dialog"][aria-expanded="true"]' },
     { state, selector: '#weekly-event-details[role="dialog"][aria-modal="true"] #weekly-event-close' },
     { state, selector: '[data-event-format]', text: () => t('event.format') },
     { state, selector: '.event-body .rule-pills .pill .inline-icon svg', absent: '.event-body .pill:not(:has(.inline-icon svg))' },
@@ -36,8 +35,6 @@ const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'err
     })) : []),
   ],
   async mount(fixture) {
-    const { mountModeSelect } = await import('../../../src/ui/screens/mode-select');
-    // The service model: the play screen's Online card reads the online view and the account port.
     const model = await serviceModel(fixture, { account: 'signed-in', profile: state !== 'no-profile', purist: state === 'purist' });
     let clock = Date.parse('2026-11-12T12:00:00Z');
     const eventId = state === 'late-rules' ? 'smash-court' : ['blitz', 'giants', 'trampoline'].find(id => id === state);
@@ -53,14 +50,14 @@ const weeklyEvents: LibraryCase[] = ['supported', 'unsupported', 'probing', 'err
     if (state === 'boundary') clock = weeklyEventAt(clock).endsAt - 60000;
     model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock,
       () => state === 'probing' ? new Promise(() => {}) : state === 'unsupported' || state === 'error' ? Promise.reject(new Error(state)) : Promise.resolve(weeklyEventAt(clock + (state === 'mismatch' ? 604800000 : 0))));
-    const screen = mountModeSelect(document.getElementById('menu')!, model.ctx);
-    model.ctx.router.register(screen.def, screen.el); model.ctx.router.show('m-sub'); screen.render();
-    screen.el.querySelector<HTMLButtonElement>('#weekly-event-toggle')!.click();
+    const screen = mountHomeMenu(model.ctx);
+    model.ctx.router.show('m-step1'); screen.render();
+    screen.el.querySelector<HTMLButtonElement>('#m-event')!.click();
     // The real menu keyboard (gamepad and Escape reach it as menuAction) and the real Escape step, so the popup is proven against both.
     const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router, () => menuBack({ router: model.ctx.router, tourDone: () => false }));
     window.__weeklyEventFixture = {
       rollover: () => { clock = weeklyEventAt(clock).endsAt; screen.render(); }, refresh: () => screen.render(),
-      menuAction: action => keyboard.menuAction(action as never), leave: () => model.ctx.router.hide('m-sub'), enter: () => model.ctx.router.show('m-sub'),
+      menuAction: action => keyboard.menuAction(action as never), leave: () => model.ctx.router.hide('m-step1'), enter: () => model.ctx.router.show('m-step1'),
     };
     await Promise.resolve(); await Promise.resolve();
   },

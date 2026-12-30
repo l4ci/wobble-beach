@@ -96,10 +96,12 @@ export class KvRepository implements LockableSaveRepository {
       const stored = this.kv.get(KEYS.settings);
       const prior = stored === null ? null : decodeSettings(stored, defaultSettings());
       // The read list and the nudge cooldown only grow, so merge them instead of last-writer-wins.
+      const stale = prior !== null && PLAY_HISTORY_MODES.some(mode => s.playCounts[mode] < prior.playCounts[mode]);   // another tab started a match since
       const merged = prior === null ? s : {
         ...s, inputPreferences: prior.inputPreferences,
         playCounts: Object.fromEntries(PLAY_HISTORY_MODES.map(mode => [mode, Math.max(prior.playCounts[mode], s.playCounts[mode])])) as Settings['playCounts'],
-        lastPlayedMode: PLAY_HISTORY_MODES.some(mode => s.playCounts[mode] < prior.playCounts[mode]) ? prior.lastPlayedMode : s.lastPlayedMode,
+        lastPlayedMode: stale ? prior.lastPlayedMode : s.lastPlayedMode,
+        lastPlayTile: stale ? prior.lastPlayTile : s.lastPlayTile,
         newsRead: [...prior.newsRead, ...s.newsRead.filter(id => !prior.newsRead.includes(id))],
         accountNudgeLastShown: Math.max(prior.accountNudgeLastShown, s.accountNudgeLastShown),
         fullscreenOffered: prior.fullscreenOffered || s.fullscreenOffered || undefined,

@@ -28,10 +28,14 @@ export const caseDecls = [
   kase('home-account-signed-in', 'account-signed-in', 'leaderboard-icon'),
   kase('home-friends', 'friends-tile', 'friends-requests', 'friends-online'),
   kase('home-friends-signed-out', 'friends-tile-signed-out'),
-  kase('mode-select', 'all-modes', 'event-banner', 'bot', 'bots', 'career', '2p', 'tournament', 'online-card', 'online-search-tiles', 'group-solo', 'group-local', 'group-online'),
+  kase('mode-select', 'tab-solo', 'bot', 'career', 'run', 'bots'),
+  kase('mode-select-two', 'tab-two', '2p', 'tournament'),
+  kase('mode-select-playtest', 'tab-playtest', 'phone', 'landscape'),
+  kase('mode-select-playtest-unreachable', 'playtest-unreachable'),
+  kase('mode-select-playtest-over', 'playtest-over'),
+  kase('mode-select-match-running', 'locked'),
   kase('mode-select-career-complete', 'career-complete'),
   kase('mode-select-purist', 'purist'),
-  kase('mode-select-event-long-name', 'banner-long-name'),
   kase('online-card', 'default'),
   kase('online-card-rank', 'ranked-place'),
   kase('online-card-rank-turbo', 'ranked-place-turbo'),
@@ -41,7 +45,7 @@ export const caseDecls = [
   kase('online-card-unreachable', 'unreachable', 'retried'),
   kase('online-card-offline', 'offline'),
   kase('online-card-search-running', 'search-running'),
-  kase('mode-select-two-player-locked', '2p-locked', 'no-event'),
+  kase('mode-select-two-player-locked', '2p-locked'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'),
   kase('setup-bots', 'bots', 'custom-on'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free', 'input-dropdown', 'input-open'),
@@ -86,7 +90,7 @@ const HOME = ['home-guest', 'home-profile'];
 const NEWEST_NEWS_ID = newestFirst(NEWS)[0].id;
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
-  ...([['credits', 'credits', 'default'], ['main-menu', 'home-guest', 'profile-guest'], ['match-setup', 'setup-bot', 'bot'], ['match-setup-model', 'setup-bot', 'bot'], ['mode-select', 'mode-select', 'all-modes'], ['news', 'news', 'default'], ['not-found', 'not-found', 'default'], ['onboarding', 'onboarding', 'default'], ['tournament-setup', 'tournament-setup', 'default'], ['tournament-setup-model', 'tournament-setup', 'default'], ['types', 'credits', 'default']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
+  ...([['credits', 'credits', 'default'], ['main-menu', 'home-guest', 'profile-guest'], ['match-setup', 'setup-bot', 'bot'], ['match-setup-model', 'setup-bot', 'bot'], ['mode-select', 'mode-select', 'tab-solo'], ['news', 'news', 'default'], ['not-found', 'not-found', 'default'], ['onboarding', 'onboarding', 'default'], ['tournament-setup', 'tournament-setup', 'default'], ['tournament-setup-model', 'tournament-setup', 'default'], ['types', 'credits', 'default']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   ...([['arena-picture', 'setup-custom-rules', 'arena-preview'], ['custom-rule-controls', 'setup-custom-rules', 'custom-rules'], ['input-selection', 'setup-local-two', 'input-free'], ['lock-reason', 'mode-select-two-player-locked', '2p-locked'], ['slot', 'setup-local-two', 'slots']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'home screen', ['profile-guest', 'profile-active', 'purist-dock-reduced', 'again', 'locale-review', 'duo-browser-landscape'], ['home-guest', 'home-profile', 'home-purist', 'home-again-bot', 'home-locale-review']),
   at(`${U}main-menu.ts`, 'control:button#m-profile1', 'profile pill', ['profile-guest', 'profile-active', 'account-hidden', 'account-signed-out', 'account-signed-in'], [...HOME, 'home-account-signed-out', 'home-account-signed-in']),
@@ -108,14 +112,15 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-board1', 'dock icon', ['leaderboard-icon', 'leaderboard-icon-absent'], ['home-account-signed-out', 'home-account-signed-in', 'home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-friends1', 'dock icon', ['friends-tile', 'friends-requests', 'friends-online', 'friends-tile-signed-out', 'purist-friends-ranking'], ['home-friends', 'home-friends-signed-out', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
-  // #1439: the groups Allein, Zu zweit an einem Gerät and Online, the no-event order and the banner with the longest event name.
-  at(`${U}mode-select.ts`, 'screen:m-sub', 'mode select screen', ['all-modes', 'group-solo', 'group-local', 'group-online', 'no-event', 'banner-long-name'], ['mode-select', 'mode-select-two-player-locked', 'mode-select-event-long-name']),
-  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament'], ['mode-select', 'mode-select-two-player-locked']),
-  // The career entry (#1725): the next opponent, the complete career, hidden in Purist.
-  at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['group-solo', 'purist'], ['mode-select', 'mode-select-purist']),
-  at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist']),
+  // The PLAY panel (#3084): one case per tab; the Online tab is the `online-card` group below.
+  at(`${U}mode-select.ts`, 'screen:m-sub', 'PLAY panel', ['tab-solo', 'tab-two', 'tab-playtest', 'default'], ['mode-select', 'mode-select-two', 'mode-select-playtest', 'online-card']),
+  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'locked', 'tab-playtest', 'playtest-unreachable'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked', 'mode-select-match-running', 'mode-select-playtest', 'mode-select-playtest-unreachable']),
+  at(`${U}mode-select.ts`, 'control:button#play-pt-', 'tile of the running playtest', ['tab-playtest', 'phone', 'landscape', 'playtest-unreachable'], ['mode-select-playtest', 'mode-select-playtest-unreachable']),
+  at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['run', 'purist', 'locked'], ['mode-select', 'mode-select-purist', 'mode-select-match-running']),
+  // The career tile (#1725): the next opponent, the complete career, hidden in Purist.
+  at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist', 'locked'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist', 'mode-select-match-running']),
   at(`${U}career-model.ts`, 'ui-module', 'career entry model (#2089: apart from the career screen, which loads when first opened)', ['career', 'career-complete'], ['mode-select', 'mode-select-career-complete']),
-  // Online card (#1426): Quick-Match and Freund einladen in the Online group, both big tiles (#2588).
+  // Online card (#1426): Quick-Match and Freund einladen in the Online tab.
   ...['ui-module', 'control:button#oc-quick', 'control:button#oc-friend', 'control:button#oc-cup'].map(id => at(`${C}online-card.ts`, id, 'online card', ['default', 'signed-out', 'accounts-off'], ['online-card', 'online-card-signed-out', 'online-card-accounts-off'])),
   // Ranked (#1426 T2): signed in, signed out (Ranked opens sign-in); not rendered with accounts off. With the player's place (#2588).
   at(`${C}online-card.ts`, 'control:button#oc-ranked', 'online card', ['default', 'signed-out', 'ranked-place'], ['online-card', 'online-card-signed-out', 'online-card-rank']),

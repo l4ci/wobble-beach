@@ -1,3 +1,4 @@
+import { clickTile, showTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -153,7 +154,7 @@ test('URL navigation stable destinations: direct, reload, guarded fallbacks and 
     await expect(page).toHaveURL(/\/dist\/de\/$/);
   }
   await openPlay(page);
-  await page.click('[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await expect(page).toHaveURL(/#\/play\/bot$/);
   await page.goBack();
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
@@ -243,7 +244,7 @@ test('URL navigation settings Back restores the result without leaving or resett
 test('URL navigation Leave and Stay accept native touch @mobile', async ({ page }) => {
   await boot(page);
   await settleHome(page);
-  await page.locator('#m-playbig').tap(); await page.locator('.modebtn[data-mode="bot"]').tap(); await page.locator('#m-play').tap();
+  await page.locator('#m-playbig').tap(); await (await showTile(page, '.modebtn[data-mode="bot"]')).tap(); await page.locator('#m-play').tap();
   await expect(page).toHaveURL(/#\/match\/bot$/);
   await page.goBack();
   await expect(page.locator('#navigation-leave')).toBeVisible();

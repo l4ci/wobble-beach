@@ -42,26 +42,29 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   const press = (selector: string) => info.project.use.hasTouch ? page.tap(selector) : page.click(selector);
   await boot(page, lazy);
   const home = (await camera(page)).cur;
+  // The PLAY panel covers the lower part of the home (#3084): the scene moves up, with the same zoom and centre.
+  const over = menu.id === 'm-sub', open = over ? { ...home, ay: expect.any(Number) } : home;
   await page.locator(menu.button).focus();
   await page.keyboard.press('Enter');
   if (menu.row) { await expect(page.locator(menu.row)).toBeFocused(); await page.keyboard.press('Enter'); }
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
-  expect((await camera(page)).to, 'opening target').toEqual(home);
+  expect((await camera(page)).to, 'opening target').toEqual(open);
   await settle(page);
-  expect((await camera(page)).cur, 'open').toEqual(home);
+  expect((await camera(page)).cur, 'open').toEqual(open);
+  if (over) expect((await camera(page)).cur.ay, 'the scene stands above the panel').toBeLessThan(home.ay);
   const path = menu.path || new URL(page.url()).hash.slice(1);
   await press(menu.back);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  expect((await camera(page)).cur, 'closing keeps the camera before another tick').toEqual(home);
+  if (!over) expect((await camera(page)).cur, 'closing keeps the camera before another tick').toEqual(home);
   await settle(page);
   expect((await camera(page)).cur, 'in-app Back').toEqual(home);
   await page.locator(menu.button).focus(); await padTap(page, 0);
   if (menu.row) { await expect(page.locator(menu.row)).toBeFocused(); await padTap(page, 0); }
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
-  expect((await camera(page)).to, 'pad entry').toEqual(home);
+  expect((await camera(page)).to, 'pad entry').toEqual(open);
   await padTap(page, 1);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
-  expect((await camera(page)).cur, 'pad Back keeps the camera during the close').toEqual(home);
+  if (!over) expect((await camera(page)).cur, 'pad Back keeps the camera during the close').toEqual(home);
   await settle(page);
   expect((await camera(page)).cur, 'pad Back').toEqual(home);
   await press(menu.button);
@@ -70,14 +73,14 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   await page.reload();
   await expectBooted(page, `#${menu.id}`); await settle(page);
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
-  expect((await camera(page)).cur, 'address after reload').toEqual(home);
+  expect((await camera(page)).cur, 'address after reload').toEqual(open);
   // Start at a court screen, then enter by address: there is no home zoom to inherit.
   await page.evaluate(() => { location.hash = '/play/online'; });
   await expect(page.locator('#m-online')).toHaveJSProperty('hidden', false);
   await page.evaluate(path => { location.hash = path; }, path);
   await expect(page.locator(`#${menu.id}`)).toHaveJSProperty('hidden', false);
   await settle(page);
-  expect((await camera(page)).cur, 'entry from court').toEqual(home);
+  expect((await camera(page)).cur, 'entry from court').toEqual(open);
   await page.evaluate(() => { location.hash = '/profile/achievements'; });
   await expect(page.locator('#m-quests-screen')).toHaveJSProperty('hidden', false);
   await settle(page);

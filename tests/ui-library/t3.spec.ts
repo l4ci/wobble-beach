@@ -1,5 +1,5 @@
+import { showTile } from '../support/play-panel';
 import { openCase } from './open-case';
-import { menuScale } from './scale';
 import { expect, test, type Page } from '@playwright/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
@@ -142,182 +142,19 @@ test('home: account nudge shows and dismisses on a keystroke without leaving foc
   await expect(signedIn.locator('#m-account-nudge')).toBeHidden();
 });
 
-test('mode select: every tile is a native button and emits its mode; the Online card holds Quick-Match and Freund einladen', async ({ page }) => {
+test('PLAY panel: every tile is a native button and emits its mode, whatever its tab', async ({ page }) => {
   const frame = await openCase(page, 'mode-select');
-  for (const mode of ['bot', 'bots', '2p', 'tournament']) {
-    await expect(frame.locator(`button.modebtn[data-mode="${mode}"]`)).toBeVisible();
+  for (const [tile, event] of [['.modebtn[data-mode="bots"]', 'mode.pick: "bots"'], ['.modebtn[data-mode="2p"]', 'mode.pick: "2p"'], ['.modebtn[data-mode="tournament"]', 'screens.tournamentSetup.addPlayer'], ['#mode-career', 'career.open'], ['#mode-run', 'run.open'], ['#oc-quick', 'online.quick']] as const) {
+    const button = await showTile(frame, tile);
+    await expect(button).toBeVisible();
+    expect(await button.evaluate(el => el.tagName)).toBe('BUTTON');
+    await button.click();
+    await expect(page.locator('#events')).toContainText(event);
+    if (await frame.locator('#m-sub').isHidden()) await openCase(page, 'mode-select');
   }
-  for (const id of ['oc-quick', 'oc-friend', 'oc-cup']) await expect(frame.locator(`.online-card button#${id}`)).toBeVisible();
-  await frame.locator('#oc-quick').click();
-  await expect(page.locator('#events')).toContainText('online.quick');
-  await frame.locator('button.modebtn[data-mode="bots"]').click();
-  await expect(page.locator('#events')).toContainText('mode.pick: "bots"');
   const locked = await openCase(page, 'mode-select-two-player-locked');
   await expect(locked.locator('button.modebtn[data-mode="2p"]')).toHaveAttribute('aria-disabled', 'true');
 });
-
-// #1439 Q3 (maintainer): below 667 px height the play menu may scroll, so 320x568 left this no-scroll fit (tests/visual/mode-cards.spec.ts keeps it reachable by scroll).
-for (const viewport of ['390x844', '375x667']) {
-  test(`mode select #1096: default and locked cases fit portrait ${viewport}`, async ({ page }) => {
-    for (const id of ['mode-select', 'mode-select-two-player-locked']) {
-      const frame = await openCase(page, id, { query: `&viewport=${viewport}` });
-      await expect(page.locator('#viewport')).toHaveValue(viewport);
-      expect(await frame.locator('#m-sub').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
-      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), id).toEqual({ count: id === 'mode-select' ? 10 : 9, scrolls: false, cut: false, usable: true });
-    }
-  });
-}
-
-/** Whether the play menu fits its frame: every tile, the banner and the card inside the list, and the list does not scroll. */
-async function modeFit(frame: ReturnType<typeof preview>) {
-  await frame.locator('.modebtn').first().evaluate(async el => {
-    await el.ownerDocument.fonts.ready;
-    for (const animation of el.ownerDocument.getAnimations()) {
-      if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
-    }
-  });
-  return frame.locator('#m-sub .cards').evaluate(cards => {
-    const area = cards.getBoundingClientRect();
-    const tiles = [...cards.querySelectorAll('.modebtn:not([hidden]), #weekly-event-toggle, .online-card')].map(el => el.getBoundingClientRect());
-    return { count: tiles.length, scrolls: cards.scrollHeight > cards.clientHeight + 1,
-      usable: area.height > 0 && area.top >= 0 && area.bottom <= innerHeight + 1 && area.left >= 0 && area.right <= innerWidth + 1,
-      cut: tiles.some(b => b.width === 0 || b.height === 0 || b.left < area.left || b.right > area.right || b.top < area.top - 1 || b.bottom > area.bottom + 1) };
-  });
-}
-
-// #1439 review: 844x390 had 5 px to spare in one language; every language must fit there, with and without the event banner.
-for (const locale of LANGS) {
-  test(`mode select #1439: the play menu fits 844x390 without scrolling, with and without the banner (${locale})`, async ({ page }) => {
-    for (const id of ['mode-select', 'mode-select-two-player-locked']) {
-      const frame = await openCase(page, id, { query: `&locale=${locale}&viewport=844x390` });
-      await expect(page.locator('#viewport')).toHaveValue('844x390');
-      await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      expect(await modeFit(frame), `${id} ${locale}`).toEqual({ count: id === 'mode-select' ? 10 : 9, scrolls: false, cut: false, usable: true });
-    }
-  });
-}
-
-/** Settle the catalog frame: fonts loaded, finite entrance animations finished. */
-async function settleFrame(frame: ReturnType<typeof preview>) {
-  await frame.locator('#m-sub').evaluate(async el => {
-    await el.ownerDocument.fonts.ready;
-    for (const animation of el.ownerDocument.getAnimations()) if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
-  });
-}
-
-for (const viewport of ['390x844', '1280x800']) {
-  test(`mode select #1439: the event banner is 48 px high and opens the event popup at ${viewport}`, async ({ page }) => {
-    const frame = await openCase(page, 'mode-select', { query: `&viewport=${viewport}` });
-    await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-    await settleFrame(frame);
-    const height = await frame.locator('#weekly-event-toggle').evaluate(el => el.getBoundingClientRect().height);
-    const k = await menuScale(frame);   // the menu factor (#2584)
-    expect(Math.abs(height - 48 * k), `banner height ${height}`).toBeLessThanOrEqual(1);
-    await frame.locator('#weekly-event-toggle').click();
-    await expect(frame.locator('#weekly-event-details')).toBeVisible();
-  });
-}
-
-// #1439 review: the banner shows the short countdown, so its accessible name carries the event name and the full sentence.
-for (const locale of LANGS) {
-  test(`mode select #1439: the event banner's accessible name keeps the full countdown sentence (${locale})`, async ({ page }) => {
-    const frame = await openCase(page, 'mode-select', { query: `&locale=${locale}&viewport=390x844` });
-    await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-    const toggle = frame.locator('#weekly-event-toggle');
-    const expected = await toggle.evaluate(async el => {
-      const entryPath = '/src/ui/components/weekly-event-entry.ts', eventPath = '/packages/shared/src/weekly-event.ts';
-      const [{ eventRemaining }, { weeklyEventAt }] = await Promise.all([import(entryPath), import(eventPath)]);
-      const clock = Date.parse('2026-11-12T12:00:00Z');
-      return `${el.querySelector('[data-event-name]')!.textContent}, ${eventRemaining(weeklyEventAt(clock).endsAt, clock)}`;
-    });
-    await expect(toggle).toHaveAccessibleName(expected);
-  });
-}
-
-test('mode select #1439: at 844x390 Allein and Zu zweit stand side by side, banner and Online card take the full width; at 1280x800 one column of at most 640 px', async ({ page }) => {
-  const layout = async (viewport: string) => {
-    const frame = await openCase(page, 'mode-select', { query: `&viewport=${viewport}` });
-    await settleFrame(frame);
-    return frame.locator('#m-sub .cards').evaluate(cards => {
-      const box = (sel: string) => cards.querySelector(sel)!.getBoundingClientRect();
-      const [banner, solo, local, online] = ['.weekly-event', '#mg-solo', '#mg-local', '#mg-online'].map(box);
-      return { banner, solo, local, online, card: box('.online-card') };
-    });
-  };
-  const wide = await layout('844x390');
-  expect(Math.abs(wide.solo.top - wide.local.top), 'Allein and Zu zweit share a row').toBeLessThanOrEqual(1);
-  expect(wide.local.left).toBeGreaterThan(wide.solo.right);
-  for (const full of [wide.banner, wide.online, wide.card]) {
-    expect(Math.abs(full.left - wide.solo.left), 'starts with the row').toBeLessThanOrEqual(1);
-    expect(Math.abs(full.right - wide.local.right), 'ends with the row').toBeLessThanOrEqual(1);
-  }
-  const desk = await layout('1280x800');
-  const column = [desk.banner, desk.online, desk.solo, desk.local];
-  for (let i = 1; i < column.length; i++) expect(column[i].top, 'one column').toBeGreaterThanOrEqual(column[i - 1].bottom);
-  const k = await menuScale(preview(page));   // the menu factor (#2584) of the 1280x800 frame
-  for (const b of column) { expect(b.width).toBeLessThanOrEqual(640 * k); expect(Math.abs(b.left - desk.solo.left)).toBeLessThanOrEqual(1); }
-});
-
-// #1439: no wrapped button or heading, and the banner keeps the longest event name and its countdown on one line, in every language.
-for (const viewport of ['320x568', '390x844', '844x390']) for (const locale of LANGS) {
-  test(`mode select #1439: nothing wraps and the longest event name fits at ${viewport} (${locale})`, async ({ page }) => {
-    const frame = await openCase(page, 'mode-select-event-long-name', { query: `&locale=${locale}&viewport=${viewport}` });
-    await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-    await settleFrame(frame);
-    // Online tile captions may use two lines (#1888); online-tiles.spec.ts checks the full labels separately.
-    // Invite a friend is a tile like Quick-Match and Ranked (#2588): its caption may use two lines too.
-    const portrait = viewport !== '844x390';
-    const forms3 = await frame.locator('#m-sub').evaluate(async () => {
-      const entryPath = '/src/ui/components/weekly-event-entry.ts';
-      const { eventRemainingShort } = await import(entryPath);
-      return [(6 * 24 + 23) * 3600000 + 59 * 60000, (23 * 60 + 59) * 60000, 59 * 60000].map(left => eventRemainingShort(left, 0) as string);
-    });
-    const facts = await frame.locator('#m-sub').evaluate((root, [portrait, forms3]) => {
-      /** Line boxes of an element's text: one entry per distinct line, read from the text nodes only (the icons do not count). */
-      const lines = (el: Element) => {
-        const tops = new Set<number>();
-        const walk = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-          if (!n.textContent!.trim()) continue;
-          const range = el.ownerDocument.createRange(); range.selectNodeContents(n);
-          for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top + r.height / 2));
-        }
-        return [...tops].sort((a, b) => a - b).filter((y, i, all) => i === 0 || y - all[i - 1] > 4).length;
-      };
-      // The Bonus Run (#2976) and the career (#1818) show two lines by design, the title over a line of their own: each of them stays on one line.
-      const shown = [...root.querySelectorAll<HTMLElement>('button:not(.mode-career,#oc-quick,#oc-ranked,#oc-friend), h2, .mode-career > :is(.mode-name, .mode-sub)')].filter(el => el.getClientRects().length && !el.closest('[hidden], #weekly-event-details') && !(portrait && el.closest('.oc-acts')));
-      const toggle = root.querySelector('#weekly-event-toggle')!, name = toggle.querySelector('[data-event-name]')!, count = toggle.querySelector<HTMLElement>('[data-event-countdown]')!;
-      const t = toggle.getBoundingClientRect(), n = name.getBoundingClientRect(), c = count.getBoundingClientRect();
-      // The case shows the widest of the three short forms (6 days, 23 h, 59 min); measure each in place to check that.
-      const shownForm = count.textContent!;
-      const forms = forms3.map(text => { count.textContent = text; return { text, width: count.getBoundingClientRect().width }; });
-      count.textContent = shownForm;
-      const style = getComputedStyle(toggle);
-      const contentRight = t.right - Number.parseFloat(style.paddingRight) - Number.parseFloat(style.borderRightWidth);
-      const slack = contentRight - c.right;
-      // #1663: a name longer than any in the schedule (or a wider fallback font) gives way; the text never runs into the padding.
-      const shownName = name.textContent!;
-      name.textContent = `${shownName} ${shownName}`;
-      const ln = name.getBoundingClientRect(), lc = count.getBoundingClientRect();
-      const longerName = { inside: ln.right <= lc.left + 0.5 && lc.right <= contentRight + 0.5, countdownWhole: count.scrollWidth <= count.clientWidth + 1 };
-      name.textContent = shownName;
-      return {
-        longerName,
-        widest: forms.every(f => f.width <= c.width + 0.5),
-        report: `${shownForm} ${c.width.toFixed(1)} px, slack ${slack.toFixed(1)} px; ${forms.map(f => `${f.text} ${f.width.toFixed(1)}`).join(', ')}`,
-        wrapped: shown.filter(el => lines(el) > 1).map(el => el.id || el.dataset.mode || el.className || el.textContent),
-        oneLine: n.top < c.bottom && c.top < n.bottom,
-        nameInside: n.left >= t.left && n.right <= t.right - 8,
-        countdownWhole: count.scrollWidth <= count.clientWidth + 1 && slack >= 0,
-      };
-    }, [portrait, forms3] as const);
-    const { report, ...rest } = facts;
-    test.info().annotations.push({ type: 'countdown', description: `${viewport} ${locale}: ${report}` });
-    console.log(`COUNTDOWN ${viewport} ${locale}: ${report}`);
-    expect(rest).toEqual({ longerName: { inside: true, countdownWhole: true }, widest: true, wrapped: [], oneLine: true, nameInside: true, countdownWhole: true });
-  });
-}
 
 for (const viewport of ['844x390', '740x360', '640x360']) {
   test(`home #1096: the home without and with Again keeps compact entries at ${viewport}`, async ({ page }) => {

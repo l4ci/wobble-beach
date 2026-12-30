@@ -1,8 +1,8 @@
 # Visual regression harness
 
 348 pixel scenarios (232 desktop, 116 mobile), all compared against stored refs, plus browser behavior specs in four Playwright projects (see Projects).
-The scenario matrix runs 689 comparisons (230 in desktop, 228 in webkit, 116 in mobile, 115 in webkit-mobile; the two streak crops and `main-menu-duo-browser-landscape` skip webkit). `__refs__/` also holds the references of focused specs: 793 PNGs in all (263 desktop, 261 webkit, 135 mobile, 134 webkit-mobile).
-Inventory: 2026-12-26. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
+The scenario matrix runs 693 comparisons (232 in desktop, 230 in webkit, 116 in mobile, 115 in webkit-mobile; the two streak crops and `main-menu-duo-browser-landscape` skip webkit). `__refs__/` also holds the references of focused specs: 797 PNGs in all (265 desktop, 263 webkit, 135 mobile, 134 webkit-mobile).
+Inventory: 2026-12-30. Recount with `pnpm exec playwright test tests/visual/compare.spec.ts --list` (comparisons) and `find tests/visual/__refs__ -name '*.png' | wc -l` (references).
 
 Loads the built app (`dist/index.html`) in the project's browser with deterministic stubs
 (fake clock, constant `Math.random`, preset localStorage) and pixel-compares each screenshot

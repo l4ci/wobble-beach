@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { bootPage, seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -15,7 +16,7 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await page.evaluate(() => window.__tick(1));
     await openPlay(page);
-    await page.click(`.modebtn[data-mode="${mode}"]`);
+    await clickTile(page, `.modebtn[data-mode="${mode}"]`);
     const looks = () => page.evaluate(() => window.__wbDebug!.botLooks());
     const initial = await looks();
     await page.evaluate(() => document.fonts.ready);
@@ -107,7 +108,7 @@ for (const [date, dressed] of [['2027-04-22', true], ['2027-04-18', false]] as c
     await page.goto('/dist/index.html?wbdebug=1');
     await expectBooted(page);
     await openPlay(page);
-    await page.click('.modebtn[data-mode="bots"]');
+    await clickTile(page, '.modebtn[data-mode="bots"]');
     const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.skin.parts.filter(id => DRESSED.has(id)));
     if (dressed) { expect(costumes.map(parts => parts.length)).toEqual([1, 1]); expect(costumes[0]).not.toEqual(costumes[1]); }
     else {
@@ -126,7 +127,7 @@ for (const [name, before, after, dressed] of [
   await expectBooted(page);
   await page.clock.setFixedTime(new Date(after));
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bots"]');
+  await clickTile(page, '.modebtn[data-mode="bots"]');
   const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.storedSkin!.parts.filter(id => DRESSED.has(id)).length);
   if (dressed) expect(costumes).toEqual([1, 1]); else expect(costumes).not.toEqual([1, 1]);
 });
@@ -139,7 +140,7 @@ async function openBots(page: Page, date: string, mode: 'bot' | 'bots' = 'bots')
   await page.goto('/dist/index.html?wbdebug=1');
   await expectBooted(page);
   await openPlay(page);
-  await page.click(`.modebtn[data-mode="${mode}"]`);
+  await clickTile(page, `.modebtn[data-mode="${mode}"]`);
 }
 test('a match records the week it is played in @desktop', async ({ page }) => {
   await openBots(page, '2027-04-22T12:00:00');

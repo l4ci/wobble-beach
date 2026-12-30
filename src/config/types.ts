@@ -1,3 +1,4 @@
+import type { PlayTile } from './play-tiles';
 import type { BallId } from './balls';
 import type { ColorName } from './color-names';
 import type { CustomRules, GameMode } from './rules';
@@ -87,6 +88,8 @@ export interface Settings {
   playCounts: Record<PlayHistoryMode, number>;
   /** Separate from the local setup preference `mode`, which excludes Online and events. */
   lastPlayedMode: PlayHistoryMode | null;
+  /** The PLAY tile of the last started match (#3084), finer than the mode and also set by a Bonus Run; absent in older saves. Device-local, never synced. */
+  lastPlayTile?: PlayTile;
   playerNames: [string, string];
   tourFormat: 'single' | 'double';
   coopProf: [ProfileRef, ProfileRef];

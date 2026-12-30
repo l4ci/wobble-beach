@@ -28,7 +28,7 @@
   :root{--vw:1vw;--vh:1vh;--dvh:1dvh;--cqw:1cqw}
   #menu{--cqw:calc(1cqw / var(--cq-zoom,1));--vw:calc(1vw / var(--ui-scale,1));--vh:calc(1vh / var(--ui-scale,1));--dvh:calc(1dvh / var(--ui-scale,1));--safe-area-top:calc(var(--safe-raw-top) / var(--ui-scale,1));--safe-area-right:calc(var(--safe-raw-right) / var(--ui-scale,1));--safe-area-bottom:calc(var(--safe-raw-bottom) / var(--ui-scale,1));--safe-area-left:calc(var(--safe-raw-left) / var(--ui-scale,1));--app-height:var(--menu-height);zoom:var(--ui-scale,1);position:fixed;inset:0;z-index:20;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);color-scheme:light;overflow:hidden;overflow:clip}
   /* The home logo block and bottom rows grow by --home-k, not more than the wobble allows (app/menu-scene-layout.ts, #2584): a zoom inside the menu's, its viewport units follow it. */
-  #m-brand,#m-step1{--vw:calc(1vw / var(--home-k,var(--ui-scale,1)));--vh:calc(1vh / var(--home-k,var(--ui-scale,1)));--dvh:calc(1dvh / var(--home-k,var(--ui-scale,1)));--safe-area-top:calc(var(--safe-raw-top) / var(--home-k,var(--ui-scale,1)));--safe-area-right:calc(var(--safe-raw-right) / var(--home-k,var(--ui-scale,1)));--safe-area-bottom:calc(var(--safe-raw-bottom) / var(--home-k,var(--ui-scale,1)));--safe-area-left:calc(var(--safe-raw-left) / var(--home-k,var(--ui-scale,1)));zoom:calc(var(--home-k,var(--ui-scale,1)) / var(--ui-scale,1))}
+  #m-brand,#m-step1,#m-sub{--vw:calc(1vw / var(--home-k,var(--ui-scale,1)));--vh:calc(1vh / var(--home-k,var(--ui-scale,1)));--dvh:calc(1dvh / var(--home-k,var(--ui-scale,1)));--safe-area-top:calc(var(--safe-raw-top) / var(--home-k,var(--ui-scale,1)));--safe-area-right:calc(var(--safe-raw-right) / var(--home-k,var(--ui-scale,1)));--safe-area-bottom:calc(var(--safe-raw-bottom) / var(--home-k,var(--ui-scale,1)));--safe-area-left:calc(var(--safe-raw-left) / var(--home-k,var(--ui-scale,1)));zoom:calc(var(--home-k,var(--ui-scale,1)) / var(--ui-scale,1))}
   /* A match started from the match-setup card leaves that card shown in the router; the hidden menu must still beat the card rule below (#1441). */
   #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere).
@@ -45,8 +45,8 @@
   }
   /* Menu style (#3074): every panel opens at the same height, so nothing jumps between tabs and screens, and the logo is hidden behind it.
      The height is the one that clears the shared app controls, also on a screen without them. In a match the rule above for the menu button is stronger. */
-  #menu:has(.menu-style:not([hidden])){align-items:flex-start;--panel-top:calc(72px / var(--ui-scale,1) + var(--safe-area-top))}
-  @media (max-height:500px){#menu:has(.menu-style:not([hidden])){--panel-top:calc(36px + var(--safe-area-top))}}
+  #menu:has(.menu-style:not([hidden],.xhost)){align-items:flex-start;--panel-top:calc(72px / var(--ui-scale,1) + var(--safe-area-top))}
+  @media (max-height:500px){#menu:has(.menu-style:not([hidden],.xhost)){--panel-top:calc(36px + var(--safe-area-top))}}
   #menu:has(:is(.menu-style,#m-inventory):not([hidden])) #m-brand{visibility:hidden}
   /* #cardwrap is the frame: it stays overflow:visible so the ribbon and the close X can overlap its edge. The visible .cv card scrolls inside it. */
   /* The board panel (#1204): one rule set for both hosts, the menu card (#cardwrap) and the game overlay (.board, board-overlay.css). */

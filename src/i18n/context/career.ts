@@ -11,7 +11,7 @@ export const ctxCareer = {
   'career.opponent.rex': name, 'career.opponent.colt': name, 'career.opponent.percival': name + ' A knight; keep "Sir".', 'career.opponent.ashby': name + ' A gentleman; keep "Lord".',
   'career.opponent.goldie': name + ' The final boss, a volleyball champion.',
   'screens.career.title': 'Title of the career screen: a ladder of computer opponents beaten one after another. Keep under 20 characters.',
-  'screens.career.entryNext': 'Second line of the career tile on the play screen, under "Career": names the opponent to play now ({name}). Short; the tile is about 90 px wide on a phone.',
-  'screens.career.entryDone': 'Second line of the career tile on the play screen once every opponent is beaten. Keep under 12 characters.',
+  'screens.career.entryNext': 'Names the opponent to play now ({name}). Shown on the career board of the desktop signpost, and read out with the career tile of the play panel, whose tag shows only the name. Short.',
+  'screens.career.entryDone': 'Tag on the career tile of the play panel, and line on the career board of the desktop signpost, once every opponent is beaten. Keep under 12 characters.',
   'screens.go.careerGold': 'Line in the match summary: the extra gold paid once for the first win over this career opponent. {name} is the opponent, {n} a number. Keep under 48 characters.',
 } satisfies Record<keyof typeof deCareer, string>;

@@ -284,7 +284,4 @@ it('inflects Polish event time units independently', async () => {
   expect(t('event.remainingHours', { hours: 5, minutes: 1 })).toBe('Do końca: 5 godzin i 1 minuta');
   expect(t('event.remainingMinutes', { minutes: 2 })).toBe('Do końca: 2 minuty');
   expect(t('event.remainingMinutes', { minutes: 12 })).toBe('Do końca: 12 minut');
-  expect(t('event.bannerDays', { days: 1 })).toBe('1 dzień');
-  expect(t('event.bannerDays', { days: 22 })).toBe('22 dni');
-  expect(t('event.bannerDays', { days: 25 })).toBe('25 dni');
 });

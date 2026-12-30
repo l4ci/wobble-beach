@@ -11,7 +11,7 @@ const PANELS: readonly Shown[] = [
   ['settings-default', 'default'], ['profile-board', 'board-visible'], ['profile-settings', 'settings'], ['profile-new', 'draft'], ['friends', 'friends-list'], ['leaderboard', 'few'],
   ['replays-list', 'playable'], ['career-fresh', 'fresh'], ['tournament-setup', 'default'], ['team-setup', 'solo'], ['cup-room-host', 'picked'], ['credits', 'default'], ['news-steps', 'default'],
 ];
-const BOARDS: readonly Shown[] = [['pause-actions', 'give-up'], ['tournament-running', 'title'], ['cup-end', 'podium']];
+const BOARDS: readonly Shown[] = [['pause-actions', 'give-up'], ['tournament-running', 'title'], ['cup-end', 'podium'], ['mode-select', 'tab-solo']];
 
 /** Runs `check` at every size; the menu rescales a frame after a resize. */
 async function everywhere(page: Page, check: (size: string) => Promise<void>): Promise<void> {
@@ -26,7 +26,7 @@ async function everywhere(page: Page, check: (size: string) => Promise<void>): P
 const faults = (page: Page) => page.evaluate(() => {
   const out: string[] = [], shown = (el: Element) => el.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true }) && el.getClientRects().length > 0;
   const name = (el: Element) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}.${[...el.classList].join('.')}`;
-  const root = [...document.querySelectorAll('.cardwrap,.board')].filter(shown);
+  const root = [...document.querySelectorAll('.cardwrap,.board,.play-board')].filter(shown);
   // A joined strip and a tab row count as one control; icon tabs of the categories and the small switches have their own sizes.
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.btn,.actions button:not(.strip-opt),select,input:not([type=range],[type=checkbox],[type=radio]),.dd-btn,.strip,.tabrow')])) {
     if (shown(el) && !el.closest('.helppanel') && el.offsetHeight !== 40) out.push(`${name(el)} is ${el.offsetHeight}px high`);

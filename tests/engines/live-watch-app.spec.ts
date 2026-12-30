@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, type Page } from '@playwright/test';
 import { playFirstMatch } from '../support/first-match';
 import { closeOpenedPages, openApp } from './online-player';
@@ -32,9 +33,9 @@ test('a guest watches a running quick match of two others, from Watch to its end
   await v.click('#m-replays1'); await v.click('#watch-tab-live');
   await expect(v.locator('#wl-none .wl-line b')).toHaveText('Gerade läuft kein Match');
 
-  await host.page.click('#m-playbig'); await host.page.click('#oc-quick');
+  await host.page.click('#m-playbig'); await clickTile(host.page, '#oc-quick');
   await expect(host.page.locator('#os-title')).toBeVisible();
-  await guest.page.click('#m-playbig'); await guest.page.click('#oc-quick');
+  await guest.page.click('#m-playbig'); await clickTile(guest.page, '#oc-quick');
   for (const s of [host, guest]) await expect.poll(() => s.page.evaluate(() => window.__wbDebug!.online.phase), { timeout: 30_000 }).toBe('playing');
   await play(host.page, 0); await play(guest.page, 5);
   for (const s of [host, guest]) await expect(s.page.locator('#match-viewers')).toBeHidden();
@@ -95,9 +96,9 @@ test('a spectator follows the rematch, also when the player who sends the inputs
   const [host, guest, viewer] = await Promise.all([openApp(browser, 'Anna', 0, {}, 'dist', keepSignals), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]);
   await Promise.all([host, guest, viewer].map(s => playFirstMatch(s.page)));
   const v = viewer.page, phase = (page: Page) => page.evaluate(() => window.__wbDebug!.online.phase);
-  await host.page.click('#m-playbig'); await host.page.click('#oc-quick');
+  await host.page.click('#m-playbig'); await clickTile(host.page, '#oc-quick');
   await expect(host.page.locator('#os-title')).toBeVisible();
-  await guest.page.click('#m-playbig'); await guest.page.click('#oc-quick');
+  await guest.page.click('#m-playbig'); await clickTile(guest.page, '#oc-quick');
   for (const s of [host, guest]) await expect.poll(() => phase(s.page), { timeout: 30_000 }).toBe('playing');
   await play(host.page, 0); await play(guest.page, 5);
   await v.click('#m-replays1'); await v.click('#watch-tab-live');
@@ -130,7 +131,7 @@ test('a player who waits in a tournament watches the running match and is called
   test.setTimeout(150_000);
   const all = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3), openApp(browser, 'Cleo', 1)]), pages = all.map(s => s.page), [host] = pages as [Page, Page, Page];
   await Promise.all(pages.map(playFirstMatch));
-  await host.click('#m-playbig'); await host.click('#oc-cup'); await host.click('#m-cup [data-act="create"]');
+  await host.click('#m-playbig'); await clickTile(host, '#oc-cup'); await host.click('#m-cup [data-act="create"]');
   await host.locator('#cup-places button').first().click(); await host.click('#m-cup [data-act="open"]');
   await expect.poll(() => host.evaluate(() => location.hash)).toMatch(/^#\/t\/.+/);
   const link = await host.evaluate(() => location.hash);

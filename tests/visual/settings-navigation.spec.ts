@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -25,14 +26,14 @@ test('settings return preserves Play, unfinished setup and tournament bracket @d
   await settingsRoundTrip(page, '#m-step1');
   await openPlay(page); await finishAnimations(page);
   await settingsRoundTrip(page, '#m-sub');
-  await page.click('[data-mode="bot"]'); await finishAnimations(page);
+  await clickTile(page, '.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.locator('#c-sets button').last().click();
   const format = await page.locator('#c-sets [aria-pressed=true]').textContent();
   await settingsRoundTrip(page, '#m-step2');
   await expect(page.locator('#c-sets [aria-pressed=true]')).toHaveText(format!);
   await expect(page.locator('#m-play')).toBeVisible();
   await page.click('#m-back'); await finishAnimations(page);
-  await page.click('[data-mode="tournament"]'); await finishAnimations(page);
+  await clickTile(page, '.modebtn[data-mode="tournament"]'); await finishAnimations(page);
   await settingsRoundTrip(page, '#m-tour');
   await page.click('#t-start'); await page.evaluate(() => window.__tick(10)); await finishAnimations(page);
   const bracket = await page.locator('#t-bracket').textContent();
@@ -47,7 +48,7 @@ test('settings return preserves Play, unfinished setup and tournament bracket @d
 
 test('settings return from live local play remains paused until Resume @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
   await page.click('#menubtn'); await finishAnimations(page);
   await page.click('#p-settings');
@@ -99,7 +100,7 @@ test.describe('tournament setup ribbon returns', () => {
   test.use({ locale: 'de-DE' });
   for (const back of ['button', 'Escape'] as const) test(`tournament setup restores its ribbon after Settings, language and profile by ${back} @desktop @mobile`, async ({ page }) => {
     await boot(page, 'tournament'); await openPlay(page);
-    await page.click('[data-mode="tournament"]'); await finishAnimations(page);
+    await clickTile(page, '.modebtn[data-mode="tournament"]'); await finishAnimations(page);
     // The tournament fixture starts with four guests; attach the host to exercise the real Edit route.
     await page.locator('#t-players > .slot').first().getByRole('button', { name: 'Volker', exact: true }).click();
     await expect(page.locator('#t-players > .slot').first().locator('.pfchip')).toContainText('Volker');
@@ -131,7 +132,7 @@ test.describe('tournament setup ribbon returns', () => {
     await leaveEditor('#pf-back');
     await expect(page.locator('#m-title')).toHaveText('Local tournament');
     await page.click('#t-back'); await expect(page.locator('#m-sub')).toBeVisible();
-    await page.click('[data-mode="tournament"]');
+    await clickTile(page, '.modebtn[data-mode="tournament"]');
     await expect(page.locator('#m-title')).toHaveText('Local tournament');
   });
 });

@@ -5,6 +5,7 @@ import { weekBall } from '../../data/balls';
 import { runningWeek } from '../../data/theme-weeks';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { mountWeekendBonus } from '../components/weekend-bonus';
+import { closePopups } from '../components/modal-popup';
 import { goalClaims, goalClaimSum } from '../components/goal-claims';
 import type { EconomyPorts } from '../contracts/economy';
 import { againMode, firstMatchDue, type AgainMode } from '../../profile/play-history';
@@ -36,7 +37,7 @@ import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
 import { NEWS, playtestUnread, unreadCount } from '../../data/news';
 import { weeklyEventAt } from '@wobble/shared/protocol';
-import { eventRemaining, eventTimeLeft, timeLeftHtml } from '../components/weekly-event-entry';
+import { eventRemaining, eventTimeLeft, mountWeeklyEventDialog, timeLeftHtml } from '../components/weekly-event-entry';
 import { careerState } from '../../profile/career';
 import { shownDaytime } from '../../profile/features';
 import { signTint } from '../../render/menu-signpost';
@@ -52,6 +53,8 @@ export function inventoryTile(profile: Profile | null): { locked: boolean; title
   return { locked, title: locked ? t('menu.main.inventoryLockedTitle') : t('menu.main.inventory') };
 }
 
+/** Two presses on PLAY within this time are one: the usual limit of a double click. */
+const DOUBLE_PRESS_MS = 500;
 const ICON = (fill: string, body: string): string => `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${fill}${body}</svg>`;
 const NAV_ICONS = {
   wardrobe: ICON('<path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/>', '<path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/>'),
@@ -68,7 +71,7 @@ const AGAIN_NAMES: Record<AgainMode, TextKey> = { bot: 'menu.main.quickBot', onl
 const signWood = (plank: string): string => `<svg class="sign-wood" viewBox="0 0 232 52" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="sign-plank" d="${plank}"/><path class="sign-grain" d="M26 15q60-5 176 1M28 38q80 5 172-1M150 27q30-4 50 0"/><path class="sign-light" d="${plank}"/><path class="sign-edge" d="${plank}"/></svg>`;
 const POINTS_RIGHT = signWood('M3 4 210 2 230 26 209 50 4 48 1 26Z'), POINTS_LEFT = signWood('M22 2 229 4 231 25 228 49 23 50 2 26Z');
 const SIGN_HTML = `<div class="home-sign fly d1" id="m-sign" hidden><span class="sign-post" aria-hidden="true"></span>
-      <button type="button" class="sign-board" id="m-sign-event" hidden>${POINTS_RIGHT}<span class="sign-icon">${modeIcon('weekly')}</span><span class="sign-text"><b id="m-sign-event-name" data-fit data-fit-min="11"></b><small class="sign-when">${timeLeftHtml('id="m-sign-event-time"')}<span id="m-sign-event-title"></span></small></span></button>
+      <button type="button" class="sign-board" id="m-sign-event" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details" hidden>${POINTS_RIGHT}<span class="sign-icon">${modeIcon('weekly')}</span><span class="sign-text"><b id="m-sign-event-name" data-fit data-fit-min="11"></b><small class="sign-when">${timeLeftHtml('id="m-sign-event-time"')}<span id="m-sign-event-title"></span></small></span></button>
       <button type="button" class="sign-board" id="m-sign-career" hidden>${POINTS_LEFT}<span class="sign-icon">${modeIcon('career')}</span><span class="sign-text"><b data-fit data-fit-min="11" data-i18n="screens.career.title"></b><small id="m-sign-career-next" data-fit data-fit-min="11"></small></span></button>
       <button type="button" class="sign-board" id="m-sign-quests" hidden>${POINTS_RIGHT}<span class="sign-icon">${NAV_ICONS.quests}</span><span class="sign-text"><b data-fit data-fit-min="11" data-i18n="menu.sign.quests"></b><small id="m-sign-quests-done" data-fit data-fit-min="11"></small></span><span class="sign-dots" id="m-sign-dots" aria-hidden="true"></span></button>
     </div>`;
@@ -102,7 +105,7 @@ const HTML = `<div id="m-brand" hidden>
     <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
     ${SIGN_HTML}
     <div class="home-quick fly d1">
-      <button type="button" class="event-chip" id="m-event" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small>· <span class="event-chip-title"><span id="m-event-title"></span> · </span>${timeLeftHtml('id="m-event-time"')}</small></span></button>
+      <button type="button" class="event-chip" id="m-event" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small>· <span class="event-chip-title"><span id="m-event-title"></span> · </span>${timeLeftHtml('id="m-event-time"')}</small></span></button>
       <button type="button" class="again" id="m-again" hidden>${AGAIN_ICON}<span id="m-again-text"></span></button>
     </div>
     <nav class="home-nav fly d2" id="m-dock" data-i18n-aria-label="menu.main.nav">
@@ -110,7 +113,7 @@ const HTML = `<div id="m-brand" hidden>
       <button id="m-inv1" type="button">${NAV_ICONS.wardrobe}<span class="nav-label" data-fit data-i18n="menu.main.wardrobe"></span></button>
       <button id="m-friends1" type="button" hidden>${NAV_ICONS.friends}<span class="nav-label" data-fit data-i18n="menu.main.friends"></span><span id="m-friends1-badge" hidden aria-hidden="true"></span><span id="m-friends1-online" hidden aria-hidden="true"></span></button>
       </div>
-      <button class="home-go" id="m-playbig" type="button"><span class="nav-label" data-fit data-i18n="menu.main.play"></span></button>
+      <button class="home-go" id="m-playbig" type="button" aria-expanded="false" aria-controls="m-sub"><span class="nav-label" data-fit data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
       <button id="m-quests" type="button" hidden>${NAV_ICONS.quests}<span class="nav-label" data-fit data-i18n="quests.title"></span><span id="m-quests-badge" class="gold" hidden aria-hidden="true"></span></button>
       <button id="m-board1" type="button" hidden>${NAV_ICONS.ranking}<span class="nav-label" data-fit data-i18n="menu.main.ranking"></span></button>
@@ -151,10 +154,10 @@ export interface MainMenuPorts {
   } | null;
   /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
   achievementRewards?: UiContext['achievementRewards'];
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'onShown'>;
   actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showQuests'>;
   query: Pick<SessionQuery, 'features' | 'menuMode' | 'phase' | 'profileAt' | 'itemSeasons' | 'itemSeasonRemaining'>;
-  screens: { modeSelect: ScreenHandle & { openEvent?(): void } };
+  screens: { modeSelect: ScreenHandle };
   session: Pick<SessionView, 'daytime' | 'newsRead' | 'profile' | 'profiles' | 'purist' | 'stats' | 'lastPlayedMode' | 'firstMatch'>;
   /** Starts a new player's first match from PLAY; absent, Again never offers Career. */
   career?: CareerPorts;
@@ -171,17 +174,24 @@ export interface MainMenuPorts {
   profileActions: Pick<ProfileActions, 'switchTo'>;
 }
 
+export interface MainMenuHandle extends ScreenHandle {
+  /** Opens the details of the weekly event; `opener` gets the focus back, by default the event button. */
+  openEvent(opener?: HTMLElement): void;
+}
+
 /** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
-export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHandle {
+export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
   const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
   const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
+  /** The PLAY panel stands on this screen (#3084). */
+  let covered = false;
   /** Both offers open only on the visible start menu and wait behind any other open dialog; the invitation goes first (#1806). */
   const syncOffer = (): void => {
     if (!offer && !invitation) return;
-    const visible = !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    const visible = !covered && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (invitation) {
       if (!visible || document.querySelector('dialog[open]:not(#referral-offer)')) invitation.hide();
       else invitation.open();
@@ -290,14 +300,45 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     if (entry?.closest('.fly')?.getAnimations().some(a => a.playState !== 'finished')) entry.setPointerCapture(e.pointerId);
   });
   function openPlay(): void { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); }
+  /** Under the PLAY panel (#3084) only the bar stays in reach. A closed panel gives the focus back to PLAY, whatever the bar opened meanwhile. */
+  function cover(on: boolean): void {
+    if (on) closePopups(el);   // browser Forward opens the panel over one; before the parts below get inert, which a closing popup lifts
+    covered = on;
+    el.classList.toggle('covered', on);
+    $('m-playbig').setAttribute('aria-expanded', String(on));
+    el.querySelectorAll<HTMLElement>(':scope > :not(.home-nav)').forEach(part => { part.inert = on; });
+  }
+  ctx.router.onShown(id => {
+    const closed = covered && id === 'm-step1';
+    if (covered !== (id === 'm-sub')) cover(id === 'm-sub');
+    if (covered) { delete el.dataset.returnFocus; render(); }
+    if (closed) $('m-playbig').focus();
+  });
   // A new player's first PLAY starts the first career match, an Easy one-set bot, without the play screen (#2160).
-  $('m-playbig').addEventListener('click', () => { if (ctx.career && firstMatchDue(ctx.session)) startNextCareer(ctx.career, ctx.session); else openPlay(); });
-  // The weekly event chip opens the play screen with the event details popup (#1115).
-  $('m-event').addEventListener('click', () => { openPlay(); ctx.screens.modeSelect.openEvent?.(); });
-  // The signpost (#3083): its event board does what the event button does.
-  $('m-sign-event').addEventListener('click', () => { openPlay(); ctx.screens.modeSelect.openEvent?.(); });
+  // PLAY stays in place under the panel: the second press of a double click or a double tap would undo the first.
+  let pressed: 'opened' | 'closed' | null = null, pressTimer: ReturnType<typeof setTimeout> | undefined;
+  $('m-playbig').addEventListener('click', () => {
+    if (pressed === 'closed' || (pressed === 'opened' && covered)) return;
+    if (!covered && ctx.career && firstMatchDue(ctx.session)) { startNextCareer(ctx.career, ctx.session); return; }
+    pressed = covered ? 'closed' : 'opened';
+    clearTimeout(pressTimer); pressTimer = setTimeout(() => { pressed = null; }, DOUBLE_PRESS_MS);
+    if (covered) $('m-sub-back').click(); else openPlay();
+  });
+  // The weekly event (#1115, #3084): its details open here. A search or a room that starts in them leads back to their control.
+  const events = ctx.weeklyEvent;
+  /** The event has one button at a time: its board of the signpost (#3083) or the event button. A new player's signpost has no such board. */
+  const eventControl = (): HTMLElement => $(!el.classList.contains('has-sign') ? 'm-event' : $('m-sign-event').hidden ? 'm-playbig' : 'm-sign-event');
+  const backToEvent = (): void => { el.dataset.returnFocus = eventControl().id; };
+  const eventDialog = events ? mountWeeklyEventDialog(el, {
+    ...events,
+    quick: event => { backToEvent(); events.quick(event); },
+    host: event => { backToEvent(); events.host(event); },
+  }, $('m-event'), eventControl) : null;
+  function openEvent(opener: HTMLElement = eventControl()): void { eventDialog?.open(opener); }
+  $('m-event').addEventListener('click', () => openEvent($('m-event')));
+  $('m-sign-event').addEventListener('click', () => openEvent($('m-sign-event')));
   $('m-sign-career').addEventListener('click', () => {
-    const closed = openMatchReason(ctx.openMatch);   // as the career on the play screen: a match in progress closes it (#2407)
+    const closed = openMatchReason(ctx.openMatch);   // as the career in the PLAY panel: a match in progress closes it (#2407)
     if (closed) { toast(closed); return; }
     el.dataset.returnFocus = 'm-sign-career'; ctx.career?.open('menu');
   });
@@ -364,7 +405,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     $('m-event-name').textContent = name;
     $('m-event-title').textContent = t('event.title');
     $('m-event-time').textContent = eventTimeLeft(event.endsAt, now);
-    chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${eventRemaining(event.endsAt, now)}`);   // the full sentence, as on the play banner
+    chip.setAttribute('aria-label', `${name}, ${t('event.title')}, ${eventRemaining(event.endsAt, now)}`);
   }
   const setText = (id: string, text: string): void => { if ($(id).textContent !== text) $(id).textContent = text; };
   /**
@@ -433,7 +474,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     renderNews();
     openMatch?.render();
     renderAgain();
-    renderEvent();
+    renderEvent(); eventDialog?.render();
     renderSign();
     renderWeek();
     weekend.render();
@@ -454,7 +495,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     const suffix = line ? ` · ${t(line.text)}` : '';
     pill.dataset.accountState = suffix;
     if (pill.dataset.label) pill.setAttribute('aria-label', pill.dataset.label + suffix);
-    const mayNudge = enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    const mayNudge = !covered && enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (!mayNudge) dismissNudge();
     else if (nudge.hidden && ctx.accountNudge?.due) {
       nudge.hidden = false;
@@ -489,7 +530,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
     tooltips.forEach(tip => tip.refresh());
     syncOffer();
     const back = el.dataset.returnFocus;
-    if (back && visible()) { delete el.dataset.returnFocus; el.querySelector<HTMLElement>(`#${back}`)?.focus(); }
+    if (back && !covered && visible()) { delete el.dataset.returnFocus; el.querySelector<HTMLElement>(`#${back}`)?.focus(); }
   }
   function openWardrobe(): void {
     if (!ctx.session.profile) { toast(t('menu.main.inventoryLockedToast')); return; }
@@ -498,8 +539,19 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): ScreenHand
   $('m-inv1').addEventListener('click', openWardrobe);
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
+  // The weekly event and the weekend bonus change at a minute boundary (#1953): drawn again once per new minute while the menu shows, and on
+  // return to a visible tab. The start buttons of the event check it again at the click.
+  let minute = -1;
+  function refreshMinute(): void {
+    const now = events && visible() ? Math.floor(events.now() / 60_000) : minute;
+    if (now === minute) return;
+    minute = now;
+    renderEvent(); eventDialog?.render(); weekend.render();
+  }
+  const doc = el.ownerDocument;
   // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself. The signpost follows the clock and the light.
-  el.ownerDocument?.defaultView?.setInterval(() => { if (el.isConnected) { renderWeek(); if (visible()) renderSign(); } }, 1000);
-  const handle: ScreenHandle = { el, def: MAIN_MENU_DEF, render };
+  doc?.defaultView?.setInterval(() => { if (el.isConnected) { renderWeek(); refreshMinute(); if (visible()) renderSign(); } }, 1000);
+  if (events) doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') { minute = -1; refreshMinute(); } });
+  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent };
   return handle;
 }

@@ -23,7 +23,7 @@ export function createWeeklyEventPorts(d: {
   /** Why the bot start is closed, or null. */
   botBlocked?(): string | null;
   openEvent(): void;
-  /** Opens the status board for an event search; the event card sits on the play screen, so both pass `play` (#1666). */
+  /** Opens the status board for an event search; the event dialog stands on the home screen, so both pass `menu` (#1666, #3084). */
   openOnline(from: OnlineStatusOrigin): void;
 }) {
   let supported: WeeklyEventDescriptor | null = null;
@@ -59,13 +59,13 @@ export function createWeeklyEventPorts(d: {
     quick(event) {
       const active = onlineEvent(event);
       if (!active) return;
-      d.openOnline('play');
+      d.openOnline('menu');
       d.online.quick(active);
     },
     host(event) {
       const active = onlineEvent(event);
       if (!active) return;
-      d.openOnline('play');
+      d.openOnline('menu');
       d.online.host(eventRuleInputs(active, 'online'), active);
     },
   };

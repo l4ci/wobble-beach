@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { eventEnds, eventRemaining, eventRemainingShort, eventTimeLeft } from '../../../src/ui/components/weekly-event-entry';
+import { eventEnds, eventRemaining, eventTimeLeft } from '../../../src/ui/components/weekly-event-entry';
 import { EVENT_PRESETS_V3 } from '@wobble/shared/protocol';
 import { loadLang, setLang, t } from '../../../src/i18n';
 
@@ -9,16 +9,6 @@ it('shows days/hours and minutes near reset with injected time in both languages
   expect(eventRemaining(60000, 0)).toBe('1 minute left');
   await loadLang('de'); setLang('de');
   expect(eventRemaining(60000, 0)).toBe('Noch 1 Minute');
-});
-
-it('the banner countdown keeps only the largest unit (#1439)', async () => {
-  await loadLang('de'); setLang('de');
-  expect(eventRemainingShort(6 * 86400000 + 23 * 3600000, 0)).toBe('6 Tage');
-  expect(eventRemainingShort(86400000, 0)).toBe('1 Tag');
-  expect(eventRemainingShort(5 * 3600000 + 59 * 60000, 0)).toBe('5 Std.');
-  expect(eventRemainingShort(60000, 0)).toBe('1 Min.');
-  await loadLang('en'); setLang('en');
-  expect(eventRemainingShort(2 * 86400000, 0)).toBe('2 days');
 });
 
 /** 2 days 5 hours, 7 hours 37 minutes, 37 minutes: the three lengths of the short time (#2989). */

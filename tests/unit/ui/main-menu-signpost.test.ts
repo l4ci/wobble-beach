@@ -16,6 +16,11 @@ vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 beforeEach(() => { vi.mocked(toast).mockClear(); });
 afterEach(() => vi.unstubAllGlobals());
 
+// The real dialog needs a browser DOM; the time texts stay the real ones.
+vi.mock('../../../src/ui/components/weekly-event-entry', async original => ({
+  ...await original<typeof import('../../../src/ui/components/weekly-event-entry')>(), mountWeeklyEventDialog: () => ({ open() {}, render() {}, close() {}, dispose() {} }),
+}));
+
 const NOW = Date.parse('2026-11-19T12:00:00Z');
 const quest = (progress: number, receipt?: string): QuestInstance => ({ id: `q${progress}`, typeId: 'D01', slot: 'A', target: 3, gold: 5, progress, distinct: [], params: {}, ...(receipt && { receipt }) });
 const board = (...daily: QuestInstance[]): QuestState => ({ daily: { quests: daily }, weekly: { quests: [quest(3)] } }) as unknown as QuestState;
@@ -23,19 +28,19 @@ const board = (...daily: QuestInstance[]): QuestState => ({ daily: { quests: dai
 function menu(o: { profile?: object | null; games?: number; step?: number; purist?: boolean; quests?: QuestState | null; event?: boolean; daytime?: Daytime; openMatch?: MainMenuPorts['openMatch'] } = {}) {
   const tints = new Map<string, string>();
   const d = fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div'), toggleAttribute: () => true, style: { setProperty: (name: string, value: string) => { tints.set(name, value); } } }) });
-  const showQuests = vi.fn(), open = vi.fn(), openEvent = vi.fn(), show = vi.fn(), session = {
+  const showQuests = vi.fn(), open = vi.fn(), session = {
     profile: o.profile === undefined ? { id: 'p', inventory: [] } : o.profile, purist: !!o.purist, daytime: o.daytime ?? 'noon',
     stats: { p: { ...newProfileStats(), games: o.games ?? 4, careerStep: o.step ?? 0 } },
   };
   let state = o.quests === undefined ? board(quest(3, 'r'), quest(1), quest(3)) : o.quests, changed = (): void => {};
   const handle = mountMainMenu(d.root, fakePorts<MainMenuPorts>({
-    session, router: { show }, screens: { modeSelect: { render: vi.fn(), openEvent } }, actions: { showQuests }, career: { open, start: vi.fn() },
+    session, router: { show() {}, onShown() {} }, screens: { modeSelect: { render: vi.fn() } }, actions: { showQuests }, career: { open, start: vi.fn() },
     query: { features: visibleFeatures(session), itemSeasons: () => [] }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     quests: { view: () => ({ state, status: 'saved', pendingReceiptIds: [] }), subscribe: listener => { changed = () => { listener(); }; return () => {}; } },
     ...(o.event !== false && { weeklyEvent: { now: () => NOW } }), openMatch: o.openMatch,
   }));
   const boards = () => ['event', 'career', 'quests'].filter(id => !d.get(`m-sign-${id}`).hidden);
-  return { d, handle, boards, showQuests, open, openEvent, show, tints, setQuests: (next: QuestState) => { state = next; changed(); } };
+  return { d, handle, boards, showQuests, open, tints, setQuests: (next: QuestState) => { state = next; changed(); } };
 }
 
 describe('signpost of the home screen (#3083)', () => {
@@ -74,10 +79,9 @@ describe('signpost of the home screen (#3083)', () => {
     expect(boards()).toEqual(shown);
     expect(d.get('m-sign').hidden).toBe(shown.length === 0);
   });
-  it('opens the event details, the career and the quests of today', () => {
-    const { d, showQuests, open, openEvent, show } = menu();
-    d.get('m-sign-event').fire('click');
-    expect(show).toHaveBeenCalledWith('m-sub'); expect(openEvent).toHaveBeenCalledTimes(1);
+  // Its event board: main-menu-event.test.ts.
+  it('opens the career and the quests of today', () => {
+    const { d, showQuests, open } = menu();
     d.get('m-sign-career').fire('click');
     expect(open).toHaveBeenCalledWith('menu'); expect(d.get('m-step1').dataset.returnFocus).toBe('m-sign-career');
     d.get('m-sign-quests').fire('click');

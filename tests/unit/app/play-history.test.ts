@@ -40,12 +40,12 @@ describe('recording actual play starts', () => {
     expect(session.lastPlayedMode).toBe('online');
     expect(save).toHaveBeenCalledTimes(3);
   });
-  it('leaves a playtest out, and the first match of a new player still starts with it (#2982)', () => {
+  it('leaves a playtest out but for its tile, and the first match of a new player still starts with it (#2982)', () => {
     const session = fresh(), save = vi.fn(), before = { ...session.playCounts };
     session.firstMatch = 'due'; selectPlaytest(session, 1);
     recordStartedPlay(session, save);
     expect([session.playCounts, session.lastPlayedMode]).toEqual([before, null]);
-    expect(save).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledExactlyOnceWith(null, 'pt-bot');   // the PLAY panel opens on it again (#3084)
     expect(session.firstMatch).toBe('playing');
   });
   it('records a career match as career, not vs Bot (#1839)', () => {
@@ -58,7 +58,7 @@ describe('recording actual play starts', () => {
     recordStartedPlay(session, save);
     expect(session.playCounts).toMatchObject({ bot: 1, career: 2, event: 0 });
     expect(session.lastPlayedMode).toBe('career');
-    expect(save.mock.calls).toEqual([['career'], ['bot'], ['career']]);
+    expect(save.mock.calls).toEqual([['career', 'career'], ['bot', 'bot'], ['career', 'career']]);
   });
 });
 
@@ -74,7 +74,7 @@ it('persists only history, preserving preferences and tournament players across 
   const settings = { ...defaultSettings(), mode: 'tournament' as const, level: 2, playerColor: 'Rot' as const };
   const players = [{ name: 'Saved', color: 'Blau' as const, device: 'arrows' as const, profileId: null }];
   await repo.saveSettings(settings, players);
-  await Promise.all([persistStartedPlay(repo, 'online'), persistStartedPlay(repo, 'online'), persistStartedPlay(repo, 'event')]);
-  expect(await repo.loadSettings()).toEqual({ ...settings, playCounts: { ...settings.playCounts, online: 2, event: 1 }, lastPlayedMode: 'event' });
+  await Promise.all([persistStartedPlay(repo, 'online', 'ranked'), persistStartedPlay(repo, 'online', 'ranked'), persistStartedPlay(repo, 'event', null)]);
+  expect(await repo.loadSettings()).toEqual({ ...settings, playCounts: { ...settings.playCounts, online: 2, event: 1 }, lastPlayedMode: 'event', lastPlayTile: 'ranked' });
   expect(await repo.loadTourPlayers()).toEqual(players);
 });

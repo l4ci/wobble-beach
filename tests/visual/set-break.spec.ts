@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { expectMatchesRef } from './compare';
@@ -36,7 +37,7 @@ for (const locale of ['de-DE', 'en-US']) for (const [width, height] of [[1280, 8
     await page.evaluate(() => window.__wbDebug!.pinSeason(null));
     await page.evaluate(async () => { await document.fonts.ready; await document.fonts.load('64px "Luckiest Guy"'); window.__tick(5); });
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
-    await openPlay(page); await page.click('.modebtn[data-mode="2p"]'); await page.click('#m-play');
+    await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]'); await page.click('#m-play');
     const court = () => page.evaluate(() => {
       const { arena, daytime } = window.__wbDebug!.session();
       return { arena, daytime };

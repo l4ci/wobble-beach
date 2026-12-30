@@ -15,7 +15,7 @@ function dom() {
 }
 function context(profile: object | null, inventory = true) {
   const openInventory = vi.fn();
-  const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn() }, session: { profile, stats: {} }, query: { features: { inventory, replays: true, achievements: true } }, actions: { openInventory }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
+  const ctx = fakePorts<MainMenuPorts>({ router: { show: vi.fn(), onShown() {} }, session: { profile, stats: {} }, query: { features: { inventory, replays: true, achievements: true } }, actions: { openInventory }, deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }) });
   return { ctx, openInventory };
 }
 

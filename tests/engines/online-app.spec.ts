@@ -1,3 +1,4 @@
+import { clickTile, showTile } from '../support/play-panel';
 import { pickSetupInput } from '../visual/menu-entry';
 import { leaveFirstMatch } from '../support/first-match';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
@@ -70,10 +71,10 @@ const openPlay = async (page: Page) => {
 };
 const openLobby = async (page: Page) => {
   if (await page.locator('#m-online').evaluate(e => !(e as HTMLElement).hidden)) return;
-  await openPlay(page); await page.click('#oc-friend'); await shown(page, '#m-online');
+  await openPlay(page); await clickTile(page, '#oc-friend'); await shown(page, '#m-online');
 };
 /** Quick-Match as players start it: from the Online card of the play screen. */
-const quickMatch = async (page: Page) => { await openPlay(page); await page.click('#oc-quick'); };
+const quickMatch = async (page: Page) => { await openPlay(page); await clickTile(page, '#oc-quick'); };
 const profileOf = (page: Page) => page.evaluate(() => {
   const p = (JSON.parse(localStorage.getItem('bv.identities')!) as { name: string; color: string; skin: { id: string } }[])[0];
   return { name: p.name, color: p.color, skinId: p.skin.id };
@@ -202,7 +203,7 @@ test.describe('online duel in the app', () => {
       await openPlay(b.page);
       // Freeze before the second Quick action can pair and auto-start either peer.
       await freezeBoth(pages);
-      await b.page.click('#oc-quick');
+      await clickTile(b.page, '#oc-quick');
     }
     // The handshake runs in real time while only the app clock is driven: the wait ends on the state, the test timeout bounds it.
     await driveUntil(pages, async () => (await Promise.all(pages.map(phase))).every(p => p === 'playing'), 0);
@@ -1678,7 +1679,8 @@ test.describe('online duel in the app', () => {
 
     test('quick match and the code field are reachable on a phone in landscape', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0, { hasTouch: true, viewport: { width: 844, height: 390 } });
-      for (const [open, sel] of [[openPlay, '#oc-quick'], [openLobby, '#ol-join']] as const) {
+      const openOnline = async (page: Page) => { await openPlay(page); await showTile(page, '#oc-quick'); };
+      for (const [open, sel] of [[openOnline, '#oc-quick'], [openLobby, '#ol-join']] as const) {
         await open(a.page);
         await a.page.locator(sel).scrollIntoViewIfNeeded();
         await expect(a.page.locator(sel)).toBeInViewport();
@@ -1984,7 +1986,7 @@ test('an attempt whose online code failed to load says so, and the next one conn
 test('a quick match search shows no QR code', async ({ browser }) => {
   const { page } = await openApp(browser, 'QR Quick', 0);
   await openPlay(page);
-  await page.click('#oc-quick');
+  await clickTile(page, '#oc-quick');
   await expect(page.locator('#os-title')).toBeVisible();
   await expect(page.locator('#os-qr')).toBeHidden();
   await expect(page.locator('#os-qr svg')).toHaveCount(0);

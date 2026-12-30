@@ -16,7 +16,7 @@ function mount(opts: { accounts: boolean; signedIn?: boolean }) {
   d.get('m-profiles').hidden = true;   // closed in its markup, which the double does not read
   const openLeaderboard = vi.fn();
   const ctx = fakePorts<MainMenuPorts>({
-    router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
+    router: { show: vi.fn(), onShown() {} }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: newProfileStats() }, purist: false },
     cloud: { account: { ready: true, view: { enabled: opts.accounts, session: opts.signedIn ? { accountId: 'a' } : null }, open: vi.fn() }, friends: { incoming: () => 0, online: () => 0, poll: vi.fn() } },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: true, accountNudges: false } },
     actions: { openLeaderboard }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),

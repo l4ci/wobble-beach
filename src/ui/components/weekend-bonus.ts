@@ -16,7 +16,7 @@ async function loadMedal(): Promise<MedalCode> {
 }
 
 /**
- * The UTC weekend bonus on the home and play screens (#1968). The first load holds only this date check; the medal, its popup
+ * The UTC weekend bonus on the home screen (#1968). The first load holds only this date check; the medal, its popup
  * and their styles (`weekend-medal.ts`, #2992) are fetched when a weekend shows them, so the medal arrives a moment after the screen.
  * Display only: the credited match award owns the bonus fixed at match start.
  */
