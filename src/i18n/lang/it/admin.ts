@@ -161,7 +161,6 @@ export const itAdmin = {
   'admin.trial.back': 'Torna ai numeri',
   'admin.tab.system': 'Sistema',
   'admin.home.statistics': 'Vedi statistiche',
-  'admin.title': 'Admin',
   'admin.accountList.title': 'Ultima attività per account',
   'admin.accountList.hint': 'UUID degli account · attività più recenti prima · orari sconosciuti in fondo. Fino a 50 account per pagina. Aggiorna riparte dalla prima pagina. Gli orari possono essere in ritardo e non indicano chi è online ora.',
   'admin.accountList.unknown': 'Sconosciuto',

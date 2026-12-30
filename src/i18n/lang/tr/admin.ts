@@ -163,7 +163,6 @@ export const trAdmin = {
   'admin.trial.back': 'Sayılara dön',
   "admin.tab.system": "Sistem",
   "admin.home.statistics": "İstatistikleri gör",
-  "admin.title": "Admin",
   "admin.accountList.title": "Hesap başına son çevrimiçi",
   "admin.accountList.hint": "Hesap UUID'leri · en yeni kayıtlı etkinlik başta · bilinmeyen zamanlar sonda. Sayfa başına en fazla 50 hesap. Yenileme ilk sayfadan başlar. Zamanlar gecikmeli olabilir ve şu an çevrimiçi olunduğunu kanıtlamaz.",
   "admin.accountList.unknown": "Bilinmiyor",

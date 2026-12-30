@@ -1,5 +1,4 @@
 import { plAchievements } from './achievements';
-import { plAdmin } from './admin';
 import { plBoard } from './board';
 import { plBonusRun } from './bonus-run';
 import { plCosmetics } from './cosmetics';
@@ -12,4 +11,4 @@ import { plReferral } from './referral';
 import { plWatch } from './watch';
 
 /** The late part (#2951): texts of the screens fetched after the start. No text the start can show belongs here (`late-texts.test.ts`). */
-export const plLate = { ...plAchievements, ...plAdmin, ...plBoard, ...plBonusRun, ...plCosmetics, ...plCup, ...plFeedback, ...plLateScreens, ...plRanked, ...plWatch, ...plQuestsLate, ...plReferral };
+export const plLate = { ...plAchievements, ...plBoard, ...plBonusRun, ...plCosmetics, ...plCup, ...plFeedback, ...plLateScreens, ...plRanked, ...plWatch, ...plQuestsLate, ...plReferral };

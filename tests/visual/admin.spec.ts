@@ -3,6 +3,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { accountJson } from './panel-boot';
+import { pickLang } from './settings-lang';
 import type { AdminStats } from '../../packages/shared';
 import { expectBooted } from './wait-for-state';
 import { CONNECT_FAILURE_REASONS } from '../../packages/shared/src/protocol/connect-failure';
@@ -35,7 +36,7 @@ const stats: AdminStats = {
 const reportId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const reportReplay = replayFixture(600, { mode: 'online' }).doc;
 type Lang = 'de' | 'en' | 'da' | 'es' | 'fr' | 'it' | 'pl' | 'tr';
-async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true, publishedNames = false) {
+async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true, publishedNames = false, address = '') {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
   let botStats = stats.bots;
   const sets: { set: number; numbers: typeof MOVES_STANDARD }[] = [{ set: 1, numbers: MOVES_STANDARD }];
@@ -93,7 +94,7 @@ async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true
     if (path === '/api/admin/stats') return route.fulfill({ status: statsStatus, json: statsStatus === 200 ? { ...stats, bots: botStats, ...(trackingUnavailable ? { tracking: { coverage: 'unavailable' } } : {}) } : {} });
     return undefined;
   } });
-  await page.goto('/dist-cloud/index.html');
+  await page.goto(`/dist-cloud/index.html${address}`);
   await expectBooted(page);
   await page.locator('#boot-loading').waitFor({ state: 'detached' });
   return { errors, hits, sets, revoke() { admin = false; statsStatus = 403; }, fail() { statsStatus = 500; }, recover() { statsStatus = 200; trackingUnavailable = false; }, unavailable() { trackingUnavailable = true; }, bots(value: AdminStats['bots']) { botStats = value; } };
@@ -618,4 +619,63 @@ test('3065 a trial does not start when the page was left while its code loaded @
   await page.locator('#admin-tab-home').click(); await expect(page.locator('#admin-numbers')).toBeHidden();
   go(); await page.waitForLoadState('networkidle');
   expect(await phase()).toBe('menu'); await expect(page.locator('#m-admin')).toBeVisible(); await expect(page.locator('#trial-bar')).toBeHidden();
+});
+
+// #3129: the admin texts are a file of their own, which only the admin screens fetch.
+const ADMIN_TEXTS = /\/assets\/lang-(\w+)-admin-[\w-]{8}\.js$/;
+/** An admin text that is shown as its key. */
+const ADMIN_KEY = /\badmin\.[a-zA-Z]/;
+test('3129 the admin texts come with the first admin screen, and Settings stays on show meanwhile @desktop', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; }), asked: string[] = [];
+  await page.route(ADMIN_TEXTS, async route => { asked.push(ADMIN_TEXTS.exec(route.request().url())![1]!); await held; await route.continue(); });
+  const state = await setup(page, 'de', true, false, '?wblazy=1');
+  await openSettings(page);
+  await expect(page.locator('#r-admin')).toContainText('Admin');
+  await expect(page.locator('#r-admin')).not.toContainText(ADMIN_KEY);
+  expect(asked).toEqual([]);
+  await page.click('#settings-admin');
+  await expect.poll(() => asked).toEqual(['de']);
+  await expect(page.locator('#m-settings')).toBeVisible();   // no empty card while the texts are on their way
+  await expect(page.locator('#m-admin')).toHaveCount(0);
+  release();
+  await expect(page.locator('#m-admin')).toBeVisible();
+  await page.locator('#admin-tab-accounts').click();
+  await expect(page.locator('#admin-figures')).toContainText('Historische Konten');
+  expect(await page.locator('#m-admin').innerText()).not.toMatch(ADMIN_KEY);
+  expect(state.errors).toEqual([]);
+});
+
+test('3129 a language change after the admin screen brings its texts along @desktop', async ({ page }) => {
+  await setup(page, 'de', true, false, '?wblazy=1');
+  await openAdmin(page);
+  await expect(page.locator('#m-admin')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  const asked = page.waitForRequest(request => ADMIN_TEXTS.exec(request.url())?.[1] === 'pl');
+  await pickLang(page, 'Polish / Polski');
+  await asked;
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
+  await page.click('#settings-admin');
+  await expect(page.locator('#m-admin')).toBeVisible();
+  await page.locator('#admin-tab-accounts').click();
+  await expect(page.locator('#admin-figures dt').first()).toBeVisible();
+  const text = await page.locator('#m-admin').innerText();
+  expect(text).not.toMatch(ADMIN_KEY);
+  expect(text).not.toContain('Historische Konten');
+});
+
+test('3129 admin texts that fail to load say so, and the retry opens the screen @desktop', async ({ page }, info) => {
+  test.skip(info.project.name.startsWith('webkit'), 'WebKit keeps a failed module import');
+  await setup(page, 'de', true, false, '?wblazy=1');
+  await page.route(ADMIN_TEXTS, route => route.abort('internetdisconnected'));
+  await openAdmin(page);
+  const notice = page.locator('.toast-item', { hasText: 'Diese Ansicht konnte nicht laden' });
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#m-admin')).toHaveCount(0);
+  await page.unroute(ADMIN_TEXTS);
+  await notice.locator('.toast-action').click();
+  await expect(page.locator('#m-admin')).toBeVisible();
+  expect(await page.locator('#m-admin').innerText()).not.toMatch(ADMIN_KEY);
 });

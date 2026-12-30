@@ -8,8 +8,8 @@ import { checkSizeBudget, measureFirstLoads, measureStages } from '../../../scri
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
-type Limits = { menu: number; 'game-view': number; arenas: number; screen: number; language: number; parts: number };
-const LIMITS: Limits = { menu: 1000, 'game-view': 0, arenas: 0, screen: 1000, language: 1000, parts: 1000 };
+type Limits = { menu: number; 'game-view': number; arenas: number; screen: number; language: number; 'admin-texts': number; parts: number };
+const LIMITS: Limits = { menu: 1000, 'game-view': 0, arenas: 0, screen: 1000, language: 1000, 'admin-texts': 1000, parts: 1000 };
 
 /** The CSS of a two-subset font family, latin declared last as the build emits it. */
 const FONT_CSS = '@font-face{font-family:F;src:url(./ext.woff2) format("woff2");unicode-range:U+0100-02BA}'
@@ -19,7 +19,7 @@ function manifest(dist: string, extra: Record<string, unknown> = {}): void {
   writeFileSync(join(dist, '.vite/first-load.json'), JSON.stringify({
     version: 2, production: true, apiOrigin: '/api',
     entries: [{ name: 'index.html (de)', lang: 'de', files: ['index.html', 'main.js', 'font.woff2', 'main.js'] }],
-    stages: { 'game-view': [], arenas: [], screen: [{ name: 'stats', files: ['stats.js'] }], language: [{ name: 'de', files: ['de.js'] }], parts: [{ name: 'tophat', files: ['tophat.js'] }] },
+    stages: { 'game-view': [], arenas: [], screen: [{ name: 'stats', files: ['stats.js'] }], language: [{ name: 'de', files: ['de.js'] }], 'admin-texts': [{ name: 'de', files: ['de-admin.js'] }], parts: [{ name: 'tophat', files: ['tophat.js'] }] },
     unstaged: [],
     ...extra,
   }));
@@ -35,6 +35,7 @@ function fixture(limits: Partial<Limits> = {}, production = true): { dist: strin
   writeFileSync(join(dist, 'font.woff2'), '');
   writeFileSync(join(dist, 'stats.js'), 'hello');
   writeFileSync(join(dist, 'de.js'), '');
+  writeFileSync(join(dist, 'de-admin.js'), 'hello');
   writeFileSync(join(dist, 'tophat.js'), 'hello');
   manifest(dist, { production });
   const budgetFile = join(dist, 'budget.json');
@@ -72,6 +73,13 @@ describe('first-load gzip budget per stage', () => {
     expect(result.ok).toBe(false);
     expect(result.lines).toContain('OVER BUDGET: parts tophat by 1 gzip bytes');
     expect(result.lines).toContain(`To change a limit intentionally, review these sizes and edit stages.parts.gzipBytes in ${budgetFile}; commit that budget change.`);
+  });
+
+  it('fails one byte over the admin texts (#3129), whatever room the other texts have', () => {
+    const { dist, budgetFile } = fixture({ 'admin-texts': 24 });
+    const result = checkSizeBudget(dist, budgetFile);
+    expect(result.ok).toBe(false);
+    expect(result.lines).toContain('OVER BUDGET: admin-texts de by 1 gzip bytes');
   });
 
   it('fails when a lazy chunk belongs to no stage', () => {

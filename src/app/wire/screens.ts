@@ -58,7 +58,7 @@ import { mountTiltHud } from '../../ui/screens/tilt-hud';
 import type { mountSettings } from '../../ui/screens/settings';
 import { NEWS, type NewsEntry, type NewsText } from '../../data/news';
 import { bindReplayOpener } from '../replay-playback';
-import { loadLateTexts, loadPlaytestTexts, loadTeamTexts, t } from '../../i18n';
+import { loadAdminTexts, loadLateTexts, loadPlaytestTexts, loadTeamTexts, t } from '../../i18n';
 import { $ } from '../../ui/dom';
 import { toast, watchToastContext } from '../../ui/components/toast';
 import { installScrollFade } from '../../ui/components/scroll-fade';
@@ -296,7 +296,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const bindings = lazy.part(() => import('../../ui/screens/settings-bindings'));
   const settingsScreen = lazy.screen(SETTINGS_DEF, () => import('../../ui/screens/settings').then(m => () => m.mountSettings(cardwrap, uiCtx, zoomBar, bindings)), { target: () => null, retarget: () => {}, clear: () => {} }).handle;
-  const adminScreen = lazy.screen(ADMIN_DEF, () => import('../../ui/screens/admin').then(m => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
+  const adminScreen = lazy.screen(ADMIN_DEF, () => Promise.all([import('../../ui/screens/admin'), loadAdminTexts()]).then(([m]) => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
   // Back without a history entry to step onto: the origin's home screen.
   const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => uiCtx.home.back(from))), { from: () => 'direct' }).handle;
   // Public player profile (#2325): opened from a leaderboard name or a `#/p/<id>` link; without an entry to step back onto, home.

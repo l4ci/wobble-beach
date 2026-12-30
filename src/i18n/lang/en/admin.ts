@@ -162,7 +162,6 @@ export const enAdmin = {
   'admin.trial.back': 'Back to the numbers',
   'admin.tab.system': 'System',
   'admin.home.statistics': 'View statistics',
-  'admin.title': 'Admin',
   'admin.accountList.title': 'Last online per account',
   'admin.accountList.hint': 'Account UUIDs · newest recorded activity first · unknown times last. Up to 50 accounts per page. Refresh starts at the first page. Times can lag behind activity and do not prove someone is online now.',
   'admin.accountList.unknown': 'Unknown',
