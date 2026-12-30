@@ -36,6 +36,7 @@ canvas-arena-weeks single-sheet-atom
 canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
+canvas-champions-balls single-sheet-atom
 canvas-comet-balls single-sheet-atom
 canvas-crabs single-sheet-atom
 canvas-daytimes single-sheet-atom
@@ -117,6 +118,7 @@ home-account-signed-out composition
 goals-tabs composition
 home-ach-claims composition
 home-ach-claims-none composition
+home-champions-week composition
 home-news-playtest composition
 home-ocean-week composition
 home-space-week composition
@@ -416,6 +418,7 @@ tournament-setup composition
 trial-bar composition
 visibility-choice per-state-atom
 wardrobe-categories composition
+wardrobe-champions-week composition
 wardrobe-colors composition
 wardrobe-dismiss composition
 wardrobe-foot-line composition

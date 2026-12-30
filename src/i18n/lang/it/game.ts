@@ -111,6 +111,7 @@ export const itGame = {
   "ball.icecomet": "Cometa di ghiaccio",
   "ball.porthole": "Oblò",
   "ball.pearl": "Perla",
+  "ball.rosette": "Coccarda",
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
   "hud.speedup": "Palla +{n}%",

@@ -217,6 +217,7 @@ export const trMenu = {
   "menu.week.weekFairy": "Masal Haftası",
   "menu.week.weekSpace": "Uzay Haftası",
   "menu.week.weekOcean": "Okyanus Haftası",
+  "menu.week.weekChampions": "Şampiyon\u00adlar Haftası",
   "menu.week.until": "pazara kadar",
   "menu.week.lastDay": "son gün",
 

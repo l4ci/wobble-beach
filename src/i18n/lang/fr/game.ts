@@ -112,6 +112,7 @@ export const frGame = {
   "ball.icecomet": "Comète de glace",
   "ball.porthole": "Hublot",
   "ball.pearl": "Perle",
+  "ball.rosette": "Cocarde",
   "hud.time.nextPoint": "Point décisif",
   "hud.catchup": "Vitesse −{n} %",
   "hud.speedup": "Balle +{n} %",
