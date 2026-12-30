@@ -3,6 +3,7 @@ import { watchReach } from '../online-reach';
 import { onlineMatch } from '../../game/online-match';
 import { onlineCode } from '../game-view-load';
 import { loadPlaytestCode } from '../playtest-load';
+import { loadTeamCode } from '../team-load';
 import type { AppReturns } from '../online/return-app';
 import type { CupReturn } from '../online/return';
 import { localStorageKv } from '../../storage/local-storage-repository';
@@ -84,7 +85,7 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
     matchCode: () => Promise.all([onlineCode.load(), h.returns.load()]), returns: () => h.returns.at,
-    playtestCode: () => loadPlaytestCode(h.input.inputApi, S),
+    playtestCode: () => loadPlaytestCode(h.input.inputApi, S), teamCode: () => loadTeamCode(h.input.inputApi, S),
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasonCalendar.local, now: () => performance.now(), wallNow: () => Date.now(),
     skinParts: pendingAllSkinParts,

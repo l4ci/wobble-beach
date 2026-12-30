@@ -29,7 +29,7 @@ export function runMatch(session: Pick<Session, 'mode' | 'matchVariant'>): RunMa
   return v?.kind === 'run' ? v : null;
 }
 /** A match that stays out of history, streaks and scores. Quests and achievements still count a match of a run (#3099). A playtest (#2982), a match of a run or a team match (#3000). */
-export const offRecord = (session: Parameters<typeof isPlaytest>[0]): boolean => isPlaytest(session) || runMatch(session) !== null || teamMatch(session) !== null;
+export const offRecord = (session: Parameters<typeof isPlaytest>[0] & Parameters<typeof teamMatch>[0]): boolean => isPlaytest(session) || runMatch(session) !== null || teamMatch(session) !== null;
 
 /** What the run learns when its match is left; read before the session forgets it. */
 export function runOutcome(s: Pick<Session, 'match' | 'giveUp' | 'pausedFrom'>): RunOutcome {

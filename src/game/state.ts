@@ -109,6 +109,8 @@ export interface OnlineConnectionFields {
  */
 export interface OnlineMatchFields {
   phase: OnlinePhase;
+  /** The four players of a match of two against two (#3000); null in every other match. */
+  team: Extract<MatchVariant, { kind: 'team' }> | null;
   endReason: OnlineEnd | null;
   /** What to tell the player when the match ended abnormally; '' otherwise. */
   message: string;
@@ -214,7 +216,7 @@ export function freshOnlineConnection(): OnlineConnectionFields {
 export function freshOnlineMatch(): OnlineMatchFields {
   const afkProtocol = createAfkProtocol();
   return {
-    phase: 'idle', endReason: null, message: '', rng: null, runner: null, tickDeps: null, onEnd: null, settleAt: null, held: [], checkpoints: new Map(),
+    phase: 'idle', team: null, endReason: null, message: '', rng: null, runner: null, tickDeps: null, onEnd: null, settleAt: null, held: [], checkpoints: new Map(),
     channel: null, lockstep: null, delay: 0, seed: 0, daytime: 'noon', seasons: [], build: '', now: idleClock, present: alwaysPresent, peerGone: neverGone,
     control: null, connectionAlive: false, afkProtocol, afk: afkView(afkProtocol), terminal: createOnlineTerminal(), afkEnd: null, departureEnd: null, rating: null, departure: null, forfeitWinner: null, forfeitRecorded: false,
     pauseLocal: null, pauseRemote: null, pauseSince: null, reconnectSince: null, reconnectWindow: 60_000, heardAt: 0, goneSince: 0, returning: false, returned: false, away: [0, 0], reconnectLeft: 0, stopControl: null,

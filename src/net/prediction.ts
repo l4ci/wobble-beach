@@ -2,23 +2,24 @@ import { equal } from '../sim/input-frame';
 import { newMatchState, stepMatch } from '../sim/match';
 import { seededRng, type SeededRng } from '../sim/rng';
 import { copyMatch } from '../sim/snapshot';
-import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
+import type { InputFrame, MatchConfig, MatchState, PerPlace } from '../sim/types';
 import type { Lockstep } from './lockstep';
+import type { ToPlaces } from './seats';
 
 /** Exact positions before the last simulated tick of the shown world. Kept separate from mutable sim objects. */
 export interface PreviousPositions {
   readonly frame: number;
   readonly ball: Readonly<{ x: number; y: number }>;
-  readonly blobs: readonly [Readonly<{ x: number; y: number }>, Readonly<{ x: number; y: number }>];
+  readonly blobs: Readonly<PerPlace<Readonly<{ x: number; y: number }>>>;
 }
 
 export function capturePositions(m: MatchState): PreviousPositions {
   return { frame: m.frame, ball: { x: m.ball.x, y: m.ball.y },
-    blobs: [{ x: m.blobs[0].x, y: m.blobs[0].y }, { x: m.blobs[1].x, y: m.blobs[1].y }] };
+    blobs: m.blobs.map(b => ({ x: b.x, y: b.y })) as PerPlace<{ x: number; y: number }> };
 }
 
 /** One reusable world, rebuilt from canonical state and RNG. Events never escape this path. */
-export function createPrediction(match: MatchState, cfg: MatchConfig, rng: SeededRng, lockstep: Lockstep) {
+export function createPrediction(match: MatchState, cfg: MatchConfig, rng: SeededRng, lockstep: Lockstep, toPlaces: ToPlaces = pair => pair) {
   const preview = newMatchState([[match.blobs[0].color, match.blobs[0].light], [match.blobs[1].color, match.blobs[1].light]], [match.blobs[0].name, match.blobs[1].name]);
   const previewRng = seededRng(0);
   let previousPositions: PreviousPositions | null = null;
@@ -47,7 +48,7 @@ export function createPrediction(match: MatchState, cfg: MatchConfig, rng: Seede
         if (!inputs) break;
         previous.set(tick, inputs);
         previousPositions = capturePositions(preview);
-        stepMatch(preview, cfg, inputs, previewRng); steps++;
+        stepMatch(preview, cfg, toPlaces(inputs), previewRng); steps++;
       }
       return { steps, corrections };
     },

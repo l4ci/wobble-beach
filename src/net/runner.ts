@@ -6,6 +6,7 @@ import type { InputFrame, MatchConfig, MatchState } from '../sim/types';
 import type { Channel } from './channel';
 import { createClockAlign } from './clock-align';
 import type { Lockstep } from './lockstep';
+import type { ToPlaces } from './seats';
 import { createDiagnostics, type NetStats } from './diagnostics';
 import { capturePositions, createPrediction, type PreviousPositions } from './prediction';
 
@@ -21,6 +22,8 @@ export interface RunnerOptions {
   matchId?: number;
   lockstep: Lockstep;
   channel: Channel;
+  /** Who moves which wobble; default: the host the left one, the guest the right one. */
+  toPlaces?: ToPlaces;
   /** Called once per tick and never while waiting, so a `jumpPressed` edge stays in the sampler until it can go out. */
   sampleLocal: (tick: number) => InputFrame;
   /** Called once per confirmed tick, in order, with both sides' real (never predicted) frames: what the AFK clock watches. Must not sample. */
@@ -74,14 +77,14 @@ export interface Runner {
   dispose(): void;
 }
 
-export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, held, maxPredictionTicks = 8, now = () => 0, matchId = 0, tickMs = 1000 / 60, startDelayMs = 0, aligned = () => false }: RunnerOptions): Runner {
+export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, onInputs, onEvents, onDesync, held, maxPredictionTicks = 8, now = () => 0, matchId = 0, tickMs = 1000 / 60, startDelayMs = 0, aligned = () => false, toPlaces = pair => pair }: RunnerOptions): Runner {
   if (!Number.isInteger(maxPredictionTicks) || maxPredictionTicks < 0 || maxPredictionTicks > 8) throw new RangeError('prediction limit');
   const clock = createClockAlign({ delay: lockstep.delay, tickMs, now }), startsAt = now() + startDelayMs;
   const diagnostics = createDiagnostics(channel, now, matchId, clock.answered);
   let next = 0;
   let confirmed = 0, maxProvisionalTicks = 0;
   let disposed = false;
-  const prediction = createPrediction(match, cfg, rng, lockstep);
+  const prediction = createPrediction(match, cfg, rng, lockstep, toPlaces);
   prediction.rebuild(0, 0, false);
   let previousPositions: PreviousPositions | null = null;
   let stepped = 0;
@@ -116,7 +119,7 @@ export function createRunner({ match, cfg, rng, lockstep, channel, sampleLocal, 
       let events: SimEvent[] = [];
       if (!isFrozen()) {
         previousPositions = capturePositions(match);
-        stepped++; events = stepMatch(match, cfg, inputs, rng);
+        stepped++; events = stepMatch(match, cfg, toPlaces(inputs), rng);
       }
       const tick = confirmed++;
       onInputs?.(tick, inputs);
