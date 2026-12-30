@@ -425,7 +425,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify(facts)}`);
     expect(facts.viewport).toEqual([width, height]);
     expect(facts.defaultScroll, 'default room cards fit without scrolling').toBe(0);
-    expectPx(facts.codeHeight, 32, facts.k, 'room code height');   // measured at 1280x800: 38.390625 for 32 x 1.2
+    expectPx(facts.codeHeight, 40, facts.k, 'room code height');   // the control height of the menu style (#3078)
     expect(facts.columns).toBe(width >= 640 ? 2 : 1);
     expect(facts.setsOptions).toBe(3);
     expect(facts.overflow).toBe(false);

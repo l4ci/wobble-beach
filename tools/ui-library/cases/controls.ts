@@ -264,7 +264,7 @@ export const controls: LibraryCase[] = [
 
     capabilities: 'Native browser keyboard and pointer.',
     expectations: [
-      { state: 'buttons', selector: '[data-state="buttons"] .btn.primary' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger' }, { state: 'buttons', selector: '[data-state="buttons"] .btn:disabled' },
+      { state: 'buttons', selector: '[data-state="buttons"] .btn.primary' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger' }, { state: 'buttons', selector: '[data-state="buttons"] .btn.danger-fill' }, { state: 'buttons', selector: '[data-state="buttons"] .btn:disabled' },
       { state: 'chips', selector: '[data-state="chips"] .chip.on' }, { state: 'tabs', selector: '[data-state="tabs"] .tabrow [role="tab"][aria-selected="true"]', role: 'tab' },
       { state: 'switch', selector: '[data-state="switch"] .swt[aria-checked="true"]', role: 'switch' }, { state: 'help-button', selector: '[data-state="help-button"] .helpbtn' }, { state: 'close-x', selector: '[data-state="close-x"] .pclose' },
       { state: 'range-number', selector: '[data-state="range-number"] input[type="range"]' }, { state: 'range-number', selector: '[data-state="range-number"] output', text: '7' },
@@ -286,7 +286,7 @@ export const controls: LibraryCase[] = [
         wrap.append(label, host); root.append(wrap); build(host);
       };
       const markup = (host: HTMLElement, html: string): void => { host.innerHTML = html; };
-      cell('buttons', host => markup(host, '<button class="btn" type="button">Button</button><button class="btn primary" type="button">Primary</button><button class="btn danger" type="button">Danger</button><button class="btn" type="button" disabled>Disabled</button>'));
+      cell('buttons', host => markup(host, '<button class="btn" type="button">Button</button><button class="btn primary" type="button">Primary</button><button class="btn danger" type="button">Danger</button><button class="btn danger-fill" type="button">Confirm</button><button class="btn" type="button" disabled>Disabled</button>'));
       cell('focus', host => {
         markup(host, '<button class="btn focus" type="button">Button</button><button class="btn primary focus" type="button">Primary</button><input class="focus" type="text" aria-label="Name" value="Wobbler" size="10"><button class="helpbtn focus" type="button" aria-label="Hilfe">?</button><button class="pclose focus" type="button" aria-label="Schließen" style="position:static">Schließen</button>');
         const group = document.createElement('div'); group.className = 'chips'; host.append(group);

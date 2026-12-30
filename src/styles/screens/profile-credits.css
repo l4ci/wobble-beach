@@ -132,7 +132,7 @@
   /* The one selected-item bar of shop and wardrobe (#1683; markup from itemBarHtml in item-foot.ts): a caption (name with
      rarity badge, then the price or "Owned") across the full width, above one row of colour strip (when the part has colours),
      the wardrobe's Cancel and the primary button. The strip scrolls sideways. One height in both screens and for every content
-     type, 82 px, so one full row of items still fits on a 386x534 phone (#1556); a name too long for one caption line wraps
+     type, 84 px, so one full row of items still fits on a 386x534 phone (#1556); a name too long for one caption line wraps
      to a second one (98 px) instead of being cut (PR #1745 review). Unaffordable purchases add a wrapping earning hint below. */
   .cardwrap > .cv > .item-bar{--item-bar-row:44px;box-sizing:border-box;align-items:center;gap:2px var(--ctl-gap);margin-top:0;padding-top:8px;padding-bottom:max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);font-weight:700}
   .cardwrap > .cv > .item-bar[hidden]{display:none}

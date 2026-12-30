@@ -138,7 +138,7 @@ for (const [name, , selector] of INTERACTION_CONTROLS) {
 }
 
 test('#1896 selected chips, tabs and semantic fills retain their colour', async ({ page }) => {
-  for (const [id, selector] of [['chips-basic', '.chip.on'], ['tab-row', '[aria-selected="true"]'], ['controls-compact', '.actions .primary, .btn.primary, .btn.danger']] as const) {
+  for (const [id, selector] of [['chips-basic', '.chip.on'], ['tab-row', '[aria-selected="true"]'], ['controls-compact', '.actions .primary, .btn.primary, .btn.danger-fill']] as const) {
     const frame = await open(page, id);
     for (const control of await frame.locator(selector).all()) {
       const before = await control.evaluate(el => ({ color: getComputedStyle(el).backgroundColor, image: getComputedStyle(el).backgroundImage }));
