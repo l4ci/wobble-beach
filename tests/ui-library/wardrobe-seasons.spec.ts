@@ -57,3 +57,20 @@ test('owned seasonal tiles remain selectable next to unowned offers', async ({ p
   await frame.locator('#inv-cats [data-chip="ball"]').click();
   await expect(frame.locator('[data-part="ball:present"]')).toHaveCount(0);
 });
+
+for (const size of ['390x844', '320x568']) test(`each running season shows its ball inside its button, left of the name, at ${size} (#3137)`, async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1600 });
+  const frame = await openCase(page, 'wardrobe-season-new-year', { query: `&verify=off&viewport=${size}` });
+  const row = frame.locator('#inv-subcats .chip');
+  await expect(row).toHaveCount(2);
+  const measured = await row.evaluateAll(chips => chips.map(chip => {
+    const art = chip.querySelector<HTMLImageElement>('img.cat-art')!, name = document.createRange();
+    name.selectNodeContents(chip.lastChild!);
+    const a = art.getBoundingClientRect(), c = chip.getBoundingClientRect(), n = name.getBoundingClientRect();
+    return { src: art.src, square: Math.abs(a.width - a.height) < .5, inside: a.top >= c.top && a.bottom <= c.bottom && a.left >= c.left, clear: a.right <= n.left };
+  }));
+  for (const m of measured) expect(m).toMatchObject({ square: true, inside: true, clear: true });
+  expect(measured[0].src).not.toBe(measured[1].src);
+  // The category button shows the ball of the first season in the row.
+  expect(await frame.locator('#inv-cats [data-chip="seasons"] img.cat-art').getAttribute('src')).toBe(measured[0].src);
+});
