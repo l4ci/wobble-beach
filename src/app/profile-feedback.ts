@@ -13,8 +13,8 @@ import { itemLabel } from '../ui/item-label';
 import { cosmeticSetKey } from '../ui/text-keys';
 import { categoryOfItem } from '../profile/categories';
 import { cosmeticById } from '../data/items';
-import { unlockToastNote } from '../ui/components/achievement-row';
-import { t } from '../i18n';
+import { unlockToastNote } from '../ui/labels';
+import { t, withLateTexts } from '../i18n';
 import { refusalMessage } from './purchase-refusal';
 import type { BuyOutcome, NotBooked } from './economy-port';
 import { uiSound } from '../audio/ui-sounds';
@@ -44,7 +44,9 @@ export function createProfileFeedback(S: Parameters<typeof visibleFeatures>[0], 
     for (const u of unlocks) {
       // Read now: the booking of the match that reached the tier drops the server's reply before the toast fires.
       const gold = unlockGold(profileId, u);
-      setTimeout(() => toast({ gain: u.icon, title: u.title, sub: u.sub, note: unlockToastNote(visibleFeatures(S).progression ? gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }), 600);
+      const say = (title: string, sub: string): void => { toast({ gain: u.icon, title, sub, note: unlockToastNote(visibleFeatures(S).progression ? gold : 0), show, merge: { kind: `achievement-unlock:${profileId}` } }); };
+      // The names are late texts (#3122), and the home screen can unlock one before they are there. Without them the toast says "Goals".
+      setTimeout(() => { withLateTexts(() => { say(u.title, u.sub); }, () => { say(t('quests.title'), ''); }); }, 600);
     }
   }
 

@@ -3,11 +3,12 @@ import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
 import { emptyState } from '../components/empty-state';
-import { toast, type GainToast } from '../components/toast';
+import { toast } from '../components/toast';
 import { mountQrCode, preloadQr } from '../components/qr-code';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
-import { getLang, t } from '../../i18n';
+import { referralDate } from '../labels';
+import { t } from '../../i18n';
 
 /**
  * Content of "Invite friends" (#1703): the Friends screen mounts it under the list (#2888). The host owns the pane; `p` prefixes every id.
@@ -23,9 +24,6 @@ const inviteHtml = (p: string): string => `
       <span class="ref-actions"><button id="${p}-copy" type="button" class="btn" data-i18n="referral.copy"></button><button id="${p}-share" type="button" class="btn" data-i18n="referral.share"></button></span>
     </div>
     <div id="${p}-body"></div>`;
-
-/** The day of an invitation in the game's language. */
-export const referralDate = (ms: number): string => new Date(ms).toLocaleDateString(getLang(), { dateStyle: 'medium' });
 
 /** One invited player: the name (a neutral label when the server has none, also for a deleted account), the day, the matches and whether the gold was paid. */
 export function referralRow(row: ReferralRow): string {
@@ -47,11 +45,6 @@ export function referralBody(view: ReferralView, p = 'ref'): string {
   const list = reply.rows.length === 0 ? emptyState({ icon: 'achievement:people', text: t('referral.empty'), textClass: 'ref-empty' })
     : `<ol class="ref-list" aria-labelledby="${p}-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
   return `${head}<h3 class="ref-title" id="${p}-list-title">${esc(t('referral.list'))}</h3>${list}`;
-}
-
-/** The reward toast at the next visit (`unseen` paid invitations); a tap opens the Friends screen. `show` hides it in Purist. */
-export function referralRewardToast(unseen: number, open: () => void, show: () => boolean): GainToast {
-  return { gain: 'achievement:people', title: t('referral.toast'), sub: t('referral.toastSub', { n: unseen }), action: { label: t('screens.common.noticeView'), run: open }, show };
 }
 
 export interface ReferralPorts { cloud?: { referrals: ReferralUi } | null }
