@@ -101,14 +101,6 @@
 .ac-foot .actions:has(.dzbox:not([hidden])){flex:1 0 100%}
 .ac-foot .legal-links{margin:0}
 
-/* The own public profile: who sees it, and its link. */
-.pl-own{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;margin:0 0 12px;color:var(--ink)}
-.pl-own[hidden]{display:none}
-#pl-own-note{display:contents}
-#pl-own-text{flex:1 1 260px;font-weight:600;font-size:16px;line-height:1.35}
-#m-player .pl-own .primary{background:linear-gradient(#fff09a,var(--sun))}
-#pl-own-note[hidden]{display:none}
-
 @media (max-width:640px){
   .me-hero{--fig:120px;min-height:140px;padding:8px 10px 8px 37%}
   .ac-pitch{left:41%;right:12px;top:16px;gap:9px}

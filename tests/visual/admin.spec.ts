@@ -314,7 +314,7 @@ test('2374 published player names link to profiles, hidden and unpublished rows 
   await page.screenshot({ path: test.info().outputPath('admin-account-names.png') });
   await link.click();
   await expect(page).toHaveURL(/#\/p\/AAAAAAAAAAAAAAAAAAAAAA$/);
-  await expect(page.locator('#m-player .pcard-name')).toContainText('Ada <Beach>');
+  await expect(page.locator('#m-player .me-name')).toContainText('Ada <Beach>');
   expect(state.errors).toEqual([]);
 });
 

@@ -7,12 +7,11 @@ import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, Leaderboa
 import type { ScreenRegistry } from '../contracts/screen-registry';
 import type { SessionQuery, SessionView } from '../contracts/session';
 import { isPublicId, LEADERBOARD_PODIUM, RANKED_MODES, type BoardContinent, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared/protocol';
-import { COLOR_NAMES, COLORS, DEFAULT_COLOR } from '../../data/colors';
+import { COLORS } from '../../data/colors';
 import { countryName } from '../../data/countries';
-import { normSkinRef } from '../../data/items';
 import type { ResultFigure } from '../../render/skins/item-image';
 import type { ScreenRouter } from '../router';
-import { beachFigure, beachPicture, paintBeachPictures } from '../components/beach-picture';
+import { beachFigure, beachPicture, paintBeachPictures, lookFigure } from '../components/beach-picture';
 import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
 import { emptyState } from '../components/empty-state';
@@ -140,8 +139,7 @@ export function podiumFigures({ reply }: LeaderboardView, scope: LeaderboardScop
   return (reply ? boardOf(reply, scope).top : []).slice(0, LEADERBOARD_PODIUM).flatMap(({ you, look }, i) => {
     const side = i === 2 ? 1 : 0;
     if (you) return { ...own, side };
-    const color = COLOR_NAMES.find(name => name === look?.color) ?? DEFAULT_COLOR;
-    return look ? { ...own, skin: normSkinRef({ id: look.skin, parts: [...look.parts] }), fill: COLORS[color][0], side } : [];
+    return look ? { ...lookFigure(look, own.face, own.colorEffects), side } : [];
   });
 }
 

@@ -1,4 +1,4 @@
-import { STAT_ICON_NAMES, C, U, at } from '../obligations.ts';
+import { C, U, at } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 import { caseDeclaration, kase } from '../case-declaration.ts';
 
@@ -8,7 +8,6 @@ export const caseDecls = [
   kase('stats-stats', 'stats', 'wins', 'facts', 'play', 'opponents', 'pause'),
   kase('stats-empty', 'empty', 'empty-pause'),
   kase('stats-numbers', 'high', 'no-result', 'only-wins', 'only-losses'),
-  kase('stats-icons', ...STAT_ICON_NAMES.map(n => `icon-${n}`)),
   kase('stats-achievements', 'achievements', 'order-claimable', 'order-progress', 'order-complete', 'order-untouched', 'order-undiscovered'),
   kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done', 'row-discoveries', 'row-not-in-run'),
   kase('stats-achievement-run-wins', 'run-wins-none', 'run-wins-1', 'run-wins-10', 'run-wins-100'),
@@ -28,10 +27,6 @@ export const obligations: readonly Obligation[] = [
   at(`${C}achievement-list.ts`, 'ui-module', 'achievement list', ['achievements'], ['stats-achievements']),
   at(`${C}stats-overview.ts`, 'ui-module', 'component module', ['wins', 'facts', 'play', 'opponents', 'empty', 'high'], ['stats-stats', 'stats-empty', 'stats-numbers']),
   at(`${C}stats-overview.ts`, 'control:button#st-play', 'way to the Play menu', ['empty', 'empty-pause'], ['stats-empty']),
-  at(`${C}stat-tile.ts`, 'ui-module', 'component module', ['icon-points'], ['stats-icons']),
-  at(`${C}stat-icons.ts`, 'ui-module', 'component module', ['icon-net'], ['stats-icons']),
-  ...STAT_ICON_NAMES.map(n => at('src/render/icons/stat-registry.ts', `state:StatIconId.${n}`, 'stat icon', [`icon-${n}`], ['stats-icons'])),
-  ...STAT_ICON_NAMES.map(n => at('src/render/icons/stat-registry.ts', `registry:STAT_ICON_PATHS.${n}`, 'stat icon path', [`icon-${n}`], ['stats-icons'])),
   at(`${C}achievement-row.ts`, 'ui-module', 'achievement row', ['row-locked', 'row-in-progress', 'row-done', 'row-not-in-run'], ['stats-achievement-rows']),
   // #1406, #2937: the claim button, the tier amounts and the smaller amounts of what only the game can report.
   at(`${C}achievement-row.ts`, 'control:button.ach-claim', 'achievement claim button', ['row-claimable', 'claimed', 'claim-focus', 'pause-no-claim', 'claim-offline', 'server-behind', 'mixed-gold', 'server-count', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'], ['stats-achievement-claim', 'stats-achievement-claim-offline', 'stats-achievement-no-gold']),

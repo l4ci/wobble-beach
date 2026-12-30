@@ -54,27 +54,19 @@ describe('2926 public profile', () => {
     stats: { matches: 48, wins: 31, bestStreak: 7, onlineWins: 12, smashes: 156, seconds: 9000 },
   };
   const card = (p: Partial<PublicProfile>): string => profileCard({ state: 'public', profile: { ...profile, ...p } });
-  const boxes = (html: string): string[] => [...html.matchAll(/<li class="pcard-mode"[^>]*>(.*?)<\/li>/gs)].map(m => words(m[1]!));
+  /** The labels after the level. */
+  const labels = (p: Partial<PublicProfile>): string[] => [...card(p).matchAll(/<span class="me-tag[^>]*>(.*?)<\/span>/g)].map(m => words(m[1]!)).slice(1);
 
-  it('shows one box per rated mode with rank and rating, Classic first', () => {
-    const both = boxes(card({ turbo: { rating: 1031, provisional: true, rank: 5 } }));
-    expect(both).toHaveLength(2);
-    expect(both[0]).toMatch(/Classic.*3.*1650/);
-    expect(both[1]).toMatch(/Turbo.*5.*1031/);
-    expect(both[1]).toContain(t('screens.publicProfile.provisional'));
-    expect(both[0]).not.toContain(t('screens.publicProfile.provisional'));
+  it('shows one label per rated mode with rank and rating, Classic first', () => {
+    expect(labels({ turbo: { rating: 1031, provisional: true, rank: 5 } })).toEqual(['Classic #3 \u00b7 1650', 'Turbo #5 \u00b7 1031 ?']);
   });
-  it('a player with Turbo alone has the Turbo box alone, without the general rank', () => {
-    const html = card({ rating: null, rank: null, turbo: { rating: 1031, provisional: false, rank: null } });
-    expect(boxes(html)).toHaveLength(1);
-    expect(boxes(html)[0]).toContain(t('screens.publicProfile.unranked'));
-    expect(html).not.toContain('pcard-rank');
-    expect(html).not.toContain('pcard-rating"');
+  it('a player with Turbo alone has the Turbo label alone, without the general rank', () => {
+    const turbo = { rating: 1031, provisional: false, rank: null };
+    expect(labels({ rating: null, rank: null, turbo })).toEqual(['Turbo #\u2013 \u00b7 1031']);
+    expect(card({ rating: null, rank: null, turbo })).toContain(`title="${t('screens.publicProfile.unranked')}"`);
   });
-  it('is the card of today without a Turbo match, whether the server has Turbo on or off', () => {
-    const off = card({});
-    expect(card({ turbo: { rating: null, provisional: true, rank: null } })).toBe(off);
-    expect(off).toContain('pcard-rank');
-    expect(boxes(off)).toEqual([]);
+  it('is the card of one mode without a Turbo match, whether the server has Turbo on or off', () => {
+    expect(card({ turbo: { rating: null, provisional: true, rank: null } })).toBe(card({}));
+    expect(labels({})).toEqual([t('screens.profile.rank', { rank: 3 }), `${t('online.rating.label')} 1650`]);
   });
 });

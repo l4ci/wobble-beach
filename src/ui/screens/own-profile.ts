@@ -6,9 +6,9 @@ import type { EconomyPorts } from '../contracts/economy';
 import type { LeaderboardUi } from '../contracts/leaderboard';
 import type { Profile } from '../../config/types';
 import { closeButton } from '../components/close-button';
-import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
+import { beachPart, profileFigure } from '../components/beach-picture';
 import { profileRanks, rankLabel, rankTitle, type ModeRank } from '../components/profile-rank';
-import { flagOf } from '../components/slot';
+import { heroTag, profileHero } from '../components/profile-hero';
 import { statsOverviewHtml } from '../components/stats-overview';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, closestTarget, esc } from '../dom';
@@ -68,15 +68,12 @@ export function ownPublicId(cloud: { account: Pick<AccountUi, 'view'>; board: Pi
 
 /** The beach with the own wobble: name, flag, level, one label per rank and the way to the next level. `xp` null (Purist) leaves the numbers out. */
 export function ownHeroHtml(profile: Pick<Profile, 'name' | 'country'>, xp: number | null, ranks: readonly ModeRank[]): string {
-  let progress = '';
-  if (xp !== null) {
-    const { level, into, span, left } = levelProgress(xp);
-    const label = (rank: ModeRank): string => { const title = rankTitle(rank); return `<span class="me-tag me-rank"${title ? ` title="${esc(title)}"` : ''}>${esc(rankLabel(rank))}</span>`; };
-    progress = `<div class="me-tags"><span class="me-tag">${esc(t('screens.profile.level', { level }))}</span>`
-      + ranks.map(label).join('')
-      + `</div><div class="me-xp"><i style="width:${Math.round(1000 * into / span) / 10}%"></i><span>${esc(t('screens.ownProfile.xpLeft', { n: left, next: level + 1 }))}</span></div>`;
-  }
-  return beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'me-hero', content: `<div class="me-who"><h2 class="me-name">${esc(profile.name)} ${flagOf(profile.country)}</h2>${progress}</div>` });
+  const { name, country } = profile;
+  if (xp === null) return profileHero({ name, country, figure: true });
+  const { level, into, span, left } = levelProgress(xp);
+  return profileHero({ name, country, figure: true,
+    tags: [heroTag(esc(t('screens.profile.level', { level }))), ...ranks.map(rank => heroTag(esc(rankLabel(rank)), { className: 'me-rank', title: rankTitle(rank) }))],
+    below: `<div class="me-xp"><i style="width:${Math.round(1000 * into / span) / 10}%"></i><span>${esc(t('screens.ownProfile.xpLeft', { n: left, next: level + 1 }))}</span></div>` });
 }
 
 /**

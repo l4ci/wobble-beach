@@ -258,6 +258,9 @@ const PLAYER_PROFILE: PublicProfile = {
   stats: { matches: 48, wins: 31, bestStreak: 7, onlineWins: 12, smashes: 156, seconds: 9000 },
   look: { skin: 'spiky', parts: ['antlers'], color: 'Lila', ball: 'ball:swirl' },
 };
+/** The longest name and the highest numbers. */
+const LONG_PROFILE: PublicProfile = { ...PLAYER_PROFILE, name: 'Maximiliane Wobbel', level: 100, rating: 1650, rank: 12345,
+  stats: { matches: 246912, wins: 123456, bestStreak: 123456, onlineWins: 123456, smashes: 482100, seconds: 9999 * 3600 + 59 * 60 }, relation: 'friend', score: { won: 12345, lost: 12345 } };
 /** The mounted player screen: what its read port answers next (`null`: no answer, the read stays in flight) and its last read. */
 let player: { answer: PublicProfileRead | null; last: Promise<unknown>; handle: { open(id: string): void } } | null = null;
 const openWith = (answer: PublicProfileRead | null) => async (): Promise<void> => {
@@ -280,33 +283,37 @@ async function mountPlayerCase(fixture: FixtureContext): Promise<void> {
 }
 const playerCase: LibraryCase = {
   ...decl('player'), title: 'Player profile · every state', group: 'Screens', owners: ['m-player'],
-  description: 'The public profile of a player (#2325), opened from a leaderboard name or a #/p/ link, signed in or not. Layout A: the wobble of the player on the left in its equipped head shape, part, colour and ball, name with flag, level and rank pills, the rating with the provisional mark, and below six tiles of numbers the server counts: matches, win rate, best streak, online wins, smashes and play time. Loading, a profile that does not exist or is not public, and the offline line with Retry. The private card (name and "Private profile") is not reachable from the screen; the case shows the card itself. Production screen + fixture read port; nothing leaves the frame.',
+  description: 'The public profile of a player (#2325), opened from a leaderboard name or a #/p/ link, signed in or not. The look of My profile (#3138): the wobble of the player on the beach in its equipped head shape, parts and colour, with name, flag, level, rank and rating (a question mark while it is provisional); below, the card with wins, losses and the match facts, and plain tiles for smashes and online wins. Every state keeps the size of the picture. Loading, a profile that does not exist or is not public, and the offline line with Retry. The private card (name and "Private profile") is not reachable from the screen; the case shows the card itself. Production screen + fixture read port; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/player.ts', symbol: 'mountPlayer', selector: '#m-player' },
     { file: 'src/ui/components/profile-card.ts', symbol: 'profileCard', selector: '.pcard' },
+    { file: 'src/ui/components/profile-hero.ts', symbol: 'profileHero', selector: '.me-hero' },
   ],
   obligations: ['The read and its 200/404/429/5xx/network mapping are covered by tests/unit/app/public-profile.test.ts; the card per state, the zero and dash values and a profile without a look by tests/unit/ui/profile-card.test.ts; the #/p/ route by tests/unit/app/screen-routes.test.ts.'],
-  capabilities: 'Real player screen factory, profile card, statistics tiles, the game\'s wobble and ball renderer, flags and close X; the read port is the fixture one.',
+  capabilities: 'Real player screen factory, profile card, results card and number tiles, the game\'s wobble renderer, flags and close X; the read port is the fixture one.',
   expectations: [
-    { state: 'public', selector: '#m-player .pcard[data-state="public"] .pcard-name', text: 'Ada' },
-    { state: 'public', selector: '#m-player .pcard .pcard-wobble.drawn[aria-hidden="true"] canvas.pcard-look[data-ready]' },
-    { state: 'public', selector: '#m-player .pcard-stats [data-stat="games"] b', text: '48' },
-    { state: 'public', selector: '#m-player .pcard-stats [data-stat="winRate"] b', text: '65 %' },
-    { state: 'public', selector: '#m-player .pcard-stats [data-stat="streak"] b', text: '7' },
-    { state: 'public', selector: '#m-player .pcard-stats [data-stat="onlineWins"] .sl', text: key('ach.onlinewins.name') },
-    { state: 'public', selector: '#m-player .pcard-stats [data-stat="smashes"] b', text: '156' },
-    { state: 'public', selector: '#m-player .pcard-stats [data-stat="time"] b', text: '2 h 30 min' },
-    { state: 'public', selector: '#m-player .pcard-level', text: key('screens.profile.level', { level: 12 }) },
-    { state: 'public', selector: '#m-player .pcard-rank', text: key('screens.profile.rank', { rank: 2 }) },
-    { state: 'public', selector: '#m-player .pcard-rating .pcard-rating-value', text: '1688' },
-    { state: 'public', selector: '#m-player .pcard-rating .lb-prov[title]', text: '?' },
+    { state: 'public', selector: '#m-player .pcard[data-state="public"] .me-hero .me-name', text: 'Ada' },
+    { state: 'public', selector: '#m-player .me-hero > .beach-figure canvas[data-ready]', absent: '#m-player .me-xp' },
+    { state: 'public', selector: '#m-player .st-record [data-stat="wins"] b', text: '31' },
+    { state: 'public', selector: '#m-player .st-record [data-stat="losses"] b', text: '17' },
+    { state: 'public', selector: '#m-player .st-record [data-stat="rate"]', text: key('screens.stats.won', { pct: 65 }) },
+    { state: 'public', selector: '#m-player .st-record [data-stat="games"] b', text: '48' },
+    { state: 'public', selector: '#m-player .st-record [data-stat="streak"] b', text: '7' },
+    { state: 'public', selector: '#m-player .st-record [data-stat="time"] b', text: '2 h 30 min' },
+    { state: 'public', selector: '#m-player .st-tile[data-stat="online"] span', text: key('ach.onlinewins.name') },
+    { state: 'public', selector: '#m-player .st-tile[data-stat="smashes"] b', text: '156' },
+    { state: 'public', selector: '#m-player .me-tags > .me-tag:first-child', text: key('screens.profile.level', { level: 12 }) },
+    { state: 'public', selector: '#m-player .me-tags > .me-rank', text: key('screens.profile.rank', { rank: 2 }) },
+    { state: 'public', selector: '#m-player .me-tags > .pcard-rating', text: () => `${t('online.rating.label')} 1688?`, also: '#m-player .pcard-rating .lb-prov[title]' },
     { state: 'public', selector: '#cardwrap > .ptitle #m-title', text: key('screens.publicProfile.title') },
     { state: 'public', selector: '#pl-back.pclose', role: 'button', absent: '.pcard-retry' },
-    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '.pcard-rank', act: async () => {
+    { state: 'no-outfit', selector: '#m-player .me-hero > .beach-back + .me-who > .me-name', text: 'Ada', absent: '#m-player .beach-figure', act: openWith({ state: 'public', profile: { ...PLAYER_PROFILE, look: null } }) },
+    { state: 'long-name', selector: '#m-player .me-name', text: LONG_PROFILE.name, also: '#m-player .pcard-h2h', act: openWith({ state: 'public', profile: LONG_PROFILE }) },
+    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#m-player .me-tag', act: async () => {
       const { profileCard } = await import('../../../src/ui/components/profile-card');
       document.getElementById('pl-body')!.innerHTML = profileCard({ state: 'private', name: 'Ada' });
     } },
-    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-name', text: 'Ada' },
+    { state: 'private', selector: '#m-player .pcard[data-state="private"] .me-name', text: 'Ada' },
     { state: 'not-found', selector: '#m-player .pcard[data-state="not-found"] .pcard-status', text: key('screens.publicProfile.notFound'), absent: '.pcard-retry', act: openWith({ state: 'not-found' }) },
     { state: 'loading', selector: '#m-player .pcard[data-state="loading"][aria-busy="true"] .pcard-status[role="status"]', text: key('screens.publicProfile.loading'), act: openWith(null) },
     { state: 'offline', selector: '#m-player .pcard[data-state="offline"] .pcard-status', text: key('screens.publicProfile.offline'), act: openWith({ state: 'offline' }) },
@@ -315,21 +322,22 @@ const playerCase: LibraryCase = {
   mount: mountPlayerCase,
 };
 const CLASSIC_ONLY = { ...PLAYER_PROFILE, provisional: false, rating: 1650, rank: 3 }, TURBO = { rating: 1031, provisional: true, rank: 5 };
-const box = (mode: string, rest = ''): string => `#m-player .pcard-modes > .pcard-mode[data-mode="${mode}"]${rest}`;
-const NO_BOX = '.pcard-modes, .pcard-mode', NO_PILL = '.pcard-rank, .pcard-rating';
+const tag = (mode: string, rest = ''): string => `#m-player .me-tags > .me-rank.pcard-${mode}${rest}`;
+const NO_MODES = '#m-player :is(.pcard-classic, .pcard-turbo)', NO_RATING = '#m-player .pcard-rating';
 const playerModesCase: LibraryCase = {
   ...decl('player-modes'), title: 'Player profile · Classic and Turbo', group: 'Screens', owners: ['m-player'],
-  description: 'A player with a Turbo rating (#2926) has one box per rated mode with rank and rating, in place of the rank pill and the rating line. Without a Turbo match the card is the one of the other states, whether the server has Turbo on (`classic-only`) or off (`turbo-off`).',
+  description: 'A player with a Turbo rating (#2926) has one label per rated mode with rank and rating, in place of the labels of one mode; a dash stands for no rank. Without a Turbo match the card is the one of the other states, whether the server has Turbo on (`classic-only`) or off (`turbo-off`).',
   sources: [{ file: 'src/ui/components/profile-card.ts', symbol: 'profileCard', selector: '.pcard' }],
   obligations: ['The markup per state is covered by tests/unit/ui/ranked-modes.test.ts.'], capabilities: 'Real player screen factory and profile card; the read port is the fixture one.',
   expectations: [
-    { state: 'turbo-off', selector: '#m-player .pcard-rank', text: key('screens.profile.rank', { rank: 3 }), absent: NO_BOX, act: openWith({ state: 'public', profile: CLASSIC_ONLY }) },
-    { state: 'classic-only', selector: '#m-player .pcard-rank', text: key('screens.profile.rank', { rank: 3 }), absent: NO_BOX, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: { rating: null, provisional: true, rank: null } } }) },
-    { state: 'both', selector: box('classic', ' .pcard-mode-rank'), text: key('screens.profile.rank', { rank: 3 }), absent: NO_PILL, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: { ...TURBO, provisional: false } } }) },
-    { state: 'both', selector: box('turbo', ' .pcard-mode-rank'), text: key('screens.profile.rank', { rank: 5 }) },
-    { state: 'both-provisional', selector: box('turbo', ' .pcard-mode-rating'), text: () => `${t('online.rating.label')} 1031 \u00b7 ${t('screens.publicProfile.provisional')}`, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: TURBO } }) },
-    { state: 'both-inactive', selector: box('classic', ' .pcard-mode-rank'), text: key('screens.publicProfile.unranked'), act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, rank: null, turbo: TURBO } }) },
-    { state: 'turbo-only', selector: box('turbo', ':only-child .pcard-mode-rank'), text: key('screens.profile.rank', { rank: 5 }), absent: NO_PILL, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, rating: null, provisional: true, rank: null, turbo: TURBO } }) },
+    { state: 'turbo-off', selector: '#m-player .me-rank', text: key('screens.profile.rank', { rank: 3 }), absent: NO_MODES, act: openWith({ state: 'public', profile: CLASSIC_ONLY }) },
+    { state: 'classic-only', selector: '#m-player .me-rank', text: key('screens.profile.rank', { rank: 3 }), absent: NO_MODES, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: { rating: null, provisional: true, rank: null } } }) },
+    { state: 'both', selector: tag('classic'), text: 'Classic #3 \u00b7 1650', absent: NO_RATING, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: { ...TURBO, provisional: false } } }) },
+    { state: 'both', selector: tag('turbo'), text: 'Turbo #5 \u00b7 1031' },
+    { state: 'both-provisional', selector: tag('turbo'), text: 'Turbo #5 \u00b7 1031?', act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, turbo: TURBO } }) },
+    { state: 'both-inactive', selector: tag('classic', '[title]'), text: 'Classic #\u2013 \u00b7 1650', act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, rank: null, turbo: TURBO } }) },
+    { state: 'turbo-only', selector: tag('turbo'), text: 'Turbo #5 \u00b7 1031?', absent: `${tag('classic')}, ${NO_RATING}`, act: openWith({ state: 'public', profile: { ...CLASSIC_ONLY, rating: null, provisional: true, rank: null, turbo: TURBO } }) },
+    { state: 'long', selector: tag('classic'), text: 'Classic #12345 \u00b7 1650?', act: openWith({ state: 'public', profile: { ...LONG_PROFILE, turbo: { rating: 1031, provisional: true, rank: 12345 } } }) },
   ],
   mount: mountPlayerCase,
 };
@@ -387,7 +395,7 @@ const ownCase: LibraryCase = {
   capabilities: 'Real screen factory, the game\'s wobble renderer, flags and close X; account, board and leaderboard ports are the fixture ones, the actions are emitted as events.',
   expectations: [
     { state: 'public', selector: '#m-me .me-name', text: () => own!.model.ctx.session.profile!.name, also: '#m-me .me-hero canvas[data-ready]' },
-    { state: 'public', selector: '#m-me .me-rank', text: key('screens.profile.rank', { rank: 3 }), also: '#m-me .me-xp', absent: '#m-me .pcard-stats' },
+    { state: 'public', selector: '#m-me .me-rank', text: key('screens.profile.rank', { rank: 3 }), also: '#m-me .me-xp', absent: '#m-me .pcard' },
     { state: 'public', selector: '#me-edit', role: 'button', text: key('screens.ownProfile.edit') },
     { state: 'public', selector: '#pf-stats .st-tile', absent: '#me-stats' },
     { state: 'public', selector: '#me-public:not([hidden])', role: 'button', text: key('screens.ownProfile.public') },
@@ -431,7 +439,7 @@ const ownPageCase: LibraryCase = {
     { state: 'own-friends', selector: '#pl-own-text', text: key('screens.ownProfile.friendsNote'), also: '#pl-share:not([hidden])', act: ownPageState('friends') },
     { state: 'own-friends', selector: '#pl-change', role: 'button', text: key('screens.ownProfile.visibility') },
     { state: 'own-private', selector: '#pl-own-text', text: key('screens.ownProfile.privateNote'), also: '#pl-change', absent: '#pl-share:not([hidden])', act: ownPageState('private') },
-    { state: 'own-private', selector: '#m-player .pcard[data-state="private"] .pcard-name', text: 'Ada' },
+    { state: 'own-private', selector: '#m-player .pcard[data-state="private"] .me-name', text: 'Ada' },
   ],
   mount: mountOwnPageCase,
 };
@@ -477,7 +485,7 @@ const playerFriendsCase: LibraryCase = {
     { state: 'friends-mark', selector: '#m-player .pcard-h2h .pcard-h2h-matches', text: () => `\u00b7 ${t('screens.publicProfile.headToHeadMatches', { n: 21 })}` },
     { state: 'friend-unplayed', selector: '#m-player .pcard-h2h .pcard-h2h-value', text: '0 : 0', also: '#pl-friend .fr-mark', act: openFriendRead(withRelation('friend', false, { won: 0, lost: 0 })) },
     { state: 'friends-only', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#pl-friend button', act: openFriendRead({ state: 'friends-only', name: 'Ada', canRequest: false, relation: 'none' }) },
-    { state: 'friends-only', selector: '#m-player .pcard[data-state="private"] .pcard-name', text: 'Ada' },
+    { state: 'friends-only', selector: '#m-player .pcard[data-state="private"] .me-name', text: 'Ada' },
     { state: 'friends-only-add', selector: '#pl-friend button.fr-action[data-friend="add"]', text: key('screens.friends.add'), also: '#m-player .pcard[data-state="private"]', act: openFriendRead({ state: 'friends-only', name: 'Ada', canRequest: true, relation: 'none' }) },
     { state: 'self', selector: '#m-player .pcard[data-state="public"]', absent: '#pl-friend > *', act: openFriendRead(withRelation('self')) },
   ],

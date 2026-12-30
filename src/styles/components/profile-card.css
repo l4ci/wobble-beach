@@ -1,28 +1,12 @@
-/* Public profile card (#2325), layout A: the wobble slot on the left, name, pills and rating on the right, the six statistics
-   tiles (the statistics tiles, screens/stats.css) in a full row below. The pills are the display-only rule pills
-   (components/rule-pills.css), left-aligned here. A drawn slot holds the player's wobble on a solid ring. */
-.pcard{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:8px 0 12px;color:var(--ink)}
-.pcard-wobble{flex:none;width:96px;height:96px;border-radius:50%;background:var(--panel-light);border:3px dashed var(--panel-line);box-sizing:border-box}
-.pcard-meta{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.pcard-name{margin:0;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
-.pcard .rule-pills{justify-content:flex-start}
-.pcard-rating{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
-/* A friend's card (#2329): the head-to-head score under the rating, in the rating's type. */
-.pcard-h2h{margin:0;font-size:15px;font-variant-numeric:tabular-nums}
-.pcard-h2h-value{white-space:nowrap}
-.pcard-status{margin:0;font-size:15px;line-height:1.4}
-.pcard-wobble.drawn{border-style:solid;overflow:hidden;display:grid;place-items:center}
-/* base.css fixes every canvas over the screen (the court): the look is a static picture that hands touch on. */
-.pcard-look{position:static;display:block;width:100%;height:100%;touch-action:auto}
-.pcard-stats{--g:#2468b8;flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
-@media (min-width:520px){.pcard-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-/* A player with a Turbo rating (#2926): one box per rated mode, the name left, the rank right, the rating below; on a phone one under the other. */
-.pcard-modes{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
-.pcard-mode{display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0;box-sizing:border-box;padding:8px 12px;border:2px solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light);line-height:1.25}
-.pcard-mode-name{font:400 17px/1.2 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.3px}
-.pcard-mode-rank{font-size:17px}
-.pcard-mode-rating{font-size:14px;font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums}
-@media (min-width:520px){
-  .pcard-mode{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 12px;padding:10px 14px}
-  .pcard-mode-rating{grid-column:1/-1}
-}
+/* The profile of another player (#2325, #3138). The picture is the one of My profile (.me-hero, screens/profile.css), the numbers are its statistics (screens/stats.css). */
+.pcard{color:var(--ink)}
+.pcard-status{margin:0;font-weight:600;font-size:16px;line-height:1.35}
+/* A friend's profile (#2329): the head-to-head score between the picture and the results. */
+.pcard-h2h{margin-bottom:0;padding:10px 14px;font-variant-numeric:tabular-nums}
+.pcard-h2h :is(.pcard-h2h-value,.pcard-h2h-matches){white-space:nowrap}
+.pcard-tiles{margin-top:var(--space-3);grid-template-columns:repeat(2,minmax(0,1fr))}
+/* The bottom row: the friend action, or who sees the own profile and its link. */
+#pl-actions[hidden]{display:none}
+#pl-actions > div:not([hidden]),#pl-own-note:not([hidden]){display:contents}
+#pl-own-text{flex:1 1 260px;align-self:center;font-weight:600;font-size:16px;line-height:1.35}
+#pl-own-text:empty{display:none}

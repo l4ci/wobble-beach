@@ -390,7 +390,6 @@ stats-achievement-filter-empty composition
 stats-achievement-rows composition
 stats-achievement-run-wins composition
 stats-achievements composition
-stats-icons single-sheet-atom
 stats-origin composition
 stats-purist composition
 stats-seasonal-wardrobe composition

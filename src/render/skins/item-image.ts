@@ -53,7 +53,7 @@ export interface WornLook { skin: string; parts: readonly string[]; color: strin
 export const PROFILE_WOBBLE_SIZE = 160;
 
 /**
- * The player's wobble for the public profile card (#2325): the figure in its skin and colour, the ball at its feet, with the
+ * The player's wobble in a row of the friends list (#2325): the figure in its skin and colour, the ball at its feet, with the
  * game's renderer. Ids this client does not know (a newer client published them) fall back as the save codecs do: unknown
  * parts are dropped (`normSkinRef`), an unknown colour is the default colour, an unknown ball the default ball. Loads the
  * parts first; resolves once drawn.

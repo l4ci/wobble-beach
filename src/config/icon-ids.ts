@@ -6,7 +6,6 @@ export const COSMETIC_ICON_IDS = ['cosmetic:palette', 'cosmetic:hair', 'cosmetic
 export const MARK_ICON_IDS = ['mark:info', 'mark:lock', 'mark:dice', 'mark:person', 'mark:warning', 'mark:shopping', 'mark:left', 'mark:right', 'mark:fullscreen'] as const;
 export const ACTION_ICON_IDS = ['action:challenge', 'action:watch'] as const;
 export const FLAG_ICON_IDS = ['flag:DE', 'flag:AT', 'flag:CH', 'flag:NL', 'flag:BE', 'flag:FR', 'flag:IT', 'flag:ES', 'flag:PT', 'flag:GB', 'flag:IE', 'flag:DK', 'flag:SE', 'flag:NO', 'flag:FI', 'flag:PL', 'flag:CZ', 'flag:HU', 'flag:GR', 'flag:TR', 'flag:UA', 'flag:US', 'flag:CA', 'flag:MX', 'flag:BR', 'flag:AR', 'flag:JP', 'flag:KR', 'flag:CN', 'flag:IN', 'flag:AU', 'flag:NZ', 'flag:ZA', 'flag:XX'] as const;
-export const STAT_ICON_IDS = ['stat:net', 'stat:ball', 'stat:shield', 'stat:glass', 'stat:games', 'stat:wins', 'stat:losses', 'stat:rate', 'stat:streak', 'stat:points', 'stat:touches', 'stat:smash', 'stat:fault', 'stat:rally', 'stat:bot', 'stat:bracket', 'stat:clock', 'stat:coin'] as const;
 export const QUEST_ICON_IDS = ['quest:matches', 'quest:points', 'quest:touches', 'quest:wins', 'quest:sets', 'quest:smashes', 'quest:dates', 'quest:colors', 'quest:levels', 'quest:fallback', 'quest:coin', 'quest:check', 'quest:saving-clock'] as const;
 
 export const ICON_IDS = [
@@ -17,7 +16,6 @@ export const ICON_IDS = [
   ...MARK_ICON_IDS,
   ...ACTION_ICON_IDS,
   ...FLAG_ICON_IDS,
-  ...STAT_ICON_IDS,
   ...QUEST_ICON_IDS,
 ] as const;
 export type IconId = typeof ICON_IDS[number];

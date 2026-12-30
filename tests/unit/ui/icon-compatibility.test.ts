@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
-import { statIcon, type StatIconId } from '../../../src/ui/components/stat-icons';
 import { renderQuestIcon, QUEST_CHECK, questSavingMark, type QuestIconName, type QuestSavingMark } from '../../../src/ui/components/quest-icons';
 import { icon } from '../../../src/ui/components/icon';
 import { registry } from '../../../src/render/icons/quest-registry';
@@ -47,26 +46,6 @@ const expected = {
     "screensaver": "73c4fef6837404b707d6873f90ccc51ee553d1d1b974199aad91cab8c60e9e97",
     "unknown-achievement": "1ecd997834ae71c156576f701f239a37219c50db46ee9d109c138dfd3ae24dce"
   },
-  "stat": {
-    "net": "51f8965f23098b62bf8a3368d1936ce4a7e4fdb03ae6d225af54254fab057cd4",
-    "ball": "94e1a5b5e5309ef2bea546a818d09ff506738e2c27abe9cf64769ea2d65d43b6",
-    "shield": "4a02ddb32e24238afae0b186db316aadd9f05cfa4a20b12a1801df3fbeebadba",
-    "glass": "83d39f4f7026b62dfa3e5ef976c03c028b1cc74784d99279f7032b9b622eeeac",
-    "games": "2d63aafdde58ed15b25fe96170e2d066c822e5ac8efaf4dc7b7e5e2d567e6fc7",
-    "wins": "3dd9dbe2df93a94f1fc97264fdc277a9126cc57a4d1a1556503ee3f084a59c76",
-    "losses": "40e2e8ad5f2630afe40e9cb3a58821e2ffb75f766525dd70b2a2b828549628e7",
-    "rate": "4b81cf71e6380d46056d0710d0b107ae07e2c440c98c396ec4d5c058b5bc877e",
-    "streak": "cd1bc67a77647b4f00ce5d4215e22302fde707fa0cbb9a0283ce1f2ad198d2e9",
-    "points": "7ebce643f6a6a89f2a4c7280633580ebf10d33a87bf8f3a56b2765c8305127eb",
-    "touches": "94da365704da0c48cd446c7e474dca658d625f5602e73c987f59055f60d38d34",
-    "smash": "f373c2f6f007c4db42a9a78fee11e750c908f9ba59861e7e488bdc3f081f2274",
-    "fault": "bc9f21e812b20b4058c9ec05572534abc1b404d80890f672be48208b9d601204",
-    "rally": "002b7a39ee7d76c005a850dd05d105e09cc3564cb5dab0c17f8701d1cfd721c8",
-    "bot": "03f7d959b490802f7072cb5fe2f27d6d789eddd672ebeabecbb20e63a1562177",
-    "bracket": "a06c952687937954d1e132f2cc146f019aee4a0d097e21beda2d116788ec0f2f",
-    "clock": "ff54a75d50ee21c39d1fe4b82891d67c0c445917e0657370fe670107e9036793",
-    "coin": "edf99548914cfaf6fedbe4ddd42d40b6041974855a32c4f20ed0762875dfe0b6"
-  },
   "quest": {
     "matches": "9c20ea6ca610900a204a40af4b331174436d8012dd75f164b0b677e87f93f3fd",
     "points": "96c3dd6912e1acd69fa4e0099e3a7dddd106e4cfbacfe79b18ec0a4097273f4d",
@@ -84,9 +63,8 @@ const expected = {
   }
 } as const;
 const hash = (svg: string) => createHash('sha256').update(svg).digest('hex');
-it('preserves every existing achievement, stat and quest wrapper byte for byte', () => {
+it('preserves every existing achievement and quest wrapper byte for byte', () => {
   for (const [id, digest] of Object.entries(expected.achievement)) expect(hash(achievementGlyph(id)), id).toBe(digest);
-  for (const [id, digest] of Object.entries(expected.stat)) expect(hash(statIcon(id as StatIconId)), id).toBe(digest);
   for (const [id, digest] of Object.entries(expected.quest)) {
     const svg = id === 'QUEST_COIN' ? icon('quest:coin', registry, { inheritStyle: true }) : id === 'QUEST_CHECK' ? QUEST_CHECK
       : id === 'clock' ? questSavingMark(id as QuestSavingMark) : renderQuestIcon(id as QuestIconName);

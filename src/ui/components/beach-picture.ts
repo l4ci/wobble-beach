@@ -2,7 +2,9 @@ import type { BeachFrame, BeachMotif } from '../../render/beach-picture';
 import type { BeachSky } from '../../render/beach';
 import type { ResultFigure } from '../../render/skins/item-image';
 import type { Profile } from '../../config/types';
-import { COLORS } from '../../data/colors';
+import type { ProfileLook } from '@wobble/shared/protocol';
+import { COLOR_NAMES, COLORS, DEFAULT_COLOR } from '../../data/colors';
+import { normSkinRef } from '../../data/items';
 import { drawFigures } from './figure-canvases';
 
 export interface BeachPicture {
@@ -52,6 +54,10 @@ export function paintBeachPictures(root: ParentNode, looks: readonly ResultFigur
 /** A profile's wobble for `paintBeachPictures`; `colorEffects` is the skins feature (off in Purist mode). */
 export const profileFigure = (p: Pick<Profile, 'skin' | 'color'>, face: ResultFigure['face'], colorEffects: boolean): ResultFigure =>
   ({ skin: p.skin, fill: COLORS[p.color][0], face, side: 0, colorEffects });
+
+/** The wobble of another player in the look of the public profile. An item or a colour this version does not know falls back as the save codecs do. */
+export const lookFigure = (look: Omit<ProfileLook, 'ball'>, face: ResultFigure['face'], colorEffects: boolean): ResultFigure =>
+  ({ skin: normSkinRef({ id: look.skin, parts: [...look.parts] }), fill: COLORS[COLOR_NAMES.find(name => name === look.color) ?? DEFAULT_COLOR][0], face, side: 0, colorEffects });
 
 /**
  * Writes markup with beach pictures into `host` and paints it. Identical markup and looks keep the nodes and the drawn pictures: a

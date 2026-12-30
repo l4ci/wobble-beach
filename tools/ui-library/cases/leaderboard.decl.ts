@@ -9,8 +9,8 @@ export const caseDecls = [
   kase('leaderboard-hidden', 'hidden'),
   kase('leaderboard-podium', 'outfits', 'you', 'tie', 'no-look', 'two', 'unknown-items', 'turbo', 'country', 'tall-wide'),
   kase('leaderboard-modes', 'classic', 'turbo', 'turbo-loading', 'turbo-empty', 'turbo-inactive'),
-  kase('player', 'public', 'private', 'not-found', 'loading', 'offline'),
-  kase('player-modes', 'turbo-off', 'classic-only', 'both', 'both-provisional', 'both-inactive', 'turbo-only'),
+  kase('player', 'public', 'no-outfit', 'long-name', 'private', 'not-found', 'loading', 'offline'),
+  kase('player-modes', 'turbo-off', 'classic-only', 'both', 'both-provisional', 'both-inactive', 'turbo-only', 'long'),
   kase('own-profile-modes', 'turbo-off', 'classic-only', 'turbo-only', 'both', 'classic-inactive'),
   kase('own-profile', 'public', 'inactive', 'guest', 'long-name', 'purist'),
   kase('player-own', 'own-public', 'own-friends', 'own-private'),
@@ -39,6 +39,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}player.ts`, 'ui-module', 'screen module', ['public'], ['player']),
   at('src/ui/screens/defs.ts', 'screen:m-player', 'player screen', PLAYER_STATES, ['player']),
   at(`${C}profile-card.ts`, 'ui-module', 'profile card', PLAYER_STATES, ['player']),
+  at(`${C}profile-hero.ts`, 'ui-module', 'picture of a profile', PLAYER_STATES, ['player']),
   at(`${C}profile-card.ts`, 'control:button.pcard-retry', 'retry button', ['offline'], ['player']),
   // The own profile card (#2325 T4), opened by the home profile pill: signed in, inactive, guest, Purist.
   at(`${U}own-profile.ts`, 'ui-module', 'screen module', ['public', 'guest'], ['own-profile']),
