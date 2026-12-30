@@ -2,13 +2,16 @@ import { TICK_HZ } from '../config/constants';
 
 export interface FpsInfo { fpsShown: number; frameMs: number; /** false: the frame was not painted (draw cap), so an overlay must not be drawn on top of the old picture */ painted: boolean }
 
+/** Most ticks of one frame. The fastest match needs 10 for the 100 ms a frame counts at most. */
+const FRAME_TICKS_MAX = 20;
 /**
- * One frame of the fixed-step accumulator: `elapsed` ms (clamped to 100) are added, whole `dt` steps become ticks.
+ * One frame of the fixed-step accumulator: `elapsed` ms (clamped to 100) are added, whole `dt` steps become ticks, at most `FRAME_TICKS_MAX`; time beyond them is dropped.
  * `alpha` (0..1) is the remainder as a fraction of a tick: the draw blends previous -> current tick by it.
  */
 export function advanceClock(acc: number, elapsed: number, dt: number): { ticks: number; acc: number; alpha: number } {
   acc += Math.min(100, elapsed); let ticks = 0;
-  while (acc >= dt) { acc -= dt; ticks++; }
+  while (acc >= dt && ticks < FRAME_TICKS_MAX) { acc -= dt; ticks++; }
+  if (acc >= dt) acc = 0;
   return { ticks, acc, alpha: acc / dt };
 }
 

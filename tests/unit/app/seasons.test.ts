@@ -15,7 +15,7 @@ describe('seasons', () => {
     now = jul1;
     expect(s.current()).toEqual(activeSeasons(2026, 12, 24));
     s.refresh();
-    expect(s.current()).toEqual(activeSeasons(2026, 7, 1));
+    expect(s.current()).toEqual([]);   // summer is no season of a match (#3143)
   });
   it('a pin overrides the calendar; null pins no season', () => {
     const s = createSeasons({ now: () => dec24, matchSeasons: () => undefined });
@@ -34,6 +34,20 @@ describe('seasons', () => {
     expect(s.current()).toBe(online);
     online = undefined;
     expect(s.current()).toEqual([first]);
+  });
+});
+
+describe('spring, summer and autumn stay out of matches (#3143)', () => {
+  it.each([['spring', new Date(2027, 2, 1)], ['summer', new Date(2027, 6, 6)], ['autumn', new Date(2027, 10, 30)]] as const)('%s: on sale, but not a season of a match, a host or a pin', (id, day) => {
+    const s = createSeasons({ now: () => day, matchSeasons: () => undefined });
+    expect(itemSeasons(day)).toEqual([id]);
+    expect([s.current(), s.local()]).toEqual([[], []]);
+    s.refresh(); expect(s.current()).toEqual([]);
+    s.pin(id); expect([s.current(), s.local()]).toEqual([[], []]);
+  });
+  it('keeps the holiday and the theme week that run at the same time', () => {
+    const on = (m: number, d: number) => createSeasons({ now: () => new Date(2027, m - 1, d), matchSeasons: () => undefined }).local();
+    expect([on(10, 20), on(5, 17), on(12, 24)]).toEqual([['halloween'], ['weekSpace'], ['christmas', 'winter']]);
   });
 });
 
@@ -77,7 +91,7 @@ it('uses a fresh local acquisition calendar across rollover, independent of scen
     sky.pin('christmas');
     expect(itemSeasons()).toEqual(['winter']);
     vi.setSystemTime(new Date(2026, 2, 1, 0, 1));
-    expect(itemSeasons()).toEqual([]);
+    expect(itemSeasons()).toEqual(['spring']);
     expect(sky.current()).toEqual(['winter']);
     expect(itemSeasons(new Date(2026, 11, 1))).toEqual(['winter']);
   } finally { vi.useRealTimers(); }

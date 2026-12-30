@@ -207,8 +207,9 @@ const homeCases: LibraryCase[] = [
     viewports: { sign: { width: 1280, height: 800 }, 'sign-large': { width: 1920, height: 1080 }, 'sign-no-room': { width: 940, height: 760 } },
   },
   // Half a day off a whole number of days: the count is the same at every time of the day.
-  ...([['home-holiday', 'Home · holiday', 'christmas', 9, 'holiday-flag'], ['home-winter', 'Home · winter', 'winter', 60, 'winter-flag']] as const).map(([id, title, season, days, state]) =>
-    home(id, title, 'The flag of a holiday or of winter (#3142): the flag of a theme week with the ball of the season, its name and the days that are left. Of two that run at once it shows the one that ends first.',
+  ...([['home-holiday', 'Home · holiday', 'christmas', 9, 'holiday-flag'], ['home-winter', 'Home · winter', 'winter', 60, 'winter-flag'],
+    ['home-spring', 'Home · spring', 'spring', 92, 'spring-flag'], ['home-summer', 'Home · summer', 'summer', 45, 'summer-flag'], ['home-autumn', 'Home · autumn', 'autumn', 9, 'autumn-flag']] as const).map(([id, title, season, days, state]) =>
+    home(id, title, 'The flag of a holiday (#3142) or of one of the four long seasons (#3143): the flag of a theme week with the ball of the season, its name and the days that are left. Of two that run at once it shows the one that ends first.',
       { profile: true, weeklyEvent: true, seasons: [season], seasonHours: days * 24 - 12 }, [
         { state, selector: `#m-week:not([hidden])[data-week="${season}"] img[src^="data:"]` },
         { state: 'days-left', selector: '#m-week-end', text: () => t('menu.week.daysLeft', { n: days }) },

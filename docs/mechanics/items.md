@@ -448,3 +448,6 @@ Images use the game renderer. Generate one: `pnpm asset:item ball:present` (or a
 | ball:rosette | 110 | Shell | weekChampions | ![ball:rosette](../item-images/ball%253Arosette.png) |
 | ball:maskedball | 110 | Shell | weekHeroes | ![ball:maskedball](../item-images/ball%253Amaskedball.png) |
 | ball:pocketwatch | 110 | Shell | weekTime | ![ball:pocketwatch](../item-images/ball%253Apocketwatch.png) |
+| ball:blossom | 110 | Shell | spring | ![ball:blossom](../item-images/ball%253Ablossom.png) |
+| ball:palm | 110 | Shell | summer | ![ball:palm](../item-images/ball%253Apalm.png) |
+| ball:leaf | 110 | Shell | autumn | ![ball:leaf](../item-images/ball%253Aleaf.png) |

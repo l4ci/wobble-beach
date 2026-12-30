@@ -36,7 +36,7 @@ const core = async (): Promise<AppCore> => ({
   host: {
     app, S, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: S.fx, streaks: S.streaks, tour: S.tour,
     startCloud: vi.fn(async () => { calls.push('startCloud'); }),
-    accountCloud, onAccountCollectionChange,
+    accountCloud, onAccountCollectionChange, followGuestSave: vi.fn(),
     applyColors: vi.fn(() => calls.push('applyColors')), resetPositions: vi.fn(),
     menuReady: () => S.match.phase === 'menu' && S.tour.stage !== 'running',
   },

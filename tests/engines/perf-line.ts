@@ -13,7 +13,7 @@ export async function expectLine(page: Page, label: string, corner = false): Pro
   const seen = await page.evaluate(() => {
     const rect = (e: Element) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; };
     const own = rect(document.querySelector('#perf-overlay')!);
-    const hit = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,[role=button],.live-pill,#match-viewers')].filter(e => {
+    const hit = [...document.querySelectorAll<HTMLElement>('button,a[href],input,select,[role=button],.live-pill,#match-viewers,.open-match')].filter(e => {
       if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
       const r = rect(e);
       return r.left < own.right && r.right > own.left && r.top < own.bottom && r.bottom > own.top;
