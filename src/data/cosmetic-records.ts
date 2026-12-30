@@ -389,6 +389,9 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'ball', id: 'ball:haybale', rarity: 'pebble', release: '0.38.0' },
   { kind: 'ball', id: 'ball:fossil', rarity: 'shell', release: '0.38.0' },
   { kind: 'ball', id: 'ball:frogking', rarity: 'shell', season: 'weekFairy', release: '0.38.0' },
+  // The first ball of a week is its picture: on the menu flag and the wardrobe button.
+  { kind: 'ball', id: 'ball:comet', rarity: 'shell', season: 'weekSpace', release: '0.41.0' },
+  { kind: 'ball', id: 'ball:icecomet', rarity: 'shell', season: 'weekSpace', release: '0.41.0' },
   // Colours, in COLOR_NAMES order.
   { kind: 'color', id: 'color:Bordeaux', rarity: 'shell', release: '0.12.0' },
   { kind: 'color', id: 'color:Rot', release: '0.2.0' },

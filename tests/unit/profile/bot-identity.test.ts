@@ -85,7 +85,8 @@ describe('bots in a theme week (#2950)', () => {
   it('gives the sets of the running week, and none on another day', () => {
     expect(weekSets(['weekFairy'])).toEqual(FAIRY);
     expect(weekSets([])).toEqual([]);
-    expect(weekSets(['easter', 'weekSpace'])).toEqual([]);
+    expect(weekSets(['weekSpace'])).toEqual(['astronaut', 'robot', 'alien']);
+    expect(weekSets(['easter', 'weekOcean'])).toEqual([]);
   });
   it('wear a whole set of the week, never the same one twice in a row, and wear all of them in time', () => {
     const seen = new Set<string>();

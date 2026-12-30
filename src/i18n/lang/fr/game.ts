@@ -108,6 +108,8 @@ export const frGame = {
   'ball.haybale': 'Botte de foin',
   'ball.fossil': 'Fossile',
   "ball.frogking": "Boule du Roi Grenouille",
+  "ball.comet": "Comète",
+  "ball.icecomet": "Comète de glace",
   "hud.time.nextPoint": "Point décisif",
   "hud.catchup": "Vitesse −{n} %",
   "hud.speedup": "Balle +{n} %",

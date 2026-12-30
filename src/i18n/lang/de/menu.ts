@@ -235,6 +235,7 @@ export const deMenu = {
   "menu.setup.help.speedup": "Der Ball wird mit jeder Berührung im Ballwechsel bis zu einer Grenze schneller. Beim nächsten Ballwechsel beginnt das Tempo von vorn.",
   "menu.setup.help.jump": "Ändert, wie hoch beide Figuren springen können.",
   "menu.week.weekFairy": "Märchen\u00adwoche",
+  "menu.week.weekSpace": "Weltraum\u00adwoche",
   "menu.week.until": "bis Sonntag",
   "menu.week.lastDay": "letzter Tag",
 

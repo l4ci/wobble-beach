@@ -422,5 +422,6 @@ export const ctxLateScreens = {
   'screens.shop.season.weekTime': WEEK + ' Week: Time Travel Week (costumes of past and future ages).',
   'screens.inv.week.only': 'Wardrobe heading over the one ball that is sold only in this theme week. Shown in capitals, max ~24 characters.',
   'screens.inv.week.note': 'Beside the ball of the theme week. Name it "the ball" where the grammar needs a gender: the names of the balls differ. Two short sentences, max ~75 characters.',
+  'screens.inv.week.noteAll': 'In place of that note when the theme week sells two balls; it stands under them. Two short sentences, max ~95 characters.',
   'screens.inv.week.sets': 'Wardrobe heading over the costume sets that fit the theme week. Max ~24 characters.',
 } satisfies Record<keyof typeof deLateScreens, string>;

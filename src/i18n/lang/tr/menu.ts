@@ -215,6 +215,7 @@ export const trMenu = {
   "menu.setup.help.speedup": "Top, rallideki her dokunuşta bir sınıra kadar hızlanır. Sonraki rallide hız sıfırlanır.",
   "menu.setup.help.jump": "İki oyuncunun ne kadar yükseğe zıplayabileceğini değiştirir.",
   "menu.week.weekFairy": "Masal Haftası",
+  "menu.week.weekSpace": "Uzay Haftası",
   "menu.week.until": "pazara kadar",
   "menu.week.lastDay": "son gün",
 

@@ -418,5 +418,6 @@ export const plLateScreens = {
   "screens.shop.season.weekTime": "Tylko w Tygodniu Podróży w Czasie",
   "screens.inv.week.only": "Tylko w tym tygodniu",
   "screens.inv.week.note": "Ta piłka wraca co roku. Po zakupie zostaje twoja na zawsze.",
+  "screens.inv.week.noteAll": "Obie piłki wracają co roku. Po zakupie zostają twoje na zawsze.",
   "screens.inv.week.sets": "Zestawy tygodnia",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

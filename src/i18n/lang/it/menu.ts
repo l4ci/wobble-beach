@@ -215,6 +215,7 @@ export const itMenu = {
   "menu.setup.help.speedup": "La palla accelera a ogni tocco durante lo scambio, fino a un limite. La velocità si azzera per lo scambio successivo.",
   "menu.setup.help.jump": "Cambia quanto in alto possono saltare entrambi i giocatori.",
   "menu.week.weekFairy": "Settimana delle fiabe",
+  "menu.week.weekSpace": "Settimana dello spazio",
   "menu.week.until": "fino a domenica",
   "menu.week.lastDay": "ultimo giorno",
 

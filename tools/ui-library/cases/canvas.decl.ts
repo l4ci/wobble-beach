@@ -70,6 +70,7 @@ export const caseDecls = [
   kase('canvas-set-thumbnails', 'leprechaun', 'easterbunny', 'gingerbread', 'frog', 'giraffe'),
   kase('canvas-gold', ...['Gold', 'Gelb', 'Gold-purist', 'Gelb-purist', ...['tongue', 'fangs', 'whistle', 'sunglasses', 'buttoneyes', 'sleepyeyes'].flatMap(face => [`Gold-face-${face}`, `Gelb-face-${face}`]), ...['headband', 'cap', 'wizard', 'crown'].flatMap(p => [`${p}:gold`, p === 'crown' ? p : `${p}:gelb`])].flatMap(state => [state, `${state}-small`])),
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
+  kase('canvas-comet-balls', ...['comet', 'icecomet'].flatMap(id => ['small', 'match', 'large'].flatMap(size => [0, 1, 2, 3].map(turn => `${id}-${size}-${turn}`)))),
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`)))
 ];
 export const decl = caseDeclaration(caseDecls);

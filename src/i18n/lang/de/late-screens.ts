@@ -400,7 +400,7 @@ export const deLateScreens = {
   'screens.input.conflict.pad-claim-idle': "Wählt zuerst die Seiten: Wählt „Seiten wählen“ aus.",
   'screens.slot.removePlayer': 'Entfernen',
   "screens.shop.seasonName.weekFairy": "Märchen",
-  "screens.shop.seasonName.weekSpace": "Weltall",
+  "screens.shop.seasonName.weekSpace": "Weltraum",
   "screens.shop.seasonName.weekOcean": "Meer",
   "screens.shop.seasonName.weekChampions": "Sieger",
   "screens.shop.seasonName.weekHeroes": "Helden",
@@ -413,5 +413,6 @@ export const deLateScreens = {
   "screens.shop.season.weekTime": "Nur in der Zeitreisewoche",
   "screens.inv.week.only": "Nur diese Woche",
   "screens.inv.week.note": "Der Ball kommt jedes Jahr wieder. Gekauft bleibt er für immer deiner.",
+  "screens.inv.week.noteAll": "Beide Bälle kommen jedes Jahr wieder. Gekauft bleiben sie für immer deine.",
   "screens.inv.week.sets": "Sets der Woche",
 } as const satisfies Record<string, Msg>;

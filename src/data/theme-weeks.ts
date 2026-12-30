@@ -8,15 +8,16 @@ import { daysIn } from './calendar';
  */
 export const THEME_WEEKS: Readonly<Record<number, Readonly<Partial<Record<ThemeWeekId, readonly [m: number, d: number]>>>>> = {
   2027: { weekFairy: [4, 19], weekSpace: [5, 17], weekOcean: [7, 19], weekChampions: [8, 16], weekHeroes: [9, 13], weekTime: [11, 8] },
-  2028: { weekFairy: [4, 24] },
+  2028: { weekFairy: [4, 24], weekSpace: [5, 15] },
 };
 
 /**
- * The sets of every week that is complete in the game, in wardrobe order; they stay on sale all year. Its ball is the one of
- * `BALL_ITEMS` with the week as season, and is never part of a set: a set with one seasonal part sells only in that season.
+ * The sets of every week that is complete in the game, in wardrobe order; they stay on sale all year. Its balls are those of
+ * `BALL_ITEMS` with the week as season, and are never part of a set: a set with one seasonal part sells only in that season.
  */
 export const WEEK_SETS: Readonly<Partial<Record<ThemeWeekId, readonly string[]>>> = {
   weekFairy: ['unicorn', 'wizard', 'dragon'],
+  weekSpace: ['astronaut', 'robot', 'alien'],
 };
 
 /** Only these weeks run: a dated week that is not built yet would open an empty wardrobe category. */

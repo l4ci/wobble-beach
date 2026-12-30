@@ -215,6 +215,7 @@ export const frMenu = {
   "menu.setup.help.speedup": "Le ballon accélère à chaque touche pendant l’échange, jusqu’à une limite. La vitesse repart de zéro à l’échange suivant.",
   "menu.setup.help.jump": "Modifie la hauteur à laquelle les deux joueurs peuvent sauter.",
   "menu.week.weekFairy": "Semaine des contes",
+  "menu.week.weekSpace": "Semaine de l’espace",
   "menu.week.until": "jusqu’à dimanche",
   "menu.week.lastDay": "dernier jour",
 
