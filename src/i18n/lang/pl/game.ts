@@ -111,6 +111,8 @@ export const plGame = {
   "ball.frogking": "Kula Żabiego Króla",
   "ball.comet": "Kometa",
   "ball.icecomet": "Lodowa kometa",
+  "ball.porthole": "Bulaj",
+  "ball.pearl": "Perła",
   "hud.time.nextPoint": "Następny punkt wygrywa",
   "hud.catchup": "Tempo −{n}%",
   "hud.speedup": "Piłka +{n}%",

@@ -245,6 +245,7 @@ export const enMenu = {
   "menu.week.winter": "Winter",
   "menu.week.weekFairy": "Fairy Tale Week",
   "menu.week.weekSpace": "Space Week",
+  "menu.week.weekOcean": "Ocean Week",
   "menu.week.until": "until Sunday",
   "menu.week.daysLeft": "{n} days left",
   "menu.week.lastDay": "last day",

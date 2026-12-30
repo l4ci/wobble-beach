@@ -27,7 +27,7 @@ import type { OpenMatchPorts } from '../contracts/open-match';
 import { describeLock } from '../components/lock-reason';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
-import type { SeasonId } from '../../config/sky';
+import type { HolidayId, SeasonId, ThemeWeekId } from '../../config/sky';
 import { t } from '../../i18n';
 import { accountLine } from '../components/account-line';
 import { mountProfileMenu } from '../components/profile-menu';
@@ -44,15 +44,14 @@ import { signTint } from '../../render/menu-signpost';
 import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 
-/**
- * The name on the menu flag of each holiday (#3142) and each open theme week (#2950). It is in the first load, unlike the names in the
- * wardrobe, so a week gets its name here only when it opens.
- */
-export const WEEK_NAMES: Readonly<Partial<Record<SeasonId, TextKey>>> = {
+/** The name on the menu flag of each open theme week (#2950). It is in the first load, so a week gets its name here only when it opens. */
+export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace', weekOcean: 'menu.week.weekOcean' };
+/** The same for the holidays and winter (#3142): the names in the wardrobe load later. */
+export const HOLIDAY_NAMES: Readonly<Record<HolidayId, TextKey>> = {
   newYear: 'menu.week.newYear', valentine: 'menu.week.valentine', stPatrick: 'menu.week.stPatrick', easter: 'menu.week.easter',
   midsummer: 'menu.week.midsummer', halloween: 'menu.week.halloween', christmas: 'menu.week.christmas', winter: 'menu.week.winter',
-  weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace',
 };
+const FLAG_NAMES: Readonly<Partial<Record<SeasonId, TextKey>>> = { ...WEEK_NAMES, ...HOLIDAY_NAMES };
 
 /** State of the inventory tile: locked without an active profile, with a hint in the tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
@@ -402,7 +401,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   }
   /** The flag of a theme week (#2950) or a holiday (#3142): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
   function renderWeek(): void {
-    const flag = $('m-week'), season = shownSeason(), key = season && WEEK_NAMES[season], ball = season && weekBall(season);
+    const flag = $('m-week'), season = shownSeason(), key = season && FLAG_NAMES[season], ball = season && weekBall(season);
     flag.hidden = !key || !ball;
     if (!season || !key || !ball) return;
     if (flag.dataset.week !== season) { $<HTMLImageElement>('m-week-ball').src = ballThumb(BALL_STYLES[ball.id], 128); flag.dataset.week = season; }

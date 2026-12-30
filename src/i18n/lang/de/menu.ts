@@ -244,6 +244,7 @@ export const deMenu = {
   "menu.week.winter": "Winter",
   "menu.week.weekFairy": "Märchen\u00adwoche",
   "menu.week.weekSpace": "Weltraum\u00adwoche",
+  "menu.week.weekOcean": "Meeres\u00adwoche",
   "menu.week.until": "bis Sonntag",
   "menu.week.daysLeft": "noch {n} Tage",
   "menu.week.lastDay": "letzter Tag",

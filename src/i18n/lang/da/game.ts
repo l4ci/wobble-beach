@@ -110,6 +110,8 @@ export const daGame = {
   "ball.frogking": "Frøkongens kugle",
   "ball.comet": "Komet",
   "ball.icecomet": "Iskomet",
+  "ball.porthole": "Koøje",
+  "ball.pearl": "Perle",
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
   "hud.speedup": "Bold +{n} %",

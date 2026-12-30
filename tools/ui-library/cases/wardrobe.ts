@@ -11,7 +11,9 @@ import { click, pickTab } from '../acts';
 import { t } from '../../../src/i18n';
 import { COLOR_NAMES } from '../../../src/data/colors';
 import { colorTierState } from '../obligations';
+import { BALL_ITEMS } from '../../../src/data/balls';
 import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
+import { WEEK_SETS } from '../../../src/data/theme-weeks';
 import { economyPorts, screenModel, type ScreenOptions } from '../screen-fixture';
 import { cardRoot, mountHomeMenu, PORTS_NOTE as NOTE, screenSrc as src } from '../case-setup';
 
@@ -173,15 +175,21 @@ const wardrobeShowcases: LibraryCase[] = [
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekFairy'], tab: 'seasonal:weekFairy', gold: 640, xp: 0 }),
   },
-  {
-    ...invMeta, ...decl('wardrobe-space-week'), title: 'Wardrobe · Space Week · new player',
-    description: `Space Week (#2950) sells two balls: Comet, which is also the picture of the category, and Ice Comet. The note for both stands under them, then the three sets with the level this new player still needs. ${NOTE}`,
-    expectations: [
-      { state: 'two-balls', selector: '#inv-grid > .inv-week-head + .inv-tile.locked:has([data-part="ball:comet"]) + .inv-tile.locked:has([data-part="ball:icecomet"]) + .inv-week-note', text: () => t('screens.inv.week.noteAll') },
-      { state: 'space-sets', selector: '#inv-grid > #inv-season-sets + [data-set="astronaut"] + [data-set="robot"] + [data-set="alien"]:last-child .inv-lock' },
-    ],
-    mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekSpace'], tab: 'seasonal:weekSpace', gold: 640, xp: 0 }),
-  },
+  ...([
+    ['weekSpace', 'space', 'Space Week', 'Comet, which is also the picture of the category, and Ice Comet'],
+    ['weekOcean', 'ocean', 'Ocean Week', 'Porthole, which is also the picture of the category, and Pearl'],
+  ] as const).map(([week, id, name, ballText]): LibraryCase => {
+    const balls = BALL_ITEMS.filter(ball => ball.season === week), two = balls.length > 1;
+    return {
+      ...invMeta, ...decl(`wardrobe-${id}-week`), title: `Wardrobe · ${name} · new player`,
+      description: `${name} (#2950) sells ${ballText}. The note stands ${two ? 'under both balls' : 'beside the ball'}, then come the sets of the week with the level this new player still needs. ${NOTE}`,
+      expectations: [
+        { state: two ? 'two-balls' : 'one-ball', selector: `#inv-grid > .inv-week-head ${balls.map(ball => `+ .inv-tile.locked:has([data-part="${ball.id}"])`).join(' ')} + .inv-week-note`, text: () => t(two ? 'screens.inv.week.noteAll' : 'screens.inv.week.note') },
+        { state: `${id}-sets`, selector: `#inv-grid > #inv-season-sets ${WEEK_SETS[week]!.map(set => `+ [data-set="${set}"]`).join(' ')}:last-child .inv-lock` },
+      ],
+      mount: fixture => mountWardrobeShowcase(fixture, { seasons: [week], tab: `seasonal:${week}`, gold: 640, xp: 0 }),
+    };
+  }),
   {
     ...invMeta, ...decl('wardrobe-theme-week-last-day'), title: 'Wardrobe · Fairy Tale Week · last day, owned',
     description: `The Sunday of a theme week (#2950): "last day" in place of "until Sunday". The player owns the ball and the wizard set and has the level for the others. ${NOTE}`,

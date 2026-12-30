@@ -27,16 +27,19 @@ const toadstool = ({ path, oval }: Brushes, dark: boolean): void => {
   for (const [x, y, r] of [[-9, -20, 2.8], [0, -29, 3.4], [9.5, -21, 3], [1, -17, 2]]) oval(x, y, r, r * 0.8, white);
 };
 
-/** A violet flag with a gold comet on a light mast; it stands on y = 0, and the cloth flies to the right. */
-const cometFlag = ({ oval, path, line }: Brushes, dark: boolean): void => {
-  const ink = '#1d2340', gold = dark ? '#dca936' : '#ffd034';
+const INK = '#1d2340';
+/** The violet flag of a theme week on its light mast; it stands on y = 0. `dir` 1: the cloth flies to the right. The sign has its middle at 0/0. */
+const weekFlag = ({ oval, path, line, local }: Brushes, dark: boolean, dir: 1 | -1, sign: () => void): void => {
   oval(0, 0, 15, 3, '#2a163055');
-  path('M-8 1Q0 -7 8 1Z', dark ? '#6f6aa3' : '#8f8abb', ink, 2);
-  line(ink, 6.5, 0, -1, 0, -104); line(dark ? '#b3bad0' : '#dfe6f5', 3, 0, -1, 0, -104);
-  path('M0 -102L52 -102L52 -60Q39 -55 26 -60Q13 -65 0 -60Z', dark ? '#4a35a0' : '#6a4bd6', ink, 2.5);
-  path('M8 -93Q22 -91 32 -80L27 -71Q17 -83 8 -84Q14 -87 8 -93Z', dark ? '#7fc3dd' : '#8fe9ff');
-  oval(34, -74, 7.5, 7.5, gold, 0, ink, 1.6); oval(32.5, -75.5, 3, 3, dark ? '#e6dcae' : '#fff6c8');
-  oval(0, -106, 4, 4, gold, 0, ink, 2);
+  path('M-8 1Q0-7 8 1Z', dark ? '#6f6aa3' : '#8f8abb', INK, 2);
+  line(INK, 6.5, 0, -1, 0, -104); line(dark ? '#b3bad0' : '#dfe6f5', 3, 0, -1, 0, -104);
+  path(dir > 0 ? 'M0 -102L52 -102L52 -60Q39 -55 26 -60Q13 -65 0 -60Z' : 'M0 -102L-52 -102L-52 -60Q-39 -55 -26 -60Q-13 -65 0 -60Z', dark ? '#4a35a0' : '#6a4bd6', INK, 2.5);
+  local(27 * dir, -81.5, 1, sign);
+  oval(0, -106, 4, 4, dark ? '#dca936' : '#ffd034', 0, INK, 2);
+};
+const cometSign = ({ oval, path }: Brushes, dark: boolean) => (): void => {
+  path('M-19 -11.5Q-5 -9.5 5 1.5L0 10.5Q-10 -1.5 -19 -2.5Q-13 -5.5 -19 -11.5Z', dark ? '#7fc3dd' : '#8fe9ff');
+  oval(7, 7.5, 7.5, 7.5, dark ? '#dca936' : '#ffd034', 0, INK, 1.6); oval(5.5, 6, 3, 3, dark ? '#e6dcae' : '#fff6c8');
 };
 /** A brass telescope on three legs that looks up to the left; it stands on y = 0. */
 const telescope = ({ local, rect, oval, line, grad }: Brushes, dark: boolean): void => {
@@ -62,6 +65,41 @@ function moonPlaces(sceneScale: number): { flag: number; telescope?: number } {
   return { flag: foot + 62 <= beside ? foot - beside : Math.max(24, foot - beside), ...(beside < 0.5 || beside >= 63) && { telescope: 775 + beside } };
 }
 
+const portholeSign = ({ oval, path, dot }: Brushes, dark: boolean) => (): void => {
+  oval(0, 0, 15.5, 15.5, dark ? '#dca936' : '#ffd034', 0, INK, 1.8); oval(0, 0, 10.8, 10.8, dark ? '#1c79ad' : '#2fb0e6', 0, INK, 1.6);
+  path('M-3 0L-8.4 -4.4L-8.4 4.4Z M-4.6 0Q-1 -5.4 3.4 -4.8Q8 -3.4 8.2 0Q8 3.6 3.4 5Q-1 5.4 -4.6 0Z', dark ? '#e0c23c' : '#ffe03d', INK, 1.3);
+  dot(4.6, -1, 1.2, INK);
+};
+/** An old iron anchor that leans with its ring to the left; it stands on y = 0. A starfish sits at its foot. */
+const anchor = ({ local, oval, path, line }: Brushes, dark: boolean): void => {
+  const iron = dark ? '#5b6a93' : '#7f93c4', light = dark ? '#8c9ac0' : '#c3d0ee', rope = dark ? '#b08a4c' : '#eec27a';
+  oval(0, 0, 31, 4, '#2a163055');
+  local(0, -5, 1, () => {
+    for (const [col, w] of [[INK, 11.5], [iron, 7]] as const) { line(col, w, 0, -52, 0, -2); line(col, w - 1, -14, -44, 14, -44); }
+    path('M-29 -22L-31 -7Q-20 5 0 6Q20 5 31 -7L29 -22L18 -13L23 -10Q14 -4 0 -4Q-14 -4 -23 -10L-18 -13Z', iron, INK, 2.4);
+    oval(0, -60, 7, 7, null, 0, INK, 8.4); oval(0, -60, 7, 7, null, 0, iron, 4.2);
+    line(light, 2, -1.6, -50, -1.6, -10);
+    for (const [col, w] of [[INK, 5.8], [rope, 3]] as const) path('M-6 -62C-24 -64 -30 -48 -22 -38S-30 -20 -40 -12', null, col, w);
+  }, -0.2);
+  local(24, 14.5, 0.7, () => path('M0 -15L3.6 -5.6L13.6 -5L5.8 1.4L8.4 11L0 5.6L-8.4 11L-5.8 1.4L-13.6 -5L-3.6 -5.6Z', dark ? '#c4553c' : '#ff7a4d', INK, 2.2));
+};
+/** Room between a figure and a flag pole or a fixed object of the arena, and between it and the screen edge, in world units. */
+const GAP = 8, EDGE = 6;
+/**
+ * World x of the outermost free place for a figure on one side (-1 left, 1 right). It reaches `out` to the screen edge and `inward` to the net.
+ * `object`: how far in the fixed object at that edge comes, in art units. An upright screen shows no pole; it stands at 0 and 800, 4 units to each side.
+ */
+function outerPlace(side: -1 | 1, out: number, inward: number, sceneScale: number, object?: number): number {
+  const half = 500 * sceneScale;
+  let limit = Math.min(half - EDGE, object === undefined ? Infinity : Math.abs(object - 500) * sceneScale - GAP);
+  if (half > 400.5 && limit > 396 - GAP && limit - out - inward < 404 + GAP) limit = 396 - GAP;
+  return 400 + side * (limit - out);
+}
+/** Draws a figure on its foot at a world x, without the stretch of the scenery. */
+const standing = (b: Brushes, sceneScale: number) => (x: number, y: number, s: number, draw: () => void): void => b.local((x - 400) / sceneScale + 500, y, s / sceneScale, draw, 0, s);
+/** The size of the week flag, and how far it reaches from its mast: the foot to the back, the cloth to the front. */
+const FLAG = 0.95, FLAG_BACK = 15 * FLAG;
+
 export const WEEK_DECOR: Readonly<Partial<Record<ThemeWeekId, WeekDecor>>> = {
   // Fairy Tale Week in Lantern Lake: two flags hang from the blossom branches, three toadstools stand on the deck at the shore. The lake dragon swims at x 834 to 930.
   weekFairy: { arena: 'lake', paint(ctx, dark) {
@@ -71,9 +109,14 @@ export const WEEK_DECOR: Readonly<Partial<Record<ThemeWeekId, WeekDecor>>> = {
   } },
   // Space Week in Moon Base: a comet flag beside the glass flower, a telescope at the right edge. No rocket and no comet in the sky: both fly past as visitors.
   weekSpace: { arena: 'moon', paint(ctx, dark, sceneScale) {
-    const b = brushes(ctx), places = moonPlaces(sceneScale);
-    const stand = (x: number, y: number, s: number, draw: () => void): void => b.local((x - 400) / sceneScale + 500, y, s / sceneScale, draw, 0, s);
-    stand(places.flag, 463, 0.95, () => cometFlag(b, dark));
+    const b = brushes(ctx), places = moonPlaces(sceneScale), stand = standing(b, sceneScale);
+    stand(places.flag, 463, 0.95, () => weekFlag(b, dark, 1, cometSign(b, dark)));
     if (places.telescope !== undefined) stand(places.telescope, 464, 0.75, () => telescope(b, dark));
+  } },
+  // Ocean Week in Coral Cove: the porthole flag with an anchor at its foot, on the right. The left side belongs to the palm and the lighthouse keeper.
+  weekOcean: { arena: 'cove', paint(ctx, dark, sceneScale) {
+    const b = brushes(ctx), stand = standing(b, sceneScale), x = outerPlace(1, FLAG_BACK, 67, sceneScale, 917);
+    stand(x, 463, FLAG, () => weekFlag(b, dark, -1, portholeSign(b, dark)));
+    stand(x - 34, 467, 0.74, () => anchor(b, dark));
   } },
 };

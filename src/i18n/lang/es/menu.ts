@@ -224,6 +224,7 @@ export const esMenu = {
   "menu.week.winter": "Invierno",
   "menu.week.weekFairy": "Semana de los Cuentos",
   "menu.week.weekSpace": "Semana del Espacio",
+  "menu.week.weekOcean": "Semana del Océano",
   "menu.week.until": "hasta el domingo",
   "menu.week.daysLeft": "quedan {n} días",
   "menu.week.lastDay": "último día",

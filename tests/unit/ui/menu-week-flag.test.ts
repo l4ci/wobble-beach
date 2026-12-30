@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu, WEEK_NAMES, type MainMenuPorts } from '../../../src/ui/screens/main-menu';
-import { HOLIDAY_IDS, type SeasonId } from '../../../src/data/seasons';
+import type { SeasonId } from '../../../src/data/seasons';
 import { itemSeasons, seasonRemainingMs } from '../../../src/app/seasons';
 import { OPEN_WEEKS } from '../../../src/data/theme-weeks';
 import { fakeDom } from './fake-dom';
@@ -100,5 +100,4 @@ describe('menu flag of a holiday (#3142)', () => {
   it.each([['in Purist', { inventory: false }], ['without a profile', { profile: null }]])('stays away %s', (_name, state) => {
     expect(menu({ seasons: ['easter'], remaining: 80 * HOUR, ...state }).d.get('m-week').hidden).toBe(true);
   });
-  it('has a name for each holiday', () => { expect(HOLIDAY_IDS.filter(id => !WEEK_NAMES[id])).toEqual([]); });
 });
