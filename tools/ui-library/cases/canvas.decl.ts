@@ -72,7 +72,7 @@ export const caseDecls = [
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
   kase('canvas-comet-balls', ...['comet', 'icecomet'].flatMap(id => ['small', 'match', 'large'].flatMap(size => [0, 1, 2, 3].map(turn => `${id}-${size}-${turn}`)))),
   kase('canvas-season-balls', ...['blossom', 'palm', 'leaf'].flatMap(id => ['small', 'match', 'large'].flatMap(size => [0, 1, 2, 3].map(turn => `${id}-${size}-${turn}`)))),
-  kase('canvas-season-outfits', ...['tuliphat', 'butterflywings', 'dandelion', 'butterfly'].flatMap(id => [`${id}-small`, `${id}-large`])),
+  kase('canvas-season-outfits', ...['tuliphat', 'butterflywings', 'dandelion', 'butterfly', 'parasolhat', 'mirrorshades', 'melontrunks', 'beachholiday'].flatMap(id => [`${id}-small`, `${id}-large`])),
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`)))
 ];
 export const decl = caseDeclaration(caseDecls);

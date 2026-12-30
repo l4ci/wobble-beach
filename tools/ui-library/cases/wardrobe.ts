@@ -183,13 +183,14 @@ const wardrobeShowcases: LibraryCase[] = [
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekSpace'], tab: 'seasonal:weekSpace', gold: 640, xp: 0 }),
   },
-  ...([['spring', 'Spring', 'ball:blossom'], ['summer', 'Summer', 'ball:palm'], ['autumn', 'Autumn with Halloween', 'ball:leaf']] as const).map(([id, title, ball]): LibraryCase => {
+  ...([['spring', 'Spring', 'ball:blossom', 'butterfly'], ['summer', 'Summer', 'ball:palm', 'beachholiday'], ['autumn', 'Autumn with Halloween', 'ball:leaf', null]] as const).map(([id, title, ball, set]): LibraryCase => {
     const picks = SEASON_PICKS[id], fits = (part: string) => `:has([data-part="${part.replace(/^color:/, '')}"])`;
     return {
       ...invMeta, ...decl(`wardrobe-season-${id}`), title: `Wardrobe · ${title}`,
       description: `The category of a long season (#3143), with the ball of the season as its picture: first what is sold only now, then the sets and the single items that fit and stay on sale all year. ${id === 'spring' ? 'This new player still needs a level for the sets. ' : id === 'autumn' ? 'Halloween runs at the same time, so the second row has one button for each. ' : ''}${NOTE}`,
       expectations: [
-        ...id === 'spring' ? [{ state: 'season-set', selector: '#inv-grid > .inv-week-head + [data-set="butterfly"]' }, { state: 'set-level', selector: '#inv-grid [data-set="frog"] .inv-lock' }] : [],
+        ...set ? [{ state: 'season-set', selector: `#inv-grid > .inv-week-head + [data-set="${set}"]` }] : [],
+        ...id === 'spring' ? [{ state: 'set-level', selector: '#inv-grid [data-set="frog"] .inv-lock' }] : [],
         ...id === 'autumn' ? [{ state: 'season-tabs', selector: '#inv-subcats:not([hidden]) > [data-chip="seasonal:halloween"] + [data-chip="seasonal:autumn"].on img.cat-art' }] : [],
         { state: 'season-now', selector: `#inv-grid > .inv-week-head:first-child #inv-countdown[data-season="${id}"]` },
         { state: 'season-ball', selector: `#inv-grid > .inv-tile.locked:has([data-part="${ball}"]):has(~ #inv-season-sets)` },

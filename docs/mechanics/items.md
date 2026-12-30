@@ -301,6 +301,9 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | tuliphat | head-top | 130 | Shell | ![tuliphat](../item-images/tuliphat.png) | – | – |
 | butterflywings | body | 240 | Starfish | ![butterflywings](../item-images/butterflywings.png) | – | – |
 | dandelion | mouth | 20 | Pebble | ![dandelion](../item-images/dandelion.png) | – | – |
+| parasolhat | head-top | 130 | Shell | ![parasolhat](../item-images/parasolhat.png) | – | – |
+| mirrorshades | eye-line | 90 | Shell | ![mirrorshades](../item-images/mirrorshades.png) | – | – |
+| melontrunks | body | 130 | Shell | ![melontrunks](../item-images/melontrunks.png) | – | – |
 
 ## Level rewards
 
@@ -381,6 +384,7 @@ Patterns deform with the body, leaving the face clear. Disabling color effects s
 | color:Koi | koi | 230 | – | ![color:Koi](../item-images/color%253AKoi.png) |
 | color:Einhorn | unicorn | 230 | – | ![color:Einhorn](../item-images/color%253AEinhorn.png) |
 | color:Blumenwiese | meadow | 230 | spring | ![color:Blumenwiese](../item-images/color%253ABlumenwiese.png) |
+| color:Eistrio | sundae | 230 | summer | ![color:Eistrio](../item-images/color%253AEistrio.png) |
 
 ## Balls
 
