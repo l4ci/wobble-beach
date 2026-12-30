@@ -51,7 +51,7 @@ export interface OnlineInputs {
   match: Pick<MatchGroup, 'navigation' | 'debug' | 'deps' | 'seasonCalendar' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi' | 'inputApi'>;
   menu: Pick<MenuGroup, 'menu'>;
-  matchScreens: Pick<MatchScreens, 'showControlHint'>;
+  matchScreens: Pick<MatchScreens, 'showControlHint' | 'onlineEnd'>;
   menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect' | 'mainMenu'>;
   profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice' | 'cupScreen' | 'bonusRunScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
@@ -85,7 +85,7 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
     leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
-    matchCode: () => Promise.all([onlineCode.load(), h.returns.load()]), returns: () => h.returns.at,
+    matchCode: () => Promise.all([onlineCode.load(), h.matchScreens.onlineEnd.load(), h.returns.load()]), returns: () => h.returns.at,
     playtestCode: () => loadPlaytestCode(h.input.inputApi, S), teamCode: () => Promise.all([loadTeamCode(h.input.inputApi, S), loadTeamRoom()]),
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasonCalendar.local, now: () => performance.now(), wallNow: () => Date.now(),
