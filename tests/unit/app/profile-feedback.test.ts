@@ -58,3 +58,44 @@ describe('profile feedback (toasts apart from the profile logic)', () => {
     expect(shown()).toEqual([expect.objectContaining({ title: t('screens.shop.toastBought'), sub: 'Hat', merge: { kind: 'purchase:p1' } })]);
   });
 });
+
+// The names of the achievements are late texts (#3122); the logo and the hidden things of the beach can unlock one before they are there.
+describe('the unlock toast before the late texts are there', () => {
+  const LATE = '../../../src/i18n/lang/de/late';
+  afterEach(() => { vi.doUnmock(LATE); vi.resetModules(); vi.useRealTimers(); });
+
+  async function fresh(late: () => Promise<unknown>) {
+    vi.resetModules();
+    vi.doMock(LATE, late);
+    const i18n = await import('../../../src/i18n');
+    await i18n.loadLang('de'); i18n.setLang('de');
+    const { mutateWithUnlocks } = await import('../../../src/profile/achievements');
+    const { newProfileStats } = await import('../../../src/profile/model');
+    const { createProfileFeedback } = await import('../../../src/app/profile-feedback');
+    const stats = newProfileStats(), toast = vi.fn();
+    const { unlocks } = mutateWithUnlocks({ stats: () => stats, owned: () => ({ wardrobe: 0, sets: 0 }), name: 'Anna', withName: false }, st => { (st.secret ??= {}).logoball = 1; });
+    expect(unlocks.map(u => u.id)).toEqual(['logoball']);
+    vi.useFakeTimers();
+    createProfileFeedback({ purist: false } as never, { record: () => {} }, { toast, profileButton: vi.fn(), resultNotSaved: vi.fn() }).announceUnlocks('p1', unlocks);
+    return { i18n, toast };
+  }
+
+  it('waits for them and then shows the name', async () => {
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const { i18n, toast } = await fresh(async () => { await held; return vi.importActual(LATE); });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(toast).not.toHaveBeenCalled();
+    release();
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    expect(toast.mock.calls[0][0]).toMatchObject({ title: i18n.t('ach.logoball.t0'), sub: i18n.t('screens.ach.secretUnlocked') });
+    expect(toast.mock.calls[0][0].title).not.toContain('ach.');
+  });
+
+  it('shows the toast without the name when they do not arrive', async () => {
+    const { i18n, toast } = await fresh(async () => { throw new Error('offline'); });
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    expect(toast.mock.calls[0][0]).toMatchObject({ gain: 'achievement:ball', title: i18n.t('quests.title'), sub: '' });
+  });
+});

@@ -2,6 +2,7 @@ import { t } from '../../i18n';
 import type { ReferralOfferUi } from '../contracts/referral-offer';
 import { boardHtml } from './board';
 import { nativeDialog } from './native-dialog';
+import type { GainToast } from './toast';
 
 /** The beach board on its native modal host, like the fullscreen offer (#1806); decline comes first, the safe first focus. */
 const HTML = boardHtml({
@@ -45,4 +46,9 @@ export function mountReferralOffer(root: HTMLElement, port: ReferralOfferUi) {
     dialog.dataset.offerState = 'open';
   }
   return { open, hide, isOpen: () => dialog.open, get due() { return port.offer !== null; } };
+}
+
+/** The reward toast at the next visit (`unseen` paid invitations); a tap opens the Friends screen. `show` hides it in Purist. */
+export function referralRewardToast(unseen: number, open: () => void, show: () => boolean): GainToast {
+  return { gain: 'achievement:people', title: t('referral.toast'), sub: t('referral.toastSub', { n: unseen }), action: { label: t('screens.common.noticeView'), run: open }, show };
 }
