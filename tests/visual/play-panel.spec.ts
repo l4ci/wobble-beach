@@ -89,9 +89,13 @@ test('#3130: a double press on PLAY is one press, and a held Enter too @desktop 
   await expect(play).toHaveAttribute('aria-expanded', 'false');
   await page.waitForTimeout(DOUBLE_PRESS);
   await play.focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await expect(chosen(page)).toBeFocused();
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');   // the key is still held when the focus stands on the yellow tile
   await page.keyboard.up('Enter');
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   await expect(panel(page)).toBeVisible();
+  await expect(chosen(page)).toBeFocused();
 });
 
 for (const [name, opener, popup, now] of [

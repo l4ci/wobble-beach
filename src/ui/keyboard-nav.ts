@@ -73,6 +73,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (e.isComposing) return;   // This Enter commits an IME composition (#1784 F8).
+      // One press, one click, here for the browser's own: it clicks on every repeat, also the control that took the focus after the first.
+      if (e.repeat && (cur?.tagName === 'BUTTON' || cur?.tagName === 'A')) { e.preventDefault(); return; }
       if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') {
         if (cur.tagName !== 'A') kbRefocus(v.id);   // buttons: native; links follow natively, without refocus
         return;
