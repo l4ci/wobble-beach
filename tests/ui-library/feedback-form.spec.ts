@@ -20,7 +20,8 @@ for (const [width, height] of [[1280, 800], [393, 852], [844, 390], [320, 568]] 
   });
 }
 
-test('feedback form: Tab goes from the tabs over the faces and the text to the sender and Send', async ({ page }) => {
+test('feedback form: Tab goes from the tabs over the faces and the text to the sender and Send', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Safari leaves buttons out of the Tab order unless its setting says otherwise');
   await open(page, 'as-account');
   await page.locator('#fb-tab-feedback').focus();
   const order: string[] = [];
@@ -66,7 +67,8 @@ for (const [width, height] of [[1280, 720], [1280, 800], [1024, 768], [1920, 108
   });
 }
 
-test('question for a rating: Tab goes over the faces to Not now, then to the event and Again', async ({ page }) => {
+test('question for a rating: Tab goes over the faces to Not now, then to the event and Again', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Safari leaves buttons out of the Tab order unless its setting says otherwise');
   await openVerifiedFrame(page, 'home-rating-ask', 'asked', 'noon', { locale: 'en' });
   await page.locator('#ra-rate-1').focus();
   const order: string[] = [];
