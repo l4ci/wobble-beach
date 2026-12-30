@@ -189,20 +189,20 @@ Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, ne
 
 ## 10. Feedback und Fehlerberichte
 
-Du kannst das Spiel bewerten, Feedback schreiben oder einen Fehler melden, auch ohne Konto. Das ist freiwillig. Das Spiel sendet erst etwas, wenn du auf „Senden“ tippst.
+Du kannst das Spiel bewerten, Feedback schreiben oder einen Fehler melden, auch ohne Konto. Das ist freiwillig. Beim Öffnen fragt das Formular den Server nur, ob er gerade Nachrichten annimmt. Deine Eingaben sendet das Spiel erst, wenn du auf „Senden“ tippst.
 
 Bei einer Bewertung oder Feedback speichert mein Server:
 
 - deine Bewertung von 1 bis 5, wenn du eine gibst,
 - deinen Text, wenn du einen schreibst (höchstens 1.000 Zeichen),
-- den Zeitpunkt,
-- dein Konto, aber nur, wenn du angemeldet bist und „Mit Konto“ wählst.
+- den Zeitpunkt, bei einer anonymen Nachricht auf die volle Stunde abgerundet,
+- dein Konto, aber nur, wenn du angemeldet bist und statt „Anonym“ deinen Namen wählst.
 
 Vorausgewählt ist „Anonym“. Dann sendet das Spiel weder deine Anmeldung noch deinen Geräteschlüssel mit, und ich speichere weder Konto noch Gerät, Name, IP-Adresse oder Partienummer dazu.
 
 Bei einem Fehlerbericht gibt es keine anonyme Auswahl. Bist du angemeldet, speichert der Server ihn mit deinem Konto. Spielst du ohne Konto, speichert er ihn ohne Konto. Die technischen Daten und die Wiederholung mit den Spielernamen gehören in beiden Fällen dazu. Zu einem Fehlerbericht gehören:
 
-- dein Text (höchstens 1.000 Zeichen) und der Zeitpunkt,
+- dein Text (höchstens 1.000 Zeichen) und der Zeitpunkt, ohne Konto auf die volle Stunde abgerundet,
 - technische Daten: Spielversion, Browser und Betriebssystem, Geräteart, Bildschirmgröße, Sprache und der Bildschirm im Spiel, von dem du kommst,
 - eine unveränderte Kopie der Wiederholung deiner letzten beendeten Partie, wenn auf deinem Gerät eine gespeichert ist. Sie enthält die Namen und das Aussehen aller Spieler dieser Partie, die Eingaben und, bei angemeldeten Spielern, die öffentliche ID (Abschnitt 8).
 
@@ -210,9 +210,11 @@ Das Formular zeigt dir die technischen Daten und die Partie, bevor du sendest. B
 
 Nur bestätigte Administratoren lesen die Nachrichten und spielen die Wiederholungen ab. Bei einer Nachricht mit Konto sehen sie die interne Konto-ID und den Namen deines Ranglisteneintrags. Die IP-Adresse nutzt der Server nur im Arbeitsspeicher, um Anfragen zu begrenzen. Das Anfrageprotokoll enthält auch bei diesen Nachrichten Routenmuster, Statuscode und Dauer (Abschnitt 3), aber nie deinen Text und keine Adressen.
 
-Der Server löscht Nachrichten und Wiederholungen nach 180 Tagen. Wird der Platz knapp, löscht er die ältesten Wiederholungen früher. Nachrichten mit Konto werden mit dem Konto gelöscht, samt Wiederholung. Nachrichten ohne Konto kann ich niemandem zuordnen und deshalb auch nicht auf Anfrage heraussuchen. Hat ein anderer Spieler eure gemeinsame Partie gemeldet, bleibt dein Name in dieser Wiederholung, bis sein Bericht gelöscht wird, spätestens nach 180 Tagen.
+Der Server löscht Nachrichten und Wiederholungen nach 180 Tagen. Wird der Platz knapp, löscht er die ältesten Wiederholungen früher. Nachrichten mit Konto werden mit dem Konto gelöscht, samt Wiederholung. Anonyme Bewertungen und anonymes Feedback kann ich niemandem zuordnen und deshalb auch nicht auf Anfrage heraussuchen.
 
-Damit das Spiel nur selten um eine Bewertung bittet, merkt es sich im Browser-Speicher (Local Storage), an wie vielen Tagen du gespielt hast, wie viele Partien du beendet hast und wann es zuletzt gefragt hat. Diese Angaben sendet es nicht.
+Bei einem Fehlerbericht ohne Konto ist das anders: Die Wiederholung zeigt, welcher Spieler du warst, mit Namen. Warst du bei dieser Partie angemeldet, enthält sie auch deine öffentliche ID. Daran kann man dich erkennen, auch wenn du beim Senden nicht mehr angemeldet bist. Ein solcher Bericht hängt nicht an deinem Konto. Er bleibt deshalb auch nach der Löschung deines Kontos gespeichert, höchstens 180 Tage. Möchtest du ihn früher löschen lassen, schreib mir und nenne den Namen und ungefähr die Zeit der Partie.
+
+Hat ein anderer Spieler eure gemeinsame Partie gemeldet, bleibt dein Name in dieser Wiederholung, bis sein Bericht gelöscht wird, spätestens nach 180 Tagen.
 
 Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, das Spiel zu verbessern und Fehler zu finden und zu beheben.
 
