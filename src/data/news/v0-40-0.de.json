@@ -1,0 +1,32 @@
+{
+  "headline": "Version 0.40.0: Aufgeräumt am Strand",
+  "extract": "Ein aufgeräumter Startbildschirm, alle Spielarten in einem Fenster und mehr Gründe für einen langen Bonuslauf.",
+  "body": [
+    "## Neu",
+    "",
+    "- SPIELEN öffnet über dem Startbildschirm ein kleines Fenster mit allen Spielarten. „Nochmal“ daneben startet mit einem Tipp, was du zuletzt gespielt hast",
+    "- Am Desktop zeigt ein Wegweiser am Strand das Wochen-Event, deinen nächsten Karrieregegner und die Quests von heute",
+    "- Unter Ziele findest du Tages-Quests, Wochen-Quests und Erfolge auf einem Bildschirm",
+    "- Unter Zuschauen findest du laufende Matches und deine Replays",
+    "- Suche auf dem Freunde-Bildschirm nach Spielernamen und schick eine Freundschaftsanfrage. Mit dem genauen # und der Nummer findest du einen Spieler direkt",
+    "- Schick Feedback, bewerte das Spiel oder melde einen Fehler über die Einstellungen. Feedback ist anonym, außer du wählst deinen Namen",
+    "- Im Bonuslauf wartet der nächste Gegner, bis du auf „Kampf!“ drückst",
+    "- Ein Bonuslauf zählt jetzt für Quests und Erfolge. Es gibt vier neue Quests und einen Erfolg für 1, 10 und 100 gewonnene Matches",
+    "- Wenn du fast alle Boni gesammelt hast, kannst du Gold- oder XP-Karten für das nächste Match nehmen",
+    "- Nach Match 18 eines Bonuslaufs werden die Gegner immer stärker",
+    "",
+    "## Verbessert",
+    "",
+    "- Alle Menüs sehen einheitlich aus: gleiche Größen für Knöpfe, Karten und Abzeichen, und Fenster öffnen auf gleicher Höhe",
+    "- Deine Statistik steht jetzt in Mein Profil",
+    "- Match-Setup und eigene Regeln sind leichter zu lesen",
+    "- Die Einladung zum Playtest steht jetzt in den News",
+    "",
+    "## Behoben",
+    "",
+    "- Ein Bonuslauf bleibt nicht mehr hängen, wenn du nach einem Match das Menü öffnest und dann weiterspielst",
+    "- Der Menüknopf behält nach einem Match sein Symbol",
+    "- In Safari bleiben Knöpfe gedrückt, solange du sie hältst",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
