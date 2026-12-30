@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { achievementGlyph } from '../../../src/ui/components/achievement-icons';
 import { statIcon, type StatIconId } from '../../../src/ui/components/stat-icons';
-import { renderQuestIcon, QUEST_COIN, QUEST_CHECK, questSavingMark, type QuestIconName, type QuestSavingMark } from '../../../src/ui/components/quest-icons';
+import { renderQuestIcon, QUEST_CHECK, questSavingMark, type QuestIconName, type QuestSavingMark } from '../../../src/ui/components/quest-icons';
+import { icon } from '../../../src/ui/components/icon';
+import { registry } from '../../../src/render/icons/quest-registry';
 
 // SHA-256 of complete wrapper markup on approved base a425fd82. These are not renewed in slice 1.
 const expected = {
@@ -86,7 +88,7 @@ it('preserves every existing achievement, stat and quest wrapper byte for byte',
   for (const [id, digest] of Object.entries(expected.achievement)) expect(hash(achievementGlyph(id)), id).toBe(digest);
   for (const [id, digest] of Object.entries(expected.stat)) expect(hash(statIcon(id as StatIconId)), id).toBe(digest);
   for (const [id, digest] of Object.entries(expected.quest)) {
-    const svg = id === 'QUEST_COIN' ? QUEST_COIN : id === 'QUEST_CHECK' ? QUEST_CHECK
+    const svg = id === 'QUEST_COIN' ? icon('quest:coin', registry, { inheritStyle: true }) : id === 'QUEST_CHECK' ? QUEST_CHECK
       : id === 'clock' ? questSavingMark(id as QuestSavingMark) : renderQuestIcon(id as QuestIconName);
     expect(hash(svg), id).toBe(digest);
   }

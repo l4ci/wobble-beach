@@ -44,7 +44,7 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const nextGold = opts.gold && !maxed && !nextClaimed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1, opts.keptTier) : 0;
   const progress = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)}`;
   // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
-  const tierGold = nextGold > 0 ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-gold"><span aria-hidden="true">+${nextGold}</span>${GOLD_COIN}<span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span></span>` : '';
+  const tierGold = nextGold > 0 ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+${nextGold}</span><span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span></span>` : '';
   const dots = tiers.length > 1
     ? `<span class="pips" role="img" aria-label="${t('screens.ach.tierOf', { n: tier, total: tiers.length })}">${tiers.map((_, k) => `<i${k < tier ? ' class="on"' : ''}></i>`).join('')}</span>`
     : '';

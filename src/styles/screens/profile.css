@@ -67,7 +67,7 @@
 #pf-country-lock{margin:0;font-size:13px;line-height:1.35;color:var(--text-hint)}
 #pf-country-lock[hidden]{display:none}
 
-/* Account: rows in light panels, the visibility as one three-part control, the links at the foot. */
+/* Account: rows in light panels, the visibility as a joined strip, the links at the foot. */
 #m-account{color:var(--ink)}
 .ac-pitch p{margin:0;font-size:15px;line-height:1.35;font-weight:600}
 .ac-panel{margin:8px 0 0;overflow:hidden;border:3px solid var(--ink);border-radius:16px;background:var(--panel-light)}
@@ -92,15 +92,9 @@
 #m-account .ac-form[hidden]{display:none}
 #m-account :is(.ac-form,.lc-form .prow) label{flex:1 0 100%}
 #m-account :is(.ac-form input,.lc-form input){flex:1 1 200px;min-width:0;max-width:none;height:46px}
-.ac-head{align-self:flex-start;display:table;margin:16px 0 9px;padding:5px 12px 0;border:2px solid var(--ink);border-radius:99px;background:#1673c4;color:#fff;font:400 16px/1.2 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-transform:none;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill}
-/* The three choices touch, so no choice reaches over its neighbour (touch-hit.css). */
-#m-account .ac-vis{--hit-half-x:0px;--hit-b:0px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;overflow:hidden;border:3px solid var(--ink);border-radius:99px;background:#fff;box-shadow:0 3px 0 var(--ink)}
-#m-account .ac-vis .chip{height:auto;min-height:44px;margin:0;padding:0 4px;border:0;border-left:2px solid var(--ink);border-radius:0;box-shadow:none;white-space:normal;line-height:1.1}
-#m-account .ac-vis .chip:first-child{border-left:0}
-#menu #m-account .ac-vis .chip[aria-pressed="true"]{background:var(--sun);color:var(--ink)}
-#menu #m-account .ac-vis .chip:focus-visible{outline-offset:-5px;border-radius:0}
-#menu #m-account .ac-vis .chip:first-child:focus-visible{border-radius:99px 0 0 99px}
-#menu #m-account .ac-vis .chip:last-child:focus-visible{border-radius:0 99px 99px 0}
+#account-vis{--ctl-h:var(--menu-ctl-h)}
+#account-vis > .strip-opt{flex-basis:0}
+@container app-viewport (max-width:360px){#account-vis > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}
 #m-account .mute{margin:8px 4px;font-size:15px;font-weight:600;color:var(--text-hint)}
 .ac-foot{display:flex;flex-wrap:wrap;gap:0 24px;align-items:center;margin:16px 0 0;padding-top:8px;border-top:2px dashed var(--panel-line)}
 .ac-foot .actions{margin:0;padding:0}

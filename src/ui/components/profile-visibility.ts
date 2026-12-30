@@ -10,8 +10,8 @@ import { visibilityChoice } from './visibility-choice';
 
 /** Who sees the player (#2888): the visibility, the shown profile and the two friend settings of a signed-in account, in the Account window. */
 export const profileVisibilityHtml = `<div id="account-shown" hidden>
-      <h3 class="ac-head" id="l-account-vis" data-i18n="account.visibility.title"></h3>
-      <span class="chips ac-vis" id="account-vis" role="group" aria-labelledby="l-account-vis"></span>
+      <h3 class="section-head" id="l-account-vis" data-i18n="account.visibility.title"></h3>
+      <div id="account-vis"></div>
       <p class="mute" id="account-vis-note"></p>
       <div class="ac-panel">
         <div class="ac-row" id="account-profilerow"><label for="account-profile" data-i18n="screens.profile.boardProfile"></label><select id="account-profile"></select></div>
@@ -68,7 +68,7 @@ export function mountProfileVisibility(ctx: ProfileVisibilityPorts): { render():
     const locked = view.status !== 'ready' || view.saving;
     visibilityChoice($('account-vis'), view.visibility, v => {
       void board.setVisibility(v).catch(() => { toast(t('screens.profile.boardError')); render(); });
-    }, locked);
+    }, 'l-account-vis', locked);
     $('account-vis-note').textContent = t(view.visibility === 'public' ? 'account.visibility.listed' : 'account.visibility.unlisted');
     // One profile leaves nothing to choose.
     $('account-profilerow').hidden = s.profiles.length < 2;
