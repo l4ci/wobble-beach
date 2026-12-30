@@ -41,7 +41,7 @@ let showStatus: { view: Mutable<FriendsView>; render(): void } | null = null;
 
 // The visibility group (#1342, #2888): one case per variant of the fixture port, so every state has its own mount.
 const VIS = '#account-shown:not([hidden]) #account-vis[role=group][aria-labelledby="l-account-vis"]';
-const pressed = (n: 1 | 2 | 3) => `${VIS} .chip:nth-child(${n})[aria-pressed="true"]`;
+const pressed = (n: 1 | 2 | 3) => `${VIS} .strip-opt:nth-child(${n})[aria-pressed="true"]`;
 const boardCase = (id: string, title: string, description: string, expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
   ({ ...decl(id), group: 'Screens', owners: ['m-account'], capabilities: 'Real Account window, visibility chips and switches over fixture ports.', title: `Account · who sees me · ${title}`, description: `${description} The fixture port mutates its own view and emits \`board.*\` events. ${NOTE}`,
     sources: [{ file: 'src/ui/components/profile-visibility.ts', symbol: 'mountProfileVisibility', selector: '#account-shown' }, { file: 'src/ui/contracts/board.ts', symbol: 'BoardView' }],
@@ -54,8 +54,8 @@ const chooseBoardProfile = (id: string): void => {
 };
 const boardCases: LibraryCase[] = [
   boardCase('profile-board', 'visible and picker', 'Signed-in account whose collection is in place: the visibility (#2325 T3) is on Everyone with the line that says what it means, and the picker lists both profiles with the shown one selected.', [
-    { state: 'board-visible', selector: `${pressed(1)}.on`, text: () => t('screens.profile.visibilityPublic'), absent: `${VIS}.locked` },
-    { state: 'board-visible', selector: `${VIS} .chip:nth-child(3)[aria-pressed="false"]`, text: () => t('screens.profile.visibilityPrivate') },
+    { state: 'board-visible', selector: pressed(1), text: () => t('screens.profile.visibilityPublic'), absent: `${VIS}.locked` },
+    { state: 'board-visible', selector: `${VIS} .strip-opt:nth-child(3)[aria-pressed="false"]`, text: () => t('screens.profile.visibilityPrivate') },
     { state: 'board-visible', selector: '#l-account-vis', text: () => t('account.visibility.title') },
     { state: 'board-visible', selector: '#account-vis-note', text: () => t('account.visibility.listed') },
     { state: 'board-picker', selector: '#account-profilerow:not([hidden]) #account-profile option[value="p-ada"]:checked', absent: '#account-profile option:nth-child(3)' },
@@ -88,7 +88,7 @@ const boardCases: LibraryCase[] = [
     showStatus = { view, render: () => account.render() };
   }),
   boardCase('profile-board-hidden', 'private', 'The server says the profile is Private (#2325 T3): the Private chip is selected and the line says the player is not on the leaderboard.', [
-    { state: 'board-hidden', selector: `${pressed(3)}.on`, text: () => t('screens.profile.visibilityPrivate'), absent: `${VIS}.locked` },
+    { state: 'board-hidden', selector: pressed(3), text: () => t('screens.profile.visibilityPrivate'), absent: `${VIS}.locked` },
     { state: 'board-hidden', selector: '#account-vis-note', text: () => t('account.visibility.unlisted') },
   ], boardMount({ status: 'ready', visibility: 'private' })),
   boardCase('profile-board-loading', 'loading', 'The first read is pending: the visibility chips are locked and the picker is disabled.', [

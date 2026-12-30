@@ -44,7 +44,7 @@ const HTML = `<div id="m-onboard" class="cv" hidden>
         <h1 id="ob-profile-heading" class="label ob-title" data-i18n="screens.onboard.welcome"></h1>
         <div class="row prow"><label class="rl" for="ob-name" data-i18n="screens.common.name"></label><input id="ob-name" maxlength="${PLAYER_NAME_MAX}" autocomplete="nickname" spellcheck="false" data-i18n-placeholder="screens.onboard.namePlaceholder"><button class="chip" id="ob-rnd" data-i18n-title="screens.common.randomName" data-i18n-aria-label="screens.common.randomName">${diceIcon()}</button></div>
         <div class="row"><span class="rl" data-i18n="screens.common.color"></span><span class="chips sw" id="ob-color"></span></div>
-        <div class="row" id="ob-devrow"><span class="rl" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev"></span></div>
+        <div class="row" id="ob-devrow"><span class="rl" id="l-ob-dev" data-i18n="screens.common.input"></span><span class="chips" id="ob-dev" role="group" aria-labelledby="l-ob-dev"></span></div>
         <div class="row"><label class="rl" for="ob-country" data-i18n="screens.common.country"></label><select id="ob-country"></select><span class="flag-preview" id="ob-flag" aria-hidden="true"></span></div>
         <div class="actions"><button id="ob-go" class="primary" data-i18n="screens.onboard.go"></button>${legalLinksHost('ob-profile-legal')}</div>
       </div>
@@ -225,7 +225,7 @@ export function mountOnboarding(root: HTMLElement, ctx: OnboardingPorts): Onboar
     $('ob-devrow').style.display = '';
     inputSelectionChips($('ob-dev'), ctx, d.inputs, value => {
       d.inputs = value; d.explicitInputs = true; renderOnboard();
-    }, () => draft === d && !el.hidden, () => d.inputs);
+    }, () => draft === d && !el.hidden, () => d.inputs, true);
     renderCountrySelect($<HTMLSelectElement>('ob-country'), d.country, $('ob-flag'));
     for (const language of languages) {
       for (const option of language.options) if (isLang(option.value)) option.text = langLabel(option.value);   // the active language shows its own name only (#2163)

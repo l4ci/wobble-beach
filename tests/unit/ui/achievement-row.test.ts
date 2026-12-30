@@ -3,6 +3,7 @@ import { ACH, ownedCounts } from '../../../src/data/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { setLang, t } from '../../../src/i18n';
 import { achievementRow, unlockToastNote } from '../../../src/ui/components/achievement-row';
+import { GOLD_COIN } from '../../../src/ui/components/gold-chip';
 import type { ProfileStats } from '../../../src/config/types';
 
 afterEach(() => setLang('de'));
@@ -24,7 +25,7 @@ describe('1406 achievement row: claim button and tier gold', () => {
 
   it('the progress line names the next tier gold; a claimed row keeps its check mark', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20, achClaims: { wins: 2 } }), owned, ON);
-    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+100</span>');
+    expect(html).toContain(`<span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+100</span>`);
     expect(html).toContain(`<span class="sr-only">${t('screens.common.gold', { n: 100 })}</span>`);
     expect(html).not.toContain('ach-claim');
     expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
@@ -33,7 +34,7 @@ describe('1406 achievement row: claim button and tier gold', () => {
   it('goldearned pays like every other achievement (#2937)', () => {
     const html = achievementRow(ach('goldearned'), stats({ goldEarned: 600 }), owned, ON);
     expect(html).toContain('<span aria-hidden="true">20</span></button>');
-    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+50</span>');
+    expect(html).toContain(`<span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+50</span>`);
   });
 
   it('a reported achievement shows its lower gold (#2937)', () => {
@@ -78,7 +79,7 @@ describe('1406 achievement row: claim button and tier gold', () => {
 describe('1485 server reward eligibility', () => {
   it('previews the next paid server tier without making it claimable yet', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20, achClaims: { wins: 2 } }), owned, { ...ON, rewardTier: 2, ...{ payableTier: 4 } });
-    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+100</span>');
+    expect(html).toContain(`<span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+100</span>`);
     expect(html).not.toContain('ach-no-gold');
     expect(html).not.toContain('data-claim=');
   });
@@ -91,7 +92,7 @@ describe('1485 server reward eligibility', () => {
   });
   it('keeps a known paid preview offline, with only reached claims disabled', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: 2, offline: true, ...{ payableTier: 4 } });
-    expect(html).toContain('<span class="ach-gold"><span aria-hidden="true">+100</span>');
+    expect(html).toContain(`<span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+100</span>`);
     expect(html).toContain(' disabled title=');
     expect(html).toContain('<span aria-hidden="true">70</span></button>');
     expect(html).not.toContain('ach-no-gold');

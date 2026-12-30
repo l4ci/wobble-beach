@@ -47,19 +47,21 @@ export function deviceSelectionChips(el: HTMLElement, ctx: PickerPorts, options:
   }
 }
 
-/** The owner supplies current draft/profile state and rerenders after a committed change. */
+/** The owner supplies current draft/profile state and rerenders after a committed change. `joined`: two or three devices are one strip (#3077); more stay buttons. */
 export function inputSelectionChips(el: HTMLElement, ctx: DevicePorts & PickerPorts & { query: Pick<SessionQuery, 'tiltDenied'> }, selected: InputSelection,
   set: (value: InputSelection) => void, current: () => boolean = () => true,
-  getSelected: () => InputSelection = () => selected): void {
+  getSelected: () => InputSelection = () => selected, joined = false): void {
   nextIntent(el);
   el.innerHTML = '';
   const effective = effectiveInputs(selected, ctx, ctx.query.tiltDenied);
   const latest = () => effectiveInputs(getSelected(), ctx, ctx.query.tiltDenied);
-  for (const option of profileDeviceOptions(ctx, selected[0] ?? effective[0])) {
+  const options = profileDeviceOptions(ctx, selected[0] ?? effective[0]), strip = joined && options.length <= 3;
+  if (joined) el.className = strip ? 'strip' : 'chips';
+  for (const option of options) {
     const device = option.value as InputDevice;
     const b = document.createElement('button');
     const active = effective.includes(device);
-    b.className = 'chip' + (active ? ' on' : ''); renderChipLabel(b, option);
+    b.className = strip ? 'strip-opt' : 'chip' + (active ? ' on' : ''); renderChipLabel(b, option);
     if (device === 'wasd' || device === 'arrows') {
       // Retain the established 24 × 20 keyboard slot and its 6px text gap.
       const drawing = b.querySelector('.inline-icon');
