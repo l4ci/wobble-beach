@@ -125,7 +125,7 @@ Every menu panel follows these rules, and so do the boards of the pause, the res
 6. One choice of two or three options is a joined strip (`choiceStrip` in `src/ui/components/choice-strip.ts`, case `foundation-choice-strip`). More options are a dropdown. On and off is a switch. Buttons that can be on together, such as Graphics, stay separate and sit below the name.
 7. The main button is yellow, on the right or on top.
 8. Cards have 16 px corners (`--card-corner`). Only a card the player can tap has a dark lower edge.
-9. Buttons, text fields, dropdowns, strips and tabs are 40 px high (`--menu-ctl-h`) on every device, before the menu zoom. The touch area is at least 44 px.
+9. Buttons, text fields, dropdowns, strips and tabs are 40 px high (`--menu-ctl-h`) on every device, before the menu zoom. Switches and help buttons keep 32 px. The touch area is at least 44 px.
 10. A destructive button is white with red text (class `danger`). The button that confirms it is filled red (`danger-fill`). Parts: `dangerAsk` and `confirmButtons` in `src/ui/components/confirm.ts`. An entry of a popup menu keeps its form with red text.
 11. Badges have one size: 24 px high (`--badge-h`) with 13 px text (`--badge-font`).
 12. Panels open at the same height, and the logo is hidden while a panel is open. In a match the panel keeps clear of the menu button. A small question and the match result stay in the middle of the screen.

@@ -20,6 +20,7 @@
      card corners, the height of every control, one badge size and the three sizes of small text. */
   :root{--card-corner:16px;--card-line:rgba(29,35,64,.16);--menu-ctl-h:2.5rem;--badge-h:1.5rem;--text-small:.875rem;--text-smaller:.8125rem;--text-smallest:.75rem;--badge-font:var(--text-smaller)}
   .menu-style,.board{--ctl-h:var(--menu-ctl-h)}
+  :is(.menu-style,.board) :is(.swt,.helpbtn){--ctl-h:2rem}   /* switches and help buttons stay small (rule 9) */
   :where(.menu-style,.board) small{font-size:var(--text-smaller)}
   /* color-scheme: the one brand look is light; native popups (select lists, range inputs) follow it on a dark OS too (#1784 F7). */
   /* #2584: the menu UI grows with the window; --ui-scale is published by app/viewport.ts (1 up to a phone-sized fit, and in a browser without CSS zoom, #2723). */

@@ -257,6 +257,8 @@
   .ob-brand .logo{position:relative;left:auto;right:auto;top:auto;transform:none;animation:none;font-size:inherit;text-align:center}
   .ob-explanation{margin:0 0 16px;font-size:17px;line-height:1.45;text-align:center;text-wrap:pretty}
   /* The shared selector stays above every onboarding view, in the screen focus scope. */
+  /* The X stays below the language list, which grows with the menu's zoom. */
+  #menu:has(#m-onboard:not([hidden])){--panel-top:calc(max(68px,72px / var(--ui-scale,1)) + var(--safe-area-top))}
   @media (max-height:500px){#menu:has(#m-onboard:not([hidden])){--panel-top:calc(68px + var(--safe-area-top))}}
   #menu:has(#m-onboard:not([hidden])) .cardwrap{animation:panel-fade var(--motion-panel) ease backwards}
   .ob-language{position:fixed;top:max(12px,var(--safe-area-top));right:max(12px,var(--safe-area-right));z-index:4;display:flex;align-items:center;gap:6px}
@@ -420,7 +422,7 @@
     .cardwrap > .cv > .item-bar.own-bar{padding-top:4px;padding-bottom:max(6px,var(--safe-area-bottom))}
   }
 
-  .rarity-help .helpbtn.rarity-filter-trigger{gap:0;padding:0 12px}
+  .rarity-help .helpbtn.rarity-filter-trigger{height:var(--menu-ctl-h);gap:0;padding:0 12px}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
   .rarity-filter{max-height:calc(calc(100 * var(--dvh)) - var(--safe-area-top) - var(--safe-area-bottom) - var(--ctl-h) - 26px);overflow-y:auto}
   .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0}

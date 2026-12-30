@@ -18,7 +18,6 @@
     #m-inventory > .ov-head{top:-22px;left:0;right:0;height:44px;padding:0 calc(60px + var(--safe-area-right)) 0 12px;gap:6px;pointer-events:auto;touch-action:none}
     #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{top:-22px;width:44px;height:44px}
     #m-inventory .gold-chip{height:var(--menu-ctl-h)}
-    #m-inventory .rarity-filter-trigger{height:var(--menu-ctl-h)}
     .inv-pull{position:absolute;left:calc(50% - var(--safe-area-right) / 2);top:0;display:grid;place-items:center;box-sizing:border-box;width:64px;height:44px;margin-left:-32px;padding:0;border:var(--edge-w) solid var(--ink);border-radius:22px;background:#fff;color:var(--ink);cursor:pointer;touch-action:none;box-shadow:0 3px 0 var(--ink)}
     .inv-pull:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
     .inv-pull:is(:focus-visible,.focus),#menu.kb .cv .inv-pull:focus{outline:none;border-color:var(--focus)}

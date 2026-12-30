@@ -101,6 +101,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     $('t-input-conflict').textContent = '';
     if (tour.stage !== 'done') cheered = false;
     else if (!cheered) { cheered = true; rewardSound('tournament'); }   // #2300: once per finished run, not per repaint
+    abort.classList.toggle('danger', tour.stage !== 'done');   // after the end this button only leads to the menu
     if (tour.stage === 'done') {
       if (asking()) resetConfirmIdle('t-abort');
       setBoardTitle(el, t('menu.tour.done'));
