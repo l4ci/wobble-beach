@@ -239,6 +239,7 @@ export const deMenu = {
   "menu.week.weekOcean": "Meeres\u00adwoche",
   "menu.week.weekChampions": "Sieger\u00adwoche",
   "menu.week.weekHeroes": "Helden\u00adwoche",
+  "menu.week.weekTime": "Zeitreise\u00adwoche",
   "menu.week.until": "bis Sonntag",
   "menu.week.lastDay": "letzter Tag",
 

@@ -114,6 +114,7 @@ export const frGame = {
   "ball.pearl": "Perle",
   "ball.rosette": "Cocarde",
   "ball.maskedball": "Ballon masqué",
+  "ball.pocketwatch": "Montre à gousset",
   "hud.time.nextPoint": "Point décisif",
   "hud.catchup": "Vitesse −{n} %",
   "hud.speedup": "Balle +{n} %",

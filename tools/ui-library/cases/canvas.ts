@@ -728,6 +728,7 @@ const weekBallCases = [
   weekBalls('canvas-ocean-balls', 'Ocean Week', 'Porthole and Pearl', ['ball:porthole', 'ball:pearl']),
   weekBalls('canvas-champions-balls', 'Champions Week', 'Rosette', ['ball:rosette']),
   weekBalls('canvas-superhero-balls', 'Superhero Week', 'Masked Ball', ['ball:maskedball']),
+  weekBalls('canvas-time-balls', 'Time Travel Week', 'Pocket Watch', ['ball:pocketwatch']),
 ];
 
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;

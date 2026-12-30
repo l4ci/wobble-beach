@@ -115,6 +115,7 @@ export const plGame = {
   "ball.pearl": "Perła",
   "ball.rosette": "Kotylion",
   "ball.maskedball": "Zamaskowana piłka",
+  "ball.pocketwatch": "Zegarek kieszonkowy",
   "hud.time.nextPoint": "Następny punkt wygrywa",
   "hud.catchup": "Tempo −{n}%",
   "hud.speedup": "Piłka +{n}%",

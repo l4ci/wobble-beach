@@ -219,6 +219,7 @@ export const esMenu = {
   "menu.week.weekOcean": "Semana del Océano",
   "menu.week.weekChampions": "Semana de los Campeones",
   "menu.week.weekHeroes": "Semana de los Héroes",
+  "menu.week.weekTime": "Semana de las Épocas",
   "menu.week.until": "hasta el domingo",
   "menu.week.lastDay": "último día",
 

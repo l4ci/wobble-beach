@@ -114,6 +114,7 @@ export const daGame = {
   "ball.pearl": "Perle",
   "ball.rosette": "Roset",
   "ball.maskedball": "Maskebold",
+  "ball.pocketwatch": "Lommeur",
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
   "hud.speedup": "Bold +{n} %",

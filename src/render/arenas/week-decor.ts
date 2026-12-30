@@ -121,6 +121,23 @@ const cabin = (b: Brushes, dark: boolean): void => {
   oval(0, -28, 2.4, 2.4, dark ? '#dca936' : '#ffd034', 0, INK, 1.4);
   local(0, -86, 0.62, maskSign(b, dark));
 };
+const watchSign = ({ oval, path, line }: Brushes, dark: boolean) => (): void => {
+  const gold = dark ? '#dca936' : '#ffd034';
+  oval(0, -15.5, 3, 3, null, 0, INK, 4.4); oval(0, -15.5, 3, 3, null, 0, gold, 2); path('M-3 -14H3V-9H-3Z', gold, INK, 1.3);
+  oval(0, 2, 14, 14, gold, 0, INK, 1.8); oval(0, 2, 10.4, 10.4, dark ? '#d6cfbb' : '#fffaf0', 0, INK, 1.2);
+  line('#1f4fd8', 2.6, -4, -2, 0, 2, 5, -4);
+};
+/** An hourglass in a wooden frame, filled with beach sand; it stands on y = 0. */
+const hourglass = ({ rect, oval, path, line, grad }: Brushes, dark: boolean): void => {
+  const wood = dark ? grad(-28, 28, '#a3683a', '#7c4722', '#53290f') : grad(-28, 28, '#d9924f', '#b0662c', '#7c3f14'), brass = dark ? '#c4912e' : '#ffc93c', sand = dark ? '#cfa257' : '#ffd277';
+  oval(0, 2, 33, 4, '#2a163055');
+  for (const x of [-22, 22]) { line(INK, 7.6, x, -86, x, -8); line(brass, 3.6, x, -86, x, -8); }
+  path('M-16 -86Q-18 -62 -3.4 -49Q-3 -47 -3.4 -45Q-18 -32 -16 -8H16Q18 -32 3.4 -45Q3 -47 3.4 -49Q18 -62 16 -86Z', dark ? '#7fa9c4' : '#d8f5ff', INK, 2.4);
+  path('M-14 -69Q-11 -57 -2 -49L-1.4 -44V-24Q-12 -20 -14.4 -9H14.4Q12 -20 1.4 -24V-44L2 -49Q11 -57 14 -69Q0 -65 -14 -69Z', sand);
+  line(dark ? '#c6dbe8' : '#ffffff', 2.4, -11.6, -81, -10.6, -71);
+  rect(-29, -95, 58, 10, wood, 3, INK, 2.5); rect(-25, -14, 50, 8, wood, 2, INK, 2.5); rect(-31, -8, 62, 10, wood, 3, INK, 2.5);
+  for (const x of [-22, 22]) { oval(x, -97, 3.6, 3.6, brass, 0, INK, 1.8); }
+};
 /** Room between a figure and a flag pole or a fixed object of the arena, and between it and the screen edge, in world units. */
 const GAP = 8, EDGE = 6;
 /**
@@ -168,5 +185,11 @@ export const WEEK_DECOR: Readonly<Partial<Record<ThemeWeekId, WeekDecor>>> = {
     const b = brushes(ctx), stand = standing(b, sceneScale);
     stand(outerPlace(-1, FLAG_BACK, FLAG_CLOTH, sceneScale, 76), 472, FLAG, () => weekFlag(b, dark, 1, maskSign(b, dark)));
     stand(outerPlace(1, 39, 39, sceneScale, 929), 476, 1, () => cabin(b, dark));
+  } },
+  // Time Travel Week at the Beach: the watch flag on the left, an hourglass with beach sand on the right. Both stay below the far islands.
+  weekTime: { arena: 'beach', paint(ctx, dark, sceneScale) {
+    const b = brushes(ctx), stand = standing(b, sceneScale);
+    stand(outerPlace(-1, FLAG_BACK, FLAG_CLOTH, sceneScale, 117), 490, 0.92, () => weekFlag(b, dark, 1, watchSign(b, dark)));
+    stand(outerPlace(1, 27, 27, sceneScale, 922), 474, 0.8, () => hourglass(b, dark));
   } },
 };

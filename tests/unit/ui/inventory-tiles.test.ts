@@ -615,6 +615,7 @@ it.each([
   ['weekOcean', 'Meer', ['ball:porthole', 'ball:pearl'], ['olddiver', 'merfolk', 'octopus']],
   ['weekChampions', 'Sieger', ['ball:rosette'], ['champion', 'boxer', 'racingdriver']],
   ['weekHeroes', 'Helden', ['ball:maskedball'], ['classichero', 'moonowl', 'beetlehero', 'badgerhero', 'coloursquad']],
+  ['weekTime', 'Zeitreise', ['ball:pocketwatch'], ['caveman', 'pharaoh', 'knight']],
 ] as const)('%s shows its balls before its sets, with a note that fits their number (#2950)', (week, tab, balls, sets) => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
