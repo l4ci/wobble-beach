@@ -1,5 +1,5 @@
 import { screenDef } from './defs';
-import { seasonDaysLeft, wardrobeStartTab, weekEndKey } from './inventory-model';
+import { daysLeftText, wardrobeStartTab, weekEndKey } from './inventory-model';
 import { seasonTab } from '../../profile/shop';
 import { weekBall } from '../../data/balls';
 import { themeWeekOf } from '../../data/theme-weeks';
@@ -27,7 +27,7 @@ import type { OpenMatchPorts } from '../contracts/open-match';
 import { describeLock } from '../components/lock-reason';
 import { insertScreen, type ScreenHandle } from './types';
 import type { Profile } from '../../config/types';
-import type { HolidayId, SeasonId, ThemeWeekId } from '../../config/sky';
+import type { HolidayId, QuarterId, SeasonId, ThemeWeekId } from '../../config/sky';
 import { t } from '../../i18n';
 import { accountLine } from '../components/account-line';
 import { mountProfileMenu } from '../components/profile-menu';
@@ -52,7 +52,9 @@ export const HOLIDAY_NAMES: Readonly<Record<HolidayId, TextKey>> = {
   newYear: 'menu.week.newYear', valentine: 'menu.week.valentine', stPatrick: 'menu.week.stPatrick', easter: 'menu.week.easter',
   midsummer: 'menu.week.midsummer', halloween: 'menu.week.halloween', christmas: 'menu.week.christmas', winter: 'menu.week.winter',
 };
-const FLAG_NAMES: Readonly<Partial<Record<SeasonId, TextKey>>> = { ...WEEK_NAMES, ...HOLIDAY_NAMES };
+/** The name on that flag of spring, summer and autumn (#3143). */
+export const QUARTER_NAMES: Readonly<Record<QuarterId, TextKey>> = { spring: 'menu.week.spring', summer: 'menu.week.summer', autumn: 'menu.week.autumn' };
+const FLAG_NAMES: Readonly<Partial<Record<SeasonId, TextKey>>> = { ...WEEK_NAMES, ...HOLIDAY_NAMES, ...QUARTER_NAMES };
 
 /** State of the inventory tile: locked without an active profile, with a hint in the tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
@@ -397,8 +399,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   }
   /** A theme week always ends on a Sunday; a holiday ends on any day, so it counts the days (#3142). */
   function seasonEnd(season: SeasonId): string {
-    const remaining = seasonRemaining(season), days = seasonDaysLeft(remaining);
-    return themeWeekOf(season) ? t(weekEndKey(remaining)) : days > 1 ? t('menu.week.daysLeft', { n: days }) : t('menu.week.lastDay');
+    const remaining = seasonRemaining(season);
+    return themeWeekOf(season) ? t(weekEndKey(remaining)) : daysLeftText(remaining);
   }
   /** The flag of a theme week (#2950) or a holiday (#3142): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
   function renderWeek(): void {

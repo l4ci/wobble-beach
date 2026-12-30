@@ -702,9 +702,9 @@ const canvasPresentBall: LibraryCase = {
   },
 };
 
-const weekBalls = (id: Parameters<typeof decl>[0], week: string, names: string, balls: readonly BallId[]): LibraryCase => ({
+const weekBalls = (id: Parameters<typeof decl>[0], week: string, names: string, balls: readonly BallId[], issue = 2950): LibraryCase => ({
   ...decl(id), presentation: 'atom', atomLayout: 'single-sheet', title: `Canvas · ${balls.length > 1 ? 'balls' : 'ball'} of ${week}`, group: 'Canvas',
-  description: `${names} (#2950), drawn by the production renderer on a day sky and a night sky at four spin angles: small as on an upright phone (28 px), as in a match on a desktop (75 px), and large (150 px).`,
+  description: `${names} (#${issue}), drawn by the production renderer on a day sky and a night sky at four spin angles: small as on an upright phone (28 px), as in a match on a desktop (75 px), and large (150 px).`,
   sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-art.ts', symbol: 'BALL_ART' }],
   owners: ['ball'], capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
   expectations: decl(id).states.map(state => ({ state, selector: `canvas[data-weekball="${state}"][data-drawn="true"]` })),
@@ -729,6 +729,7 @@ const weekBallCases = [
   weekBalls('canvas-champions-balls', 'Champions Week', 'Rosette', ['ball:rosette']),
   weekBalls('canvas-superhero-balls', 'Superhero Week', 'Masked Ball', ['ball:maskedball']),
   weekBalls('canvas-time-balls', 'Time Travel Week', 'Pocket Watch', ['ball:pocketwatch']),
+  weekBalls('canvas-season-balls', 'spring, summer and autumn', 'Cherry Blossom, Palm Island and Maple Leaf', ['ball:blossom', 'ball:palm', 'ball:leaf'], 3143),
 ];
 
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;

@@ -79,6 +79,7 @@ export const caseDecls = [
   kase('canvas-champions-balls', ...ballStates(['rosette'])),
   kase('canvas-superhero-balls', ...ballStates(['maskedball'])),
   kase('canvas-time-balls', ...ballStates(['pocketwatch'])),
+  kase('canvas-season-balls', ...ballStates(['blossom', 'palm', 'leaf'])),
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`)))
 ];
 export const decl = caseDeclaration(caseDecls);

@@ -3,7 +3,7 @@ import type { SeasonId, ThemeWeekId } from '../config/sky';
 import { daysIn, type CalendarDay } from './calendar';
 import { OPEN_WEEKS, themeWeekOn } from './theme-weeks';
 
-export { HOLIDAY_IDS, SEASON_IDS, THEME_WEEK_IDS, type HolidayId, type SeasonId, type ThemeWeekId } from '../config/sky';
+export { HOLIDAY_IDS, QUARTER_IDS, SEASON_IDS, THEME_WEEK_IDS, type HolidayId, type QuarterId, type SeasonId, type ThemeWeekId } from '../config/sky';
 export type { CalendarDay } from './calendar';
 
 /** Western Easter Sunday, using the anonymous Gregorian computus. */
@@ -24,6 +24,7 @@ export function easterSunday(y: number): { m: number; d: number } {
  * overlap; all of them are active then. The list puts the later-starting season first, so it wins the scene (the first season
  * that swaps a scenery type wins). Shop and scene use the same windows; deterministic and browser-free.
  * A theme week (#2950) is a season of seven days between the holidays; `openWeeks` are the ones that run.
+ * Winter, spring, summer and autumn (#3143) fill the year, so a season runs on every day. They stand after the holidays and the theme weeks.
  */
 export function activeSeasons(y: number, m: number, d: number, openWeeks: readonly ThemeWeekId[] = OPEN_WEEKS): SeasonId[] {
   const seasons: SeasonId[] = [];
@@ -42,13 +43,16 @@ export function activeSeasons(y: number, m: number, d: number, openWeeks: readon
   if (m === 12 || m === 1 || m === 2) seasons.push('winter');
   const week = themeWeekOn(y, m, d, openWeeks);
   if (week) seasons.push(week);
+  if (m >= 3 && m <= 5) seasons.push('spring');
+  if (m >= 6 && m <= 8) seasons.push('summer');
+  if (m >= 9 && m <= 11) seasons.push('autumn');
   return seasons;
 }
 
 /** Last calendar day of the run of days on which season `id` is active, counted from the given day (which must be in season). */
 export function seasonLastDay(id: SeasonId, y: number, m: number, d: number): CalendarDay {
   let day: CalendarDay = { y, m, d };
-  // The longest window is winter (Dec–Feb, about 90 days); the bound only guards against a day that is not in season.
+  // The longest windows are the seasons of three months (about 92 days); the bound only guards against a day that is not in season.
   for (let step = 0; step < 366; step++) {
     const last = daysIn(day.y, day.m);
     const next: CalendarDay = day.d < last ? { ...day, d: day.d + 1 } : day.m < 12 ? { y: day.y, m: day.m + 1, d: 1 } : { y: day.y + 1, m: 1, d: 1 };

@@ -76,20 +76,24 @@ test('the flag says "last day" on Sunday @desktop', async ({ page }) => {
   await expect(page.locator('#m-week-end')).toHaveText('letzter Tag');
 });
 
-for (const [name, date, purist] of [['the day before', '2027-04-18', false], ['the day after', '2027-04-26', false], ['Purist', '2027-04-22', true]] as const)
-  test(`no flag: ${name} @desktop`, async ({ page }) => {
-    await openHome(page, date, 'de', purist);
-    await expect(page.locator('#m-week')).toBeHidden();
+for (const [name, date] of [['the day before', '2027-04-18'], ['the day after', '2027-04-26']] as const)
+  test(`the flag of spring, not of the week: ${name} @desktop`, async ({ page }) => {
+    await openHome(page, date);
+    await expect(page.locator('#m-week')).toHaveAttribute('data-week', 'spring');
   });
+test('no flag: Purist @desktop', async ({ page }) => {
+  await openHome(page, '2027-04-22', 'de', true);
+  await expect(page.locator('#m-week')).toBeHidden();
+});
 
 for (const [name, from, before, after] of [
-  ['comes at the start of the week', '2027-04-18T23:59:50', null, 'bis Sonntag'],
+  ['comes at the start of the week', '2027-04-18T23:59:50', 'noch 44 Tage', 'bis Sonntag'],
   ['says "last day" from midnight on', '2027-04-24T23:59:50', 'bis Sonntag', 'letzter Tag'],
-  ['goes at the end of the week', '2027-04-25T23:59:50', 'letzter Tag', null],
+  ['goes at the end of the week', '2027-04-25T23:59:50', 'letzter Tag', 'noch 36 Tage'],
 ] as const) test(`the flag ${name} while the menu stays open @desktop`, async ({ page }) => {
   await openHome(page, from.slice(0, 10));
   await page.clock.setFixedTime(new Date(from));
-  const shows = (text: string | null) => text === null ? expect(page.locator('#m-week')).toBeHidden() : expect(page.locator('#m-week-end')).toHaveText(text);
+  const shows = (text: string) => expect(page.locator('#m-week-end')).toHaveText(text);
   await shows(before);
   await page.clock.setFixedTime(new Date(new Date(from).getTime() + 15_000));
   await shows(after);
@@ -103,8 +107,8 @@ test('Back from the wardrobe returns to the flag @desktop', async ({ page }) => 
   await expect(page.locator('#m-week')).toBeFocused();
 });
 
-/** A day of each holiday, and a day of winter with the longest count (#3142). */
-const HOLIDAYS = { newYear: '2026-12-27', valentine: '2027-02-01', stPatrick: '2027-03-04', easter: '2027-03-18', midsummer: '2027-06-14', halloween: '2027-10-18', christmas: '2026-12-13', winter: '2026-12-01' };
+/** A day of each holiday (#3142), and a day of each long season with a long count (#3143). */
+const HOLIDAYS = { newYear: '2026-12-27', valentine: '2027-02-01', stPatrick: '2027-03-04', easter: '2027-03-18', midsummer: '2027-06-14', halloween: '2027-10-18', christmas: '2026-12-13', winter: '2026-12-01', spring: '2027-04-10', summer: '2027-06-01', autumn: '2027-09-01' };
 for (const lang of LANGS) test(`the name and the days of each holiday fit on the flag, ${lang} @desktop`, async ({ page }) => {
   await openHome(page, HOLIDAYS.newYear, lang);
   for (const [season, date] of Object.entries(HOLIDAYS)) {
@@ -132,7 +136,7 @@ for (const lang of LANGS) test(`the name and the days of each holiday fit on the
 
 for (const [name, date, purist, shown] of [
   ['Christmas goes before New Year on 26 December', '2026-12-26', false, 'letzter Tag'], ['New Year from 27 December', '2026-12-27', false, 'noch 13 Tage'],
-  ['Winter from 9 January', '2027-01-09', false, 'noch 51 Tage'], ['none in Purist', '2027-01-09', true, null], ['none on a day without a season', '2027-04-10', false, null],
+  ['Winter from 9 January', '2027-01-09', false, 'noch 51 Tage'], ['none in Purist', '2027-01-09', true, null], ['Spring from 1 March', '2027-03-01', false, 'noch 92 Tage'], ['Spring on its last day', '2027-05-31', false, 'letzter Tag'], ['Summer from 1 June', '2027-06-01', false, 'noch 92 Tage'], ['Autumn from 1 September', '2027-09-01', false, 'noch 91 Tage'],
 ] as const) test(`holiday flag: ${name} @desktop`, async ({ page }) => {
   await openHome(page, date, 'de', purist);
   if (shown === null) await expect(page.locator('#m-week')).toBeHidden();

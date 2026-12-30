@@ -632,6 +632,23 @@ it.each([
   m.screen.el.hidden = true;
 });
 
+it('spring shows its ball, then the sets and items that fit, with the level a new player still needs (#3143)', () => {
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['spring'], itemSeasonRemaining: () => 2 * 86_400_000 },
+  });
+  m.screen.show({ tab: 'seasonal:spring' });
+  const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
+  const order = ['Nur im Frühling', 'data-part="ball:blossom"', 'Passende Sets', 'data-set="bee"', 'data-set="beekeeper"', 'data-set="frog"', 'Passende Teile',
+    'data-part="flowercrown"', 'data-part="ball:ladybird"', 'data-part="ball:rainbow"', 'data-part="Pastellregenbogen"'].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(html.slice(at('data-set="frog"'), at('Passende Teile'))).toContain('inv-lock');
+  expect(html.match(/class="inv-tile/g)).toHaveLength(8);
+  expect(m.cats.innerHTML).toMatch(/data-chip="seasons"/);
+  m.screen.el.hidden = true;
+});
+
 /** The ball picture, or the clock, of one button in a row's markup. */
 const buttonArt = (html: string, chip: string): string | undefined => {
   const button = html.split('<button').find(part => part.includes(`data-chip="${chip}"`)) ?? '';
