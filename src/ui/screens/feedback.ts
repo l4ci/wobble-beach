@@ -5,7 +5,7 @@ import type { FeedbackAccount, FeedbackAttachment, FeedbackDraft, FeedbackOutcom
 import { choiceStrip } from '../components/choice-strip';
 import { keepControlFocus } from '../components/chips';
 import { closeButton } from '../components/close-button';
-import { ratingFace } from '../components/rating-faces';
+import { ratingButton } from '../components/rating-faces';
 import { cardRow, sectionHeading, settingCard, tabHead } from '../components/setting-card';
 import { tabRow } from '../components/tab-row';
 import { $ } from '../dom';
@@ -24,8 +24,6 @@ const SCREEN: Partial<Record<ScreenId, TextKey>> = {
   'm-settings': 'screens.title.settings', 'm-step1': 'feedback.home', 'm-feedback': 'feedback.title', 'm-tour': 'menu.tsetup.title', 'm-online': 'online.title', 'm-online-status': 'online.title',
 };
 
-const face = (rating: FeedbackRating): string =>
-  `<button type="button" class="fb-face" id="fb-rate-${rating}">${ratingFace(rating)}<span data-i18n="feedback.rate.${rating}"></span></button>`;
 const dataRow = (text: TextKey, id: string): string => cardRow({ text, layout: 'wraps', control: `<span class="row-value" id="${id}"></span>` });
 
 const HTML = `<div id="m-feedback" class="cv menu-style" hidden>
@@ -33,7 +31,7 @@ const HTML = `<div id="m-feedback" class="cv menu-style" hidden>
       <div id="fb-panel" role="tabpanel">
         <div id="fb-form">
           <div id="fb-rating"><h2 class="section-head" id="fb-ask" data-i18n="feedback.ask"></h2>
-            <div class="fb-faces" role="group" aria-labelledby="fb-ask">${FEEDBACK_RATINGS.map(face).join('')}</div></div>
+            <div class="fb-faces" role="group" aria-labelledby="fb-ask">${FEEDBACK_RATINGS.map(n => ratingButton(n, `fb-rate-${n}`)).join('')}</div></div>
           <label class="fb-text"><span id="fb-text-ask"></span><textarea id="fb-text" rows="4" maxlength="${FEEDBACK_TEXT_MAX}"></textarea></label>
           <div id="fb-sender">${settingCard(cardRow({ text: 'feedback.sendAs', nameId: 'l-fb-as', layout: 'wraps', control: '<span id="c-fb-as"></span>' }))}</div>
           <p class="fb-note" id="fb-guest" data-i18n="feedback.noAccount"></p>

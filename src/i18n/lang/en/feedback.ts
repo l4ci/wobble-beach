@@ -12,6 +12,7 @@ export const enFeedback = {
   'feedback.rate.3': 'Okay',
   'feedback.rate.4': 'Good',
   'feedback.rate.5': 'Great',
+  'feedback.notNow': 'Not now',
   'feedback.textAsk': 'What do you like? What is missing? (optional)',
   'feedback.bugAsk': 'What went wrong? What did you do before it?',
   'feedback.sendAs': 'Send as',

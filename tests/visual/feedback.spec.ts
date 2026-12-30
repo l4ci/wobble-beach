@@ -5,6 +5,7 @@ import { seedPage } from './boot-page';
 import { accountJson } from './panel-boot';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { winMatch } from './win-match';
 
 test('feedback: from the settings over the keyboard to an anonymous message, and back (#3096) @desktop', async ({ page }) => {
   await seedPage(page, { preset: PRESETS.player, clear: true });
@@ -83,4 +84,26 @@ test('feedback: the answer of the server check keeps the focus, and a bug report
   await page.locator('#fb-send').click();
   await expect(page.locator('#fb-done')).toBeVisible();
   expect(sent.tech?.from).toBe('m-step1');
+});
+
+test('feedback: after the tenth match the home screen asks for a rating, once, and a face opens the form with it (#3096) @desktop @mobile', async ({ page }) => {
+  await seedPage(page, { preset: PRESETS.player, clear: true, once: { storage: 'session', key: 'ask-seeded' } }, () => {
+    localStorage.setItem('bv.ratingAsk.v1', JSON.stringify({ matches: 9, days: 1, last: '2026-1-1', asked: null }));
+  });
+  await stubApi(page, { session: () => null, rest: 200, answer: () => undefined });
+  await page.route('**/api/feedback', route => route.fulfill({ json: { on: true } }));
+  await page.goto('/dist-cloud/index.html?wbdebug=1#/career');
+  await page.locator('#m-career .career-opp[data-state="next"] button[data-career]').click();
+  const asked = page.waitForRequest('**/api/feedback');
+  await winMatch(page);
+  await asked;
+  await expect(page.locator('.ra-card')).toHaveCount(0);   // not over the result
+  await page.locator('#go-exit').click();
+  await expect(page.locator('.ra-card')).toBeVisible();
+  await page.locator('#ra-rate-4').click();
+  await expect(page.locator('#fb-rate-4')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#m-feedback-back').click();
+  await expect(page.locator('#m-playbig')).toBeVisible();
+  await expect(page.locator('.ra-card')).toHaveCount(0);
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('bv.ratingAsk.v1')!) as { asked: number }).asked)).toBeGreaterThan(0);
 });

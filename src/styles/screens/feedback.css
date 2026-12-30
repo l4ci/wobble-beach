@@ -19,3 +19,19 @@
 /* The smallest phones: a name keeps its words whole. */
 @media (max-width:360px){.fb-faces{gap:0}.fb-face{letter-spacing:-.01em}}
 @media (max-height:500px){.fb-face .ratingface{height:33px}#fb-text{height:4.2em}}
+/* The game asks for a rating by itself (#3096): a card on a line of no height above the event and Again, so the row keeps its box, which the camera measures. */
+.ra-line{position:relative;flex:0 0 100%;height:0}
+.ra-card{position:absolute;z-index:2;left:50%;bottom:0;translate:-50%;box-sizing:border-box;width:min(520px,calc(100 * var(--vw) - 24px));padding:12px 14px 2px;border:var(--edge-w-card) solid var(--ink);border-radius:var(--card-corner);background:var(--panel-fill);box-shadow:0 12px 18px rgba(0,0,0,.2);text-align:center;animation:panel-fade .2s ease-out}
+.ra-card .section-head{margin:0 0 4px;text-align:center}
+/* `.home-quick button` draws the pills of the row; the faces look as in the form. */
+.ra-card button.fb-face{display:grid;gap:0;min-height:0;padding:6px 2px;border:var(--edge-w) solid transparent;border-radius:var(--card-corner);background:none;box-shadow:none;font:600 var(--text-small)/1.15 Fredoka,"Fredoka Fallback",sans-serif;white-space:normal}
+.ra-card #ra-later{min-height:44px;margin:0 auto;padding:0 18px;border:0;background:none;box-shadow:none;text-decoration:underline;text-underline-offset:3px}
+@media (hover:hover){.ra-card button.fb-face:hover{background:var(--sun)}}
+@media (max-width:700px){.ra-card{padding-inline:4px}.ra-card button.fb-face{padding-inline:0;font-size:var(--text-smallest)}}
+@media (max-height:500px){.ra-card{display:grid;grid-template-columns:1fr auto;align-items:center;padding-block:2px 4px}.ra-card .section-head{margin:0 0 0 10px;text-align:left}.ra-card .fb-faces{grid-area:2/1/auto/span 2}.ra-card button.fb-face{padding-block:0 2px}}
+/* The signpost (#3083) ends left of the ball: the card stays between them, as narrow as on a small phone. */
+.has-sign .ra-card{width:328px;padding-inline:4px}.has-sign .ra-card button.fb-face{padding-inline:0;font-size:var(--text-smallest)}.has-sign .ra-card .fb-faces{gap:0}
+/* In a low window the signpost comes closer to the middle. */
+@media (max-height:700px){.has-sign .ra-card{translate:calc(-50% + 48px)}}
+/* The weekend medal stands where the card comes. */
+.home-quick:has(>.ra-line)>.weekend-bonus{visibility:hidden}

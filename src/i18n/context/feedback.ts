@@ -12,6 +12,7 @@ export const ctxFeedback = {
   'feedback.rate.3': 'Middle answer to `feedback.ask`. Max ~13 characters.',
   'feedback.rate.4': 'Second best answer to `feedback.ask`. Max ~13 characters.',
   'feedback.rate.5': 'Best answer to `feedback.ask`, under a big smile. Max ~13 characters.',
+  'feedback.notNow': 'Button under `feedback.ask` when the game asks by itself on the start screen: the player does not want to answer. Max ~16 characters.',
   'feedback.textAsk': 'Label above the text field for feedback. The text is optional.',
   'feedback.bugAsk': 'Label above the text field of a bug report. "It" is the bug.',
   'feedback.sendAs': 'Label before a choice of two: `feedback.anonymous` or the name of the player\'s account.',

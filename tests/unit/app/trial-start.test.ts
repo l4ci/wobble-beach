@@ -125,7 +125,7 @@ describe('3065 a trial on court', () => {
   it('an online match that takes over hides the bar, and the bar can no longer touch it', async () => {
     const f = setup(), none = () => {}; await f.start();
     const lifecycle = createMatchLifecycle({ recordPlay: none, startQuests: none, visitStart: none, visitEnd: none, finish: none, rerollPicks: none, releasePointer: none,
-      trial: () => trialMatch(f.s) !== null, trialChanged: () => { f.facade.trialChanged(); } });
+      trial: () => trialMatch(f.s) !== null, askRating: () => {}, dropRating: () => {}, trialChanged: () => { f.facade.trialChanged(); } });
     const look = (name: string): Cosmetics => ({ name, color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
     onlineMatch(f.app).start({ side: 0, channel: handChannel(), build: 'b', now: () => 0, present: () => true, peerGone: () => false,
       result: { rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } }, seed: 7, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [look('Hanna'), look('Gus')] } });
