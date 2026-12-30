@@ -20,7 +20,7 @@ describe('theme week dates (#2950)', () => {
   });
   it('has a date for every open week in 2027 and 2028: the week comes back every year', () => {
     for (const year of [2027, 2028]) for (const id of OPEN_WEEKS) expect(THEME_WEEKS[year]?.[id], `${year} ${id}`).toBeDefined();
-    expect(THEME_WEEKS[2028]).toEqual({ weekFairy: [4, 24], weekSpace: [5, 15], weekOcean: [7, 17] });
+    expect(THEME_WEEKS[2028]).toEqual({ weekFairy: [4, 24], weekSpace: [5, 15], weekOcean: [7, 17], weekChampions: [8, 14] });
   });
   describe.each(Object.keys(THEME_WEEKS).map(Number))('%i', year => {
     const dated = THEME_WEEK_IDS.filter(id => THEME_WEEKS[year]![id]);
@@ -58,6 +58,7 @@ describe('theme week dates (#2950)', () => {
     ['weekFairy', [4, 19], [4, 24], ['ball:frogking']],
     ['weekSpace', [5, 17], [5, 15], ['ball:comet', 'ball:icecomet']],
     ['weekOcean', [7, 19], [7, 17], ['ball:porthole', 'ball:pearl']],
+    ['weekChampions', [8, 16], [8, 14], ['ball:rosette']],
   ] as const)('opens %s from its Monday to its Sunday, and its first ball stands for it on the flag and the category', (id, in2027, in2028, balls) => {
     for (const [year, [m, monday]] of [[2027, in2027], [2028, in2028]] as const) {
       expect([-1, 0, 6, 7].map(day => activeSeasons(year, m, monday + day)), `${year}`).toEqual([[], [id], [id], []]);

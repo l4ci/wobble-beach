@@ -214,6 +214,7 @@ const homeCases: LibraryCase[] = [
   ...([
     ['weekSpace', 'space', 'Space Week', 'Comet, the first of the two balls of the week'],
     ['weekOcean', 'ocean', 'Ocean Week', 'Porthole, the first of the two balls of the week'],
+    ['weekChampions', 'champions', 'Champions Week', 'Rosette, the ball of the week'],
   ] as const).map(([week, id, name, ball]) => home(`home-${id}-week`, `Home · ${name}`, `The violet flag in ${name} (#2950): it shows ${ball}. The rest is as in every theme week.`,
     { profile: true, weeklyEvent: true, seasons: [week], seasonHours: 80 },
     [{ state: `${id}-flag`, selector: `#m-week:not([hidden])[data-week="${week}"] img[src^="data:"]` }], false, true)),

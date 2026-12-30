@@ -113,6 +113,7 @@ export const plGame = {
   "ball.icecomet": "Lodowa kometa",
   "ball.porthole": "Bulaj",
   "ball.pearl": "Perła",
+  "ball.rosette": "Kotylion",
   "hud.time.nextPoint": "Następny punkt wygrywa",
   "hud.catchup": "Tempo −{n}%",
   "hud.speedup": "Piłka +{n}%",

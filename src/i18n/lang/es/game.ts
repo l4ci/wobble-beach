@@ -112,6 +112,7 @@ export const esGame = {
   "ball.icecomet": "Cometa de hielo",
   "ball.porthole": "Ojo de buey",
   "ball.pearl": "Perla",
+  "ball.rosette": "Escarapela",
   "hud.time.nextPoint": "Próximo punto gana",
   "hud.catchup": "Ritmo −{n} %",
   "hud.speedup": "Balón +{n} %",

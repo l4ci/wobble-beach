@@ -217,6 +217,7 @@ export const itMenu = {
   "menu.week.weekFairy": "Settimana delle fiabe",
   "menu.week.weekSpace": "Settimana dello spazio",
   "menu.week.weekOcean": "Settimana dell’oceano",
+  "menu.week.weekChampions": "Settimana dei campioni",
   "menu.week.until": "fino a domenica",
   "menu.week.lastDay": "ultimo giorno",
 

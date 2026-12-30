@@ -113,6 +113,7 @@ export const enGame = {
   "ball.icecomet": "Ice Comet",
   "ball.porthole": "Porthole",
   "ball.pearl": "Pearl",
+  "ball.rosette": "Rosette",
   "hud.time.nextPoint": "Next point wins",
   "hud.catchup": "Speed −{n}%",
   "hud.speedup": "Ball +{n}%",

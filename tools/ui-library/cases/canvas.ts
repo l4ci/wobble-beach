@@ -726,6 +726,7 @@ const weekBalls = (id: Parameters<typeof decl>[0], week: string, names: string, 
 const weekBallCases = [
   weekBalls('canvas-comet-balls', 'Space Week', 'Comet and Ice Comet', ['ball:comet', 'ball:icecomet']),
   weekBalls('canvas-ocean-balls', 'Ocean Week', 'Porthole and Pearl', ['ball:porthole', 'ball:pearl']),
+  weekBalls('canvas-champions-balls', 'Champions Week', 'Rosette', ['ball:rosette']),
 ];
 
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;

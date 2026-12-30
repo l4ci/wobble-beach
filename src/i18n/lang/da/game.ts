@@ -112,6 +112,7 @@ export const daGame = {
   "ball.icecomet": "Iskomet",
   "ball.porthole": "Koøje",
   "ball.pearl": "Perle",
+  "ball.rosette": "Roset",
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
   "hud.speedup": "Bold +{n} %",
