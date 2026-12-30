@@ -1,6 +1,7 @@
 import { newProfileStats as newStatsFallback } from '../profile/model';
 import { KvRepository, type KeyValueStore } from './kv-repository';
 import type { LockableSaveRepository, SaveRepository, SaveResult } from './repository';
+import type { TabSafeRepository } from './tab-safe-repository';
 import { normalizeCollection } from './account-protocol';
 import { PROTECTED_PROFILE_FIELDS, type AccountCollection } from '@wobble/shared/protocol';
 import { decodeInputPreferences, forgetDeletedProfile, reduceInputPreferences, type InputCapabilities, type InputPreferences, type InputSelection } from '../profile/input-selection';
@@ -63,7 +64,7 @@ function keepTombstones(next: AccountCollection, prev: AccountCollection): Accou
   return next;
 }
 
-interface Deps { guest: LockableSaveRepository; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
+interface Deps { guest: LockableSaveRepository & Partial<Pick<TabSafeRepository, 'noteSaved'>>; kv: KeyValueStore; exclusive<T>(fn: () => Promise<T>): Promise<T>; genId(): string; onWrite(): void }
 
 /** Collection, revision/outbox, selected identity and its local input map share a single atomic commit. */
 export class AccountRepository implements SaveRepository {
@@ -122,6 +123,8 @@ export class AccountRepository implements SaveRepository {
     if (this.scope === null) return false;
     const state = this.state(); return !!state && !collectionsEqual(state.collection, normalizeCollection(this.baseline)!);
   }
+  /** The page plays the guest save itself: no account, no sign-in in another tab, no open choice between two saves. */
+  playsGuest(): boolean { try { const r = this.root(); return this.scope === null && this.writable && this.matches(r) && !r.selection; } catch { return false; } }
   fenceWrites(): void { this.writable = false; }
   inputsReady(): boolean {
     try { return !this.inputMigrationFailed && (this.scope === null ? decodeSettings(this.d.kv.get(KEYS.settings), defaultSettings()).inputPreferences.version : this.state()?.preferences.version) === 2; } catch { return false; }
@@ -227,10 +230,10 @@ export class AccountRepository implements SaveRepository {
     try { const r = this.root(); if (!this.matches(r)) return fallback; return await run(r.selection ? this.virtual(r.selection.local).repo : this.scope === null ? this.d.guest : this.virtual(r.accounts[this.scope]!).repo); } catch { return fallback; }
   }
   /** A write acknowledges only the documents it changed, never unseen progress in the rest of the save. */
-  private trackWrite(before: AccountCollection, after: AccountCollection, generation: number, current = after): void {
+  private trackWrite(before: AccountCollection, after: AccountCollection, generation: number): void {
     const touched = new Set(changedKeys(bodies(before), bodies(after)));
     this.baseline = [...this.baseline.filter(doc => !touched.has(doc.key)), ...after.filter(doc => touched.has(doc.key))];
-    if (collectionsEqual(normalizeCollection(this.baseline)!, current)) this.baselineGeneration = generation;
+    if (collectionsEqual(normalizeCollection(this.baseline)!, after)) this.baselineGeneration = generation;
   }
   /** `committed` runs under the lock once an account write is stored, before the next queued write starts. */
   private async write(run: (repo: SaveRepository) => Promise<SaveResult>, committed: () => void = () => {}): Promise<SaveResult> {
@@ -241,19 +244,23 @@ export class AccountRepository implements SaveRepository {
         if (!this.writable || !this.matches(r) || !selection || selection.local.generation !== this.baselineGeneration || !collectionsEqual(selection.local.collection, normalizeCollection(this.baseline)!)) return bad;
         const { repo, map } = this.virtual(selection.local), result = await run(repo); if (!result.ok) return result;
         const local = commitSelectionWrite(this.d.kv, r, map); if (!local) return bad;
-        this.baseline = clone(local.collection); this.baselineGeneration = local.generation; committed(); this.d.onWrite(); return result;
+        this.baseline = clone(local.collection); this.baselineGeneration = local.generation; committed(); this.d.onWrite();
+        // The guest keys get this copy back when the choice is dropped: this tab has seen it already.
+        if (this.scope === null && r.selection?.guest) this.d.guest.noteSaved?.(r.selection.guest);
+        return result;
       });
       if (this.scope === null) {
         return await this.d.guest.withWriteLock(async writer => {
           const r = this.root(); if (!this.writable || !this.matches(r) || r.selection) return bad;
           const before = this.guestCapture(), projected = this.virtual(before);
           const projectedResult = await run(projected.repo); if (!projectedResult.ok) return projectedResult;
-          const intended = normalizeCollection(toDocs(projected.map, 0)); if (!intended) return bad;
+          if (!normalizeCollection(toDocs(projected.map, 0))) return bad;
           // Reserve the generation before mutating guest keys: a failed account-root write applies no guest edit.
           const generation = reserveGuestGeneration(this.d.kv, r);
           const result = await run(writer); if (!result.ok) return result;
+          // What was stored, not what was asked for: the write first took in what another tab had saved (`TabSafeRepository`).
           const after = this.guestCapture();
-          this.trackWrite(before.collection, intended, generation, after.collection); return result;
+          this.trackWrite(before.collection, after.collection, generation); return result;
         });
       }
       const result = await this.d.exclusive(async () => {

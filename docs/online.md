@@ -41,7 +41,7 @@ Quests retain their profile timezone. `eventRulePredicates` supplies deviations 
 
 ## Two against two between two devices (#3000)
 
-Two people play in a room with a code, bots take the other two places. There is no quick match, ranking or tournament, and no screen leads there yet.
+Two people play in a room with a code, bots take the other two places. There is no quick match, ranking or tournament. No menu leads there yet: in a test build (`pnpm build:test`) or the dev server the address `#/play/2v2/room` opens a room, and the other device joins with its link or code.
 
 - Rules: `RuleInputs.team.online` holds the places of host and guest (`seats`) and the level of the bots. `parseRules` (`src/net/hello-fields.ts`) takes one set of rules only: this build's team version, the standard moves, one set, no Custom rules. Anything else is refused, never played as one against one. Another build is refused before that.
 - Line-up: after `welcome` and before `start` either side may send `lineup`. From the guest it is a wish for its own place; from the host it is the line-up that holds. A taken place is not given away. The match starts with the last line-up of the host.
@@ -49,7 +49,10 @@ Two people play in a room with a code, bots take the other two places. There is 
 - Side of the court: `online.side` is the seat (0 = host). `courtSide` (`src/config/team.ts`) is the side a player is on; both people can be on the same one.
 - Early ends: when a player leaves, gives up, is away too long or uses up the pause, nobody wins, for every line-up.
 - Such a match pays nothing and has no server ticket (`TEAM_ROOM` in `src/config/match-policy.ts`). Its replay stays on the device, nobody can watch it, and there are no reactions.
-- Test: `tests/engines/team-rollback.spec.ts` plays two linked devices with lost and late packets in every engine.
+- Corrections in the picture: a wobble on a teammate's head moves with it, so one late input shifts two wobbles, by up to 80 px. With four wobbles an error of up to 100 px blends out over six ticks (two wobbles: 30 px, three ticks), and the step from the preview to the confirmed match blends as well (`src/render/interpolate.ts`).
+- Screen: the status board (`online-status.ts`) shows `src/ui/screens/team-room.ts`, which loads with the first such room. The court is the component of the local set-up (`src/ui/components/team-court.ts`). It always draws the line-up the host sent last, so the guest's own wish appears only once the host has granted it.
+- A rematch keeps the line-up. A new room after the other person left keeps the places and the level.
+- Test: `tests/engines/team-rollback.spec.ts` plays two linked devices with lost and late packets in every engine. `tests/engines/team-room.spec.ts` plays the whole way through the room between two browsers.
 
 ## Online playtest (#2982)
 

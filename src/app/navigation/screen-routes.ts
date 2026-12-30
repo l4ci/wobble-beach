@@ -50,6 +50,8 @@ interface RouteDeps {
   /** Runs `run` once the screen is mounted: at once, or when a screen fetched on first open has arrived (#1878). */
   whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
+  /** Opens a room of two against two (#3000); test builds only, no menu leads there yet. */
+  hostTeamRoom?: () => void;
   openQuests(from: QuestsFrom, tab?: GoalsTab): void;
   /** Restore the quest entry after history leaves the card; leave() clears its saved opener. */
   focusQuests(from: QuestsFrom): void;
@@ -156,6 +158,7 @@ export function createScreenRoutes(d: RouteDeps) {
     if (path === screenPath('m-playtest')) { show('m-playtest'); return; }
     // Two against two (#3000): in test builds only until it is finished.
     if (path === screenPath('m-team')) { show(__WB_DEBUG_HOOK__ || import.meta.env.DEV ? 'm-team' : 'm-sub'); return; }
+    if ((__WB_DEBUG_HOOK__ || import.meta.env.DEV) && path === `${screenPath('m-team')}/room` && d.hostTeamRoom) { show('m-sub'); d.hostTeamRoom(); return; }
     if (path === screenPath('m-bonus-run')) { show('m-bonus-run'); return; }
     if (path.startsWith('/play/')) {
       const mode = routeMode(path.slice(6));

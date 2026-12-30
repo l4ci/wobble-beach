@@ -17,7 +17,8 @@ import { BUILD_ID } from '../config/build';
 import { applyLanguage, languageFromPath } from './language';
 import { ChoiceJournal } from '../storage/choice-journal';
 import type { SaveRepository } from '../storage/repository';
-import { browserTabs, onAccountStoreWrite } from './tabs';
+import { browserTabs, onAccountStoreWrite, onGuestSaveWrite } from './tabs';
+import { TabSafeRepository } from '../storage/tab-safe-repository';
 import { ReplayStore } from '../storage/replay-store';
 import { ReplayService } from './replay-service';
 import { isIdleMenu } from '../sim/phase-class';
@@ -35,11 +36,12 @@ export type Host = Awaited<ReturnType<typeof createHost>>;
 export async function createHost() {
   const apiOrigin = (import.meta.env.VITE_API_ORIGIN as string | undefined) || '';
   const tabs = browserTabs(); // without Web Locks no tab can be the single owner: stay local
-  const guestCloud = setupCloud(new LocalStorageRepository(() => newId(mathRng), undefined, apiOrigin ? undefined : tabs?.exclusive), apiOrigin && tabs ? {
+  const cloud = setupCloud(new LocalStorageRepository(() => newId(mathRng), undefined, apiOrigin ? undefined : tabs?.exclusive), apiOrigin && tabs ? {
     origin: apiOrigin, kv: localStorageKv(), fetch: (...a) => globalThis.fetch(...a), tabs,
     clock: () => Date.now(), schedule: (ms, fn) => { setTimeout(fn, ms); },
     onFailing: () => toast(t('toast.cloudFailing')),
   } : null);
+  const guestSave = new TabSafeRepository(cloud.repo, localStorageKv()), guestCloud = { ...cloud, repo: guestSave };
   const accountListeners = new Set<() => void>();
   let collectionHandler: (reason: CollectionReason) => Promise<boolean> | boolean = () => false;
   /** The app rests in the menu: no match, no running tournament, no replay viewer, no online game. Reloads and the conflict popup wait for it. */
@@ -91,6 +93,12 @@ export async function createHost() {
     /** Device settings bypass the account collection; history must never enter profile sync. */
     deviceRepo: guestCloud.repo,
     repo,
+    /** Keeps the guest save in memory up to date with other tabs, from now on; `changed` repaints. Never touches an account save. */
+    followGuestSave(changed: () => void): void {
+      onGuestSaveWrite(() => {
+        if ((accountCloud?.repo.playsGuest() ?? true) && guestSave.takeIn({ profiles: S.profiles, stats: S.stats, streaks })) changed();
+      });
+    },
     replayService: new ReplayService(new ReplayStore(localStorageKv())),
     /** Started after local play is ready and the initial identity query has settled. */
     startCloud: (): Promise<void> => (accountCloud ?? guestCloud).start(),

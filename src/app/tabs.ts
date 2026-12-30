@@ -1,4 +1,5 @@
 import { ACCOUNT_STORE_KEY } from '../storage/account-root';
+import { parseLocalKey } from '../storage/doc-keys';
 import { KEYS } from '../storage/keys';
 import type { TabCoordinator } from './cloud';
 
@@ -20,4 +21,10 @@ export function browserTabs(): TabCoordinator | null {
 /** Calls `fn` when another page wrote the account store (sign-in, activation, sign-out): this page's pinned scope may be stale. */
 export function onAccountStoreWrite(fn: () => void): void {
   window.addEventListener('storage', e => { if (e.key === ACCOUNT_STORE_KEY || e.key === null) fn(); });
+}
+
+/** Calls `fn` when another page wrote the guest save, and when this page comes back: a sleeping page may have missed the write. */
+export function onGuestSaveWrite(fn: () => void): void {
+  window.addEventListener('storage', e => { if (e.key === null || e.key === KEYS.identities || parseLocalKey(e.key) !== null) fn(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) fn(); });
 }

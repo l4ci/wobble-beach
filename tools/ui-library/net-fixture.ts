@@ -1,3 +1,4 @@
+import { onlineTeam, type TeamPlace } from '../../src/config/team';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { cloudOf } from './cloud-fixture';
 import type { AccountSaveCandidate, AccountSaveView, AccountView } from '../../src/ui/contracts/account';
@@ -197,7 +198,12 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     host: action('online.host'), join: action('online.join'), quick: action('online.quick'), ranked: action('online.ranked'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
     retry: action('online.retry'), retryReach: action('online.retryReach', () => { online.reach = 'ok'; }),
     eventNow: () => options.eventClock ?? 0, currentEvent: async () => weeklyEventAt(options.eventClock ?? 0),
-    start: action('online.start'), rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
+    start: action('online.start'),
+    // The host grants every wish at once here.
+    lineUp: change => { const team = online.rules.team, now = team?.online, seat = online.conn.role === 'guest' ? 1 : 0; if (now) {
+      const seats: [TeamPlace, TeamPlace] = [...now.seats]; if (change.place !== undefined) { if (seats[1 - seat] === change.place) seats[1 - seat] = seats[seat]!; seats[seat] = change.place; }
+      Object.assign(online.rules, { team: onlineTeam(team.v, { seats, level: change.level ?? now.level }) });
+    } action('online.lineUp')(change); }, rematch: action('online.rematch', () => { online.conn.rematch.mine = true; }),
     endPause: action('online.endPause'), leave: action('online.leave'), giveUp: () => { action('online.giveUp')(); return true; },
   };
   return {

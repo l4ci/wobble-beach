@@ -4,7 +4,7 @@ import { formatRating, formatSeconds } from '../../config/display-format';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
 import type { SessionQuery, SessionView, UiActions } from '../context';
 import type { CardOrigin, HomeReturn, ScreenDef, ScreenRouter } from '../router';
-import { t } from '../../i18n';
+import { loadLateTexts, loadTeamTexts, t } from '../../i18n';
 import { entryLink } from '../entry-link';
 import { accessibleParticipantLabel, participantLabel, type Participant, type ParticipantLabel } from '../../profile/participant-label';
 import { visibleFeatures } from '../../profile/features';
@@ -19,6 +19,8 @@ import { applyI18n } from '../i18n-dom';
 import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
 import { mountQrCode, preloadQr } from '../components/qr-code';
+import { TEAM_ROOM } from '../../config/match-policy';
+import type { TeamRoom } from './team-room';
 import type { RankedMode } from '@wobble/shared/protocol';
 import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
@@ -177,6 +179,7 @@ const HTML = `<div id="m-online-status" class="cv menu-style" hidden>
     <div class="osplayers" id="os-players" hidden></div>
     <div class="rule-pills" id="os-rules" hidden></div>
     <div class="oslink" id="os-link" hidden></div>
+    <div id="os-team" hidden></div>
     <div class="actions" id="os-actions">
       <button class="btn" id="os-standard" data-i18n="event.standardQuick" hidden></button>
       <button class="btn" id="os-bot" data-i18n="online.status.bot" hidden></button>
@@ -191,6 +194,9 @@ const HTML = `<div id="m-online-status" class="cv menu-style" hidden>
     </div>
   </div>`;
 
+/** The room of two against two (#3000) loads on its first use; the online service asks for it before such a match is agreed. */
+export const loadTeamRoom = (): Promise<typeof import('./team-room')> => Promise.all([import('./team-room'), loadTeamTexts(), loadLateTexts()]).then(([m]) => m);
+
 export const ONLINE_STATUS_DEF: ScreenDef = screenDef('m-online-status');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -199,6 +205,7 @@ export interface OnlineStatusPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: HomeReturn;
   actions: Pick<UiActions, 'online'>;
+  colorEffects?(): boolean;
   query: Pick<SessionQuery, 'online'>;
   session: SessionView;
   /** Ranked without an account: the way to the account screen. Absent where accounts are off. */
@@ -295,15 +302,22 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
       if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r, mode));
     }, () => {});
   }
+  let room: TeamRoom | null = null, asked = false;
+  /** The room of two against two, and what it says over the usual words of the board. */
+  function teamRoom(v: OnlineView): Partial<StatusModel> | null {
+    const on = v.conn.policy === TEAM_ROOM;
+    if (on && !asked) { asked = true; void loadTeamRoom().then(m => { room = m.mountTeamRoom(el, ctx); render(); }, () => { asked = false; }); }
+    return room?.draw(on ? v : null) ?? null;
+  }
   function render(): void {
-    const m = statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now());
+    const m = { ...statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now()), ...teamRoom(ctx.query.online) };
     syncRating();
     if (!el.hidden) setCardTitle(t('online.title'));
     set('os-title', m.title);
     set('os-detail', m.detail);
     set('os-code', m.code);
     set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${playerTextColorOnWhite(COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8')}" role="img" aria-label="${esc(p.spoken)}">${participantLabelHtml(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
-    const rules = ctx.spectators?.pills(ctx.query.online, m.rules) ?? m.rules;
+    const rules = (ctx.query.online.conn.policy === TEAM_ROOM ? null : ctx.spectators?.pills(ctx.query.online, m.rules)) ?? m.rules;
     set('os-rules', rules.length ? rulePills(rules) : null, true);
     set('os-link', m.link);
     $('os-spinner').hidden = !m.spinning;
