@@ -41,6 +41,6 @@ If the browser refuses the clipboard, the panel says that the link exists and ke
 
 A refused publication closes the panel with a message: JSON over 512 KiB shows **Too large to share**; after ten requests/device/hour **Please try again later**; any other fault says the link could not be created.
 
-Anyone with the link can watch without signing in. The browser removes the address-bar token, loads/verifies the replay and opens playback, including links opened in a running game. Unknown, expired or unverifiable links show **Replay no longer available** and return to the menu.
+Anyone with the link can watch without signing in. The browser removes the address-bar token, loads/verifies the replay and opens playback, including links opened in a running game. A long match shows a loading state while it is checked. Unknown, expired or unverifiable links, and those with rule values the game never offered, show **Replay no longer available** and return to the menu. Names follow the rules for player names and do not lead to a profile.
 
 Shares expire after 30 days. Deleting device/account replays or the account never removes shares early. Public copies include recorded names/appearance.

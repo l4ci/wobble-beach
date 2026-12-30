@@ -48,7 +48,7 @@ it('stops a pending load when the viewer closes, without starting playback later
   await loading; player.play(); expect(player.playing).toBe(false);
 });
 it('shows MATCHPOINT after the reason and off the court before the ball is live, in play and after a seek (#2685)', async () => {
-  const { doc } = replayFixture(1800, { setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 3 } });
+  const { doc } = replayFixture(3600, { setsMode: 1, custom: { ...CUSTOM_DEFAULT, on: true, points: 5 } });
   const player = new module.ReplayPlayer!();
   await player.load(doc);
   const look = () => ({ matchPoint: player.hud.zoomFx?.text === t('hud.matchPoint'), reason: player.hud.reasonTimer > 0, phase: player.match.phase });

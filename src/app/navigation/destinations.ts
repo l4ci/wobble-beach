@@ -341,7 +341,7 @@ export function stepDestination(prev: DestinationState, e: NavEvent | QuietEvent
       if (s.pendingSession && (sessionKnown(f!) || (e.failed && !f!.sessionUnknown))) { out.push({ do: 'replace-address', url: s.pendingSession }, { do: 'resume' }); s.pendingSession = null; }
       break;
     case 'shared-replay':
-      // The verified payload stays in memory; the usual history transaction guards a live departure.
+      // The payload stays in memory; the viewer compares its final state. The usual history transaction guards a live departure.
       s.pendingSharedReplay = e.doc;
       out.push({ do: 'replace-address', url: replayViewerUrl(f!.href).href }, { do: 'intake' });
       break;

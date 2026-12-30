@@ -5,14 +5,16 @@ import { DAYTIMES, type Daytime } from '../data/daytime';
 import { SEASON_IDS, type SeasonId } from '../data/seasons';
 import { isBallId, type BallId } from '../data/balls';
 import { countryCode } from '../data/countries';
+import { BALL_R0 } from '../config/constants';
+import { DIFF } from '../config/difficulty';
 import { isBotPersonality } from '../config/bot-personality';
 import type { SkinRef } from '../config/types';
-import type { FramePair, InputLog, PlaceFrames, ReplayRules } from '../sim/replay';
+import type { FramePair, InputLog, PlaceFrames, ReplayHead, ReplayRules } from '../sim/replay';
 import type { Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
 import { MAX_TICKS, BodyEncoder, encodeInputBody, inputFrames, scanInputBody } from './input-body';
 import { TEAM_VERSION } from '../sim/tower-port';
-import { isCustomChoice, isCustomShape, isPublicId } from '@wobble/shared/protocol';
+import { CUSTOM_CHOICES, isCustomChoice, isCustomShape, isPublicId, isRetiredCustomChoice } from '@wobble/shared/protocol';
 
 export { MAX_TICKS };
 
@@ -75,6 +77,8 @@ const string = (v: unknown): v is string => typeof v === 'string';
 const pair = (v: unknown, test: (x: unknown) => boolean): boolean => Array.isArray(v) && v.length === 2 && v.every(test);
 const scores = (v: unknown): boolean => pair(v, natural);
 const skin = (v: unknown): boolean => object(v) && string(v.id) && Array.isArray(v.parts) && v.parts.every(string);
+/** Smallest and largest ball a match can have; a Bonus Run ball lies between them. */
+const BALL_R_MIN = BALL_R0 * Math.min(...CUSTOM_CHOICES.ball), BALL_R_MAX = BALL_R0 * Math.max(...CUSTOM_CHOICES.ball);
 function rules(v: unknown): boolean {
   if (!object(v) || !string(v.mode) || !['bot', '2p', 'bots', 'tournament', 'online'].includes(v.mode)
     || typeof v.turbo !== 'boolean' || ![1, 3, 5].includes(Number(v.setsMode)) || typeof v.setsMode !== 'number') return false;
@@ -83,11 +87,12 @@ function rules(v: unknown): boolean {
   if (v.moves !== undefined && !isMovesRules(v.moves)) return false;   // other numbers than the recorded ones would play another match (#3063)
   if (v.team !== undefined && !(object(v.team) && v.team.v === TEAM_VERSION && Array.isArray(v.team.bots) && v.team.bots.length === 4
     && v.team.bots.every(b => typeof b === 'boolean') && v.moves !== undefined)) return false;
-  // Shape only: each number finite and above 0, or 0 where 0 is a choice (`time`); a field from #1691 to #1698 may be absent, it plays as the default
-  if (!isCustomShape(v.custom, (n, k) => finite(n) && (isCustomChoice(k, 0) ? n >= 0 : n > 0))) return false;
+  // The values the game offers, and the retired ones older versions recorded (#2492). A replaced choice must go on the retired list,
+  // or its replays stop opening. A field from #1691 to #1698 may be absent, it plays as the default.
+  if (!isCustomShape(v.custom, (n, k) => isCustomChoice(k, n) || isRetiredCustomChoice(k, n))) return false;
   return (v.simVersion === undefined || (natural(v.simVersion) && v.simVersion >= 4 && v.simVersion <= SIM_VERSION))
-    && (v.level === undefined || natural(v.level)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR > 0))
-    && (v.maxTouches === undefined || (natural(v.maxTouches) && v.maxTouches > 0))
+    && (v.level === undefined || (natural(v.level) && v.level < DIFF.length)) && (v.ballR === undefined || (finite(v.ballR) && v.ballR >= BALL_R_MIN && v.ballR <= BALL_R_MAX))
+    && (v.maxTouches === undefined || isCustomChoice('touches', v.maxTouches))
     // Replays from before #1724 have no personality: they play classic
     && (v.personality === undefined || pair(v.personality, isBotPersonality));
 }
@@ -135,9 +140,16 @@ export function encodeReplay(log: InputLog<PlaceFrames>, meta: ReplayMeta, encod
   return doc;
 }
 
-/** Ask for `PlaceFrames` where `doc` can be a team match (#3000). */
-export function decodeReplay<F extends PlaceFrames = FramePair>(doc: ReplayDoc): InputLog<F> {
+/** Checks `doc` and reads its frames one by one: for a caller that plays a long match in pieces. Ask for `PlaceFrames` where `doc` can be a team match (#3000). */
+export function readReplay<F extends PlaceFrames = FramePair>(doc: ReplayDoc): { head: ReplayHead; frames: Generator<F> } {
   if (!validateReplayDoc(doc)) throw new Error('Invalid replay data');
   // Documents written before #1889 have no sim version and used the version-4 countdown.
-  return { seed: doc.seed, ...(doc.initialFrame === undefined ? {} : { initialFrame: doc.initialFrame }), rules: { ...structuredClone(doc.rules), simVersion: doc.rules.simVersion ?? 4 }, frames: [...inputFrames(doc.body, doc.length, placesOf(doc.rules)) as Generator<F>] };
+  return { head: { seed: doc.seed, ...(doc.initialFrame === undefined ? {} : { initialFrame: doc.initialFrame }), rules: { ...structuredClone(doc.rules), simVersion: doc.rules.simVersion ?? 4 } },
+    frames: inputFrames(doc.body, doc.length, placesOf(doc.rules)) as Generator<F> };
+}
+
+/** `readReplay` with all frames at once. */
+export function decodeReplay<F extends PlaceFrames = FramePair>(doc: ReplayDoc): InputLog<F> {
+  const { head, frames } = readReplay<F>(doc);
+  return { ...head, frames: [...frames] };
 }

@@ -55,7 +55,7 @@ function memoryKv(): KeyValueStore & { map: Map<string, string> } {
 function page(kv: KeyValueStore, clock: { now: number }, opt: { tab?: string; owners?: string[]; taken?: { expiresAt: number }; weekendFactor?: number; skinParts?: Parameters<typeof createSessionFacade>[0]['skinParts'] } = {}) {
   const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.level = 1;
-  s.custom.on = true; s.custom.points = 2; s.custom.sets = 1; s.custom.deuce = false;
+  s.custom.on = true; s.custom.points = 5; s.custom.sets = 1; s.custom.deuce = false;
   const owners = opt.owners ?? ['p1'];
   // The collection: A (p1) is active, B (p2) is the other profile on this device.
   s.profiles = [PROFILE, OTHER]; s.profile = PROFILE;
