@@ -40,3 +40,18 @@ test('all words of the room fit in every language', async ({ page }) => {
     expect.soft(wide, `${locale} ${viewport}`).toEqual([]);
   }
 });
+
+// The own name has a line of its own, "(You)" stands below it. The longest name (18 characters) may end with dots.
+for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) for (const [id, state] of [['team-room', 'longer-names'], ['team-setup', 'longer-name']] as const) {
+  test(`names of two words show in full in every language, ${id} at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const locale of LANGS) {
+      await openCase(page, id, { frame: true, query: `&state=${state}&locale=${locale}` });
+      const cut = await page.locator('.tm-plate').evaluateAll(plates => plates.flatMap(plate => [plate, ...plate.querySelectorAll('b span,small')])
+        .filter(el => el.scrollWidth > el.clientWidth).map(el => `${el.textContent} ${el.scrollWidth} > ${el.clientWidth}`));
+      expect.soft(cut, locale).toEqual([]);
+      await expect.soft(page.locator('.tm-place.me .tm-plate b')).toHaveText('Captain Crab');
+      await expect.soft(page.locator('.tm-place.me .tm-plate small')).toContainText(/^\(.+\)/);
+    }
+  });
+}

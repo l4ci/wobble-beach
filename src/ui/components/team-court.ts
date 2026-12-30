@@ -55,7 +55,9 @@ export function mountTeamCourt(court: HTMLElement, onPick: (place: TeamPlace, bu
     for (const p of ON_SCREEN) {
       const s = spots[p], place = asTag(at(p), s.opens);
       for (const k of ['me', 'bot', 'free'] as const) place.classList.toggle(k, s.kind === k);
-      place.querySelector('.tm-plate')!.innerHTML = `<b>${mark(s.kind)}<span>${esc(s.name)}</span>${s.kind === 'me' ? `<i>(${esc(t('menu.you'))})</i>` : ''}</b>${s.note && `<small>${s.note}</small>`}`;
+      // The name has a line of its own, so "(You)" never takes room from it.
+      const note = (s.kind === 'me' ? `<i>(${esc(t('menu.you'))})</i>` : '') + s.note;
+      place.querySelector('.tm-plate')!.innerHTML = `<b>${mark(s.kind)}<span>${esc(s.name)}</span></b>${note && `<small>${note}</small>`}`;
       if (!s.opens) continue;
       place.setAttribute('aria-label', t('team.change', { place: t(p & 1 ? 'team.right' : 'team.left'), name: s.name }));
       if (dialog && !place.hasAttribute('aria-haspopup')) { place.setAttribute('aria-haspopup', 'dialog'); place.setAttribute('aria-expanded', 'false'); }

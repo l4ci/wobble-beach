@@ -10,15 +10,14 @@
 button.tm-place{cursor:pointer}
 .tm-fig{position:relative;flex:1 1 0;min-height:0;max-height:170px;width:100%;margin-bottom:3px}
 .tm-fig canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 4px 0 rgba(29,35,64,.2))}
-.tm-plate{flex:none;box-sizing:border-box;width:100%;max-width:152px;min-height:46px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:1px;padding:3px 6px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#fff;box-shadow:0 4px 0 var(--ink);line-height:1.2}
+.tm-plate{flex:none;box-sizing:border-box;width:100%;max-width:184px;min-height:46px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:1px;padding:3px 6px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#fff;box-shadow:0 4px 0 var(--ink);line-height:1.2}
 /* Only a plate that opens something has a lower edge. */
 div.tm-place .tm-plate{box-shadow:none}
 .tm-plate b{display:flex;justify-content:center;gap:4px;min-width:0;font-size:15px}
-/* A long name is cut, the mark of the own place stays whole. */
 .tm-plate b span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm-plate b i{flex:none;font-style:normal}
+.tm-plate i{font-style:normal}
 .tm-plate b .inline-icon{flex:none}
-.tm-plate small{display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap;font-weight:700;font-size:13px}
+.tm-plate small{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 4px;white-space:nowrap;font-weight:700;font-size:13px}
 .tm-place.bot .tm-plate{background:#e4e8f0}
 /* A place that waits for its person. */
 .tm-place.free .tm-plate{border-style:dashed;background:#ffffffb3}

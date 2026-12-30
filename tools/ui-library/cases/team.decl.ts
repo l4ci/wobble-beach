@@ -4,8 +4,8 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 121;
-const STATES = ['solo', 'together', 'against', 'four', 'long-name', 'choosing'] as const;
-const ROOM = ['waiting', 'joined', 'full-side', 'guest', 'left', 'left-guest', 'version', 'qr-code'] as const;
+const STATES = ['solo', 'together', 'against', 'four', 'longer-name', 'long-name', 'choosing'] as const;
+const ROOM = ['waiting', 'joined', 'full-side', 'guest', 'left', 'left-guest', 'version', 'qr-code', 'longer-names', 'longest-names'] as const;
 export const caseDecls = [kase('team-setup', ...STATES), kase('team-room', ...ROOM)];
 export const decl = caseDeclaration(caseDecls);
 
