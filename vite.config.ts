@@ -54,10 +54,10 @@ function versionPlugin(): Plugin {
   };
 }
 
-/** `lang-de` for the start part of the German texts, `lang-de-late` for the late one (#2951) and so on, else undefined. */
+/** `lang-de` for the start part of the German texts, `lang-de-late` for the late one (#2951), `lang-de-admin` for that of the admin screens (#3129), else undefined. */
 const langChunkName = (facade: string | null): string | undefined => {
-  const [, code, part] = /\/i18n\/lang\/(\w+)\/(start|late)\.ts$/.exec(posix(facade ?? '')) ?? [];
-  return code && `lang-${code}${part === 'late' ? '-late' : ''}`;
+  const [, code, part] = /\/i18n\/lang\/(\w+)\/(start|late|admin)\.ts$/.exec(posix(facade ?? '')) ?? [];
+  return code && `lang-${code}${part === 'start' ? '' : `-${part}`}`;
 };
 
 const chunkOf = (bundle: OutputBundle, test: (facade: string) => boolean): OutputChunk[] =>
@@ -76,7 +76,8 @@ const GAME_VIEW_MODULES: RegExp[] = [/\/src\/app\/(game-view|online-match-code|o
 /** Load stage of a lazy chunk by the modules it holds; `scripts/check-size-budget.mjs` fails on a chunk this does not place. */
 const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | undefined => {
   for (const id of moduleIds) {
-    const [, lang, half] = /\/src\/i18n\/lang\/(\w+)\/(start|late|playtest|team)\.ts$/.exec(id) ?? [];
+    const [, lang, half] = /\/src\/i18n\/lang\/(\w+)\/(start|late|playtest|team|admin)\.ts$/.exec(id) ?? [];
+    if (half === 'admin') return { stage: 'admin-texts', name: lang };
     if (lang) return { stage: 'language', name: half === 'start' ? lang : `${lang} ${half}` };
     if (id.endsWith('/src/render/arenas/index.ts')) return { stage: 'arenas', name: 'illustrations' };
     // The styles of the late screens (#3046): every late screen waits for them.

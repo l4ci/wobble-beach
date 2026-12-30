@@ -35,6 +35,7 @@ export const trLateScreens = {
   "screens.replays.loss": "Yenilgi",
   "screens.replays.keepsLocal": "Bu cihaz en yeni {n} replayi saklar.",
   "screens.replays.keepsAccount": "Hesabın en yeni {n} replayi saklar.",
+  "admin.title": "Admin",
   "screens.settings.tiltSensitivity": "Eğim hassasiyeti",
   "screens.settings.tiltRecalibrate": "Eğimi yeniden hizala",
   "screens.settings.tiltCalibrationHelp": "Mevcut tutuş açın nötr merkez olur.",
