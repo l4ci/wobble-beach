@@ -14,7 +14,6 @@ export const ctxQuestsLate = {
   'quests.unsupported': 'Error: stored quest data has an unknown format and cannot be loaded; the save game is safe. Keep under 100 characters.',
   'quests.error': 'Error: quest progress was not saved yet and will retry. Keep under 90 characters.',
   'quests.retry': 'Button next to the save error: retries saving. Keep under 18 characters.',
-  'quests.pending': 'Status chip on a finished quest whose gold reward is not saved yet; the middle dot separates two facts. Keep under 30 characters.',
   'quests.credited': 'Status chip on a finished quest after the reward was saved, preceded by a check mark. {n} is the gold amount. "Gold" is the in-game currency, not the metal. Keep under 28 characters.',
   'quests.gold': 'Reward badge on a quest row, e.g. "+50 Gold". {n} is the amount; "Gold" is the in-game currency. Also read by screen readers. Keep under 12 characters.',
   'quests.dailyReset': 'Footer note under daily quests: live countdown to the next daily quests. {time} is a localized duration with units, e.g. 5h 7m. Keep under 45 characters.',

@@ -44,13 +44,13 @@ async function boot(page: Page, purist = false) {
 async function stored(page: Page) {
   return page.evaluate(() => JSON.parse(localStorage.getItem('bv.stats.prof0001') ?? '{}'));
 }
-/** Goals is a labelled bottom-bar button; open quests alone give it no badge (#3085). */
+/** Goals is a labelled bottom-bar button; a new board shows its eight open quests on it (#3176). */
 async function expectProfileQuestEntry(page: Page): Promise<void> {
   const opener = page.locator('#m-quests');
   await expect(opener).toBeVisible();
   await expect(page.locator('.home-nav #m-quests')).toHaveCount(1);
-  await expect(opener).toHaveAccessibleName('Goals');
-  await expect(page.locator('#m-quests-badge')).toBeHidden();
+  await expect(opener).toHaveAccessibleName('Goals · 8 open quests');
+  await expect(page.locator('#m-quests-badge')).toHaveText('8');
   await expect(opener.locator('.nav-label')).toHaveText('Goals');
   const b = (await opener.boundingBox())!, viewport = page.viewportSize()!;
   expect(b.x).toBeGreaterThanOrEqual(0);
@@ -109,7 +109,6 @@ test('quests mobile entry and pause sheet preserve focus and fit minimum phone @
   await boot(page);
   const opener = page.locator('#m-quests');
   await expect(opener).toBeVisible();
-  await expect(opener).toHaveAccessibleName('Goals');
   await expectProfileQuestEntry(page);
   const b = (await opener.boundingBox())!;
   expect(b.x).toBeGreaterThanOrEqual(0);
@@ -236,8 +235,8 @@ test('quests pay their gold once at the claim @desktop @mobile', async ({ page }
     await finishAnimations(page);
   }
   await expect(page.locator('#m-quests')).toBeVisible();
-  // The home badge counts the gold to collect: this quest and the three achievements the finished match reached.
-  await expect(page.locator('#m-quests-badge')).toHaveText('4');
+  // The coin on Goals stands for this quest and the three achievements the finished match reached; the name counts them.
+  await expect(page.locator('#m-quests-badge.gold .gold-icon')).toBeVisible();
   await expect(page.locator('#m-quests')).toHaveAccessibleName(/4 rewards to claim/);
   await page.click('#m-quests');
   await finishAnimations(page);

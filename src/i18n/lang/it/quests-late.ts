@@ -11,7 +11,6 @@ export const itQuestsLate = {
   'quests.unsupported': 'Impossibile caricare queste missioni. Il tuo salvataggio è al sicuro.',
   'quests.error': 'Non ancora salvato. I tuoi progressi attendono un nuovo tentativo.',
   'quests.retry': 'Riprova a salvare',
-  'quests.pending': 'Completata · salvataggio',
   'quests.credited': '+{n} oro accreditato',
   'quests.gold': '+{n} oro',
   'quests.dailyReset': "Nuove missioni giornaliere tra {time}",

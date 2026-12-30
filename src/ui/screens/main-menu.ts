@@ -6,7 +6,8 @@ import { themeWeekOf } from '../../data/theme-weeks';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { closePopups } from '../components/modal-popup';
-import { goalClaims, goalClaimSum } from '../components/goal-claims';
+import { goalsMark } from '../components/goal-claims';
+import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import type { EconomyPorts } from '../contracts/economy';
 import { againMode, firstMatchDue, type AgainMode } from '../../profile/play-history';
 import { careerEntry, startNextCareer, type CareerPorts } from './career-model';
@@ -124,7 +125,7 @@ const HTML = `<div id="m-brand" hidden>
       </div>
       <button class="home-go" id="m-playbig" type="button" aria-expanded="false" aria-controls="m-sub"><span class="nav-label" data-fit data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
-      <button id="m-quests" type="button" hidden>${NAV_ICONS.quests}<span class="nav-label" data-fit data-i18n="quests.title"></span><span id="m-quests-badge" class="gold" hidden aria-hidden="true"></span></button>
+      <button id="m-quests" type="button" hidden>${NAV_ICONS.quests}<span class="nav-label" data-fit data-i18n="quests.title"></span><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
       <button id="m-board1" type="button" hidden>${NAV_ICONS.ranking}<span class="nav-label" data-fit data-i18n="menu.main.ranking"></span></button>
       </div>
     </nav>
@@ -161,7 +162,7 @@ export interface MainMenuPorts {
     friends: Pick<FriendsUi, 'incoming' | 'poll' | 'online'>;
     economy?: EconomyPorts;
   } | null;
-  /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
+  /** Same server reward tiers as the achievements screen; an unknown read counts no gold. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show' | 'onShown'>;
   actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showQuests'>;
@@ -218,16 +219,21 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
     new MutationObserver(syncOffer).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   }
-  /** The Goals entry (#3085): the gold badge counts the quests and achievements with gold to collect. Redraws reuse the achievement tiers; account and economy events invalidate them. */
+  let goalsMarkHtml = '';
+  /** The Goals entry with its one mark (#3176). Redraws reuse the achievement tiers; account and economy events invalidate them. */
   function renderGoals(refresh = true): void {
     const entry = $('m-quests'), badge = $('m-quests-badge'), profile = ctx.session.profile, on = ctx.query.features.quests;
     entry.hidden = !on;
     if (refresh && profile && on && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id);
-    const n = on ? goalClaimSum(goalClaims(ctx, profile)) : 0;
-    badge.hidden = n === 0;
-    if (badge.textContent !== String(n)) badge.textContent = String(n);
-    if (n > 0) entry.setAttribute('aria-label', `${t('quests.title')} · ${t('quests.claimCount', { n })}`);
-    else entry.removeAttribute('aria-label');
+    const mark = on ? goalsMark(ctx, profile) : null;
+    badge.hidden = !mark;
+    if (!mark) { entry.removeAttribute('aria-label'); return; }
+    const [html, text] = mark.kind === 'gold' ? [GOLD_COIN, t('quests.claimCount', { n: mark.n })]
+      : mark.kind === 'open' ? [String(mark.n), t('quests.openCount', { n: mark.n })]
+      : mark.kind === 'saving' ? [questSavingMark(), t('quests.pending')] : [QUEST_CHECK, t('quests.allDone')];
+    badge.className = mark.kind;
+    if (goalsMarkHtml !== html) badge.innerHTML = goalsMarkHtml = html;
+    entry.setAttribute('aria-label', `${t('quests.title')} · ${text}`);
   }
   ctx.achievementRewards?.subscribe(() => renderGoals(false));
   $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
