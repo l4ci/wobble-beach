@@ -1,4 +1,5 @@
-import { RUN_BONUSES, RUN_BONUS_IDS, RUN_POINTS, runLevelOf, type RunBonusId } from '../../config/run-bonuses';
+import { RUN_BONUSES, RUN_BONUS_IDS, RUN_POINTS, runLevelOf, type RunBonusId, type RunCard } from '../../config/run-bonuses';
+import { RUN_CARD_PAY } from '../../data/economy';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 import { bonusMarkSvg } from './bonus-art';
@@ -13,6 +14,12 @@ export function bonusNumber(id: RunBonusId, level: number): number {
 }
 export const bonusText = (id: RunBonusId, level: number): string => t(`bonusRun.text.${id}`, { n: bonusNumber(id, level) });
 export const groupLabel = (id: RunBonusId): string => `<span class="br-who ${RUN_BONUSES[id].group}">${esc(t(`bonusRun.${RUN_BONUSES[id].group}`))}</span>`;
+
+/** Gold and XP as the player reads them, such as "+5 gold"; a part of 0 is left out. */
+export const payHtml = (pay: { readonly gold: number; readonly xp: number }): string =>
+  [pay.xp && `<span>${esc(t('screens.go.xp', { n: pay.xp }))}</span>`, pay.gold && `<span class="gold">${esc(t('screens.go.gold', { n: pay.gold }))}</span>`].filter(Boolean).join(' ');
+export const cardName = (card: RunCard): string => t(`bonusRun.card.name.${card}`);
+export const cardText = (card: RunCard): string => t(`bonusRun.card.text.${card}`, { n: RUN_CARD_PAY[card][card] });
 
 /** The bonuses of a run once each, in the order of the groups. */
 export const ownedBonuses = (picks: readonly RunBonusId[]): RunBonusId[] => RUN_BONUS_IDS.filter(id => picks.includes(id));

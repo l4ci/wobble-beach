@@ -1,12 +1,13 @@
 import { COLORS } from '../../data/colors';
 import '../../styles/screens/bonus-run.css';
-import { RUN_BONUSES, RUN_POINTS, runLevelOf, type RunBonusId } from '../../config/run-bonuses';
+import { isRunCard, RUN_BONUSES, RUN_POINTS, runLevelOf, type RunBonusId, type RunCard, type RunChoice } from '../../config/run-bonuses';
+import { RUN_CARD_PAY } from '../../data/economy';
 import { onLangChange, t, type TextKey } from '../../i18n';
 import { bonusPictureSvg, RUN_STEPS } from '../components/bonus-art';
 import { closeButton } from '../components/close-button';
 import { toast } from '../components/toast';
 import { drawFigures } from '../components/figure-canvases';
-import { bonusListHtml, bonusName, bonusText, groupLabel, marksHtml, stripHtml } from '../components/run-marks';
+import { bonusListHtml, bonusName, bonusText, cardName, cardText, groupLabel, marksHtml, payHtml, stripHtml } from '../components/run-marks';
 import type { SessionQuery } from '../context';
 import type { BonusRunCourse, BonusRunPorts, RunRivalView, RunView } from '../contracts/bonus-run';
 import { esc, replay } from '../dom';
@@ -27,21 +28,27 @@ const TITLE: Readonly<Record<RunView['kind'], TextKey>> = { start: 'bonusRun.tit
 const SHOWN = 12;
 
 const look = (cls = ''): string => `<canvas class="br-look${cls}" aria-hidden="true"></canvas>`;
+const choiceHtml = (id: RunChoice, words: string, chosen: boolean): string =>
+  `<button type="button" class="br-card" data-bonus="${id}" aria-pressed="${chosen}">${bonusPictureSvg(id)}<span class="br-words">${words}</span></button>`;
+/** A gold or XP card (#3093): it has no levels, only its amount. */
+const payCardHtml = (card: RunCard, chosen: boolean): string =>
+  choiceHtml(card, `<span class="br-who card">${esc(t('bonusRun.card.next'))}</span><strong>${esc(cardName(card))}</strong><span>${esc(cardText(card))}</span>`, chosen);
 function cardHtml(id: RunBonusId, picks: readonly RunBonusId[], chosen: boolean): string {
   const level = runLevelOf(picks, id) + 1;
   const dots = RUN_BONUSES[id].levels.map((_, i) => `<i class="${i < level - 1 ? 'on' : i === level - 1 ? 'new' : ''}"></i>`).join('');
-  return `<button type="button" class="br-card" data-bonus="${id}" aria-pressed="${chosen}">${bonusPictureSvg(id)}<span class="br-words">${groupLabel(id)}<strong>${esc(bonusName(id))}</strong><span>${esc(bonusText(id, level))}</span><span class="br-dots" aria-hidden="true">${dots}</span></span></button>`;
+  return choiceHtml(id, `${groupLabel(id)}<strong>${esc(bonusName(id))}</strong><span>${esc(bonusText(id, level))}</span><span class="br-dots" aria-hidden="true">${dots}</span>`, chosen);
 }
-function bodyHtml(v: RunView, chosen: RunBonusId | null): string {
+function bodyHtml(v: RunView, chosen: RunChoice | null): string {
   switch (v.kind) {
     case 'start': return `<ol class="br-steps">${RUN_STEPS.map((svg, i) => `<li>${svg}<span>${esc(t(STEP_TEXT[i]!, { n: RUN_POINTS }))}</span></li>`).join('')}</ol>
       <div class="br-ladder" aria-hidden="true">${v.rivals.map((_, i) => look(i ? ' dark' : '')).join('')}<span>…</span></div>
       <div class="br-levels" aria-hidden="true">${[0, 1, 2].map(l => `<span>${esc(t(diffKey(l)))}</span>`).join('')}</div>
       <p class="br-lead">${esc(t('bonusRun.rule'))}</p>`;
-    case 'cards': return `<p class="br-lead">${esc(t('bonusRun.lead', { name: v.beaten, score: v.score, next: v.next }))}</p><div class="br-cards">${v.offer.map(id => cardHtml(id, v.picks, id === chosen)).join('')}</div>`;
-    case 'due': return `${look(' big')}<p class="br-lead">${esc(v.again ? t('bonusRun.againText', { name: v.next.name, score: v.again }) : t('bonusRun.due', { name: v.next.name }))}</p>`;
+    case 'cards': return `<p class="br-lead">${esc(t('bonusRun.lead', { name: v.beaten, score: v.score, next: v.next }))}</p><div class="br-cards">${v.offer.map(id => isRunCard(id) ? payCardHtml(id, id === chosen) : cardHtml(id, v.picks, id === chosen)).join('')}</div>`;
+    case 'due': return `${look(' big')}<p class="br-lead">${esc(v.again ? t('bonusRun.againText', { name: v.next.name, score: v.again }) : t('bonusRun.due', { name: v.next.name }))}</p>${v.card ? `<p class="br-lead br-from">${esc(t('bonusRun.card.due'))} ${payHtml(RUN_CARD_PAY[v.card])}</p>` : ''}`;
     case 'result': return `<p class="br-wins"><b>${v.wins}</b> <span>${esc(t('bonusRun.wins'))}</span></p>
       ${v.xp || v.gold ? `<p class="br-pay"><span>${esc(t('screens.go.xp', { n: v.xp }))}</span> <span class="gold">${esc(t('screens.go.gold', { n: v.gold }))}</span></p>` : ''}
+      ${v.cards.xp || v.cards.gold ? `<p class="br-lead br-from">${esc(t('bonusRun.card.sum'))} ${payHtml(v.cards)}</p>` : ''}
       <p class="br-lead br-stop">${v.end === 'stopped' ? '' : look()}<span>${esc(v.end === 'stopped' ? t('bonusRun.ended') : v.end === 'gaveUp' ? t('bonusRun.gaveUp', { name: v.last.name }) : t('bonusRun.stopped', { name: v.last.name, score: v.score }))}</span></p>
       ${v.beaten.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.beat'))}</h2><div class="br-beaten" aria-hidden="true">${v.beaten.slice(-SHOWN).map(() => look()).join('')}</div></section>` : ''}
       ${v.picks.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.bonuses'))}</h2>${marksHtml(v.picks)}</section>` : ''}`;
@@ -49,9 +56,9 @@ function bodyHtml(v: RunView, chosen: RunBonusId | null): string {
 }
 /** Who is on the canvases of a view, in their order. */
 const shownRivals = (v: RunView): readonly RunRivalView[] => v.kind === 'start' ? v.rivals : v.kind === 'due' ? [v.next] : v.kind === 'result' ? [...(v.end === 'stopped' ? [] : [v.last]), ...v.beaten.slice(-SHOWN)] : [];
-const goLabel = (v: RunView, chosen: RunBonusId | null): string =>
+const goLabel = (v: RunView, chosen: RunChoice | null): string =>
   v.kind === 'start' ? t('bonusRun.start') : v.kind === 'result' ? t('bonusRun.newRun') : v.kind === 'due' ? t(v.open ? 'bonusRun.resume' : v.again ? 'bonusRun.playAgain' : 'bonusRun.fight')
-    : chosen ? t('bonusRun.take', { name: bonusName(chosen) }) : t('bonusRun.tap');
+    : chosen ? t('bonusRun.take', { name: isRunCard(chosen) ? cardName(chosen) : bonusName(chosen) }) : t('bonusRun.tap');
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface BonusRunScreenPorts {
@@ -66,13 +73,13 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
   const el = insertCard(root, BONUS_RUN_DEF.id, HTML), course: BonusRunCourse | undefined = ctx.bonusRun?.course;
   const body = el.querySelector<HTMLElement>('.br-body')!, yours = el.querySelector<HTMLElement>('.br-yours')!, go = el.querySelector<HTMLButtonElement>('#br-go')!;
   const strip = insertBefore('help', 'run-strip', '<div id="run-strip" hidden></div>');
-  let chosen: RunBonusId | null = null, shown = '', figures: ResizeObserver | null = null;
+  let chosen: RunChoice | null = null, shown = '', figures: ResizeObserver | null = null;
   function render(): void {
     if (!course) return;
     const v = course.view();
     if (v.kind !== 'cards' || (chosen && !v.offer.includes(chosen))) chosen = null;
     applyI18n(el);
-    if (!el.hidden) setCardTitle(t(v.kind === 'due' && v.again ? 'bonusRun.again' : TITLE[v.kind]));
+    if (!el.hidden) setCardTitle(t(v.kind === 'due' && v.again ? 'bonusRun.again' : v.kind === 'cards' && v.offer.every(isRunCard) ? 'bonusRun.card.choose' : TITLE[v.kind]));
     el.dataset.view = v.kind;
     const html = bodyHtml(v, null);
     if (html !== shown) {   // unchanged cards keep their nodes, so a choice does not redraw them
@@ -89,7 +96,7 @@ export function mountBonusRun(root: HTMLElement, ctx: BonusRunScreenPorts): Scre
     if (v.kind === 'cards' && !chosen) go.setAttribute('aria-disabled', 'true'); else go.removeAttribute('aria-disabled');
   }
   body.addEventListener('click', e => {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-bonus]')?.dataset.bonus as RunBonusId | undefined;
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-bonus]')?.dataset.bonus as RunChoice | undefined;
     if (id) { chosen = id; render(); }
   });
   // One press takes the card, another one starts the match: a held key and the second press of a double click do nothing.

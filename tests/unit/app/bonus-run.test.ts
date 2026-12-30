@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBonusRun } from '../../../src/app/bonus-run';
-import type { RunBonusId } from '../../../src/config/run-bonuses';
+import type { RunChoice } from '../../../src/config/run-bonuses';
 import { createFxState } from '../../../src/fx/state';
 import { runMatch, type RunOutcome } from '../../../src/game/run-match';
 import { createAppState } from '../../../src/game/state';
@@ -20,10 +20,10 @@ function setup(map = new Map<string, string>()) {
   return { f, map, session, run, startMatch, continueOpen, closeOpen, close: (v: boolean) => { f.closed = v; } };
 }
 const end = (f: Setup, outcome: RunOutcome) => { f.run.ended(outcome); };
-const stored = (at: { seed: number; step: number; picks: readonly string[] }) => ({ variant: { kind: 'run', seed: at.seed, step: at.step }, replay: { rules: { run: { v: 1, step: at.step, picks: at.picks } } } }) as unknown as OpenMatch;
+const stored = (at: { seed: number; step: number; picks: readonly string[]; card?: string }) => ({ variant: { kind: 'run', seed: at.seed, step: at.step }, replay: { rules: { run: { v: 1, step: at.step, picks: at.picks, ...(at.card && { card: at.card }) } } } }) as unknown as OpenMatch;
 type Setup = ReturnType<typeof setup>;
 /** Takes the bonus and presses the button of the next rival. */
-const take = (f: Setup, id: RunBonusId) => { f.run.take(id); f.run.play(); };
+const take = (f: Setup, id: RunChoice) => { f.run.take(id); f.run.play(); };
 const win = (f: Setup) => end(f, { end: 'won', score: [5, 3] });
 const cards = (f: Setup) => { const v = f.run.view(); if (v.kind !== 'cards') throw new Error(`expected cards, got ${v.kind}`); return v; };
 
@@ -122,16 +122,64 @@ describe('#2976 the run on the screen', () => {
     f.run.start(); end(f, { end: 'left', score: [0, 0] });
     expect(f.run.view()).toMatchObject({ kind: 'due', again: null });
   });
-  it('waits with the next rival also when no bonus is left (#3092)', () => {
-    const f = setup();
-    f.run.start();
-    for (let i = 0; i < 40; i++) { win(f); if (f.run.view().kind !== 'cards') break; take(f, cards(f).offer[0]!); }
-    const started = f.startMatch.mock.calls.length, { step } = f.run.match();
-    expect(f.run.view()).toMatchObject({ kind: 'due', again: null, open: false });
-    expect(runMatch(f.session)!.rules.step).toBe(step - 1);
-    f.run.play();
-    expect(f.startMatch).toHaveBeenCalledTimes(started + 1);
-    expect(runMatch(f.session)!.rules.step).toBe(step);
+  describe('#3093 the cards when the bonuses run out', () => {
+    /** A run at the first choice without a bonus. */
+    const dry = (map?: Map<string, string>) => {
+      const f = setup(map);
+      f.run.start();
+      for (let i = 0; i < 40; i++) { win(f); const { offer } = cards(f); if (offer.join() === 'gold,xp') return f; take(f, offer[0]!); }
+      throw new Error('the bonuses did not run out');
+    };
+    const card = (f: Setup) => runMatch(f.session)!.rules.card;
+    it('waits with the next rival after a card and hands it to that match alone', () => {
+      const f = dry(), { picks } = cards(f);
+      f.run.take('gold');
+      expect(f.run.view()).toMatchObject({ kind: 'due', card: 'gold', picks });
+      f.run.play();
+      expect(runMatch(f.session)!.rules).toMatchObject({ card: 'gold', picks });
+      win(f);
+      expect(cards(f).offer).toEqual(['gold', 'xp']);   // the same cards again
+      take(f, 'xp');
+      expect(card(f)).toBe('xp');
+    });
+    it.each(['won', 'lost', 'gaveUp'] as const)('adds what the card paid to its own sum: %s', how => {
+      const f = dry(), sum = () => { const v = f.run.view(); return v.kind === 'result' ? [v.gold, v.xp, v.cards] : null; };
+      take(f, 'gold'); f.run.ended({ end: how, score: [2, 5] }); f.run.paid({ gold: 8, xp: 9, card: { gold: 5, xp: 0 } });
+      f.run.paid(null);
+      if (how === 'won') f.run.stop();
+      if (f.run.view().kind === 'due') { f.run.play(); expect(card(f)).toBeUndefined(); end(f, { end: 'lost', score: [2, 5] }); f.run.paid({ gold: 2, xp: 1 }); expect(sum()).toEqual([10, 10, { gold: 5, xp: 0 }]); }
+      else expect(sum()).toEqual([8, 9, { gold: 5, xp: 0 }]);
+    });
+    it('the Second Chance match carries no card, because the lost match paid it', () => {
+      const f = dry();
+      expect(cards(f).picks).toContain('second');
+      take(f, 'xp'); end(f, { end: 'lost', score: [2, 5] });
+      expect(f.run.view()).toMatchObject({ kind: 'due', again: '2\u00a0:\u00a05', card: null });
+      f.run.play();
+      expect(card(f)).toBeUndefined();
+    });
+    it('survives a reload, and an older tab neither pays it again nor takes it back', () => {
+      const a = dry();
+      take(a, 'gold');
+      const { seed, rules } = runMatch(a.session)!, b = setup(a.map);
+      expect(b.run.view()).toMatchObject({ kind: 'due', card: 'gold' });
+      b.f.open = stored({ seed, ...rules });
+      expect(b.run.rivalOf(b.f.open)).not.toBeNull();
+      expect(b.run.rivalOf(stored({ seed, ...rules, card: undefined }))).toBeNull();
+      b.session.matchVariant = a.session.matchVariant;
+      end(b, { end: 'won', score: [5, 3] }); b.run.paid({ gold: 9, xp: 9, card: { gold: 5, xp: 0 } });
+      a.run.ended({ end: 'won', score: [5, 3] }); a.run.paid({ gold: 9, xp: 9, card: { gold: 5, xp: 0 } });
+      b.f.open = null; b.run.stop();
+      expect(b.run.view()).toMatchObject({ kind: 'result', gold: 9, cards: { gold: 5, xp: 0 } });
+    });
+    it('a run of 0.39.0 that went on without a choice gets its cards after the next win', () => {
+      const a = dry(), doc = JSON.parse([...a.map.values()][0]!) as { runs: Record<string, unknown>[] };
+      Object.assign(doc.runs[0]!, { offer: null, card: undefined, cards: undefined }); a.map.set([...a.map.keys()][0]!, JSON.stringify(doc));
+      const b = setup(a.map);
+      expect(b.run.view()).toMatchObject({ kind: 'due', card: null });
+      b.run.play(); win(b);
+      expect(cards(b).offer).toEqual(['gold', 'xp']);
+    });
   });
   it('goes back to the match the server has confirmed, with the bonuses it had there (#3118)', () => {
     const f = setup();

@@ -64,4 +64,12 @@ export const trBonusRun = {
   'bonusRun.text.slow': 'Her vuruş iki taraf için % {n} daha yavaş.',
   'bonusRun.text.ball': 'Top iki taraf için % {n} daha büyük.',
   'bonusRun.text.feather': 'Top iki taraf için daha yavaş düşer.',
+  'bonusRun.card.choose': "Bir kart seç",
+  'bonusRun.card.next': "Sonraki maç",
+  'bonusRun.card.name.gold': "Altın",
+  'bonusRun.card.name.xp': "XP",
+  'bonusRun.card.text.gold': "Sonraki maçla {n} altın, kazansan da kaybetsen de.",
+  'bonusRun.card.text.xp': "Sonraki maçla {n} XP, kazansan da kaybetsen de.",
+  'bonusRun.card.due': "Kartın bu maçla ödüyor:",
+  'bonusRun.card.sum': "Kartlardan:",
 } satisfies Record<string, Msg>;

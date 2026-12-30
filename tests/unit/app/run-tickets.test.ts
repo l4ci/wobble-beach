@@ -14,18 +14,18 @@ import { marks } from './ticket-reply';
 const DECLARED = { loadout: { skin: 'plain', parts: [], color: 'Blau', ball: 'standard' }, questPeriod: { daily: '2026-12-29', weekly: '2026-12-28' } };
 const FRAMES = [[{ left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }, { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null }]] as never;
 
-function rig({ issue, takes = true, unknown }: { issue?: () => Reply<MatchTicket> | null; takes?: boolean; unknown?: () => boolean } = {}) {
+function rig({ issue, takes = true, unknown, deadlineMs }: { issue?: () => Reply<MatchTicket> | Promise<Reply<MatchTicket>> | null; takes?: boolean; unknown?: () => boolean; deadlineMs?: number } = {}) {
   const session = createAppState({ rng: seededRng(1), createFxState }).session, requests: MatchTicketRequest[] = [];
   const submit = vi.fn(async (): Promise<Reply<MatchVerdict>> => ({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null })), queue = vi.fn<(e: UnsentLocal) => void>();
   const client = {
     usable: () => true, join: vi.fn(), rankedPass: vi.fn(), checkpoint: vi.fn(), status: vi.fn(), publicId: vi.fn(), bracket: vi.fn(), register: vi.fn(), ...marks(), submit,
     issue: async (req: MatchTicketRequest): Promise<Reply<MatchTicket>> => {
       requests.push(req);
-      return issue?.() ?? { ok: true, status: 201, body: { id: `t${requests.length}`, side: 0, mode: 'bot', initialFrame: req.initialFrame!, version: req.version, expiresAt: 9e12, declared: req.declared,
+      return await issue?.() ?? { ok: true, status: 201, body: { id: `t${requests.length}`, side: 0, mode: 'bot', initialFrame: req.initialFrame!, version: req.version, expiresAt: 9e12, declared: req.declared,
         rules: { ...req.rules, level: req.level!, ...(req.personality ? { personality: req.personality } : {}) } } };
     },
   } as unknown as TicketClient;
-  const tickets = createLocalTickets({ client, now: () => 0, declared: () => DECLARED, account: () => (unknown?.() ? null : 'acc'), sessionUnknown: () => unknown?.() ?? false, log: { info: () => {}, warn: () => {} }, unsent: { awards: () => matchAwards(session), queue, takes: () => takes } });
+  const tickets = createLocalTickets({ client, ...(deadlineMs === undefined ? {} : { deadlineMs }), now: () => 0, declared: () => DECLARED, account: () => (unknown?.() ? null : 'acc'), sessionUnknown: () => unknown?.() ?? false, log: { info: () => {}, warn: () => {} }, unsent: { awards: () => matchAwards(session), queue, takes: () => takes } });
   const play = (seed: number, step: number, picks: string[] = []) => {
     const rival = runRivalAt(seed, step, 'Blau');
     selectRunMatch(session, { seed, rules: { v: 1, step, picks, arena: rival.arena }, rival });
@@ -62,6 +62,23 @@ describe('#3118 the ticket of a run match', () => {
     const r = rig({ issue: () => ({ ok: false, status: 409, error: 'run-order', reason, retryAfterMs: null }) });
     r.play(41, 1);
     expect(await begin(r)).toMatchObject({ blocked: true, refusal: 'run-order', runFrom: from });
+  });
+  it('keeps the refusal of one run away from the next run while its own answer is on the way (#3093)', async () => {
+    let answer: Reply<MatchTicket> | Promise<Reply<MatchTicket>> = { ok: false, status: 409, error: 'run-order', reason: '1', retryAfterMs: null };
+    const r = rig({ issue: () => answer, deadlineMs: 40 });
+    r.play(41, 4, ['feet', 'jump', 'hit']);
+    expect(await begin(r)).toMatchObject({ refusal: 'run-order', runFrom: 1 });
+    answer = new Promise(() => {});
+    r.play(42, 3, ['feet', 'jump']);
+    // The first start of the new run is cancelled, so the second one asks only after that request and has less time for its own.
+    const left = r.tickets.start(r.session, side => (side === 0 ? 'p1' : null), () => true);
+    expect(left.kind).toBe('wait');
+    await new Promise(resolve => { setTimeout(resolve, 20); });
+    if (left.kind === 'wait') left.cancel?.();
+    const next = await begin(r);
+    expect(next).toMatchObject({ blocked: true, ticket: null });
+    expect(next).not.toHaveProperty('runFrom');
+    expect(next).not.toMatchObject({ refusal: 'run-order' });
   });
 
   const down = (status: number, error: string): Reply<MatchTicket> => ({ ok: false, status, error, reason: null, retryAfterMs: null });

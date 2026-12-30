@@ -1,4 +1,4 @@
-import type { RunBonusId } from '../../config/run-bonuses';
+import type { RunBonusId, RunCard, RunChoice } from '../../config/run-bonuses';
 import type { ColorName } from '../../data/colors';
 import type { SkinRef } from '../../config/types';
 
@@ -7,10 +7,10 @@ export interface RunRivalView { readonly name: string; readonly skin: SkinRef; r
 export type RunView =
   /** No run yet; the first ten rivals of the next one. */
   | { readonly kind: 'start'; readonly rivals: readonly RunRivalView[]; /** Most wins in one run so far. */ readonly best: number }
-  | { readonly kind: 'cards'; readonly beaten: string; readonly score: string; readonly next: string; readonly offer: readonly RunBonusId[]; readonly picks: readonly RunBonusId[] }
+  | { readonly kind: 'cards'; readonly beaten: string; readonly score: string; readonly next: string; /** Bonuses, and gold or XP cards when too few are left (#3093). */ readonly offer: readonly RunChoice[]; readonly picks: readonly RunBonusId[] }
   /** A match is due and waits for its button: the next rival, a match that was left (`open`) or one played again with the Second Chance (`again`). */
-  | { readonly kind: 'due'; readonly again: string | null; readonly open: boolean; readonly next: RunRivalView; readonly picks: readonly RunBonusId[] }
-  | { readonly kind: 'result'; readonly wins: number; readonly beaten: readonly RunRivalView[]; readonly last: RunRivalView; /** Who ended it: the rival, or the player in a match (`gaveUp`) or between two (`stopped`). */ readonly end: 'lost' | 'gaveUp' | 'stopped'; /** What all its matches paid. */ readonly gold: number; readonly xp: number; /** The best before this run. */ readonly before: number; readonly best: number; readonly newBest: boolean; readonly score: string; readonly picks: readonly RunBonusId[] };
+  | { readonly kind: 'due'; readonly again: string | null; readonly open: boolean; readonly next: RunRivalView; readonly picks: readonly RunBonusId[]; /** Paid with this match. */ readonly card: RunCard | null }
+  | { readonly kind: 'result'; readonly wins: number; readonly beaten: readonly RunRivalView[]; readonly last: RunRivalView; /** Who ended it: the rival, or the player in a match (`gaveUp`) or between two (`stopped`). */ readonly end: 'lost' | 'gaveUp' | 'stopped'; /** What all its matches paid. */ readonly gold: number; readonly xp: number; /** The part of it from gold and XP cards. */ readonly cards: { readonly gold: number; readonly xp: number }; /** The best before this run. */ readonly before: number; readonly best: number; readonly newBest: boolean; readonly score: string; readonly picks: readonly RunBonusId[] };
 
 /** The course of the run, in its own chunk. */
 export interface BonusRunCourse {
@@ -18,7 +18,7 @@ export interface BonusRunCourse {
   /** A new run, from its first match. */
   start(): void;
   /** Stores the choice; the next rival waits for `play`. */
-  take(id: RunBonusId): void;
+  take(id: RunChoice): void;
   /** Starts the match that is due. */
   play(): void;
   /** The match that runs now, for the strip beside the court. */

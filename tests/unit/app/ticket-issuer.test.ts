@@ -62,9 +62,10 @@ describe('#3099: a server from before the arena of a run match', () => {
     expect(await issuer.issue(RUN)).toEqual({ kind: 'issued', ticket });
     expect(asked(client)).toEqual([{ v: 1, step: 2, picks: ['feet'], arena: 'moon' }, { v: 1, step: 2, picks: ['feet'] }]);
   });
-  it('is not asked again after any other refusal, nor for a match without a run', async () => {
+  it('is not asked again after any other refusal, for a match without a run, nor for one that pays a card (#3093)', async () => {
+    const CARD = { ...RUN, rules: { ...RUN.rules, run: { v: 2, step: 40, picks: ['feet'], arena: 'moon', card: 'gold' } } } as TicketAsk;
     const refused = (error: string, status: number) => ({ reply: () => Promise.resolve<Reply<MatchTicket>>({ ok: false, status, error, reason: null, retryAfterMs: null }) });
-    for (const [ask, error, status] of [[RUN, 'too-many-tickets', 429], [BOT, 'invalid-ticket', 400]] as const) {
+    for (const [ask, error, status] of [[RUN, 'too-many-tickets', 429], [BOT, 'invalid-ticket', 400], [CARD, 'invalid-ticket', 400]] as const) {
       const { client, issuer } = rig(refused(error, status));
       expect(await issuer.issue(ask)).toMatchObject({ kind: 'failed' });
       expect(client.issue).toHaveBeenCalledTimes(1);

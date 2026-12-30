@@ -6,6 +6,7 @@ import { settleVerified, type VerifiedFacts } from '../../../src/profile/canonic
 import { newProfileStats } from '../../../src/profile/model';
 import { recordRunBest } from '../../../src/profile/stats';
 import type { ProfileStats } from '../../../src/config/types';
+import { FULL_SETS } from '../sim/support/strength-run';
 import type { ReplayRules } from '../../../src/sim/replay';
 
 // Which records a match of a Bonus Run moves (#3099): a whole run is one match and, from its third win on, one win.
@@ -113,5 +114,25 @@ describe('the achievement for won run matches (#3101)', () => {
     const st = newProfileStats();
     if (order === 'settled first') { play(st, 1, facts(5, 1)); recordRunBest(st, 1); } else { recordRunBest(st, 1); play(st, 1, facts(5, 1)); }
     expect(value(st)).toBe(1);
+  });
+});
+
+describe('#3093 the card of a run match', () => {
+  const run = (card?: 'gold' | 'xp'): RunRules => ({ v: 2, step: 32, picks: FULL_SETS.body, ...(card && { card }) });
+  const settle = (v: VerifiedFacts, card?: 'gold' | 'xp', weekendFactor = 1) => {
+    const st = newProfileStats(), { award, view } = settleVerified(st, v, rulesOf(run(card)), 0, { hour: 12, inventory: [], firstWinGold: true, weekendFactor })!;
+    return { gold: award!.gold, xp: award!.xp, card: view!.card, st };
+  };
+  it.each<[string, VerifiedFacts]>([
+    ['won', facts(5, 4)], ['lost', facts(2, 5)], ['given up', facts(3, 4, { winner: 1, ending: 'giveup', giver: 0, sets: [0, 0], setScores: [] })],
+  ])('pays 5 gold or 25 XP on top of a match that was %s, without the bot factor', (_name, v) => {
+    const plain = settle(v), gold = settle(v, 'gold'), xp = settle(v, 'xp');
+    expect(plain.card).toBeUndefined();
+    expect([gold.gold - plain.gold, gold.xp - plain.xp, gold.card]).toEqual([5, 0, { gold: 5, xp: 0 }]);
+    expect([xp.gold - plain.gold, xp.xp - plain.xp, xp.card]).toEqual([0, 25, { gold: 0, xp: 25 }]);
+  });
+  it('doubles with the Weekend Bonus, like the rest of the pay', () => {
+    const v = facts(5, 4), plain = settle(v, undefined, 2), xp = settle(v, 'xp', 2);
+    expect([xp.xp - plain.xp, xp.card]).toEqual([50, { gold: 0, xp: 50 }]);
   });
 });

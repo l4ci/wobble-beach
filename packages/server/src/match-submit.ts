@@ -54,13 +54,15 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
   const { run } = req.rules;
   if (run !== undefined && !(isRunRules(run) && req.mode === 'bot' && req.profileId !== undefined && moves === undefined && !req.event && !req.career
     && runRulesFit({ mode: 'bot', custom, turbo: req.rules.turbo, setsMode: req.rules.setsMode, run }) && level === runBotLevel(run.step))) return null;
+  // A card (#3093) belongs to a named run: the seed says which cards a win offers.
+  if (run?.card && req.runSeed === undefined) return null;
   // The run it names (#3118) must offer these bonuses and this rival; its place in the run is the store's check.
-  if (run && req.runSeed !== undefined && !(runPicksFollow(req.runSeed, run.step, run.picks as RunBonusId[]) && (personality?.[1] ?? 'classic') === runStyleAt(req.runSeed, run.step))) return null;
+  if (run && req.runSeed !== undefined && !(runPicksFollow(req.runSeed, run.step, run.picks as RunBonusId[], run.card) && (personality?.[1] ?? 'classic') === runStyleAt(req.runSeed, run.step))) return null;
   // A client that names its run also knows the rule version of the later matches; an older one names none (#3094).
   if (run?.v === 1 && req.runSeed !== undefined && runVersion(run.step) !== 1) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
-    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),
+    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(run.card && { card: run.card }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),
   };
 }
 

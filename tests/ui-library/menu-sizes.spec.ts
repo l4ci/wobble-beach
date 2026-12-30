@@ -9,7 +9,7 @@ const RED_TEXT = 'rgb(168, 38, 21)', WHITE = 'rgb(255, 255, 255)';
 type Shown = readonly [id: string, state: string];
 const PANELS: readonly Shown[] = [
   ['settings-default', 'default'], ['profile-board', 'board-visible'], ['profile-settings', 'settings'], ['profile-new', 'draft'], ['friends', 'friends-list'], ['leaderboard', 'few'],
-  ['replays-list', 'playable'], ['career-fresh', 'fresh'], ['tournament-setup', 'default'], ['team-setup', 'solo'], ['cup-room-host', 'picked'], ['credits', 'default'], ['news-steps', 'default'], ['feedback-form', 'empty'],
+  ['replays-list', 'playable'], ['career-fresh', 'fresh'], ['tournament-setup', 'default'], ['team-setup', 'solo'], ['cup-room-host', 'picked'], ['credits', 'default'], ['news-steps', 'default'], ['feedback-form', 'empty'], ['bonus-run-card', 'only-cards'],
 ];
 const BOARDS: readonly Shown[] = [['pause-actions', 'give-up'], ['tournament-running', 'title'], ['cup-end', 'podium'], ['mode-select', 'tab-solo']];
 
@@ -38,7 +38,7 @@ const faults = (page: Page) => page.evaluate(() => {
     if (css.borderTopLeftRadius !== '16px') out.push(`${name(el)} has ${css.borderTopLeftRadius} corners`);
     if (edge !== opens) out.push(`${name(el)} ${edge ? 'has a lower edge' : 'has no lower edge'}`);
   }
-  for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.rule-pills .pill,.lvbadge,.rk-rank,.cup-badge,.cup-live,.fr-mark,.rp-tag,.live-count,.tm-label,.inv-lock.buyable,.career-boss')])) {
+  for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.rule-pills .pill,.br-who,.lvbadge,.rk-rank,.cup-badge,.cup-live,.fr-mark,.rp-tag,.live-count,.tm-label,.inv-lock.buyable,.career-boss')])) {
     if (shown(el) && (el.offsetHeight !== 24 || getComputedStyle(el).fontSize !== '13px')) out.push(`badge ${name(el)} is ${el.offsetHeight}px / ${getComputedStyle(el).fontSize}`);
   }
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('*')])) {

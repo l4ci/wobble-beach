@@ -64,4 +64,12 @@ export const plBonusRun = {
   'bonusRun.text.slow': 'Każde uderzenie jest dla obu stron o {n} % wolniejsze.',
   'bonusRun.text.ball': 'Piłka jest dla obu stron o {n} % większa.',
   'bonusRun.text.feather': 'Piłka spada wolniej dla obu stron.',
+  'bonusRun.card.choose': "Wybierz kartę",
+  'bonusRun.card.next': "Następny mecz",
+  'bonusRun.card.name.gold': "Złoto",
+  'bonusRun.card.name.xp': "XP",
+  'bonusRun.card.text.gold': "Złoto: {n} za następny mecz, wygrany lub przegrany.",
+  'bonusRun.card.text.xp': "{n} XP za następny mecz, wygrany lub przegrany.",
+  'bonusRun.card.due': "Twoja karta płaci za ten mecz:",
+  'bonusRun.card.sum': "Z kart:",
 } satisfies Record<string, Msg>;
