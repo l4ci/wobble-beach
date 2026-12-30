@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ACH, ownedCounts } from '../../../src/data/achievements';
 import { newProfileStats } from '../../../src/profile/model';
 import { setLang, t } from '../../../src/i18n';
-import { achievementRow, unlockToastNote } from '../../../src/ui/components/achievement-row';
+import { achievementRow } from '../../../src/ui/components/achievement-row';
+import { unlockToastNote } from '../../../src/ui/labels';
 import type { ProfileStats } from '../../../src/config/types';
 
 afterEach(() => setLang('de'));

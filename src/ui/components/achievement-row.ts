@@ -66,8 +66,3 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
     : `<span class="mark" role="img" aria-label="${t(reached ? 'screens.ach.markDone' : 'screens.ach.markLocked')}">${reached ? CHECK : LOCK}</span>`;
   return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${progressPart}${tierPart}</small>${!maxed && ac.notInRun ? `<small class="ach-run">${esc(t('screens.ach.notInRun'))}</small>` : ''}${bar}</div>${end}</div>`;
 }
-
-/** Own line of an unlock toast (#1406): a paying tier names its reward ready to claim; `gold` 0 adds no line. */
-export function unlockToastNote(gold: number): string | undefined {
-  return gold > 0 ? t('screens.ach.rewardReady', { gold }) : undefined;
-}

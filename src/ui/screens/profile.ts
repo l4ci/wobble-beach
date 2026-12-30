@@ -15,7 +15,7 @@ import { profileFigure } from '../components/beach-picture';
 import { mountProfileFace, profileFormHtml } from '../components/profile-form';
 import { closeButton, closeLabel } from '../components/close-button';
 import { enterScreen, insertCard, setCardTitle, type ScreenHandle } from './types';
-import { referralDate } from './referral';
+import { referralDate } from '../labels';
 import { applyI18n } from '../i18n-dom';
 import { clipPlayerName } from '@wobble/shared/protocol';
 import { t } from '../../i18n';

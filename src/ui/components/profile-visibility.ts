@@ -3,7 +3,7 @@ import type { BoardCountryLockedRejection, BoardUi } from '../contracts/board';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
 import { t } from '../../i18n';
 import { $ } from '../dom';
-import { referralDate } from '../screens/referral';
+import { referralDate } from '../labels';
 import { toast } from './toast';
 import { toggleSwitch } from './toggle-switch';
 import { visibilityChoice } from './visibility-choice';

@@ -184,7 +184,7 @@ function serverAdapter(svc: ServerEconomy, d: EconomyPortDeps): Adapter {
       const st = d.stats(p), from = st.achClaims?.[id] ?? 0;
       const here = achTier(ac, st, ownedCounts(p.inventory));
       // What the server measures itself can be ahead of this device; everything else is claimed only as far as both agree.
-      const reached = serverMeasured(id) ? rewardTier ?? here : Math.min(here, rewardTier ?? ac.tiers.length);
+      const reached = serverMeasured(id) ? rewardTier ?? here : Math.min(here, rewardTier ?? ac.thresholds.length);
       if (claimGoldBetween(id, from, reached) <= 0) return NONE;
       let gold = 0, stopped: NotBooked | undefined;
       for (let tier = from + 1; tier <= reached; tier++) {
