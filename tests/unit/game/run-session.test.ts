@@ -58,7 +58,7 @@ describe('#2976 a run match in the session', () => {
     const p = { id: 'p1', color: 'Blau', skin: { id: 'plain', parts: [] } } as unknown as Profile;
     expect(questParticipants(s, side => side === 0 ? p : null)).toMatchObject([{ profileId: 'p1', side: 0, botLevel: 1, rules: { mode: 'bot', run: { step: 4 } } }]);   // quests count it (#3099)
     recordStartedPlay(s, save);
-    expect(save).not.toHaveBeenCalled();
+    expect(save.mock.calls).toEqual([[null, 'run']]);   // no history, but the PLAY panel opens on it again (#3084)
     gameOver(app, 1, s.match.stats!, { burstConfetti() {}, buzz() {}, recordProfileGame() {}, saveStreak } as unknown as GameOverDeps);
     expect(saveStreak).not.toHaveBeenCalled();
     expect(s.streaks[1]).toEqual({ cur: 4, best: 6 });

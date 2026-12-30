@@ -1,6 +1,0 @@
-  /* The career card on the play screen (mode-select.ts, #1725, #1818): the third tile of the Solo row, the board look and
-     size of the mode tiles (mode-select.css). The next opponent in the picture, "Karriere", then that opponent's name
-     in a 12 px line (ellipsis when long). */
-  .mode-career[hidden]{display:none}
-  .mode-career .mode-sub{padding:0 4px 4px;box-sizing:border-box;flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1;pointer-events:none}
-  .mode-career .mode-name{padding-block:4px 2px}

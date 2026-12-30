@@ -18,9 +18,9 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | Fragment | Destination and guard |
 | --- | --- |
 | none, `#/` | Main menu; onboarding without a profile |
-| `#/play` | Mode selection |
+| `#/play` | The PLAY panel over the home screen, on the tab of the mode played last |
 | `#/play/bot`, `#/play/bots` | Bot match setup, without starting a match |
-| `#/play/local` | Local setup; an unavailable device returns to mode selection with its explanation |
+| `#/play/local` | Local setup; an unavailable device returns to the play panel with its explanation |
 | `#/play/tournament` | Tournament setup; retains the current participant draft |
 | `#/play/online` | Online lobby; never creates a room or starts matchmaking by history |
 | `#/play/online/status` | Current waiting, connected or failed connection; otherwise lobby |
@@ -44,7 +44,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/leaderboard` | Leaderboard when the account service is enabled |
 | `#/friends` | Friends list when signed in or when the account service is enabled |
 | `#/p/<id>` | Public player profile, signed in or not; an unknown, malformed or private id shows not found |
-| `#/career` | Career; leads to mode selection when the career is hidden (Purist) |
+| `#/career` | Career; leads to the play panel when the career is hidden (Purist) |
 | `#/admin` | Administration only with current administrator authorization |
 | `#/onboarding` | Onboarding; an existing profile replaces this with the main menu |
 | `#/tournament` | Current in-memory tournament bracket; fresh load opens tournament setup |
@@ -79,15 +79,28 @@ refreshes device and profile defaults every time. History returns use the existi
 
 Every screen that can go back has one Back control: the round close X
 (`closeButton()` in `src/ui/components/close-button.ts`). On a card or board it
-sits on the panel's top-right corner. The play screen has no panel, so the X takes
-the screen's top-right corner and the gear sits directly left of it. In the replay
+sits on the panel's top-right corner. In the replay
 viewer it sits on the playback bar's corner and hides with the bar. Escape and pad B
 activate the visible screen's X, so Back plays its sound once. The onboarding start
 view has no Back.
 
+The PLAY panel (`m-sub`) is a screen that stands on another one: `over` in
+`SCREEN_META` names the home screen, and the router keeps that screen visible below
+it. The home screen hides its quick row and logo and makes them inert meanwhile
+(`covered` in `main-menu.ts`); only its bottom bar stays in reach. A second press on
+PLAY, the X, Escape, pad B, Back and a tap beside the panel close it, and the focus
+returns to PLAY. Code that asks whether the home screen is shown must also ask that
+no panel stands on it. A setup, search or lobby started in the panel returns to the
+same tab and tile (`returnFocus` sets both). `lastPlayTile` in the settings of the
+device names the tile of the last match. The tab Playtest is there only while
+`ctx.playtest` is; without it a stored playtest tile opens Solo. The Back of the
+playtest card returns to what opened it, the panel or a news post (`playtestFrom` in
+`app/navigation/wire.ts`).
+
 Goals, My profile, the profile editor, New profile, Account, Watch, News and Settings use the centred home
 scene when opened in the menu, including direct addresses. Credits and
-Feedback keep the camera and scene of their opener. Play screens, leaderboard and career keep the
+Feedback keep the camera and scene of their opener. The PLAY panel keeps the home scene and moves the
+wobble above its top edge (`menu-scene-layout.ts`). Setups, leaderboard and career keep the
 court view; Settings over a paused match keeps that match behind it.
 
 Back/Forward or a hash edit that would leave a live match pauses through the

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import type { QuestState } from '../../src/config/quests';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -39,10 +40,10 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   });
   await page.goto('/dist/index.html');
   await onboard(page, 'Five sets');
-  await openPlay(page); await page.click('.modebtn[data-mode="bot"]');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]');
   for (const id of ['c-sets', 't-sets', 'ol-sets']) {
-    if (id === 't-sets') { await page.click('#m-back'); await page.click('.modebtn[data-mode="tournament"]'); }
-    if (id === 'ol-sets') { await page.click('#t-back'); await page.click('#oc-friend'); }
+    if (id === 't-sets') { await page.click('#m-back'); await clickTile(page, '.modebtn[data-mode="tournament"]'); }
+    if (id === 'ol-sets') { await page.click('#t-back'); await clickTile(page, '#oc-friend'); }
     const picker = page.locator(`#${id}`);
     await picker.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
     console.log(`MEASURE ${id}: options=${await picker.locator('button').count()}`);
@@ -63,7 +64,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   await expect(page).toHaveURL(/#\/play\/online$/);
   await page.click('#ol-back');
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await expect(page.locator('#c-sets [aria-pressed=true]')).toHaveText('Best of 5');
 });
 
@@ -106,7 +107,7 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await finishAnimations(page);
   await openPlay(page); await finishAnimations(page);
-  await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
+  await clickTile(page, '.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: `Best of ${format}`, exact: true }).click();
   await page.evaluate(async () => {
     const colorsPath = '/src/profile/colors.ts', codecPath = '/src/storage/quest-codec.ts';
@@ -207,7 +208,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   // A comparable Bo3 goes through the same app frame and persisted profile store.
   await page.click('#go-exit'); await finishAnimations(page);
   await page.click('#m-playbig'); await finishAnimations(page);
-  await page.click('.modebtn[data-mode="bot"]'); await finishAnimations(page);
+  await clickTile(page, '.modebtn[data-mode="bot"]'); await finishAnimations(page);
   await page.getByRole('button', { name: 'Best of 3', exact: true }).click(); await page.click('#m-play');
   const before = await page.evaluate(async () => { const S = window.__wbDebug!.session(); delete S.stats[S.profile!.id].rewardStreak; return S.stats[S.profile!.id].gold; });  // comparable base: no streak multiplier (#297)
   await winSet(page, 0); const bo3 = await winSet(page, 0);

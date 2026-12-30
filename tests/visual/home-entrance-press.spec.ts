@@ -34,7 +34,8 @@ for (const [entry, screen] of [['#m-playbig', '#m-sub'], ['#m-inv1', '#m-invento
     await page.locator(entry).evaluate(el => { for (const a of el.closest('.fly')!.getAnimations()) a.finish(); });
     expect(await under(entry), 'the entrance moved the entry away from the pointer').toBe(false);
     await page.mouse.up();
-    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', true);
+    // The PLAY panel stands on the home screen, which stays (#3084); every other screen replaces it.
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', screen !== '#m-sub');
     await expect(page.locator(screen)).toHaveJSProperty('hidden', false);
   });
 }

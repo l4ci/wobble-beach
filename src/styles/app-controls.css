@@ -3,7 +3,6 @@
 /* On the home screen the cog ends the icon row (#3080): it grows with the row, by the inner factor of the home (menu-scene-layout). */
 body:has(#menu:not(.hidden) #m-step1:not([hidden])) #app-controls{--k:var(--home-k,var(--ui-scale,1));zoom:var(--k);top:max(12px,calc(var(--safe-raw-top) / var(--k)));right:max(12px,calc(var(--safe-raw-right) / var(--k)))}
 /* The play screen's Back X takes the top-right corner (#2309): the shared controls step left by the X (32 px at factor 1) and the controls' own 8 px gap. */
-body:has(#m-sub:not([hidden])) #app-controls{right:calc(max(12px * var(--ui-scale,1),env(safe-area-inset-right)) + 32px * var(--ui-scale,1) + 8px)}   /* the X is a zoomed menu control (#2584): its corner offset and width grow with the factor, the gear's gap does not */
 #app-controls > button{box-sizing:border-box;min-width:var(--ctl-h);min-height:var(--ctl-h);pointer-events:auto;cursor:pointer;animation:none;transition:none}
 #app-controls #menubtn{position:static;transform:none;transition:none;box-sizing:border-box;height:var(--ctl-h)}
 #app-controls #menubtn:not(.in-match){padding:0 .875rem}

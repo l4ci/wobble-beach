@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { seedPage } from './boot-page';
 import { PRESETS, playedPreset } from './presets';
@@ -100,7 +101,7 @@ test('signpost: keeps clear of the notice of an open match in every desktop wind
   test.setTimeout(90_000);
   await openHome(page, 1280, 800);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   // Nobody plays the left side: the bot scores soon, and a match with a point is kept for later.
@@ -157,6 +158,20 @@ test('signpost: each board opens its screen, and Back returns to it @desktop', a
   await expect(page.locator('#m-sign-quests'), 'the browser Back too').toBeFocused();
   await page.locator('#m-sign-event').click();
   await expect(page.locator('#weekly-event-details')).toBeVisible();
+  await expect(page.locator('#m-sub'), 'the details stand on the home screen (#3084)').toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#weekly-event-details')).toBeHidden();
+  await expect(page.locator('#m-sign-event')).toBeFocused();
+});
+test('signpost: it goes while the PLAY panel is open and comes back after it (#3084) @desktop', async ({ page }) => {
+  await openHome(page, 1280, 800);
+  await expect(page.locator('#m-sign')).toBeVisible();
+  await page.locator('#m-playbig').click();
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await expect(page.locator('#m-sign')).toBeHidden();
+  for (const id of BOARDS) await expect(page.locator(id)).toBeHidden();
+  await page.locator('#m-sub-back').click();
+  await expect(page.locator('#m-sign')).toBeVisible();
 });
 test('signpost: arrow keys walk the boards and Enter opens one, with the focus colour on the plank @desktop', async ({ page }) => {
   await openHome(page, 1280, 800);

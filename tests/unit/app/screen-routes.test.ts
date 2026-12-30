@@ -45,7 +45,7 @@ describe('screen route presentation', () => {
     app.session.profile = {} as NonNullable<typeof app.session.profile>;
     const replayScreen = vi.fn();
     const routes = createScreenRoutes({
-      session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
+      session: app.session, router: { visible: () => 'm-online', standsUnder: () => false, show: vi.fn() },
       menu: { showContainer: vi.fn() }, leave: { route: () => false }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(),
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play'), 'history');
@@ -76,7 +76,7 @@ describe('screen rendering through the registered screen handles', () => {
     const handles = new Map(ids.map(id => [id, { render: vi.fn() }]));
     const homeTitle = vi.fn();
     const routes = createScreenRoutes({
-      session: app.session, router: { visible: () => null, show: vi.fn() }, menu: { showContainer: vi.fn(), closeMenu: vi.fn() },
+      session: app.session, router: { visible: () => null, standsUnder: () => false, show: vi.fn() }, menu: { showContainer: vi.fn(), closeMenu: vi.fn() },
       leave: { route: () => false }, screenHandles: handles, homeTitle, replayScreen: vi.fn(), whenMounted: (_id: string, run: () => void) => run(),
       selectMode: vi.fn(), notice: vi.fn(),
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
@@ -107,7 +107,7 @@ function routeFixture(profile: unknown = { id: 'p1' }, showcase: { seasons?: rea
   app.session.profile = profile as NonNullable<typeof app.session.profile>;
   let visible: string | null = 'm-step1';
   let ownFrom = 'menu';
-  const router = { visible: () => visible, show: (id: string) => { visible = id; } };
+  const router = { visible: () => visible, standsUnder: (id: string) => id === 'm-step1' && visible === 'm-sub', show: (id: string) => { visible = id; } };
   const openReplays = vi.fn((_on?: 'live' | 'replays') => { router.show('m-replays'); });
   const profileHandle = {
     from: vi.fn(() => 'step1'),
@@ -343,7 +343,7 @@ describe('account, invite and new profile routes (#2888)', () => {
     (app.session.online.conn as { phase: string }).phase = 'waiting';
     const open = vi.fn(), replayScreen = vi.fn();
     const routes = createScreenRoutes({
-      session: app.session, router: { visible: () => 'm-online', show: vi.fn() },
+      session: app.session, router: { visible: () => 'm-online', standsUnder: () => false, show: vi.fn() },
       menu: { showContainer: vi.fn() }, leave: { route: () => false }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen, whenMounted: (_id: string, run: () => void) => run(), onlineStatus: { open },
     } as unknown as Parameters<typeof createScreenRoutes>[0]);
     routes.apply(new URL('https://game.test/de/#/play/online/status'), 'initial');

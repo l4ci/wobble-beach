@@ -24,18 +24,18 @@ test('feedback: from the settings over the keyboard to an anonymous message, and
   // The menu takes Space, the arrows and Enter for itself; in the text they must stay with the player.
   await page.locator('#fb-text').focus();
   await page.keyboard.type('Nice game');
-  await page.keyboard.press('Enter');
+  await page.keyboard.down('Enter'); await page.keyboard.down('Enter'); await page.keyboard.up('Enter');   // held: a new line for each repeat
   await page.keyboard.type('More beaches');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#fb-text')).toHaveValue('Nice game\nMore beaches');
+  await expect(page.locator('#fb-text')).toHaveValue('Nice game\n\nMore beaches');
   await expect(page.locator('#m-feedback')).toBeVisible();
   await expect(page.locator('#fb-sender')).toBeVisible();   // signed in
   await page.locator('#fb-rate-5').click();
   await page.locator('#fb-send').click();
   await expect(page.locator('#fb-done')).toBeVisible();
   expect(sent).toHaveLength(1);
-  expect(sent[0]!.body).toEqual({ id: expect.any(String), kind: 'feedback', account: false, text: 'Nice game\nMore beaches', rating: 5 });
+  expect(sent[0]!.body).toEqual({ id: expect.any(String), kind: 'feedback', account: false, text: 'Nice game\n\nMore beaches', rating: 5 });
   for (const name of ['authorization', 'cookie', 'x-csrf-token', 'x-wobble-build', 'referer']) expect(sent[0]!.headers, name).not.toHaveProperty(name);
   await page.locator('#fb-done').click();
   await expect(page.locator('#m-settings')).toBeVisible();

@@ -794,7 +794,7 @@ describe('2800 the beach behind the menus and the wardrobe', () => {
   it('Play keeps the home scene: same beach stage, same time of day, no net', () => {
     const m = menuFrame(), start = m.open('m-step1');
     m.app.session.daytime = 'night';
-    const play = m.open('m-sub'), back = m.open('m-step1');
+    const play = m.open('m-step2'), back = m.open('m-step1');
     expect(play.arena).toMatchObject({ id: 'beach', identity: start.arena!.identity });
     expect([play.lobby, play.noNet]).toEqual([true, true]);
     expect([play.daytime, back.daytime]).toEqual(['night', 'night']);
@@ -817,9 +817,9 @@ describe('2800 the beach behind the menus and the wardrobe', () => {
   it('the resting home and Play need no second view', () => {
     const m = menuFrame();
     expect(m.open('m-step1').backdrop).toBeUndefined();
-    expect(m.open('m-sub').backdrop).toBeUndefined();
+    expect(m.open('m-step2').backdrop).toBeUndefined();
   });
-  it.each(['m-sub', 'm-step2', 'm-tour', 'm-career', 'm-onboard'] as const)('%s shows the home beach alone: no wobble, ball, net, flag poles or side strips', id => {
+  it.each(['m-step2', 'm-tour', 'm-career', 'm-onboard'] as const)('%s shows the home beach alone: no wobble, ball, net, flag poles or side strips', id => {
     const m = menuFrame(), start = m.open('m-step1'), scene = m.open(id);
     expect(start).toMatchObject({ noFigures: false, noBounds: false });
     expect(scene.arena).toMatchObject({ id: 'beach', identity: start.arena!.identity });
@@ -864,7 +864,7 @@ describe('2800 the beach behind the menus and the wardrobe', () => {
     settleHomeArena(false);
     const scene = m.open('m-step1');
     expect([scene.arena, scene.backdrop, scene.noNet]).toEqual([undefined, undefined, true]);
-    expect(m.open('m-sub').arena?.id).toBe('beach');   // the next screen may show it: the art is here
+    expect(m.open('m-step2').arena?.id).toBe('beach');   // the next screen may show it: the art is here
   });
 });
 

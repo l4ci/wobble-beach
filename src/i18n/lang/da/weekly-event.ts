@@ -10,7 +10,6 @@ export const daWeeklyEvent = {
   'event.name.trampoline': 'Trampolin', 'event.name.moon-wall': 'Månemur', 'event.name.smash-court': 'Smash-bane', 'event.name.rubber-ball': 'Gummibold',
   'event.remainingDays': "{days} {days|dag|dage} og {hours} {hours|time|timer} tilbage", 'event.remainingHours': "{hours} {hours|time|timer} og {minutes} {minutes|minut|minutter} tilbage", 'event.remainingMinutes': "{minutes} {minutes|minut|minutter} tilbage",
   'event.shortDays': '{days}d {hours}t', 'event.shortHours': '{hours}t {minutes}m', 'event.shortMinutes': '{minutes}m',
-  'event.bannerDays': '{days} {days|dag|dage}', 'event.bannerHours': '{hours} t.', 'event.bannerMinutes': '{minutes} min.',
   'event.format': "1 sæt til 15 · 2 points forskel · højst 3 berøringer",
   'event.ends': 'Slutter {date} kl. {time}',
   'event.difficulty': "Botsværhedsgrad", 'event.bot': "Spil mod bot", 'event.quick': "Find online", 'event.host': "Opret rum", 'event.retry': "Tjek online igen",

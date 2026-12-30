@@ -24,7 +24,7 @@ export interface OnlineCardModel {
   /** Tournament between devices (#2892): open to guests, like the friend's room. */
   readonly cup: OnlineCardAction;
   readonly retry: OnlineCardAction;
-  /** The signed-in player's leaderboard place, shown under the Ranked name; null shows the name alone (signed out, no place). */
+  /** The signed-in player's leaderboard place, the tag of the Ranked tile; null shows the name alone (signed out, no place). */
   readonly rank: ModeRank | null;
 }
 
@@ -92,7 +92,7 @@ export interface OnlineCardPorts {
 export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
 
 const HTML = `<button type="button" class="modebtn" id="oc-quick">${modeScene('online')}<span class="mode-name" data-i18n="menu.online.quick" data-fit></span></button>
-  <button type="button" class="modebtn" id="oc-ranked">${modeScene('ranked')}<span class="mode-name" id="oc-ranked-name" data-fit></span><span class="mode-sub" id="oc-ranked-place" hidden></span></button>
+  <button type="button" class="modebtn" id="oc-ranked">${modeScene('ranked')}<span class="mode-tag" id="oc-ranked-place" hidden></span><span class="mode-name" id="oc-ranked-name" data-fit></span></button>
   <button type="button" class="modebtn" id="oc-friend">${modeScene('friend')}<span class="mode-name" data-i18n="menu.online.friend" data-fit></span></button>
   <button type="button" class="modebtn" id="oc-cup">${modeScene('cup')}<span class="mode-name" data-i18n="cup.title" data-fit></span></button>
   <div class="oc-acts">
@@ -101,19 +101,16 @@ const HTML = `<button type="button" class="modebtn" id="oc-quick">${modeScene('o
   </div>`;
 
 /**
- * The Online card of the play screen (`m-sub`): Quick-Match and Ranked start a search, Invite a friend opens the lobby, Tournament its room.
- * The heading `#oc-title` of the play screen's Online group (#1439) sits above the card and names the group only: a card labelled
- * by the same heading made a screen reader say Online twice on entering the group (#1663).
+ * The Online tiles of the PLAY panel (`m-sub`, #3084): Quick-Match and Ranked start a search, Invite a friend opens the lobby, Tournament its
+ * room. They go straight into the panel's tab; the reason of an unreachable server and Try again stand over the tiles, so the panel keeps its height.
  */
 export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts): OnlineCardHandle {
-  const el = document.createElement('section');
-  el.className = 'online-card';
-  el.innerHTML = HTML;
-  container.append(el);
+  const el = container;
+  el.insertAdjacentHTML('beforeend', HTML);
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
   const quick = button('oc-quick'), ranked = button('oc-ranked'), friend = button('oc-friend'), cup = button('oc-cup'), retry = button('oc-retry');
   const status = el.querySelector<HTMLElement>('#oc-status')!;
-  const rankedName = ranked.querySelector<HTMLElement>('.mode-name')!, rankedPlace = ranked.querySelector<HTMLElement>('.mode-sub')!;
+  const rankedName = ranked.querySelector<HTMLElement>('.mode-name')!, rankedPlace = ranked.querySelector<HTMLElement>('.mode-tag')!;
   const model = (): OnlineCardModel => { const { online, account, rank } = ports.view(); return onlineCardModel(online, account, rank); };
   quick.addEventListener('click', () => { if (!quick.disabled) ports.quick(); });
   // The click reads the model again: a sign-in that finished since the last render must not open sign-in once more.
@@ -131,7 +128,7 @@ export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts):
     status.hidden = !line; status.textContent = line ? t(line) : '';
     const rankedLabel: TextKey = m.signIn ? 'menu.online.rankedSignIn' : 'menu.online.ranked';
     if (rankedName.dataset.i18n !== rankedLabel) { rankedName.dataset.i18n = rankedLabel; rankedName.textContent = t(rankedLabel); }
-    // The place sits below the name in the profile header's wording; without one the button shows the name alone.
+    // The place is the tile's tag, in the profile header's wording; without one the button shows the name alone.
     const place = m.rank === null ? '' : rankLabel(m.rank);
     rankedPlace.hidden = place === '';
     if (rankedPlace.textContent !== place) rankedPlace.textContent = place;

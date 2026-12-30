@@ -1,5 +1,10 @@
 import { dismissStack } from '../dismiss-stack';
 
+/** The open popups of each screen. */
+const openPopups = new WeakMap<HTMLElement, Set<(restoreFocus: boolean) => void>>();
+/** Closes the popups of a screen that something else covers now. The focus belongs to what covers it. */
+export function closePopups(host: HTMLElement): void { openPopups.get(host)?.forEach(close => { close(false); }); }
+
 /**
  * A modal popup over a screen (#1763): the rules popup of the tournament setup and the weekly event popup. While it is
  * open every other child of `host` is inert, so focus stays inside and the background takes no tap. The close button, a
@@ -7,7 +12,7 @@ import { dismissStack } from '../dismiss-stack';
  * `pop` is the backdrop element and the dialog (`role="dialog"`, `aria-modal`, class `modal-pop`), a child of `host`.
  * A menu (#2888) has no close button; `first` names the row that gets the focus.
  */
-export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; opener: HTMLElement } & ({ closeButton: HTMLElement } | { first(): HTMLElement | null })) {
+export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; opener: HTMLElement; /** Takes the focus on close when the opener left the view meanwhile. */ heir?(): HTMLElement } & ({ closeButton: HTMLElement } | { first(): HTMLElement | null })) {
   const { pop, host } = parts;
   let { opener } = parts;
   const setBackgroundInert = (inert: boolean): void => {
@@ -20,6 +25,7 @@ export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; op
     if (shown) return false;
     opener = from;
     shown = true;
+    openPopups.set(host, (openPopups.get(host) ?? new Set()).add(close));
     setBackgroundInert(true);
     pop.hidden = false; opener.setAttribute('aria-expanded', 'true');
     ('first' in parts ? parts.first() : parts.closeButton)?.focus();
@@ -34,8 +40,9 @@ export function mountModalPopup(parts: { pop: HTMLElement; host: HTMLElement; op
   function close(restoreFocus = true): void {
     if (!shown) return;
     shown = false; pop.hidden = true; setBackgroundInert(false);
+    openPopups.get(host)?.delete(close);
     leaveStack?.(); leaveStack = null;
-    opener.setAttribute('aria-expanded', 'false'); if (restoreFocus) opener.focus();
+    opener.setAttribute('aria-expanded', 'false'); if (restoreFocus) (parts.heir && !opener.getClientRects().length ? parts.heir() : opener).focus();
   }
   if ('closeButton' in parts) parts.closeButton.addEventListener('click', () => close());
   pop.addEventListener('click', e => { if (e.target === pop) close(); });

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
@@ -163,7 +164,7 @@ test.describe('tournament permission', () => {
       await expect(tilt(page)).toHaveAttribute('aria-pressed', 'true');
     }
     await finishOnboarding(page, 'Tournament input');
-    await openPlay(page); await page.locator('.modebtn[data-mode="tournament"]').click();
+    await openPlay(page); await clickTile(page, '.modebtn[data-mode="tournament"]');
     await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await startSeeded(page);
     if (stage === 'paused') {
@@ -221,7 +222,7 @@ test.describe('tournament permission', () => {
     await boot(page);
     await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
     await finishOnboarding(page, 'Solo input');
-    await openPlay(page); await page.locator('.modebtn[data-mode="bot"]').click();
+    await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]');
     await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-settings');
     await page.click('#settings-tab-input');
     await tilt(page, 'c-devs').click();

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
@@ -60,7 +61,7 @@ async function expectProfileQuestEntry(page: Page): Promise<void> {
 async function startBot(page: Page) {
   await page.click('#m-playbig');
   await finishAnimations(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await finishAnimations(page);
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(2));
@@ -407,7 +408,7 @@ async function backgroundSearchHome(page: Page) {
   await page.goto(`http://127.0.0.1:${modulePort}/?wbdebug=1`);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
   await openPlay(page);
-  await page.click('#oc-quick');
+  await clickTile(page, '#oc-quick');
   await page.clock.runFor(QUICK_ALTERNATIVES_MS + 500);
   await page.click('#os-bot');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);

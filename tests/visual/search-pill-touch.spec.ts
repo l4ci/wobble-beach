@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -18,7 +19,7 @@ async function searchThenBot(page: Page): Promise<void> {
   await page.goto('/dist/index.html?wbdebug=1');
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false, { timeout: BOOT_TIMEOUT_MS });
   await openPlay(page);
-  await page.click('#oc-quick');
+  await clickTile(page, '#oc-quick');
   // The bot offer comes after the alternatives wait; skip it on the page clock.
   await page.clock.runFor(QUICK_ALTERNATIVES_MS + 500);
   await page.locator('#os-bot').tap();

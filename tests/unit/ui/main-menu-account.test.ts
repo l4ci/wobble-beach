@@ -20,7 +20,7 @@ function mount(opts: { enabled: boolean; signedIn?: boolean; previousVisit?: str
   const d = dom();
   const pill = d.get('m-profile1');
   const ctx = fakePorts<MainMenuPorts>({
-    router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: opts.purist ?? false },
+    router: { show: vi.fn(), onShown() {} }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: opts.purist ?? false },
     cloud: { account: { ready: opts.ready ?? true, view: { enabled: opts.enabled, session: opts.signedIn ? { accountId: 'a', previousVisit: opts.previousVisit } : null }, open: vi.fn(), ...(opts.save ? { saves: { view: { scope: 'a', status: opts.save } } } : {}) } },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, progression: !opts.purist, accountNudges: opts.nudges ?? true } },
     actions: { showSettings: showSettings }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),

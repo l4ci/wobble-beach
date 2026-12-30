@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '@playwright/test';
 import { installMenuPad } from '../support/menu-pad';
 import { stubApi } from '../support/cloud-api';
@@ -18,8 +19,8 @@ const seen = (page: Page): Promise<Seen> => page.evaluate(() => {
 
 const plays = (device: string) => ({ inputPreferences: { version: 1, choices: { 'profile:prof0001': [device] }, recovery: {}, deleted: [] } });
 
-async function boot(page: Page, settings: Record<string, unknown> = {}, build = 'dist'): Promise<void> {
-  await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
+async function boot(page: Page, settings: Record<string, unknown> = {}, build = 'dist', once = false): Promise<void> {
+  await seedPage(page, { preset: PRESETS.player, ...once && { once: { storage: 'session' as const, key: 'seeded' } } }, ({ settings }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
   }, { settings });
   await page.goto(`/${build}/en/index.html?wbdebug=1`);
@@ -102,7 +103,7 @@ test('@desktop a match against the bot after a playtest has no moves', async ({ 
   expect((await seen(page)).moves).toBe(true);
   await leave(page);
   await page.goto('/dist/en/index.html?wbdebug=1#/play');
-  await page.locator('.modebtn[data-mode="bot"]').click();
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.locator('#m-play').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
   expect((await seen(page)).moves).toBe(false);
@@ -194,6 +195,41 @@ test('@desktop a cancelled online search returns to the playtest, and Back from 
   await page.locator('#pt-back').click();
   await expect(page.locator('#m-news')).toBeVisible();
   await expect(page).toHaveURL(address);
+});
+/** The PLAY panel stands on the Playtest tab with this tile in yellow (#3084). */
+async function onTab(page: Page, tile: string): Promise<void> {
+  await expect(page.locator('#mg-playtest')).toBeVisible();
+  await expect(page.locator('#play-tab-playtest')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#mg-playtest .modebtn.on')).toHaveId(tile);
+}
+const openTab = async (page: Page): Promise<void> => { await settleHome(page); await page.locator('#m-playbig').click(); await page.locator('#play-tab-playtest').click(); };
+test('@desktop @mobile #3084: a search, a room and the card opened from the Playtest tab of the panel lead back to it', async ({ page }) => {
+  await stubApi(page, { answer: (route, path) => path === '/api/playtest' ? route.fulfill({ json: { votes: true, online: true } }) : undefined });
+  await boot(page, {}, 'dist-cloud');
+  await openTab(page);
+  for (const [tile, screen, back] of [['play-pt-quick', '#m-online-status', '#os-back'], ['play-pt-friend', '#m-online-status', '#os-back'], ['play-pt-moves', '#m-playtest', '#pt-back']] as const) {
+    await page.locator(`#${tile}`).click();
+    await expect(page.locator(screen)).toBeVisible();
+    await page.locator(back).click();
+    await onTab(page, tile);
+    await expect(page).toHaveURL(/#\/play$/);
+  }
+});
+test('@desktop @mobile #3084: a match from the Playtest tab has the moves and leads back to it, also after a reload', async ({ page }) => {
+  await boot(page, {}, 'dist', true);   // the reload keeps the tile played last
+  await openTab(page);
+  await expect(page.locator('#play-pt-quick')).toBeHidden();   // no server here pairs playtest players
+  await page.locator('#play-pt-bot').click();
+  await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+  expect((await seen(page)).moves).toBe(true);
+  await leave(page);
+  await page.locator('#pt-back').click();
+  await onTab(page, 'play-pt-bot');
+  await page.locator('#m-sub-back').click();
+  await page.reload();
+  await settleHome(page);
+  await page.locator('#m-playbig').click();
+  await onTab(page, 'play-pt-bot');
 });
 for (const input of ['keyboard', 'gamepad'] as const) test(`@desktop ${input}: the entry opens the playtest, and Back lands on it`, async ({ page }) => {
   const pad = input === 'gamepad' ? await installMenuPad(page) : null;

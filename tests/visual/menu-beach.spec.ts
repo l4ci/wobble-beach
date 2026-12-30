@@ -34,7 +34,7 @@ test('a tap in the wardrobe hits an animal where it is painted (#2800) @desktop'
   settings.fx = { ...settings.fx, gimmicks: true };
   await bootPage(page, { preset: { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) }, clock: 'deterministic', pins: { daytime: 'noon', ticks: 40 } });
   const view = () => page.evaluate(() => { window.__tick(60); return window.__wbDebug!.sceneView(); });
-  await goTo(page, '/play', '#m-sub'); const home = await view();
+  const home = await view();
   await goTo(page, '/inventory', '#m-inventory'); const camera = await view();
   expect(camera.s, 'the wardrobe camera is closer than the scenery').toBeGreaterThan(home.s * 1.2);
   await page.evaluate(() => window.__wbDebug!.setGimmicks([{ type: 'starfish', x: 200, y: 565, t: 100, dir: 1, done: false, angle: 0, turn: 0 }]));

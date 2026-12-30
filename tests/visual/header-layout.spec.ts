@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -36,7 +37,6 @@ async function settle(page: Page) {
 }
 
 const screens = [
-  { mode: '', root: '#m-sub', title: '.mode-heading', content: '.cards', first: '.weekly-event', last: '#mg-local', back: '#m-sub-back' },
   { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', first: '.olcard', last: '#ol-join', back: '#ol-back' },
   // Online status is a board card too (#1623): the ribbon heads it, the held Quick-Match search opens on the ball spinner.
   { mode: 'status', root: '#cardwrap', title: '.ptitle', content: '#m-online-status', first: '#os-spinner .ws-ball', last: '#os-title', back: '#os-back' },
@@ -51,7 +51,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await boot(page);
     await openPlay(page);
-    await page.click(`.modebtn[data-mode="${mode}"]`);
+    await clickTile(page, `.modebtn[data-mode="${mode}"]`);
     const root = page.locator(mode === 'tournament' ? '#m-tour' : '#m-step2');
     // Both setup cards scroll inside the shared board.
     const scroller = async () => root.evaluate(el => {
@@ -114,7 +114,7 @@ for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online l
   await page.setViewportSize({ width, height });
   await boot(page);
   await openPlay(page);
-  await page.click('#oc-friend');
+  await clickTile(page, '#oc-friend');
   await settle(page);
   const buttons = await page.locator('#m-online .olcard .btn:visible').evaluateAll(els => els.map(el => {
     const r = el.getBoundingClientRect(), frame = el.closest('#m-online')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
@@ -147,7 +147,7 @@ test('header flow: visible content follows the complete title at every height @d
     }
     await openPlay(page);
     // The Online card starts Quick-Match (status) or opens the lobby (online); the other modes are tiles.
-    if (screen.mode) await page.click(screen.mode === 'status' ? '#oc-quick' : screen.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${screen.mode}"]`);
+    await clickTile(page, screen.mode === 'status' ? '#oc-quick' : screen.mode === 'online' ? '#oc-friend' : `.modebtn[data-mode="${screen.mode}"]`);
     for (const width of [1280, 844, 390]) {
       const gaps: number[] = [];
       for (const height of [480, 520, 600, 800, 1100, 1200]) {
@@ -158,32 +158,7 @@ test('header flow: visible content follows the complete title at every height @d
           const content = root.querySelector<HTMLElement>(s.content)!;
           content.scrollTop = 0;
           const title = root.querySelector(s.title)!.getBoundingClientRect();
-          const firstElement = root.querySelector(s.first)!;
-          const first = firstElement.getBoundingClientRect();
-          const scroll = content.getBoundingClientRect();
-          // The event is prepended to the real mode-card scroll surface. Measuring
-          // the older .group skips it and reports the event's height as title gap.
-          let event = null;
-          if (!s.mode) {
-            const toggle = firstElement.querySelector('#weekly-event-toggle')!;
-            const button = toggle.getBoundingClientRect();
-            const left = Math.max(button.left, scroll.left, 0), right = Math.min(button.right, scroll.right, innerWidth);
-            const top = Math.max(button.top, scroll.top, 0), bottom = Math.min(button.bottom, scroll.bottom, innerHeight);
-            const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-            event = {
-              actualFirstChild: content.firstElementChild === firstElement,
-              inScrollSurface: firstElement.parentElement === content && ['auto', 'scroll'].includes(getComputedStyle(content).overflowY),
-              topClearance: first.top - scroll.top,
-              bottomClearance: Math.min(scroll.bottom, innerHeight) - first.bottom,
-              visibleArea: Math.max(0, Math.min(first.right, scroll.right, innerWidth) - Math.max(first.left, scroll.left, 0))
-                * Math.max(0, Math.min(first.bottom, scroll.bottom, innerHeight) - Math.max(first.top, scroll.top, 0)),
-              toggleVisibleArea: Math.max(0, right - left) * Math.max(0, bottom - top),
-              toggleFullyVisible: button.left >= Math.max(scroll.left, 0) && button.right <= Math.min(scroll.right, innerWidth)
-                && button.top >= Math.max(scroll.top, 0) && button.bottom <= Math.min(scroll.bottom, innerHeight),
-              toggleHeight: button.height,
-              toggleHit: hit === toggle || toggle.contains(hit),
-            };
-          }
+          const first = root.querySelector(s.first)!.getBoundingClientRect();
           const back = root.querySelector(s.back)!.getBoundingClientRect();
           const settings = document.querySelector('#settings-button')!.getBoundingClientRect();
           const walker = document.createTreeWalker(root.querySelector(s.title)!, NodeFilter.SHOW_TEXT);
@@ -197,14 +172,14 @@ test('header flow: visible content follows the complete title at every height @d
           const apart = (a: DOMRect, b: DOMRect) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
           const k = Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1;   // the menu factor (#2584): rects are in window pixels
           return { k, gap: first.top - title.bottom, contentTop: content.getBoundingClientRect().top, titleTop: Math.min(...ink.map(r => r.top)),
-            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, backRight: back.right, width: innerWidth, event,
+            controlsBottom: Math.max(back.bottom, settings.bottom), settingsRight: settings.right, backRight: back.right, width: innerWidth,
             clearance: { titleBack: apart(title, back), titleSettings: apart(title, settings), backSettings: apart(back, settings) } };
         }, screen);
         gaps.push(geometry.gap / geometry.k);   // the title gap is one length in the menu's own pixels: the window height changes the factor (#2584)
         if (!process.env.MEASURE_HEADERS) {
-          expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeGreaterThanOrEqual(4);
-          expect(geometry.gap, `${screen.mode || 'modes'} ${width}x${height}`).toBeLessThanOrEqual(36 * geometry.k);
-          const at = `${screen.mode || 'modes'} ${width}x${height}`;
+          expect(geometry.gap, `${screen.mode} ${width}x${height}`).toBeGreaterThanOrEqual(4);
+          expect(geometry.gap, `${screen.mode} ${width}x${height}`).toBeLessThanOrEqual(36 * geometry.k);
+          const at = `${screen.mode} ${width}x${height}`;
           if (screen.mode === 'online' || screen.mode === 'status') {
             // The lobby and status boards' ribbon sits level with its X (#1204 T9, T10), so the title is beside the controls, not below them:
             // ribbon, X and settings button keep the same 4 px clearance from each other.
@@ -212,22 +187,7 @@ test('header flow: visible content follows the complete title at every height @d
             expect(geometry.clearance.titleSettings, `${at} ribbon to settings`).toBeGreaterThanOrEqual(4);
             expect(geometry.clearance.backSettings, `${at} X to settings`).toBeGreaterThanOrEqual(4);
           } else expect(geometry.titleTop, at).toBeGreaterThanOrEqual(geometry.controlsBottom + 4);
-          // The play screen's Back X holds the top-right corner and the gear sits left of it (#2309); elsewhere the gear holds the corner.
-          if (!screen.mode) {
-            expect(geometry.width - geometry.backRight, `${at} X in the corner`).toBeLessThanOrEqual(24 * geometry.k);
-            expect(geometry.clearance.backSettings, `${at} X to settings`).toBeGreaterThanOrEqual(4);
-          } else expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);   // the gear is outside #menu and keeps its 12 px corner offset at every factor
-          if (!screen.mode) {
-            expect(geometry.event!.actualFirstChild).toBe(true);
-            expect(geometry.event!.inScrollSurface).toBe(true);
-            expect(geometry.event!.topClearance).toBeGreaterThanOrEqual(0);
-            expect(geometry.event!.bottomClearance).toBeGreaterThanOrEqual(0);
-            expect(geometry.event!.visibleArea).toBeGreaterThan(0);
-            expect(geometry.event!.toggleVisibleArea).toBeGreaterThan(0);
-            expect(geometry.event!.toggleFullyVisible).toBe(true);
-            expect(geometry.event!.toggleHeight).toBeGreaterThanOrEqual(32);
-            expect(geometry.event!.toggleHit).toBe(true);
-          }
+          expect(geometry.width - geometry.settingsRight).toBeLessThanOrEqual(24);   // the gear is outside #menu and keeps its 12 px corner offset at every factor
           const last = page.locator(screen.root).locator(screen.last);
           await page.locator(screen.root).locator(screen.content).evaluate(el => { el.scrollTop = el.scrollHeight; });
           const bounds = await last.boundingBox();
@@ -245,7 +205,7 @@ test('header flow: visible content follows the complete title at every height @d
 test('match titles: the VS bar keeps one size for bot and human sides, one name line with its mark, and fits inside the board @desktop @mobile', async ({ page }, info) => {
   await boot(page);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   const measurements: object[] = [];
   for (const locale of ['de', 'en']) {
     for (const [width, height] of [[1280, 800], [1024, 768], [844, 390], [390, 844], [375, 667], [320, 568]]) {

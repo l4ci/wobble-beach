@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -55,7 +56,7 @@ test('zoom bar (#1559): pad left/right step the slider, B cancels back to Settin
 for (const origin of ['menu', 'pause'] as const) for (const end of ['cancel', 'save'] as const) test(`zoom bar (#1559) from the ${origin}: after ${end}, pad B leaves Settings @desktop`, async ({ page }) => {
   const pad = await boot(page);
   if (origin === 'pause') {
-    await openPlay(page); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+    await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
     await page.click('#menubtn'); await page.click('#p-settings');
   } else await page.click('#settings-button');
   await page.click('#settings-tab-display');
@@ -164,7 +165,7 @@ test('the tournament overlay receives pad focus and activation @desktop', async 
   const pad = await boot(page);
   // The tournament quick button left the home (#1126): the play screen holds the mode card.
   await openPlay(page);
-  await page.click('.modebtn[data-mode="tournament"]');
+  await clickTile(page, '.modebtn[data-mode="tournament"]');
   await page.click('#m-tour .slot.add');
   await page.click('#t-start');
   await expect(page.locator('#t-go')).toBeVisible();
@@ -183,7 +184,7 @@ test('the tournament overlay receives pad focus and activation @desktop', async 
 test('no key or pad button reaches the setup behind the open tournament rules popup @desktop', async ({ page }) => {
   const pad = await boot(page);
   await openPlay(page);
-  await page.click('.modebtn[data-mode="tournament"]');
+  await clickTile(page, '.modebtn[data-mode="tournament"]');
   await page.click('#m-tour .slot.add');
   await page.locator('#t-rules button').nth(1).click();   // Custom
   await expect(page.locator('#t-start')).toBeEnabled();
@@ -276,7 +277,7 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     if ((event.target as Element).closest?.('#t-back')) document.documentElement.dataset.tourBack = String(Number(document.documentElement.dataset.tourBack ?? 0) + 1);
   }, true));
   const pad = await boot(page); await openPlay(page);
-    await page.click('.modebtn[data-mode="tournament"]');
+    await clickTile(page, '.modebtn[data-mode="tournament"]');
     await expect(page.locator('#t-back.pclose')).toBeVisible();
     await page.evaluate(() => {
       document.documentElement.dataset.tourBack = '0';
@@ -297,37 +298,58 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     await expect(page.locator('html')).toHaveAttribute('data-tour-back', '1');
 });
 
-// #1439: the grouped play menu. From every control, every direction is tried; together they reach every control, by arrow key and by pad.
-// The clock is pinned: on a UTC weekend the play heading carries the Weekend Bonus badge (#1968), which arrows and the pad must reach too.
-for (const [width, height] of [[390, 844], [844, 390]] as const) for (const input of ['arrows', 'pad'] as const) for (const day of ['weekday', 'weekend'] as const) {
-  test(`play menu groups (#1439): ${input} reach every control at ${width}x${height} on a ${day} @desktop`, async ({ page }) => {
-    await page.clock.setFixedTime(new Date(day === 'weekend' ? '2026-11-28T12:00:00Z' : '2026-11-26T12:00:00Z'));
+// #1439, #3084: the PLAY panel. From every control, every direction is tried; together they reach every tab, every tile of the open tab,
+// the close button and the bar below, by arrow key and by pad. A tab opens with the confirm button.
+for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) for (const input of ['arrows', 'pad'] as const) {
+  test(`PLAY panel (#3084): ${input} reach every control at ${width}x${height} @desktop`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-26T12:00:00Z'));
     await page.setViewportSize({ width, height });
     const pad = await boot(page);
     await openPlay(page);
-    await waitForStable(page, () => [...document.querySelectorAll('#m-sub button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }).join('|'), 'play layout');
-    const all = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#m-sub button')].filter(b => !b.disabled && b.getClientRects().length && !b.closest('[hidden], [inert]')).map(b => b.id || `mode-${b.dataset.mode}`));
-    const idOf = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a ? a.id || `mode-${a.dataset.mode ?? ''}` : ''; });
-    // A tile has no id and is named by its mode; a control with its own id (the career card `#mode-career`, #1818) is found by it.
-    const select = (id: string) => id.startsWith('mode-') ? `#m-sub #${id}, #m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;
-    // The shared gear is a stop on the way too: at 844x390 Up from the banner lands on it, and Right goes on to the Back X beside it (#2309).
-    const via = [...all, 'settings-button'];
-    const moves = input === 'arrows' ? ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'] as const : [13, 12, 14, 15] as const;
-    const reached = new Set(['mode-bot']), queue = ['mode-bot'];
-    while (queue.length) {
-      const from = queue.shift()!;
-      for (const move of moves) {
-        await page.locator(select(from)).focus();
-        if (typeof move === 'string') await page.keyboard.press(move); else await pad.tap(move);
-        const to = await idOf();
-        if (via.includes(to) && !reached.has(to)) { reached.add(to); queue.push(to); }
+    // This build has no account service, so Ranked and the online tiles of the playtest stay hidden; the unit test pins their place in the order.
+    for (const [tab, tiles] of [['solo', ['mode-bot', 'mode-career', 'mode-run', 'mode-bots']], ['online', ['oc-quick', 'oc-friend', 'oc-cup']], ['two', ['mode-2p', 'mode-tournament']], ['playtest', ['play-pt-bot', 'play-pt-moves']]] as const) {
+      await page.locator(`#play-tab-${tab}`).focus();
+      if (input === 'arrows') await page.keyboard.press('Enter'); else await pad.tap(0);
+      await expect(page.locator(`#play-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
+      await waitForStable(page, () => [...document.querySelectorAll('#m-sub button')].map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(); }).join('|'), 'panel layout');
+      const all = await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('#m-sub button')].filter(b => !b.disabled && b.getClientRects().length && !b.closest('[hidden], [inert]')).map(b => b.id || `mode-${b.dataset.mode}`));
+      expect(all).toEqual(['m-sub-back', 'play-tab-online', 'play-tab-solo', 'play-tab-two', 'play-tab-playtest', ...tiles]);
+      const idOf = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a ? a.id || `mode-${a.dataset.mode ?? ''}` : ''; });
+      // A tile has no id and is named by its mode; a control with its own id (`#mode-career`, `#mode-run`) is found by it.
+      const select = (id: string) => id.startsWith('mode-') ? `#m-sub #${id}, #m-sub .modebtn[data-mode="${id.slice(5)}"]` : `#${id}`;
+      const via = [...all, 'm-playbig'];
+      const moves = input === 'arrows' ? ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'] as const : [13, 12, 14, 15] as const;
+      const reached = new Set<string>([tiles[0]]), queue: string[] = [tiles[0]];
+      while (queue.length) {
+        const from = queue.shift()!;
+        for (const move of moves) {
+          // An arrow on the tab row changes the tab; the walk goes on in its own.
+          if (await page.locator(`#play-tab-${tab}`).getAttribute('aria-selected') !== 'true') await page.locator(`#play-tab-${tab}`).click();
+          await page.locator(select(from)).focus();
+          if (typeof move === 'string') await page.keyboard.press(move); else await pad.tap(move);
+          const to = await idOf();
+          // The other buttons of the bar are steps on the way to PLAY.
+          if ((via.includes(to) || await page.locator(`.home-nav #${to || 'none'}`).count()) && !reached.has(to)) { reached.add(to); queue.push(to); }
+        }
       }
+      // Arrows inside the tab bar choose the tab (the shared tab row), so the walk may end on another tab; the next round sets its own.
+      expect([...reached].filter(id => via.includes(id)).sort(), `${tab} ${input} ${width}x${height}`).toEqual([...via].sort());
     }
-    expect([...reached].filter(id => all.includes(id)).sort(), `${input} ${width}x${height}`).toEqual([...all].sort());
-    // This build has no account service, so Ranked and Bestenliste stay hidden; the unit test pins their place in the order.
-    expect(all).toEqual(['m-sub-back', ...(day === 'weekend' ? ['m-sub-weekend'] : []), 'weekly-event-toggle', 'oc-quick', 'oc-friend', 'oc-cup', 'mode-bot', 'mode-run', 'mode-career', 'mode-bots', 'mode-2p', 'mode-tournament']);
   });
 }
+
+test('PLAY panel (#3084): the pad opens it, B closes it and the focus is on PLAY again @desktop', async ({ page }) => {
+  const pad = await boot(page);
+  await openPlay(page);
+  await page.click('#m-sub-back');
+  await page.locator('#m-playbig').focus();
+  await pad.tap(0);
+  await expect(page.locator('#m-sub')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('#m-sub'))).toBe(true);
+  await pad.tap(1);
+  await expect(page.locator('#m-sub')).toBeHidden();
+  await expect(page.locator('#m-playbig')).toBeFocused();
+});
 
 // #3083: the pad walks the signpost of a desktop from board to board, and A opens the one in focus.
 test('signpost: the pad moves between the boards, A opens the career, B returns to its board @desktop', async ({ page }) => {
@@ -347,24 +369,21 @@ test('signpost: the pad moves between the boards, A opens the career, B returns 
   await expect(page.locator('#m-sign-career')).toBeFocused();
 });
 
-// #1968: on a UTC weekend the home and play screens carry the Weekend Bonus badge; the pad reaches it, A opens its popup, B closes it.
+// #1968: on a UTC weekend the home screen carries the Weekend Bonus badge; the pad reaches it, A opens its popup, B closes it.
 test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the focus @desktop', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-28T12:00:00Z'));
   await page.setViewportSize({ width: 390, height: 844 });
   const pad = await boot(page);
-  for (const [screen, start] of [['m-step1', '#m-event'], ['m-sub', '#weekly-event-toggle']] as const) {
-    if (screen === 'm-sub') await openPlay(page);
-    const badge = page.locator(`#${screen}-weekend`);
-    await expect(badge).toBeVisible();
-    await page.locator(start).focus();
-    await pad.tap(12);
-    await expect(badge).toBeFocused();
-    await pad.tap(0);
-    await expect(page.locator(`#${screen} .weekend-pop`)).toBeVisible();
-    await pad.tap(1);
-    await expect(page.locator(`#${screen} .weekend-pop`)).toHaveCount(0);
-    await expect(badge).toBeFocused();
-  }
+  const badge = page.locator('#m-step1-weekend');
+  await expect(badge).toBeVisible();
+  await page.locator('#m-event').focus();
+  await pad.tap(12);
+  await expect(badge).toBeFocused();
+  await pad.tap(0);
+  await expect(page.locator('#m-step1 .weekend-pop')).toBeVisible();
+  await pad.tap(1);
+  await expect(page.locator('#m-step1 .weekend-pop')).toHaveCount(0);
+  await expect(badge).toBeFocused();
 });
 
 for (const [date, seasons] of [

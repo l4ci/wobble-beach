@@ -12,8 +12,8 @@ Length limits that have not been measured in the real layout are advisory. They 
 | --- | --- | --- | --- |
 | Game name | Wobble Beach | Wobble Beach | Never translated. |
 | Start button on the main menu | SPIELEN | PLAY | Verb, upper case. The same word starts every match; see "One word per concept". |
-| Solo mode group | Allein | Solo | Group heading on mode selection. |
-| Local mode group | Zu zweit an einem Gerät | Two on one device | Group heading on mode selection. |
+| Solo mode group | Allein | Solo | Tab of the play panel. |
+| Local mode group | Zu zweit | Two players | Tab of the play panel. |
 | Two players on one device | 2 Spieler | 2 Players | Sub text: "On one device". |
 | Bot match | Gegen Bot | Vs Bot | Human against a computer player. |
 | Bot against bot | Bot vs Bot | Bot vs Bot | Watch only. |

@@ -5,25 +5,22 @@ import { decl } from './weekend-bonus.decl';
 export { order } from './weekend-bonus.decl';
 import type { LibraryCase } from '../types';
 import { screenModel, weeklyEventPorts } from '../screen-fixture';
-import { serviceModel } from '../net-fixture';
 import { mountHomeMenu } from '../case-setup';
 
-const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active', 'open', 'inactive', 'purist'].map(state => ({
-  ...decl(`weekend-bonus-${screen}-${state}`), title: `Weekend Bonus · ${screen} · ${state}`, group: 'Screens',
-  description: 'Canonical screen with the UTC weekend medal, whole on the home screen and small on the play screen; `open` shows its details popup. Purist hides the medal; the fixture clock can cross Monday midnight.',
-  sources: [{ file: 'src/ui/components/weekend-bonus.ts', symbol: 'mountWeekendBonus' }, { file: 'src/ui/components/weekend-medal.ts', symbol: 'mountWeekendMedal' }, { file: `src/ui/screens/${screen === 'home' ? 'main-menu' : 'mode-select'}.ts`, symbol: screen === 'home' ? 'mountMainMenu' : 'mountModeSelect' }],
-  owners: [screen === 'home' ? 'm-step1' : 'm-sub'],
+const noticeCases: LibraryCase[] = ['active', 'open', 'inactive', 'purist'].map(state => ({
+  ...decl(`weekend-bonus-home-${state}`), title: `Weekend Bonus · home · ${state}`, group: 'Screens',
+  description: 'Canonical screen with the UTC weekend medal, `open` shows its details popup. Purist hides the medal; the fixture clock can cross Monday midnight.',
+  sources: [{ file: 'src/ui/components/weekend-bonus.ts', symbol: 'mountWeekendBonus' }, { file: 'src/ui/components/weekend-medal.ts', symbol: 'mountWeekendMedal' }, { file: 'src/ui/screens/main-menu.ts', symbol: 'mountMainMenu' }],
+  owners: ['m-step1'],
   capabilities: 'Production screen, medal and popup, fixture UTC clock and safe actions.',
-  expectations: [{ state, selector: state === 'active' || state === 'open' ? '.weekend-bonus .wk-burst' : screen === 'home' ? '#m-step1' : '#m-sub', ...(state === 'active' || state === 'open' ? {} : { absent: '.weekend-bonus' }) },
+  expectations: [{ state, selector: state === 'active' || state === 'open' ? '.weekend-bonus .wk-burst' : '#m-step1', ...(state === 'active' || state === 'open' ? {} : { absent: '.weekend-bonus' }) },
     ...(state === 'open' ? [{ state, selector: '.weekend-pop:not([hidden])', text: () => t('screens.weekend.title') },
       { state, selector: '.weekend-pop .wk-tiles svg + [data-weekend-xp]', text: () => t('screens.weekend.xp', { factor: WEEKEND_BONUS_FACTOR }) }, { state, selector: '.weekend-pop .time-left svg + [data-weekend-countdown]:not(:empty)' }] : [])],
   async mount(fixture) {
-    const model = screen === 'play' ? await serviceModel(fixture, { account: 'signed-in', profile: true, purist: state === 'purist' }) : await screenModel(fixture, { profile: true, purist: state === 'purist' });
+    const model = await screenModel(fixture, { profile: true, purist: state === 'purist' });
     let clock = Date.parse(state === 'inactive' ? '2026-11-30T00:00:00Z' : '2026-11-29T12:00:00Z');
     model.ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);
-    const root = document.getElementById('menu')!;
-    const handle = screen === 'home' ? mountHomeMenu(model.ctx, root) : (await import('../../../src/ui/screens/mode-select')).mountModeSelect(root, model.ctx);
-    if (screen !== 'home') model.ctx.router.register(handle.def, handle.el);
+    const handle = mountHomeMenu(model.ctx);
     model.ctx.router.show(handle.def.id); handle.render();
     window.__weekendBonusFixture = { advance: ms => { clock += ms; } };
     if (state !== 'active' && state !== 'open') return;
@@ -32,18 +29,17 @@ const noticeCases: LibraryCase[] = ['home', 'play'].flatMap(screen => ['active',
     await new Promise(resolve => { setTimeout(resolve); });
     if (state === 'open') document.querySelector<HTMLButtonElement>('.weekend-bonus')!.click();
   },
-})));
-/** The medal alone: `.home-quick` and `.mode-heading` are the two hosts that size it. */
+}));
+/** The medal alone in its host `.home-quick`. */
 const medal: LibraryCase = {
-  ...decl('weekend-medal'), presentation: 'atom', cellHeight: 220, title: 'Weekend medal · home, play and reduced motion', group: 'Controls', owners: ['weekend-medal'],
-  description: 'The medal of the weekend bonus (#2992): the factor, a star for XP and a gold coin on a violet sunburst. `home` has the ribbon, `play` is the small form under the heading. One calm shine runs over it every six seconds. `reduced-motion` is the same medal without the shine: a media query, so use the browser emulation to compare, as for foundation-motion. A click opens the details popup.',
+  ...decl('weekend-medal'), presentation: 'atom', cellHeight: 220, title: 'Weekend medal · home and reduced motion', group: 'Controls', owners: ['weekend-medal'],
+  description: 'The medal of the weekend bonus (#2992): the factor, a star for XP and a gold coin on a violet sunburst. One calm shine runs over it every six seconds. `reduced-motion` is the same medal without the shine: a media query, so use the browser emulation to compare, as for foundation-motion. A click opens the details popup.',
   sources: [{ file: 'src/ui/components/weekend-medal.ts', symbol: 'mountWeekendMedal', selector: '.weekend-bonus' }, { file: 'src/styles/components/weekend-medal.css', symbol: '.weekend-bonus' }],
   capabilities: 'Production medal and popup over a fixed end time.',
   expectations: [
-    ...['home', 'play', 'reduced-motion'].flatMap(state => [
+    ...['home', 'reduced-motion'].flatMap(state => [
       { state, selector: '.weekend-bonus[aria-haspopup="dialog"] .wk-x2', text: `×${WEEKEND_BONUS_FACTOR}` }, { state, selector: '.weekend-bonus .wk-pair svg + svg' }]),
     { state: 'home', selector: '.home-quick .wk-ribbon', text: () => t('screens.weekend.badge') },
-    { state: 'play', selector: '.mode-heading .weekend-bonus' },
     { state: 'reduced-motion', selector: 'html[data-motion]' },
   ],
   async mount() {
@@ -51,9 +47,8 @@ const medal: LibraryCase = {
     document.documentElement.dataset.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'animated';
     const root = document.createElement('div'), host = document.createElement('div');
     root.id = 'weekend-medal'; root.style.cssText = 'position:relative;width:260px;height:180px';
-    host.className = new URLSearchParams(location.search).get('state') === 'play' ? 'mode-heading' : 'home-quick';
+    host.className = 'home-quick';
     host.style.cssText = 'position:absolute;inset:auto auto 20px 0;top:auto;width:180px;height:20px';
-    if (host.className === 'mode-heading') host.style.bottom = '90px';
     root.append(host); document.body.append(root);
     document.getElementById('menu')!.classList.add('hidden');   // its empty layer would take the taps
     const now = Date.parse('2026-11-29T12:00:00Z');

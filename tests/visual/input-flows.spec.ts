@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectBooted } from './wait-for-state';
 import { openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice } from './menu-entry';
@@ -69,7 +70,7 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await page.click('#settings-button'); await page.click('#settings-tab-input');
     await active(settings, 1); await expect(touch(settings)).toHaveAttribute('aria-pressed', 'true'); await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await openPlay(page);
-    await page.locator('.modebtn[data-mode="bot"]').click(); await shown(page, '#m-step2');
+    await clickTile(page, '.modebtn[data-mode="bot"]'); await shown(page, '#m-step2');
     // vs Bot offers no input or player row: the device comes from the profile settings.
     for (const sel of ['#m-input', '#m-names']) await expect(page.locator(sel)).toBeHidden();
     await page.click('#settings-button'); await page.click('#settings-tab-input'); await active(settings, 1);
@@ -79,7 +80,7 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await page.click('#settings-button'); await page.click('#settings-tab-input'); await active(settings, 1);
     await sensitivity(page, 'settings-tilt', false);
     await page.click('#m-settings-back'); await page.click('#m-back');
-    await page.locator('.modebtn[data-mode="tournament"]').click(); await shown(page, '#m-tour');
+    await clickTile(page, '.modebtn[data-mode="tournament"]'); await shown(page, '#m-tour');
     await expect(page.locator('#m-tour .tilt-sensitivity')).toHaveCount(0);
     const slots = page.locator('#t-players > .slot:not(.add)');
     await expect(slots).toHaveCount(2);
@@ -121,7 +122,7 @@ test('local gamepad choices track capacity and block start after disconnection w
     })) });
   });
   await page.goto(BUILD); await onboard(page, 'Controllers');
-  await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]');
   await shown(page, '#m-step2');
   const slots = page.locator('#m-slots > .slot');
   const first = slots.nth(0).locator(':scope > .chips').last();
@@ -172,7 +173,7 @@ test('local gamepad choices track capacity and block start after disconnection w
 test('local touch halves remain independently selectable @mobile', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(BUILD); await onboard(page, 'Tablet team');
-  await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]');
   const slots = page.locator('#m-slots > .slot');
   for (let side = 0; side < 2; side++) {
     await expect.poll(() => readSetupInputChoice(slots.nth(side), /Touch/)).toEqual({ selected: true, disabled: false });
@@ -192,7 +193,7 @@ test('no available split explains the blocked start beside local input controls 
     Object.defineProperty(navigator, 'getGamepads', { value: () => [{ index: 4, connected: true, axes: [0, 0], buttons: [] }] });
   });
   await page.goto(BUILD); await onboard(page, 'One controller');
-  await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]');
   await expect(page.locator('#m-play')).toBeDisabled();
   const explanation = page.locator('#m-step2 > #m-input-conflict');
   await expect(explanation).toBeVisible(); await expect(explanation).not.toBeEmpty();
@@ -217,7 +218,7 @@ test('local setup revalidates live pointer capability changes @desktop', async (
     window.inputFlowSetFine = value => { fine = value; for (const m of [...watched]) m.dispatchEvent(new Event('change')); };
   });
   await page.goto(BUILD); await onboard(page, 'Changing hardware');
-  await openPlay(page); await page.locator('.modebtn[data-mode="2p"]').click();
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]');
   await expect(page.locator('#m-play')).toBeEnabled();
   const selected = await page.locator('#m-slots .chips > .on, #m-slots .dd-val').allTextContents();
   const input = (side: number, name: RegExp) => readSetupInputChoice(page.locator('#m-slots > .slot').nth(side), name);

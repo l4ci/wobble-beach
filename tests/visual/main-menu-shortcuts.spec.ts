@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -60,7 +61,7 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       await shown(page, '#inv-back');
     });
 
-    test('Again: Online opens the Online card while offline by click, tap and keyboard; no search starts @desktop @mobile', async ({ page, browserName }, info) => {
+    test('Again: Online opens the Online tab while offline by click, tap and keyboard; no search starts @desktop @mobile', async ({ page, browserName }, info) => {
       await lastMode(page, 'online');
       await page.context().setOffline(true);
       const again = page.locator('#m-again');
@@ -163,12 +164,12 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
 test('2-player and tournament stay reachable through Spielen @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-playbig');
   await shown(page, '#m-sub');
-  await page.locator('.modebtn[data-mode="tournament"]').click();
+  await clickTile(page, '.modebtn[data-mode="tournament"]');
   await shown(page, '#m-tour');
   await page.click('#t-back');
   await shown(page, '#m-sub');
   if (!info.project.use.hasTouch) {
-    await page.locator('.modebtn[data-mode="2p"]').click();
+    await clickTile(page, '.modebtn[data-mode="2p"]');
     await shown(page, '#m-step2');
     await expect(page.locator('#m-slots')).toBeVisible();
   }
@@ -187,7 +188,7 @@ test('Again starts the last mode in one tap and counts the match; a tournament o
   await page.click('#t-back');
   await page.goto(BUILD); await settleHome(page);
   await page.locator('#m-event:visible, #m-sign-event:visible').click();
-  await shown(page, '#m-sub');
+  await shown(page, '#m-step1');
   await expect(page.locator('#weekly-event-details')).toBeVisible();
 });
 

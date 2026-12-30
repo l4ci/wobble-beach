@@ -17,15 +17,15 @@ function setup() {
     const paint = recordingCanvas(); paint.canvas.width = 384; paint.canvas.height = 296;
     return { paint, dataset: { mode }, classList: { toggle() {} }, style: {},
       addEventListener: (event: string, fn: () => void) => listeners.set(event, fn),
-      click: () => listeners.get('click')?.(), setAttribute() {}, removeAttribute() {}, append() {}, hidden: false, disabled: false,
+      click: () => listeners.get('click')?.(), setAttribute() {}, removeAttribute() {}, append() {}, appendChild() {}, insertAdjacentHTML() {}, contains: () => false, hidden: false, disabled: false,
       querySelectorAll: () => [], querySelector: () => paint.canvas,
     };
   }
   const cards = ['bot', 'bots', '2p', 'tournament'].map(node);
-  // The Online card mounts through createElement; its buttons are plain nodes.
+  // The Online tiles are plain nodes.
   const card = { ...node(), querySelector: () => ({ ...node(), querySelector: () => node() }) };
-  const nodes = new Map<string, ReturnType<typeof node>>();
-  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, node()); return nodes.get(id)!; };
+  const nodes = new Map<string, object>();
+  const get = (id: string) => { if (!nodes.has(id)) nodes.set(id, id === 'mg-online' ? card : node()); return nodes.get(id)!; };
   const el = { ...node(), querySelectorAll: () => cards, querySelector: () => cards[2] };
   stubDocument({ getElementById: (id: string) => id === 'm-sub' ? el : get(id), createElement: () => card, documentElement: {} });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => COLORS[name === '--p' ? 'Gold' : 'Gelb'][0] }));

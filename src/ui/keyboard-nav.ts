@@ -1,6 +1,6 @@
 import type { ScreenRouter } from './router';
 import { $opt } from './dom';
-import { isScreenId } from '../config/screens';
+import { isScreenId, screenMeta } from '../config/screens';
 import type { MenuAction } from '../input/types';
 import { dismissStack } from './dismiss-stack';
 import { dropdownAction } from './components/dropdown';
@@ -27,6 +27,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       ?? v.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])');
     // The shared toolbar and the search indicator (#1719) sit over every screen: arrows and the pad reach them too.
     const shared = dialog ? [] : [$opt('app-controls'), $opt('online-quick-bar')].flatMap(host => [...host?.querySelectorAll('button') ?? []]);
+    // The screen this one stands on (#3084): its bar stays in reach, the rest of it is inert.
+    const below = dialog || !isScreenId(v.id) ? undefined : screenMeta(v.id).over;
+    if (below) shared.push(...$opt(below)?.querySelectorAll('button') ?? []);
     return ([...(dialog ?? v).querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]'), ...shared] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [inert]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -70,6 +73,8 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
     const cur = items.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement : null;
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (e.isComposing) return;   // This Enter commits an IME composition (#1784 F8).
+      // One press, one click, here for the browser's own: it clicks on every repeat, also the control that took the focus after the first.
+      if (e.repeat && (cur?.tagName === 'BUTTON' || cur?.tagName === 'A')) { e.preventDefault(); return; }
       if (cur && cur.tagName !== 'INPUT' && cur.tagName !== 'SELECT') {
         if (cur.tagName !== 'A') kbRefocus(v.id);   // buttons: native; links follow natively, without refocus
         return;

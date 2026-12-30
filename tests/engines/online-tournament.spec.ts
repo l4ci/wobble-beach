@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { expect, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 import { playFirstMatch } from '../support/first-match';
 import { closeOpenedPages, openApp, type Side } from './online-player';
@@ -25,7 +26,7 @@ const names = (p: Player) => cup(p).locator('.cup-place:not(.free) > b').allText
 /** The first player opens a room for four; the others come through its link. */
 async function openRoom([host, ...others]: Player[]): Promise<string> {
   const { page } = host!;
-  await page.click('#m-playbig'); await page.click('#oc-cup');
+  await page.click('#m-playbig'); await clickTile(page, '#oc-cup');
   await expect(cup(host!)).toHaveAttribute('data-phase', 'list');
   await expect(cup(host!).locator('.st-none'), 'the server answered: no room is open').toBeVisible();
   await act(host!, 'create').click();
@@ -100,7 +101,7 @@ test('the next player becomes the host when the host leaves the room, and a bann
   await expect(cup(anna)).toHaveAttribute('data-phase', 'list');
   await anna.page.click('#cup-back');
   await expect(anna.page.locator('#m-sub')).toBeVisible();
-  await anna.page.click('#oc-cup'); await cup(anna).locator('.cup-room [data-room]').click();
+  await clickTile(anna.page, '#oc-cup'); await cup(anna).locator('.cup-room [data-room]').click();
   await act(anna, 'leave').click();
   await expect(anna.page.locator('#m-sub')).toBeVisible();
   await expect(cup(ben).locator('.cup-badge.host')).toHaveCount(1);

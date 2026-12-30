@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { MOVES_STANDARD } from '../../src/config/moves';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
@@ -577,7 +578,7 @@ test('3065 a trial given up shows its end, saves nothing and leads back to the n
   expect(await visits()).not.toMatch(/match-(start|end)/);
   // The counter-check: a normal match against the bot is reported.
   await page.goto('/dist-cloud/index.html?wbdebug=1&next'); await expectBooted(page);
-  await page.click('#m-playbig'); await page.click('.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await page.click('#m-playbig'); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.session().match.phase), { timeout: 15_000 }).toBe('play');
   expect(await visits()).toContain('match-start');
   expect(state.errors).toEqual([]);
