@@ -63,6 +63,10 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   offlineStart?(refusal?: string): void;
   /** A signed-in bot start has no ticket: keep its current screen and name the refusal or remaining wait. */
   startRefused?(refusal: string, retryInMs?: number): void;
+  /** The server refused the place of a run match (#3118): the run goes on from match `from`, or is over (null). */
+  runRefused?(from: number | null): void;
+  /** The next match of a Bonus Run needs a connection (#3118): nothing started, and the run waits at that match. */
+  runWaits?(): void;
   /** The server's economy is live for a profile seated in the match that would start now (#1540). Absent: never. */
   live?(): boolean;
   /** A live start waits for its ticket (true) or stopped waiting (false); the host blocks input meanwhile (#1540). */
@@ -180,6 +184,8 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
     const tickets = d.tickets, answer = tickets ? tickets.start(app.session, seat, () => !!d.live?.()) : null;
     const proceed = (now: StartNow | null): void => {
       if (now?.blocked) {
+        if (now.runFrom !== undefined) { d.runRefused?.(now.runFrom); return; }
+        if (now.runWaits) { d.runWaits?.(); return; }
         const refusal = now.refusal ?? 'verifier-busy';
         if (now.retryInMs) d.startRefused?.(refusal, now.retryInMs); else d.startRefused?.(refusal);
         return;
@@ -227,7 +233,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
       const weekendFactor = expired && ticket ? weekendBonusAt(ticket.expiresAt).factor : entry.weekendFactor;
       adoptOpenMatch(app, { profileOf: deps.profileOf, serverEconomy: deps.serverEconomy, records: !!deps.replay, openMenu: deps.openMenu }, entry.replay, rebuilt, entry.variant,
         { daytime: entry.daytime, weekendFactor, bot: entry.bot, rival, ticketId: ticket?.id ?? null });
-      if (ticket) d.tickets?.restore(ticket.id, { account: ticket.account, profiles: ticket.profiles, expiresAt: ticket.expiresAt, ...(ticket.career ? { career: ticket.career } : {}) });
+      if (ticket) d.tickets?.restore(ticket.id, { account: ticket.account, profiles: ticket.profiles, expiresAt: ticket.expiresAt, ...(ticket.career ? { career: ticket.career } : {}), ...(entry.variant?.kind === 'run' ? { run: true } : {}) });
       unpaidIdentity = entry.unpaid ? app.session.matchIdentity : null;
       d.matchStarted?.('bot', 'resume');
       if (settle || expired) {
