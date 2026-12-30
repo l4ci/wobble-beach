@@ -170,7 +170,7 @@ test('signpost: it goes while the PLAY panel is open and comes back after it (#3
   await expect(page.locator('#m-sub')).toBeVisible();
   await expect(page.locator('#m-sign')).toBeHidden();
   for (const id of BOARDS) await expect(page.locator(id)).toBeHidden();
-  await page.locator('#m-playbig').click();
+  await page.locator('#m-sub-back').click();
   await expect(page.locator('#m-sign')).toBeVisible();
 });
 test('signpost: arrow keys walk the boards and Enter opens one, with the focus colour on the plank @desktop', async ({ page }) => {
