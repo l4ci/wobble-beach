@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createAdminFeedback } from '../../../src/app/admin-feedback';
 import { createAdminService } from '../../../src/app/admin-service';
 import { MOVES_STANDARD } from '../../../src/config/moves';
 import type { AccountReply } from '../../../src/app/account-request';
@@ -18,7 +19,9 @@ function setup(opts: { api?: boolean } = {}) {
     now: () => clock.now, schedule: (ms, fn) => { clock.timers.push({ at: clock.now + ms, fn }); } });
   const advance = (ms: number) => { clock.now += ms; for (const t of clock.timers.filter(t => t.at <= clock.now)) { clock.timers.splice(clock.timers.indexOf(t), 1); t.fn(); } };
   const later = () => { let resolve!: (r: AccountReply) => void; const promise = new Promise<AccountReply>(done => { resolve = done; }); return { promise, resolve }; };
-  return { service, queue, requests: mem.requests, account, refreshAccount, later, advance };
+  const played: unknown[] = [], feedback = createAdminFeedback(service, { verify: () => 'ok', loadTeam: async () => {}, play: doc => { played.push(doc); } });
+  const replay = async (id: string) => { const end = await feedback.watchReplay(id, () => true); return end === 'playing' ? { doc: played.at(-1) } : end; };
+  return { service, feedback, replay, queue, requests: mem.requests, account, refreshAccount, later, advance };
 }
 describe('224 authorized aggregate client', () => {
   it('requires confirmed admin and sends the session alone', async () => {
@@ -207,5 +210,55 @@ describe('3065 the numbers of the playtest moves', () => {
     await service.loadPlaytestNumbers(); const save = service.savePlaytestNumbers(numbers, 1);
     account.value = { ...account.value, session: null }; slow.resolve(reply(page(2)));
     expect(await save).toBe('failed'); expect(service.view.playtestNumbers).toBeNull();
+  });
+});
+describe('3096 feedback and bug reports', () => {
+  const asOf = '2026-12-28T00:00:00.000Z', id = '00000000-0000-4000-8000-0000000000aa';
+  const ratings = { asOf, on: true, counts: [0, 1, 0, 2, 5], weeks: [{ week: '2026-12-21', count: 8, sum: 35 }] };
+  const page = (kind: 'feedback' | 'bug', nextCursor: string | null = null) => ({ asOf, kind, messages: [{ id, at: asOf, text: 'The ball is stuck', sender: null, rating: null, ...(kind === 'bug' ? { tech: { version: '1.0.0', browser: 'Safari', device: 'phone', screen: '390x844', lang: 'de', from: 'm-settings' }, replay: 'kept' } : {}) }], nextCursor });
+  it('loads ratings and each kind of message with the session alone, page by page', async () => {
+    const { feedback, queue, requests } = setup(), cursor = `1700000000000_${id}`;
+    queue.push(reply(ratings), reply(page('feedback', cursor)), reply(page('feedback')), reply(page('bug')));
+    await feedback.loadRatings(); await feedback.loadMessages('feedback'); await feedback.loadMessages('feedback', cursor); await feedback.loadMessages('bug');
+    expect(requests.map(r => [r.method, r.path, r.auth])).toEqual([
+      ['GET', '/admin/feedback/ratings', SESSION_ONLY], ['GET', '/admin/feedback/messages?kind=feedback', SESSION_ONLY],
+      ['GET', `/admin/feedback/messages?kind=feedback&cursor=${cursor}`, SESSION_ONLY], ['GET', '/admin/feedback/messages?kind=bug', SESSION_ONLY]]);
+    expect(feedback.view.ratings).toEqual(ratings); expect(feedback.view.texts).toEqual(page('feedback')); expect(feedback.view.bugs).toEqual(page('bug'));
+  });
+  it('a reply with the other kind of message is an error', async () => {
+    const { feedback, queue } = setup(); queue.push(reply(page('feedback')));
+    await feedback.loadMessages('bug');
+    expect(feedback.view.bugs).toBeNull(); expect(feedback.view.bugsStatus).toBe('error');
+  });
+  it('an older reply does not replace a newer one, and a signed-out admin keeps no text', async () => {
+    const { service, feedback, queue, account, later } = setup(), slow = later(); queue.push(slow.promise, reply(page('bug')));
+    const first = feedback.loadMessages('bug', `1_${id}`); await feedback.loadMessages('bug');
+    slow.resolve(reply(page('bug', `1_${id}`))); await first;
+    expect(feedback.view.bugs!.nextCursor).toBeNull();
+    const signedIn = account.value;
+    account.value = { ...signedIn, session: null }; service.syncAuth(); account.value = signedIn; service.syncAuth();
+    expect(feedback.view.bugs).toBeNull();
+  });
+  it.each([401, 403])('a %i drops every text', async status => {
+    const { feedback, queue } = setup(); queue.push(reply(page('feedback')), reply(page('bug')), reply(null, status));
+    await feedback.loadMessages('feedback'); await feedback.loadMessages('bug'); await feedback.loadRatings();
+    expect(feedback.view.texts).toBeNull(); expect(feedback.view.bugs).toBeNull(); expect(feedback.view.bugsStatus).toBe('denied');
+  });
+  it('loads a replay as it was sent, and names each failure', async () => {
+    const { replay, queue, requests, advance } = setup(), doc = { id: 'r', frames: [] };
+    queue.push(reply(doc), reply({ error: 'not-found' }, 404), reply(null, 500), reply(null, 429));
+    expect(await replay(id)).toEqual({ doc });
+    expect(requests[0]).toMatchObject({ method: 'GET', path: `/admin/feedback/replays/${id}`, auth: SESSION_ONLY });
+    expect([await replay(id), await replay(id), await replay(id)]).toEqual(['gone', 'failed', 'rate-limited']);
+    expect(await replay(id)).toBe('rate-limited'); expect(requests).toHaveLength(4);
+    advance(60_000); queue.push(reply(doc)); expect(await replay(id)).toEqual({ doc });
+  });
+  it('a replay that comes after a newer request, after signing out or with a denial is dropped', async () => {
+    const { replay, queue, account, later } = setup(), a = later(), b = later(); queue.push(a.promise, b.promise);
+    const old = replay(id), newer = replay(id);
+    a.resolve(reply({ id: 'a' })); expect(await old).toBe('stale');
+    account.value = { ...account.value, session: null }; b.resolve(reply({ id: 'b' })); expect(await newer).toBe('stale');
+    const denied = setup(); denied.queue.push(reply(page('bug')), reply(null, 403)); await denied.feedback.loadMessages('bug');
+    expect(await denied.replay(id)).toBe('stale'); expect(denied.feedback.view.bugs).toBeNull();
   });
 });

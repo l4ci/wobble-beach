@@ -44,6 +44,7 @@ Wait for readiness first. The test database is disposable; the tests empty their
 - **Statistics**: live values with five game modes, a 7/30-day switch, the referrer list, and verified bot match win rates by personality and difficulty.
 - **Accounts**: account and device totals, the list "Last online per account".
 - **Connections**: the relay in use, this month's estimated relay data, the share of connections over the relay and the failed ones by reason ([below](#connections-and-relay-data)).
+- **Feedback**: ratings, feedback and bug reports from players ([below](#feedback-and-bug-reports)).
 - **System**: six storage values, open rooms of this instance, the daily code/quick table. Sizes use B, KiB, MiB or larger, with the exact byte count below.
 
 Tabs are local view state. **Refresh** keeps tab and period; X and Escape leave the view. On each opening the account list loads only when **Accounts** is first selected, and the connections only when **Connections** is; after that **Refresh** also reloads the first account page and the connections. Missing visit data shows as **Unavailable** on Home; other data stays reachable in its tabs.
@@ -112,3 +113,13 @@ The list shows full account UUIDs and published player names. Visible names link
 **Wire:** response `{ asOf, accounts: [{ accountId, lastOnlineAt, deviceCount, name?, publicId?, hidden? }], nextCursor }`. The optional `name`, `publicId` and `hidden` fields are present together for a published entry, including a hidden one; all three are absent before publication. Older servers omit them and the client keeps the UUID/time display. Times are ISO UTC strings; `lastOnlineAt` and `nextCursor` may be `null`. A page holds at most 50 accounts. **Next 50 accounts** replaces the visible page; the client passes the cursor URL-encoded as `?cursor=…`. The cursor holds the last sort value and the UUID, not an offset, so paging works even after that account is deleted. An invalid cursor returns 400. The list is live, not a snapshot: accounts active while paging can move ahead of the cursor. **Refresh** reloads a list already used in this opening from the first page.
 
 Each page follows the [access rules](#access-rules) (401/403/429/503, `no-store`). Store errors return 503 with `accounts-unavailable`, never an invented empty list. Account activity has its own data time and loading, empty and error states; **Refresh** retries an error. Sign-out, account switch and detected loss of rights clear both displays. The list is held in memory only.
+
+## Feedback and bug reports
+
+The **Feedback** tab (#3096) has three pages. Each loads when it is first opened, and **Refresh** loads the open page again.
+
+- **Ratings** (`GET /api/admin/feedback/ratings`): the average, the number of each rating and the average per week. A week without ratings is a gap in the chart.
+- **Feedback** and **Bugs** (`GET /api/admin/feedback/messages?kind=&cursor=`): 50 messages per page, newest first. A message sent with the account shows the leaderboard name, or the account UUID without one. All other messages have no sender, whether the player was signed in or not.
+- A bug report shows the technical data the player saw before sending. If the server kept the replay, a button loads it (`GET /api/admin/feedback/replays/:id`) and plays it in the replay viewer. It enters no replay list and has no link. If the game rules changed since, the page says that this version cannot play it and names the version of the report.
+
+Limits, retention and the switch are in [deploy.md](deploy.md). The [access rules](#access-rules) apply. Sign-out clears the texts; a replay that is already playing stays open until the viewer is closed, which then leads home.

@@ -194,7 +194,7 @@ const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.adminConnections.path, ROUTES.adminPlaytest.path, ROUTES.adminPlaytestNumbers.path, ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard, referral and profile routes. */
-export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);
+export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith('/admin/feedback/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);
 
 type Guarded<K extends keyof typeof ROUTES, F extends 'req' | 'res'> = (typeof ROUTES)[K] extends { [P in F]: (v: unknown) => v is infer T } ? T : never;
 /** Request body / reply type of a route, as its guard narrows it. */

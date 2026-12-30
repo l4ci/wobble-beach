@@ -13,6 +13,7 @@ import { memoryEndingCounts } from './ending-counts';
 import { memoryLeaderboardStore } from './leaderboard';
 import { memoryPublicProfileStore } from './public-profile';
 import { memoryFriendsStore } from './friends';
+import { memoryFeedbackStore } from './feedback-store';
 import { memoryQuestStore } from './quest-ledger';
 import { memoryShopStore } from './shop';
 import { memoryAchievementClaimStore } from './achievement-claims';
@@ -121,13 +122,14 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     boardEntryOf:id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry;return null;},
     fenced,
   },opts.referral);
+  const feedback=memoryFeedbackStore(id=>{for(const [owner,entry]of boardEntries.entries())if(owner===id)return entry.name;return null;});
   /** Removes a device from every per-device map; `revoke` also fences its token and drops its membership (account deletion). */
   function dropDevice(hash:string,id:string,revoke:boolean):void {
     if(revoke){revokedHashes.add(hash);revokedDevices.add(id);memberships.delete(id);}
     devices.delete(hash);rows.delete(id);deviceCreatedAt.delete(id);deviceLastActive.delete(id);revisions.delete(id);referrals.dropDevice(id);
   }
   // Every store of the one purge registry (#2003); the type keeps this map and ACCOUNT_OWNED in step.
-  const owned:Record<AccountOwnedStore,{deleteAllForAccount(accountId:string):Promise<void>|void}>={replays,boardEntries,matches,ledger,ratings,endings,quests,progress,tournaments,referrals,friends};
+  const owned:Record<AccountOwnedStore,{deleteAllForAccount(accountId:string):Promise<void>|void}>={replays,boardEntries,matches,ledger,ratings,endings,quests,progress,tournaments,referrals,friends,feedback};
   async function purgeOwned(intent:DeletionIntent):Promise<void> {
     for(const {store}of ACCOUNT_OWNED)await owned[store].deleteAllForAccount(intent.accountId);
     for(const [hash,id]of devices)if(memberships.get(id)===intent.accountId||intent.deviceHashes.includes(hash)) {
@@ -153,6 +155,7 @@ export function memoryStore(now:()=>number=Date.now,ledger=memoryLedgerStore(),o
     cutover,
     referrals,
     friends,
+    feedback,
     admin: {
       publishedName:accountId=>{
         if(fenced(accountId))return {};

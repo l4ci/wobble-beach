@@ -5,7 +5,7 @@ import { startDeclinePurge } from './friend-decline-purge';
 import { MOVES_STANDARD } from '@wobble/shared/match';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadClockAlign, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytest, loadPlaytestVotes, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
+import { loadClockAlign, loadFeedback, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytest, loadPlaytestVotes, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate, MigrationError } from './db';
 import { describeError } from './error-log';
@@ -22,6 +22,7 @@ import { pgRelayMonthStore } from './relay-month-store';
 import { pgPlaytestSetStore, playtestSetMatches } from './pg-playtest-sets';
 import { pgPlaytestStore, playtestMatches } from './pg-playtest-store';
 import { startPlaytestPurge } from './playtest-store';
+import { startFeedbackPurge } from './feedback-store';
 import { economyAtBoot } from './economy-cutover';
 
 const url = process.env.DATABASE_URL;
@@ -68,6 +69,7 @@ const app = await buildApp({
   visits: { store: pgVisitStore(pool) },
   connectOutcomes: { store: pgConnectOutcomeStore(pool) },
   playtest: { store: playtestStore, matches: () => playtestMatches(pool), sets: pgPlaytestSetStore(pool, MOVES_STANDARD), setMatches: () => playtestSetMatches(pool), on: loadPlaytest(process.env), enabled: loadPlaytestVotes(process.env) },
+  feedback: { on: loadFeedback(process.env) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
   newSecret: () => randomBytes(32).toString('base64url'),
   limits,
@@ -89,7 +91,8 @@ const stopReplayPurge=startReplayPurge(store.replays);
 const stopDeviceExpiry=startDeviceExpiry(store,limits.unusedDeviceDays);
 const stopDeclinePurge=startDeclinePurge(store.friends);
 const stopPlaytestPurge=startPlaytestPurge(playtestStore);
-app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); stopDeclinePurge(); stopPlaytestPurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
+const stopFeedbackPurge=startFeedbackPurge(store.feedback);
+app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); stopDeclinePurge(); stopPlaytestPurge(); stopFeedbackPurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => { shutdownAndExit(app, pool, code => process.exit(code)); });

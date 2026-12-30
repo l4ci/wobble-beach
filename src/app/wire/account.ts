@@ -95,6 +95,7 @@ interface AccountInputs {
     cupScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     profileScreen: { renderBoard(): void };
     accountScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    feedbackScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     ownProfileScreen: { readonly el: HTMLElement; render(): void };
     adminScreen: { render(): void };
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
@@ -149,7 +150,8 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   };
   /** The own card (#2325 T4) shows the board's share state, rank and rating: repaint it while it is on show. */
   const renderOwnCard = (): void => { if (!h.profileScreens.ownProfileScreen.el.hidden) h.profileScreens.ownProfileScreen.render(); };
-  const renderAccountScreen = (): void => { if (!h.profileScreens.accountScreen.el.hidden) h.profileScreens.accountScreen.render(); };
+  /** The Account window, and the sender a feedback form names (#3096). */
+  const renderAccountScreen = (): void => { for (const screen of [h.profileScreens.accountScreen, h.profileScreens.feedbackScreen]) if (!screen.el.hidden) screen.render(); };
   const board = createBoardEntry({
     api, session: () => identity.view.session,
     scope: () => accountCloud?.view.scope ?? null, profiles: () => S.profiles, active: () => S.profile,

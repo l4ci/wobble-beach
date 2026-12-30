@@ -101,6 +101,10 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
   // Who changed the numbers of the playtest (059, #3065): the line stays and loses the account.
   await db.query("INSERT INTO playtest_sets(set_no,numbers,created_at) VALUES(1,'{}',now()) ON CONFLICT DO NOTHING");
   await db.query('INSERT INTO playtest_set_log(set_no,account_id,at) SELECT min(set_no),$1,now() FROM playtest_sets', [accountId]);
+  // Feedback (061, #3096): a bug report of each side with its replay, and an anonymous rating nobody owns.
+  const report = "INSERT INTO feedback_messages(id,kind,body,account_id,tech,replay,replay_bytes,at) VALUES(gen_random_uuid(),'bug','Stuck',$1,'{}','{\"names\":[\"Ada\"]}',17,now())";
+  for (const id of [accountId, bystanderId]) await db.query(report, [id]);
+  await db.query("INSERT INTO feedback_messages(id,kind,rating,body,at) VALUES(gen_random_uuid(),'feedback',5,'',now())");
   const [lo, hi] = [accountId, bystanderId].sort();
   await db.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,suspect_lo,suspect_hi,updated_at) VALUES($1,$2,1,0,0,0,0,0,1,0,0,2)', [lo, hi]);
   // Friends (052, #2326): the pair's friendship, the account's open request to the bystander and the bystander's request the account

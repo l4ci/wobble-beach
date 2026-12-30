@@ -28,3 +28,12 @@ it('a replay that does not load leaves the viewer', async () => {
   await vi.waitFor(() => { expect(f.view.failed).toHaveBeenCalledOnce(); });
   expect(f.session.replayPlayer).toBeNull(); expect(f.view.started).not.toHaveBeenCalled();
 });
+it('3096 a replay from the admin screen knows its way back, the next one does not', async () => {
+  const f = setup(), back = vi.fn(), state: { loading: boolean; back?: () => void } = f.state;
+  f.openShared(doc, back); expect(state.back).toBe(back);
+  f.openOwn(doc); expect(state.back).toBeUndefined();
+  vi.spyOn(ReplayPlayer.prototype, 'load').mockRejectedValue(new Error('broken'));
+  f.openShared(doc, back);
+  await vi.waitFor(() => { expect(f.view.failed).toHaveBeenCalledExactlyOnceWith(back); });
+  expect(state.back).toBeUndefined();
+});

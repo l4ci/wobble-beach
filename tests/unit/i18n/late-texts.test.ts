@@ -33,10 +33,10 @@ const ROOTS = ['src/main.ts', 'src/app/bootstrap.ts', 'src/app/wiring.ts'];
 const START = reached(ROOTS);
 /** The start, and the code that loads later without being a late screen: nothing makes it wait for the late texts. */
 const LATER = ['src/app/game-view.ts', 'src/app/online-match-code.ts', 'src/app/online-connection.ts', 'src/render/mode-scenes.ts', 'src/render/beach-picture.ts', 'src/data/news-text.ts', 'src/render/arenas/index.ts'];
-/** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`, `app/wiring.ts`). */
-const WAITS = ['src/ui/components/online-return-texts.ts', 'src/ui/components/tour-offer.ts'];
-/** The admin screens (`app/wire/screens.ts`): they alone wait for the admin texts (#3129). */
-const ADMIN_SCREENS = /^src\/ui\/screens\/admin(-[\w-]+)?\.ts$/;
+/** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`, `app/wiring.ts`), brings a late screen (`app/feedback.ts`), or is asked for by one that is mounted (`app/admin-feedback.ts`). */
+const WAITS = ['src/app/feedback.ts', 'src/app/admin-feedback.ts', 'src/ui/components/online-return-texts.ts', 'src/ui/components/tour-offer.ts'];
+/** The admin screens (`app/wire/screens.ts`) and what a mounted one asks for (`app/admin-feedback.ts`): they alone wait for the admin texts (#3129). */
+const ADMIN_SCREENS = /^src\/(ui\/screens\/admin(-[\w-]+)?|app\/admin-feedback)\.ts$/;
 /** Everything a player can reach without them, late screens included. */
 const NO_ADMIN = reached(ROOTS, file => !ADMIN_SCREENS.test(file) && !file.startsWith('src/i18n/lang/'));
 const NO_WAIT = reached([...ROOTS, ...LATER], file => !WAITS.includes(file) && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));

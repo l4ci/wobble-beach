@@ -116,7 +116,7 @@ const stableScreens = [
   ['/play', 'm-sub'], ['/play/bot', 'm-step2'], ['/play/bots', 'm-step2'],
   ['/play/local', 'm-step2'], ['/play/tournament', 'm-tour'], ['/play/online', 'm-online'],
   ['/profile', 'm-profile'], ['/profile/new', 'm-newprofile'], ['/me', 'm-me'], ['/quests', 'm-quests-screen'],
-  ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/watch', 'm-replays'],
+  ['/inventory', 'm-inventory'], ['/credits', 'm-credits'], ['/feedback', 'm-feedback'], ['/watch', 'm-replays'],
 ] as const;
 
 test('URL navigation stable destinations: direct, reload, guarded fallbacks and history @desktop', async ({ page }) => {

@@ -55,6 +55,20 @@ describe('screen route presentation', () => {
   });
 });
 
+it('opens the feedback form from its address and names the screen left for it (#3096)', () => {
+  const app = createAppState({ createFxState, rng: seededRng(1) });
+  app.session.profile = {} as NonNullable<typeof app.session.profile>;
+  let previous: string | null = 'm-settings';
+  const openFeedback = vi.fn();
+  const routes = createScreenRoutes({
+    session: app.session, router: { visible: () => previous }, menu: { showContainer: vi.fn() }, leave: { route: () => false }, openFeedback,
+  } as unknown as Parameters<typeof createScreenRoutes>[0]);
+  routes.apply(new URL('https://game.test/en/#/feedback'), 'history');
+  previous = null;
+  routes.apply(new URL('https://game.test/en/#/feedback'), 'initial');
+  expect(openFeedback.mock.calls).toEqual([['m-settings'], ['m-feedback']]);
+});
+
 describe('screen rendering through the registered screen handles', () => {
   function setup(ids: string[]) {
     const app = createAppState({ createFxState, rng: seededRng(1) });
