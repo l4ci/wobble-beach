@@ -1,8 +1,9 @@
 import { replayFixture } from '../../../tests/support/replay-fixture';
 import { getLang, t, type TextKey } from '../../../src/i18n';
 import type { FeedbackOutcome, FeedbackUi } from '../../../src/ui/contracts/feedback';
-import { cardRoot, PORTS_NOTE, screenSrc as src } from '../case-setup';
-import { wait } from '../acts';
+import { cardRoot, mountHomeMenu, PORTS_NOTE, screenSrc as src } from '../case-setup';
+import { screenModel } from '../screen-fixture';
+import { click, wait } from '../acts';
 import type { LibraryCase } from '../types';
 import { decl } from './feedback-form.decl';
 export { order } from './feedback-form.decl';
@@ -65,4 +66,30 @@ const formCase: LibraryCase = {
     await show('empty');
   },
 };
-export const catalogCases: LibraryCase[] = [formCase];
+let ask = (): void => {};
+/** The card over the real home screen, with the event and Again below it. */
+const askCase: LibraryCase = {
+  ...decl('home-rating-ask'), title: 'Home · question for a rating', group: 'Screens', owners: ['m-step1'],
+  description: `After a finished match the game asks for a rating by itself (#3096): at first after 10 matches on 2 days, then after 120 days at the earliest. A face opens the form with that rating. PLAY, the event and Again stay free. ${PORTS_NOTE}`,
+  sources: [{ file: 'src/ui/components/rating-ask.ts', symbol: 'mountRatingAsk', selector: '.ra-card' }, src('main-menu.ts', 'mountMainMenu', '#m-step1 .home-quick')],
+  obligations: ['When the card comes is covered by tests/unit/app/rating-ask.test.ts.'], capabilities: 'Real home screen and card; the answers are emitted.',
+  expectations: [
+    { state: 'asked', selector: '.ra-card[role=group] #ra-ask', text: key('feedback.ask') },
+    { state: 'asked', selector: '#ra-later', text: key('feedback.notNow') },
+    { state: 'rated', selector: '#m-playbig', focused: true, absent: '.ra-card', act: () => { ask(); document.getElementById('ra-rate-4')!.focus(); click('#ra-rate-4'); } },
+    { state: 'not-now', selector: '#m-playbig', focused: true, absent: '.ra-card', act: () => { ask(); document.getElementById('ra-later')!.focus(); click('#ra-later'); } },
+  ],
+  mount: async fixture => {
+    const { mountRatingAsk } = await import('../../../src/ui/components/rating-ask');
+    const model = await screenModel(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'bot', playCounts: { bot: 12, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 } } });
+    const home = mountHomeMenu(model.ctx);
+    model.ctx.router.show('m-step1'); home.render();
+    let card: { remove(): void } | null = null;
+    ask = () => {
+      card?.remove();
+      card = mountRatingAsk(home.el, { rate: rating => { card?.remove(); fixture.emit({ name: 'feedback.open', value: rating }); }, later: () => { card?.remove(); fixture.emit({ name: 'feedback.notNow' }); } });
+    };
+    ask();
+  },
+};
+export const catalogCases: LibraryCase[] = [formCase, askCase];

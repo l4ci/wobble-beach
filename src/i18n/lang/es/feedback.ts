@@ -12,6 +12,7 @@ export const esFeedback = {
   'feedback.rate.3': 'Normal',
   'feedback.rate.4': 'Bien',
   'feedback.rate.5': 'Genial',
+  'feedback.notNow': 'Ahora no',
   'feedback.textAsk': '¿Qué te gusta? ¿Qué echas en falta? (opcional)',
   'feedback.bugAsk': '¿Qué ha fallado? ¿Qué hiciste justo antes?',
   'feedback.sendAs': 'Enviar como',

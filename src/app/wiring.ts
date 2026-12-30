@@ -89,7 +89,7 @@ export function wire(core: AppCore): Wired {
     resetChallenges: () => resetChallengeIdentity?.(),
   });
   const dest = createDestinations(account.accountLinks);
-  const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref, profileScreens: profileScreensSlot.ref });
+  const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   const live = buildLiveWatch({ core, match, menu: menuSlot.ref, profileScreens: profileScreensSlot.ref, router: () => routing.router });
   const online = onlineSlot.bind(buildOnline({
     core, match, live, cup: () => cup, input: inputSlot.ref, menu: menuSlot.ref,

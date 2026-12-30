@@ -6,7 +6,9 @@ import { accountApi } from './account-request';
 import { accountApiOrigin } from './account-service';
 import { browserName, createFeedbackService, deviceKind, FEEDBACK_SEND_MS } from './feedback-service';
 import type { Host } from './host';
+import { noteRated } from './rating-ask';
 import type { AccountGroup } from './wire/account';
+import { localStorageKv } from '../storage/local-storage-repository';
 
 /** The form's way to the server, with the real browser behind it (#3096). Loads with the form. */
 function feedbackPort({ S, replayService }: Pick<Host, 'S' | 'replayService'>, { identity, board }: Pick<AccountGroup, 'identity' | 'board'>): FeedbackUi {
@@ -21,7 +23,7 @@ function feedbackPort({ S, replayService }: Pick<Host, 'S' | 'replayService'>, {
       const shown = board.view().boardProfileId, profile = S.profiles.find(p => p.id === shown) ?? S.profile;
       return { id: session.accountId, name: profile?.name ?? S.playerNames[0], session };
     },
-    refreshAccount: () => identity.refresh(),
+    refreshAccount: () => identity.refresh(), rated: () => { noteRated(localStorageKv(), new Date()); },
     lastReplay: () => replayService.lastOnDevice(),
     device() {
       const browser = browserName(navigator.userAgent, navigator.maxTouchPoints), { width, height } = window.screen;

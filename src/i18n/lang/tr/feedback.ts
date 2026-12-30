@@ -12,6 +12,7 @@ export const trFeedback = {
   'feedback.rate.3': 'İdare eder',
   'feedback.rate.4': 'İyi',
   'feedback.rate.5': 'Harika',
+  'feedback.notNow': 'Şimdi değil',
   'feedback.textAsk': 'Neyi seviyorsun? Ne eksik? (isteğe bağlı)',
   'feedback.bugAsk': 'Ne ters gitti? Ondan önce ne yaptın?',
   'feedback.sendAs': 'Gönderen',

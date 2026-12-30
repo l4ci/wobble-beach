@@ -100,6 +100,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/ui/components/weekend-medal.ts')) return { stage: 'screen', name: 'weekend-medal' };
     // A friend's invitation to a tournament (#2892): loaded when the first one arrives.
     if (id.endsWith('/src/ui/components/tour-offer.ts')) return { stage: 'screen', name: 'tour-offer' };
+    // The question for a rating (#3096): loaded after the first finished match.
+    if (id.endsWith('/src/app/rating-ask-card.ts')) return { stage: 'screen', name: 'rating-ask' };
     // The wobble pictures: loaded by the first screen that shows one, and by the onboarding form after its first paint (#2811).
     if (id.endsWith('/src/render/skins/item-image.ts')) return { stage: 'screen', name: 'item-image' };
     // The moves of a playtest match and their controls (#2982): loaded with the playtest card.

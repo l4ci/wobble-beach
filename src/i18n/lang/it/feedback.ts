@@ -12,6 +12,7 @@ export const itFeedback = {
   'feedback.rate.3': 'Così così',
   'feedback.rate.4': 'Sì',
   'feedback.rate.5': 'Molto',
+  'feedback.notNow': 'Non ora',
   'feedback.textAsk': 'Che cosa ti piace? Che cosa manca? (facoltativo)',
   'feedback.bugAsk': 'Che cosa è andato storto? Che cosa hai fatto prima?',
   'feedback.sendAs': 'Invia come',
