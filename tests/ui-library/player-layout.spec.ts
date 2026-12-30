@@ -3,7 +3,6 @@ import { openVerifiedFrame } from './verified-frame';
 import { LANGS } from '../../src/i18n/registry';
 
 // The profile of another player (#3138): in every language and size all texts stay whole and apart, and the picture keeps its place and height in every state.
-// One player needs more room on an upright phone: the longest name with a rating in both modes takes one line of labels more.
 const SIZES = [[1280, 800], [390, 844], [320, 568], [844, 390], [568, 320]] as const;
 const STATES = [['player', 'public'], ['player', 'loading'], ['player', 'not-found'], ['player', 'offline'], ['player', 'private'], ['player', 'no-outfit'], ['player', 'long-name'],
   ['player-modes', 'both-provisional'], ['player-modes', 'long'], ['player-own', 'own-friends'], ['player-friends', 'friends-mark']] as const;
@@ -43,7 +42,6 @@ for (const lang of LANGS) {
         await page.setViewportSize({ width, height });
         const { out, picture } = await look(page), size = `${width}x${height}`;
         expect.soft(out, `${id}/${state} ${size}`).toEqual([]);
-        if (state === 'long' && height > width) { expect.soft(Number(picture.split('+')[1]), size).toBeLessThanOrEqual(166); continue; }
         pictures.set(size, [...pictures.get(size) ?? [], `${picture} ${state}`]);
       }
     }

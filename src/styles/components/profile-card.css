@@ -1,5 +1,7 @@
 /* The profile of another player (#2325, #3138). The picture is the one of My profile (.me-hero, screens/profile.css), the numbers are its statistics (screens/stats.css). */
 .pcard{color:var(--ink)}
+/* On an upright phone the longest name and three lines of labels need this height: the picture has it in every state, so nothing moves when the profile arrives. */
+@media (max-width:640px) and (min-height:451px){.pcard-hero{min-height:166px}}
 .pcard-status{margin:0;font-weight:600;font-size:16px;line-height:1.35}
 /* A friend's profile (#2329): the head-to-head score between the picture and the results. */
 .pcard-h2h{margin-bottom:0;padding:10px 14px;font-variant-numeric:tabular-nums}
