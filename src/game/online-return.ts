@@ -1,7 +1,8 @@
 import type { MatchTicket, RankedMode } from '@wobble/shared/protocol';
 import { isEventPlaylist, isMatchTicket } from '@wobble/shared/protocol';
 import { RECONNECT_MS, SCORELESS_ABANDON_MS } from '../config/net';
-import { parseCosmetics, parseRules, type HandshakeResult } from '../net/handshake';
+import type { HandshakeResult } from '../net/handshake';
+import { parseCosmetics, parseRules } from '../net/hello-fields';
 import type { KeyValueStore } from '../storage/kv-repository';
 import { KEYS } from '../storage/keys';
 import type { PauseMemory } from './online-resume';

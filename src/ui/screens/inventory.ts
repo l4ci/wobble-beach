@@ -278,8 +278,11 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
-  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season)))
-    : seasonPicks(season) ? daysLeftText(ctx.query.itemSeasonRemaining?.(season) ?? 0) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => {
+    const left = ctx.query.itemSeasonRemaining?.(season);
+    if (themeWeekOf(season)) return t(weekEndKey(left));
+    return seasonPicks(season) ? daysLeftText(left ?? 0) : t('screens.shop.endsIn', { time: countdownText(left ?? 0) });
+  };
   /** A set card with the level its player still needs. */
   function leveledSetHtml(set: WardrobeSet): string {
     const p = s.profile, own = p && s.stats[p.id], definition = ctx.sets?.list.find(entry => entry.id === set.id);
@@ -288,21 +291,24 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
     return setCardHtml(set, status.kind === 'level' ? { status, price: set.price } : undefined);
   }
+  /** A heading of the season category with a small text after it. */
+  const seasonHead = (text: string, small: string, id = '') => `<h2 class="inv-setsec inv-week-head"${id && ` id="${id}"`}>${esc(text)} ${small}</h2>`;
+  /** The heading of what is sold only now, with the time that is left. */
+  const onlyNowHead = (text: string, season: SeasonId) => seasonHead(text, `<small id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>`);
   /** A theme week (#2950): the balls that are sold only now, then the sets of the week, each with the level it still needs. */
   function weekHtml(week: SeasonId, balls: readonly string[], sets: readonly WardrobeSet[]): string {
-    return `<h2 class="inv-setsec inv-week-head">${esc(t('screens.inv.week.only'))} <small id="inv-countdown" data-season="${esc(week)}">${esc(countdownLabel(week))}</small></h2>` +
+    return onlyNowHead(t('screens.inv.week.only'), week) +
       `${balls.join('')}<p class="inv-week-note">${esc(t(balls.length > 1 ? 'screens.inv.week.noteAll' : 'screens.inv.week.note'))}</p>` +
       `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(leveledSetHtml).join('')}`;
   }
   /** Spring, summer or autumn (#3143): what is sold only now, then the sets and the items that fit and stay on sale all year. */
-  function seasonHtml(season: SeasonId, picks: SeasonPicks, tiles: readonly { tile: Tile; html: string }[], sets: readonly WardrobeSet[]): string {
-    const fits = ({ tile }: { tile: Tile }) => picks.items.includes(tile.id) || picks.items.includes(tile.part), fitting = (set: WardrobeSet) => picks.sets.includes(set.id);
-    const head = (id: string, text: string, small: string) => `<h2 class="inv-setsec inv-week-head"${id && ` id="${id}"`}>${esc(text)} ${small}</h2>`;
+  function seasonHtml(season: SeasonId, picks: SeasonPicks, tiles: readonly Tile[], tilesHtml: readonly string[], sets: readonly WardrobeSet[]): string {
+    const setsOf = (fit: boolean) => sets.filter(set => picks.sets.includes(set.id) === fit).map(leveledSetHtml).join('');
+    const itemsOf = (fit: boolean) => tilesHtml.filter((_, i) => [tiles[i]!.id, tiles[i]!.part].some(id => picks.items.includes(id)) === fit).join('');
     const allYear = `<small>${esc(t('screens.inv.fit.year'))}</small>`;
-    return head('', t(seasonKey(season)), `<small id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>`) +
-      sets.filter(set => !fitting(set)).map(leveledSetHtml).join('') + tiles.filter(entry => !fits(entry)).map(entry => entry.html).join('') +
-      head('inv-season-sets', t('screens.inv.fit.sets'), allYear) + sets.filter(fitting).map(leveledSetHtml).join('') +
-      head('inv-season-items', t('screens.inv.fit.items'), allYear) + tiles.filter(fits).map(entry => entry.html).join('');
+    return onlyNowHead(t(seasonKey(season)), season) + setsOf(false) + itemsOf(false) +
+      seasonHead(t('screens.inv.fit.sets'), allYear, 'inv-season-sets') + setsOf(true) +
+      seasonHead(t('screens.inv.fit.items'), allYear, 'inv-season-items') + itemsOf(true);
   }
   let ticker: ReturnType<typeof setInterval> | undefined;
   let disposed = false;
@@ -387,9 +393,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + sectionHead('items', 'screens.inv.items') : '';
     const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked));
     const picks = seasonPicks(season);
-    if (season && picks) $('inv-grid').innerHTML = seasonHtml(season, picks, view.tiles.map((tile, i) => ({ tile, html: tilesHtml[i]! })), setsOfSeason);
-    else if (season && themeWeekOf(season)) $('inv-grid').innerHTML = weekHtml(season, tilesHtml, setsOfSeason);
-    else $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml.join('');
+    $('inv-grid').innerHTML = season && picks ? seasonHtml(season, picks, view.tiles, tilesHtml, setsOfSeason)
+      : season && themeWeekOf(season) ? weekHtml(season, tilesHtml, setsOfSeason)
+      : (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml.join('');
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));

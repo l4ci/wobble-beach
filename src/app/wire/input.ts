@@ -1,5 +1,5 @@
 import { teamPad } from '../team-load';
-import { teamMatch } from '../../game/team-match';
+import { pointerBlobX, teamMatch } from '../../game/team-match';
 import { ownBodyK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { matchLiveness } from '../../game/match-liveness';
@@ -69,7 +69,7 @@ export function buildInput(h: InputInputs): InputGroup {
     tourHidden: () => !menu.tourOpen(),
     phase: () => match.phase,
     mode: () => S.mode,
-    blobX: i => blobs[i].x,
+    blobX: i => pointerBlobX(S, i),
     blobSize: () => ownBodyK(ruleInputs(S)),
     startOrRestart: session.startOrRestart,
     escape: inputActions.escape,

@@ -2,6 +2,7 @@ import { screenDef } from './defs';
 import { sameEventPlaylist, weeklyEventAt, type FriendRelation, type FriendsReply, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineView } from '../../config/online-view';
+import { courtSide } from '../../config/team';
 import { countedOnlineResult, type OnlineCountedResult } from '../../config/online-result';
 import type { ScreenRouter } from '../router';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
@@ -88,11 +89,11 @@ function giveUpNote(v: OnlineView): string {
 }
 
 function ordinaryEndModel(mode: string, v: OnlineView, rankedReady: boolean, counted: OnlineCountedResult): OnlineEndModel {
-  const result: OnlineEndResult = counted.winner === null ? 'void' : counted.winner === v.side ? 'win' : 'loss';
+  const result: OnlineEndResult = counted.winner === null ? 'void' : counted.winner === courtSide(v) ? 'win' : 'loss';
   const title = t(`online.end.title.${result}`), winner = counted.winner, played = counted.kind === 'court';
   const { rematch, error } = v.conn;
   const visible = mode === 'online' && v.phase === 'ended';
-  const note = giveUpNote(v) || departureNote(v) || (v.afkEnd ? afkNote(v) : v.message || (error ? onlineErrorText(error) : ''));
+  const note = (v.rules.team && v.message) || giveUpNote(v) || departureNote(v) || (v.afkEnd ? afkNote(v) : v.message || (error ? onlineErrorText(error) : ''));
   // A ranked match is one pairing: no rematch (and no new room either, that would leave the queue behind); the way out stays.
   // Where a ranked search can start, the locked Rematch becomes Nochmal Ranked: a new search on the server, never the same opponent.
   // The no-rematch note only explains a locked Rematch, so it goes with the button (maintainer, #1425).

@@ -1,8 +1,8 @@
 import type { TeamRules } from '../../config/rules';
 import { defaultSkinRef } from '../../config/skin';
 import type { TeamControl, TeamSeats } from '../../config/team';
-import { fallbackColor, type ColorName } from '../../data/colors';
-import type { TeamLook, TeamLooks } from '../../profile/team-look';
+import { fallbackColor } from '../../data/colors';
+import { botLook, PLACE_COLORS, type TeamLook, type TeamLooks } from '../../profile/team-look';
 import type { Place } from '../../sim/types';
 
 export type { TeamControl } from '../../config/team';
@@ -55,19 +55,12 @@ export function dropLostPads(l: LineUp, controls: readonly TeamControl[]): LineU
   return l.map(s => !lost(s) ? s : s === stays ? { ...s, control: controls[0]! } : null) as unknown as LineUp;
 }
 
-/** Colour of each place: cool ones on the left, warm ones on the right, so everybody sees who plays together. */
-const PLACE_COLORS: readonly ColorName[] = [
-  'Türkis',
-  'Rot',
-  'Blau',
-  'Orange',
-];
 /** The looks of all places: person 0 as in the profile, a guest plain, a bot with a robot head. */
 export function looksOf(l: LineUp, own: TeamLook, names: { guest(person: number): string; bot: string }): TeamLooks {
   return l.map((s, p): TeamLook => {
     if (s?.person === 0) return own;
-    const color = PLACE_COLORS[p]!, skin = defaultSkinRef();
-    return { name: s ? names.guest(s.person) : names.bot, color: color === own.color ? fallbackColor([...PLACE_COLORS, color]) ?? color : color,
-      skin: s ? skin : { ...skin, parts: ['robothead'] } };
+    if (!s) return botLook(p, names.bot, [own.color]);
+    const color = PLACE_COLORS[p]!;
+    return { name: names.guest(s.person), color: color === own.color ? fallbackColor([...PLACE_COLORS, color]) ?? color : color, skin: defaultSkinRef() };
   }) as unknown as TeamLooks;
 }

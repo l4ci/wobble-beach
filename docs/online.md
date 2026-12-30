@@ -39,6 +39,18 @@ Running matches retain rules across changeover, including reconnection. Already-
 
 Quests retain their profile timezone. `eventRulePredicates` supplies deviations in speed, gravity, ball size, net height, bounce, Wobble size, Golden Point, time limit, catch-up help, rally speed and jump strength. Quest rules freeze on assignment and remain achievable in ordinary Custom mode after changeover. Quest-candidate integration is separate (#1038).
 
+## Two against two between two devices (#3000)
+
+Two people play in a room with a code, bots take the other two places. There is no quick match, ranking or tournament, and no screen leads there yet.
+
+- Rules: `RuleInputs.team.online` holds the places of host and guest (`seats`) and the level of the bots. `parseRules` (`src/net/hello-fields.ts`) takes one set of rules only: this build's team version, the standard moves, one set, no Custom rules. Anything else is refused, never played as one against one. Another build is refused before that.
+- Line-up: after `welcome` and before `start` either side may send `lineup`. From the guest it is a wish for its own place; from the host it is the line-up that holds. A taken place is not given away. The match starts with the last line-up of the host.
+- Inputs: the lockstep, the prediction and the pause budgets still count two players, host first. `src/net/seats.ts` puts their inputs on their places for the simulation, and the replay stores all four.
+- Side of the court: `online.side` is the seat (0 = host). `courtSide` (`src/config/team.ts`) is the side a player is on; both people can be on the same one.
+- Early ends: when a player leaves, gives up, is away too long or uses up the pause, nobody wins, for every line-up.
+- Such a match pays nothing and has no server ticket (`TEAM_ROOM` in `src/config/match-policy.ts`). Its replay stays on the device, nobody can watch it, and there are no reactions.
+- Test: `tests/engines/team-rollback.spec.ts` plays two linked devices with lost and late packets in every engine.
+
 ## Online playtest (#2982)
 
 A playtest between two players carries `moves` in the rules both sides agree on: every number of the three moves, taken from the host's `hello` (#3063). Names, ranges and standard values are in `src/config/moves.ts`. `moves: 1` stands for the fixed numbers of 0.38.0: server tickets and saved online matches (the way back after a closed page) from then carry it. The game keeps no replay of a playtest. Everything else about the match is an unrated match with the standard rules.

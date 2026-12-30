@@ -1,6 +1,7 @@
 import type { BallId } from '../config/balls';
 import type { RuleInputs } from '../config/rules';
 import type { Daytime, SeasonId } from '../config/sky';
+import type { TeamPlace } from '../config/team';
 import { REACTION_IDS, type ReactionId } from '../config/reactions';
 import type { AfkEvidence } from '../sim/afk-decision';
 import { isFrame } from '../sim/input-frame';
@@ -78,6 +79,11 @@ export type NetMsg =
   | { t: 'accept' }
   /** Host to guest, last handshake message: the match begins, inputs are delayed by `delay` frames. */
   | { t: 'start'; delay: number; maxPredictionTicks: number }
+  /**
+   * The line-up of a match of two against two (#3000), after `welcome` and before `start`: `seats` are the places of host and guest.
+   * From the guest it is a wish for `seats[1]`; from the host it is the line-up that holds. The last one before `start` is played.
+   */
+  | { t: 'lineup'; seats: [TeamPlace, TeamPlace]; level: number }
   /** This side gives up without statistics. The receiver picks its own end message: the peer cannot steer it. */
   | { t: 'leave'; match: number }
   /**
@@ -151,6 +157,7 @@ const NET_MSG = tagged<NetMsg, 't'>('t', {
   netPong: variant({ n: count(), match: opt(count()) }),
   accept: variant({}),
   start: variant({ delay: unchecked(), maxPredictionTicks: unchecked() }),
+  lineup: variant({ seats: pair(lit<TeamPlace>(0, 1, 2, 3)), level: count(9) }),
   leave: variant({ match }),
   giveUp: variant({ match }),
   settled: variant({ match }),
