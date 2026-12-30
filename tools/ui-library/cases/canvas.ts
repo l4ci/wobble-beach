@@ -1,7 +1,7 @@
 import { artworkGroup } from './registry';
-import { extraAtRest } from '../../../src/config/arena-extras';
+import { ARENA_EXTRAS, extraAtRest } from '../../../src/config/arena-extras';
 import { ARENAS } from '../../../src/config/arenas';
-import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, DECORATED_WEEKS, EXTRA_POSES, EXTRA_STATES, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS, WEEK_SCREENS } from './canvas.decl';
+import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, DECORATED_WEEKS, EXTRA_POSES, EXTRA_STATES, REACTION_STATES, SCREEN_WEEKS, SEA_DISTANCE_STATES, VISITORS, WEEK_SCREENS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { ColorName } from '../../../src/data/colors';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
@@ -12,6 +12,7 @@ import type { Decor, Scene } from '../../../src/render/draw';
 import type { Gimmick } from '../../../src/fx/gimmicks';
 import type { View } from '../../../src/render/view';
 import type { BallState } from '../../../src/sim/types';
+import type { BallId } from '../../../src/config/balls';
 import { W, H } from '../../../src/config/constants';
 import { createFxState } from '../../../src/fx/state';
 import { PATTERN_IDS } from '../obligations';
@@ -271,11 +272,12 @@ const canvasArenaWeeks: LibraryCase = {
       drawArena(paint,{id:WEEK_DECOR[week]!.arena,owner,identity:0,reduced:true,week},{view:{...fullView(.64),ox:64,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime});
       drawn(canvas);
     }
-    for(const [w,h] of WEEK_SCREENS){
+    for(const week of SCREEN_WEEKS)for(const [w,h] of WEEK_SCREENS){
+      const {arena}=WEEK_DECOR[week]!,extra=ARENA_EXTRAS[arena];
       const px=Math.min(1,640/w),s=Math.min(w/800,h/600)*px,ox=(w*px-800*s)/2,oy=(h*px-600*s)/2;
-      const {canvas,paint}=figure(grid,'week',`weekSpace-${w}x${h}`,Math.round(w*px),Math.round(h*px));
+      const {canvas,paint}=figure(grid,'week',`${week}-${w}x${h}`,Math.round(w*px),Math.round(h*px));
       paint.setTransform(s,0,0,s,ox,oy);
-      drawArena(paint,{id:'moon',owner,identity:0,reduced:true,week:'weekSpace'},{view:{s,ox,oy,dpr:1,x0:-ox/s,x1:800+ox/s,y0:-oy/s,y1:600+oy/s},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],extra:extraAtRest('flower'),sandTex:canvas,rng:seededRng(490),daytime:'noon'});
+      drawArena(paint,{id:arena,owner,identity:0,reduced:true,week},{view:{s,ox,oy,dpr:1,x0:-ox/s,x1:800+ox/s,y0:-oy/s,y1:600+oy/s},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],...extra&&{extra:extraAtRest(extra.id)},sandTex:canvas,rng:seededRng(490),daytime:'noon'});
       drawn(canvas);
     }
     forgetArena(owner);
@@ -701,40 +703,35 @@ const canvasPresentBall: LibraryCase = {
   },
 };
 
-/** Balls at three sizes and four spin angles, each on a day and a night sky. */
-async function ballsOnSkies(attribute: string, title: string, ids: readonly string[]): Promise<void> {
-  const [{ drawBall }, { BALL_STYLES }, { BALL_R0 }, { isBallId }] = await Promise.all([import('../../../src/render/ball'), import('../../../src/render/ball-styles'), import('../../../src/config/constants'), import('../../../src/config/balls')]);
-  const grid = sheet(`${title} · 28, 75 and 150 px · four spin angles`);
-  for (const name of ids) for (const [size, px] of [['small', 28], ['match', 75], ['large', 150]] as const) for (let turn = 0; turn < 4; turn++) {
-    const { canvas, paint } = figure(grid, attribute, `${name}-${size}-${turn}`, 330, 170), id = `ball:${name}`;
-    if (!isBallId(id)) throw new Error(`Unknown ball ${id}`);
-    for (const [x, sky] of [[0, '#8fd8f8'], [165, '#0d0f3d']] as const) {
-      paint.fillStyle = sky; paint.fillRect(x, 0, 165, 170);
-      paint.save(); paint.translate(x + 82.5, 85); paint.scale(px / 2 / BALL_R0, px / 2 / BALL_R0);
-      drawBall(paint, { x: 0, y: 0, ang: turn * Math.PI / 2, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, BALL_R0, null, BALL_STYLES[id]);
-      paint.restore();
+const weekBalls = (id: Parameters<typeof decl>[0], week: string, names: string, balls: readonly BallId[], issue = 2950): LibraryCase => ({
+  ...decl(id), presentation: 'atom', atomLayout: 'single-sheet', title: `Canvas · ${balls.length > 1 ? 'balls' : 'ball'} of ${week}`, group: 'Canvas',
+  description: `${names} (#${issue}), drawn by the production renderer on a day sky and a night sky at four spin angles: small as on an upright phone (28 px), as in a match on a desktop (75 px), and large (150 px).`,
+  sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-art.ts', symbol: 'BALL_ART' }],
+  owners: ['ball'], capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
+  expectations: decl(id).states.map(state => ({ state, selector: `canvas[data-weekball="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBall }, { BALL_STYLES }, { BALL_R0 }] = await Promise.all([import('../../../src/render/ball'), import('../../../src/render/ball-styles'), import('../../../src/config/constants')]);
+    const grid = sheet(`${names} · 28, 75 and 150 px · four spin angles`);
+    for (const ball of balls) for (const [size, px] of [['small', 28], ['match', 75], ['large', 150]] as const) for (let turn = 0; turn < 4; turn++) {
+      const { canvas, paint } = figure(grid, 'weekball', `${ball.slice(5)}-${size}-${turn}`, 330, 170);
+      for (const [x, sky] of [[0, '#8fd8f8'], [165, '#0d0f3d']] as const) {
+        paint.fillStyle = sky; paint.fillRect(x, 0, 165, 170);
+        paint.save(); paint.translate(x + 82.5, 85); paint.scale(px / 2 / BALL_R0, px / 2 / BALL_R0);
+        drawBall(paint, { x: 0, y: 0, ang: turn * Math.PI / 2, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, BALL_R0, null, BALL_STYLES[ball]);
+        paint.restore();
+      }
+      drawn(canvas);
     }
-    drawn(canvas);
-  }
-}
-
-const canvasCometBalls: LibraryCase = {
-  ...decl('canvas-comet-balls'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · balls of Space Week', group: 'Canvas',
-  description: 'Comet and Ice Comet (#2950), drawn by the production renderer on a day sky and a night sky at four spin angles: small as on an upright phone (28 px), as in a match on a desktop (75 px), and large (150 px).',
-  sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-art.ts', symbol: 'BALL_ART' }],
-  owners: ['ball'], capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
-  expectations: decl('canvas-comet-balls').states.map(state => ({ state, selector: `canvas[data-comet="${state}"][data-drawn="true"]` })),
-  mount: () => ballsOnSkies('comet', 'Comet and Ice Comet', ['comet', 'icecomet']),
-};
-
-const canvasSeasonBalls: LibraryCase = {
-  ...decl('canvas-season-balls'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · balls of spring, summer and autumn', group: 'Canvas',
-  description: 'Cherry Blossom, Palm Island and Maple Leaf (#3143), drawn by the production renderer on a day sky and a night sky at four spin angles: small as on the home screen flag of a small phone (28 px), as in a match on a desktop (75 px), and large (150 px).',
-  sources: [{ file: 'src/render/ball.ts', symbol: 'drawBall' }, { file: 'src/render/ball-art.ts', symbol: 'BALL_ART' }],
-  owners: ['ball'], capabilities: 'Real ball renderer, fixed ball positions and angles, no simulation.',
-  expectations: decl('canvas-season-balls').states.map(state => ({ state, selector: `canvas[data-season-ball="${state}"][data-drawn="true"]` })),
-  mount: () => ballsOnSkies('seasonBall', 'Cherry Blossom, Palm Island and Maple Leaf', ['blossom', 'palm', 'leaf']),
-};
+  },
+});
+const weekBallCases = [
+  weekBalls('canvas-comet-balls', 'Space Week', 'Comet and Ice Comet', ['ball:comet', 'ball:icecomet']),
+  weekBalls('canvas-ocean-balls', 'Ocean Week', 'Porthole and Pearl', ['ball:porthole', 'ball:pearl']),
+  weekBalls('canvas-champions-balls', 'Champions Week', 'Rosette', ['ball:rosette']),
+  weekBalls('canvas-superhero-balls', 'Superhero Week', 'Masked Ball', ['ball:maskedball']),
+  weekBalls('canvas-time-balls', 'Time Travel Week', 'Pocket Watch', ['ball:pocketwatch']),
+  weekBalls('canvas-season-balls', 'spring, summer and autumn', 'Cherry Blossom, Palm Island and Maple Leaf', ['ball:blossom', 'ball:palm', 'ball:leaf'], 3143),
+];
 
 /** Each item of a long season alone on Orange, then its set in its own colour. */
 const SEASON_OUTFITS: Readonly<Record<string, { parts: readonly string[]; color?: ColorName }>> = {
@@ -1084,7 +1081,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasCometBalls, canvasSeasonBalls, canvasSeasonOutfits, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaWeeks, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, ...weekBallCases, canvasSeasonOutfits, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaWeeks, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

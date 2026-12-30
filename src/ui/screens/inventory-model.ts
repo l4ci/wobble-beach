@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { RARITIES, rarityOf, gateLevelOf, setGateLevel, type Rarity } from '../../data/rarity';
 import { BALL_ITEMS, ballById, DEFAULT_BALL } from '../../data/balls';
 import { ITEM_SLOT_ORDER, ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type CosmeticItem } from '../../data/items';
@@ -18,6 +19,20 @@ const RANDOM_PART = 'random';
 
 /** A theme week ends in words, without a counter (#2950): on its last day at most 24 hours are left. */
 export const weekEndKey = (remaining: number | undefined) => remaining === undefined || remaining > 86_400_000 ? 'menu.week.until' : 'menu.week.lastDay';
+
+/**
+ * The days a season still runs, today included, from the time to its end at a midnight. Counted from the last midnight, so a day of 23 or
+ * 25 hours at a change of the clocks does not shift the number.
+ */
+export function seasonDaysLeft(remaining: number, now = Date.now()): number {
+  return Math.round((now + remaining - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+}
+
+/** The end of a holiday or a long season in days, on the menu flag and in the wardrobe. */
+export function daysLeftText(remaining: number): string {
+  const days = seasonDaysLeft(remaining);
+  return days > 1 ? t('menu.week.daysLeft', { n: days }) : t('menu.week.lastDay');
+}
 
 /** First showcase destination, independent of ownership. */
 export function wardrobeStartTab(seasons: readonly SeasonId[] = [], upTo?: string): ShopTabId {

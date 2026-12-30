@@ -53,6 +53,8 @@ Selected holidays occasionally replace familiar decorations. The device's local 
 
 All obey Gimmicks. Purist mode disables gimmicks and locks their setting; leaving restores the saved choice. They affect neither rules nor rewards, appear at most two at once, and overlapping holidays never increase spawn frequency. With system reduced motion, existing rockets/bats replace fireworks/fireflies. Pumpkins/snowmen ignore touches/landings. Winter applies worldwide. Online uses the host's sky ([shared scenery](online.md#shared-scenery)), removing timezone differences.
 
+Each of them also hangs a flag on the main menu, the same one as a [theme week](#theme-weeks) (#3142): the ball of the season, its name (`menu.week.<season>`, part of the first load) and the days that are left, "last day" at the end. It opens the season in the wardrobe. Of all that run on a day, holidays and theme weeks alike, the one that ends first has the flag. So Christmas shows until December 26, New Year until January 8, and winter on the days without a shorter one.
+
 ## Theme weeks
 
 Six theme weeks a year (#2950) fill gaps between the holidays. A week is a season of its own (`ThemeWeekId`), so shop and server use the same sale window code. It runs Monday to Sunday by the device's local calendar and changes no visitors.
@@ -68,10 +70,10 @@ To open a week, add its ball or balls (Shell, 110 gold, `season` set to the week
 | --- | --- | --- | --- |
 | Fairy Tale | April 19 to 25 | April 24 to 30 | yes |
 | Space | May 17 to 23 | May 15 to 21 | yes |
-| Ocean | July 19 to 25 | not dated yet | no |
-| Champions | August 16 to 22 | not dated yet | no |
-| Superhero | September 13 to 19 | not dated yet | no |
-| Time Travel | November 8 to 14 | not dated yet | no |
+| Ocean | July 19 to 25 | July 17 to 23 | yes |
+| Champions | August 16 to 22 | August 14 to 20 | yes |
+| Superhero | September 13 to 19 | September 11 to 17 | yes |
+| Time Travel | November 8 to 14 | November 6 to 12 | yes |
 
 ## Spring, summer and autumn
 

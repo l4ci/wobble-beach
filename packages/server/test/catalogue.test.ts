@@ -58,11 +58,17 @@ describe('server sale catalogue', () => {
     expect(quoteSet('surfer', [], CATALOGUE_VERSION)).toMatchObject({ kind: 'ok', missing: ['surferhair', 'boardshorts', 'shellnecklace'], seasons: [] });
   });
 
-  it('sells both comets in Space Week only, with the time-zone span at the edges (#2950)', () => {
-    const on = (m: number, d: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, d, h)).includes('weekSpace');
-    for (const id of ['ball:comet', 'ball:icecomet']) expect(quote(id, CATALOGUE_VERSION), id).toEqual({ kind: 'ok', price: 110, season: 'weekSpace' });
-    expect([on(5, 16, 9), on(5, 16, 10), on(5, 17), on(5, 23), on(5, 24, 11), on(5, 24, 12)]).toEqual([false, true, true, true, true, false]);
-    for (const set of ['astronaut', 'robot', 'alien']) expect(quoteSet(set, [], CATALOGUE_VERSION), set).toMatchObject({ kind: 'ok', seasons: [] });
+  it.each([
+    ['weekSpace', [5, 17], ['ball:comet', 'ball:icecomet'], ['astronaut', 'robot', 'alien']],
+    ['weekOcean', [7, 19], ['ball:porthole', 'ball:pearl'], ['olddiver', 'merfolk', 'octopus']],
+    ['weekChampions', [8, 16], ['ball:rosette'], ['champion', 'boxer', 'racingdriver']],
+    ['weekHeroes', [9, 13], ['ball:maskedball'], ['classichero', 'moonowl', 'beetlehero', 'badgerhero', 'coloursquad']],
+    ['weekTime', [11, 8], ['ball:pocketwatch'], ['caveman', 'pharaoh', 'knight']],
+  ] as const)('sells the balls of %s in their week only, with the time-zone span at the edges, and its sets all year (#2950)', (week, [m, monday], balls, sets) => {
+    const on = (day: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, monday + day, h)).includes(week);
+    for (const id of balls) expect(quote(id, CATALOGUE_VERSION), id).toEqual({ kind: 'ok', price: 110, season: week });
+    expect([on(-1, 9), on(-1, 10), on(0), on(6), on(7, 11), on(7, 12)]).toEqual([false, true, true, true, true, false]);
+    for (const set of sets) expect(quoteSet(set, [], CATALOGUE_VERSION), set).toMatchObject({ kind: 'ok', seasons: [] });
   });
   it('sells the balls of spring, summer and autumn in their months only, with the time-zone span at the edges (#3143)', () => {
     const on = (id: 'spring' | 'summer' | 'autumn', m: number, d: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, d, h)).includes(id);
