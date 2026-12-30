@@ -71,6 +71,22 @@ test('every menu panel opens at one height, without the logo', async ({ page }) 
   for (const [size, row] of tops) expect([...row.entries()], size).toHaveLength(1);
 });
 
+for (const [id, state] of [['settings-default', 'default'], ['friends', 'friends-list'], ['goals-tabs', 'today'], ['watch-list', 'matches']] as const)
+  test(`the panel of ${id} stays in place when its tab changes`, async ({ page }) => {
+    await openVerifiedFrame(page, id, state, 'noon', { locale: 'de' });
+    const tabs = page.locator('#cardwrap [role="tab"]').filter({ visible: true });
+    const place = () => page.evaluate(() => { const box = document.querySelector('#cardwrap')!.getBoundingClientRect(); return [Math.round(box.top), Math.round(box.left)]; });
+    await everywhere(page, async size => {
+      const before = await place(), count = await tabs.count();
+      expect(count, size).toBeGreaterThan(1);
+      for (let i = 0; i < count; i++) {
+        await tabs.nth(i).click();
+        await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+        expect(await place(), `${size}: tab ${i + 1}`).toEqual(before);
+      }
+    });
+  });
+
 test('the pause stays clear of the menu button', async ({ page }) => {
   await openVerifiedFrame(page, 'pause-actions', 'give-up', 'noon', { locale: 'de' });
   await everywhere(page, async size => {
