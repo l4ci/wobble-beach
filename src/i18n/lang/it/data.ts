@@ -38,4 +38,5 @@ export const itData = {
   'color.Einhorn': 'Unicorno',
   'color.Blumenwiese': 'Prato fiorito',
   'color.Eistrio': 'Tris di gelato',
+  'color.Herbstlaub': 'Foglie cadenti',
 } as const satisfies Record<keyof typeof deData, Msg>;

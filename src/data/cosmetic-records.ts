@@ -339,6 +339,9 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'part', id: 'parasolhat', slot: 'head-top', rarity: 'shell', season: 'summer', release: '0.41.0' },
   { kind: 'part', id: 'mirrorshades', slot: 'eye-line', rarity: 'shell', season: 'summer', release: '0.41.0' },
   { kind: 'part', id: 'melontrunks', slot: 'body', rarity: 'shell', season: 'summer', release: '0.41.0' },
+  { kind: 'part', id: 'acornhat', slot: 'head-top', rarity: 'shell', season: 'autumn', release: '0.41.0' },
+  { kind: 'part', id: 'cheekleaf', slot: 'eye-line', rarity: 'pebble', season: 'autumn', release: '0.41.0' },
+  { kind: 'part', id: 'windponcho', slot: 'body', rarity: 'starfish', season: 'autumn', release: '0.41.0' },
   // Balls, in BALL_IDS order.
   { kind: 'ball', id: 'ball:white', rarity: 'pebble', release: '0.7.0' },
   { kind: 'ball', id: 'ball:swirl', rarity: 'pebble', release: '0.7.0' },
@@ -455,6 +458,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'color', id: 'color:Einhorn', rarity: 'starfish', release: '0.37.0' },
   { kind: 'color', id: 'color:Blumenwiese', rarity: 'starfish', season: 'spring', release: '0.41.0' },
   { kind: 'color', id: 'color:Eistrio', rarity: 'starfish', season: 'summer', release: '0.41.0' },
+  { kind: 'color', id: 'color:Herbstlaub', rarity: 'starfish', season: 'autumn', release: '0.41.0' },
 ];
 
 /** Item ids of a record: a part's base id first, then its variants. */

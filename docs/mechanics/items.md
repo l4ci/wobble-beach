@@ -304,6 +304,9 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | parasolhat | head-top | 130 | Shell | ![parasolhat](../item-images/parasolhat.png) | – | – |
 | mirrorshades | eye-line | 90 | Shell | ![mirrorshades](../item-images/mirrorshades.png) | – | – |
 | melontrunks | body | 130 | Shell | ![melontrunks](../item-images/melontrunks.png) | – | – |
+| acornhat | head-top | 130 | Shell | ![acornhat](../item-images/acornhat.png) | – | – |
+| cheekleaf | eye-line | 20 | Pebble | ![cheekleaf](../item-images/cheekleaf.png) | – | – |
+| windponcho | body | 240 | Starfish | ![windponcho](../item-images/windponcho.png) | – | – |
 
 ## Level rewards
 
@@ -385,6 +388,7 @@ Patterns deform with the body, leaving the face clear. Disabling color effects s
 | color:Einhorn | unicorn | 230 | – | ![color:Einhorn](../item-images/color%253AEinhorn.png) |
 | color:Blumenwiese | meadow | 230 | spring | ![color:Blumenwiese](../item-images/color%253ABlumenwiese.png) |
 | color:Eistrio | sundae | 230 | summer | ![color:Eistrio](../item-images/color%253AEistrio.png) |
+| color:Herbstlaub | leaffall | 230 | autumn | ![color:Herbstlaub](../item-images/color%253AHerbstlaub.png) |
 
 ## Balls
 
