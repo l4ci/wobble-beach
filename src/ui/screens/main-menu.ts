@@ -1,5 +1,5 @@
 import { screenDef } from './defs';
-import { seasonDaysLeft, wardrobeStartTab, weekEndKey } from './inventory-model';
+import { daysLeftText, wardrobeStartTab, weekEndKey } from './inventory-model';
 import { seasonTab } from '../../profile/shop';
 import { weekBall } from '../../data/balls';
 import { themeWeekOf } from '../../data/theme-weeks';
@@ -45,12 +45,13 @@ import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 
 /**
- * The name on the menu flag of each holiday (#3142) and each open theme week (#2950). It is in the first load, unlike the names in the
+ * The name on the menu flag of each holiday (#3142), each long season (#3143) and each open theme week (#2950). It is in the first load, unlike the names in the
  * wardrobe, so a week gets its name here only when it opens.
  */
 export const WEEK_NAMES: Readonly<Partial<Record<SeasonId, TextKey>>> = {
   newYear: 'menu.week.newYear', valentine: 'menu.week.valentine', stPatrick: 'menu.week.stPatrick', easter: 'menu.week.easter',
   midsummer: 'menu.week.midsummer', halloween: 'menu.week.halloween', christmas: 'menu.week.christmas', winter: 'menu.week.winter',
+  spring: 'menu.week.spring', summer: 'menu.week.summer', autumn: 'menu.week.autumn',
   weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace',
 };
 
@@ -397,8 +398,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   }
   /** A theme week always ends on a Sunday; a holiday ends on any day, so it counts the days (#3142). */
   function seasonEnd(season: SeasonId): string {
-    const remaining = seasonRemaining(season), days = seasonDaysLeft(remaining);
-    return themeWeekOf(season) ? t(weekEndKey(remaining)) : days > 1 ? t('menu.week.daysLeft', { n: days }) : t('menu.week.lastDay');
+    const remaining = seasonRemaining(season);
+    return themeWeekOf(season) ? t(weekEndKey(remaining)) : daysLeftText(remaining);
   }
   /** The flag of a theme week (#2950) or a holiday (#3142): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
   function renderWeek(): void {

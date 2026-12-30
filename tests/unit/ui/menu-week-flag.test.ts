@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu, WEEK_NAMES, type MainMenuPorts } from '../../../src/ui/screens/main-menu';
-import { HOLIDAY_IDS, type SeasonId } from '../../../src/data/seasons';
+import { HOLIDAY_IDS, QUARTER_IDS, type SeasonId } from '../../../src/data/seasons';
 import { itemSeasons, seasonRemainingMs } from '../../../src/app/seasons';
 import { OPEN_WEEKS } from '../../../src/data/theme-weeks';
 import { fakeDom } from './fake-dom';
@@ -74,10 +74,12 @@ describe('menu flag of a holiday (#3142)', () => {
     ['2027-01-05', 'newYear', 'noch 4 Tage'], ['2027-02-10', 'valentine', 'noch 5 Tage'], ['2027-03-10', 'stPatrick', 'noch 8 Tage'],
     ['2027-03-20', 'easter', 'noch 10 Tage'], ['2027-06-14', 'midsummer', 'noch 14 Tage'], ['2027-10-20', 'halloween', 'noch 12 Tage'],
     ['2026-12-20', 'christmas', 'noch 7 Tage'], ['2026-12-01', 'winter', 'noch 90 Tage'],
+    ['2027-03-01', 'spring', 'noch 92 Tage'], ['2027-06-01', 'summer', 'noch 92 Tage'], ['2027-09-01', 'autumn', 'noch 91 Tage'], ['2027-05-31', 'spring', 'letzter Tag'],
   ])('%s: %s, %s', (day, season, end) => { expect(on(`${day}T12:00:00`)).toMatchObject({ week: season, end }); });
   it.each([
     ['2026-12-12', 'winter'], ['2026-12-13', 'christmas'], ['2026-12-26', 'christmas'], ['2026-12-27', 'newYear'], ['2027-01-08', 'newYear'],
     ['2027-01-09', 'winter'], ['2027-02-14', 'valentine'], ['2027-02-15', 'winter'], ['2027-03-17', 'stPatrick'], ['2027-03-18', 'easter'],
+    ['2027-04-10', 'spring'], ['2027-04-22', 'weekFairy'], ['2027-07-10', 'summer'], ['2027-10-31', 'halloween'], ['2027-11-01', 'autumn'],
   ])('shows the one that ends first: %s %s', (day, season) => { expect(on(`${day}T12:00:00`).week).toBe(season); });
   it('shows the one that ends first, also beside a theme week', () => {
     const ends = (id: SeasonId) => (id === 'weekFairy' ? 80 : 60) * HOUR;
@@ -100,5 +102,5 @@ describe('menu flag of a holiday (#3142)', () => {
   it.each([['in Purist', { inventory: false }], ['without a profile', { profile: null }]])('stays away %s', (_name, state) => {
     expect(menu({ seasons: ['easter'], remaining: 80 * HOUR, ...state }).d.get('m-week').hidden).toBe(true);
   });
-  it('has a name for each holiday', () => { expect(HOLIDAY_IDS.filter(id => !WEEK_NAMES[id])).toEqual([]); });
+  it('has a name for each holiday and each long season', () => { expect([...HOLIDAY_IDS, ...QUARTER_IDS].filter(id => !WEEK_NAMES[id])).toEqual([]); });
 });

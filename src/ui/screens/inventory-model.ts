@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { RARITIES, rarityOf, gateLevelOf, setGateLevel, type Rarity } from '../../data/rarity';
 import { BALL_ITEMS, ballById, DEFAULT_BALL } from '../../data/balls';
 import { ITEM_SLOT_ORDER, ITEMS, itemById, cosmeticById, colorItemId, colorOfItem, type CosmeticItem } from '../../data/items';
@@ -25,6 +26,12 @@ export const weekEndKey = (remaining: number | undefined) => remaining === undef
  */
 export function seasonDaysLeft(remaining: number, now = Date.now()): number {
   return Math.round((now + remaining - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+}
+
+/** The end of a holiday or a long season in days, on the menu flag and in the wardrobe. */
+export function daysLeftText(remaining: number): string {
+  const days = seasonDaysLeft(remaining);
+  return days > 1 ? t('menu.week.daysLeft', { n: days }) : t('menu.week.lastDay');
 }
 
 /** First showcase destination, independent of ownership. */

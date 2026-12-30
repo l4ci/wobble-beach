@@ -117,10 +117,13 @@ home-account-signed-out composition
 goals-tabs composition
 home-ach-claims composition
 home-ach-claims-none composition
+home-autumn composition
 home-holiday composition
 home-news-playtest composition
 home-space-week composition
 home-rating-ask composition
+home-spring composition
+home-summer composition
 home-theme-week composition
 home-theme-week-last-day composition
 home-event composition
