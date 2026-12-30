@@ -1,4 +1,4 @@
-import { RUN_BONUS_IDS, RUN_MAX_STEP, runPicksAllowed, type RunBonusId } from '../config/run-bonuses';
+import { isRunCard, RUN_BONUS_IDS, RUN_MAX_STEP, runCardFits, runPicksAllowed, type RunBonusId, type RunCard } from '../config/run-bonuses';
 import { KEYS } from './keys';
 import type { KeyValueStore } from './kv-repository';
 
@@ -7,10 +7,14 @@ export interface RunState {
   readonly seed: number;
   readonly wins: number;
   readonly picks: readonly RunBonusId[];
-  /** The bonuses to choose from after a win; null while a match is due. */
+  /** The bonuses to choose from after a win, empty when none is left: `runChoices` adds the cards (#3093). Null while a match is due. */
   readonly offer: readonly RunBonusId[] | null;
   readonly lastOffer: readonly RunBonusId[];
   readonly usedSecondChance: boolean;
+  /** The gold or XP card that the due match pays (#3093). */
+  readonly card: RunCard | null;
+  /** The wins after which the player took a card and no bonus: which bonuses an earlier match had follows from them. */
+  readonly cardWins: readonly number[];
   readonly over: boolean;
 }
 export interface StoredRun {
@@ -23,6 +27,8 @@ export interface StoredRun {
   /** What its matches paid so far, for the result only: the profile already has it. */
   readonly gold: number;
   readonly xp: number;
+  /** The part of both that its cards paid (#3093). */
+  readonly cards: { readonly gold: number; readonly xp: number };
 }
 /** The running Bonus Run of each profile, on this device only. The match being played is the open match (`storage/open-match`). */
 export interface BonusRunStore {
@@ -36,6 +42,7 @@ export interface BonusRunStore {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const natural = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const sum = (v: unknown): number => natural(v) ? v : 0;
 const known = (v: unknown): v is RunBonusId => RUN_BONUS_IDS.includes(v as RunBonusId);
 
 /** Null for anything this build cannot play on, such as a bonus it does not know: such a run is over, and its wins already count. */
@@ -43,12 +50,14 @@ function runOf(v: Record<string, unknown>): StoredRun | null {
   const { seed, wins, picks, offer, lastOffer, usedSecondChance, last, before } = v;
   if (!natural(seed) || seed > 0xffffffff || !natural(wins) || wins > RUN_MAX_STEP || !natural(before) || typeof usedSecondChance !== 'boolean') return null;
   if (!Array.isArray(picks) || !picks.every(known) || !runPicksAllowed(picks) || !Array.isArray(lastOffer) || !lastOffer.every(known)) return null;
-  if (offer !== null && !(Array.isArray(offer) && offer.length > 0 && offer.every(id => known(id) && runPicksAllowed([...picks, id])))) return null;
+  if (offer !== null && !(Array.isArray(offer) && offer.every(id => known(id) && runPicksAllowed([...picks, id])))) return null;
   if (picks.length + (offer ? 1 : 0) > wins) return null;
   if (last !== null && !(isObj(last) && (last.end === 'won' || last.end === 'lost') && Array.isArray(last.score) && last.score.length === 2 && last.score.every(natural))) return null;
-  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, over: false }, last: last as StoredRun['last'], before,
+  // A run from before #3093 has no card; one that cannot be paid at this match goes, the run stays.
+  const card = isRunCard(v.card) && !offer && runCardFits(wins + 1, picks) ? v.card : null, cards = isObj(v.cards) ? v.cards : {};
+  return { run: { seed, wins, picks, offer: offer as RunBonusId[] | null, lastOffer, usedSecondChance, card, cardWins: Array.isArray(v.cardWins) && v.cardWins.every(natural) ? v.cardWins : [], over: false }, last: last as StoredRun['last'], before,
     // Only shown, never paid from: a missing or damaged sum counts as 0 and never costs the run.
-    gold: natural(v.gold) ? v.gold : 0, xp: natural(v.xp) ? v.xp : 0 };
+    gold: sum(v.gold), xp: sum(v.xp), cards: { gold: sum(cards.gold), xp: sum(cards.xp) } };
 }
 
 export function createBonusRunStore(kv: KeyValueStore): BonusRunStore {

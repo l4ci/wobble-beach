@@ -5,7 +5,7 @@ import { DIFF, type Difficulty } from './difficulty';
  * Bonus Run (#2976): the values of its bonuses, their limits and the rival of each step. One table for client and server. A match
  * carries only `RunRules`; everything else follows from it, so a changed value here changes the replay of a match already played: it needs a new `v`.
  */
-export interface RunRules { /** Which rivals wait after match 18, see `runVersion`. */ v: 1 | 2; /** Number of the match in the run, from 1. */ step: number; /** Bonus ids in the order of the choice; an id twice is level 2. */ picks: readonly string[]; /** Where it is played (#3099): scenery only, for the arena achievement. Absent from clients before it. */ arena?: string }
+export interface RunRules { /** Which rivals wait after match 18, see `runVersion`. */ v: 1 | 2; /** Number of the match in the run, from 1. */ step: number; /** Bonus ids in the order of the choice; an id twice is level 2. */ picks: readonly string[]; /** Where it is played (#3099): scenery only, for the arena achievement. Absent from clients before it. */ arena?: string; /** The card this match pays on top of its own pay (#3093); nothing inside the match reads it. */ card?: RunCard }
 
 /** Points that win the one set of a run match; no lead of two is needed. */
 export const RUN_POINTS = 5;
@@ -47,6 +47,18 @@ export function runPicksAllowed(picks: readonly unknown[]): picks is RunBonusId[
     && RUN_BONUS_IDS.every(id => runLevelOf(picks, id) <= RUN_BONUSES[id].levels.length)
     && !PAIR_LIMITS.some(([a, x, b, y]) => runLevelOf(picks, a) >= x && runLevelOf(picks, b) >= y);
 }
+/** The bonuses these picks still leave to take. */
+export const runLeft = (picks: readonly RunBonusId[]): RunBonusId[] => RUN_BONUS_IDS.filter(id => runPicksAllowed([...picks, id]));
+
+/** Places of the choice after a win. */
+export const RUN_OFFER_SIZE = 3;
+/** Cards that fill the places no bonus is left for (#3093). A card is no bonus: it is paid with the next match and can be taken again. The amounts are in `data/economy`. */
+export const RUN_CARDS = ['gold', 'xp'] as const;
+export type RunCard = typeof RUN_CARDS[number];
+export type RunChoice = RunBonusId | RunCard;
+export const isRunCard = (v: unknown): v is RunCard => (RUN_CARDS as readonly unknown[]).includes(v);
+/** Whether match `step` with these picks can pay a card: too few bonuses were left to offer, and the win before gave the card and no bonus. */
+export const runCardFits = (step: number, picks: readonly RunBonusId[]): boolean => picks.length < step - 1 && runLeft(picks).length < RUN_OFFER_SIZE;
 /** The last match both versions of the rules play the same. */
 const LAST_SHARED_STEP = 18;
 /**
@@ -57,9 +69,9 @@ export const runVersion = (step: number): RunRules['v'] => step > LAST_SHARED_ST
 /** A run this version can play; a match has at most one pick per win before it. */
 export function isRunRules(v: unknown): v is RunRules {
   if (typeof v !== 'object' || v === null) return false;
-  const { v: version, step, picks, arena } = v as Partial<Record<keyof RunRules, unknown>>;
+  const { v: version, step, picks, arena, card } = v as Partial<Record<keyof RunRules, unknown>>;
   return typeof step === 'number' && (version === 1 || (version === 2 && runVersion(step) === 2)) && Number.isInteger(step) && step >= 1 && step <= RUN_MAX_STEP
-    && Array.isArray(picks) && picks.length < step && runPicksAllowed(picks) && (arena === undefined || (ARENAS as readonly unknown[]).includes(arena));
+    && Array.isArray(picks) && picks.length < step && runPicksAllowed(picks) && (arena === undefined || (ARENAS as readonly unknown[]).includes(arena)) && (card === undefined || (isRunCard(card) && runCardFits(step, picks)));
 }
 /**
  * Rules of a match that pays gold and XP and stays out of streak, history and scores: a playtest (#2982) or a match of a Bonus Run
@@ -68,7 +80,7 @@ export function isRunRules(v: unknown): v is RunRules {
 export const offRecordRules = (r: { moves?: unknown; run?: unknown } | null | undefined): boolean => r?.moves !== undefined || r?.run !== undefined;
 export function sameRun(a: RunRules | undefined, b: RunRules | undefined): boolean {
   if (!a || !b) return a === b;
-  return a.v === b.v && a.step === b.step && a.picks.length === b.picks.length && a.picks.every((p, i) => p === b.picks[i]);
+  return a.v === b.v && a.step === b.step && a.card === b.card && a.picks.length === b.picks.length && a.picks.every((p, i) => p === b.picks[i]);
 }
 
 /** `size`: factor on the rival's body, `float`: on its fall force while it holds the jump; 1 when absent. */

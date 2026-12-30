@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_R0, BLOB_SPEED, BLOB_R_LOW, BLOB_R_UP, BLOB_UP_Y, GROUND, NET_TOP, NET_W, NET_X } from '../../../src/config/constants';
-import { RUN_BONUSES, RUN_BONUS_IDS, isRunRules, RUN_MAX_STEP, RUN_POINTS, runBotLevel, runConfig, runPicksAllowed, runRival, runRivalStart, runVersion } from '../../../src/config/run-bonuses';
+import { RUN_BONUSES, RUN_BONUS_IDS, isRunRules, RUN_MAX_STEP, RUN_POINTS, runBotLevel, runConfig, sameRun, runPicksAllowed, runRival, runRivalStart, runVersion } from '../../../src/config/run-bonuses';
+import { FULL_SETS } from '../sim/support/strength-run';
 
 const times = (id: string, n: number): string[] => Array<string>(n).fill(id);
 /** Every combination of levels of body, net and ball. */
@@ -86,4 +87,10 @@ describe('#3094 the rivals after match 18', () => {
       expect(2 * (BLOB_R_LOW * body + BALL_R0 * value('ball', ball)) / (NET_X - NET_W / 2), `ball ${ball}`).toBeLessThanOrEqual(0.4);
     }
   });
+});
+
+it('#3093 a card changes nothing inside a match, and a ticket with another card is another ticket', () => {
+  const run = { v: 2 as const, step: 32, picks: FULL_SETS.ball }, paid = { ...run, card: 'gold' as const };
+  expect(runConfig(paid)).toEqual(runConfig(run));
+  expect([sameRun(run, paid), sameRun(paid, { ...run, card: 'xp' }), sameRun(paid, { ...paid })]).toEqual([false, false, true]);
 });

@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { isMatchTicketRequest, type MatchTicketRequest } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
-import { runConfig, type RunRules } from '../../../src/config/run-bonuses';
+import { runConfig, runLeft, type RunBonusId, type RunRules } from '../../../src/config/run-bonuses';
+import { runOffer, runStyleAt } from '../../../src/game/run-offer';
 import { configFromRules } from '../../../src/sim/replay';
 import { storedRules } from '../src/match-submit';
 import { DECLARED } from './match-http';
@@ -68,4 +69,44 @@ it('plays a match after 18 by the version of the client that asks, so both sides
   };
   expect(rival(1, 40)).toEqual(rival(1, 18));
   expect(rival(2, 40)).not.toEqual(rival(1, 40));
+});
+
+describe('#3093 the card of a run match', () => {
+  const SEED = 41;
+  /** The picks of the run of `SEED` after `wins` wins that each took the first bonus of the offer. */
+  const after = (wins: number): RunBonusId[] => {
+    const picks: RunBonusId[] = [];
+    let last: RunBonusId[] = [];
+    for (let n = 1; n <= wins; n++) { last = runOffer(SEED, n, picks, last); if (last[0]) picks.push(last[0]); }
+    return picks;
+  };
+  const late = (step: number, card?: unknown, over: object = {}, picks: readonly string[] = after(step - 1)) =>
+    ask({ v: 2, step, picks, ...(card === undefined ? {} : { card }) }, { level: 2, runSeed: SEED, personality: ['classic', runStyleAt(SEED, step)], ...over });
+  const all = after(40), full = all.length;
+
+  it('stores one card when no bonus is left, and none for a client that sends none', () => {
+    const step = full + 2;
+    for (const card of ['gold', 'xp']) {
+      expect(isMatchTicketRequest(late(step, card))).toBe(true);
+      expect(storedRules(late(step, card))?.run).toEqual({ v: 2, step, picks: all, card, seed: SEED });
+    }
+    expect(storedRules(late(step))?.run).not.toHaveProperty('card');
+  });
+  it('stores the card that the seed offers beside the last bonuses, and only that one', () => {
+    const wins = full - 1, picks = after(wins - 1);   // two bonuses are left at this win, so the offer has one card
+    expect(runLeft(picks)).toHaveLength(2);
+    expect(['gold', 'xp'].filter(card => storedRules(late(wins + 1, card, {}, picks)))).toHaveLength(1);
+  });
+  it('gives no ticket for a card without the run it belongs to', () => {
+    expect(storedRules(late(full + 2, 'gold', { runSeed: undefined }))).toBeNull();
+    expect(storedRules(late(full + 2, undefined, { runSeed: undefined }))).not.toBeNull();
+  });
+  it('gives no ticket for a card while three bonuses are left, or when each win gave a bonus', () => {
+    expect(storedRules(late(12, 'gold', {}, after(10)))).toBeNull();
+    expect(storedRules(late(full + 1, 'gold'))).toBeNull();
+    expect(storedRules(late(full + 1))).not.toBeNull();
+  });
+  it.each([['an unknown card', 'silver'], ['two cards', ['gold', 'xp']], ['an amount', 1000], ['null', null]])('refuses the shape of %s', (_name, card) => {
+    expect(isMatchTicketRequest(late(full + 2, card))).toBe(false);
+  });
 });

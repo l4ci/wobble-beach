@@ -10,10 +10,10 @@ export type RunRow = Pick<StoredTicket, 'id' | 'rules' | 'status' | 'startedAt' 
 
 /** What the order reads of another run ticket of the profile. */
 function runTicketOf({ rules, status, startedAt, expiresAt, result }: RunRow, now: number): RunPlaceTicket {
-  const { step, picks, seed } = rules.run!;
+  const { step, picks, seed, card } = rules.run!;
   const state = status === 'settled' && result ? result.ending === 'giveup' ? 'gaveUp' : result.winner === 0 ? 'won' : 'lost'
     : status === 'open' && startedAt !== null && expiresAt > now ? 'playing' : 'none';
-  return { step, picks, state, ...(seed === undefined ? {} : { seed }) };
+  return { step, picks, state, ...(seed === undefined ? {} : { seed }), ...(card && { card }) };
 }
 
 /** The run tickets of a profile as the order reads them: by settlement, then by number, so that a win stands before its next match. */

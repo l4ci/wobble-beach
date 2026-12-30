@@ -135,7 +135,8 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       const next = streaming ? nextRewardStreak(st.rewardStreak ?? 0, won) : 0;
       const boosted = streaming && won ? streakAward(o.base, next) : null, beforeWeekend = boosted?.award ?? o.base;
       const factor = ctx.weekendFactor ?? 1;
-      const award = factor === 1 ? beforeWeekend : { ...beforeWeekend, xp: Math.round(beforeWeekend.xp * factor), gold: Math.round(beforeWeekend.gold * factor) };
+      const award = factor === 1 ? beforeWeekend : { ...beforeWeekend, xp: Math.round(beforeWeekend.xp * factor), gold: Math.round(beforeWeekend.gold * factor),
+        ...(beforeWeekend.card && { card: { gold: Math.round(beforeWeekend.card.gold * factor), xp: Math.round(beforeWeekend.card.xp * factor) } }) };
       const weekendExtraXp = award.xp - beforeWeekend.xp, weekendExtraGold = award.gold - beforeWeekend.gold;
       applyAward(st, award);
       const firstWinGold = counts && ctx.firstWinGold !== false && st.firstWinGold !== true && o.kind === 'game' && won
@@ -147,6 +148,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       if (o.kind === 'afk' || o.kind === 'departure') addAfkReceipt(st, o.receiptId);
       const view: GameAwardView = {
         name: o.name, xp: award.xp, gold: award.gold, xpBefore, xpAfter: st.xp, goldPoints: award.goldPoints, goldSets: award.goldSets, goldGame: award.goldGame, goldFactor: goldFactorOf(o),
+        ...(award.card ? { card: award.card } : {}),
         ...(levelGold ? { levelGold } : {}),
         ...(levelItems.length ? { levelItems } : {}),
         ...streakFields(boosted),

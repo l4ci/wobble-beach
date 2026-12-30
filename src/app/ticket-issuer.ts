@@ -148,11 +148,11 @@ export function createTicketIssuer(deps: TicketIssuerDeps): TicketIssuer {
     });
   /**
    * A server from before #3099 refuses the arena of a run match as an unknown field. After a rollback open tabs meet one, so the
-   * request goes once more without it, under the same deadline: only the arena achievement misses that match.
+   * request goes once more without it, under the same deadline: only the arena achievement misses that match. A card (#3093) stays: a ticket without it would not pay what the match shows.
    */
   async function issueRun(ask: TicketAsk, run: RunRules, signal: AbortSignal): Promise<Reply<MatchTicket>> {
     const reply = await client.issue(ticketRequest(ask), { signal });
-    if (reply.ok || reply.error !== MATCH_ERROR_CODES.invalidTicket.error) return reply;
+    if (reply.ok || run.card || reply.error !== MATCH_ERROR_CODES.invalidTicket.error) return reply;
     return client.issue(ticketRequest({ ...ask, rules: { ...ask.rules, run: { v: run.v, step: run.step, picks: run.picks } } }), { signal });
   }
   const outcome = (r: TicketOutcome<MatchTicket>, fits: (t: MatchTicket) => boolean): IssueOutcome =>

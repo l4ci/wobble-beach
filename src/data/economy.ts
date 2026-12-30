@@ -7,6 +7,8 @@ export const XP_PER_SMASH = 2;
 /** A match of a Bonus Run (#2976) pays only for own points (gold as `GOLD_PER_POINT`) and smashes. */
 export const RUN_XP_PER_POINT = 3;
 export const RUN_XP_PER_SMASH = 1;
+/** What one gold or XP card of a run pays with the next match (#3093), outside the bot factor. */
+export const RUN_CARD_PAY = { gold: { gold: 5, xp: 0 }, xp: { gold: 0, xp: 25 } } as const;
 export const XP_PER_GAME = 40;
 export const XP_WIN_BONUS = 40;
 export const GOLD_PER_POINT = 1;

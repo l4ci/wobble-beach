@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_MAX_STEP } from '../../../src/config/run-bonuses';
-import { newRun, runAfterMatch, runOffer, runPick, runPicksFollow, runRivalAt, runStyleAt, type RunState } from '../../../src/game/run';
+import { isRunCard, RUN_MAX_STEP, runLeft, type RunCard, type RunBonusId } from '../../../src/config/run-bonuses';
+import { newRun, runAfterMatch, runBack, runChoices, runOffer, runPick, runPicksFollow, runRivalAt, runStyleAt, type RunState } from '../../../src/game/run';
 import { runBackTo, runPlace, type RunPlaceTicket } from '../../../src/game/run-order';
 
 const SEED = 41;
@@ -114,5 +114,68 @@ describe('the place of a match in its run (#3118)', () => {
     expect(runBackTo(at(5), [t(at(1), 'open')])).toBe(1);
     // Only the match before is under way and nothing else is open: the run is not over.
     expect(runBackTo(at(5), [t(at(1), 'won'), t(at(2), 'lost'), t(old(2), 'open')])).toBe(3);
+  });
+});
+
+describe('the cards of a run in its order (#3093)', () => {
+  type Ticket = RunPlaceTicket & { seed: number };
+  /** The settled tickets of a run that takes a card whenever `card` says so, and the run after them. */
+  function tickets(wins: number, card: (n: number) => boolean, seed = SEED): { all: Ticket[]; run: RunState } {
+    const all: Ticket[] = [];
+    let run = newRun(seed), cards = 0;
+    for (let i = 0; i < wins; i++) {
+      all.push({ ...request(run), state: 'won' });
+      run = runAfterMatch(run, true);
+      const choices = runChoices(run), paid = choices.find(isRunCard);
+      run = runPick(run, paid && card(cards++) ? paid : choices[0]!);
+    }
+    return { all, run };
+  }
+  const request = (run: RunState) => ({ step: run.wins + 1, picks: run.picks, seed: run.seed, ...(run.card && { card: run.card }) });
+  const lost = (at: ReturnType<typeof request>): Ticket => ({ ...at, state: 'lost' });
+  const ways: [string, (n: number) => boolean][] = [['always', () => true], ['never first', n => n > 0], ['every second time', n => n % 2 === 0], ['only when no bonus is left', n => n > 1]];
+
+  it.each(ways)('takes every match of a run that takes a card %s, by its seed and by its order', (_name, card) => {
+    for (const seed of [SEED, 7, 99]) {
+      const wrong: string[] = [];
+      for (let wins = 24; wins <= 38; wins++) {
+        const { all, run } = tickets(wins, card, seed), at = request(run);
+        if (!runPicksFollow(seed, at.step, at.picks, at.card)) wrong.push(`picks at ${at.step}`);
+        if (runPlace(at, all) !== 'follows') wrong.push(`place at ${at.step}`);
+        if (runPlace(at, [...all, { ...at, state: 'won' }]) !== 'refused') wrong.push(`twice at ${at.step}`);
+      }
+      expect(wrong, `seed ${seed}`).toEqual([]);
+    }
+  });
+  it('pays a card once: the match of the Second Chance follows without it, never with it', () => {
+    const { all, run } = tickets(33, () => true), at = request(run), { card, ...repeat } = at;
+    expect([run.picks.includes('second'), card]).toEqual([true, expect.stringMatching(/gold|xp/)]);
+    const after = [...all, lost(at)];
+    expect([runPlace(at, after), runPlace({ ...at, card: 'gold' }, after), runPlace(repeat, after)]).toEqual(['refused', 'refused', 'follows']);
+    expect(runPlace(repeat, [...after, lost(repeat as typeof at)])).toBe('refused');
+    // The won repeat opens the next match, with a card again.
+    expect(runPlace({ ...at, step: at.step + 1 }, [...after, { ...repeat, state: 'won' }])).toBe('follows');
+  });
+  it('refuses a card after a win that gave a bonus, and one that the seed did not offer', () => {
+    const { all, run } = tickets(33, () => false), picks = run.picks as RunBonusId[];
+    expect(runLeft(picks)).toEqual([]);
+    const full = all.findIndex(x => x.picks.length === picks.length), at = all[full]!;
+    expect(runPlace({ ...at, card: 'gold' }, all.slice(0, full))).toBe('refused');
+    const single = all.find(x => runLeft(x.picks as RunBonusId[]).length === 2)!, fits = (['gold', 'xp'] as RunCard[]).filter(card => runPicksFollow(SEED, single.step + 1, single.picks as RunBonusId[], card));
+    expect(fits).toHaveLength(1);
+    expect(runPicksFollow(SEED, 6, picks.slice(0, 4), 'gold')).toBe(false);   // three bonuses were left
+  });
+  it('waits for a card match that is under way', () => {
+    const { all, run } = tickets(33, () => true), at = request(run);
+    expect(runPlace({ ...at, step: at.step + 1 }, [...all, { ...at, state: 'playing' }])).toBe('waits');
+  });
+  it.each(ways)('goes back to the match the server knows, with the bonuses the run had there, when it takes a card %s', (_name, card) => {
+    const { all, run } = tickets(36, card);
+    for (const known of [22, 28, 30, 33]) {
+      const from = runBackTo(request(run), all.slice(0, known))!, back = runBack(run, from);
+      expect([from, back.card]).toEqual([known + 1, null]);
+      expect(back.picks).toEqual(tickets(known, card).run.picks);
+      expect(runPlace(request(back), all.slice(0, known))).toBe('follows');
+    }
   });
 });
