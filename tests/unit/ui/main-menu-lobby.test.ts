@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
-import type { QuestState } from '../../../src/config/quests';
+import type { QuestInstance, QuestState } from '../../../src/config/quests';
+import { GOLD_COIN } from '../../../src/ui/components/gold-chip';
 import { newProfileStats } from '../../../src/profile/model';
 import { t } from '../../../src/i18n';
 import { careerState } from '../../../src/profile/career';
@@ -96,36 +97,82 @@ describe('1126 Lobby home', () => {
     const m = mount(); m.d.get('m-quests').fire('click');
     expect(m.showQuests).toHaveBeenCalledWith('menu', expect.anything());
   });
-  it('counts quests and achievements with gold to collect in one gold badge, and shows none without any (#3085)', () => {
-    const quest = (id: string, progress: number, receipt?: string) => ({ id, typeId: 'D02' as const, slot: 'A' as const, progress, target: 10, gold: 5, distinct: [], params: {}, ...(receipt ? { receipt } : {}) });
-    const state: QuestState = {
-      schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
-      daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: [quest('a', 10), quest('b', 0)] },
-      weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: [quest('c', 10)] },
-    };
-    let update = () => {};
-    const m = mount({ id: 'p', inventory: [] }, {
-      view: () => ({ state, status: 'saved', pendingReceiptIds: [] }),
-      subscribe: listener => { update = () => listener(); return () => {}; },
-      refresh: async () => {}, retry: async () => {}, claim: async () => 0,
+  describe('3176 the mark on Goals: coin, then the open quests, then the check', () => {
+    const quest = (id: string, progress: number, receipt?: string): QuestInstance => ({ id, typeId: 'D02', slot: 'A', progress, target: 10, gold: 5, distinct: [], params: {}, ...(receipt ? { receipt } : {}) });
+    const paid = (id: string): QuestInstance => quest(id, 10, `quest:${id}`);
+    /** The menu with one board; `show` changes the quests and the receipts that still save. */
+    function goals(daily: QuestInstance[], weekly: QuestInstance[], pending: string[] = []) {
+      const state: QuestState = {
+        schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
+        daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: daily },
+        weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: weekly },
+      };
+      let update = () => {}, shown: QuestState | null = state;
+      const m = mount({ id: 'p', inventory: [] }, {
+        view: () => ({ state: shown, status: 'saved', pendingReceiptIds: pending }),
+        subscribe: listener => { update = () => listener(); return () => {}; },
+        refresh: async () => {}, retry: async () => {}, claim: async () => 0,
+      });
+      const badge = m.d.get('m-quests-badge'), entry = m.d.get('m-quests');
+      return {
+        m, st: (m.ctx.session.stats as Record<string, ReturnType<typeof newProfileStats>>).p!,
+        show(next: { daily?: QuestInstance[]; weekly?: QuestInstance[]; pending?: string[]; none?: boolean }) {
+          state.daily.quests = next.daily ?? state.daily.quests; state.weekly.quests = next.weekly ?? state.weekly.quests;
+          pending = next.pending ?? []; shown = next.none ? null : state;
+          update();
+        },
+        /** What the entry shows: the kind of mark, its number (none on a drawing) and the name of the button. */
+        look: () => ({ mark: badge.hidden ? null : badge.className, number: !badge.hidden && /^\d+$/.test(badge.innerHTML) ? badge.innerHTML : null, name: entry.attrs.get('aria-label') ?? null }),
+      };
+    }
+    const named = (text: string): string => `${t('quests.title')} · ${text}`;
+
+    it('shows a coin without a number while a quest or an achievement has gold, before the open quests', () => {
+      const g = goals([quest('a', 10), quest('b', 0)], [quest('c', 10)]);
+      expect(g.look()).toEqual({ mark: 'gold', number: null, name: named(t('quests.claimCount', { n: 2 })) });
+      expect(g.m.d.get('m-quests-badge').innerHTML).toBe(GOLD_COIN);
+      g.st.wins = 1;
+      g.show({ daily: [paid('a'), quest('b', 0)], weekly: [paid('c')] });
+      expect(g.look()).toEqual({ mark: 'gold', number: null, name: named(t('quests.claimCount', { n: 1 })) });
     });
-    const badge = m.d.get('m-quests-badge'), entry = m.d.get('m-quests');
-    expect([badge.hidden, badge.textContent]).toEqual([false, '2']);
-    const st = (m.ctx.session.stats as Record<string, ReturnType<typeof newProfileStats>>).p!;
-    st.wins = 1;
-    update();
-    expect(badge.textContent).toBe('3');
-    expect(entry.attrs.get('aria-label')).toBe(`${t('quests.title')} · ${t('quests.claimCount', { n: 3 })}`);
-    state.daily.quests[0] = quest('a', 10, 'quest:a'); state.weekly.quests[0] = quest('c', 10, 'quest:c'); st.achClaims = { wins: 1 };
-    update();
-    // One quest is still open, but it has no gold to collect.
-    expect(badge.hidden).toBe(true);
-    expect(entry.attrs.has('aria-label')).toBe(false);
+    it('counts the quests of today and this week that are not finished', () => {
+      const g = goals([paid('a'), quest('b', 9)], [quest('c', 0), quest('d', 0)]);
+      expect(g.look()).toEqual({ mark: 'open', number: '3', name: named(t('quests.openCount', { n: 3 })) });
+      g.show({ daily: [paid('a'), paid('b')], weekly: [paid('c'), quest('d', 0)] });
+      expect(g.look()).toEqual({ mark: 'open', number: '1', name: named(t('quests.openCount', { n: 1 })) });
+    });
+    it('shows the check only once every reward is saved', () => {
+      const g = goals([paid('a')], [paid('b')], ['quest:b']);
+      expect(g.look()).toEqual({ mark: 'saving', number: null, name: named(t('quests.pending')) });
+      expect(g.m.d.get('m-quests-badge').innerHTML).not.toContain('quest-check');
+      g.show({ pending: [] });
+      expect(g.look()).toEqual({ mark: 'done', number: null, name: named(t('quests.allDone')) });
+      expect(g.m.d.get('m-quests-badge').innerHTML).toContain('quest-check');
+    });
+    it('does not count an event quest whose event is over, and lets it not hold back the check (#1586)', () => {
+      const over: QuestInstance = { ...quest('e', 1), typeId: 'W15', params: { eventWeek: '2025-11-24' } };
+      const g = goals([paid('a')], [over]);
+      expect(g.look().mark).toBe('done');
+      g.show({ weekly: [over, quest('d', 0)] });
+      expect(g.look()).toMatchObject({ mark: 'open', number: '1' });
+    });
+    it('has no mark while the board loads, without a profile and in Purist', () => {
+      const g = goals([quest('a', 0)], []);
+      g.show({ none: true });
+      expect(g.look()).toEqual({ mark: null, number: null, name: null });
+      g.show({});
+      expect(g.look().mark).toBe('open');
+      (g.m.ctx.query.features as { quests: boolean }).quests = false; g.m.handle.render();
+      expect(g.look()).toEqual({ mark: null, number: null, name: null });
+      (g.m.ctx.query.features as { quests: boolean }).quests = true;
+      Object.assign(g.m.ctx.session, { profile: null }); g.m.handle.render();
+      expect(g.look()).toEqual({ mark: null, number: null, name: null });
+    });
   });
 });
 
 describe('1406 achievement claims on the home entry', () => {
-  it('badges the number of achievements with gold to claim and names it; hidden at 0, without a profile and in purist mode', () => {
+  it('shows the coin for achievements with gold to claim and names their number; hidden at 0, without a profile and in purist mode', () => {
     const m = mount();
     const st = (m.ctx.session.stats as Record<string, ReturnType<typeof newProfileStats>>).p!;
     const badge = m.d.get('m-quests-badge'), entry = m.d.get('m-quests');
@@ -134,13 +181,12 @@ describe('1406 achievement claims on the home entry', () => {
     Object.assign(st, { wins: 20, games: 10 });   // wins and games each have open tiers
     m.handle.render();
     expect(badge.hidden).toBe(false);
-    expect(badge.textContent).toBe('2');
-    // The count is gold to collect, so the badge is gold (#1680).
-    expect(m.d.html()).toMatch(/<span id="m-quests-badge" class="gold"/);
+    expect(badge.className).toBe('gold');
+    expect(badge.innerHTML).toBe(GOLD_COIN);
     expect(entry.attrs.get('aria-label')).toBe(`${t('quests.title')} · ${t('quests.claimCount', { n: 2 })}`);
     st.achClaims = { wins: 2 };
     m.handle.render();
-    expect(badge.textContent).toBe('1');
+    expect(entry.attrs.get('aria-label')).toContain(t('quests.claimCount', { n: 1 }));
     (m.ctx.query.features as { progression: boolean }).progression = false;
     m.handle.render();
     expect(badge.hidden).toBe(true);

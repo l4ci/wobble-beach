@@ -173,7 +173,7 @@ describe('texts of the late screens', () => {
   it('keeps the achievements, the goals and the invite list out of the start', () => {
     const extra = (texts: Record<string, unknown>): string[] => Object.keys(texts).filter(key => /^(ach|quests|referral|screens\.ach)\./.test(key));
     expect(extra(table(START_TEXTS, 'de')).sort()).toEqual([
-      'quests.claimCount', 'quests.refused.ended', 'quests.refused.other', 'quests.refused.profile', 'quests.refused.unfinished', 'quests.title',
+      'quests.allDone', 'quests.claimCount', 'quests.openCount', 'quests.pending', 'quests.refused.ended', 'quests.refused.other', 'quests.refused.profile', 'quests.refused.unfinished', 'quests.title',
       'referral.offer.accept', 'referral.offer.body', 'referral.offer.bodyNameless', 'referral.offer.decline', 'referral.offer.title', 'referral.toast', 'referral.toastSub',
       'screens.ach.claimedTitle', 'screens.ach.markLocked', 'screens.ach.rewardReady', 'screens.ach.secretUnlocked',
     ]);

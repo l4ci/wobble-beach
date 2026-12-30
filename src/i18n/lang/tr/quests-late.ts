@@ -11,7 +11,6 @@ export const trQuestsLate = {
   "quests.unsupported": "Bu görevler yüklenemiyor. Kaydın korunur.",
   "quests.error": "Henüz kaydedilmedi. İlerlemen yeni bir deneme bekliyor.",
   "quests.retry": "Tekrar kaydet",
-  "quests.pending": "Tamam · kaydediliyor",
   "quests.credited": "+{n} altın eklendi",
   "quests.gold": "+{n} altın",
   "quests.dailyReset": "Yeni günlük görevler {time} sonra",
