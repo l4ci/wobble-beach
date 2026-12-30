@@ -239,6 +239,7 @@ export const plMenu = {
   "menu.week.weekSpace": "Tydzień Kosmosu",
   "menu.week.weekOcean": "Tydzień Oceanu",
   "menu.week.weekChampions": "Tydzień Mistrzów",
+  "menu.week.weekHeroes": "Tydzień Bohaterów",
   "menu.week.until": "do niedzieli",
   "menu.week.lastDay": "ostatni dzień",
 

@@ -113,6 +113,7 @@ export const daGame = {
   "ball.porthole": "Koøje",
   "ball.pearl": "Perle",
   "ball.rosette": "Roset",
+  "ball.maskedball": "Maskebold",
   "hud.time.nextPoint": "Næste point vinder",
   "hud.catchup": "Fart −{n} %",
   "hud.speedup": "Bold +{n} %",

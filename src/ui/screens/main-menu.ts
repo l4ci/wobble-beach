@@ -45,7 +45,7 @@ import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 
 /** The name on the menu flag of each open theme week (#2950). It is in the first load, so a week gets its name here only when it opens. */
-export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace', weekOcean: 'menu.week.weekOcean', weekChampions: 'menu.week.weekChampions' };
+export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace', weekOcean: 'menu.week.weekOcean', weekChampions: 'menu.week.weekChampions', weekHeroes: 'menu.week.weekHeroes' };
 
 /** State of the inventory tile: locked without an active profile, with a hint in the tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {

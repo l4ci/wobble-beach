@@ -8,7 +8,7 @@ import { daysIn } from './calendar';
  */
 export const THEME_WEEKS: Readonly<Record<number, Readonly<Partial<Record<ThemeWeekId, readonly [m: number, d: number]>>>>> = {
   2027: { weekFairy: [4, 19], weekSpace: [5, 17], weekOcean: [7, 19], weekChampions: [8, 16], weekHeroes: [9, 13], weekTime: [11, 8] },
-  2028: { weekFairy: [4, 24], weekSpace: [5, 15], weekOcean: [7, 17], weekChampions: [8, 14] },
+  2028: { weekFairy: [4, 24], weekSpace: [5, 15], weekOcean: [7, 17], weekChampions: [8, 14], weekHeroes: [9, 11] },
 };
 
 /**
@@ -20,6 +20,7 @@ export const WEEK_SETS: Readonly<Partial<Record<ThemeWeekId, readonly string[]>>
   weekSpace: ['astronaut', 'robot', 'alien'],
   weekOcean: ['olddiver', 'merfolk', 'octopus'],
   weekChampions: ['champion', 'boxer', 'racingdriver'],
+  weekHeroes: ['classichero', 'moonowl', 'beetlehero', 'badgerhero', 'coloursquad'],
 };
 
 /** Only these weeks run: a dated week that is not built yet would open an empty wardrobe category. */

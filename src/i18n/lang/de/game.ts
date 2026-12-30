@@ -113,6 +113,7 @@ export const deGame = {
   "ball.porthole": "Bullauge",
   "ball.pearl": "Perle",
   "ball.rosette": "Siegerschleife",
+  "ball.maskedball": "Maskenball",
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",

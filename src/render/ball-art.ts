@@ -284,4 +284,13 @@ export const BALL_ART = {
       polygon(ctx, Array.from({ length: 10 }, (_, i) => [Math.sin(i * TAU / 10) * (i % 2 ? 3.7 : 8.4), 0.6 - Math.cos(i * TAU / 10) * (i % 2 ? 3.7 : 8.4)]).flat(), '#ffffff', '#9a5a00', 1.2);
     });
   }) },
+  'ball:maskedball': { draw: ball(ctx => {                  // Masked Ball: a hero mask with a knot on a comic burst
+    dot(ctx, 0, 0, 29, '#ff7a1c'); dot(ctx, 0, 0, 26.4, '#ffe14a');
+    spin(ctx, 9, () => path(ctx, 'M0 0L-4.6-27L4.6-27Z', '#ffb52b'));
+    path(ctx, 'M16-4L28-15L26-4L29 5L17 4Z', '#4a2bd0', INK, 1.8);
+    path(ctx, 'M0-5.4Q8-14 19-10.4Q24.6-7 22.4 2Q19 12.4 10 12.4Q3 12 0 5Q-3 12-10 12.4Q-19 12.4-22.4 2Q-24.6-7-19-10.4Q-8-14 0-5.4Z', '#4a2bd0', INK, 2.2);
+    path(ctx, 'M3.6 2.4Q8-7 18-5.4Q19 5.4 10 7.4Q4.6 7.2 3.6 2.4Z', '#ffffff', INK, 1.4); path(ctx, 'M-3.6 2.4Q-8-7-18-5.4Q-19 5.4-10 7.4Q-4.6 7.2-3.6 2.4Z', '#ffffff', INK, 1.4);
+    dot(ctx, 10.4, 1.4, 2.9, INK); dot(ctx, -10.4, 1.4, 2.9, INK);
+    path(ctx, 'M-8 17.4Q0 22.6 8 17.4', null, INK, 2.6);
+  }) },
 } satisfies Partial<Record<BallId, BallStyle>>;

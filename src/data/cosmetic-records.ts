@@ -395,6 +395,7 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   { kind: 'ball', id: 'ball:porthole', rarity: 'shell', season: 'weekOcean', release: '0.41.0' },
   { kind: 'ball', id: 'ball:pearl', rarity: 'shell', season: 'weekOcean', release: '0.41.0' },
   { kind: 'ball', id: 'ball:rosette', rarity: 'shell', season: 'weekChampions', release: '0.41.0' },
+  { kind: 'ball', id: 'ball:maskedball', rarity: 'shell', season: 'weekHeroes', release: '0.41.0' },
   // Colours, in COLOR_NAMES order.
   { kind: 'color', id: 'color:Bordeaux', rarity: 'shell', release: '0.12.0' },
   { kind: 'color', id: 'color:Rot', release: '0.2.0' },

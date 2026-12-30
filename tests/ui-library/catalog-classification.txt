@@ -59,6 +59,7 @@ canvas-santa-beard single-sheet-atom
 canvas-sea-distances single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-set-thumbnails single-sheet-atom
+canvas-superhero-balls single-sheet-atom
 canvas-visitors single-sheet-atom
 canvas-winter single-sheet-atom
 career-complete composition
@@ -123,6 +124,7 @@ home-news-playtest composition
 home-ocean-week composition
 home-space-week composition
 home-rating-ask composition
+home-superhero-week composition
 home-theme-week composition
 home-theme-week-last-day composition
 home-event composition
@@ -440,6 +442,7 @@ wardrobe-season-overlap composition
 wardrobe-season-new-year composition
 wardrobe-season-no-sets composition
 wardrobe-space-week composition
+wardrobe-superhero-week composition
 wardrobe-theme-week composition
 wardrobe-theme-week-last-day composition
 wardrobe-seasonal composition

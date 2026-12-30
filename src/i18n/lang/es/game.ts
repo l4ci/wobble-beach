@@ -113,6 +113,7 @@ export const esGame = {
   "ball.porthole": "Ojo de buey",
   "ball.pearl": "Perla",
   "ball.rosette": "Escarapela",
+  "ball.maskedball": "Balón enmascarado",
   "hud.time.nextPoint": "Próximo punto gana",
   "hud.catchup": "Ritmo −{n} %",
   "hud.speedup": "Balón +{n} %",

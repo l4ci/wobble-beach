@@ -238,6 +238,7 @@ export const ctxMenu = {
   'menu.week.weekSpace': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells astronaut, robot and alien costumes in this week.',
   'menu.week.weekOcean': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells deep-sea diver, merfolk and octopus costumes in this week.',
   'menu.week.weekChampions': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells champion, boxer and racing driver costumes in this week.',
+  'menu.week.weekHeroes': 'Name of a theme week on the same small flag, 74 px wide: up to three short lines. The wardrobe sells five superhero costumes in this week.',
   'menu.week.until': 'On that flag, and beside the heading "Only this week" in the wardrobe: the theme week ends on Sunday evening. Lower case, max ~18 characters.',
   'menu.week.lastDay': 'In place of "until Sunday" on the last day of the theme week. Lower case, max ~18 characters.',
 

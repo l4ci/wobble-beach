@@ -113,6 +113,7 @@ export const trGame = {
   "ball.porthole": "Lomboz",
   "ball.pearl": "İnci",
   "ball.rosette": "Rozet",
+  "ball.maskedball": "Maskeli Top",
   "hud.time.nextPoint": "Sonraki sayı kazanır",
   "hud.catchup": "Hız −%{n}",
   "hud.speedup": "Top +%{n}",
