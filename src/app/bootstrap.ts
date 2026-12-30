@@ -107,6 +107,11 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   S.coopProf[0] = resolveActiveRef(S.coopProf[0], S.profile ? S.profile.id : null);
   tournamentSetup.syncProfiles();
   if (S.profile) { applyProfileToPlayer1(); refreshProfileButton(); }
+  // Before the quests listen for the same return to the page: they must renew the newest save, not the one this tab remembers.
+  host.followGuestSave(() => {
+    if (!menuReady()) return;
+    applyProfileToPlayer1(); refreshProfileButton(); applyColors(false); refreshAccountViews();
+  });
   await initializeQuests();
   // 3. Render assets were built in createHost(); audio initializes lazily on the first sound
   // 4. Colours, start menu (screens are mounted in wire())

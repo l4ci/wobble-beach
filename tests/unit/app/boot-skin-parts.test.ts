@@ -47,7 +47,7 @@ async function bootWith(drawnBy: 'registry' | 'frame', firstTick: () => Promise<
   const core = async (): Promise<AppCore> => ({
     host: {
       app, S, repo, canvas: () => ({ style: {} }), ctx: () => ({}), fx: S.fx, streaks: S.streaks, tour: S.tour,
-      startCloud: vi.fn(async () => {}), accountCloud: null, onAccountCollectionChange: vi.fn(),
+      startCloud: vi.fn(async () => {}), accountCloud: null, onAccountCollectionChange: vi.fn(), followGuestSave: vi.fn(),
       applyColors: vi.fn(), resetPositions: vi.fn(),
     },
     persistence: { collectSettings: defaultSettings, saveProfile: vi.fn() },
