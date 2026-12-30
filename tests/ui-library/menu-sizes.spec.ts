@@ -43,7 +43,7 @@ const faults = (page: Page) => page.evaluate(() => {
   }
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('*')])) {
     if (!shown(el) || el.closest('svg') || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent!.trim())) continue;
-    const size = parseFloat(getComputedStyle(el).fontSize);
+    const size = Math.round(parseFloat(getComputedStyle(el).fontSize) * 100) / 100;   // Safari reports 14.999999px
     if (size > 0 && size < 15 && ![12, 13, 14].includes(size)) out.push(`text ${name(el)} is ${size}px`);
   }
   return [...new Set(out)];

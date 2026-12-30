@@ -184,7 +184,7 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
   }); }
 });
 
-test('the filter of the achievements looks the same with and without touch (#3088)', async ({ browser, baseURL }) => {
+test('the filter of the achievements looks the same with and without touch (#3088)', async ({ browser, baseURL, browserName }) => {
   const shots: PNG[] = [], sizes: number[] = [];
   for (const hasTouch of [false, true]) {
     const context = await browser.newContext({ baseURL, hasTouch, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), page = await context.newPage();
@@ -199,5 +199,6 @@ test('the filter of the achievements looks the same with and without touch (#308
   expect(sizes[1]! - sizes[0]!, 'the control itself is higher on touch').toBeGreaterThan(0);
   const [mouse, touch] = shots as [PNG, PNG];
   expect([touch.width, touch.height]).toEqual([mouse.width, mouse.height]);
-  expect(pixelmatch(mouse.data, touch.data, undefined, mouse.width, mouse.height, { threshold: 0.1 }), 'different pixels, as the picture comparison counts them').toBe(0);
+  // Safari smooths the outer curve of a side without a border a little differently: two edge pixels at each end (#3078).
+  expect(pixelmatch(mouse.data, touch.data, undefined, mouse.width, mouse.height, { threshold: 0.1 }), 'different pixels, as the picture comparison counts them').toBeLessThanOrEqual(browserName === 'webkit' ? 4 : 0);
 });
