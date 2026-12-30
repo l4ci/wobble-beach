@@ -58,6 +58,8 @@ interface Entry {
   generation: number;
   tail: Promise<void>;
   state: QuestState | undefined;
+  /** The payload in `stats` that `state` was read from or written to: another one came from a save of another tab. */
+  source: unknown;
   unsupported: boolean;
   readyIds: Set<string>;
   status: QuestSaveStatus;
@@ -101,6 +103,19 @@ export function createQuestService(deps: QuestServiceDeps) {
   /** The claimable quests of the server state last seen per profile: a quest that turns claimable there is announced once. */
   const serverClaimable = new Map<string, Set<string>>();
   const valid = (entry: Entry): boolean => !disposed && entry.generation === generation && deps.getStats(entry.id) === entry.stats;
+  function readState(id: string, stats: ProfileStats): Pick<Entry, 'state' | 'unsupported'> {
+    const parsed = parseQuestState(stats.quests);
+    const belongs = parsed && [parsed.daily, parsed.weekly, ...parsed.archived].every(p => p.quests.every(q => q.id === `${id}:${p.kind}:${p.key}:${q.slot}`));
+    const state = belongs ? parsed : undefined;
+    return { state, unsupported: stats.quests !== undefined && !state };
+  }
+  /** A save can take in the quests of another tab (`TabSafeRepository`): go on from them, never from the older copy here. */
+  function follow(entry: Entry): void {
+    if (entry.stats.quests === entry.source) return;
+    Object.assign(entry, readState(entry.id, entry.stats));
+    entry.source = entry.stats.quests;
+    entry.readyIds = new Set(entry.state ? instances(entry.state).map(q => q.id) : []);
+  }
   function entryFor(id: string): Entry | null {
     const stats = deps.getStats(id), previous = entries.get(id);
     if (!stats || disposed) {
@@ -109,20 +124,20 @@ export function createQuestService(deps: QuestServiceDeps) {
       return null;
     }
     if (previous && valid(previous)) {
+      if (!previous.dirty) follow(previous);
       return previous;
     }
     if (previous) {
       previous.retryTimer?.();
     }
-    const parsed = parseQuestState(stats.quests);
-    const belongs = parsed && [parsed.daily, parsed.weekly, ...parsed.archived].every(p => p.quests.every(q => q.id === `${id}:${p.kind}:${p.key}:${q.slot}`));
-    const state = belongs ? parsed : undefined, unsupported = stats.quests !== undefined && !state;
+    const { state, unsupported } = readState(id, stats);
     const entry: Entry = {
       id,
       stats,
       generation,
       tail: Promise.resolve(),
       state,
+      source: stats.quests,
       unsupported,
       readyIds: new Set(state ? instances(state).map(q => q.id) : []),
       status: unsupported ? 'unsupported' : state ? 'saved' : 'loading',
@@ -165,12 +180,13 @@ export function createQuestService(deps: QuestServiceDeps) {
     const changed = JSON.stringify(entry.state) !== JSON.stringify(reduction.state);
     entry.state = reduction.state;
     if (changed || reduction.gold) {
-      entry.stats.quests = reduction.state;
+      entry.stats.quests = entry.source = reduction.state;
       applyAward(entry.stats, { gold: reduction.gold, xp: 0 });
       entry.dirty = true;
     }
   }
   function update(entry: Entry, intentional: boolean, now = deps.now()): void {
+    follow(entry);
     if (entry.unsupported) {
       return;
     }
@@ -238,6 +254,7 @@ export function createQuestService(deps: QuestServiceDeps) {
       return false;
     }
     entry.dirty = false;
+    follow(entry);
     entry.status = 'saved';
     entry.tries = 0;
     entry.readyIds = new Set(entry.state ? instances(entry.state).map(q => q.id) : []);

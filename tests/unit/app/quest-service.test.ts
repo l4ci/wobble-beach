@@ -635,3 +635,18 @@ it('counts foreground visits but timer refresh never creates another visit or re
   expect(f.service.view('p').state!.weekly.quests[0]!.progress).toBe(2);
   expect(f.service.view('p').state!.daily.quests.map(q => q.id)).toEqual(assigned);
 });
+
+it('goes on from the quests another tab saved, also for a match that already runs (#3151)', async () => {
+  const f = fixture();
+  await f.service.activate('p');
+  f.service.start([start]);
+  await vi.waitFor(() => expect(f.service.view('p').status).toBe('saved'));
+  const newer = structuredClone(f.stats.p!.quests) as QuestState;
+  newer.daily.quests[0]!.progress = 7;
+  f.stats.p!.quests = newer;   // a save took in the other tab's quests
+  expect(f.service.view('p').state!.daily.quests[0]!.progress).toBe(7);
+  await f.service.settle(result);
+  const after = (f.persisted.p!.quests as QuestState).daily.quests[0]!.progress;
+  expect(after).toBeGreaterThan(7);
+  f.service.dispose();
+});
