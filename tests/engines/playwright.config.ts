@@ -32,6 +32,6 @@ export default defineConfig({
     // Two contexts on one machine pair over plain host candidates: Chromium's mDNS names for local IPs
     // do not resolve on every host (#415). The switch replaces Playwright's own --disable-features list.
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--mute-audio', ...LINUX_FONT_ARGS] } } },
-    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: [/(webrtc|online-app|perf-overlay-app|online-in-step|live-watch-app|online-tournament|online-return|playtest-online)\.spec/, ...manual] },
+    { name: 'webkit', use: devices['Desktop Safari'], testIgnore: [/(webrtc|online-app|perf-overlay-app|online-in-step|live-watch-app|online-tournament|online-return|playtest-online|team-room)\.spec/, ...manual] },
   ],
 });
