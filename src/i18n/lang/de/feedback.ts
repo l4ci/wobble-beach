@@ -12,6 +12,7 @@ export const deFeedback = {
   'feedback.rate.3': 'Okay',
   'feedback.rate.4': 'Gut',
   'feedback.rate.5': 'Super',
+  'feedback.notNow': 'Jetzt nicht',
   'feedback.textAsk': 'Was gefällt dir? Was fehlt dir? (freiwillig)',
   'feedback.bugAsk': 'Was ging schief? Was hast du davor gemacht?',
   'feedback.sendAs': 'Senden als',

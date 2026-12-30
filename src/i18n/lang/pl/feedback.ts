@@ -12,6 +12,7 @@ export const plFeedback = {
   'feedback.rate.3': 'Może być',
   'feedback.rate.4': 'Dobrze',
   'feedback.rate.5': 'Super',
+  'feedback.notNow': 'Nie teraz',
   'feedback.textAsk': 'Co ci się podoba? Czego brakuje? (opcjonalnie)',
   'feedback.bugAsk': 'Co poszło nie tak? Co było tuż przedtem?',
   'feedback.sendAs': 'Wyślij jako',

@@ -12,6 +12,7 @@ export const frFeedback = {
   'feedback.rate.3': 'Ça va',
   'feedback.rate.4': 'Oui',
   'feedback.rate.5': 'J’adore',
+  'feedback.notNow': 'Pas maintenant',
   'feedback.textAsk': 'Qu’est-ce qui te plaît ? Qu’est-ce qui manque ? (facultatif)',
   'feedback.bugAsk': 'Qu’est-ce qui n’a pas marché ? Qu’est-ce que tu as fait juste avant ?',
   'feedback.sendAs': 'Envoyer en tant que',

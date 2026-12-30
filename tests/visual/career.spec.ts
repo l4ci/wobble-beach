@@ -2,6 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { settleHome } from './menu-entry';
+import { winMatch } from './win-match';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 import { collectPageErrors } from '../support/page-errors';
 
@@ -13,7 +14,6 @@ const court = (page: Page) => page.evaluate(() => {
   const { arena, daytime } = window.__wbDebug!.session();
   return [arena, daytime];
 });
-const phase = (page: Page) => page.evaluate(() => window.__wbDebug!.session().match.phase);
 
 async function boot(page: Page, purist = false, hash = '#/play'): Promise<void> {
   await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'career-seeded' } }, ({ purist }) => {
@@ -21,20 +21,6 @@ async function boot(page: Page, purist = false, hash = '#/play'): Promise<void> 
   }, { purist });
   await page.goto(`/dist/en/index.html?wbdebug=1${hash}`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
-}
-
-/** Wins the running match: the player's side holds 14 points and the ball lands on the bot's side until the result shows. */
-async function winMatch(page: Page): Promise<void> {
-  await expect.poll(() => phase(page), { timeout: 15_000 }).toBe('play');
-  await expect.poll(async () => {
-    await page.evaluate(() => {
-      const m = window.__wbDebug!.session().match;
-      if (m.phase !== 'play') return;
-      m.score = [14, 0];
-      Object.assign(m.ball, { x: 760, y: 480, vx: 0, vy: 5, grounded: false });
-    });
-    return page.locator('#gameover').evaluate(e => (e as HTMLElement).hidden);
-  }, { timeout: 30_000, intervals: [200] }).toBe(false);
 }
 
 test('the play-screen entry opens the career; a won match unlocks the next opponent @desktop @mobile', async ({ page }) => {

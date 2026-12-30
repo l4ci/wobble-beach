@@ -24,6 +24,7 @@ const EXCEPTIONS: Record<string, { allows: RegExp[]; reason: string }> = {
   'playtest.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to playtest-votes.ts' },
   'feedback-service.ts': { allows: REQUEST_BUILDING, reason: 'anonymous feedback and guest bug reports (#3096): no account may be tied to them, credentials omit; a message with the account goes through the adapter' },
   'feedback.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to feedback-service.ts and to the adapter' },
+  'rating-ask-card.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to feedback-service.ts, which asks whether the form is open' },
   'host.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to the guest cloud and the account cloud adapter' },
   'wire/online-tournament.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to the account adapter that asks the match server for a tournament pass' },
   'wire/account.ts': { allows: [FETCH], reason: 'wiring: hands the browser fetch to the account adapters' },

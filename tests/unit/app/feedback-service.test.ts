@@ -15,7 +15,7 @@ const ok = (replay = false): Answer => ({ status: 200, body: { replay } });
 /** A signed-in player with a device key and a stored replay, unless the test says otherwise. */
 function make(over: { answers?: Answer[]; signedIn?: boolean; replay?: ReplayDoc | null; offline?: boolean; origin?: string | null; hold?: boolean } = {}) {
   const calls: { url: string; init: RequestInit; body: Record<string, unknown> }[] = [], answers = [...over.answers ?? []];
-  let session = over.signedIn === false ? null : { accountId: 'acc-1', csrfToken: 'csrf-1' }, ids = 0, refreshed = 0, release = (): void => {};
+  let session = over.signedIn === false ? null : { accountId: 'acc-1', csrfToken: 'csrf-1' }, ids = 0, refreshed = 0, rated = 0, release = (): void => {};
   const gate = over.hold ? new Promise<void>(resolve => { release = resolve; }) : null;
   const fetchFake = async (url: unknown, init: RequestInit = {}): Promise<Response> => {
     calls.push({ url: String(url), init, body: init.body ? JSON.parse(init.body as string) as Record<string, unknown> : {} });
@@ -30,16 +30,22 @@ function make(over: { answers?: Answer[]; signedIn?: boolean; replay?: ReplayDoc
     api: accountApi({ origin, fetch: fetchFake as typeof fetch, build: 'build-9' })?.({ identity: () => session, deviceToken: () => 'device-key-secret' }) ?? null,
     account: () => session && { id: session.accountId, name: 'Sunny', session },
     refreshAccount: () => { refreshed++; return Promise.resolve(); },
-    lastReplay: () => over.replay === undefined ? MATCH : over.replay, device: () => DEVICE,
+    lastReplay: () => over.replay === undefined ? MATCH : over.replay, device: () => DEVICE, rated: () => { rated++; },
   };
   const service = createFeedbackService(deps);
-  return { service, calls, release, refreshed: () => refreshed, signIn: (accountId: string | null) => { session = accountId ? { accountId, csrfToken: `csrf-${accountId}` } : null; },
+  return { service, calls, release, refreshed: () => refreshed, rated: () => rated, signIn: (accountId: string | null) => { session = accountId ? { accountId, csrfToken: `csrf-${accountId}` } : null; },
     bug: (text = 'The ball went through the net.', account: string | null = null): FeedbackDraft => ({ kind: 'bug', account, text, attachment: service.attachment('m-settings') }) };
 }
 const note = (over: Partial<Extract<FeedbackDraft, { kind: 'feedback' }>> = {}): FeedbackDraft => ({ kind: 'feedback', account: null, text: 'Great game', rating: 5, ...over });
 const headersOf = (init: RequestInit): Record<string, string> => init.headers as Record<string, string>;
 
 describe('feedback on the wire (#3096)', () => {
+  it('reports a rating that arrived, and nothing else: the game does not ask for one soon after', async () => {
+    const { service, rated, bug } = make({ answers: [{ status: 500 }, ok()] });
+    expect(await service.send(note())).toBe('refused'); expect(rated()).toBe(0);
+    await service.send(note()); expect(rated()).toBe(1);
+    await service.send(note({ rating: null })); await service.send(bug()); expect(rated()).toBe(1);
+  });
   it('sends an anonymous message of a signed-in player without anything that names the player', async () => {
     const { service, calls } = make();
     expect(await service.send(note())).toBe('sent');

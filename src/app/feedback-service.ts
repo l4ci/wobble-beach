@@ -23,6 +23,8 @@ export interface FeedbackDeps {
   /** The last finished match on this device. */
   lastReplay(): ReplayDoc | null;
   device(): Omit<FeedbackTech, 'from'>;
+  /** A rating arrived at the server. */
+  rated(): void;
 }
 const BROWSERS: readonly (readonly [string, RegExp])[] = [
   ['Edge', /Edg(?:A|iOS)?\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Samsung Internet', /SamsungBrowser\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/],
@@ -44,6 +46,19 @@ export const deviceKind = (browser: string, shortSide: number): FeedbackTech['de
 // eslint-disable-next-line no-control-regex
 const strip = (text: string): string => text.replace(/[\u0000-\u0009\u000b-\u001f\u007f]|\p{Surrogate}/gu, '');
 const clean = (text: string): string => strip(strip(text.replace(/\r\n?/g, '\n').replace(/\t/g, ' ')).trim().slice(0, FEEDBACK_TEXT_MAX));   // the cut can split a pair
+
+/** Whether the server takes messages; null without an answer, which says nothing. */
+export async function feedbackOpen(d: Pick<FeedbackDeps, 'origin' | 'fetch'>): Promise<boolean | null> {
+  if (d.origin === null) return false;
+  try {
+    return await requestDeadline(async signal => {
+      const res = await d.fetch(d.origin + FEEDBACK_ROUTES.feedback.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
+      if (res.status === 404) return false;   // a server from before the form
+      const state: unknown = res.ok ? await res.json() : null;
+      return isFeedbackState(state) ? state.on : null;
+    }, ASK_MS);
+  } catch { return null; }
+}
 
 /** Ratings, feedback and bug reports (#3096). Without an account, a message goes out as a plain request that carries nothing about the player. */
 export function createFeedbackService(d: FeedbackDeps): FeedbackUi {
@@ -82,7 +97,11 @@ export function createFeedbackService(d: FeedbackDeps): FeedbackUi {
     const message = last, body = { ...rest, id: message.id };
     let reply = await post(replay && !message.bare ? { ...body, replay } as unknown as FeedbackMessage : body, draft.account);
     if (reply.status === 413 && replay && !message.bare) { message.bare = true; reply = await post(body, draft.account); }
-    if (reply.status >= 200 && reply.status < 300 && isFeedbackReply(reply.body)) { last = null; return replay && !reply.body.replay ? 'sent-without-replay' : 'sent'; }
+    if (reply.status >= 200 && reply.status < 300 && isFeedbackReply(reply.body)) {
+      last = null;
+      if (draft.kind === 'feedback' && draft.rating !== null) d.rated();
+      return replay && !reply.body.replay ? 'sent-without-replay' : 'sent';
+    }
     if (reply.status === 401 && draft.account !== null) { refused = session?.session; void d.refreshAccount().catch(() => {}); return 'signed-out'; }
     if (reply.status === 404) { closed = true; return 'closed'; }
     if (reply.status === 429) return 'too-many';
@@ -91,18 +110,7 @@ export function createFeedbackService(d: FeedbackDeps): FeedbackUi {
 
   return {
     closed: () => closed,
-    async check() {
-      if (d.origin === null) return;
-      try {
-        const on = await requestDeadline(async signal => {
-          const res = await d.fetch(d.origin + FEEDBACK_ROUTES.feedback.path, { method: 'GET', credentials: 'omit', cache: 'no-store', signal });
-          if (res.status === 404) return false;   // a server from before the form
-          const state: unknown = res.ok ? await res.json() : null;
-          return isFeedbackState(state) ? state.on : null;
-        }, ASK_MS);
-        if (on !== null) closed = !on;
-      } catch { /* no answer says nothing: sending tells */ }
-    },
+    async check() { const on = await feedbackOpen(d); if (on !== null) closed = !on; },   // without an answer, sending tells
     account: () => { const a = account(); return a && { id: a.id, name: a.name }; },
     attachment: from => ({ tech: { ...d.device(), from }, match: d.lastReplay() }),
     send: draft => pending ??= deliver(draft).finally(() => { pending = null; }),

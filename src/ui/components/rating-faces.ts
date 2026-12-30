@@ -19,3 +19,7 @@ export const ratingFace = (rating: FeedbackRating): string => {
     + `<g fill="var(--ink)" stroke="none"><circle cx="22" cy="23" r="3.5"/><circle cx="38" cy="23" r="3.5"/></g>`
     + `<path d="${mouth}" fill="${rating === 5 ? 'var(--ink)' : 'none'}" stroke-width="3.5"/></svg>`;
 };
+
+/** A face with its word as a button. */
+export const ratingButton = (rating: FeedbackRating, id: string): string =>
+  `<button type="button" class="fb-face" id="${id}">${ratingFace(rating)}<span data-i18n="feedback.rate.${rating}"></span></button>`;
