@@ -35,6 +35,7 @@ export const itLateScreens = {
   'screens.replays.loss': 'Sconfitta',
   'screens.replays.keepsLocal': 'Questo dispositivo conserva gli ultimi {n} replay.',
   'screens.replays.keepsAccount': 'Il tuo account conserva gli ultimi {n} replay.',
+  'admin.title': 'Admin',
   'screens.settings.tiltSensitivity': 'Sensibilità inclinazione',
   'screens.settings.tiltRecalibrate': 'Ricalibra inclinazione',
   'screens.settings.tiltCalibrationHelp': 'L’angolo attuale diventa la posizione neutra.',

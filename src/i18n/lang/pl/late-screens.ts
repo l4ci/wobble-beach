@@ -35,6 +35,7 @@ export const plLateScreens = {
   'screens.replays.loss': 'Porażka',
   'screens.replays.keepsLocal': 'To urządzenie zachowuje {n} najnowszych powtórek.',
   'screens.replays.keepsAccount': 'Twoje konto zachowuje {n} najnowszych powtórek.',
+  'admin.title': 'Admin',
   'screens.settings.tiltSensitivity': "Czułość przechylania",
   'screens.settings.tiltRecalibrate': "Kalibruj przechylanie",
   'screens.settings.tiltCalibrationHelp': "Obecny kąt trzymania urządzenia stanie się pozycją neutralną.",

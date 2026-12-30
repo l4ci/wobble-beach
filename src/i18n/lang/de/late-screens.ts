@@ -35,6 +35,8 @@ export const deLateScreens = {
   'screens.replays.loss': 'Niederlage',
   'screens.replays.keepsLocal': 'Dieses Gerät behält die neuesten {n} Replays.',
   'screens.replays.keepsAccount': 'Dein Konto behält die neuesten {n} Replays.',
+  // The row in the settings that opens the admin screen; every other admin text is in `admin.ts` (#3129).
+  'admin.title': 'Admin',
   'screens.settings.tiltSensitivity': 'Neigungssensibilität',
   'screens.settings.tiltRecalibrate': 'Neigung neu ausrichten',
   'screens.settings.tiltCalibrationHelp': 'Dein aktueller Haltewinkel wird zur neutralen Mitte.',

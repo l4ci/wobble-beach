@@ -35,6 +35,7 @@ export const enLateScreens = {
   'screens.replays.loss': 'Loss',
   'screens.replays.keepsLocal': 'This device keeps the latest {n} replays.',
   'screens.replays.keepsAccount': 'Your account keeps the latest {n} replays.',
+  'admin.title': 'Admin',
   'screens.settings.tiltSensitivity': 'Tilt sensitivity',
   'screens.settings.tiltRecalibrate': 'Recalibrate tilt',
   'screens.settings.tiltCalibrationHelp': 'Your current holding angle becomes the neutral center.',

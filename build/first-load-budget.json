@@ -6,6 +6,7 @@
     "game-view": { "gzipBytes": 11000 },
     "screen": { "gzipBytes": 14000 },
     "language": { "gzipBytes": 26500 },
+    "admin-texts": { "gzipBytes": 7000 },
     "parts": { "gzipBytes": 3000 }
   }
 }

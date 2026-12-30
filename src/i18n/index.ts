@@ -9,19 +9,20 @@ type Table = Record<string, Msg>;
 
 /**
  * Lazy chunks per catalogue (#2951): the start part, and the late part with the texts of the screens fetched after the
- * start. A third holds the texts of the playtest (#2982), which few players open, a fourth those of a team match (#3000). The registry alone controls public availability.
+ * start. A third holds the texts of the playtest (#2982), which few players open, a fourth those of a team match (#3000),
+ * a fifth those of the admin screens (#3129). The registry alone controls public availability.
  */
 const LOADERS = {
-  de: { start: async (): Promise<Table> => (await import('./lang/de/start')).deStart, late: async (): Promise<Table> => (await import('./lang/de/late')).deLate, playtest: async (): Promise<Table> => (await import('./lang/de/playtest')).dePlaytest, team: async (): Promise<Table> => (await import('./lang/de/team')).deTeam },
-  en: { start: async (): Promise<Table> => (await import('./lang/en/start')).enStart, late: async (): Promise<Table> => (await import('./lang/en/late')).enLate, playtest: async (): Promise<Table> => (await import('./lang/en/playtest')).enPlaytest, team: async (): Promise<Table> => (await import('./lang/en/team')).enTeam },
-  es: { start: async (): Promise<Table> => (await import('./lang/es/start')).esStart, late: async (): Promise<Table> => (await import('./lang/es/late')).esLate, playtest: async (): Promise<Table> => (await import('./lang/es/playtest')).esPlaytest, team: async (): Promise<Table> => (await import('./lang/es/team')).esTeam },
-  it: { start: async (): Promise<Table> => (await import('./lang/it/start')).itStart, late: async (): Promise<Table> => (await import('./lang/it/late')).itLate, playtest: async (): Promise<Table> => (await import('./lang/it/playtest')).itPlaytest, team: async (): Promise<Table> => (await import('./lang/it/team')).itTeam },
-  pl: { start: async (): Promise<Table> => (await import('./lang/pl/start')).plStart, late: async (): Promise<Table> => (await import('./lang/pl/late')).plLate, playtest: async (): Promise<Table> => (await import('./lang/pl/playtest')).plPlaytest, team: async (): Promise<Table> => (await import('./lang/pl/team')).plTeam },
-  fr: { start: async (): Promise<Table> => (await import('./lang/fr/start')).frStart, late: async (): Promise<Table> => (await import('./lang/fr/late')).frLate, playtest: async (): Promise<Table> => (await import('./lang/fr/playtest')).frPlaytest, team: async (): Promise<Table> => (await import('./lang/fr/team')).frTeam },
-  tr: { start: async (): Promise<Table> => (await import('./lang/tr/start')).trStart, late: async (): Promise<Table> => (await import('./lang/tr/late')).trLate, playtest: async (): Promise<Table> => (await import('./lang/tr/playtest')).trPlaytest, team: async (): Promise<Table> => (await import('./lang/tr/team')).trTeam },
-  da: { start: async (): Promise<Table> => (await import('./lang/da/start')).daStart, late: async (): Promise<Table> => (await import('./lang/da/late')).daLate, playtest: async (): Promise<Table> => (await import('./lang/da/playtest')).daPlaytest, team: async (): Promise<Table> => (await import('./lang/da/team')).daTeam },
+  de: { start: async (): Promise<Table> => (await import('./lang/de/start')).deStart, late: async (): Promise<Table> => (await import('./lang/de/late')).deLate, playtest: async (): Promise<Table> => (await import('./lang/de/playtest')).dePlaytest, team: async (): Promise<Table> => (await import('./lang/de/team')).deTeam, admin: async (): Promise<Table> => (await import('./lang/de/admin')).deAdmin },
+  en: { start: async (): Promise<Table> => (await import('./lang/en/start')).enStart, late: async (): Promise<Table> => (await import('./lang/en/late')).enLate, playtest: async (): Promise<Table> => (await import('./lang/en/playtest')).enPlaytest, team: async (): Promise<Table> => (await import('./lang/en/team')).enTeam, admin: async (): Promise<Table> => (await import('./lang/en/admin')).enAdmin },
+  es: { start: async (): Promise<Table> => (await import('./lang/es/start')).esStart, late: async (): Promise<Table> => (await import('./lang/es/late')).esLate, playtest: async (): Promise<Table> => (await import('./lang/es/playtest')).esPlaytest, team: async (): Promise<Table> => (await import('./lang/es/team')).esTeam, admin: async (): Promise<Table> => (await import('./lang/es/admin')).esAdmin },
+  it: { start: async (): Promise<Table> => (await import('./lang/it/start')).itStart, late: async (): Promise<Table> => (await import('./lang/it/late')).itLate, playtest: async (): Promise<Table> => (await import('./lang/it/playtest')).itPlaytest, team: async (): Promise<Table> => (await import('./lang/it/team')).itTeam, admin: async (): Promise<Table> => (await import('./lang/it/admin')).itAdmin },
+  pl: { start: async (): Promise<Table> => (await import('./lang/pl/start')).plStart, late: async (): Promise<Table> => (await import('./lang/pl/late')).plLate, playtest: async (): Promise<Table> => (await import('./lang/pl/playtest')).plPlaytest, team: async (): Promise<Table> => (await import('./lang/pl/team')).plTeam, admin: async (): Promise<Table> => (await import('./lang/pl/admin')).plAdmin },
+  fr: { start: async (): Promise<Table> => (await import('./lang/fr/start')).frStart, late: async (): Promise<Table> => (await import('./lang/fr/late')).frLate, playtest: async (): Promise<Table> => (await import('./lang/fr/playtest')).frPlaytest, team: async (): Promise<Table> => (await import('./lang/fr/team')).frTeam, admin: async (): Promise<Table> => (await import('./lang/fr/admin')).frAdmin },
+  tr: { start: async (): Promise<Table> => (await import('./lang/tr/start')).trStart, late: async (): Promise<Table> => (await import('./lang/tr/late')).trLate, playtest: async (): Promise<Table> => (await import('./lang/tr/playtest')).trPlaytest, team: async (): Promise<Table> => (await import('./lang/tr/team')).trTeam, admin: async (): Promise<Table> => (await import('./lang/tr/admin')).trAdmin },
+  da: { start: async (): Promise<Table> => (await import('./lang/da/start')).daStart, late: async (): Promise<Table> => (await import('./lang/da/late')).daLate, playtest: async (): Promise<Table> => (await import('./lang/da/playtest')).daPlaytest, team: async (): Promise<Table> => (await import('./lang/da/team')).daTeam, admin: async (): Promise<Table> => (await import('./lang/da/admin')).daAdmin },
 } satisfies Record<Lang, Record<Part, () => Promise<Table>>>;
-type Part = 'start' | 'late' | 'playtest' | 'team';
+type Part = 'start' | 'late' | 'playtest' | 'team' | 'admin';
 
 const loaded: Partial<Record<Lang, Partial<Record<Part, Table>>>> = {};
 const pending = new Map<string, Promise<void>>();
@@ -74,8 +75,9 @@ export function withLateTexts(show: () => void, without: () => void): void {
 }
 export const loadPlaytestTexts = (): Promise<void> => want('playtest');
 export const loadTeamTexts = (): Promise<void> => want('team');
-/** Resolves once late texts that were asked for are there or have failed: the late card then reports it. */
-export const lateTextsSettled = (): Promise<void> => wanted.has('late') ? loadLateTexts().catch(() => undefined) : Promise.resolve();
+export const loadAdminTexts = (): Promise<void> => want('admin');
+/** Resolves once every later part that was asked for is there or has failed: the late card then reports it. */
+export const lateTextsSettled = async (): Promise<void> => { await Promise.allSettled([...wanted].filter(part => part !== 'start').map(want)); };
 export const isLoaded = (l: Lang): boolean => [...wanted].every(part => hasPart(l, part));
 
 let current: Lang = DEFAULT_LANG;
@@ -105,7 +107,8 @@ export function onLangChange(cb: (l: Lang) => void): () => void {
 }
 
 /**
- * Startup loads only the start part of the chosen language (#2090, #2951). A miss first fetches that language's late part.
+ * Startup loads only the start part of the chosen language (#2090, #2951). A miss first fetches that language's late part
+ * and every other part a screen asked for in another language.
  * Complete catalogues share the German keys, so a miss after that is rare; the fallback tables then load once. The
  * listeners redraw on every arrival. A miss before the chosen language itself has arrived fetches nothing.
  */
@@ -117,12 +120,13 @@ function loadMissing(): void {
     missed.add(id);
     Promise.all(parts.map(part => loadPart(l, part))).then(() => { for (const cb of [...listeners]) cb(current); }, () => { missed.delete(id); });
   };
-  if (!hasPart(current, 'late')) { fetchOnce(current, ['late']); return; }
+  const own = [...new Set<Part>(['late', ...wanted])].filter(part => !hasPart(current, part));
+  if (own.length) { for (const part of own) fetchOnce(current, [part]); return; }
   for (const code of [FALLBACK_LANG, DEFAULT_LANG] as const) fetchOnce(code, ['start', 'late']);
 }
 
 function lookup(key: string): Msg | undefined {
-  const own = (code: Lang): Msg | undefined => loaded[code]?.start?.[key] ?? loaded[code]?.late?.[key] ?? loaded[code]?.playtest?.[key] ?? loaded[code]?.team?.[key];
+  const own = (code: Lang): Msg | undefined => loaded[code]?.start?.[key] ?? loaded[code]?.late?.[key] ?? loaded[code]?.playtest?.[key] ?? loaded[code]?.team?.[key] ?? loaded[code]?.admin?.[key];
   if (own(current) === undefined) loadMissing();   // also when a fallback table has the text: the active language's own must still come
   return fallbackValue(current, code => own(code as Lang));
 }
