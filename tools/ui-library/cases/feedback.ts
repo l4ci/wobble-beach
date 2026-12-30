@@ -9,7 +9,7 @@ import { toastPadFallback } from '../../../src/ui/components/pad-fallback-notice
 import { toastResultNotSaved } from '../../../src/ui/components/result-notice';
 import { SETS_ICON } from '../../../src/ui/cosmetic-tiles';
 import { t } from '../../../src/i18n';
-import { itQuests } from '../../../src/i18n/lang/it/quests';
+import { itQuestsLate } from '../../../src/i18n/lang/it/quests-late';
 import { itLateScreens } from '../../../src/i18n/lang/it/late-screens';
 import { itScreens } from '../../../src/i18n/lang/it/screens';
 
@@ -19,7 +19,7 @@ import { itScreens } from '../../../src/i18n/lang/it/screens';
  * all 8 and fails when another language is wider). Beside the two buttons it is the case that needs the most lines.
  */
 const WIDEST = {
-  questReady: (n: number) => itQuests['quests.ready'].replace('{n}', String(n)),
+  questReady: (n: number) => itQuestsLate['quests.ready'].replace('{n}', String(n)),
   loadFailed: itScreens['screens.common.loadFailed'], loadRetry: itScreens['screens.common.loadRetry'],
   claim: itLateScreens['screens.common.noticeClaim'], retry: itScreens['screens.common.noticeRetry'],
 } as const;
@@ -86,7 +86,7 @@ export const feedback: LibraryCase[] = [
       { state: 'action-merged-closed', selector: 'button[data-toast="action-merged"][data-ran="0"]', absent: '#toast .toast-item', act: () => { click('button[data-toast="action-merged"]'); click('#toast button.toast-close'); } },
     ],
     async mount({ card }) {
-      const [{ toast, holdToastTimers }, { unlockToastNote }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/components/achievement-row')]);
+      const [{ toast, holdToastTimers }, { unlockToastNote }] = await Promise.all([import('../../../src/ui/components/toast'), import('../../../src/ui/labels')]);
       const root = specimen(card, 'toast()');
       const row = document.createElement('div'); row.className = 'row'; root.append(row);
       const held = new URLSearchParams(location.search).get('hold-toasts') === '1';

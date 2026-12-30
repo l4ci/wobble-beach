@@ -84,6 +84,8 @@ function hostFixture(signedIn = false) {
 }
 let { app, S, tour, repo, applyColors, collectSettings, saveSettings, activateQuestProfile, settleQuestMatch, profileService,
   profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, recordGiveUp, settleQuestGiveUp, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture();
+// A fixed afternoon: a result before 05:00 unlocks the night achievement, and on real timers its notice arrives in a later test (#3124).
+beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 5, 15, 14) }); });
 beforeEach(() => {
   ({ app, S, tour, repo, applyColors, collectSettings, saveSettings, activateQuestProfile, settleQuestMatch, profileService,
     profileActions, buyItem, buySet, equipSet, createProfile, equipItem, equipRandom, rerollRandomPicks, rerollAfterQuit, refreshMenuBlobColor, recordProfileGame, recordGiveUp, settleQuestGiveUp, tourRecord, setProfileName, setProfileColor, setProfileCountry, setProfileDevice } = hostFixture());
@@ -118,6 +120,12 @@ it.each([['played', 3], ['given up', 3], ['with a point from the Head Start', 2]
   if (lost) recordProfileGame(1, stats); else profileService.recordGiveUp(0, stats);
   expect(S.stats[mine.id]).toEqual(after);   // the same match never pays or counts twice
   clearMatchVariant(S);
+});
+
+it('starts each test at 14:00 on a fake clock, without a notice of the test before (#3124)', () => {
+  expect(vi.isFakeTimers()).toBe(true);
+  expect(new Date().getHours()).toBe(14);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('unpaid bot result #2440 #2443 counts nothing and reserves rewards for the next paid game', async () => {
@@ -1705,7 +1713,7 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
   const before = structuredClone(S.stats[p.id]!);
   const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
   tickets.ended({ id: 'career', frames: [[idle, idle]], checksum: 1 });
-  if (route !== 'direct') { await new Promise(resolve => setTimeout(resolve, 0)); await queue.drain(); }
+  if (route !== 'direct') { await vi.advanceTimersByTimeAsync(0); await queue.drain(); }
   expect((await r.repo.loadStats(p.id)).careerStep ?? 0).toBe(0);
   expect(queue.pending(p.id)).toBe(0);
   facade.startOrRestart();
@@ -1713,9 +1721,9 @@ it.each(['direct', 'pending', 'retry'] as const)('confirms a %s career win befor
   expect(requested.at(-1)).toBe(CAREER_OPPONENTS[0]!.id);
   accepted = true; serverStep = 1;
   if (route === 'direct') finish(verdict);
-  await new Promise(resolve => setTimeout(resolve, 0)); await queue.drain();
+  await vi.advanceTimersByTimeAsync(0); await queue.drain();
   expect(await r.repo.loadStats(p.id)).toEqual({ ...before, careerStep: 1 });
-  S.match.phase = 'over'; facade.startOrRestart(); await new Promise(resolve => setTimeout(resolve, 0));
+  S.match.phase = 'over'; facade.startOrRestart(); await vi.advanceTimersByTimeAsync(0);
   expect(requested.at(-1)).toBe(CAREER_OPPONENTS[1]!.id);
   expect(refused).toEqual([]);
 });

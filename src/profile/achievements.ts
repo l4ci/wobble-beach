@@ -8,8 +8,8 @@ import { applyAward } from './economy';
 /** For stats-only catalogue queries with no inventory available. Mutation callers supply ownership explicitly. */
 const NO_OWNED: OwnedCounts = { wardrobe: 0, sets: 0 };
 
-/** `gold`: the claimable gold of the tier (0 for an achievement that pays none). */
-export interface AchievementUnlock { id: string; tier: number; title: string; icon: AchievementIconId; sub: string; gold: number }
+/** `gold`: the claimable gold of the tier (0 for an achievement that pays none). `title` and `sub` read late texts (#3122): the toast asks for them first. */
+export interface AchievementUnlock { id: string; tier: number; readonly title: string; icon: AchievementIconId; readonly sub: string; gold: number }
 
 /** Reached tier and tier gold come from the tier table the server shares (#1409). */
 export { achTier, achTierGold };
@@ -25,10 +25,13 @@ function unlocksBetween(before: Record<string, number>, st: ProfileStats, name: 
   for (const a of ACH) {
     const reached = achTier(a, st, owned), had = Number(before[a.id]) || 0;
     for (let tier = had; tier < reached; tier++) {
-      const [threshold, title] = a.tiers[tier]!;   // tier < reached <= tiers.length
+      const threshold = a.thresholds[tier]!;   // tier < reached <= thresholds.length
       const who = withName ? name + ' · ' : '';
-      const sub = who + (a.hidden ? t('screens.ach.secretUnlocked') : `${a.name} · ${a.fmt ? a.fmt(threshold) : threshold}`);
-      out.push({ id: a.id, tier: tier + 1, title, icon: a.ic, sub, gold: achTierGold(a, tier + 1) });
+      out.push({
+        id: a.id, tier: tier + 1, icon: a.ic, gold: achTierGold(a, tier + 1),
+        get title() { return a.tiers[tier]![1]; },
+        get sub() { return who + (a.hidden ? t('screens.ach.secretUnlocked') : `${a.name} · ${a.fmt ? a.fmt(threshold) : threshold}`); },
+      });
     }
   }
   return out;
@@ -94,7 +97,7 @@ export type AchStatus = Exclude<AchFilter, 'all'>;
 /** Row state of an achievement: every tier reached, some tiers reached, or none (a hidden, undiscovered one too). */
 export function achStatus(a: AchievementDef, st: ProfileStats, owned: OwnedCounts = NO_OWNED): AchStatus {
   const tier = achTier(a, st, owned);
-  return tier >= a.tiers.length ? 'done' : tier > 0 ? 'progress' : 'locked';
+  return tier >= a.thresholds.length ? 'done' : tier > 0 ? 'progress' : 'locked';
 }
 
 /** The achievements a filter keeps, in the given order. */
@@ -104,7 +107,7 @@ export function filterAchievements(defs: readonly AchievementDef[], filter: AchF
 
 /** Claimed tier of `a`: the stored field, never above the tier count; absent reads 0, so an old save can claim every reached tier. */
 export function achClaimed(a: AchievementDef, st: ProfileStats): number {
-  return Math.min(st.achClaims?.[a.id] ?? 0, a.tiers.length);
+  return Math.min(st.achClaims?.[a.id] ?? 0, a.thresholds.length);
 }
 
 /** Gold of unclaimed reached tiers, capped by the server tier when supplied; null means unknown (no claim yet). `kept`: see `achTierGold`. */
@@ -127,13 +130,13 @@ function tierGold(a: AchievementDef, from: number, to: number, kept = 0): number
  */
 export function claimCeiling(id: string, st: ProfileStats): number {
   const a = ACH.find(x => x.id === id);
-  return !a ? 0 : a.fromInventory ? a.tiers.length : achTier(a, st);
+  return !a ? 0 : a.fromInventory ? a.thresholds.length : achTier(a, st);
 }
 
 /** Gold of the tiers above `from` up to and including `to` of achievement `id`; 0 for an unknown id. Claim reconciliation pays a claim made only on the losing device with it. */
 export function claimGoldBetween(id: string, from: number, to: number, kept = 0): number {
   const a = ACH.find(x => x.id === id);
-  return a ? tierGold(a, Math.max(0, from), Math.min(to, a.tiers.length), kept) : 0;
+  return a ? tierGold(a, Math.max(0, from), Math.min(to, a.thresholds.length), kept) : 0;
 }
 
 /** Achievements with gold to claim; one claim button each. Undefined tiers use local rewards, null waits for the server. */
