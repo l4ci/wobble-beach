@@ -12,4 +12,7 @@ export const frTeam = {
   'team.newPlayer': 'Nouveau joueur',
   'team.note': 'Pas encore d’or, d’XP ni de progression de quêtes en 2 contre 2.',
   'team.change': '{place}, {name} : changer',
+  'team.online.left': 'L’autre personne est partie. Le match se termine sans vainqueur.',
+  'team.online.gaveUp': 'Tu as abandonné. Le match se termine sans vainqueur.',
+  'team.online.afk': 'Quelqu’un s’est absenté trop longtemps. Le match se termine sans vainqueur.',
 } satisfies Record<string, Msg>;

@@ -4,7 +4,9 @@ import { UNRATED, type MatchPolicy } from '../config/match-policy';
 import { freshOnlineConnection, type AppState, type OnlineConn } from './state';
 
 export type OnlineConnEvent =
-  | { type: 'reset' | 'searching' | 'connecting' | 'found' }
+  | { type: 'reset' | 'searching' | 'connecting' }
+  /** `policy`: a guest learns from the host's hello what kind of room it joined (#3000). */
+  | { type: 'found'; policy?: MatchPolicy }
   | { type: 'turnUnavailable'; reason: TurnRefusal }
   | { type: 'hosting'; privateRoom?: boolean; policy?: MatchPolicy }
   | { type: 'joining'; code: string; privateRoom?: boolean; policy?: MatchPolicy }
@@ -75,7 +77,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
         case 'seated': c.otherWaits = false; c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
         case 'roomCode': c.code = e.code; break;
         case 'connecting': c.otherWaits = false; c.phase = 'connecting'; break;
-        case 'found': c.phase = 'found'; break;
+        case 'found': c.phase = 'found'; if (e.policy) c.policy = e.policy; break;
         case 'turnUnavailable': c.turnUnavailable = e.reason; break;
         case 'pairType': c.pairType = e.value; break;
         case 'failed': c.phase = 'failed'; c.error = e.error; break;

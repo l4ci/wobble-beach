@@ -1,10 +1,13 @@
 import { FRIENDS_CAN_WATCH } from '../config/net';
 import { isBallId } from '../config/balls';
 import { DAYTIMES, SEASON_IDS, type Daytime, type SeasonId } from '../config/sky';
-import { samePlayRules, speedFactor, type RuleInputs } from '../config/rules';
+import { samePlayRules, speedFactor, type RuleInputs, type TeamRules } from '../config/rules';
+import { onlineTeam, type TeamOnline, type TeamPlace } from '../config/team';
+import { DIFF } from '../config/difficulty';
+import { TEAM_VERSION } from '../sim/tower-port';
 import { eventForWeek, isEventPlaylist, isObj, isPublicId, isSpectators, pickCustomRules, playerName, sameEventPlaylist, type EventPlaylist, type Spectators } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
-import { isMovesRules } from '../config/moves';
+import { isMovesRules, MOVES_STANDARD, sameMoves } from '../config/moves';
 import type { Channel } from './channel';
 import { HandshakeError } from './connect-error';
 import { startDelayMs } from './clock-align';
@@ -40,12 +43,25 @@ export function delayFor(rttMs: number, tickMs: number, variationMs = 0): number
 const rejectReason = (v: unknown): RejectReason => (v === 'version' ? 'version' : 'invalid');
 const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
+const isLineUp = (v: { seats: unknown; level: unknown }): v is TeamOnline => Array.isArray(v.seats) && v.seats.length === 2 && v.seats.every(p => oneOf([0, 1, 2, 3], p))
+  && v.seats[0] !== v.seats[1] && Number.isInteger(v.level) && DIFF[v.level as number] !== undefined;
+/** The line-up from a hello: a version this build plays, two places for two people, and bots exactly on the others. */
+function parseTeam(v: unknown): TeamRules | null {
+  if (!isObj(v) || v.v !== TEAM_VERSION || !isObj(v.online) || !isLineUp(v.online as { seats: unknown; level: unknown })) return null;
+  const team = onlineTeam(TEAM_VERSION, v.online as unknown as TeamOnline);
+  return `${v.bots}` === `${team.bots}` ? team : null;
+}
+
 /** Online rules from a hello, strict (a Bonus Run is never online): every Custom field present and one of its allowed values (the table in `@wobble/shared`). */
 export function parseRules(v: unknown): RuleInputs | null {
   if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom) || v.run !== undefined) return null;
   if (v.moves !== undefined && !isMovesRules(v.moves)) return null;   // the playtest moves (#2982): a version this build plays, every number in its range (#3063)
-  if (v.team !== undefined) return null;   // two against two (#3000) is not online yet: dropped, it would be played as one against one
   const custom = pickCustomRules(v.custom, false);
+  if (v.team !== undefined) {   // two against two (#3000) has one set of rules; anything else is refused, never played as one against one
+    const team = parseTeam(v.team);
+    if (!team || !custom || custom.on || v.turbo || v.setsMode !== 1 || !isMovesRules(v.moves) || !sameMoves(v.moves, MOVES_STANDARD)) return null;
+    return { mode: 'online', turbo: false, setsMode: 1, custom, moves: MOVES_STANDARD, team };
+  }
   return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom, ...(v.moves === undefined ? {} : { moves: typeof v.moves === 'object' ? { ...v.moves } : v.moves }) };
 }
 
@@ -124,6 +140,8 @@ export interface HostOptions {
   ticket?: string;
   /** Who may watch, for the guest to see. */
   spectators?: Spectators;
+  /** The line-up of a match of two against two changed (#3000), by either player. */
+  onTeam?(team: TeamRules): void;
 }
 
 export interface HandshakeHost {
@@ -133,8 +151,10 @@ export interface HandshakeHost {
   linkJoin(): string | null;
   /** How long this side waits after `start()` so that both begin together (#2925); 0 before `result` has resolved. */
   startDelayMs(): number;
-  /** Tells the guest to begin. Throws before `result` has resolved and after `close()`. */
-  start(): void;
+  /** Tells the guest to begin; returns what both play. Throws before `result` has resolved and after `close()`. */
+  start(): HandshakeResult;
+  /** Changes the host's own place or the level of the bots in a match of two against two (#3000). A place the guest has is not given away. */
+  setTeam(change: { place?: TeamPlace; level?: number }): void;
   /** Terminal and idempotent: stops listening and rejects every still-pending promise with `closed`. */
   close(): void;
 }
@@ -142,7 +162,8 @@ export interface HandshakeHost {
 export function hostHandshake(o: HostOptions): HandshakeHost {
   const tickMs = o.tickMs ?? 1000 / (60 * speedFactor(o.rules));
   // Everything negotiated is captured once, before `hello` goes out; later changes to `o` cannot split the two sides.
-  const rules = cloneRules(o.rules), seed = o.seed, daytime = o.daytime, seasons = [...o.seasons], own = cloneCosmetics(o.cosmetics);
+  let rules = cloneRules(o.rules);
+  const seed = o.seed, daytime = o.daytime, seasons = [...o.seasons], own = cloneCosmetics(o.cosmetics);
   const playlist = o.playlist ? { ...o.playlist } : undefined;
   if (playlist) {
     const event = isEventPlaylist(playlist) ? eventForWeek(playlist.weekId) : null;
@@ -153,14 +174,27 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
   const rtts: number[] = [];
   let guest: Cosmetics | null = null, guestLink: string | null = null, ready: HandshakeResult | null = null, failed = false, closed = false, waitMs = 0;
 
+  let started = false;
+  const offered = rules.team;
+  /** The host's word on the line-up; every change goes to the guest, also when it only confirms that a wish was not granted. */
+  const lineUp = (next: TeamOnline): void => {
+    if (!rules.team || started || closed) return;
+    const team = isLineUp(next) ? onlineTeam(rules.team.v, next) : rules.team;
+    rules = { ...rules, team };
+    // Before the welcome the guest has the line-up of the hello only: a change since then goes out with it.
+    if (guest) o.channel.send({ t: 'lineup', seats: [...team.online!.seats], level: team.online!.level });
+    o.onTeam?.(team);
+  };
   const ping = () => { const n = sentAt.size; sentAt.set(n, o.now()); o.channel.send({ t: 'ping', n }); };
   const off = o.channel.onMessage((msg: NetMsg) => {
+    if (msg.t === 'lineup' && guest && !failed && rules.team?.online) { lineUp({ ...rules.team.online, seats: [rules.team.online.seats[0], msg.seats[1]] }); return; }
     if (failed || ready) return;
     if (msg.t === 'reject') { failed = true; result.reject(new HandshakeError(rejectReason(msg.reason))); return; }
     if (msg.t === 'welcome' && !guest) {
       const cos = parseCosmetics(msg.cosmetics);
       if (!cos) { failed = true; o.channel.send({ t: 'reject', reason: 'invalid' }); result.reject(new HandshakeError('invalid')); return; }
       guest = cos;
+      if (rules.team?.online && rules.team !== offered) lineUp(rules.team.online);
       const id = isObj(msg.linkJoin) && typeof msg.linkJoin.id === 'string' && msg.linkJoin.id.length >= 1 && msg.linkJoin.id.length <= MAX_INVITE ? msg.linkJoin.id : null;
       guestLink = o.invite !== undefined ? id : null;   // a guest cannot claim a link join for a host that offered no token
       ping();
@@ -184,7 +218,13 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     start() {
       if (closed) throw new HandshakeError('closed');
       if (!ready) throw new Error('handshake: start() before the guest is ready');
+      started = true;
       o.channel.send({ t: 'start', delay: ready.delay, maxPredictionTicks: ready.maxPredictionTicks });
+      return rules.team ? { ...ready, rules: cloneRules(rules) } : ready;
+    },
+    setTeam({ place, level }) {
+      const now = rules.team?.online;
+      if (now) lineUp({ seats: [place ?? now.seats[0], now.seats[1]], level: level ?? now.level });
     },
     close() {
       if (closed) return;
@@ -199,6 +239,8 @@ export interface GuestOptions {
   /** Quick match and rematch: the only rules this guest accepts; any other hello is rejected as `invalid`. Code rooms leave it unset. */
   expectRules?: RuleInputs;
   expectPlaylist?: EventPlaylist;
+  /** The line-up of a match of two against two changed (#3000), by either player. */
+  onTeam?(team: TeamRules): void;
   /**
    * Runs on a valid `hello` before `welcome` goes out (#1329: the guest joins the host's server ticket, so the join precedes
    * `start`). Must settle on its own (bounded). A `HandshakeError` refuses the match on both sides; any other rejection counts as settled.
@@ -215,6 +257,8 @@ export interface HandshakeGuest {
   preview: Promise<HandshakePreview>;
   /** Resolves when the host sends `start`. */
   started: Promise<HandshakeResult>;
+  /** Asks the host for another place in a match of two against two (#3000); the answer comes with `onTeam`. */
+  choose(place: TeamPlace): void;
   close(): void;
 }
 
@@ -244,6 +288,11 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
         o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid');
       });
       else welcome();
+    } else if (msg.t === 'lineup' && accepted?.rules.team) {
+      if (!isLineUp(msg)) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
+      const team = onlineTeam(accepted.rules.team.v, msg);
+      accepted = { ...accepted, rules: { ...accepted.rules, team } };
+      o.onTeam?.(team);
     } else if (msg.t === 'ping' && accepted) {
       o.channel.send({ t: 'pong', n: msg.n });
     } else if (msg.t === 'start' && accepted) {
@@ -256,6 +305,10 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
   });
   return {
     preview: preview.promise, started: started.promise,
+    choose(place) {
+      const now = accepted?.rules.team?.online;
+      if (now && !done) o.channel.send({ t: 'lineup', seats: [now.seats[0], place], level: now.level });
+    },
     close() {
       if (closed) return;
       closed = true; done = true; off();

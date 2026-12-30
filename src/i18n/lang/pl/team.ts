@@ -12,4 +12,7 @@ export const plTeam = {
   'team.newPlayer': 'Nowy gracz',
   'team.note': 'W 2 na 2 nie ma jeszcze złota, XP ani postępu zadań.',
   'team.change': '{place}, {name}: zmień',
+  'team.online.left': 'Druga osoba wyszła. Mecz kończy się bez zwycięzcy.',
+  'team.online.gaveUp': 'Mecz poddany. Kończy się bez zwycięzcy.',
+  'team.online.afk': 'Ktoś był zbyt długo nieobecny. Mecz kończy się bez zwycięzcy.',
 } satisfies Record<string, Msg>;

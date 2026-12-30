@@ -12,4 +12,7 @@ export const trTeam = {
   'team.newPlayer': 'Yeni oyuncu',
   'team.note': '2’ye 2 maçlarda henüz altın, XP veya görev ilerlemesi yok.',
   'team.change': '{place}, {name}: değiştir',
+  'team.online.left': 'Diğer oyuncu ayrıldı. Maç kazanan olmadan bitti.',
+  'team.online.gaveUp': 'Pes ettin. Maç kazanan olmadan bitti.',
+  'team.online.afk': 'Bir oyuncu çok uzun süre uzakta kaldı. Maç kazanan olmadan bitti.',
 } satisfies Record<string, Msg>;

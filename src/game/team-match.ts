@@ -1,7 +1,7 @@
 import type { TeamRules } from '../config/rules';
-import type { TeamSeats } from '../config/team';
-import { COLORS } from '../data/colors';
-import type { TeamLook, TeamLooks } from '../profile/team-look';
+import type { TeamPlace, TeamSeats } from '../config/team';
+import { COLORS, type ColorName } from '../data/colors';
+import { botLook, type TeamLook, type TeamLooks } from '../profile/team-look';
 import type { ReplayDoc, ReplayMate } from '../storage/replay-codec';
 import type { MatchVariant, Session } from './state';
 
@@ -11,10 +11,25 @@ export function selectTeam(session: Session, bots: TeamRules['bots'], level: num
   session.matchVariant = { kind: 'team', bots, level, ...players };   // replaces a career match or a weekly event
 }
 
-/** The line-up while a team match is selected, else null. */
-export function teamMatch(session: Pick<Session, 'mode' | 'matchVariant'>): Extract<MatchVariant, { kind: 'team' }> | null {
+export type TeamMatch = Extract<MatchVariant, { kind: 'team' }>;
+/** The line-up while a team match is selected, or runs between two devices; else null. */
+export function teamMatch(session: Pick<Session, 'mode' | 'matchVariant'> & { online?: { team: TeamMatch | null } }): TeamMatch | null {
+  if (session.mode === 'online') return session.online?.team ?? null;
   const v = session.matchVariant;
-  return v?.kind === 'team' && session.mode !== 'online' && session.mode !== 'tournament' ? v : null;
+  return v?.kind === 'team' && session.mode !== 'tournament' ? v : null;
+}
+
+/** The four players of a match between two devices, the same on both: the people as the handshake shows them, `bot` names the others. */
+export function onlineTeamMatch({ bots, online }: TeamRules, colors: readonly [ColorName, ColorName], people: readonly [Pick<TeamLook, 'name' | 'skin'>, Pick<TeamLook, 'name' | 'skin'>], bot: string): TeamMatch | null {
+  if (!online) return null;
+  const taken = [...colors];
+  const look = (p: TeamPlace): TeamLook => {
+    const seat = online.seats.indexOf(p) as 0 | 1 | -1;
+    if (seat === -1) { const l = botLook(p, bot, taken); taken.push(l.color); return l; }
+    return { name: people[seat].name, color: colors[seat], skin: people[seat].skin };
+  };
+  const looks: TeamLooks = [look(0), look(1), look(2), look(3)];
+  return { kind: 'team', bots, level: online.level, looks };
 }
 
 /** What stands over the score for a side: both names. */
@@ -23,12 +38,19 @@ export const teamName = (looks: TeamLooks, side: number): string => `${looks[sid
 /** The teammates as a replay keeps them: what is not in the fields of the two sides. */
 export function replayMates(s: Session): Pick<ReplayDoc, 'mates'> {
   const looks = teamMatch(s)?.looks;
-  return looks ? { mates: [mateOf(looks[2]), mateOf(looks[3])] } : {};
+  return looks ? replayMatesOf(looks) : {};
 }
+export const replayMatesOf = (looks: TeamLooks): Required<Pick<ReplayDoc, 'mates'>> => ({ mates: [mateOf(looks[2]), mateOf(looks[3])] });
 const mateOf = ({ color, skin }: TeamLook): ReplayMate => ({ color: [COLORS[color][0], COLORS[color][1]], skin: { ...skin, parts: [...skin.parts] } });
 
 /** Gives the wobbles of a selected team match the colours of their places. */
 export function paintTeam(s: Session): void {
   const looks = teamMatch(s)?.looks;
   if (looks) s.match.blobs.forEach((b, p) => { [b.color, b.light] = COLORS[looks[p]!.color]; });
+}
+
+/** Where the wobble of local player `i` stands, on the usual court a pointer is on. Online two against two moves the own place on the wide one. */
+export function pointerBlobX(s: Pick<Session, 'online' | 'match'>, i: number): number {
+  const { rules, side, team } = s.online, seats = team && rules.team?.online?.seats;
+  return seats ? s.match.blobs[seats[side as Side]]!.x * W / TEAM_W : s.match.blobs[i]!.x;
 }

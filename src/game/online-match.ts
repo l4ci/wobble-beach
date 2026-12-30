@@ -9,6 +9,7 @@ import type { createLockstep } from '../net/lockstep';
 import { isAfkSettle, isPauseWire, type Cosmetics, type NetMsg, type PauseReason } from '../net/protocol';
 import type { createRunner } from '../net/runner';
 import type { switchChannel } from '../net/switch-channel';
+import { toSeats } from '../net/seats';
 import { checksumMatch } from '../sim/checksum';
 import { restartMatch } from '../sim/match';
 import { resetMatchInPlace } from '../sim/snapshot';
@@ -17,8 +18,9 @@ import type { InputFrame, MatchState, Side } from '../sim/types';
 import type { FramePair, InputLog } from '../sim/replay';
 import type { ReactionId } from '../config/reactions';
 import type { Profile } from '../config/types';
-import { speedFactor, type RuleInputs } from '../config/rules';
-import { TICK_HZ } from '../config/constants';
+import { speedFactor, type RuleInputs, type TeamRules } from '../config/rules';
+import { TEAM_W } from '../config/tower';
+import { TICK_HZ, W } from '../config/constants';
 import { MATCH_CHECKPOINT_STRIDE, eventForWeek, type Spectators, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { resetCamera } from './camera';
 import { handleSimEvents } from './effects-bridge';
@@ -27,6 +29,7 @@ import { showZoom } from './hud-state';
 import { isLive, matchConfig, resetMatchHud } from './match-rules';
 export { isLive } from './match-rules';
 import { assignOnlineSkins } from './skins';
+import { onlineTeamMatch, paintTeam } from './team-match';
 import { visibleFeatures } from '../profile/features';
 import type { createPauseControl } from './online-control';
 import type { PauseStart } from './pause-machine';
@@ -36,7 +39,7 @@ import { afkHolds, afkStep, type AfkEvent } from './afk-machine';
 import { afkEndView, evidenceOf } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineReach, OnlineView } from '../config/online-view';
-import type { OnlineEvent, ScoredDeparture } from './online-terminal';
+import type { AfkOutcome, OnlineEvent, ScoredDeparture } from './online-terminal';
 import { freshOnlineMatch, type AppState, type OnlineEnd, type OnlineMatchFields, type Session } from './state';
 import type { TickDeps } from './session';
 
@@ -181,6 +184,16 @@ const END_MESSAGES: Partial<Record<OnlineEnd, () => string>> = {
   left: () => t('online.msg.left'),
 };
 
+/**
+ * Two against two (#3000): an early end has no winner, whoever caused it. With both people on one side a win would go to the
+ * bots, and the player who stays did nothing for one either.
+ */
+const TEAM_END_MESSAGES: Partial<Record<OnlineEnd, () => string>> = {
+  afk: () => t('team.online.afk'), left: () => t('team.online.left'), peerGaveUp: () => t('team.online.left'), gaveUp: () => t('team.online.gaveUp'),
+  forfeit: () => t('online.msg.abandoned'), scoreless: () => t('online.msg.abandoned'), simultaneous: () => t('online.msg.abandoned'),
+};
+const withoutWinner = ({ id, evidence }: AfkOutcome): AfkOutcome => ({ kind: 'unscored', id, reason: 'untouched', evidence });
+
 /** Nobody is paused and the link is not lost: the one reset of the pause and reconnect fields. */
 function clearPause(o: Session['online']): void {
   o.pauseLocal = null; o.pauseRemote = null; o.pauseSince = null; o.reconnectSince = null;
@@ -207,7 +220,7 @@ function refreshPhase(o: Session['online']): void {
 function endOnline(o: Session['online'], reason: OnlineEnd, message = END_MESSAGES[reason]?.() ?? ''): void {
   if (!isLive(o.phase)) return;
   o.onEnd?.();
-  o.phase = 'ended'; o.endReason = reason; o.message = message; o.held = [];
+  o.phase = 'ended'; o.endReason = reason; o.message = (o.team && TEAM_END_MESSAGES[reason]?.()) || message; o.held = [];
   if (reason !== 'afk') { o.terminal.cancelAfk(); afkDispatch(o, { t: 'abort' }); }
   clearPause(o);
 }
@@ -301,7 +314,7 @@ function receive(app: AppState, msg: NetMsg): void {
   switch (msg.t) {
     case 'react':
       // Cosmetic and out of band: a stale match is dropped; the receiver runs its own gate, so a flooding peer shows at most what the gate allows.
-      if (msg.match === o.seed && visibleFeatures(app.session).reactions) app.session.reactions.send((1 - o.side) as Side, msg.id, o.now());
+      if (msg.match === o.seed && !o.team && visibleFeatures(app.session).reactions) app.session.reactions.send((1 - o.side) as Side, msg.id, o.now());
       break;
     case 'leave':
       if (msg.match !== o.seed) break;
@@ -347,7 +360,7 @@ function afkDispatch(o: Session['online'], event: AfkEvent): void {
       case 'begin': o.terminal.beginAfk(fx.epoch); break;
       case 'cancel': o.terminal.cancelAfk(); break;
       case 'commit': {   // both peers agreed: the match ends here, and a scored one reaches the rewards seam once (`tick`)
-        const out = fx.outcome;
+        const out = o.team ? withoutWinner(fx.outcome) : fx.outcome;
         if (!o.terminal.commitAfk(fx.epoch, out)) break;
         o.afkEnd = afkEndView(out);
         endOnline(o, 'afk', out.kind === 'scored' ? t('online.msg.afkWin', { name: o.cosmetics[out.winner].name }) : t(out.reason === 'untouched' ? 'online.msg.afkNone' : 'online.msg.afkTie'));
@@ -398,6 +411,7 @@ function checkDeadlines(app: AppState): void {
  * ran a tick once `verifiedThrough` (a tick index) reached it, so the leaver could commit that link.
  */
 export function departureCounts(o: Session['online'], match: MatchState, how: 'quit' | 'silent'): boolean {
+  if (o.team) return false;
   const e = evidenceOf(match);
   if (e.score.some(n => n > 0) || e.sets.some(n => n > 0) || e.setScores.some(p => p.some(n => n > 0))) return true;
   return o.conn.policy.scorelessDepartureCounts && (o.runner?.verifiedThrough ?? -1) >= DEPARTURE_VERIFIED[how];
@@ -511,7 +525,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
     ended: result => {
       if (!o.terminal.settle('pause')) return;   // an agreed AFK end is final
       afkDispatch(o, { t: 'abort' });
-      o.forfeitWinner = result.winner;
+      o.forfeitWinner = o.team ? null : result.winner;
       endOnline(o, result.reason, result.winner === null ? t(`online.msg.${result.reason === 'scoreless' ? 'scoreless' : 'simultaneous'}`) : t('online.msg.forfeit', { name: o.cosmetics[result.winner].name }));
     },
   });
@@ -519,11 +533,15 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
 
   resetMatchHud(app);
   const colors = onlineColors(o.cosmetics);
+  const team = o.rules.team ? onlineTeamMatch(o.rules.team, colors, o.cosmetics, t('menu.setup.bot')) : null, seats = o.rules.team?.online?.seats;
+  o.team = team;
+  if (team) for (const i of [0, 1] as const) colors[i] = team.looks![i].color;
   for (const i of [0, 1] as const) { s.resolvedColor[i] = colors[i]; [s.match.blobs[i].color, s.match.blobs[i].light] = COLORS[colors[i]]; }
-  resetFaces(s.faces); resetCamera(s.camera);
+  resetFaces(s.faces); resetFaces(s.mateFaces); resetCamera(s.camera);
   const cfg = matchConfig(app);
   resetMatchInPlace(s.match);
   restartMatch(s.match, cfg, rng);
+  paintTeam(s);
   s.matchIdentity++;
   s.weekendFactor = weekendFactor;
   assignOnlineSkins(app);
@@ -531,15 +549,17 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   s.playerLevels = [o.cosmetics[0].level, o.cosmetics[1].level];
   s.playerCountries = [o.cosmetics[0].country, o.cosmetics[1].country];
   s.lastAwards = [null, null]; s.giveUp = null;   // the online board must not read the give-up of a local match before it (#2410)
-  s.ballBySide = [o.cosmetics[0].ball, o.cosmetics[1].ball];
+  // A side with two people serves with the ball of the host, one with only bots with that of the other side.
+  const ballOf = (side: number) => o.cosmetics[seats ? Math.max(0, seats.findIndex(p => (p & 1) === side)) as 0 | 1 : side as Side].ball;
+  s.ballBySide = [ballOf(0), ballOf(1)];
   showZoom(s.hud, '3', '#ffffff');
 
   o.runner = createRunner({
     match: s.match, cfg, rng, channel: line,
-    lockstep, now, matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
+    lockstep, now, ...(seats ? { toPlaces: toSeats(seats) } : {}), matchId: result.seed, maxPredictionTicks: result.maxPredictionTicks,
     tickMs: 1000 / TICK_HZ / speedFactor(o.rules), startDelayMs, aligned,
     held: () => o.phase !== 'playing' || !o.control?.playing || afkHolds(o.afkProtocol, o.runner?.confirmedTicks ?? null),
-    sampleLocal: () => o.tickDeps!.controls()[0],   // set by `tick` before every runner tick
+    sampleLocal: () => { const f = o.tickDeps!.controls()[0]; return team && f.dragX !== null ? { ...f, dragX: Math.round(f.dragX * TEAM_W / W) } : f; },   // `tickDeps` set by `tick` before every runner tick; a pointer is on the usual court, the match on the wide one
     onInputs: (tick, inputs) => {
       afkDispatch(o, { t: 'inputs', tick, pair: inputs });
       // The ticket's chain takes the ticks that ran the sim: a frozen tick after the game over is no part of the log.
@@ -692,6 +712,8 @@ export interface OnlineMatch {
   /** Stops the runner's line to the other side, whichever way the match ended: the channel is the rematch handshake's now. */
   disposeRunner(): void;
   /** Before the match starts: what the status screen shows of the found opponent. */
+  /** The line-up of a room for two against two changed (#3000). */
+  lineUp(team: TeamRules): void;
   preview(result: { rules: RuleInputs; cosmetics: readonly [Cosmetics, Cosmetics]; playlist?: WeeklyEventDescriptor | null; spectators?: Spectators }): void;
   /** The server named the room's playlist while connecting; a live match keeps the playlist it began with. */
   learnPlaylist(event: WeeklyEventDescriptor | null): void;
@@ -730,6 +752,7 @@ export function onlineMatch(app: AppState): OnlineMatch {
         o.spectators = result.spectators;
         o.cosmetics = [structuredClone(result.cosmetics[0]), structuredClone(result.cosmetics[1])];
       },
+      lineUp: team => { const o = app.session.online; if (!isLive(o.phase)) o.rules = { ...o.rules, team }; },
       learnPlaylist: event => { const o = app.session.online; if (!isLive(o.phase)) o.playlist = event; },
     };
     matches.set(app, m);

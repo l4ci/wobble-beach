@@ -41,9 +41,9 @@ export const PLAYTEST_RULES: RuleInputs = { ...QUICK_RULES, moves: MOVES_STANDAR
 /** The same with the numbers that are active now (#3065). */
 export const playtestRules = (session: Pick<Session, 'playtestNumbers'>): RuleInputs => ({ ...PLAYTEST_RULES, moves: activeMoves(session) });
 
-/** Whether the match now playing is a playtest: against the bot, or online with the moves in the rules both sides agreed on. */
-export function isPlaytest(session: Pick<Session, 'mode' | 'matchVariant'> & { online: { rules: Pick<RuleInputs, 'moves'> } }): boolean {
-  return session.mode === 'online' ? session.online.rules.moves !== undefined : playtestLevel(session) !== null;
+/** Whether the match now playing is a playtest: against the bot, or online with the moves in the rules both sides agreed on. Two against two (#3000) always has the moves and is none. */
+export function isPlaytest(session: Pick<Session, 'mode' | 'matchVariant'> & { online: { rules: Pick<RuleInputs, 'moves' | 'team'> } }): boolean {
+  return session.mode === 'online' ? session.online.rules.moves !== undefined && !session.online.rules.team : playtestLevel(session) !== null;
 }
 
 /** The numbers the match now playing uses, where `isPlaytest` holds. */

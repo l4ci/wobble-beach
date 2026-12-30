@@ -24,7 +24,8 @@ export function localSkin(app: AppState, side: Side, bots: Session['botIdentitie
 /** Online: skin per side from the handshake cosmetics (`[host, guest]`); Purist mode shows the default skin here too. */
 export function assignOnlineSkins(app: AppState): void {
   const skinsOn = visibleFeatures(app.session).skins;
-  for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(app.session.online.cosmetics[i].skin) : defaultSkinRef();
+  const looks = teamMatch(app.session)?.looks;
+  for (const i of [0, 1] as const) app.session.skins[i] = skinsOn ? copy(looks ? looks[i].skin : app.session.online.cosmetics[i].skin) : defaultSkinRef();
 }
 
 /** Only the menu phase shows the menu figure: in a match skins and colours belong to its players, and a late purchase answer must not change them (#2709, #2739). */
