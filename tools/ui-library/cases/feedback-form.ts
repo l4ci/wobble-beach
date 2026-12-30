@@ -84,6 +84,7 @@ const askCase: LibraryCase = {
     const model = await screenModel(fixture, { profile: true, weeklyEvent: true, playHistory: { lastPlayedMode: 'bot', playCounts: { bot: 12, online: 0, '2p': 0, tournament: 0, bots: 0, event: 0, career: 0 } } });
     const home = mountHomeMenu(model.ctx);
     model.ctx.router.show('m-step1'); home.render();
+    document.getElementById('menubtn')!.classList.add('hidden');   // as in the game: no match to return to
     let card: { remove(): void } | null = null;
     ask = () => {
       card?.remove();

@@ -42,7 +42,7 @@ test('feedback form: the choice of the sender keeps the focus, and the thanks ta
 });
 
 // #3096: the card that asks by itself stands above the event and Again and leaves every other control of the home screen free.
-for (const [width, height] of [[1280, 800], [393, 852], [844, 390], [320, 568]] as const) {
+for (const [width, height] of [[1280, 720], [1280, 800], [1024, 768], [1920, 1080], [1280, 600], [1100, 620], [393, 852], [844, 390], [320, 568]] as const) {
   test(`question for a rating: fits and covers no control at ${width}x${height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
