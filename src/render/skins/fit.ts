@@ -41,6 +41,7 @@ const PART_FRAMES: Readonly<Record<string, Box>> = {
   // #2924: inside the shared head frame, but tall. An own envelope makes the wardrobe tile show the horns, the antenna balls and the two hats whole.
   dragonhood: { x0: -42, y0: -38, x1: 42, y1: 18 },
   alienantennae: { x0: -37, y0: -36, x1: 37, y1: 6 },
+  tuliphat: { x0: -34, y0: -42, x1: 34, y1: 16 },
   farmerhat: { x0: -48, y0: -29, x1: 48, y1: 15 },
   hardhat: { x0: -44, y0: -29, x1: 44, y1: 16 },
   // #2947: the cloth mask is tied at the back of the head; the two animal masks reach the cheeks; the squad helmet encloses the face, its neckerchief is tied at the back, the coat tails end beside the body; the foam beard frames the cheeks and the chin; the feelers and the sheriff hat show whole in the tile.

@@ -56,6 +56,7 @@ canvas-reaction-bubbles single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-sea-distances single-sheet-atom
 canvas-season-balls single-sheet-atom
+canvas-season-outfits single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-set-thumbnails single-sheet-atom
 canvas-visitors single-sheet-atom

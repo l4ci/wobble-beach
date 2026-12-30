@@ -3,6 +3,7 @@ import { extraAtRest } from '../../../src/config/arena-extras';
 import { ARENAS } from '../../../src/config/arenas';
 import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, DECORATED_WEEKS, EXTRA_POSES, EXTRA_STATES, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS, WEEK_SCREENS } from './canvas.decl';
 export { order } from './canvas.decl';
+import type { ColorName } from '../../../src/data/colors';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
 import { HOLIDAY_IDS, type HolidayId } from '../../../src/config/sky';
@@ -735,6 +736,34 @@ const canvasSeasonBalls: LibraryCase = {
   mount: () => ballsOnSkies('seasonBall', 'Cherry Blossom, Palm Island and Maple Leaf', ['blossom', 'palm', 'leaf']),
 };
 
+/** Each item of a long season alone on Orange, then its set in its own colour. */
+const SEASON_OUTFITS: Readonly<Record<string, { parts: readonly string[]; color?: ColorName }>> = {
+  tuliphat: { parts: ['tuliphat'] }, butterflywings: { parts: ['butterflywings'] }, dandelion: { parts: ['dandelion'] },
+  butterfly: { parts: ['tuliphat', 'dandelion', 'butterflywings'], color: 'Blumenwiese' },
+};
+const canvasSeasonOutfits: LibraryCase = {
+  ...decl('canvas-season-outfits'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · items of spring, summer and autumn', group: 'Canvas',
+  description: 'The items that are sold only in one long season (#3143), each alone and then as the set, from both sides. Small is the size in a match on a phone held sideways, large shows the drawing.',
+  sources: [{ file: 'src/render/blob.ts', symbol: 'drawBlob' }, { file: 'src/render/skins/registry.ts', symbol: 'resolveSkin' }],
+  owners: ['blob'], capabilities: 'Canonical renderer and item IDs; frozen geometry.',
+  expectations: decl('canvas-season-outfits').states.map(state => ({ state, selector: `canvas[data-outfit="${state}"][data-drawn="true"]` })),
+  async mount() {
+    const [{ drawBlob }, { mkBlob }, { PALETTES }, { resolveSkin }] = await Promise.all([
+      import('../../../src/render/blob'), import('../../../src/sim/blob'), import('../../../src/data/colors'), import('../../../src/render/skins/registry'),
+    ]);
+    const grid = sheet('Items of the long seasons · small and large · both sides');
+    for (const [id, { parts, color = 'Orange' }] of Object.entries(SEASON_OUTFITS)) for (const [size, scale] of [['small', 0.5], ['large', 2]] as const) {
+      const { canvas, paint } = figure(grid, 'outfit', `${id}-${size}`, 230 * scale, 150 * scale), palette = PALETTES[color];
+      paint.scale(scale, scale);
+      for (const idx of [0, 1]) {
+        const blob = mkBlob(60 + idx * 110, palette.base, palette.shade, ''); blob.y = 142;
+        drawBlob(paint, blob, idx, { shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette, look: { x: 115, y: 70 }, ball: RESTING_BALL, skin: resolveSkin({ id: 'bumps', parts: [...parts] }) });
+      }
+      drawn(canvas);
+    }
+  },
+};
+
 const WINTER_LOOKS = ['santa', 'elf', 'antlers', 'beard-hair', 'snowman', 'snowman-purist', 'white', 'gingerbread', 'gingerbread-orange'] as const;
 const canvasWinter: LibraryCase = {
   ...decl('canvas-winter'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · winter wardrobe', group: 'Canvas',
@@ -1053,7 +1082,7 @@ const canvasLooseParts: LibraryCase = {
   },
 };
 
-export const canvas: LibraryCase[] = [...hudBase, canvasCometBalls, canvasSeasonBalls, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaWeeks, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
+export const canvas: LibraryCase[] = [...hudBase, canvasCometBalls, canvasSeasonBalls, canvasSeasonOutfits, canvasSmashShake, canvasBallImpact, canvasReactionBubbles, canvasLooseParts, canvasHudLive, canvasHudMatchPoint, canvasHudResume, canvasInterpolation, canvasArenas, canvasArenaWeeks, canvasArenaEdges, canvasArenaScreens, canvasArenaActors, canvasArenaExtras, canvasVisitors, canvasSeaDistances, canvasDaytimes, canvasCrabs, canvasJellyfish, canvasOctopus, canvasSeasons, canvasBeach, canvasFaces, canvasMonocle, canvasGold, canvasPresentBall, canvasWinter, canvasPatterns, canvasSetThumbnails, canvasSantaBeard, canvasBeards];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = canvas;

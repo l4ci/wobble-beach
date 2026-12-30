@@ -26,7 +26,7 @@ export const caseDecls = [
   kase('wardrobe-season-no-sets', 'valentine-tab', 'no-set-section', 'season-items'),
   kase('wardrobe-theme-week', 'week-first', 'until-sunday', 'week-ball', 'week-sets', 'set-level', 'week-ball-bought'),
   kase('wardrobe-space-week', 'two-balls', 'space-sets'),
-  kase('wardrobe-season-spring', 'season-now', 'season-ball', 'fitting-sets', 'fitting-items', 'set-level'),
+  kase('wardrobe-season-spring', 'season-now', 'season-set', 'season-ball', 'fitting-sets', 'fitting-items', 'set-level'),
   kase('wardrobe-season-summer', 'season-now', 'season-ball', 'fitting-sets', 'fitting-items'),
   kase('wardrobe-season-autumn', 'season-tabs', 'season-now', 'season-ball', 'fitting-sets', 'fitting-items'),
   kase('wardrobe-theme-week-last-day', 'last-day', 'week-ball-owned', 'week-set-owned', 'week-set-buyable'),

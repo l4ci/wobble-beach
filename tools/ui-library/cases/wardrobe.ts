@@ -189,10 +189,10 @@ const wardrobeShowcases: LibraryCase[] = [
       ...invMeta, ...decl(`wardrobe-season-${id}`), title: `Wardrobe · ${title}`,
       description: `The category of a long season (#3143), with the ball of the season as its picture: first what is sold only now, then the sets and the single items that fit and stay on sale all year. ${id === 'spring' ? 'This new player still needs a level for the sets. ' : id === 'autumn' ? 'Halloween runs at the same time, so the second row has one button for each. ' : ''}${NOTE}`,
       expectations: [
-        ...id === 'spring' ? [{ state: 'set-level', selector: '#inv-grid [data-set="frog"] .inv-lock' }] : [],
+        ...id === 'spring' ? [{ state: 'season-set', selector: '#inv-grid > .inv-week-head + [data-set="butterfly"]' }, { state: 'set-level', selector: '#inv-grid [data-set="frog"] .inv-lock' }] : [],
         ...id === 'autumn' ? [{ state: 'season-tabs', selector: '#inv-subcats:not([hidden]) > [data-chip="seasonal:halloween"] + [data-chip="seasonal:autumn"].on img.cat-art' }] : [],
         { state: 'season-now', selector: `#inv-grid > .inv-week-head:first-child #inv-countdown[data-season="${id}"]` },
-        { state: 'season-ball', selector: `#inv-grid > .inv-tile.locked:has([data-part="${ball}"]) + #inv-season-sets` },
+        { state: 'season-ball', selector: `#inv-grid > .inv-tile.locked:has([data-part="${ball}"]):has(~ #inv-season-sets)` },
         { state: 'fitting-sets', selector: `#inv-grid > #inv-season-sets ${picks.sets.map(set => `+ [data-set="${set}"]`).join(' ')} + #inv-season-items` },
         { state: 'fitting-items', selector: `#inv-grid > #inv-season-items ${picks.items.map(part => `+ .inv-tile${fits(part)}`).join(' ')}:last-child` },
       ],
