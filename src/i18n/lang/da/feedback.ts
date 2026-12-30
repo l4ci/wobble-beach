@@ -12,6 +12,7 @@ export const daFeedback = {
   'feedback.rate.3': 'Okay',
   'feedback.rate.4': 'Godt',
   'feedback.rate.5': 'Super',
+  'feedback.notNow': 'Ikke nu',
   'feedback.textAsk': 'Hvad kan du lide? Hvad mangler der? (valgfrit)',
   'feedback.bugAsk': 'Hvad gik galt? Hvad gjorde du lige før?',
   'feedback.sendAs': 'Send som',

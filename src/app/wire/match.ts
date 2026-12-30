@@ -2,6 +2,7 @@ import { teamMatch } from '../../game/team-match';
 import { GROUND, W } from '../../config/constants';
 import { TEAM_W } from '../../config/tower';
 import { bonusRunLoader } from '../bonus-run-load';
+import { ratingAskLoader } from '../rating-ask-load';
 import { MATCH_ERROR_CODES, weekendBonusAt } from '@wobble/shared';
 import { createMatchDay, createSeasons } from '../seasons';
 import { createShowInputAssignments } from '../input-assignments';
@@ -35,6 +36,7 @@ import { createShowTournamentUi, releasePointerLock } from '../screen-actions';
 import * as G from '../../game/session';
 import { trialMatch } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
+import { isPlaytest } from '../../game/playtest';
 import { mathRng } from '../../sim/rng';
 import { matchPointSides } from '../../sim/rules';
 import { touchLimit } from '../../sim/side';
@@ -58,6 +60,7 @@ import type { SessionDeps } from '../../game/session';
 import type { EffectSinks } from '../../game/effects-bridge';
 import type { VisitGroup } from './visits';
 import type { MenuGroup } from './menu';
+import type { RoutingGroup } from './routing';
 import type { InputGroup } from './input';
 import type { OnlineGroup } from './online';
 import type { MatchScreens, ProfileScreens } from './screens';
@@ -110,7 +113,9 @@ interface MatchInputs {
   account: Pick<AccountGroup, 'matchTickets' | 'identity' | 'economy' | 'resultQueue' | 'resultRefused' | 'board' | 'careerWon'>;
   screens: Pick<MatchScreens, 'tournamentOverlay' | 'showControlHint'>;
   /** Read when the career or the match setup opens (#1852): the screens are mounted after this group. */
-  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'career' | 'lazy' | 'playtestScreen' | 'teamScreen' | 'bonusRunScreen'>;
+  profileScreens: Pick<ProfileScreens, 'adminScreen' | 'career' | 'lazy' | 'playtestScreen' | 'teamScreen' | 'bonusRunScreen' | 'feedbackScreen'>;
+  /** Built after this group. */
+  router: () => RoutingGroup['router'];
 }
 
 /** Match area: effects seed, season calendar, the session facade, its deps, the effect sinks and the debug hook. */
@@ -159,6 +164,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
   /** The server's economy is live for a profile seated in the match that would start now (#1346, #1540). */
   const liveSeat = (): boolean => [0, 1].some(i => { const p = seatProfile(i as Side); return !!p && !!h.account.economy?.live(p.id); });
   let startWait: StartWait | null = null;
+  const ratingAsk = ratingAskLoader(() => ({ session: S, router: h.router(), rate: rating => { h.profileScreens.feedbackScreen.open('m-step1', rating); } }));
   const lifecycle = createMatchLifecycle({
     recordPlay: () => recordStartedPlay(S, savePlayHistory), startQuests: () => startQuestMatch(profileAt),
     visitStart: mode => h.visits.visits.matchStart(mode), visitEnd: mode => h.visits.visits.matchEnd(mode),
@@ -166,6 +172,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     finish: winner => { if (S.mode === 'online') h.online.online.service?.recordReplay(); G.gameOver(app, winner, app.session.match.stats, deps); },
     rerollPicks: (kinds, opts) => { rerollRandomPicks(kinds, opts); }, releasePointer: releasePointerLock,
     trial: () => trialMatch(S) !== null, trialChanged: () => { session.trialChanged(); },
+    askRating: () => { if (!isPlaytest(S)) ratingAsk.finished(); }, dropRating: ratingAsk.started,   // a playtest has its own question (#2982)
   });
   const openMatches = createOpenMatches({ kv: localStorageKv(), now: () => Date.now(), session: S, profileIds: () => S.profiles.map(p => p.id), tab: tabId(), tickets, notStored: toastOpenMatchNotStored });
   h.core.onProfileDeleted(id => openMatches.dropProfile(id));
