@@ -104,7 +104,8 @@
   /* Can be bought now (#2804): a filled price tag with an ink edge, so it also differs in greyscale. On a tile it has the badge size (rule 10);
      under a colour swatch it stays a line of small text. That edge is a shadow and takes no room. */
   .inv-lock.buyable,.item-bar-strip .vsw small.buyable{width:fit-content;margin-inline:auto;padding-inline:6px;border-radius:999px;background:var(--sun);color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
-  .inv-tile .inv-lock.buyable{box-sizing:border-box;height:var(--badge-h);padding-inline:7px;border:2px solid var(--ink);font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px);box-shadow:none}
+  .inv-tile .inv-lock{box-sizing:border-box;height:var(--badge-h);font-size:var(--badge-font);line-height:var(--badge-h)}
+  .inv-tile .inv-lock.buyable{padding-inline:7px;border:2px solid var(--ink);line-height:calc(var(--badge-h) - 4px);box-shadow:none}
   /* Worn mark: a sun disc with a check, drawn, on the tile corner. */
   .inv-check{position:absolute;top:-14px;right:-10px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
   .inv-check::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;box-sizing:border-box;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
@@ -212,8 +213,7 @@
   .inv-scaled .inv-tile:not(.inv-set){--inv-lock-h:var(--badge-h);--inv-dots-h:calc(21px * var(--inv-scale,1))}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main{flex:1;justify-content:flex-start}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main > b{line-height:1.1;min-height:2.2em}
-  .inv-scaled .inv-tile:not(.inv-set) .inv-lock{display:block;height:var(--inv-lock-h)}
-  .inv-scaled .inv-tile:not(.inv-set) .inv-lock:not(.buyable){line-height:var(--inv-lock-h)}
+  .inv-scaled .inv-tile:not(.inv-set) .inv-lock{display:block}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main:not(:has(.inv-lock))::after{content:"";flex:none;height:var(--inv-lock-h)}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-dots{min-height:var(--inv-dots-h);margin-top:0;align-content:flex-start}
   .inv-scaled .inv-tile:not(.inv-set):not(:has(> .inv-dots))::after{content:"";flex:none;height:var(--inv-dots-h)}
@@ -262,7 +262,7 @@
   .ob-language{position:fixed;top:max(12px,var(--safe-area-top));right:max(12px,var(--safe-area-right));z-index:4;display:flex;align-items:center;gap:6px}
   .ob-language > span{display:flex;width:28px;height:28px}
   .ob-language svg{width:100%;height:100%}
-  #ob-lang{min-height:44px;max-width:calc(calc(100 * var(--vw)) - 64px)}
+  #ob-lang{max-width:calc(calc(100 * var(--vw)) - 64px)}
   .cardwrap .ob-choices{position:static;flex-direction:column;align-items:stretch;justify-content:center}
   /* Legal links (#2317): the last line under the buttons of every view, left, so start, profile, login and mail show them at one place. */
   #ob-loginview > .actions > [hidden]{display:none}
@@ -270,7 +270,6 @@
   /* The input on a phone is one joined strip (#3077). */
   #ob-dev > .strip-opt.off{opacity:.45}
   #ob-dev > .strip-opt{padding-block:0}   /* the icon stands above the word on a phone; the strip stays 40 px high */
-  @media (orientation:landscape) and (max-height:400px){#ob-dev.strip{--ctl-h:2rem}}   /* no spare height there: the form must not scroll (#2317), and its X must stay clear of the language list */
   @container app-viewport (max-width:360px){#ob-dev > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}
   /* Profile rows (#2317): more room between them. The name row stays one line on a phone, the dice on the input's line. */
   #ob-profile > .row{margin-block:10px}
@@ -320,9 +319,13 @@
     #ob-profile > .row > #ob-country{flex:1 1 auto;min-width:0}
     #ob-profile > .actions{--ob-foot-pad:8px;padding-top:6px;padding-bottom:var(--ob-foot-pad)}
   }
-  /* Lower still: the space above the footer gives the title its room, so the form does not scroll. */
-  @media (orientation:landscape) and (max-height:374px){
-    #ob-profile > .actions{margin-top:4px}
+  /* Lower still: the links stand beside the buttons, and the title, the rows and the footer stand closer, so the form does not scroll while its
+     controls keep their 40 px. */
+  @media (orientation:landscape) and (max-height:400px){
+    #ob-profile > .ob-title{margin-bottom:0;padding-top:6px}
+    #ob-profile > .row{margin-block:3.25px}
+    #m-onboard #ob-profile > .actions{margin-top:0}
+    #m-onboard .actions:not(.ob-choices) > .legal-links{flex:0 1 auto;order:-1;align-self:center;margin:0 auto 0 0}
   }
   /* Narrower still: the title needs the full width for its one line, so the wobble stands under it. */
   @media (orientation:landscape) and (max-height:500px) and (max-width:720px){

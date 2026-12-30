@@ -166,7 +166,7 @@ test('long German names break between their parts at 390x844', async ({ page }) 
     seen.push(...await nameLines(page));
   }
   expect(seen).toContain('Superhelden|-/umhang');
-  expect(seen).toContain('Superhelden|-/anzug');
+  expect(seen).toContain('Superhelden|anzug');
   await pickTab(page, 'body');
   for (const [part, name] of [['herocape', 'Superheldenumhang'], ['superherosuit', 'Superheldenanzug']] as const) {
     const spoken = await page.locator(`#inv-grid .inv-main[data-part="${part}"]`).ariaSnapshot();

@@ -26,12 +26,15 @@
      thumb are painted, and they stay in the middle. */
   #menu .menu-style .range-number input[type=range]{height:44px;margin-block:calc((var(--ctl-h) - 44px) / 2)}
   /* A field and a select have no `::before` either (#3088, #3078): they are 44 px high themselves, a transparent border around the painted
-     pill, taken back by the margin. The pill keeps its 40 px and its ink edge: the base colour is the edge, the white lies on it as a
+     pill, taken back by the margin; the padding makes up for the missing side border. The pill keeps its 40 px and its ink edge: the base colour is the edge, the white lies on it as a
      middle part and two round ends (an inner shadow over a white fill would let the white shine through the outer curve). */
   #menu :is(.menu-style,.board) :is(select,input:is([type=text],[type=email],[type=search],:not([type]))){--end:radial-gradient(circle,#fff calc(var(--ctl-h) / 2 - 3.5px),transparent calc(var(--ctl-h) / 2 - 2.5px));
-    height:44px;margin-block:calc((var(--ctl-h) - 44px) / 2);border-width:calc((44px - var(--ctl-h)) / 2) 0;border-color:transparent;
+    height:44px;margin-block:calc((var(--ctl-h) - 44px) / 2);border-width:calc((44px - var(--ctl-h)) / 2) 0;border-radius:calc(var(--ctl-h) / 2)/22px;border-color:transparent;padding-inline:calc(var(--pad-start,.875rem) + 3px) calc(var(--pad-end,.875rem) + 3px);
     background:var(--chev,linear-gradient(transparent,transparent)) right 15px center/12px 8px,var(--end) left/var(--ctl-h) 100%,var(--end) right/var(--ctl-h) 100%,linear-gradient(#fff,#fff) center/calc(100% - var(--ctl-h)) calc(100% - 6px),var(--ink);background-repeat:no-repeat;background-clip:padding-box}
-  #menu :is(.menu-style,.board) select{--chev:var(--select-chevron)}
+  #menu :is(.menu-style,.board) select{--chev:var(--select-chevron);--pad-end:2rem}
+  #menu .fr-search input{--pad-start:44px;--pad-end:48px}
+  #menu .fr-search input:placeholder-shown{--pad-end:14px}
+  #m-step2 .who input{--pad-start:var(--ctl-pad);--pad-end:var(--ctl-pad)}
   /* Focus recolours the painted edge, as on every bordered control (focus.css); the third ID outweighs the rule there. */
   #menu#menu :is(.menu-style,.board) :is(select,input:is([type=text],[type=email],[type=search],:not([type]))):is(:focus-visible,.focus),#menu#menu.kb :is(.menu-style,.board) :is(select,input:is([type=text],[type=email],[type=search],:not([type]))):focus{border-color:transparent;background-color:var(--focus)}
   /* Borderless controls: the gap counts from the padding box. */
@@ -67,6 +70,9 @@
   /* In the profile and login footers the buttons sit at the right, so nothing touches the links from above: they reach down
      through the footer's bottom padding to its edge, which is the card's clip edge. */
   #m-onboard .ob-body > .actions > .legal-links a{--hit-bottom:calc(-1 * var(--ob-foot-pad, var(--space-5)))}
+  /* A low wide screen has the links beside the buttons. */
+  @media (max-height:500px){#m-onboard .pclose{--hit-top:-1px}}   /* the language list ends just above the X */
+  @media (orientation:landscape) and (max-height:400px){#m-onboard .ob-body > .actions:not(.ob-choices) > .legal-links a{--hit-top:-14px;--hit-bottom:-14px}}
   /* The tab row clipped its tabs on both axes; clip only sideways so the tabs' extenders reach above and below the row. */
   .tabrow{overflow:visible;overflow-x:clip}
 }

@@ -18,7 +18,7 @@
   .lb-split{flex:1 1 auto;min-height:0;display:grid;grid-template:minmax(min-content,1fr)/264px minmax(0,1fr);gap:16px;padding:2px var(--px) 0;overflow-y:auto;overscroll-behavior:contain}
 
   /* The podium stands on the sand of its picture. In the flow, so the picture grows with the names and a flag never leaves it. */
-  .beach.lb-stage{--h1:112px;--h2:80px;--h3:56px;--flag:36px;--pole:74px;--fig:104px;--digit:32px;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:14px;padding:8px 8px 10px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);background:#4fb4f2}
+  .beach.lb-stage{--h1:112px;--h2:80px;--h3:56px;--flag:36px;--pole:74px;--fig:104px;--digit:32px;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:14px;padding:8px 8px 10px;border:3px solid var(--ink);border-radius:16px;background:#4fb4f2}
   .lb-stage > .beach-back{inset:auto 0 0;height:auto;aspect-ratio:1}
   /* The room over the steps is that of a wobble in the middle, so flags and wobbles take the same height (#2936). */
   .lb-steps{position:relative;display:grid;grid-template:minmax(calc(var(--h1) + var(--fig) - 4px),auto) auto/repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
