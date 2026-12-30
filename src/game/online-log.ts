@@ -3,7 +3,11 @@ import { DEFAULT_BALL, isBallId, legacyBallIndex, type BallId } from '../data/ba
 import { setDaytimes, type Daytime } from '../data/daytime';
 import type { SeasonId } from '../data/seasons';
 import { checksumMatch } from '../sim/checksum';
-import { configFromRules, type InputLog } from '../sim/replay';
+import { configFromRules, type FramePair, type InputLog, type PlaceFrames } from '../sim/replay';
+import { toSeats } from '../net/seats';
+import { courtSide, type TeamOnline } from '../config/team';
+import { t } from '../i18n';
+import { onlineTeamMatch, replayMatesOf, teamName } from './team-match';
 import { newMatchState, restartMatch, stepMatch } from '../sim/match';
 import { seededRng } from '../sim/rng';
 import type { Cosmetics } from '../net/protocol';
@@ -19,7 +23,7 @@ import type { MatchState, Side } from '../sim/types';
 import type { AppState, OnlineEnd } from './state';
 
 /** The file an online match leaves: an `InputLog` that `replayMatch` plays bit for bit, plus where it came from and how it ended. */
-export interface OnlineLog extends InputLog {
+export interface OnlineLog extends InputLog<PlaceFrames> {
   format: 'wobble-input-log';
   /** 1: no sky fields (logs from before the shared scenery); 2: `daytime` and `seasons` are the host's sky. */
   v: 1 | 2;
@@ -48,6 +52,9 @@ export interface OnlineLog extends InputLog {
 
 /** The seed of the match both devices play, or null before it runs. */
 export const onlineSeed = (app: AppState): number | null => (isLive(app.session.online.phase) && app.session.online.lockstep ? app.session.online.seed >>> 0 : null);
+/** The inputs as the simulation took them: of both people, or of the four places of a team match (#3000). */
+const framesOf = (pairs: FramePair[], team: TeamOnline | undefined): PlaceFrames[] => team ? pairs.map(toSeats(team.seats)) : pairs;
+
 /**
  * The log of the online match that just ended, or null (no match, one still running, or left). It is built on demand
  * from the lockstep, which keeps both sides' frames anyway, so a rematch's new `startOnline` replaces it with its own.
@@ -60,8 +67,8 @@ export function onlineMatchLog(app: AppState): OnlineLog | null {
     format: 'wobble-input-log', v: 2,
     seed: o.seed,
     rules: matchReplayRules(s),   // the handshake rules, as the live match played them
-    frames: o.lockstep.framesThrough(o.runner.stepped),
-    build: o.build, daytime: o.daytime, seasons: [...o.seasons], side: o.side, ballBySide: [o.cosmetics[0].ball, o.cosmetics[1].ball], delay: o.delay,
+    frames: framesOf(o.lockstep.framesThrough(o.runner.stepped), o.rules.team?.online),
+    build: o.build, daytime: o.daytime, seasons: [...o.seasons], side: o.side, ballBySide: o.team ? [...s.ballBySide] : [o.cosmetics[0].ball, o.cosmetics[1].ball], delay: o.delay,
     names: [o.cosmetics[0].name, o.cosmetics[1].name],
     cosmetics: structuredClone(o.cosmetics),
     end: {
@@ -88,20 +95,22 @@ export function withPeerPublicId(log: OnlineLog, confirmed: string | null): Onli
 /** Convert only a normally settled duel; rebuild point marks from the confirmed input stream. */
 export function replayFromOnlineLog(log: OnlineLog, meta = { id: `online-${log.build}-${log.seed}-${log.end.checksum}`, createdAt: 0 }): ReplayDoc | null {
   if (log.end.reason !== 'over') return null;
-  const colors = onlineColors(log.cosmetics).map(c => [...COLORS[c]]) as [[string, string], [string, string]];
-  const rng = seededRng(log.seed), cfg = configFromRules(log.rules, log.names);
-  const match = newMatchState(colors, log.names), recorder = new ReplayRecorder();
+  const own = onlineColors(log.cosmetics), team = log.rules.team ? onlineTeamMatch(log.rules.team, own, log.cosmetics, t('menu.setup.bot')) : null, looks = team?.looks;
+  const colors = (looks ? [looks[0].color, looks[1].color] as const : own).map(c => [...COLORS[c]]) as [[string, string], [string, string]];
+  const names: [string, string] = looks ? [teamName(looks, 0), teamName(looks, 1)] : log.names;
+  const rng = seededRng(log.seed), cfg = configFromRules(log.rules, names);
+  const match = newMatchState(colors, names), recorder = new ReplayRecorder();
   match.frame = log.initialFrame ?? 0;
   const opening = log.daytime;
   const lights = opening && setDaytimes(log.rules, log.seed, () => opening);
-  recorder.start(log.seed, log.rules, { ...meta, build: log.build, names: log.names, countries: [countryCode(log.cosmetics[0].country, 'XX'), countryCode(log.cosmetics[1].country, 'XX')],
-    ownSide: log.side, initialFrame: match.frame, skins: log.cosmetics.map(c => c.skin) as ReplayDoc['skins'],
+  recorder.start(log.seed, team ? { ...log.rules, team: { v: log.rules.team!.v, bots: team.bots } } : log.rules, { ...meta, build: log.build, names, countries: looks ? ['XX', 'XX'] : [countryCode(log.cosmetics[0].country, 'XX'), countryCode(log.cosmetics[1].country, 'XX')],
+    ownSide: courtSide(log), initialFrame: match.frame, skins: (looks ? [looks[0], looks[1]] : log.cosmetics).map(c => c.skin) as ReplayDoc['skins'], ...(looks ? replayMatesOf(looks) : {}),
     faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors, ballStyle: legacyBallIndex(log.ballBySide[0]), ballBySide: [...log.ballBySide],
     ...(lights && log.seasons ? { scenery: {
       arena: matchArena(log.rules.custom, log.seed), daytime: lights[0]!, seasons: [...log.seasons],
       later: lights.slice(1),
     } } : {}),
-    ...replayPublicIds([log.cosmetics[0].publicId ?? null, log.cosmetics[1].publicId ?? null]) }, rng);
+    ...(looks ? {} : replayPublicIds([log.cosmetics[0].publicId ?? null, log.cosmetics[1].publicId ?? null])) }, rng);   // a side of a team match is no single person
   restartMatch(match, cfg, rng);
   for (const frames of log.frames) recorder.record(frames, stepMatch(match, cfg, frames, rng), match);
   if (match.phase !== 'over' || checksumMatch(match) !== log.end.checksum) return null;

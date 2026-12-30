@@ -1,5 +1,8 @@
 import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
+import { TEAM } from '../../../src/sim/team';
+import { installTeam } from '../../../src/sim/tower-port';
+import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { createTournamentRooms, type TourConn } from '../../../packages/server/src/tournament-rooms';
 import { decodeChallengeRules, encodeChallengeRules, weeklyEventAt, type TourServerMsg } from '@wobble/shared/protocol';
@@ -32,7 +35,7 @@ export const RULES = { mode: 'online' as const, turbo: true, setsMode: 1 as cons
 export const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const TICK = 1000 / 60;
 
-export interface Device { /** Crouches from now on (#2982). */ low?: boolean; /** Loads the moves of a playtest (#2982). */ moves?: () => Promise<unknown>; side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number; /** What the server says about a ticket; undefined: no account. */ ticketEnd?: OnlineReturnsDeps['result'] }
+export interface Device { /** Crouches from now on (#2982). */ low?: boolean; /** Loads the moves of a playtest (#2982). */ moves?: () => Promise<unknown>; /** The ticket routes, for a signed-in player (#3000). */ tickets?: TicketClient; side: Side; kv: Map<string, string>; key: RTCCertificate | null; locked: Page | null; storeWorks: boolean; /** The win streak that the running match holds back; undefined: no profile plays. */ held?: number; /** How far the clock of the device was moved (ms). */ clock?: number; /** What the server says about a ticket; undefined: no account. */ ticketEnd?: OnlineReturnsDeps['result'] }
 export interface Page { app: AppState; svc: OnlineService; returns: OnlineReturns; alive: boolean; hide(): void; tick(): void; opened: boolean[]; build: string; cup: OnlineTournament | null }
 
 /** Builds the tournament of a page in another way than the plain client. */
@@ -55,7 +58,7 @@ function open(net: Net, dev: Device, seed: number, build = 'b', halls: Halls | n
     certificate: () => Promise.resolve(own), adopt: c => { own = c; }, comeBack: x => page.svc.comeBack(x), cancel: () => { page.svc.leave(); }, cup: () => page.cup, result: dev.ticketEnd,
   });
   page.svc = createOnlineService({
-    app, signalUrl: 'ws://x', playtestCode: () => dev.moves?.() ?? Promise.resolve(installMoves(MOVES)), build: () => page.build, now: () => Date.now(), rng: seededRng(seed + 1), openMatch: resumed => { opened.push(resumed); }, changed() {}, download() {}, startBot() {}, notify() {}, returns: () => page.returns,
+    app, signalUrl: 'ws://x', playtestCode: () => dev.moves?.() ?? Promise.resolve(installMoves(MOVES)), teamCode: () => { installMoves(MOVES); installTeam(TEAM); return Promise.resolve(); }, ...(dev.tickets ? { tickets: dev.tickets } : {}), build: () => page.build, now: () => Date.now(), rng: seededRng(seed + 1), openMatch: resumed => { opened.push(resumed); }, changed() {}, download() {}, startBot() {}, notify() {}, returns: () => page.returns,
     net: { connectSignaling: () => (page.alive ? net.connectSignaling(dev.side) : silent), connectPeer, certificate: () => Promise.resolve(own) },
   });
   if (halls) page.cup = wire ? wire(page, halls.connect(page, dev.side)) : halls.open(page, dev.side);

@@ -10,7 +10,10 @@ import { createAppState, type AppState } from '../../../src/game/state';
 import { isPlaytest, PLAYTEST_RULES, playtestRules } from '../../../src/game/playtest';
 import { MOVE_NUMBERS } from '../../../src/config/moves';
 import { MOVE_NUMBER_NAMES } from '@wobble/shared/protocol';
+import { onlineTeam } from '../../../src/config/team';
 import { MOVES } from '../../../src/sim/moves';
+import { TEAM as TEAM_CODE } from '../../../src/sim/team';
+import { installTeam } from '../../../src/sim/tower-port';
 import { MOVES_STANDARD } from '../../../src/config/moves';
 import { installMoves } from '../../../src/sim/moves-port';
 import { seededRng } from '../../../src/sim/rng';
@@ -1537,6 +1540,74 @@ it('reads the path and the silence of the link in use, and neither without a lin
   await flush();
   await expect(t.svc.linkPath()).resolves.toEqual({ kind: 'lan', transport: 'udp' });
   expect(t.svc.silentMs()).toBe(1700);
+});
+
+describe('a room for two against two (#3000)', () => {
+  const TEAM: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(1, { seats: [0, 1], level: 1 }) };
+  const COS = { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null };
+  const code = () => vi.fn(() => { installMoves(MOVES); installTeam(TEAM_CODE); return Promise.resolve(); });
+  const make = (extra: Partial<OnlineDeps> = {}) => setup(undefined, undefined, undefined, undefined, { teamCode: code(), ...extra });
+  type Fake = ReturnType<typeof handChannel>;
+  const answer = async (ch: Fake): Promise<void> => {
+    await flush(); ch.deliver({ t: 'welcome', cosmetics: COS });
+    for (let n = 0; n < 5; n++) ch.deliver({ t: 'pong', n });
+    await flush();
+  };
+
+  it('the host picks places and level before and after the guest came, and starts an unpaid match with them', async () => {
+    const t = make(), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.host(TEAM); await flush();
+    t.svc.lineUp({ place: 2 });
+    expect(o.rules.team!.online).toEqual({ seats: [2, 1], level: 1 });
+    t.attempts[0]!.opts.onRoom!('ABCD'); t.attempts[0]!.resolve(link); await answer(ch);
+    expect(ch.sent.find(m => m.t === 'hello')).toMatchObject({ rules: { team: { online: { seats: [2, 1] } } } });
+    expect(o.conn.policy).toMatchObject({ ticket: 'none', pays: false, rematch: true });
+    t.svc.lineUp({ level: 2 }); ch.deliver({ t: 'lineup', seats: [2, 0], level: 0 });
+    expect(o.rules.team!.online).toEqual({ seats: [2, 0], level: 2 });
+    t.svc.start(); await flush();
+    expect(o.phase).toBe('playing'); expect(o.team!.bots).toEqual([false, true, false, true]); expect(o.team!.level).toBe(2);
+    t.svc.leave();
+  });
+
+  it('a guest loads the code first, asks for a place and plays what the host answers, unpaid as well', async () => {
+    const teamCode = code(), t = make({ teamCode }), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.join('ABCD'); await flush(); t.attempts[0]!.resolve(link); await flush();
+    ch.deliver({ t: 'hello', build: 'b', seed: 5, daytime: 'dusk', seasons: [], cosmetics: COS, rules: TEAM } as unknown as NetMsg); await flush();
+    expect(teamCode).toHaveBeenCalledTimes(1);
+    expect(o.conn.policy).toMatchObject({ ticket: 'none', pays: false });
+    t.svc.lineUp({ place: 3, level: 2 });
+    expect(ch.sent.at(-1)).toEqual({ t: 'lineup', seats: [0, 3], level: 1 });
+    ch.deliver({ t: 'lineup', seats: [0, 3], level: 1 });
+    expect(o.rules.team!.online!.seats).toEqual([0, 3]);
+    ch.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 }); await flush();
+    expect(o.phase).toBe('playing'); expect(o.team!.bots).toEqual([false, true, true, false]);
+    t.svc.leave();
+  });
+
+  it('a rematch keeps the line-up and asks for no ticket; an ordinary room asks for one', async () => {
+    const plain: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
+    for (const rules of [TEAM, plain]) {
+      const issue = vi.fn(() => Promise.resolve({ ok: false, status: 0, error: 'network', reason: null, retryAfterMs: null }));
+      const t = make({ tickets: { usable: () => true, issue } as unknown as OnlineDeps['tickets'] }), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+      t.app.session.profile = { id: 'p', name: 'Mia', ball: 'ball:logo', color: 'Orange', country: 'DE', device: 'auto', skin: { id: 'bumps', parts: [] }, inventory: [] } as unknown as typeof t.app.session.profile;
+      t.svc.host(rules); await flush(); t.attempts[0]!.opts.onRoom!('ABCD'); t.attempts[0]!.resolve(link); await answer(ch);
+      if (rules.team) { t.svc.lineUp({ place: 2, level: 0 }); ch.deliver({ t: 'lineup', seats: [2, 3], level: 0 }); }
+      t.svc.start(); await flush(); expect(o.phase).toBe('playing');
+      ch.deliver({ t: 'giveUp', match: o.seed }); issue.mockClear();
+      t.svc.rematch(); await flush(); await answer(ch); await vi.advanceTimersByTimeAsync(1500);
+      expect(o.phase).toBe('playing'); expect(ch.sent.filter(m => m.t === 'hello')).toHaveLength(2);
+      expect(o.rules.team?.online).toEqual(rules.team ? { seats: [2, 3], level: 0 } : undefined);
+      expect(issue).toHaveBeenCalledTimes(rules.team ? 0 : 1);
+      t.svc.leave();
+    }
+  });
+
+  it('without the code nobody joins such a match', async () => {
+    const t = make({ teamCode: () => Promise.reject(new Error('offline')) }), link = fakeLink(), ch = link.channel as Fake;
+    t.svc.join('ABCD'); await flush(); t.attempts[0]!.resolve(link); await flush();
+    ch.deliver({ t: 'hello', build: 'b', seed: 5, daytime: 'dusk', seasons: [], cosmetics: COS, rules: TEAM } as unknown as NetMsg); await flush();
+    expect(ch.sent.map(m => m.t)).not.toContain('welcome'); expect(t.app.session.online.phase).toBe('idle');
+  });
 });
 
 describe('online playtest (#2982)', () => {

@@ -4,6 +4,15 @@ import { readOnlineReturn, writeOnlineReturn } from '../../../src/game/online-re
 import { checksumMatch } from '../../../src/sim/checksum';
 import { settledTicket } from '../../../src/app/online/return-app';
 import { onlineReturnTexts } from '../../../src/ui/components/online-return-texts';
+import { createMatchSettlement, type MatchSettlementDeps } from '../../../src/app/match-settlement';
+import type { TicketClient } from '../../../src/app/online/match-ticket';
+import { TEAM_ROOM } from '../../../src/config/match-policy';
+import { MOVES_STANDARD } from '../../../src/config/moves';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
+import { onlineTeam } from '../../../src/config/team';
+import type { Profile } from '../../../src/config/types';
+import { newProfileStats } from '../../../src/profile/model';
+import { TEAM_VERSION } from '../../../src/sim/tower-port';
 import { world, type Device } from './online-return-world';
 
 // #2964, part 2: the way back in the weekly event and in tournaments between devices, and how a match ended that nobody came back to.
@@ -47,6 +56,32 @@ describe('a match of the weekly event (#2964)', () => {
     expect(readOnlineReturn(kv)!.room).toBeNull();
     expect((await w.reopen('guest')).returns.view()).toMatchObject({ state: 'over' });
   });
+});
+
+describe('a match of two against two (#3000)', () => {
+  const TEAM_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(TEAM_VERSION, { seats: [2, 1], level: 0 }) };
+  it.each(['host', 'guest'] as const)('%s comes back: still a match that counts nowhere, to its end and in the rematch', async s => {
+    const w = await world({}, 'code', TEAM_RULES);
+    await w.run(3_000);
+    w.close(s, 'crash'); await w.run(2_000);
+    const issue = vi.fn(() => new Promise<never>(() => {}));
+    w.devs[s].tickets = { usable: () => true, issue } as unknown as TicketClient;
+    const p = await w.reopen(s), S = p.app.session, saveStats = vi.fn(() => Promise.resolve({ ok: true as const }));
+    S.profile = { id: 'p' } as Profile; S.stats = { p: { ...newProfileStats(), rewardStreak: 7 } };
+    const before = structuredClone([S.profile, S.stats]);
+    const settlement = createMatchSettlement({ session: S, repo: { saveStats }, reportSave() {}, schedule: () => () => {}, now: () => Date.now() } as unknown as MatchSettlementDeps);
+    p.returns.go();
+    await w.until(w.playing, 10_000);
+    expect(S.online.conn.policy).toEqual(TEAM_ROOM);
+    await w.until(() => { void settlement.observe(); return w.o('host').phase === 'ended' && w.o('guest').phase === 'ended'; }, 900_000);
+    await settlement.observe();
+    expect([w.o('host').endReason, w.o('guest').endReason]).toEqual(['over', 'over']);
+    expect([S.profile, S.stats]).toEqual(before); expect(saveStats).not.toHaveBeenCalled();
+    for (const x of ['host', 'guest'] as const) w.pages[x].svc.rematch();
+    await w.until(w.playing, 10_000);
+    for (const x of ['host', 'guest'] as const) expect(w.o(x).rules.team).toEqual(TEAM_RULES.team);
+    expect(issue).not.toHaveBeenCalled();
+  }, 60_000);
 });
 
 describe('a match of a tournament between devices (#2964)', () => {

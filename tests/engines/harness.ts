@@ -2,6 +2,7 @@ import { setBreakProfile } from './set-break-profile';
 import { createExperiencePeer, HITCH_MS, speedOf, type ExperienceRun } from './online-experience';
 import { startLoop } from '../../src/game/loop';
 import { runProfile, correctionFixtures, type Profile } from './rollback-profile';
+import { runTeamProfile } from './team-rollback-profile';
 import rally from '../fixtures/golden/rally-2p.json';
 import { broadcastChannel } from '../../src/net/channel-broadcast';
 import type { Channel } from '../../src/net/channel';
@@ -35,6 +36,8 @@ declare global {
     __wbWatch: { cost: typeof watchCost; catchUp: typeof watchCatchUp };
     __wbRollback: (profile: Profile, speed: number, prediction?: number) => ReturnType<typeof runProfile>;
     __wbCorrections: typeof correctionFixtures;
+    /** Two linked devices in a match of two against two (#3000). */
+    __wbTeam: typeof runTeamProfile;
     __wbChecksum: (log: InputLog) => number;
     /** Re-simulates and settles a conformance fixture (#1078) with the production build of the canonical boundary. */
     __wbConformance: (fx: ConformanceFixture) => Observed;
@@ -64,6 +67,7 @@ const hex = (n: number) => `0x${n.toString(16).padStart(8, '0')}`;
 window.__wbSetBreak = setBreakProfile;
 window.__wbRollback = (profile, speed, prediction = 8) => runProfile(profile, speed, prediction, () => performance.now());
 window.__wbCorrections = correctionFixtures;
+window.__wbTeam = runTeamProfile;
 installMoves(MOVES);
 window.__wbChecksum = log => checksumMatch(replayMatch(log));
 window.__wbConformance = fx => observe(canonical, fx);

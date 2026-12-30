@@ -10,4 +10,7 @@ export const ctxTeam = {
   'team.newPlayer': 'Second line of a control nobody uses yet: picking it adds a person. Keep under 18 characters.',
   'team.note': 'Under the 2v2 settings: such a match pays nothing yet. Keep under 65 characters.',
   'team.change': 'Screen reader label of a place: {place} is the side (Left or Right), {name} who plays there.',
+  'team.online.left': 'End screen of an online 2v2 match: the other person left or gave up, nobody wins. Keep under 90 characters.',
+  'team.online.gaveUp': 'End screen of an online 2v2 match: this player gave up, nobody wins. Keep under 90 characters.',
+  'team.online.afk': 'End screen of an online 2v2 match: one of the two people did nothing for too long, nobody wins. Keep under 90 characters.',
 };
