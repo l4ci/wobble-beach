@@ -11,7 +11,6 @@ export const daQuestsLate = {
   'quests.unsupported': "Disse missioner kan ikke hentes. Dit gemte spil bliver.",
   'quests.error': "Ikke gemt endnu. Din fremgang venter på et nyt forsøg.",
   'quests.retry': "Gem igen",
-  'quests.pending': "Klaret · gemmes",
   'quests.credited': "+{n} guld tilskrevet",
   'quests.gold': "+{n} guld",
   'quests.dailyReset': "Nye dagsmissioner om {time}",

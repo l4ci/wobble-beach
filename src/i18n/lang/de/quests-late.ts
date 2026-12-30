@@ -11,7 +11,6 @@ export const deQuestsLate = {
   "quests.unsupported": "Diese Quests können nicht geladen werden. Dein Spielstand bleibt erhalten.",
   "quests.error": "Noch nicht gespeichert. Dein Fortschritt wartet auf einen neuen Versuch.",
   "quests.retry": "Erneut speichern",
-  "quests.pending": "Geschafft · wird gespeichert",
   "quests.credited": "+{n} Gold gutgeschrieben",
   "quests.gold": "+{n} Gold",
   "quests.dailyReset": "Neue Tages-Quests in {time}",

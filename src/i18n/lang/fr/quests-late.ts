@@ -11,7 +11,6 @@ export const frQuestsLate = {
   "quests.unsupported": "Impossible de charger ces quêtes. Ta sauvegarde est conservée.",
   "quests.error": "Pas encore enregistré. Ta progression attend une nouvelle tentative.",
   "quests.retry": "Réessayer la sauvegarde",
-  "quests.pending": "Terminée · sauvegarde en cours",
   "quests.credited": "+{n} or crédité",
   "quests.gold": "+{n} or",
   "quests.dailyReset": "Nouvelles quêtes quotidiennes dans {time}",
