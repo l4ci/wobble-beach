@@ -1,4 +1,4 @@
-import { clickTile } from '../support/play-panel';
+import { clickTile, showTile } from '../support/play-panel';
 import { pickSetupInput } from '../visual/menu-entry';
 import { leaveFirstMatch } from '../support/first-match';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
@@ -1679,7 +1679,8 @@ test.describe('online duel in the app', () => {
 
     test('quick match and the code field are reachable on a phone in landscape', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0, { hasTouch: true, viewport: { width: 844, height: 390 } });
-      for (const [open, sel] of [[openPlay, '#oc-quick'], [openLobby, '#ol-join']] as const) {
+      const openOnline = async (page: Page) => { await openPlay(page); await showTile(page, '#oc-quick'); };
+      for (const [open, sel] of [[openOnline, '#oc-quick'], [openLobby, '#ol-join']] as const) {
         await open(a.page);
         await a.page.locator(sel).scrollIntoViewIfNeeded();
         await expect(a.page.locator(sel)).toBeInViewport();
