@@ -35,6 +35,7 @@ export const daLateScreens = {
   'screens.replays.loss': 'Nederlag',
   'screens.replays.keepsLocal': 'Denne enhed gemmer de nyeste {n} replays.',
   'screens.replays.keepsAccount': 'Din konto gemmer de nyeste {n} replays.',
+  'admin.title': 'Admin',
   'screens.settings.tiltSensitivity': "Hældningsfølsomhed",
   'screens.settings.tiltRecalibrate': "Kalibrer hældning igen",
   'screens.settings.tiltCalibrationHelp': "Din nuværende holdevinkel bliver til det neutrale midtpunkt.",

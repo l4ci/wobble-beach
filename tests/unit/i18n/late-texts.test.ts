@@ -35,6 +35,10 @@ const START = reached(ROOTS);
 const LATER = ['src/app/game-view.ts', 'src/app/online-match-code.ts', 'src/app/online-connection.ts', 'src/render/mode-scenes.ts', 'src/render/beach-picture.ts', 'src/data/news-text.ts', 'src/render/arenas/index.ts'];
 /** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`, `app/wiring.ts`). */
 const WAITS = ['src/ui/components/online-return-texts.ts', 'src/ui/components/tour-offer.ts'];
+/** The admin screens (`app/wire/screens.ts`): they alone wait for the admin texts (#3129). */
+const ADMIN_SCREENS = /^src\/ui\/screens\/admin(-[\w-]+)?\.ts$/;
+/** Everything a player can reach without them, late screens included. */
+const NO_ADMIN = reached(ROOTS, file => !ADMIN_SCREENS.test(file) && !file.startsWith('src/i18n/lang/'));
 const NO_WAIT = reached([...ROOTS, ...LATER], file => !WAITS.includes(file) && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));
 
 /** The builders of `ui/text-keys.ts` that make late keys. */
@@ -114,6 +118,7 @@ it('keeps the styles of late screens out of the start, and no code without a wai
 });
 
 const LATE_FILES = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/late.ts', { eager: true });
+const ADMIN_FILES = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/admin.ts', { eager: true });
 const START_TEXTS = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/start.ts', { eager: true });
 const table = (modules: typeof LATE_FILES, lang: string): Record<string, unknown> => {
   const module = Object.entries(modules).find(([path]) => path.includes(`/lang/${lang}/`))?.[1];
@@ -121,7 +126,7 @@ const table = (modules: typeof LATE_FILES, lang: string): Record<string, unknown
 };
 
 describe('texts of the late screens', () => {
-  const late = Object.keys(table(LATE_FILES, 'de'));
+  const late = Object.keys(table(LATE_FILES, 'de')), admin = Object.keys(table(ADMIN_FILES, 'de'));
 
   it('has the same late keys in every language, none of them in the start part too', async () => {
     const { LANGS } = await import('../../../src/i18n');
@@ -130,6 +135,31 @@ describe('texts of the late screens', () => {
       expect(Object.keys(table(LATE_FILES, lang)).sort(), lang).toEqual([...late].sort());
       expect(late.filter(key => key in table(START_TEXTS, lang)), lang).toEqual([]);
     }
+  });
+
+  // Only admins see them, so they must not fill the late part, which every player loads (#3129).
+  it('keeps the admin texts in a part of their own, the same keys in every language', async () => {
+    const { LANGS } = await import('../../../src/i18n');
+    expect(admin.length).toBeGreaterThan(200);
+    for (const lang of LANGS) {
+      expect(Object.keys(table(ADMIN_FILES, lang)).sort(), lang).toEqual([...admin].sort());
+      expect(admin.filter(key => key in table(START_TEXTS, lang) || key in table(LATE_FILES, lang)), lang).toEqual([]);
+    }
+    // The settings row that opens the screen shows its name, before the admin texts are there.
+    expect(late.filter(key => key.startsWith('admin.'))).toEqual(['admin.title']);
+  });
+
+  it('lets only the admin screens show an admin text', () => {
+    expect([...NO_ADMIN.keys()].filter(file => file.startsWith('src/ui/screens/')).length).toBeGreaterThan(40);
+    expect([...NO_ADMIN.keys()].filter(file => ADMIN_SCREENS.test(file))).toEqual([]);
+    const keys = new Set(admin), found: string[] = [];
+    for (const [file, text] of [...NO_ADMIN, ['index.html', readFileSync(join(ROOT, 'index.html'), 'utf8')] as const]) {
+      if (file === 'src/ui/text-keys.ts') continue;   // its builders are checked by their users
+      for (const [, key] of text.matchAll(/['"`](admin\.[\w.-]+)['"`]/g)) if (keys.has(key)) found.push(`${file}: ${key}`);
+      if (/['"`]admin\.(?:[\w-]+\.)*[\w-]*(?:\$\{|['"`]\s*\+)/.test(text)) found.push(`${file}: builds an admin key`);
+      if (new RegExp(`\\b(${ADMIN_KEYS.join('|')})\\b`).test(text)) found.push(`${file}: builds admin keys`);
+    }
+    expect(found).toEqual([]);
   });
 
   // Every page of the first load carries the start part, often in two languages (#2980).
@@ -168,7 +198,7 @@ describe('texts of the late screens', () => {
 
   it('knows every builder of a late key', () => {
     const source = readFileSync(join(ROOT, 'src/ui/text-keys.ts'), 'utf8'), BUILDER = /^export (?:const (\w+) = |function (\w+))\(/;
-    const builders = source.split(/^(?=export )/m).filter(part => BUILDER.test(part) && [...part.matchAll(/`([\w.]+\.)\$\{/g)].some(([, prefix]) => late.some(key => key.startsWith(prefix))));
+    const builders = source.split(/^(?=export )/m).filter(part => BUILDER.test(part) && [...part.matchAll(/`([\w.]+\.)\$\{/g)].some(([, prefix]) => [...late, ...admin].some(key => key.startsWith(prefix))));
     expect(builders.map(part => BUILDER.exec(part)?.slice(1).find(Boolean)).sort()).toEqual([...GOAL_KEYS, ...ADMIN_KEYS, ...ITEM_KEYS].sort());
   });
 
@@ -213,7 +243,7 @@ describe('texts of the late screens', () => {
     for (const file of LATER) expect(START.has(file), file).toBe(false);
     expect(NO_WAIT.size).toBeGreaterThan(START.size + LATER.length);
     expect(late.length).toBeGreaterThan(0);
-    const keys = new Set(late), found: string[] = [];
+    const keys = new Set([...late, ...admin]), found: string[] = [];
     for (const [file, text] of [...NO_WAIT, ['index.html', readFileSync(join(ROOT, 'index.html'), 'utf8')] as const]) {
       if (file.startsWith('src/i18n/lang/')) continue;
       for (const [, key] of text.matchAll(/['"`]([a-z][\w-]*(?:\.[\w-]+)+)['"`]/gi)) if (keys.has(key)) found.push(`${file}: ${key}`);
@@ -223,7 +253,7 @@ describe('texts of the late screens', () => {
       // It defines the getters; their readers are checked below (#3127).
       if (file === 'src/data/achievements.ts') continue;
       for (const [, prefix] of text.matchAll(/['"`]([a-z][\w-]*(?:\.[\w-]+)*\.[\w-]*)(?:\$\{|['"`]\s*\+)/gi)) {
-        const hit = late.find(key => key.startsWith(prefix));
+        const hit = [...keys].find(key => key.startsWith(prefix));
         if (hit) found.push(`${file}: ${prefix}… reaches ${hit}`);
       }
       if (new RegExp(`\\b(${ADMIN_KEYS.join('|')})\\b`).test(text)) found.push(`${file}: builds admin keys`);
@@ -345,5 +375,51 @@ describe('loading the late part', () => {
     fail = false;
     await i18n.loadLateTexts();
     expect(i18n.t(LATE_KEY)).not.toBe(LATE_KEY);
+  });
+});
+
+describe('loading the admin part', () => {
+  const ADMIN_KEY = 'admin.tab.accounts' as never, LATE_KEY = 'screens.credits.tribute' as never;
+  const FR_ADMIN = '../../../src/i18n/lang/fr/admin', FR_ADMIN_TEXT = table(ADMIN_FILES, 'fr')[ADMIN_KEY];
+  const fresh = async () => { vi.resetModules(); return import('../../../src/i18n'); };
+  beforeEach(() => { vi.resetModules(); vi.doUnmock(FR_ADMIN); });
+
+  it('stays away until an admin screen asks for it, also when the late texts are there', async () => {
+    const i18n = await fresh();
+    await i18n.loadLang('fr'); i18n.setLang('fr'); await i18n.loadLateTexts();
+    expect(i18n.t(LATE_KEY)).not.toBe(LATE_KEY);
+    expect(i18n.t(ADMIN_KEY)).toBe(ADMIN_KEY);
+    await i18n.loadAdminTexts();
+    expect(i18n.t(ADMIN_KEY)).toBe(FR_ADMIN_TEXT);
+  });
+
+  it('comes along with a language chosen later, and a switch without it is refused', async () => {
+    const i18n = await fresh();
+    const { createSetLanguage } = await import('../../../src/app/language');
+    await i18n.loadLang('de'); i18n.setLang('de'); await i18n.loadAdminTexts();
+    let fail = true;
+    vi.doMock(FR_ADMIN, async () => { if (fail) throw new Error('offline'); return vi.importActual(FR_ADMIN); });
+    const choose = createSetLanguage({ session: { lang: 'de' }, saveSettings: async () => {} });
+    expect(await choose('fr')).toBe(false);
+    expect(i18n.t(ADMIN_KEY)).toBe(table(ADMIN_FILES, 'de')[ADMIN_KEY]);
+    fail = false;
+    const shown: string[] = [];
+    i18n.onLangChange(() => { shown.push(i18n.t(ADMIN_KEY)); });
+    expect(await choose('fr')).toBe(true);
+    expect(shown).toEqual([FR_ADMIN_TEXT]);
+  });
+
+  // The address opens the admin screen in the language of the browser; the stored language comes later in the boot, with its start part alone.
+  it('comes for the stored language too when the address asked for it, before the menu shows', async () => {
+    const i18n = await fresh();
+    const { applyLanguage } = await import('../../../src/app/language');
+    await i18n.loadLang('en'); i18n.setLang('en');
+    await Promise.all([i18n.loadLateTexts(), i18n.loadAdminTexts()]);
+    const shown: string[] = [];
+    i18n.onLangChange(() => { shown.push(i18n.t(ADMIN_KEY)); });
+    await applyLanguage('fr', 'en');
+    await i18n.lateTextsSettled();
+    expect(i18n.t(ADMIN_KEY)).toBe(FR_ADMIN_TEXT);
+    await vi.waitFor(() => expect(shown.at(-1)).toBe(FR_ADMIN_TEXT));   // the mounted screen is drawn again
   });
 });

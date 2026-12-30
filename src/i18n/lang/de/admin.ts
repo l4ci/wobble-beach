@@ -1,4 +1,5 @@
 import type { Msg } from '../../types';
+/** The admin part (#3129): texts only the admin screens show; they load with the first of them. */
 export const deAdmin = {
   'admin.tab.home': 'Start',
   'admin.tab.statistics': 'Statistik',
@@ -136,7 +137,6 @@ export const deAdmin = {
   'admin.trial.back': 'Zurück zu den Zahlen',
   'admin.tab.system': 'System',
   'admin.home.statistics': 'Zur Statistik',
-  'admin.title': 'Admin',
   'admin.accountList.title': 'Zuletzt online je Konto',
   'admin.accountList.hint': 'Konto-UUIDs · neueste erfasste Aktivität zuerst · unbekannte Zeiten zuletzt. Bis zu 50 Konten je Seite. Aktualisieren beginnt auf der ersten Seite. Zeiten können verzögert sein und belegen keine aktuelle Anwesenheit.',
   'admin.accountList.unknown': 'Unbekannt',
