@@ -62,3 +62,20 @@ test('the Play title over the scene stays white with its outline (#2810)', async
   await expect(title).toHaveCSS('color', 'rgb(255, 255, 255)');
   expect(await title.evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBeGreaterThan(0);
 });
+
+test('the text of a locked career opponent reads, its figure stays pale (#3088)', async ({ page }) => {
+  await frame(page, 'career-fresh');
+  const rows = page.locator('.career-opp[data-state="locked"]'), texts = rows.locator('.career-who :is(b,.career-boss,.career-meta,.career-state,.career-rules,.career-gold)');
+  await expect(rows.locator('.career-look').first()).toHaveCSS('opacity', '0.55');
+  const ratios: number[] = [];
+  for (const text of await texts.all()) {
+    const { color, opacity, own } = await text.evaluate(el => ({ color: getComputedStyle(el).color, opacity: Number(getComputedStyle(el.closest('.career-who')!).opacity), own: getComputedStyle(el).backgroundColor }));
+    // The group fades as a whole over its row: text and the fill of the boss mark blend with the row by the same share.
+    const fade = (css: string, on: Rgb): Rgb => parseColor(css.replace(/rgba?\(([^,]+,[^,]+,[^,)]+).*\)/, `rgba($1,${opacity})`), on);
+    for (const row of await surfaces(text.locator('xpath=ancestor::li')))
+      ratios.push(contrast(fade(color, row), own === 'rgba(0, 0, 0, 0)' ? row : fade(own, row)));
+  }
+  expect(ratios.length).toBeGreaterThan(0);
+  test.info().annotations.push({ type: 'contrast', description: `${Math.min(...ratios).toFixed(2)} to ${Math.max(...ratios).toFixed(2)}` });
+  expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+});

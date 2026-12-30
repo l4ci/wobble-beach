@@ -8,7 +8,7 @@
   .slot .prow input{max-width:none;font:inherit;font-weight:700;font-size:16px;padding:9px 12px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);min-width:0}
   .slot .chips{gap:var(--ctl-gap)}
   .slot .rm{align-self:flex-end;opacity:.7;margin-top:2px}
-  .slot.add{justify-content:center;align-items:center;background:rgba(255,255,255,.45);border-style:dashed;cursor:pointer;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:26px;color:var(--ink);min-height:120px;flex:0 1 180px}
+  .slot.add{justify-content:center;align-items:center;background:rgba(255,255,255,.45);border-style:dashed;cursor:pointer;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:26px;color:var(--ink);min-height:120px;flex:0 1 180px;transition:transform .08s,box-shadow .08s}
   @media (hover:hover){.slot.add:hover{background:rgba(255,255,255,.7)}}
   #m-input-conflict{width:min(760px,100%);box-sizing:border-box;margin:12px 0;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:rgba(255,255,255,.94);color:var(--ink);font-weight:700;text-align:center}
   #menu :focus{outline:none}
@@ -59,6 +59,8 @@
 #m-tour .slot .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:20px}
 #m-tour .slot .rm{margin:0;align-self:auto;opacity:1;font:700 14px Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
 #m-tour .slot.add{min-height:120px;align-self:stretch;font-size:22px}
+/* `:where` keeps the keyboard focus ring above (#menu.kb .slot:focus-within) stronger. */
+#m-tour .slot.add:where(:active,.pressed){transform:translateY(2px);background:rgba(255,255,255,.85);box-shadow:0 1px 0 var(--ink)}
 #m-tour .actions{justify-content:flex-end}
 /* With Custom on (#1667): "Change rules" under the pill line, and the hint that a short run pays no tournament prize. */
 #m-tour .t-rules-more{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 0}
