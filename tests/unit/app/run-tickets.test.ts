@@ -74,7 +74,7 @@ describe('#3118 the ticket of a run match', () => {
     const left = r.tickets.start(r.session, side => (side === 0 ? 'p1' : null), () => true);
     expect(left.kind).toBe('wait');
     await new Promise(resolve => { setTimeout(resolve, 20); });
-    if (left.kind === 'wait') left.cancel();
+    if (left.kind === 'wait') left.cancel?.();
     const next = await begin(r);
     expect(next).toMatchObject({ blocked: true, ticket: null });
     expect(next).not.toHaveProperty('runFrom');
