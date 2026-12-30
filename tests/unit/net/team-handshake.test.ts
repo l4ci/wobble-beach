@@ -17,11 +17,11 @@ function setup(o: { guestBuild?: string; expectRules?: RuleInputs; tamper?: (m: 
   const seen: { host: TeamRules[]; guest: TeamRules[] } = { host: [], guest: [] }, sent: NetMsg[] = [];
   const base = link.ends[1], guestEnd = { ...base, send: (m: NetMsg) => { sent.push(m); base.send(m); } };
   const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: rules(), seed: 5, daytime: 'noon', seasons: [], cosmetics: cos('Hosti'), now: () => clock, onTeam: t => { seen.host.push(t); } });
-  const guest = guestHandshake({ channel: guestEnd, build: o.guestBuild ?? 'aaa', cosmetics: cos('Gasti'), onTeam: t => { seen.guest.push(t); }, ...(o.expectRules ? { expectRules: o.expectRules } : {}) });
+  const guest = guestHandshake({ channel: guestEnd, build: o.guestBuild ?? 'aaa', cosmetics: cos('Gasti'), now: () => clock, onTeam: t => { seen.guest.push(t); }, ...(o.expectRules ? { expectRules: o.expectRules } : {}) });
   const errors: unknown[] = [];
   for (const p of [host.result, guest.preview, guest.started]) p.catch(e => { errors.push(e); });
   const pump = async (n = 20) => { for (let i = 0; i < n; i++) { clock += 50; link.advance(); await Promise.resolve(); await Promise.resolve(); } };
-  return { host, guest, seen, sent, errors, pump };
+  return { host, guest, seen, sent, errors, pump, link };
 }
 
 describe('the line-up of an online match of two against two (#3000)', () => {
@@ -35,6 +35,9 @@ describe('the line-up of an online match of two against two (#3000)', () => {
       version: { ...team([0, 1]), v: 2 }, 'one place for both': team([1, 1]), 'no such place': team([0, 4 as 3]), 'a half place': team([0, 1.5 as 1]),
       level: team([0, 1], 9), 'other bots than the seats say': { ...team([0, 1]), bots: [false, false, false, true] }, 'no seats': { v: 1, bots: [false, false, true, true] },
       text: 'team', null: null,
+      'bots as text': { ...team([0, 1]), bots: 'false,false,true,true' }, 'texts for bots': { ...team([0, 1]), bots: ['false', 'false', 'true', 'true'] }, 'bots in lists': { ...team([0, 1]), bots: [[false], [false], [true], [true]] },
+      'too many bots': { ...team([0, 1]), bots: [false, false, true, true, true] }, 'bots with a length only': { ...team([0, 1]), bots: { length: 4 } }, 'bots without a text': { ...team([0, 1]), bots: { toString: 0, valueOf: 0 } },
+      'a bot without a text': { ...team([0, 1]), bots: [false, false, true, { toString: 0, valueOf: 0 }] }, 'seats without a text': { ...team([0, 1]), online: { seats: [{ toString: 0 }, 1], level: 1 } }, 'a level without a text': { ...team([0, 1]), online: { seats: [0, 1], level: { toString: 0 } } },
     };
     for (const [why, value] of Object.entries(bad)) expect(parseRules({ ...rules(), team: value }), why).toBeNull();
     for (const other of [{ moves: undefined }, { turbo: true }, { setsMode: 3 as const }, { custom: { ...CUSTOM_DEFAULT, on: true } }]) expect(parseRules({ ...rules(), ...other }), JSON.stringify(other)).toBeNull();
@@ -63,8 +66,8 @@ describe('the line-up of an online match of two against two (#3000)', () => {
     const s = setup();
     await s.pump();
     s.guest.choose(0); await s.pump(3);
-    expect(s.seen.guest.at(-1)).toEqual(team([0, 1]));
     s.host.setTeam({ place: 1 }); await s.pump(3);
+    expect([s.seen.host, s.seen.guest]).toEqual([[], []]);   // nothing changed, so nobody hears anything
     expect(s.host.start().rules.team).toEqual(team([0, 1]));
   });
 
@@ -90,6 +93,35 @@ describe('the line-up of an online match of two against two (#3000)', () => {
     await s.pump();
     s.host.setTeam({ place: 2 }); await s.pump(3);
     expect(s.errors.map(e => (e as { reason?: string }).reason)).toContain('invalid');
+  });
+
+  const lineup = (seats: unknown, level: unknown = 1) => ({ t: 'lineup', seats, level }) as unknown as NetMsg;
+  it('the host leaves out wishes that change nothing or are none, and takes ten per second', async () => {
+    const s = setup(), answers: NetMsg[] = [];
+    await s.pump();
+    s.link.ends[1].onMessage(m => { answers.push(m); });
+    const wishes = async (list: unknown[]) => { for (const seats of list) s.link.ends[1].send(lineup(seats)); await s.pump(2); };
+    await wishes([...Array.from({ length: 50 }, () => [0, 1]), undefined, null, 7, [], [0], [0, 0], [0, 4], [0, '2'], [0, { toString: 0 }]]);
+    expect([answers, s.seen.host]).toEqual([[], []]);
+    await s.pump(25);
+    await wishes(Array.from({ length: 50 }, (_, i) => [0, i % 2 ? 3 : 2]));
+    expect([answers.length, s.seen.host.length]).toEqual([10, 10]);
+    await s.pump(25);
+    s.guest.choose(2); await s.pump(3);
+    expect(s.seen.guest.at(-1)).toEqual(team([0, 2])); expect(s.host.start().rules.team).toEqual(team([0, 2])); expect(s.errors).toEqual([]);
+  });
+
+  it('the guest leaves out a line-up it has, shows thirty per second and starts with the last one', async () => {
+    const s = setup();
+    await s.pump();
+    for (let i = 0; i < 50; i++) s.link.ends[0].send(lineup([0, 1]));
+    await s.pump(2);
+    expect(s.seen.guest).toEqual([]);
+    for (let i = 0; i < 101; i++) s.link.ends[0].send(lineup([i % 2 ? 3 : 2, 1]));
+    await s.pump(2);
+    expect(s.seen.guest).toHaveLength(30);
+    s.host.start(); await s.pump(3);
+    expect((await s.guest.started).rules.team).toEqual(team([2, 1])); expect(s.errors).toEqual([]);
   });
 
   it('another build and a search without the mode refuse it before anything is played', async () => {

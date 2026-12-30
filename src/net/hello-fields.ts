@@ -12,13 +12,15 @@ const MAX_COLOR = 24, MAX_SKIN_ID = 32, MAX_PARTS = 16;
 export const oneOf = <T>(list: readonly T[], v: unknown): v is T => list.includes(v as T);
 
 
+/** Never throws, whatever arrives. */
 export const isLineUp = (v: { seats: unknown; level: unknown }): v is TeamOnline => Array.isArray(v.seats) && v.seats.length === 2 && v.seats.every(p => oneOf([0, 1, 2, 3], p))
   && v.seats[0] !== v.seats[1] && Number.isInteger(v.level) && DIFF[v.level as number] !== undefined;
 /** The line-up from a hello: a version this build plays, two places for two people, and bots exactly on the others. */
 function parseTeam(v: unknown): TeamRules | null {
   if (!isObj(v) || v.v !== TEAM_VERSION || !isObj(v.online) || !isLineUp(v.online as { seats: unknown; level: unknown })) return null;
   const team = onlineTeam(TEAM_VERSION, v.online as unknown as TeamOnline);
-  return `${v.bots}` === `${team.bots}` ? team : null;
+  const { bots } = v;
+  return Array.isArray(bots) && bots.length === team.bots.length && team.bots.every((b, p) => bots[p] === b) ? team : null;
 }
 
 /** Online rules from a hello, strict (a Bonus Run is never online): every Custom field present and one of its allowed values (the table in `@wobble/shared`). */

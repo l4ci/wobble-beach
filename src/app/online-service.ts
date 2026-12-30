@@ -264,7 +264,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, onTeam: lineUpChanged, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
-    guestHandshake({ channel, build: d.build(), cosmetics: own(), onTeam: lineUpChanged, linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
+    guestHandshake({ channel, build: d.build(), cosmetics: own(), now: d.now, onTeam: lineUpChanged, linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
   /** This page looks for the match of a closed one: for the server that match runs. */
   let returning = false;

@@ -48,6 +48,15 @@ function parseSeasons(v: unknown): SeasonId[] | null {
   return [...v as SeasonId[]];
 }
 
+const sameLineUp = (a: TeamOnline, b: TeamOnline): boolean => a.level === b.level && a.seats[0] === b.seats[0] && a.seats[1] === b.seats[1];
+/** Per second (#3000): the wishes of a guest that a host takes, and the line-ups of a host that a guest shows. The match starts with the last one either way. */
+export const WISHES_PER_S = 10, LINE_UPS_PER_S = 30;
+/** True while no more than `max` calls came within the running second. */
+function perSecond(max: number, now: () => number): () => boolean {
+  let since = -Infinity, n = 0;
+  return () => { const t = now(); if (t - since >= 1000) { since = t; n = 0; } return ++n <= max; };
+}
+
 const isSeed = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 0xffffffff;
 
 /** The guest's check of a `hello`: version first, then every field. Never throws, whatever arrives. */
@@ -133,25 +142,31 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
 
   let started = false;
   const offered = rules.team;
-  /** The host's word on the line-up; every change goes to the guest, also when it only confirms that a wish was not granted. */
+  /** Before the welcome the guest has the line-up of the hello only: a change since then goes out with it. */
+  const tellTeam = (): void => { const now = rules.team?.online; if (guest && now) o.channel.send({ t: 'lineup', seats: [...now.seats], level: now.level }); };
+  /** The host's word on the line-up. One that changes nothing or cannot be played is no news for anybody. */
   const lineUp = (next: TeamOnline): void => {
-    if (!rules.team || started || closed) return;
-    const team = isLineUp(next) ? onlineTeam(rules.team.v, next) : rules.team;
+    if (!rules.team?.online || started || closed || !isLineUp(next) || sameLineUp(next, rules.team.online)) return;
+    const team = onlineTeam(rules.team.v, next);
     rules = { ...rules, team };
-    // Before the welcome the guest has the line-up of the hello only: a change since then goes out with it.
-    if (guest) o.channel.send({ t: 'lineup', seats: [...team.online!.seats], level: team.online!.level });
+    tellTeam();
     o.onTeam?.(team);
   };
+  const mayWish = perSecond(WISHES_PER_S, o.now);
   const ping = () => { const n = sentAt.size; sentAt.set(n, o.now()); o.channel.send({ t: 'ping', n }); };
   const off = o.channel.onMessage((msg: NetMsg) => {
-    if (msg.t === 'lineup' && guest && !failed && rules.team?.online) { lineUp({ ...rules.team.online, seats: [rules.team.online.seats[0], msg.seats[1]] }); return; }
+    if (msg.t === 'lineup') {
+      const now = rules.team?.online, wish: unknown = Array.isArray(msg.seats) ? msg.seats[1] : null;
+      if (guest && !failed && now && wish !== now.seats[1] && mayWish()) lineUp({ ...now, seats: [now.seats[0], wish as TeamPlace] });   // checked in `lineUp`
+      return;
+    }
     if (failed || ready) return;
     if (msg.t === 'reject') { failed = true; result.reject(new HandshakeError(rejectReason(msg.reason))); return; }
     if (msg.t === 'welcome' && !guest) {
       const cos = parseCosmetics(msg.cosmetics);
       if (!cos) { failed = true; o.channel.send({ t: 'reject', reason: 'invalid' }); result.reject(new HandshakeError('invalid')); return; }
       guest = cos;
-      if (rules.team?.online && rules.team !== offered) lineUp(rules.team.online);
+      if (rules.team !== offered) tellTeam();
       const id = isObj(msg.linkJoin) && typeof msg.linkJoin.id === 'string' && msg.linkJoin.id.length >= 1 && msg.linkJoin.id.length <= MAX_INVITE ? msg.linkJoin.id : null;
       guestLink = o.invite !== undefined ? id : null;   // a guest cannot claim a link join for a host that offered no token
       ping();
@@ -198,6 +213,8 @@ export interface GuestOptions {
   expectPlaylist?: EventPlaylist;
   /** The line-up of a match of two against two changed (#3000), by either player. */
   onTeam?(team: TeamRules): void;
+  /** Monotonic milliseconds, for the limit of line-ups shown per second; without it the limit counts the whole handshake. */
+  now?(): number;
   /**
    * Runs on a valid `hello` before `welcome` goes out (#1329: the guest joins the host's server ticket, so the join precedes
    * `start`). Must settle on its own (bounded). A `HandshakeError` refuses the match on both sides; any other rejection counts as settled.
@@ -223,6 +240,7 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
   const own = cloneCosmetics(o.cosmetics);
   const preview = deferred<HandshakePreview>(), started = deferred<HandshakeResult>();
   let accepted: HandshakePreview | null = null, done = false, closed = false;
+  const mayTell = perSecond(LINE_UPS_PER_S, () => o.now?.() ?? 0);
   const fail = (reason: RejectReason) => { done = true; const e = new HandshakeError(reason); preview.reject(e); started.reject(e); };
 
   const off = o.channel.onMessage((msg: NetMsg) => {
@@ -247,9 +265,11 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
       else welcome();
     } else if (msg.t === 'lineup' && accepted?.rules.team) {
       if (!isLineUp(msg)) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
-      const team = onlineTeam(accepted.rules.team.v, msg);
-      accepted = { ...accepted, rules: { ...accepted.rules, team } };
-      o.onTeam?.(team);
+      const now = accepted.rules.team;
+      if (now.online && sameLineUp(msg, now.online)) return;
+      const team = onlineTeam(now.v, msg);
+      accepted = { ...accepted, rules: { ...accepted.rules, team } };   // always taken, or the two sides would start with different line-ups
+      if (mayTell()) o.onTeam?.(team);
     } else if (msg.t === 'ping' && accepted) {
       o.channel.send({ t: 'pong', n: msg.n });
     } else if (msg.t === 'start' && accepted) {
