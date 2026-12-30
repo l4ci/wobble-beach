@@ -2,11 +2,12 @@
      The class `hidden` is the overlay's state; the hidden attribute follows it. */
   #tour{z-index:21;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink)}
   #tour.hidden{display:none}
+  /* The normal control height of the menu style (rule 9). */
+  :is(#tour :is(.board-foot,.board-foot-start),#m-tour > .actions){--ctl-h:var(--menu-ctl-h)}
   #tour .board-body > .hint{margin:0 0 var(--space-2);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   #tour #t-rule-pills{margin:0 0 var(--space-3)}
-  #tour .label{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
   #tour .tnote{margin:0 0 var(--space-3);font-size:14.5px;font-weight:600;line-height:1.4}
-  #tour .tnote + .label{margin-top:var(--space-3)}
+  #tour .tnote + .section-head{margin-top:var(--space-3)}
   /* Next game: one column on a phone, both players beside the VS from 640px. */
   .vsrow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
   @media (min-width:640px){.vsrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
@@ -25,9 +26,9 @@
   /* Sizes: a column grows with the longest name in it. From 166px, the five columns and four 22px line tracks of eight players fit the board
      at 1280px. The 28px under the title of the losers bracket hold the round titles, which end in the same row. */
   /* The title of the losers bracket wraps within the visible width and stays there while a phone scrolls sideways. */
-  .bracket > .label{position:sticky;left:0;z-index:2;box-sizing:border-box;max-width:calc(100 * var(--cqw));align-self:end;justify-self:start;grid-column:1/var(--own)}
-  @media (max-width:640px){.bracket > .label{grid-column:1/var(--all)}}
-  #tour .bracket > .label{margin:var(--space-3) 0 28px}
+  .bracket > .section-head{position:sticky;left:0;z-index:2;box-sizing:border-box;max-width:calc(100 * var(--cqw));align-self:end;justify-self:start;grid-column:1/var(--own)}
+  @media (max-width:640px){.bracket > .section-head{grid-column:1/var(--all)}}
+  #tour .bracket > .section-head{margin:var(--space-3) 0 28px}
   /* A line runs from the middle of a match to the match its winner enters; the lower of two lines ends 11px lower, the upper one 11px higher. */
   .link{position:relative;pointer-events:none}
   .link svg{position:absolute;left:0;top:var(--y);width:100%;height:1px;overflow:visible}

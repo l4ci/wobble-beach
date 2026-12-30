@@ -12,17 +12,18 @@ import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
+import { sectionHeading } from '../components/setting-card';
 
 const HTML = `<div id="m-online" class="cv" hidden>
     ${closeButton('ol-back', 'menu.back')}
     <div class="olcols">
       <div class="olcard" id="ol-create-card">
-        <div class="label" data-i18n="online.create.title"></div>
+        ${sectionHeading('online.create.title')}
         ${ruleControlsHtml('ol-', 'olcu-')}
         <div class="ol-go" id="ol-go">${resetButtonHtml('olcu-')}<button class="btn primary" id="ol-create" data-i18n="online.create.go"></button></div>
       </div>
       <div class="olcard" id="ol-join-card">
-        <div class="label" data-i18n="online.join.title"></div>
+        ${sectionHeading('online.join.title')}
         <div class="ol-code-row"><input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="online.join.codePlaceholder" data-i18n-aria-label="online.join.codeAria">
         <button class="btn" id="ol-join" data-i18n="online.join.go" disabled></button></div>
       </div>

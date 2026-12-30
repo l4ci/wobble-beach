@@ -33,7 +33,7 @@ const HTML = boardHtml({
       <div id="t-abort-box" role="group" aria-labelledby="t-abort-text" hidden>
         <p id="t-abort-text" role="alert" data-i18n="menu.tour.abortAsk"></p>
         <button id="t-abort-cancel" type="button" data-i18n="screens.common.back"></button>
-        <button id="t-abort-go" class="danger big" type="button" disabled data-i18n="menu.tour.abortGo"></button>
+        <button id="t-abort-go" class="danger" type="button" disabled data-i18n="menu.tour.abortGo"></button>
       </div>`,
   body: `<p class="hint" id="t-sub"></p>
       <div class="rule-pills" id="t-rule-pills" hidden></div>
@@ -42,7 +42,7 @@ const HTML = boardHtml({
       <div id="t-input-conflict" role="status" aria-live="polite"></div>
       <div id="t-statsbox"></div>
       <div id="t-bracket"></div>`,
-  foot: `<button id="t-go" class="primary big" type="button"></button>`,
+  foot: `<button id="t-go" class="primary" type="button"></button>`,
 });
 
 /** Overlay: the CSS class `hidden` is its state (app/menu.ts and the specs read it), the attribute follows; app.js registers `host` with the router. */
@@ -110,7 +110,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       showPodium(placed.map(p => ({ name: p.name, fill: COLORS[p.color][0], skin: matchSkin(p) })), ctx.query.features.skins);
       const rank = (p: (typeof tour.players)[number]) => p === tour.players[first!] ? 0 : p === tour.players[second!] ? 1 : (third !== null && p === tour.players[third]) ? 2 : 3;
       const rows = tour.players.map(p => p).sort((x, y) => rank(x) - rank(y) || y.stats.wins - x.stats.wins || y.stats.points - x.stats.points);
-      $('t-statsbox').innerHTML = `<div class="label">${t('menu.tour.stats')}</div><div class="statscroll"><table class="stats"><tr><th>${t('menu.tour.col.player')}</th><th>${t('menu.tour.col.games')}</th><th>${t('menu.tour.col.wins')}</th><th>${t('menu.tour.col.points')}</th><th>${t('menu.tour.col.touches')}</th><th>${t('menu.tour.col.smashes')}</th><th>${t('menu.tour.col.faults')}</th></tr>` +
+      $('t-statsbox').innerHTML = `<h2 class="section-head">${t('menu.tour.stats')}</h2><div class="statscroll"><table class="stats"><tr><th>${t('menu.tour.col.player')}</th><th>${t('menu.tour.col.games')}</th><th>${t('menu.tour.col.wins')}</th><th>${t('menu.tour.col.points')}</th><th>${t('menu.tour.col.touches')}</th><th>${t('menu.tour.col.smashes')}</th><th>${t('menu.tour.col.faults')}</th></tr>` +
         rows.map(p => `<tr><td><i class="dot" style="background:${COLORS[p.color][0]}"></i>${esc(p.name)}</td><td>${p.stats.games}</td><td>${p.stats.wins}</td><td>${p.stats.points}</td><td>${p.stats.touches}</td><td>${p.stats.smashes}</td><td>${p.stats.faults}</td></tr>`).join('') + '</table></div>';
       $('t-next').innerHTML = '';
       go.textContent = t('menu.tour.again'); go.title = t('menu.tour.againTitle'); go.disabled = false;
@@ -134,7 +134,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
         const pr = ctx.query.profileById(p.profileId);
         return `<div class="mini"><div class="pl"><i class="dot" style="background:${COLORS[p.color][0]}"></i>${pr ? personIcon() : ''}<b>${esc(p.name)}</b>${pr ? ' ' + flagOf(pr.country) : ''}</div><div class="sl">${t('menu.tour.inputSide', { side: t(idx === 0 ? 'menu.tour.left' : 'menu.tour.right') })}</div><div class="chips" id="t-dev-${idx}"></div></div>`;
       };
-      $('t-next').innerHTML += `<div class="label">${t('menu.tour.next', { label: esc(nm.label) })}</div><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div>`;
+      $('t-next').innerHTML += `<h2 class="section-head">${t('menu.tour.next', { label: esc(nm.label) })}</h2><div class="vsrow">${side(nm.a, 0)}<div class="vsbig">VS</div>${side(nm.b, 1)}</div>`;
       const shown = effectivePairing(tour.players[nm.a as number].device, tour.players[nm.b as number].device, ctx.query.tiltDenied);
       [nm.a, nm.b].forEach((pid, idx) => {
         const p = tour.players[pid as number];

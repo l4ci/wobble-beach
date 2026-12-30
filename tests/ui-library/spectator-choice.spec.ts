@@ -19,7 +19,7 @@ for (const locale of LANGS) test(`the row and the pill fit every size (${locale}
     await resize(page, viewport);
     faults.push(...(await page.locator('#ol-watch').evaluate(row => {
       const box = (el: Element) => el.getBoundingClientRect(), card = box(row.closest('.olcard')!), create = box(document.getElementById('ol-create')!), rules = box(document.getElementById('ol-custom')!);
-      const parts = [row.querySelector('.rl')!, ...row.querySelectorAll('.chip')], chips = parts.slice(1);
+      const parts = [row.querySelector('.rl')!, ...row.querySelectorAll('.strip-opt')], chips = parts.slice(1);
       const label = box(parts[0]!);
       return [
         parts.some(p => box(p).left < card.left || box(p).right > card.right - 3) ? 'leaves the card' : '',
@@ -41,19 +41,19 @@ for (const locale of LANGS) test(`the row and the pill fit every size (${locale}
 
 test('the host picks with mouse and keyboard; Reset leaves the choice alone and Standard has none', async ({ page }) => {
   await openVerifiedFrame(page, 'online-lobby-spectators', 'spectators-friends');
-  const chips = page.locator('#ol-spectators .chip');
+  const chips = page.locator('#ol-spectators .strip-opt');
   await expect(page.getByRole('group', { name: 'Zuschauer' })).toBeVisible();
   await chips.nth(1).click();
-  await expect(chips.nth(1)).toHaveClass(/\bon\b/);
+  await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await chips.nth(0).focus(); await page.keyboard.press('Enter');
-  await expect(chips.nth(0)).toHaveClass(/\bon\b/);
+  await expect(chips.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(chips.nth(0), 'the redraw keeps the focus').toBeFocused();
   await chips.nth(1).click();
   await page.locator('#olcu-deuce button').nth(1).click();
   await page.locator('#reset-olcu-').click();
-  await expect(chips.nth(1)).toHaveClass(/\bon\b/);
+  await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#ol-rules button').first().click();
   await expect(page.locator('#ol-watch')).toBeHidden();
   await page.locator('#ol-rules button').nth(1).click();
-  await expect(chips.nth(1)).toHaveClass(/\bon\b/);
+  await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true');
 });

@@ -182,15 +182,15 @@ export const controls: LibraryCase[] = [
   {
     ...decl('visibility-choice'), group: 'Controls', presentation: 'atom', owners: ['m-profile'], cellHeight: 120,
     title: 'Visibility choice · Public / Friends / Private / locked / English',
-    description: 'Real visibilityChoice() atoms (#2325 T3): Public, Friends (#2326) or Private as three chips from the production chips() factory, in place of the former "Hide me" switch on the profile settings. The selected chip carries `aria-pressed="true"`; locked (a write in flight, or no entry read yet) keeps both chips readable but picks nothing. A click on the other chip emits `visibility.pick`.',
-    sources: [{ file: 'src/ui/components/visibility-choice.ts', symbol: 'visibilityChoice', selector: '.chip' }, ...chipsSource],
-    capabilities: 'Native button keyboard and pointer; a role="group" host named by its row label, chips with aria-pressed.',
+    description: 'Real visibilityChoice() atoms (#2325 T3): Public, Friends (#2326) or Private as one joined strip from the production choiceStrip() factory, in place of the former "Hide me" switch on the profile settings. The selected option carries `aria-pressed="true"`; locked (a write in flight, or no entry read yet) keeps the options readable but picks nothing. A click on another option emits `visibility.pick`.',
+    sources: [{ file: 'src/ui/components/visibility-choice.ts', symbol: 'visibilityChoice', selector: '.strip-opt' }, { file: 'src/ui/components/choice-strip.ts', symbol: 'choiceStrip', selector: '.strip' }],
+    capabilities: 'Native button keyboard and pointer; a role="group" host named by its label, options with aria-pressed.',
     expectations: [
-      { state: 'public', selector: '[data-state="public"] .chip.on:nth-child(1)[aria-pressed="true"]', text: 'Öffentlich', also: '[data-state="public"] .chip:nth-child(2)[aria-pressed="false"]' },
-      { state: 'friends', selector: '[data-state="friends"] .chip.on:nth-child(2)[aria-pressed="true"]', text: 'Freunde', also: '[data-state="friends"] .chip:nth-child(3)[aria-pressed="false"]' },
-      { state: 'private', selector: '[data-state="private"] .chip.on:nth-child(3)[aria-pressed="true"]', text: 'Privat', also: '[data-state="private"] .chip:nth-child(1)[aria-pressed="false"]' },
-      { state: 'locked', selector: '[data-state="locked"] .chips.locked .chip.on:nth-child(1)' },
-      { state: 'locale-en', selector: '[data-state="locale-en"] .chip.on:nth-child(3)', text: 'Private', also: '[data-state="locale-en"] .chip:nth-child(1)' },
+      { state: 'public', selector: '[data-state="public"] .strip-opt:nth-child(1)[aria-pressed="true"]', text: 'Öffentlich', also: '[data-state="public"] .strip-opt:nth-child(2)[aria-pressed="false"]' },
+      { state: 'friends', selector: '[data-state="friends"] .strip-opt:nth-child(2)[aria-pressed="true"]', text: 'Freunde', also: '[data-state="friends"] .strip-opt:nth-child(3)[aria-pressed="false"]' },
+      { state: 'private', selector: '[data-state="private"] .strip-opt:nth-child(3)[aria-pressed="true"]', text: 'Privat', also: '[data-state="private"] .strip-opt:nth-child(1)[aria-pressed="false"]' },
+      { state: 'locked', selector: '[data-state="locked"] .strip.locked .strip-opt:nth-child(1)[aria-pressed="true"][aria-disabled="true"]' },
+      { state: 'locale-en', selector: '[data-state="locale-en"] .strip-opt:nth-child(3)[aria-pressed="true"]', text: 'Private', also: '[data-state="locale-en"] .strip-opt:nth-child(1)' },
     ],
     async mount({ card, emit }) {
       const [{ visibilityChoice }, { setLang, getLang, loadLang }] = await Promise.all([import('../../../src/ui/components/visibility-choice'), import('../../../src/i18n')]);
@@ -202,10 +202,11 @@ export const controls: LibraryCase[] = [
         const cell = document.createElement('div'); cell.dataset.state = state;
         Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' });
         const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
-        const host = document.createElement('span'); host.className = 'chips'; host.setAttribute('role', 'group'); host.setAttribute('aria-label', state);
+        label.id = `visibility-${state}`;
+        const host = document.createElement('span');
         const before = getLang();
         if (lang) setLang(lang);
-        visibilityChoice(host, value, v => emit({ name: 'visibility.pick', value: v }), locked);
+        visibilityChoice(host, value, v => emit({ name: 'visibility.pick', value: v }), label.id, locked);
         if (lang) setLang(before);
         cell.append(host, label); grid.append(cell);
       };

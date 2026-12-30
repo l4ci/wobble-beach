@@ -19,7 +19,7 @@ import { insertBefore, insertCard, setCardTitle, type ScreenHandle } from './typ
 
 const HTML = `<div id="m-bonus-run" class="cv" hidden>
   <div class="br-body"></div>
-  <div class="actions br-foot"><div class="br-yours"></div><button type="button" class="primary big" id="br-go"></button></div>
+  <div class="actions br-foot"><div class="br-yours"></div><button type="button" class="primary" id="br-go"></button></div>
   ${closeButton('br-back', 'screens.common.close')}
 </div>`;
 const STEP_TEXT: readonly TextKey[] = ['bonusRun.step1', 'bonusRun.step2', 'bonusRun.step3'];
