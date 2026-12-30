@@ -114,6 +114,7 @@ export const enGame = {
   "ball.porthole": "Porthole",
   "ball.pearl": "Pearl",
   "ball.rosette": "Rosette",
+  "ball.maskedball": "Masked Ball",
   "hud.time.nextPoint": "Next point wins",
   "hud.catchup": "Speed −{n}%",
   "hud.speedup": "Ball +{n}%",

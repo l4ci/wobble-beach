@@ -226,6 +226,7 @@ export const daMenu = {
   "menu.week.weekSpace": "Rumugen",
   "menu.week.weekOcean": "Havugen",
   "menu.week.weekChampions": "Mester\u00adugen",
+  "menu.week.weekHeroes": "Helte\u00adugen",
   "menu.week.until": "til søndag",
   "menu.week.lastDay": "sidste dag",
 

@@ -27,6 +27,7 @@ export const caseDecls = [
   kase('wardrobe-space-week', 'two-balls', 'space-sets'),
   kase('wardrobe-ocean-week', 'two-balls', 'ocean-sets'),
   kase('wardrobe-champions-week', 'one-ball', 'champions-sets'),
+  kase('wardrobe-superhero-week', 'one-ball', 'superhero-sets'),
   kase('wardrobe-theme-week-last-day', 'last-day', 'week-ball-owned', 'week-set-owned', 'week-set-buyable'),
   kase('wardrobe-dismiss', 'inside-stays-open', 'outside-closes'),
   kase('wardrobe-random-ball', 'random-ball'),

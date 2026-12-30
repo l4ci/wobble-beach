@@ -102,6 +102,25 @@ const cup = ({ rect, oval, path, line, grad }: Brushes, dark: boolean): void => 
   path('M0 -84L2.7 -77.6L9.6 -77L4.4 -72.4L6 -65.6L0 -69.2L-6 -65.6L-4.4 -72.4L-9.6 -77L-2.7 -77.6Z', white, INK, 1.4);
   line(white, 2.6, -17, -85, -14, -70);
 };
+const maskSign = ({ path }: Brushes, dark: boolean) => (): void => {
+  path('M14 -4L22 -9L21 -2L23 5L14 3Z', dark ? '#c99a2c' : '#ffc62e', INK, 1.4);
+  path('M0 -5Q6 -11 14 -8Q18.6 -6 17 1Q14.4 9 7.6 9Q2.4 8.6 0 4Q-2.4 8.6 -7.6 9Q-14.4 9 -17 1Q-18.6 -6 -14 -8Q-6 -11 0 -5Z', dark ? '#dca936' : '#ffd034', INK, 1.8);
+  for (const s of [1, -1]) path(`M${3 * s} 1.6Q${6 * s} -5 ${13 * s} -3.8Q${13.6 * s} 4 ${7.4 * s} 5.2Q${3.6 * s} 5 ${3 * s} 1.6Z`, INK);
+};
+/** A striped changing cabin of the beach with a hero mask over the door; a red cape hangs out of it. It stands on y = 0. */
+const cabin = (b: Brushes, dark: boolean): void => {
+  const { rect, oval, path, line, local } = b;
+  const white = dark ? '#b9c0da' : '#fffaf0', stripe = dark ? '#b88626' : '#ffc62e', red = dark ? '#a62a3a' : '#f0394a';
+  oval(0, 0, 34, 4, '#2a163055');
+  rect(-27, -78, 54, 78, white, 0, INK, 2.5);
+  for (const x of [-25.7, -8, 9.7]) rect(x, -76.7, 9, 75.4, stripe);
+  path('M-35 -76L0 -106L35 -76Z', dark ? '#4a35a0' : '#6a4bd6', INK, 2.6);
+  rect(-16, -62, 32, 62, dark ? '#2c2f55' : '#3b3f72', [4, 4, 0, 0], INK, 2.3);
+  path('M-15 -61H9L4 -1H-15Z', white, INK, 2); line(dark ? '#7f86a8' : '#c9bfa6', 1.8, -9, -57, -10, -4); line(dark ? '#7f86a8' : '#c9bfa6', 1.8, -1, -57, -3, -4);
+  path('M6 -46Q15 -44 19 -30Q24 -14 27 -7Q20 -2 14 -6Q8 -1 2 -5Q8 -24 6 -46Z', red, INK, 2.2); line(dark ? '#7c1c2b' : '#b31f33', 1.8, 12, -36, 15, -10);
+  oval(0, -28, 2.4, 2.4, dark ? '#dca936' : '#ffd034', 0, INK, 1.4);
+  local(0, -86, 0.62, maskSign(b, dark));
+};
 /** Room between a figure and a flag pole or a fixed object of the arena, and between it and the screen edge, in world units. */
 const GAP = 8, EDGE = 6;
 /**
@@ -143,5 +162,11 @@ export const WEEK_DECOR: Readonly<Partial<Record<ThemeWeekId, WeekDecor>>> = {
     const b = brushes(ctx), stand = standing(b, sceneScale);
     stand(outerPlace(-1, FLAG_BACK, FLAG_CLOTH, sceneScale), 472, FLAG, () => weekFlag(b, dark, 1, rosetteSign(b, dark)));
     stand(outerPlace(1, 34, 34, sceneScale), 478, 0.95, () => cup(b, dark));
+  } },
+  // Superhero Week in the City: the mask flag on the left, a changing cabin with a red cape on the right.
+  weekHeroes: { arena: 'city', paint(ctx, dark, sceneScale) {
+    const b = brushes(ctx), stand = standing(b, sceneScale);
+    stand(outerPlace(-1, FLAG_BACK, FLAG_CLOTH, sceneScale, 76), 472, FLAG, () => weekFlag(b, dark, 1, maskSign(b, dark)));
+    stand(outerPlace(1, 39, 39, sceneScale, 929), 476, 1, () => cabin(b, dark));
   } },
 };
