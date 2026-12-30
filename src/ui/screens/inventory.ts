@@ -25,7 +25,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -278,7 +278,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
-  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season))) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season)))
+    : seasonPicks(season) ? daysLeftText(ctx.query.itemSeasonRemaining?.(season) ?? 0) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
   /** A set card with the level its player still needs. */
   function leveledSetHtml(set: WardrobeSet): string {
     const p = s.profile, own = p && s.stats[p.id], definition = ctx.sets?.list.find(entry => entry.id === set.id);

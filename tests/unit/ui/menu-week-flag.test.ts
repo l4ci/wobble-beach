@@ -1,22 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu, WEEK_NAMES, type MainMenuPorts } from '../../../src/ui/screens/main-menu';
-import type { SeasonId } from '../../../src/data/seasons';
+import { HOLIDAY_IDS, QUARTER_IDS, type SeasonId } from '../../../src/data/seasons';
+import { itemSeasons, seasonRemainingMs } from '../../../src/app/seasons';
 import { OPEN_WEEKS } from '../../../src/data/theme-weeks';
 import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
 
 vi.mock('../../../src/render/ball-styles', async load => ({ ...await load<object>(), ballThumb: (_style: unknown, size: number) => `ball@${size}` }));
+// Some dates below are on a weekend, and the medal of the weekend bonus loads by itself then.
+vi.mock('../../../src/ui/components/weekend-bonus', () => ({ mountWeekendBonus: () => ({ render() {} }) }));
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.parse('2027-04-22T12:00:00Z')); });
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const HOUR = 3_600_000;
-function menu(state: { seasons: SeasonId[]; remaining?: number; inventory?: boolean; profile?: object | null }) {
+function menu(state: { seasons: SeasonId[]; remaining?: number; ends?: (id: SeasonId) => number | undefined; inventory?: boolean; profile?: object | null }) {
   const ticks: (() => void)[] = [], view = { setInterval: (tick: () => void) => { ticks.push(tick); } };
   const d = fakeDom({ hidden: true, extend: () => ({ querySelector: () => document.createElement('div'), isConnected: true, ownerDocument: { defaultView: view } }) }), openWardrobe = vi.fn();
   const features = { inventory: state.inventory ?? true, replays: true, achievements: true };
   const ctx = fakePorts<MainMenuPorts>({ deviceEnv: () => ({ coarseOnly: false, shortSide: 900, gamepads: 0 }),
     router: { show: vi.fn(), onShown() {} }, session: { profile: state.profile === undefined ? { id: 'p' } : state.profile, stats: {} }, actions: { openWardrobe },
-    query: { features, itemSeasons: () => state.seasons, itemSeasonRemaining: () => state.remaining },
+    query: { features, itemSeasons: () => state.seasons, itemSeasonRemaining: (id: SeasonId) => state.ends ? state.ends(id) : state.remaining },
   });
   return { d, features, openWardrobe, handle: mountMainMenu(d.root, ctx), tick: () => ticks.forEach(run => run()) };
 }
@@ -41,7 +44,6 @@ describe('menu flag of a theme week (#2950)', () => {
   });
   it.each([
     ['on a day without a season', { seasons: [] as SeasonId[] }],
-    ['in a holiday season', { seasons: ['easter'] as SeasonId[] }],
     ['in Purist', { seasons: ['weekFairy'] as SeasonId[], inventory: false }],
     ['without a profile, because the wardrobe is locked', { seasons: ['weekFairy'] as SeasonId[], profile: null }],
   ])('stays away %s', (_name, state) => { expect(menu(state).d.get('m-week').hidden).toBe(true); });
@@ -59,4 +61,46 @@ describe('menu flag of a theme week (#2950)', () => {
     expect(d.get('m-step1').dataset.returnFocus).toBe('m-week');
   });
   it('has a name for each open week', () => { expect(OPEN_WEEKS.filter(week => !WEEK_NAMES[week])).toEqual([]); });
+});
+
+describe('menu flag of a holiday (#3142)', () => {
+  /** The menu at a local time of the real calendar. */
+  const on = (when: string) => {
+    vi.setSystemTime(new Date(when));
+    const made = menu({ seasons: [...itemSeasons()], ends: id => seasonRemainingMs(id) });
+    return { ...made, week: made.d.get('m-week').dataset.week, end: made.d.get('m-week-end').textContent };
+  };
+  it.each([
+    ['2027-01-05', 'newYear', 'noch 4 Tage'], ['2027-02-10', 'valentine', 'noch 5 Tage'], ['2027-03-10', 'stPatrick', 'noch 8 Tage'],
+    ['2027-03-20', 'easter', 'noch 10 Tage'], ['2027-06-14', 'midsummer', 'noch 14 Tage'], ['2027-10-20', 'halloween', 'noch 12 Tage'],
+    ['2026-12-20', 'christmas', 'noch 7 Tage'], ['2026-12-01', 'winter', 'noch 90 Tage'],
+    ['2027-03-01', 'spring', 'noch 92 Tage'], ['2027-06-01', 'summer', 'noch 92 Tage'], ['2027-09-01', 'autumn', 'noch 91 Tage'], ['2027-05-31', 'spring', 'letzter Tag'],
+  ])('%s: %s, %s', (day, season, end) => { expect(on(`${day}T12:00:00`)).toMatchObject({ week: season, end }); });
+  it.each([
+    ['2026-12-12', 'winter'], ['2026-12-13', 'christmas'], ['2026-12-26', 'christmas'], ['2026-12-27', 'newYear'], ['2027-01-08', 'newYear'],
+    ['2027-01-09', 'winter'], ['2027-02-14', 'valentine'], ['2027-02-15', 'winter'], ['2027-03-17', 'stPatrick'], ['2027-03-18', 'easter'],
+    ['2027-04-10', 'spring'], ['2027-04-22', 'weekFairy'], ['2027-07-10', 'summer'], ['2027-10-31', 'halloween'], ['2027-11-01', 'autumn'],
+  ])('shows the one that ends first: %s %s', (day, season) => { expect(on(`${day}T12:00:00`).week).toBe(season); });
+  it('shows the one that ends first, also beside a theme week', () => {
+    const ends = (id: SeasonId) => (id === 'weekFairy' ? 80 : 60) * HOUR;
+    expect(menu({ seasons: ['weekFairy', 'easter'], ends }).d.get('m-week').dataset.week).toBe('easter');
+    expect(menu({ seasons: ['weekFairy', 'winter'], ends: id => id === 'winter' ? 999 * HOUR : 80 * HOUR }).d.get('m-week').dataset.week).toBe('weekFairy');
+  });
+  it('counts calendar days, also over a change of the clocks and at both ends of a day', () => {
+    // Europe and the USA change their clocks inside these windows.
+    for (const [day, end] of [['2027-03-27', 'noch 3 Tage'], ['2027-03-13', 'noch 5 Tage'], ['2027-10-30', 'noch 2 Tage'], ['2027-10-20', 'noch 12 Tage']] as const)
+      for (const time of ['00:00:00', '00:30:00', '23:30:00', '23:59:59']) expect(on(`${day}T${time}`).end, `${day} ${time}`).toBe(end);
+    for (const time of ['00:00:00', '12:00:00', '23:59:59']) expect(on(`2027-10-31T${time}`).end, time).toBe('letzter Tag');
+  });
+  it('opens the wardrobe at the holiday, and Back comes back to the flag', () => {
+    const { d, openWardrobe } = on('2027-01-20T12:00:00');
+    expect(d.get('m-week').attrs.get('aria-label')).toBe('Winter, noch 40 Tage, Umkleide');
+    d.get('m-week').fire('click');
+    expect(openWardrobe).toHaveBeenCalledWith({ tab: 'seasonal:winter' });
+    expect(d.get('m-step1').dataset.returnFocus).toBe('m-week');
+  });
+  it.each([['in Purist', { inventory: false }], ['without a profile', { profile: null }]])('stays away %s', (_name, state) => {
+    expect(menu({ seasons: ['easter'], remaining: 80 * HOUR, ...state }).d.get('m-week').hidden).toBe(true);
+  });
+  it('has a name for each holiday and each long season', () => { expect([...HOLIDAY_IDS, ...QUARTER_IDS].filter(id => !WEEK_NAMES[id])).toEqual([]); });
 });

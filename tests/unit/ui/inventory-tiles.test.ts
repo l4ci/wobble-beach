@@ -281,6 +281,7 @@ const rowOf = (chip: string): 'inv-cats' | 'inv-subcats' => chip.startsWith('sea
 
 /** The size observers of the mounted screen that still run. */
 const sizeWatches = new Set<object>();
+const mounted: { dispose(): void }[] = [];
 function mount(state: { color: Profile['color']; inventory: string[]; skin?: SkinRef }, pick: string | null = 'color', live?: { mode: 'live' | 'offline'; busy?: boolean; gold?: number }, extra: Partial<InventoryPorts> = {}) {
   const { get } = fakeDom();
   vi.stubGlobal('CSS', { escape: (id: string) => id });
@@ -301,6 +302,7 @@ function mount(state: { color: Profile['color']; inventory: string[]; skin?: Ski
   if (pick) get(rowOf(pick)).fire('click', target({ chip: pick }));
   // The selected-item bar is markup in #inv-foot (#1683); one listener there routes its buttons by id.
   const press = (id: string) => get('inv-foot').fire('click', { target: { closest: (selector: string) => selector === 'button' ? { id, dataset: {} } : null } });
+  mounted.push(screen);
   return { screen, get, live, profile, cats: get('inv-cats'), subcats: get('inv-subcats'), grid: get('inv-grid'), tap: (part: string) => get('inv-grid').fire('click', target({ part })),
     tapSet: (id: string, complete = false) => get('inv-grid').fire('click', target(complete ? { wearSet: id } : { buySet: id })),
     select: (id: string) => get(rowOf(id)).fire('click', target({ chip: id })),
@@ -317,7 +319,8 @@ function barOf(html: string) {
     noHidden: !!no && no[1]!.includes('style="visibility:hidden"'),
   };
 }
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+// A season tab runs a one-second interval: left alive, it fires after the file ends and finds no document.
+afterEach(() => { for (const screen of mounted.splice(0)) screen.dispose(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('colour', () => {
   const FREE = ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'];
@@ -610,16 +613,22 @@ it('a theme week shows its ball first with the end in words, then its sets with 
   vi.advanceTimersByTime(1000);
 });
 
-it('Space Week shows both comets before its sets, the gold one first and on the tab, with a note for two balls (#2950)', () => {
+it.each([
+  ['weekSpace', 'Weltraum', ['ball:comet', 'ball:icecomet'], ['astronaut', 'robot', 'alien']],
+  ['weekOcean', 'Meer', ['ball:porthole', 'ball:pearl'], ['olddiver', 'merfolk', 'octopus']],
+  ['weekChampions', 'Sieger', ['ball:rosette'], ['champion', 'boxer', 'racingdriver']],
+  ['weekHeroes', 'Helden', ['ball:maskedball'], ['classichero', 'moonowl', 'beetlehero', 'badgerhero', 'coloursquad']],
+  ['weekTime', 'Zeitreise', ['ball:pocketwatch'], ['caveman', 'pharaoh', 'knight']],
+] as const)('%s shows its balls before its sets, with a note that fits their number (#2950)', (week, tab, balls, sets) => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
-    query: { blobColor: () => 'Orange', itemSeasons: () => ['weekSpace'], itemSeasonRemaining: () => 2 * 86_400_000 },
+    query: { blobColor: () => 'Orange', itemSeasons: () => [week], itemSeasonRemaining: () => 2 * 86_400_000 },
   });
-  m.screen.show({ tab: 'seasonal:weekSpace' });
+  m.screen.show({ tab: `seasonal:${week}` });
   const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
-  const order = ['Nur diese Woche', 'data-part="ball:comet"', 'data-part="ball:icecomet"', 'Beide Bälle kommen jedes Jahr wieder', 'Sets der Woche', 'data-set="astronaut"', 'data-set="robot"', 'data-set="alien"'].map(at);
+  const order = ['Nur diese Woche', ...balls.map(id => `data-part="${id}"`), balls.length > 1 ? 'Beide Bälle kommen jedes Jahr wieder' : 'Der Ball kommt jedes Jahr wieder', 'Sets der Woche', ...sets.map(id => `data-set="${id}"`)].map(at);
   expect(order).toEqual([...order].sort((a, b) => a - b));
-  expect(m.cats.innerHTML).toContain('Weltraum');
+  expect(m.cats.innerHTML).toContain(tab);
   m.screen.el.hidden = true;
 });
 
