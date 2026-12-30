@@ -26,14 +26,6 @@ test('shows the real connection to the player with the switch on, and keeps the 
   const overlay = a.page.locator('#perf-overlay');
   await expect(overlay).toBeVisible();
   await expect(overlay).not.toHaveAttribute('data-link');   // the menu has no connection
-  const shown = a.page.viewportSize()!;
-  for (const [width, height] of SIZES) {
-    await a.page.setViewportSize({ width, height });
-    await a.page.waitForTimeout(700);   // real wait: the display reads twice a second
-    await expectLine(a.page, `main menu at ${width}x${height}`, true);
-    await a.page.screenshot({ path: info.outputPath(`menu-${width}x${height}.png`) });
-  }
-  await a.page.setViewportSize(shown);
 
   for (const page of [a.page, b.page]) { await page.click('#m-playbig'); await clickTile(page, '#oc-quick'); }
   await expect.poll(() => phase(a.page), { timeout: 30_000 }).toBe('playing');
@@ -109,7 +101,27 @@ test('shows the real connection to the player with the switch on, and keeps the 
   expect([...a.errors, ...b.errors]).toEqual([]);
 });
 
-test('is one line clear of the controls in a bot match and on its pause card', async ({ browser }, info) => {
+// A fixed day for each kind of flag (#3175): the flag and the weekend medal change with the calendar, and this test must not.
+for (const [kind, day, medals] of [['theme week', '2027-04-22', 0], ['holiday on a weekend', '2026-12-20', 1], ['season', '2027-07-15', 0]] as const) {
+  test(`is one line clear of the flag and the controls on the home screen, with the flag of a ${kind}`, async ({ browser }, info) => {
+    test.setTimeout(60_000);
+    const { page, errors } = await openApp(browser, 'Anna', 0, {}, 'dist', p => p.clock.setFixedTime(new Date(`${day}T12:00:00`)));
+    page.setDefaultTimeout(10_000);
+    await display(page); await toggle(page); await page.keyboard.press('Escape');
+    await expect(page.locator('#perf-overlay')).toHaveAttribute('data-corner', '');
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(700);   // real wait: the display reads twice a second
+      await expect(page.locator('#m-week')).toBeVisible();
+      await expect(page.locator('#m-step1-weekend').filter({ visible: true })).toHaveCount(medals);
+      await page.screenshot({ path: info.outputPath(`menu-${width}x${height}.png`) });
+      await expectLine(page, `main menu at ${width}x${height}`, true);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('is one line clear of the controls in a bot match, on its pause card and beside the notice of the match', async ({ browser }, info) => {
   test.setTimeout(60_000);
   const { page, errors } = await openApp(browser, 'Anna');
   page.setDefaultTimeout(10_000);
@@ -126,6 +138,17 @@ test('is one line clear of the controls in a bot match and on its pause card', a
     await page.waitForTimeout(700);   // real wait: the display reads twice a second
     await expectLine(page, `pause at ${width}x${height}`);
     await page.screenshot({ path: info.outputPath(`pause-${width}x${height}.png`) });
+  }
+  // The notice of the match in progress takes the place of the flag and reaches further to the right.
+  await page.goto(page.url().split('#')[0]!);
+  const notice = page.locator('#m-step1 > .open-match');
+  await expect(notice).toBeVisible();
+  await expect(page.locator('#perf-overlay')).toHaveAttribute('data-corner', '');
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);   // real wait: the display reads twice a second
+    await expectLine(page, `notice at ${width}x${height}`, true);
+    await page.screenshot({ path: info.outputPath(`notice-${width}x${height}.png`) });
   }
   expect(errors).toEqual([]);
 });

@@ -2,9 +2,15 @@
 /* One line above the score (#3068), and under every menu card, as the counter on the canvas was: it never takes the place of a control. */
 #perf-overlay{position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:19;display:flex;gap:8px;width:max-content;pointer-events:none;box-sizing:border-box;padding:0 7px;border-radius:8px;background:rgba(var(--overlay-rgb),.74);color:#fff;font:600 11px/16px Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:pre}
 #perf-overlay[hidden],#perf-overlay [hidden]{display:none}
-/* Main menu and live view: at the left, under the top row. On a narrow screen the logo or the score leaves room for the frame rate only. */
+/* Live view: at the left, under the top row. The main menu too while a match in progress has its notice there. On a narrow screen the logo or the score leaves room for the frame rate only. */
 #perf-overlay[data-corner]{top:calc(max(12px,env(safe-area-inset-top)) + var(--ctl-h) + 10px);left:max(12px,env(safe-area-inset-left));transform:none}
 @media (max-width:520px){#perf-overlay[data-corner] .po-frame{display:none}}
+/* Main menu (#3175): at the right, under the icons, because the flag of the season hangs at the left and the logo stands beside it. The row of
+   icons grows with the menu; on an upright phone they stand in a column of two (main-menu.css). */
+body:has(#menu:not(.hidden) #m-step1:not([hidden])):not(:has(#m-step1>.open-match:not([hidden]))) #perf-overlay[data-corner]{--k:var(--ui-scale,1);--under:calc(var(--ctl-h) + 10px);top:calc(max(12px * var(--k),env(safe-area-inset-top)) + var(--under) * var(--k));left:auto;right:max(12px,env(safe-area-inset-right))}
+@media (max-width:600px) and (orientation:portrait){body:has(#menu:not(.hidden) #m-step1:not([hidden])):not(:has(#m-step1>.open-match:not([hidden]))) #perf-overlay[data-corner]{--under:calc(3 * var(--ctl-h) + 30px)}}
+/* A small phone on its side has the weekend medal at the right (weekend-medal.css): there the line stands beside the flag, which is up to 76 px wide. */
+@media (max-width:600px) and (orientation:landscape){body:has(#menu:not(.hidden) #m-step1:not([hidden])):not(:has(#m-step1>.open-match:not([hidden]))) #perf-overlay[data-corner]{right:auto;left:calc(max(12px,env(safe-area-inset-left)) + 84px)}}
 /* The button for the tilt permission stands at the top centre of a match too (touch.css): under the line while that is there. Beside the gear it stands lower already (app-controls.css). */
 body:has(#perf-overlay:not([hidden],[data-corner])):not(:has(#settings-button:not([hidden]))) #tilthud{top:calc(max(4px,env(safe-area-inset-top)) + 22px)}
 #perf-overlay [data-rate=good]{color:#9f9}
