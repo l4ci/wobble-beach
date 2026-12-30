@@ -387,7 +387,7 @@ test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the
 });
 
 for (const [date, seasons] of [
-  ['2026-07-01', []], ['2026-12-01', ['winter']], ['2026-12-20', ['christmas', 'winter']],
+  ['2026-07-01', ['summer']], ['2026-12-01', ['winter']], ['2026-12-20', ['christmas', 'winter']],
 ] as const) test(`wardrobe categories: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
   const pad = await boot(page);
@@ -406,7 +406,7 @@ for (const [date, seasons] of [
     await pad.tap(0);    // A selects it, through the real menu input route.
     await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', id);
     await expect(page.locator('.inv-tile .inv-countdown')).toHaveCount(0);
-    const countdown = page.locator('#inv-grid > .inv-countdown');
+    const countdown = page.locator('#inv-grid #inv-countdown');
     await expect(countdown).toHaveCount(id === 'seasons' ? 1 : 0);
     if (id === 'seasons') await expect(countdown).toHaveAttribute('data-season', seasons[0]!);
     await expect(page.locator('#inv-subcats .chip')).toHaveCount(id === 'seasons' && seasons.length > 1 ? seasons.length : 0);
