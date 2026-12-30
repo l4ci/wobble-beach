@@ -312,6 +312,22 @@ for (const initial of [true, false]) {
   });
 }
 
+for (const kind of ['final state', 'rule value'] as const) {
+  test(`3152 URL navigation a shared replay with a wrong ${kind} is refused on the home screen @desktop`, async ({ page }) => {
+    const { doc } = replayFixture(180);
+    const bad = kind === 'final state' ? { ...doc, finalChecksum: (doc.finalChecksum ^ 1) >>> 0 } : { ...doc, rules: { ...doc.rules, custom: { ...doc.rules.custom, on: true, speed: 9 } } };
+    await stubApi(page, { answer: (route, path) => path === '/api/replays/wrong' ? route.fulfill({ status: 200, json: bad }) : undefined });
+    await seedPage(page, { preset: PRESETS.player });
+    await page.goto('/dist-cloud/en/');
+    await settleHome(page);
+    await page.evaluate(() => { location.hash = 'replay=wrong'; });
+    await expect(page.locator('#toast')).toContainText('Replay no longer available');
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(page.locator('#m-replay-viewer')).toHaveJSProperty('hidden', true);
+    await expect(page).not.toHaveURL(/replays\/view|replay=/);
+  });
+}
+
 test('URL navigation replay token over a live match uses the existing Leave/Stay transaction @desktop', async ({ page }) => {
   const { doc } = replayFixture(180);
   await stubApi(page, { answer: (route, path) => path === '/api/replays/route-live' ? route.fulfill({ status: 200, json: doc }) : undefined });

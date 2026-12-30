@@ -50,7 +50,7 @@ const tickUntil = (page: Page, until: string, max = 60_000) => page.evaluate(([c
 
 test('a reload in the middle of a rally continues the same match from the pause screen @desktop', async ({ page }) => {
   test.setTimeout(120_000);
-  await boot(page, { sets: 1, points: 4 });
+  await boot(page, { sets: 1, points: 5 });
   await startBotMatch(page);
   // Past the first point, in the middle of the next rally.
   await tickUntil(page, 'm.score[0] + m.score[1] >= 1 && m.phase === "play"');
@@ -96,7 +96,7 @@ test('a reload in the middle of a rally continues the same match from the pause 
 
 test('a reload during a set break keeps the sets and carries on into the next set @desktop', async ({ page }) => {
   test.setTimeout(120_000);
-  await boot(page, { sets: 3, points: 1 });
+  await boot(page, { sets: 3, points: 5 });
   await startBotMatch(page);
   await tickUntil(page, 'm.phase === "setend"');
   await page.locator('#menubtn').click();
@@ -279,7 +279,7 @@ test('a full storage shows one notice on the pause screen and nothing over the c
 
 test('a hidden tab pauses a running bot match through the page\'s own listener and keeps it at that tick (#2736) @desktop', async ({ page }) => {
   test.setTimeout(120_000);
-  await boot(page, { sets: 1, points: 4 });
+  await boot(page, { sets: 1, points: 5 });
   await startBotMatch(page);
   await tickUntil(page, 'm.phase === "play"');
   await page.evaluate(() => window.__tick(25));
@@ -313,7 +313,7 @@ test('a hidden tab pauses a running bot match through the page\'s own listener a
 
 test('an open bot match leaves the online and the tournament start free and closes the bot start (#2736) @desktop', async ({ page }) => {
   test.setTimeout(120_000);
-  await boot(page, { sets: 1, points: 4 });
+  await boot(page, { sets: 1, points: 5 });
   await startBotMatch(page);
   await tickUntil(page, 'm.phase === "play"');
   await page.locator('#menubtn').click();

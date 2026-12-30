@@ -121,11 +121,12 @@ export class ReplayService {
     return `${ORIGIN}/#replay=${encodeURIComponent(shareId)}`;
   }
 
+  /** Checks the form only; the viewer compares the final state while it loads the match, so a long one is played once and in pieces (#3152). */
   async openShared(shareId: string): Promise<ReplayDoc | 'gone'> {
     if (!shareId || !this.cloud) return 'gone';
     try {
       const doc = await this.cloud.loadShared(shareId);
-      return isReplay(doc) && this.verify(doc) === 'ok' ? doc : 'gone';
+      return isReplay(doc) ? doc : 'gone';
     } catch (error) {
       if (error instanceof ReplayRequestError && error.status === 404) return 'gone';
       throw error;
