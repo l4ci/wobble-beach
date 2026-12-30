@@ -2712,7 +2712,7 @@ export function createIllustration(target: CanvasRenderingContext2D, key: Arena,
 
   backdrop(selected, timeId);
   // Part of the cached foreground: no cost per frame. It draws no random numbers, so the scenery stays the same.
-  if (fx.gimmicks) decor?.paint(ctx, light === 2);
+  if (fx.gimmicks) decor?.paint(ctx, light === 2, sceneScale);
   collecting = null;
   const front = keepPass(rise);
   if (top > 2 * HIGH_CLOUDS) {

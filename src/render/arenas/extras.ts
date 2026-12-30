@@ -25,6 +25,12 @@ const DOGS = [{ x: 32, y: 508, size: 1.14, hides: 0.5 }, { x: 56, y: 515, size: 
 const ROCK = [[-20, 350], [260, 350], [260, 560], [95, 549], [71, 515], [22, 499], [0, 520], [-20, 520]] as const;
 const CHAMELEON = 'M-15 -4Q-13 -17 1 -17Q12 -17 15 -8Q13 0 0 0Q-11 0 -15 -4Z', TAIL = 'M-13 -5Q-25 -4 -25 4Q-25 12 -17 12Q-10 11 -12 5Q-15 2 -18 5';
 
+/** Art x of the moon flower. It stands left of the flag pole where the screen has room for that. The poles are 400 world units from the middle. */
+export function flowerX(sceneScale: number): number {
+  const bell = 21 * SIZE, beforePole = 500 * sceneScale - 400 - bell;
+  return (beforePole < bell ? 59 * sceneScale : min(59 * sceneScale, beforePole)) / sceneScale;
+}
+
 /**
  * The small figure of one arena (#2943). It stands in the art, whose width follows the screen, but keeps its own proportions:
  * `sceneScale` is that stretch. All of it lies behind the net, the players and the ball.
@@ -36,8 +42,6 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
 
   /** Both ends of the walk on the left roof, which reaches x = 91. The tail reaches 22 pixels to the left and must not touch the screen edge. */
   const roof = [24 * SIZE / sceneScale, min(69, 91 - 14 * SIZE / sceneScale)] as const;
-  /** The flower stands left of the flag pole where the screen has room for that. The poles are 400 world units from the middle. */
-  const bell = 21 * SIZE, beforePole = 500 * sceneScale - 400 - bell, flowerX = (beforePole < bell ? 59 * sceneScale : min(59 * sceneScale, beforePole)) / sceneScale;
   /** The prairie dogs move left along the rock as far as the last one needs to stay over it, and beside the flag pole where one stands there. */
   const pole = 500 - 400 / sceneScale, aside = max(0, DOGS[2].x + 10 * SIZE / sceneScale - (pole > 60 ? min(89, pole - 4) : 89));
   const pack = DOGS.map(dog => ({ ...dog, x: dog.x - aside, y: dog.y - aside * 0.35 }));
@@ -408,7 +412,7 @@ export function extraPainter(ctx: CanvasRenderingContext2D, arena: Arena, night:
       case 'dragon': return { x: dragonX + (15 * min(seconds(shown.turn), seconds(shown.stop)) - 15 * DRAGON_UP) * px, y: 425, up: 10 };
       case 'keeper': return { x: keeperX, y: 402, up: 13 };
       case 'sweeper': return { x: 0, y: sand, up: 0 };
-      default: return { x: flowerX, y: 448, up: 21 };
+      default: return { x: flowerX(sceneScale), y: 448, up: 21 };
     }
   }
   return {

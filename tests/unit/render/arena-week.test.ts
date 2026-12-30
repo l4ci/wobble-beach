@@ -4,6 +4,7 @@ import type { ThemeWeekId } from '../../../src/config/sky';
 import { OPEN_WEEKS } from '../../../src/data/theme-weeks';
 import { createFxState } from '../../../src/fx/state';
 import { drawArena } from '../../../src/render/arenas';
+import { flowerX } from '../../../src/render/arenas/extras';
 import { WEEK_DECOR } from '../../../src/render/arenas/week-decor';
 import type { BackgroundEnv } from '../../../src/render/background';
 import { recordingCanvas } from '../fx/recording-canvas';
@@ -48,9 +49,62 @@ describe('arena decoration of a theme week', () => {
   });
   it('draws only at the outer edges and clear of the lake dragon', () => {
     const at: [number, number][] = [], { ctx } = recordingCanvas({ handlers: { translate(x: number, y: number) { at.push([x, y]); } } });
-    WEEK_DECOR.weekFairy!.paint(ctx, false);
+    WEEK_DECOR.weekFairy!.paint(ctx, false, 1);
     expect(at).toHaveLength(5);
     for (const [x, y] of at) { expect(Math.min(x, 1000 - x), `${x}`).toBeLessThan(130); expect(x > 834 && x < 930 && y > 380 && y < 470, `${x},${y}`).toBe(false); }
   });
   it('exists for every open week', () => { expect(OPEN_WEEKS.filter(week => !WEEK_DECOR[week])).toEqual([]); });
+});
+
+/** World x of everything the decoration paints, as [left, right] per figure, on a screen that is `width` world units wide. The court is 0 to 800. */
+function figures(week: ThemeWeekId, width: number): [number, number][] {
+  const stretch = width / 1000, out: [number, number][] = [], stack: DOMMatrixLike[] = [];
+  let m: DOMMatrixLike = [stretch, 0, 0, 1, 400 - width / 2, 0], line = 1, depth = 0;
+  const by = ([a, b, c, d, e, f]: DOMMatrixLike) => { m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]; };
+  const see = (x: number, y: number, edge = 0) => { const at = m[0] * x + m[2] * y + m[4], half = edge / 2 * Math.hypot(m[0], m[2]), box = out.at(-1)!; box[0] = Math.min(box[0], at - half); box[1] = Math.max(box[1], at + half); };
+  let points: [number, number][] = [];
+  const pathPoints = (p?: { d: string }) => p ? [...p.d.matchAll(/(-?[\d.]+)[ ,]?(-?[\d.]+)/g)].map(([, x, y]): [number, number] => [+x!, +y!]) : points;
+  vi.stubGlobal('Path2D', class { constructor(readonly d: string) {} });
+  const { ctx } = recordingCanvas({ onSet: (prop, value) => { if (prop === 'lineWidth') line = value as number; }, handlers: {
+    save() { stack.push(m); if (depth++ === 0) out.push([Infinity, -Infinity]); }, restore() { m = stack.pop()!; depth--; },
+    translate(x: number, y: number) { by([1, 0, 0, 1, x, y]); }, scale(x: number, y: number) { by([x, 0, 0, y, 0, 0]); }, rotate(a: number) { by([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]); },
+    createLinearGradient() { return { addColorStop() {} }; }, beginPath() { points = []; },
+    moveTo(x: number, y: number) { points.push([x, y]); }, lineTo(x: number, y: number) { points.push([x, y]); },
+    roundRect(x: number, y: number, w: number, h: number) { points.push([x, y], [x + w, y], [x, y + h], [x + w, y + h]); },
+    ellipse(x: number, y: number, rx: number, ry: number) { points.push([x - rx, y], [x + rx, y], [x, y - ry], [x, y + ry]); },
+    fill(p?: { d: string }) { for (const [x, y] of pathPoints(p)) see(x, y); }, stroke(p?: { d: string }) { for (const [x, y] of pathPoints(p)) see(x, y, line); },
+  } });
+  WEEK_DECOR[week]!.paint(ctx, false, stretch);
+  return out;
+}
+type DOMMatrixLike = [number, number, number, number, number, number];
+
+describe('the comet flag and the telescope of Space Week in Moon Base', () => {
+  /** From an upright phone (800 units: the court fills the screen) to more than twice the court. A pole is 4 units to each side of x = 0 and x = 800. */
+  const widths = Array.from({ length: 1101 }, (_, i) => 800 + i);
+  const poles = (width: number) => width > 800;
+  it('keeps the telescope clear of the flag pole, the dish and the dome at every screen width, inside the screen', () => {
+    let shown = 0;
+    for (const width of widths) {
+      const [, telescope] = figures('weekSpace', width), art = (x: number) => (x - 500) * width / 1000 + 400;
+      if (!telescope) continue;
+      shown++;
+      if (poles(width)) expect(telescope[0] - 804, `pole at ${width}`).toBeGreaterThan(7);
+      expect(telescope[0] - art(933), `foot of the dish at ${width}`).toBeGreaterThan(0);
+      expect(telescope[0] - art(893), `dome at ${width}`).toBeGreaterThan(20);
+      expect(400 + width / 2 - telescope[1], `screen edge at ${width}`).toBeGreaterThan(4);
+    }
+    expect(shown).toBeGreaterThan(900);
+  });
+  it('shows the telescope on upright screens and from 1.55:1, and only the flag where the pole leaves no room', () => {
+    for (const [width, count] of [[800, 2], [801, 1], [863, 1], [900, 1], [930, 2], [960, 2], [1067, 2], [1298, 2], [1400, 2]] as const) expect(figures('weekSpace', width), `${width}`).toHaveLength(count);
+  });
+  it('keeps the flag clear of the pole and the glass flower at every screen width', () => {
+    for (const width of widths) {
+      const [flag] = figures('weekSpace', width), stretch = width / 1000, edge = 400 - width / 2, bell = flowerX(stretch) * stretch + edge + 29;
+      expect(flag![0] - bell, `flower at ${width}`).toBeGreaterThan(0);
+      if (poles(width)) expect(Math.max(flag![0] - 4, -4 - flag![1]), `pole at ${width}`).toBeGreaterThan(5);
+      expect(flag![1], `outer part at ${width}`).toBeLessThan(150);
+    }
+  });
 });
