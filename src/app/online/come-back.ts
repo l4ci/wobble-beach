@@ -1,4 +1,4 @@
-import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../../config/match-policy';
+import { BRACKET, BRACKET_UNPAID, RANKED, TEAM_ROOM, UNRATED } from '../../config/match-policy';
 import type { OnlineConnOps } from '../../game/online-conn';
 import type { OnlineStart } from '../../game/online-match';
 import { resumeOnline } from '../../game/online-resume';
@@ -35,7 +35,7 @@ export const comeBackSearch = (app: AppState, order: ReturnOrder): ReturnSearch 
 async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, away, past }: ReturnOrder): Promise<boolean> {
   const { attempts, clearAttempt, conn, timers, now } = x;
   x.searching(true); clearAttempt();
-  const g = attempts.current(), policy = was.bracket ? (was.bracket === 'paid' ? BRACKET : BRACKET_UNPAID) : was.ranked ? RANKED : UNRATED, since = now();
+  const g = attempts.current(), policy = was.bracket ? (was.bracket === 'paid' ? BRACKET : BRACKET_UNPAID) : was.ranked ? RANKED : was.result.rules.team ? TEAM_ROOM : UNRATED, since = now();
   let until = since + leftMs, missing = 0;
   // The steps of a fresh match to this seat: a search is seated, a code match hosts or joins (`game/online-conn.ts` refuses a mix).
   if (was.quick) {

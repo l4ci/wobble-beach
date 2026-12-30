@@ -12,4 +12,7 @@ export const deTeam = {
   'team.newPlayer': 'Neuer Spieler',
   'team.note': 'Noch ohne Gold, XP und Quest-Fortschritt.',
   'team.change': '{place}, {name}: ändern',
+  'team.online.left': 'Die andere Person ist gegangen. Das Match endet ohne Sieger.',
+  'team.online.gaveUp': 'Du hast aufgegeben. Das Match endet ohne Sieger.',
+  'team.online.afk': 'Jemand war zu lange weg. Das Match endet ohne Sieger.',
 } satisfies Record<string, Msg>;

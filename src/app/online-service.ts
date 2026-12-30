@@ -6,10 +6,11 @@ import type { Channel } from '../net/channel';
 import type { ProfiledChannel } from '../net/channel-profile';
 import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer, type LinkPath } from '../config/net';
 import { getLang, t } from '../i18n';
-import { QUICK_RULES, searchRules, type RuleInputs } from '../config/rules';
-import { playtestRules } from '../game/playtest';
+import { QUICK_RULES, searchRules, type RuleInputs, type TeamRules } from '../config/rules';
+import { isPlaytest, playtestRules } from '../game/playtest';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
-import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED } from '../config/match-policy';
+import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED, TEAM_ROOM } from '../config/match-policy';
+import { onlineTeam, type TeamPlace } from '../config/team';
 import type { OnlineActions } from '../ui/contracts/online';
 import { turnRefusalKey } from '../ui/text-keys';
 import type { SessionDeps } from '../game/session';
@@ -78,6 +79,8 @@ export interface OnlineDeps {
   matchCode?(): Promise<unknown>;
   /** The moves of a playtest and their controls (#2982): only a match with them waits for this. */
   playtestCode?(): Promise<unknown>;
+  /** What a match of two against two needs (#3000), the moves included; only a room for one waits for this. */
+  teamCode?(): Promise<unknown>;
   /** False keeps debug fixtures STUN-only even when signaling offers TURN. Default: true. */
   allowTurn?: boolean;
   /** The build id both sides compare; a function so the debug hook can override it. */
@@ -175,6 +178,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   viewers(): number;
   /** Takes up the match of a closed page (#2964). True once it runs here; false when the time is over or the player went on to something else. */
   comeBack(run: ReturnSearch): Promise<boolean>;
+  /** Two against two (#3000): this player's own place, and from the host the level of the bots. A place the other player has is not given away. */
+  lineUp(change: { place?: TeamPlace; level?: number }): void;
   /** The path of the link in use, asked now (#2967); null without a link. */
   linkPath(): Promise<LinkPath> | null;
   /** How long nothing came from the other side (#2967); 0 without a link. */
@@ -253,12 +258,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Who may watch the match of the current room, as this host chose it (#2895). */
   const chosen = () => attempts.current().run(r => r.spectators);
+  const lineUpChanged = (team: TeamRules): void => { match.lineUp(team); d.changed(); };
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
   const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
-    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
+    hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, onTeam: lineUpChanged, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
   const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
-    guestHandshake({ channel, build: d.build(), cosmetics: own(), linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
+    guestHandshake({ channel, build: d.build(), cosmetics: own(), now: d.now, onTeam: lineUpChanged, linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
   /** This page looks for the match of a closed one: for the server that match runs. */
   let returning = false;
@@ -319,11 +325,14 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   let lastStart: (() => void) | null = null;
   /** This side asked for a playtest (#2982): a search among playtest players, or a room with the moves. */
   let playtest = false;
+  /** This side made a room for two against two (#3000): its rules, until the player begins something else. */
+  let teamRoom: RuleInputs | null = null;
   const sought = (): RuleInputs => playtest ? playtestRules(S) : searchRules(c.rankedMode);
   const movesFor = async (rules: RuleInputs): Promise<void> => {
     if (rules.moves === undefined) return;
-    if (!d.playtestCode) throw new HandshakeError('invalid');
-    await d.playtestCode();
+    const load = rules.team ? d.teamCode : d.playtestCode;
+    if (!load) throw new HandshakeError('invalid');
+    await load();
   };
   /** Refuses the match when `work` fails or takes longer than `ms`. */
   const withinMs = (work: Promise<void>, ms: number): Promise<void> => new Promise((resolve, reject) => {
@@ -333,7 +342,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
 
   /** The player begins or leaves something: a match that waits for this device goes with it. */
   function reset(): void {
-    playtest = false;
+    playtest = false; teamRoom = null;
     returning = false; d.returns?.()?.left();
     clearAttempt();
   }
@@ -440,7 +449,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Prepare the page certificate before opening signaling or starting the transport timer. */
   function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
     // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
-    const late = d.matchCode?.() ?? null, code = playtest ? Promise.all([late, movesFor(sought())]) : late, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
+    const late = d.matchCode?.() ?? null, code = playtest || teamRoom ? Promise.all([late, movesFor(teamRoom ?? sought())]) : late, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
     const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
     return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
       run: c => { try { resolve(start(signal.stun, c ?? undefined)); } catch (e) { reject(e); } },
@@ -539,9 +548,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     if (event && !eventAdmits(event, 'host-start', events.now())) {
       fail(g, new EventConnectError('event-expired')); return false;
     }
-    host.start();
+    const agreed = host.start();   // two against two: with the line-up as it is now
     // The guest begins when `start` arrives. The match is built now, so nothing the guest sends is lost; only the first tick waits.
-    begin(g, result, 0, link, host.startDelayMs());
+    begin(g, result.rules.team ? agreed : result, 0, link, host.startDelayMs());
     return true;
   }
   /** The host's finished handshake and its link, when the match can begin now. */
@@ -583,6 +592,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     try { g.run(r => r.event.verify()); } catch (error) { l.close(); throw error; }
     const event = room(g);
     if (event) rules = eventRuleInputs(event, 'online');
+    if (teamRoom) rules = teamRoom;   // the host may have changed the line-up while it waited
     const linked = g.run(r => {
       if (r.report) { r.report.stage = 'handshake'; r.report.linked = d.now(); }
       if (quick.searching) quick.armWatchdog(g);
@@ -638,7 +648,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const preview = await guest.preview;
     if (!g.isCurrent()) return;
     match.preview({ rules: preview.rules, cosmetics: [preview.host, own()], playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: preview.spectators } : {}) });
-    match.conn.apply({ type: 'found' });
+    match.conn.apply({ type: 'found', ...(preview.rules.team ? { policy: TEAM_ROOM } : {}) });
     showPair(g, l);
     if (quick.searching && c.background) quick.armAccept(g);   // the player decides on the bar; the host starts after our `accept`
     else {
@@ -731,16 +741,26 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     linkPath: () => attempts.current().run(r => r.link?.path()) ?? null,
     silentMs: () => attempts.current().run(r => r.link?.silentMs()) ?? 0,
     retry() { lastStart?.(); },
+    lineUp({ place, level }) {
+      const now = o.rules.team?.online, hs = attempts.current().run(r => r.hs);
+      if (!now || isLive(o.phase)) return;
+      if (c.role === 'guest') { if (place !== undefined && hs?.role === 'guest') hs.shake.choose(place); return; }
+      if (hs?.role === 'host') { hs.shake.setTeam({ place, level }); return; }
+      if (!teamRoom || place === now.seats[1]) return;   // nobody is here yet: the hello carries the choice
+      teamRoom = { ...teamRoom, team: onlineTeam(teamRoom.team!.v, { seats: [place ?? now.seats[0], now.seats[1]], level: level ?? now.level }) };
+      lineUpChanged(teamRoom.team!);
+    },
     host(rules, playlist) {
       lastStart = () => api.host(rules, playlist);
       reset();
-      playtest = rules.moves !== undefined;
+      playtest = rules.moves !== undefined && !rules.team;
       const g = attempts.current();
-      match.conn.apply({ type: 'hosting' });
+      match.conn.apply({ type: 'hosting', ...(rules.team ? { policy: TEAM_ROOM } : {}) });
       preparePlaylist(g, playlist, () => {
         const event = selected(g);
         const r: RuleInputs = event ? eventRuleInputs(event, 'online') : { ...rules, mode: 'online', custom: { ...rules.custom } };
-        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = event ? undefined : playtest ? 'none' : d.spectators?.(); });
+        if (r.team) teamRoom = r;
+        if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = event ? undefined : playtest || teamRoom ? 'none' : d.spectators?.(); });
         match.preview({ rules: r, cosmetics: [own(), own()], playlist: event, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
@@ -861,7 +881,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       }).catch(error => g.run(r => { if (r.rematchToken === token) { match.conn.apply({ type: 'rematchFailed', error: failureOf(error) }); } }));
     },
     recordReplay() {
-      if (!d.replay || o.rules.moves !== undefined || !o.runner || recordedRunner === o.runner || o.phase !== 'ended' || o.endReason !== 'over') return;
+      if (!d.replay || isPlaytest(S) || !o.runner || recordedRunner === o.runner || o.phase !== 'ended' || o.endReason !== 'over') return;
       recordedRunner = o.runner;
       try {
         const log = onlineMatchLog(app);
@@ -897,7 +917,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     const token = g.run(r => r.rematchToken);
     const current = () => g.isCurrent() && g.run(r => r.rematchToken) === token;
     // A new match takes the numbers of the moves that are active now (#3065); the guest gets them with the rules.
-    const rules = event ? eventRuleInputs(event, 'online') : typeof o.rules.moves === 'object' ? { ...o.rules, moves: playtestRules(S).moves } : o.rules;
+    const rules = event ? eventRuleInputs(event, 'online') : typeof o.rules.moves === 'object' && !o.rules.team ? { ...o.rules, moves: playtestRules(S).moves } : o.rules;
     if (c.role === 'host') {
       // Every rematch is a new match on a new ticket (#1329).
       const hostRematch = (ticket: MatchTicket | null) => g.run(r => {
@@ -912,7 +932,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           if (startHost(g, result, host, l)) d.rematchStarted?.();
         }, e => { if (current()) { match.conn.apply({ type: 'rematchFailed', error: failureOf(e) }); } });
       });
-      if (seatTickets.wanted()) void seatTickets.issue(rules, event).then(hostRematch); else hostRematch(null);
+      if (c.policy.ticket !== 'none' && seatTickets.wanted()) void seatTickets.issue(rules, event).then(hostRematch); else hostRematch(null);
     }
     g.run(r => {
       if (c.role !== 'host') {

@@ -12,4 +12,7 @@ export const daTeam = {
   'team.newPlayer': 'Ny spiller',
   'team.note': 'Endnu ingen guld, XP eller questfremgang i 2 mod 2.',
   'team.change': '{place}, {name}: skift',
+  'team.online.left': 'Den anden spiller er gået. Kampen slutter uden vinder.',
+  'team.online.gaveUp': 'Du gav op. Kampen slutter uden vinder.',
+  'team.online.afk': 'En spiller var væk for længe. Kampen slutter uden vinder.',
 } satisfies Record<string, Msg>;

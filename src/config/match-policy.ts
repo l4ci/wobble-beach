@@ -46,3 +46,5 @@ export const RANKED: MatchPolicy = Object.freeze({
 export const BRACKET: MatchPolicy = Object.freeze({ ...UNRATED, retry: false, alternatives: false, rematch: false, bracket: true });
 /** The same with a guest in the pair: such matches pay nothing for now. */
 export const BRACKET_UNPAID: MatchPolicy = Object.freeze({ ...BRACKET, ticket: 'none', pays: false });
+/** A room for two against two (#3000): it pays nothing yet, and the server does not check it. */
+export const TEAM_ROOM: MatchPolicy = Object.freeze({ ...UNRATED, ticket: 'none', pays: false });
