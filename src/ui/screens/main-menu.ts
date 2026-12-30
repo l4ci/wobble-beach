@@ -191,7 +191,7 @@ export interface MainMenuHandle extends ScreenHandle {
 /** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
-  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
+  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist, () => visible());
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
   const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
@@ -405,11 +405,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   /** The flag of a theme week (#2950) or a holiday (#3142): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
   function renderWeek(): void {
     const flag = $('m-week'), season = shownSeason(), key = season && FLAG_NAMES[season], ball = season && weekBall(season);
-    flag.hidden = !key || !ball;
+    const off = !key || !ball;
+    if (flag.hidden !== off) flag.hidden = off;   // as in `renderSign`: a write wakes the observers
     if (!season || !key || !ball) return;
     if (flag.dataset.week !== season) { $<HTMLImageElement>('m-week-ball').src = ballThumb(BALL_STYLES[ball.id], 128); flag.dataset.week = season; }
     const name = t(key), end = seasonEnd(season);
-    $('m-week-name').textContent = name; $('m-week-end').textContent = end;
+    setText('m-week-name', name); setText('m-week-end', end);
     flag.setAttribute('aria-label', `${name.replaceAll('\u00ad', '')}, ${end}, ${t('menu.main.wardrobe')}`);   // small screens show only the ball
   }
   /** Name and remaining time of this week's event; hidden when the app gives no clock (library fixtures without it). */
@@ -566,7 +567,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   }
   const doc = el.ownerDocument;
   // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself. The signpost follows the clock and the light.
-  doc?.defaultView?.setInterval(() => { if (el.isConnected) { renderWeek(); refreshMinute(); if (visible()) renderSign(); } }, 1000);
+  // A hidden menu, for example behind a match, does nothing (#3160).
+  doc?.defaultView?.setInterval(() => { if (el.isConnected && visible()) { renderWeek(); refreshMinute(); renderSign(); } }, 1000);
   if (events) doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') { minute = -1; refreshMinute(); } });
   const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent };
   return handle;

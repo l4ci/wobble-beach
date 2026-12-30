@@ -278,7 +278,7 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
   if (t >= fadeAt && !z.hold) { const p = Math.min(1, (t - fadeAt) / fade); const k = 1 + 0.9 * p; sx = k; sy = k; alpha = 1 - p; }
   if (z.setAnnouncement) {
     ctx.save(); ctx.translate(W / 2, 250); ctx.rotate(rot); ctx.scale(sx, sy);
-    drawSetAnnouncement(ctx, view, z, alpha);
+    drawSetAnnouncement(ctx, view, z, alpha, sx);
     ctx.restore(); return;
   }
   ctx.save();
@@ -297,11 +297,11 @@ function drawZoomText(ctx: CanvasRenderingContext2D, s: HudScene, z: ZoomFx): vo
       const y = yOff + i * LH;
       inkText(c, ln, 0, y, z.name !== undefined && ln !== z.name ? '#fff' : playerTextColor(z.color));
     });
-  });
+  }, { px: 64, zoom: sx });
   ctx.restore();
 }
 /** Fit the winner separately: even an unbroken name cannot shrink the result line. */
-function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomFx, alpha: number): void {
+function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomFx, alpha: number, zoom: number): void {
   const name = z.setAnnouncement!.name, result = z.text.split('\n').at(-1)!;
   const avail = view.x1 - view.x0 - 64;
   const font = (size: number) => { ctx.font = LABEL_FONT(size); };
@@ -329,7 +329,7 @@ function drawSetAnnouncement(ctx: CanvasRenderingContext2D, view: View, z: ZoomF
     c.font = LABEL_FONT(nameSize);
     for (const line of names) { inkText(c, line, 0, y, playerTextColor(z.color)); y += nameSize + 6; }
     c.font = LABEL_FONT(resultSize); inkText(c, result, 0, y + 6, '#fff');
-  });
+  }, { px: Math.max(nameSize, resultSize), zoom });
 }
 
 /** The HUD over the court. Zoomed out (#1559), score, names and announcements keep the unzoomed fit; the court, its players and the ball preview stay in `view`. Expects the court transform on `ctx`. */

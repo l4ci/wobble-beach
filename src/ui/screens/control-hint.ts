@@ -114,6 +114,8 @@ export interface ControlHintHandle {
   setTouchLayout(fixed: boolean): void;
 }
 
+/** Length of the opacity transition of `#ctrlhint` in `touch.css`. */
+const FADE_MS = 400;
 export function mountControlHint(): ControlHintHandle {
   const el = insertBefore('help', 'ctrlhint', html(DEFAULT_BINDINGS));
   const kbBoxes = ['#hintL', '#hintR'].map(id => el.querySelector<HTMLElement>(`${id} .kbonly`)!);
@@ -123,6 +125,8 @@ export function mountControlHint(): ControlHintHandle {
   /** One timer at a time: a new start drops the fade or the release check of the hint before it. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = (): void => { clearTimeout(timer); clearInterval(timer); timer = undefined; };
+  /** Fades the hint out; without a box its ghosts stop moving (#3160). */
+  const fade = (): void => { el.classList.add('off'); timer = setTimeout(() => { el.style.display = 'none'; }, FADE_MS); };
   return {
     el,
     setSelectedDevice(device, bindings) {
@@ -149,8 +153,8 @@ export function mountControlHint(): ControlHintHandle {
       el.style.display = visible ? '' : 'none'; el.classList.remove('off');
       el.classList.toggle('held', visible && !!release);
       if (!visible) return;
-      if (!release) { timer = setTimeout(() => el.classList.add('off'), 3000); return; }
-      timer = setInterval(() => { if (release()) { stop(); el.classList.add('off'); } }, 100);
+      if (!release) { timer = setTimeout(fade, 3000); return; }
+      timer = setInterval(() => { if (release()) { stop(); fade(); } }, 100);
     },
   };
 }

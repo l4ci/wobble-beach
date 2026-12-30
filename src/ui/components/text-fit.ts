@@ -68,6 +68,7 @@ export function installTextFit(root: HTMLElement): () => void {
   const bound = new Map<HTMLElement, HTMLElement>();   // box (observed) → label
   const resize = new ResizeObserver(entries => entries.forEach(e => { const label = bound.get(e.target as HTMLElement); if (label) fitText(label); }));
   const refresh = () => {
+    if (root.classList.contains('hidden')) return;   // no box to fit; the class change that shows the root brings the next pass (#3160)
     for (const label of root.querySelectorAll<HTMLElement>(TEXT_FIT_SELECTOR)) {
       // The box is the parent: a fitted label shrinks with its text, so only the parent tells when room grows again.
       const box = label.parentElement;
