@@ -206,14 +206,28 @@ const homeCases: LibraryCase[] = [
       ], false, true),
     viewports: { sign: { width: 1280, height: 800 }, 'sign-large': { width: 1920, height: 1080 }, 'sign-no-room': { width: 940, height: 760 } },
   },
+  // Half a day off a whole number of days: the count is the same at every time of the day.
+  ...([['home-holiday', 'Home · holiday', 'christmas', 9, 'holiday-flag'], ['home-winter', 'Home · winter', 'winter', 60, 'winter-flag'],
+    ['home-spring', 'Home · spring', 'spring', 92, 'spring-flag'], ['home-summer', 'Home · summer', 'summer', 45, 'summer-flag'], ['home-autumn', 'Home · autumn', 'autumn', 9, 'autumn-flag']] as const).map(([id, title, season, days, state]) =>
+    home(id, title, 'The flag of a holiday (#3142) or of one of the four long seasons (#3143): the flag of a theme week with the ball of the season, its name and the days that are left. Of two that run at once it shows the one that ends first.',
+      { profile: true, weeklyEvent: true, seasons: [season], seasonHours: days * 24 - 12 }, [
+        { state, selector: `#m-week:not([hidden])[data-week="${season}"] img[src^="data:"]` },
+        { state: 'days-left', selector: '#m-week-end', text: () => t('menu.week.daysLeft', { n: days }) },
+      ], false, true)),
   ...([['home-theme-week', 'Home · theme week', 80], ['home-theme-week-last-day', 'Home · theme week, last day', 9]] as const).map(([id, title, hours]) =>
     home(id, title, 'The violet flag under the profile chip in a theme week (#2950): the ball of the week, its name and its end in words. It opens the wardrobe at the week. Below 390 px width or 375 px height it shows only the ball. It hides in Purist, without a profile, and while the notice of a match in progress takes its place.',
       { profile: true, weeklyEvent: true, seasons: ['weekFairy'], seasonHours: hours }, id === 'home-theme-week'
         ? [{ state: 'week-flag', selector: '#m-week:not([hidden])[data-week="weekFairy"] img[src^="data:"]' }, { state: 'until-sunday', selector: '#m-week-end', text: () => t('menu.week.until') }]
         : [{ state: 'last-day', selector: '#m-week-end', text: () => t('menu.week.lastDay') }], false, true)),
-  home('home-space-week', 'Home · Space Week', 'The violet flag in Space Week (#2950): it shows Comet, the first of the two balls of the week. The rest is as in every theme week.',
-    { profile: true, weeklyEvent: true, seasons: ['weekSpace'], seasonHours: 80 },
-    [{ state: 'space-flag', selector: '#m-week:not([hidden])[data-week="weekSpace"] img[src^="data:"]' }], false, true),
+  ...([
+    ['weekSpace', 'space', 'Space Week', 'Comet, the first of the two balls of the week'],
+    ['weekOcean', 'ocean', 'Ocean Week', 'Porthole, the first of the two balls of the week'],
+    ['weekChampions', 'champions', 'Champions Week', 'Rosette, the ball of the week'],
+    ['weekHeroes', 'superhero', 'Superhero Week', 'Masked Ball, the ball of the week'],
+    ['weekTime', 'time', 'Time Travel Week', 'Pocket Watch, the ball of the week'],
+  ] as const).map(([week, id, name, ball]) => home(`home-${id}-week`, `Home · ${name}`, `The violet flag in ${name} (#2950): it shows ${ball}. The rest is as in every theme week.`,
+    { profile: true, weeklyEvent: true, seasons: [week], seasonHours: 80 },
+    [{ state: `${id}-flag`, selector: `#m-week:not([hidden])[data-week="${week}"] img[src^="data:"]` }], false, true)),
   home('home-news', 'Home · unread news icon', 'The round news icon in the top row with a dot for unread posts; its accessible name has their number (#3080). The clock is pinned to the day after the newest post.', {},
      [
       { state: 'news-icon-badge', selector: `#m-news-icon[aria-label*="${HOME_NEWS_UNREAD}"] #m-news-badge:not([hidden]):empty` },

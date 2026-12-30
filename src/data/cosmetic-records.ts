@@ -401,6 +401,11 @@ export const COSMETICS: readonly CosmeticRecord[] = [
   // The first ball of a week is its picture: on the menu flag and the wardrobe button.
   { kind: 'ball', id: 'ball:comet', rarity: 'shell', season: 'weekSpace', release: '0.41.0' },
   { kind: 'ball', id: 'ball:icecomet', rarity: 'shell', season: 'weekSpace', release: '0.41.0' },
+  { kind: 'ball', id: 'ball:porthole', rarity: 'shell', season: 'weekOcean', release: '0.41.0' },
+  { kind: 'ball', id: 'ball:pearl', rarity: 'shell', season: 'weekOcean', release: '0.41.0' },
+  { kind: 'ball', id: 'ball:rosette', rarity: 'shell', season: 'weekChampions', release: '0.41.0' },
+  { kind: 'ball', id: 'ball:maskedball', rarity: 'shell', season: 'weekHeroes', release: '0.41.0' },
+  { kind: 'ball', id: 'ball:pocketwatch', rarity: 'shell', season: 'weekTime', release: '0.41.0' },
   { kind: 'ball', id: 'ball:blossom', rarity: 'shell', season: 'spring', release: '0.41.0' },
   { kind: 'ball', id: 'ball:palm', rarity: 'shell', season: 'summer', release: '0.41.0' },
   { kind: 'ball', id: 'ball:leaf', rarity: 'shell', season: 'autumn', release: '0.41.0' },

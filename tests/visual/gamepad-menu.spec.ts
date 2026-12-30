@@ -388,7 +388,7 @@ test('Weekend Bonus badge: pad up reaches it, A opens the details, B returns the
 
 for (const [date, seasons] of [
   ['2026-07-01', ['summer']], ['2026-12-01', ['winter']], ['2026-12-20', ['christmas', 'winter']],
-] as const) test(`wardrobe categories: default and pad navigation with ${seasons.length} active seasons @desktop`, async ({ page }) => {
+] as const) test(`wardrobe categories: default and pad navigation with ${seasons.length} active seasons on ${date} @desktop`, async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${date}T12:00:00Z`));
   const pad = await boot(page);
   await page.locator('#m-gold').evaluate((el: HTMLElement) => el.click());
