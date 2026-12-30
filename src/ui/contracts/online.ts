@@ -25,6 +25,8 @@ export interface OnlineActions {
   /** Quick match, while it waits: plays a bot match and lets the search go on; a match found then asks first (`start()`). */
   // After no-direct or nobody, plays a bot without a search; keeps the failure view if its local start is cancelled.
   playBotWhileWaiting(): void;
+  /** Before a match of two against two (#3000): the own place, and for the host the level of the bots. The host's line-up counts; it arrives in `query.online.rules.team`. */
+  lineUp?(change: { place?: 0 | 1 | 2 | 3; level?: number }): void;
   /** Host only, once `conn.phase` is `found`: begins the match. */
   start(): void;
   /** After a match: asks for another one; it starts when both asked. */

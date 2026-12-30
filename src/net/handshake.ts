@@ -196,7 +196,7 @@ export function hostHandshake(o: HostOptions): HandshakeHost {
     },
     setTeam({ place, level }) {
       const now = rules.team?.online;
-      if (now) lineUp({ seats: [place ?? now.seats[0], now.seats[1]], level: level ?? now.level });
+      if (now) lineUp({ seats: [place === undefined || place === now.seats[1] ? now.seats[0] : place, now.seats[1]], level: level ?? now.level });
     },
     close() {
       if (closed) return;

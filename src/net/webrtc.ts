@@ -141,6 +141,9 @@ const MAX_BUFFERED_SIGNALS = 256;
 const MAX_PEER_BACKLOG = 256;
 /** UTF-16 code units, checked before JSON.parse; ample room for the handshake and all control messages. */
 const MAX_PEER_MESSAGE_CHARS = 16_384;
+/** Clear order of pause messages: what one link takes per second, and at once after a quiet time. A client sends a few per tick; the rest is room for a page that stood still. */
+export const PEER_RATE = 4000;
+export const PEER_BURST = 20_000;
 
 /** How long a link may sit in ICE `disconnected` before it counts as lost and the reconnect flow starts. */
 export const ICE_DISCONNECTED_GRACE_MS = 4000;
@@ -224,7 +227,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
   const backlog: NetMsg[] = [];
   const closeCbs = new Set<() => void>();
   const weakCbs = new Set<(weak: boolean) => void>();
-  let closed = false, weak = false, draining = false, heardAt = Date.now(), first = (): void => {};
+  let closed = false, weak = false, draining = false, heardAt = Date.now(), room = PEER_BURST, first = (): void => {};
   const heard = new Promise<void>(resolve => { first = resolve; });
 
   const setWeak = (next: boolean) => {
@@ -245,7 +248,11 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
     if (listeners.size) for (const msg of backlog.splice(0)) for (const cb of [...listeners]) cb(msg);
   };
   dc.addEventListener('message', e => {
-    heardAt = Date.now();
+    if (closed) return;
+    const at = Date.now();
+    room = Math.min(PEER_BURST, room + Math.max(0, at - heardAt) * PEER_RATE / 1000) - 1;
+    heardAt = at;
+    if (room < 0) { ended(); return; }
     const msg = decodeNetMsg(e.data);
     if (!msg) return;
     first();

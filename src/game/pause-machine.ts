@@ -3,6 +3,9 @@ import type { PauseReason, PauseSnapshot, PauseTerminal, PauseWire } from '../ne
 import type { Side } from '../sim/types';
 import { countdownLeft, startCount, stopCount, type Counting } from './resume-countdown';
 
+/** Clear order of pause messages: how far past the last one taken in order an intent may be and still wait for its turn. The guest repeats the others. */
+export const PAUSE_SEQ_WINDOW = 64;
+
 /**
  * The pause protocol as a pure transition function: `pauseStep(state, event, env)` returns the next state and the
  * effects to run, in order. It reads no clock and calls nothing; the time and the point flag arrive in `env`.
@@ -265,7 +268,7 @@ function receive(c: Cx, msg: PauseWire): void {
       if (s.side === 0 && !s.point) { s.point = true; s.rev++; s.agreed = -1; s.pending = null; snapshot(c); }
       break;
     case 'pause-intent':
-      if (s.side !== 0 || msg.seq <= s.remoteSeq) break;
+      if (s.side !== 0 || msg.seq <= s.remoteSeq || msg.seq > s.remoteSeq + PAUSE_SEQ_WINDOW) break;
       // A later pause may follow a resume that ends the previous continuous pause.
       // Only pause-sync above reconciles offline gaps; live transitions stay contiguous.
       s.waiting.set(msg.seq, msg);

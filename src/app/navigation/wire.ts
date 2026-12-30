@@ -27,6 +27,7 @@ import type { InputGroup } from '../wire/input';
 import { addressRoom, replayViewerUrl, type Destinations, type NavEffect, type NavEvent, type NavFacts, type PlaytestFrom } from './destinations';
 import { cupAddress, cupInside } from '../wire/online-tournament';
 import type { AppCore } from '../core';
+import { teamRoomRules } from '../../game/team-match';
 
 export type { DestinationState, PendingDestination } from './destinations';
 
@@ -90,7 +91,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     screenHandles: h.screenHandles, homeTitle: () => h.uiCtx.home.title(),
     replayScreen: (id, returning) => replay($(id), returning),
     whenMounted: (id, run) => h.lazy.when(id, run),
-    onlineStatus: h.onlineStatus,
+    onlineStatus: h.onlineStatus, hostTeamRoom: __WB_DEBUG_HOOK__ || import.meta.env.DEV ? () => { h.uiCtx.actions.online.host(teamRoomRules(S.level)); h.onlineStatus.open('play'); } : undefined,
     openQuests: (from, tab) => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests'), tab),
     focusQuests: from => { h.questScreen.focusOpener($(from === 'pause' ? 'p-quests' : 'm-quests')); },
     openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,

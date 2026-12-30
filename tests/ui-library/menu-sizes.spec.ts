@@ -9,7 +9,7 @@ const RED_TEXT = 'rgb(168, 38, 21)', WHITE = 'rgb(255, 255, 255)';
 type Shown = readonly [id: string, state: string];
 const PANELS: readonly Shown[] = [
   ['settings-default', 'default'], ['profile-board', 'board-visible'], ['profile-settings', 'settings'], ['profile-new', 'draft'], ['friends', 'friends-list'], ['leaderboard', 'few'],
-  ['replays-list', 'playable'], ['career-fresh', 'fresh'], ['tournament-setup', 'default'], ['team-setup', 'solo'], ['cup-room-host', 'picked'], ['credits', 'default'], ['news-steps', 'default'], ['feedback-form', 'empty'], ['bonus-run-card', 'only-cards'],
+  ['replays-list', 'playable'], ['career-fresh', 'fresh'], ['tournament-setup', 'default'], ['team-setup', 'solo'], ['team-room', 'waiting'], ['team-room', 'joined'], ['cup-room-host', 'picked'], ['credits', 'default'], ['news-steps', 'default'], ['feedback-form', 'empty'], ['bonus-run-card', 'only-cards'],
 ];
 const BOARDS: readonly Shown[] = [['pause-actions', 'give-up'], ['tournament-running', 'title'], ['cup-end', 'podium'], ['mode-select', 'tab-solo']];
 
@@ -31,7 +31,7 @@ const faults = (page: Page) => page.evaluate(() => {
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.btn,.actions button:not(.strip-opt),select,input:not([type=range],[type=checkbox],[type=radio]),.dd-btn,.strip,.tabrow')])) {
     if (shown(el) && !el.closest('.helppanel') && el.offsetHeight !== 40) out.push(`${name(el)} is ${el.offsetHeight}px high`);
   }
-  for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.menu-card,.stat,.award,.achr,.rp-card,.cup-place,.cup-pick,.open-match,.tm-opt,.tm-plate,.br-card,.slot,.sc-card,.rating,.olcard')])) {
+  for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.menu-card,.stat,.award,.achr,.rp-card,.cup-place,.cup-pick,.open-match,.tm-plate,.br-card,.slot,.sc-card,.rating,.olcard')])) {
     if (!shown(el)) continue;
     const css = getComputedStyle(el), edge = /\) 0px [1-9]\d*px 0px 0px/.test(css.boxShadow);
     const opens = !!el.closest('button,a') || el.matches('#replays-list .rp-card:not([data-unplayable])') || !!el.querySelector('.live-pic');

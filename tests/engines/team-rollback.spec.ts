@@ -15,5 +15,7 @@ test('two against two between two devices is one match in every engine, also wit
     expect(here.states, why).not.toContain('desync'); expect(here.replays, `${why}: the input log plays the same`).toEqual([true, true]);
     if (net !== 'steady') for (const n of here.corrections) expect(n, `${why}: guesses were corrected`).toBeGreaterThan(10);
     if ((seats[0] & 1) === (seats[1] & 1)) for (const s of here.steps) expect(s.mate.length, `${why}: one stood on the other`).toBeGreaterThan(50);
+    // A tick of plain movement is at most 11 px. Without the longer blend of four wobbles, a correction moved one by up to 68 px at once.
+    for (const s of here.steps) for (const n of [...s.mate, ...s.own]) expect(n, `${why}: no wobble jumps in the picture`).toBeLessThan(20);
   }
 });

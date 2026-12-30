@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PAUSE_ABANDON_MS, PAUSE_BUDGET_MS, SCORELESS_ABANDON_MS } from '../../../src/config/net';
-import { currentAccounts, initPause, pauseStep, pauseView, type PauseEffect, type PauseEvent, type PauseEnv, type PauseState } from '../../../src/game/pause-machine';
+import { currentAccounts, initPause, PAUSE_SEQ_WINDOW, pauseStep, pauseView, type PauseEffect, type PauseEvent, type PauseEnv, type PauseState } from '../../../src/game/pause-machine';
 import type { PauseWire } from '../../../src/net/protocol';
 import type { Side } from '../../../src/sim/types';
 
@@ -57,6 +57,17 @@ describe('pause machine: host', () => {
     expect(filled.state.waiting.size).toBe(0);
     expect(filled.effects.filter(e => e.k === 'changed')).toHaveLength(2);
     expect(pauseView.held(filled.state)).toBe(false);
+  });
+  it('clear order of pause messages: host', () => {
+    const intent = (seq: number): PauseEvent => recv({ t: 'pause-intent', match: MATCH, seq, reason: seq % 2 ? 'menu' : null, point: false });
+    let s = host();
+    for (let seq = 300; seq > 1; seq--) s = pauseStep(s, intent(seq), env(0)).state;
+    expect(s.waiting.size).toBe(PAUSE_SEQ_WINDOW - 1);
+    s = pauseStep(s, intent(1), env(1)).state;
+    expect(s).toMatchObject({ remoteSeq: PAUSE_SEQ_WINDOW });
+    expect(s.waiting.size).toBe(0);
+    for (let seq = PAUSE_SEQ_WINDOW + 1; seq <= 300; seq++) s = pauseStep(s, intent(seq), env(2)).state;
+    expect(s.remoteSeq).toBe(300);
   });
   it('drops an old intent', () => {
     const s = { ...host(), remoteSeq: 3 };
