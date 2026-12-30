@@ -150,3 +150,10 @@ it('2365 links a player name to the public profile only when the replay carries 
   d.view.doc = old; d.screen.render();
   expect(players.hidden).toBe(true);
 });
+it('3096 a replay from the admin screen leads back there; the viewer has no control to share, link or save it', () => {
+  const s = setup(), back = vi.fn();
+  Object.assign(s.playback, { back });
+  s.get('replay-close').fire('click');
+  expect(s.playback.close).toHaveBeenCalledOnce(); expect(back).toHaveBeenCalledOnce(); expect(s.openReplays).not.toHaveBeenCalled();
+  expect([...s.html().matchAll(/<button id="([^"]+)"/g)].map(m => m[1])).toEqual(['replay-close', 'replay-backward', 'replay-toggle', 'replay-forward', 'replay-hide', 'replay-show']);
+});

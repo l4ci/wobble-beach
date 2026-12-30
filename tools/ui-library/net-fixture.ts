@@ -8,7 +8,7 @@ import type { RatingRead } from '../../src/ui/contracts/online';
 import type { UiContext } from '../../src/ui/context';
 import type { ReplayDoc, ReplayVerdict } from '../../src/storage/replay-codec';
 import type { AdminAccounts, AdminPlaytest, AdminStats, AdminVisitDay } from '../../packages/shared/admin';
-import type { AdminConnections } from '@wobble/shared/protocol';
+import type { AdminConnections, AdminFeedbackMessages, AdminFeedbackRatings } from '@wobble/shared/protocol';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { adminPorts, screenModel, type ScreenOptions } from './screen-fixture';
 import type { FixtureContext } from './types';
@@ -84,6 +84,23 @@ export const demoAdminPlaytest = (): AdminPlaytest => ({
   ],
   nextCursor: '1798329600000-1',
 });
+export const demoAdminRatings = (): AdminFeedbackRatings => ({
+  asOf: '2026-12-28T10:00:00.000Z', on: true, counts: [4, 6, 19, 58, 71],
+  // No rating in the week of 7 December.
+  weeks: [['2026-11-16', 20, 70], ['2026-11-23', 31, 115], ['2026-11-30', 24, 94], ['2026-12-14', 45, 193], ['2026-12-21', 38, 188]].map(([week, count, sum]) => ({ week: week as string, count: count as number, sum: sum as number })),
+});
+const feedbackId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const sunny = { accountId: feedbackId(901), name: 'Sunny' };
+export const demoAdminFeedback = (): AdminFeedbackMessages => ({ asOf: '2026-12-28T10:00:00.000Z', kind: 'feedback', nextCursor: `1798329600000_${feedbackId(4)}`, messages: [
+  { id: feedbackId(1), at: '2026-12-28T09:12:00.000Z', text: 'The new dive is great. More beaches please!', sender: null, rating: 4 },
+  { id: feedbackId(2), at: '2026-12-27T18:40:00.000Z', text: 'Good game.\n\n\nThe quick match takes long in the morning.', sender: sunny, rating: 2 },
+  { id: feedbackId(3), at: '2026-12-27T08:03:00.000Z', text: '<b>Not bold</b> <img src=x onerror=alert(1)> https://example.com', sender: { accountId: feedbackId(902), name: null }, rating: null },
+] });
+export const demoAdminBugs = (): AdminFeedbackMessages => ({ asOf: '2026-12-28T10:00:00.000Z', kind: 'bug', nextCursor: null, messages: [
+  { id: feedbackId(11), at: '2026-12-28T11:14:00.000Z', text: 'The ball went through the net.', sender: sunny, rating: null, replay: 'kept', tech: { version: '0.39.0', browser: 'Chrome 143, Android', device: 'phone', screen: '393x852', lang: 'en', from: 'm-settings' } },
+  { id: feedbackId(12), at: '2026-12-26T20:01:00.000Z', text: 'The sound stops after I lock my phone.', sender: null, rating: null, replay: 'none', tech: { version: '0.38.0', browser: 'Safari 19, iOS', device: 'phone', screen: '390x844', lang: 'de', from: 'm-step1' } },
+  { id: feedbackId(13), at: '2026-12-25T07:30:00.000Z', text: 'The score was wrong after the third set.', sender: sunny, rating: null, replay: 'dropped', tech: { version: '0.38.0', browser: 'Firefox 146, Windows', device: 'desktop', screen: '1920x1080', lang: 'fr', from: 'm-step1' } },
+] });
 export const demoAdminAccounts = (): AdminAccounts => ({
   asOf: '2026-11-07T10:00:00.000Z',
   accounts: [
@@ -145,7 +162,8 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
     open: section => emit('account.open', section),
     openConflict: () => emit('account.openConflict'),
   };
-  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', connections: demoAdminConnections(), connectionsStatus: 'ready', playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: null, playtestNumbersStatus: 'idle', ...options.admin };
+  const adminView: Writable<AdminView> = { allowed: true, status: 'ready', stats: demoStatsAdmin(), accounts: demoAdminAccounts(), accountsStatus: 'ready', connections: demoAdminConnections(), connectionsStatus: 'ready', playtest: demoAdminPlaytest(), playtestStatus: 'ready', playtestNumbers: null, playtestNumbersStatus: 'idle',
+    feedbackRatings: demoAdminRatings(), feedbackRatingsStatus: 'ready', feedback: demoAdminFeedback(), feedbackStatus: 'ready', bugs: demoAdminBugs(), bugsStatus: 'ready', ...options.admin };
   cloudOf(ctx).admin = adminPorts(fixture, adminView);
 
   let docs = [...(options.docs ?? [])];

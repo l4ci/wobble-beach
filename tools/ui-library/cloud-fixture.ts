@@ -26,7 +26,7 @@ export function inertCloud(): CloudPorts {
     friendOffer: { publicId: () => null, send: async () => offline },
     referrals: { offered: false, view: () => ({ status: 'loading', reply: null }), refresh: async () => {}, freshen: async () => {} },
     rating: { read: async () => ({ state: 'error' }) },
-    admin: { view: { allowed: false, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle' }, refresh: async () => {}, loadAccounts: async () => {}, loadConnections: async () => {}, loadPlaytest: async () => {}, loadPlaytestNumbers: async () => {}, savePlaytestNumbers: async () => 'failed', open() {} },
+    admin: { view: { allowed: false, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle', feedbackRatings: null, feedbackRatingsStatus: 'idle', feedback: null, feedbackStatus: 'idle', bugs: null, bugsStatus: 'idle' }, refresh: async () => {}, loadAccounts: async () => {}, loadConnections: async () => {}, loadPlaytest: async () => {}, loadPlaytestNumbers: async () => {}, savePlaytestNumbers: async () => 'failed', loadFeedbackRatings: async () => {}, loadFeedback: async () => {}, watchFeedbackReplay: async () => 'failed', open() {} },
   };
 }
 

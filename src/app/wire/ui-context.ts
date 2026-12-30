@@ -1,6 +1,7 @@
 import { selectTeam } from '../../game/team-match';
 import { defaultSkinRef } from '../../config/skin';
 import { DEFAULT_COLOR } from '../../data/colors';
+import { watchFeedbackReplay } from '../admin-replay';
 import { connectedPads, loadTeamCode, teamPad } from '../team-load';
 import { t } from '../../i18n';
 import { itemSeasons, seasonRemainingMs } from '../seasons';
@@ -68,7 +69,7 @@ interface UiContextInputs {
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'matchSetup' | 'tournamentSetup' | 'modeSelect' | 'onlineLobby' | 'onlineStatus'>;
-  profileScreens: Pick<ProfileScreens, 'lazy' | 'bonusRunScreen' | 'watchView' | 'rankedChoice' | 'playtestScreen' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'questScreen' | 'credits' | 'feedbackScreen' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen'>;
+  profileScreens: Pick<ProfileScreens, 'openSharedReplay' | 'lazy' | 'bonusRunScreen' | 'watchView' | 'rankedChoice' | 'playtestScreen' | 'adminScreen' | 'onboarding' | 'profileScreen' | 'questScreen' | 'credits' | 'feedbackScreen' | 'career' | 'news' | 'accountScreen' | 'newProfileScreen' | 'leaderboardScreen' | 'playerScreen' | 'friendsScreen' | 'ownProfileScreen'>;
   input: Pick<InputGroup, 'inputApi' | 'settingsUi'>;
   navigation: Pick<MatchGroup, 'navigation'>;
   menu: Pick<MenuGroup, 'menu'>;
@@ -106,7 +107,11 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   // Every port bound to the account service (#2227). The wiring always has the account group, so `cloud` is set; only the
   // economy needs an account API.
   const cloud: CloudPorts = {
-    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), loadConnections: () => h.account.adminService.loadConnections(), loadPlaytest: query => h.account.adminService.loadPlaytest(query), loadPlaytestNumbers: () => h.account.adminService.loadPlaytestNumbers(), savePlaytestNumbers: (numbers, from) => h.account.adminService.savePlaytestNumbers(numbers, from), open: () => h.profileScreens.adminScreen.show() },
+    admin: { view: h.account.adminService.view, refresh: () => h.account.adminService.refresh(), loadAccounts: cursor => h.account.adminService.loadAccounts(cursor), loadConnections: () => h.account.adminService.loadConnections(), loadPlaytest: query => h.account.adminService.loadPlaytest(query), loadPlaytestNumbers: () => h.account.adminService.loadPlaytestNumbers(), savePlaytestNumbers: (numbers, from) => h.account.adminService.savePlaytestNumbers(numbers, from),
+      loadFeedbackRatings: () => h.account.adminService.loadFeedbackRatings(), loadFeedback: (kind, cursor) => h.account.adminService.loadFeedback(kind, cursor),
+      watchFeedbackReplay: (id, wanted) => watchFeedbackReplay({ load: x => h.account.adminService.loadFeedbackReplay(x), verify: doc => replayService.verify(doc), loadTeam: () => loadTeamCode(h.input.inputApi, S),
+        play: doc => { h.profileScreens.openSharedReplay(doc, () => { if (h.account.adminService.view.allowed) h.profileScreens.adminScreen.show(); else h.routing.home.to('m-step1'); }); } }, id, wanted),
+      open: () => h.profileScreens.adminScreen.show() },
     account: accountContext(h),
     board: { view: () => h.account.board.view(), setVisibility: v => h.account.board.setVisibility(v), choose: id => h.account.board.choose(id), publicIdOf: id => h.account.board.publicIdOf(id) },
     leaderboard: {

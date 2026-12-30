@@ -9,6 +9,7 @@ import { CONNECT_FAILURE_REASONS } from '../../packages/shared/src/protocol/conn
 import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
 import { installMenuPad } from '../support/menu-pad';
+import { replayFixture } from '../support/replay-fixture';
 
 // Chromium and WebKit, desktop and mobile: translated aggregate states and scroll/overflow behavior.
 // Tests that check only state and access (no layout, no touch) carry @desktop alone: Chromium and WebKit, no mobile projects (#2768).
@@ -31,6 +32,8 @@ const stats: AdminStats = {
   storage: { databaseBytes: null, documents: 0, tombstones: 0, documentBytes: 0, accountDocuments: 0, accountDocumentBytes: 0 },
   rooms: { current: 3, scope: 'instance', since: '2026-11-02T12:00:00.000Z', coverage: 'incomplete', days: Array.from({ length: 30 }, (_, index) => ({ day: new Date(Date.UTC(2026, 9, 5 + index)).toISOString().slice(0, 10), code: index < 28 ? null : index, quick: index < 28 ? null : 0, coverage: index < 28 ? 'uninstrumented' : 'incomplete' })) },
 };
+const reportId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const reportReplay = replayFixture(600, { mode: 'online' }).doc;
 type Lang = 'de' | 'en' | 'da' | 'es' | 'fr' | 'it' | 'pl' | 'tr';
 async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true, publishedNames = false) {
   let admin = initialAdmin, statsStatus = 200, trackingUnavailable = false;
@@ -48,6 +51,18 @@ async function setup(page: Page, lang: Lang, initialAdmin: boolean | null = true
       return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, votesOn: true, players: touch ? 1 : 3, matches: { bot: 7, online: 2 },
         moves: { crouch: { up: touch ? 1 : 3, down: touch ? 0 : 1 }, spike: { up: 0, down: 0 }, dive: { up: 0, down: 1 } },
         comments: [{ day: '2026-11-02', device: 'touch', mode: 'bot', votes: { crouch: 'up' }, comment: q.has('cursor') ? 'Second page' : `<b>x</b> https://example.com ${'w'.repeat(200)}` }], nextCursor: q.has('cursor') ? null : '1793577600000-1' } });
+    }
+    if (path === '/api/admin/feedback/ratings') return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, on: true, counts: [0, 1, 0, 2, 5], weeks: [{ week: '2026-10-26', count: 8, sum: 35 }] } });
+    if (path === '/api/admin/feedback/messages') {
+      const q = new URL(route.request().url()).searchParams, kind = q.get('kind')!, bug = kind === 'bug';
+      hits.push(`feedback?${q}`);
+      const messages = Array.from({ length: q.has('cursor') ? 1 : 12 }, (_, i) => ({ id: reportId(i), at: stats.asOf, text: q.has('cursor') ? 'Second page' : `<img src=x onerror=alert(1)> ${i}`, sender: i ? { accountId: reportId(90), name: 'Sunny' } : null, rating: bug ? null : 4,
+        ...(bug ? { replay: 'kept', tech: { version: '0.38.0', browser: 'Chrome 143', device: 'phone', screen: '393x852', lang: 'en', from: 'm-settings' } } : {}) }));
+      return route.fulfill({ status: statsStatus, json: { asOf: stats.asOf, kind, messages, nextCursor: bug || q.has('cursor') ? null : `1793577600000_${reportId(11)}` } });
+    }
+    if (path.startsWith('/api/admin/feedback/replays/')) {
+      if (path.endsWith(reportId(10))) return route.fulfill({ status: 404, json: { error: 'not-found' } });
+      return route.fulfill({ json: path.endsWith(reportId(9)) ? { ...reportReplay, finalChecksum: 1 } : reportReplay });
     }
     if (path === '/api/admin/playtest/numbers') {
       const write = route.request().method() === 'PUT' ? route.request().postDataJSON() as { numbers: typeof MOVES_STANDARD; from: number } : null;
@@ -99,7 +114,7 @@ for (const lang of ['de', 'en'] as const) {
     await expect(page.locator('#r-admin')).toBeVisible();
     await page.locator('#settings-admin').focus(); await page.keyboard.press('Enter');
     await expect(page.locator('#m-admin')).toHaveJSProperty('hidden', false);
-    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(6);
+    await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(7);
     await expect(page.locator('#admin-tab-home')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.admin-home .admin-tile')).toHaveCount(1);
     expect(state.hits).not.toContain('/api/admin/accounts');
@@ -307,6 +322,49 @@ async function settled(page: Page, target: string): Promise<void> {
   await page.evaluate(() => new Promise(done => { setTimeout(done, 300); }));
   await expect(page.locator(target)).toBeFocused();
 }
+test('3096 the Feedback tab: ratings, pages, plain text and role loss @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await openAdmin(page);
+  expect(state.hits.filter(h => h.includes('feedback'))).toEqual([]);
+  await page.locator('#admin-tab-feedback').click();
+  await expect(page.locator('#admin-feedback-body dd')).toHaveText(['4.4 / 5', '8']);
+  await expect(page.locator('#admin-feedback-weeks > svg')).toBeVisible();
+  await page.locator('[data-page="texts"]').click();
+  const text = page.locator('#admin-feedback-body .ap-text');
+  await expect(text.first()).toHaveText('<img src=x onerror=alert(1)> 0');
+  await expect(page.locator('#admin-feedback-body img, #admin-feedback-body a')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const next = page.locator('#admin-feedback-next');
+  await next.focus(); await page.keyboard.press('Enter');
+  await expect(text).toHaveText(['Second page']);
+  await settled(page, '#admin-tab-feedback');   // the last page has no button to go back to
+  expect(state.hits.filter(h => h.startsWith('feedback?'))).toEqual(['feedback?kind=feedback', `feedback?kind=feedback&cursor=1793577600000_${reportId(11)}`]);
+  state.revoke(); await page.locator('#admin-refresh').click();
+  await expect(page.locator('#admin-feedback')).toBeHidden(); await expect(text).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
+test('3096 the replay of a bug report plays in the viewer and leads back to its report @desktop @mobile', async ({ page }) => {
+  const state = await setup(page, 'en');
+  await openAdmin(page);
+  await page.locator('#admin-tab-feedback').click(); await page.locator('[data-page="bugs"]').click();
+  const watch = (n: number) => page.locator(`[data-replay="${reportId(n)}"]`), line = (n: number) => page.locator(`[data-replay-status="${reportId(n)}"]`);
+  await watch(10).click(); await expect(line(10)).toHaveText('This replay is no longer there.');
+  await watch(9).click(); await expect(line(9)).toHaveText('This version of the game cannot play the replay. The report comes from version 0.38.0.');
+  const own = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => /replay/.test(key)).sort()));
+  const before = await own();
+  for (const leave of [() => page.locator('#replay-close').click(), () => page.goBack()]) {
+    await watch(8).click();
+    await expect(page.locator('#m-replay-viewer')).toBeVisible();
+    await expect(page.locator('#m-replay-viewer button')).toHaveCount(6);   // transport, hide, show and Back: nothing to share, link or save
+    await leave();
+    await expect(page.locator('#m-replay-viewer')).toBeHidden();
+    await settled(page, `[data-replay="${reportId(8)}"]`); await expect(watch(8)).toBeInViewport();
+    await expect(page.locator('[data-page="bugs"]')).toHaveAttribute('aria-pressed', 'true');
+  }
+  expect(await own()).toBe(before);
+  expect(state.hits.filter(h => h.startsWith('feedback?'))).toEqual(['feedback?kind=bug']);
+  expect(state.errors).toEqual([]);
+});
 test('2982 the Playtest tab: loaded on demand, choices, pages, plain text and role loss @desktop @mobile', async ({ page }) => {
   const state = await setup(page, 'en');
   await openAdmin(page);
@@ -388,28 +446,27 @@ for (const lang of ['de', 'en', 'da', 'es', 'fr', 'it', 'pl', 'tr'] as const) te
   }
 });
 
-test('2982 the six tabs stand in two rows of three on phones, each 44 px high to the finger, and in one row above @mobile', async ({ page }) => {
+test('2982 3096 the seven tabs stand in rows on phones, no word cut and each 44 px high to the finger, and in one row above @mobile', async ({ page }) => {
   await setup(page, 'fr');
   await openAdmin(page);
-  await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(6);
-  for (const [width, rows] of [[320, 2], [390, 2], [600, 2], [768, 1], [1280, 1]] as const) {
+  await expect(page.locator('#admin-tabs [role=tab]')).toHaveCount(7);
+  for (const [width, rows] of [[320, 3], [390, 2], [600, 2], [768, 1], [1280, 1]] as const) {
     await page.setViewportSize({ width, height: 700 });
     // The page follows a new window size a moment later.
     await expect.poll(() => page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => new Set(tabs.map(tab => Math.round(tab.getBoundingClientRect().top))).size), { message: `rows at ${width}` }).toBe(rows);
     const seen = await page.locator('#admin-tabs [role=tab]').evaluateAll(tabs => {
       const box = tabs.map(tab => tab.getBoundingClientRect()), row = tabs[0]!.parentElement!.getBoundingClientRect();
       return {
-        tops: box.map(b => Math.round(b.top)), widths: box.map(b => Math.round(b.width)), height: Math.min(...box.map(b => Math.round(b.height))), inside: box.every(b => b.left >= row.left && b.right <= row.right),
+        tops: box.map(b => Math.round(b.top)), height: Math.min(...box.map(b => Math.round(b.height))), inside: box.every(b => b.left >= row.left && b.right <= row.right), cut: tabs.filter(tab => tab.scrollWidth > tab.clientWidth).map(tab => tab.id),
         // 21 px above and below its middle a finger still meets the same tab. Whole pixels: near the edge of two rows WebKit rounds a fraction up to the next one.
         missed: tabs.flatMap((tab, i) => [-21, 21].map(dy => document.elementFromPoint((box[i]!.left + box[i]!.right) / 2, Math.floor((box[i]!.top + box[i]!.bottom) / 2) + dy))
           .filter(hit => hit !== tab).map(hit => `${tab.id}: ${hit?.id || hit?.className} (${Math.round(box[i]!.top)}, ${Math.round(box[i]!.height)})`)),
       };
     });
-    expect(seen, `${width}`).toMatchObject({ inside: true, missed: [] });
-    if (rows === 2) {
+    expect(seen, `${width}`).toMatchObject({ inside: true, cut: [], missed: [] });
+    if (rows > 1) {
       expect(seen.height, `height at ${width}`).toBeGreaterThanOrEqual(44);
       expect(new Set(seen.tops.slice(0, 3)).size, `first row at ${width}`).toBe(1);
-      expect(Math.max(...seen.widths) - Math.min(...seen.widths), `columns at ${width}`).toBeLessThanOrEqual(1);
     }
   }
 });

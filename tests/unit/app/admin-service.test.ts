@@ -209,3 +209,53 @@ describe('3065 the numbers of the playtest moves', () => {
     expect(await save).toBe('failed'); expect(service.view.playtestNumbers).toBeNull();
   });
 });
+describe('3096 feedback and bug reports', () => {
+  const asOf = '2026-12-28T00:00:00.000Z', id = '00000000-0000-4000-8000-0000000000aa';
+  const ratings = { asOf, on: true, counts: [0, 1, 0, 2, 5], weeks: [{ week: '2026-12-21', count: 8, sum: 35 }] };
+  const page = (kind: 'feedback' | 'bug', nextCursor: string | null = null) => ({ asOf, kind, messages: [{ id, at: asOf, text: 'The ball is stuck', sender: null, rating: null, ...(kind === 'bug' ? { tech: { version: '1.0.0', browser: 'Safari', device: 'phone', screen: '390x844', lang: 'de', from: 'm-settings' }, replay: 'kept' } : {}) }], nextCursor });
+  it('loads ratings and each kind of message with the session alone, page by page', async () => {
+    const { service, queue, requests } = setup(), cursor = `1700000000000_${id}`;
+    queue.push(reply(ratings), reply(page('feedback', cursor)), reply(page('feedback')), reply(page('bug')));
+    await service.loadFeedbackRatings(); await service.loadFeedback('feedback'); await service.loadFeedback('feedback', cursor); await service.loadFeedback('bug');
+    expect(requests.map(r => [r.method, r.path, r.auth])).toEqual([
+      ['GET', '/admin/feedback/ratings', SESSION_ONLY], ['GET', '/admin/feedback/messages?kind=feedback', SESSION_ONLY],
+      ['GET', `/admin/feedback/messages?kind=feedback&cursor=${cursor}`, SESSION_ONLY], ['GET', '/admin/feedback/messages?kind=bug', SESSION_ONLY]]);
+    expect(service.view.feedbackRatings).toEqual(ratings); expect(service.view.feedback).toEqual(page('feedback')); expect(service.view.bugs).toEqual(page('bug'));
+  });
+  it('a reply with the other kind of message is an error', async () => {
+    const { service, queue } = setup(); queue.push(reply(page('feedback')));
+    await service.loadFeedback('bug');
+    expect(service.view.bugs).toBeNull(); expect(service.view.bugsStatus).toBe('error');
+  });
+  it('an older reply does not replace a newer one, and a signed-out admin keeps no text', async () => {
+    const { service, queue, account, later } = setup(), slow = later(); queue.push(slow.promise, reply(page('bug')));
+    const first = service.loadFeedback('bug', `1_${id}`); await service.loadFeedback('bug');
+    slow.resolve(reply(page('bug', `1_${id}`))); await first;
+    expect(service.view.bugs!.nextCursor).toBeNull();
+    const signedIn = account.value;
+    account.value = { ...signedIn, session: null }; service.syncAuth(); account.value = signedIn; service.syncAuth();
+    expect(service.view.bugs).toBeNull();
+  });
+  it.each([401, 403])('a %i drops every text', async status => {
+    const { service, queue } = setup(); queue.push(reply(page('feedback')), reply(page('bug')), reply(null, status));
+    await service.loadFeedback('feedback'); await service.loadFeedback('bug'); await service.loadFeedbackRatings();
+    expect(service.view.feedback).toBeNull(); expect(service.view.bugs).toBeNull(); expect(service.view.bugsStatus).toBe('denied');
+  });
+  it('loads a replay as it was sent, and names each failure', async () => {
+    const { service, queue, requests, advance } = setup(), doc = { id: 'r', frames: [] };
+    queue.push(reply(doc), reply({ error: 'not-found' }, 404), reply(null, 500), reply(null, 429));
+    expect(await service.loadFeedbackReplay(id)).toEqual({ doc });
+    expect(requests[0]).toMatchObject({ method: 'GET', path: `/admin/feedback/replays/${id}`, auth: SESSION_ONLY });
+    expect([await service.loadFeedbackReplay(id), await service.loadFeedbackReplay(id), await service.loadFeedbackReplay(id)]).toEqual(['gone', 'failed', 'rate-limited']);
+    expect(await service.loadFeedbackReplay(id)).toBe('rate-limited'); expect(requests).toHaveLength(4);
+    advance(60_000); queue.push(reply(doc)); expect(await service.loadFeedbackReplay(id)).toEqual({ doc });
+  });
+  it('a replay that comes after a newer request, after signing out or with a denial is dropped', async () => {
+    const { service, queue, account, later } = setup(), a = later(), b = later(); queue.push(a.promise, b.promise);
+    const old = service.loadFeedbackReplay(id), newer = service.loadFeedbackReplay(id);
+    a.resolve(reply({ id: 'a' })); expect(await old).toBe('stale');
+    account.value = { ...account.value, session: null }; b.resolve(reply({ id: 'b' })); expect(await newer).toBe('stale');
+    const denied = setup(); denied.queue.push(reply(page('bug')), reply(null, 403)); await denied.service.loadFeedback('bug');
+    expect(await denied.service.loadFeedbackReplay(id)).toBe('stale'); expect(denied.service.view.bugs).toBeNull();
+  });
+});

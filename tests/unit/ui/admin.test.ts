@@ -21,9 +21,9 @@ function dom() {
   const get = (id: string) => appended.get(id) ?? d.get(id);
   return { ...d, get };
 }
-function context(view: Omit<AdminView, 'accounts' | 'accountsStatus' | 'connections' | 'connectionsStatus' | 'playtest' | 'playtestStatus' | 'playtestNumbers' | 'playtestNumbersStatus'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
+function context(view: Pick<AdminView, 'allowed' | 'stats' | 'status'> & Partial<Pick<AdminView, 'accounts' | 'accountsStatus'>>) {
   const refresh = vi.fn(async () => {}), open = vi.fn(), show = vi.fn();
-  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), loadPlaytest: vi.fn(async () => {}), loadPlaytestNumbers: vi.fn(async () => {}), savePlaytestNumbers: vi.fn(async () => 'failed' as const), open } }, router: { show }});
+  const ctx = fakePorts<AdminPorts>({ cloud: { admin: { view: { accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle', feedbackRatings: null, feedbackRatingsStatus: 'idle', feedback: null, feedbackStatus: 'idle', bugs: null, bugsStatus: 'idle', ...view }, refresh, loadAccounts: vi.fn(async () => {}), loadConnections: vi.fn(async () => {}), loadPlaytest: vi.fn(async () => {}), loadPlaytestNumbers: vi.fn(async () => {}), savePlaytestNumbers: vi.fn(async () => 'failed' as const), loadFeedbackRatings: vi.fn(async () => {}), loadFeedback: vi.fn(async () => {}), watchFeedbackReplay: vi.fn(async () => 'playing' as const), open } }, router: { show }});
   return { ctx, refresh, open, show };
 }
 describe('224 admin screen', () => {
@@ -247,4 +247,16 @@ it('2982 the Playtest tab shows its own data only, with their time', () => {
   expect(d.get('admin-asof').textContent).toContain('12/28');
   d.get('admin-tab-home').fire('click');
   expect(d.get('admin-asof').textContent).toContain('11/3');
+});
+
+it('3096 the Feedback tab loads the ratings at its first look and after Refresh, with their time', () => {
+  setLang('en');
+  const d = dom(), c = context({ allowed: true, stats, status: 'ready' }), admin = c.ctx.cloud!.admin;
+  Object.assign(admin.view, { feedbackRatings: { asOf: '2026-12-28T10:00:00.000Z', on: true, counts: [0, 0, 0, 0, 0], weeks: [] }, feedbackRatingsStatus: 'ready' });
+  const screen = mountAdmin(d.root, c.ctx, () => {});
+  screen.show(); expect(admin.loadFeedbackRatings).not.toHaveBeenCalled();
+  d.get('admin-tab-feedback').fire('click'); d.get('admin-tab-home').fire('click'); d.get('admin-tab-feedback').fire('click');
+  expect(admin.loadFeedbackRatings).toHaveBeenCalledOnce(); expect(admin.loadFeedback).not.toHaveBeenCalled();
+  expect(d.get('admin-figures').innerHTML).toBe(''); expect(d.get('admin-asof').textContent).toContain('12/28');
+  d.get('admin-refresh').fire('click'); expect(admin.loadFeedbackRatings).toHaveBeenCalledTimes(2);
 });

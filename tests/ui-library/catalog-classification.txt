@@ -15,6 +15,7 @@ account-status composition
 admin-accounts composition
 admin-bots composition
 admin-connections composition
+admin-feedback composition
 admin-figures composition
 admin-home composition
 admin-numbers composition
