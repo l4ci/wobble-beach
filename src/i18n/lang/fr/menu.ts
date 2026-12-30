@@ -216,6 +216,7 @@ export const frMenu = {
   "menu.setup.help.jump": "Modifie la hauteur à laquelle les deux joueurs peuvent sauter.",
   "menu.week.weekFairy": "Semaine des contes",
   "menu.week.weekSpace": "Semaine de l’espace",
+  "menu.week.weekOcean": "Semaine de l’océan",
   "menu.week.until": "jusqu’à dimanche",
   "menu.week.lastDay": "dernier jour",
 

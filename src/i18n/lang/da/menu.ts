@@ -224,6 +224,7 @@ export const daMenu = {
   "menu.setup.help.jump": "Ændrer, hvor højt begge spillere kan hoppe.",
   "menu.week.weekFairy": "Eventyr\u00adugen",
   "menu.week.weekSpace": "Rumugen",
+  "menu.week.weekOcean": "Havugen",
   "menu.week.until": "til søndag",
   "menu.week.lastDay": "sidste dag",
 

@@ -63,7 +63,21 @@ function figures(week: ThemeWeekId, width: number): [number, number][] {
   const by = ([a, b, c, d, e, f]: DOMMatrixLike) => { m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]; };
   const see = (x: number, y: number, edge = 0) => { const at = m[0] * x + m[2] * y + m[4], half = edge / 2 * Math.hypot(m[0], m[2]), box = out.at(-1)!; box[0] = Math.min(box[0], at - half); box[1] = Math.max(box[1], at + half); };
   let points: [number, number][] = [];
-  const pathPoints = (p?: { d: string }) => p ? [...p.d.matchAll(/(-?[\d.]+)[ ,]?(-?[\d.]+)/g)].map(([, x, y]): [number, number] => [+x!, +y!]) : points;
+  /** The corners and control points of a path with absolute commands: no curve reaches past them. */
+  const pathPoints = (p?: { d: string }): [number, number][] => {
+    if (!p) return points;
+    const found: [number, number][] = [];
+    let x = 0, y = 0;
+    for (const [, command, list] of p.d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
+      const n = (list!.match(/-?[\d.]+/g) ?? []).map(Number);
+      expect('MLHVCSQTZ', p.d).toContain(command);
+      for (let i = 0; i < n.length; i += command === 'H' || command === 'V' ? 1 : 2) {
+        if (command === 'H') x = n[i]!; else if (command === 'V') y = n[i]!; else [x, y] = [n[i]!, n[i + 1]!];
+        found.push([x, y]);
+      }
+    }
+    return found;
+  };
   vi.stubGlobal('Path2D', class { constructor(readonly d: string) {} });
   const { ctx } = recordingCanvas({ onSet: (prop, value) => { if (prop === 'lineWidth') line = value as number; }, handlers: {
     save() { stack.push(m); if (depth++ === 0) out.push([Infinity, -Infinity]); }, restore() { m = stack.pop()!; depth--; },
@@ -105,6 +119,26 @@ describe('the comet flag and the telescope of Space Week in Moon Base', () => {
       expect(flag![0] - bell, `flower at ${width}`).toBeGreaterThan(0);
       if (poles(width)) expect(Math.max(flag![0] - 4, -4 - flag![1]), `pole at ${width}`).toBeGreaterThan(5);
       expect(flag![1], `outer part at ${width}`).toBeLessThan(150);
+    }
+  });
+});
+
+describe.each([
+  // The fixed objects of the arena at the height of the figures, in art units: what stands left of the first number and right of the second.
+  { week: 'weekOcean', count: 2, fixed: [216, 917] },
+] as const)('the decoration of $week', ({ week, count, fixed }) => {
+  const widths = Array.from({ length: 1101 }, (_, i) => 800 + i);
+  it('shows every figure and keeps it 8 units from the poles and the fixed objects, inside the screen and far from the net, at every screen width', () => {
+    for (const width of widths) {
+      const all = figures(week, width), art = (x: number) => (x - 500) * width / 1000 + 400;
+      expect(all, `${width}`).toHaveLength(count);
+      for (const [left, right] of all) {
+        const at = `${left.toFixed(1)} to ${right.toFixed(1)} at ${width}`;
+        if (width > 801) for (const pole of [0, 800]) expect(Math.max(left - pole - 4, pole - 4 - right), `pole ${pole}, ${at}`).toBeGreaterThan(7.5);
+        expect(Math.min(left - art(fixed[0]), art(fixed[1]) - right), `fixed object, ${at}`).toBeGreaterThan(7.5);
+        expect(Math.min(left - art(0), art(1000) - right), `screen edge, ${at}`).toBeGreaterThan(4);
+        expect(Math.max(left - 400, 400 - right), `net, ${at}`).toBeGreaterThan(225);
+      }
     }
   });
 });

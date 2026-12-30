@@ -49,6 +49,7 @@ canvas-interpolation composition
 canvas-jellyfish single-sheet-atom
 canvas-loose-parts single-sheet-atom
 canvas-monocle single-sheet-atom
+canvas-ocean-balls single-sheet-atom
 canvas-octopus single-sheet-atom
 canvas-patterns single-sheet-atom
 canvas-present-ball single-sheet-atom
@@ -117,6 +118,7 @@ goals-tabs composition
 home-ach-claims composition
 home-ach-claims-none composition
 home-news-playtest composition
+home-ocean-week composition
 home-space-week composition
 home-rating-ask composition
 home-theme-week composition
@@ -419,6 +421,7 @@ wardrobe-dismiss composition
 wardrobe-foot-line composition
 wardrobe-footer-states composition
 wardrobe-lock-states composition
+wardrobe-ocean-week composition
 wardrobe-own-sets composition
 wardrobe-own-sets-empty composition
 wardrobe-own-sets-full composition

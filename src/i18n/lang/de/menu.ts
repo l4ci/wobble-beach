@@ -236,6 +236,7 @@ export const deMenu = {
   "menu.setup.help.jump": "Ändert, wie hoch beide Figuren springen können.",
   "menu.week.weekFairy": "Märchen\u00adwoche",
   "menu.week.weekSpace": "Weltraum\u00adwoche",
+  "menu.week.weekOcean": "Meeres\u00adwoche",
   "menu.week.until": "bis Sonntag",
   "menu.week.lastDay": "letzter Tag",
 
