@@ -1,6 +1,8 @@
 import { PLAYTEST_RULES } from '../../../src/game/playtest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
+import { onlineTeam } from '../../../src/config/team';
+import { onlineTeamMatch } from '../../../src/game/team-match';
 import type { ScoredAfk } from '../../../src/game/online-terminal';
 import { levelFor, levelRewards } from '../../../src/profile/economy';
 import { MOVES_STANDARD } from '../../../src/config/moves';
@@ -27,6 +29,7 @@ import type { Phase } from '../../../src/sim/types';
 import type { ServerEconomy } from '../../../src/app/economy-port';
 import { economyPortOf } from './support/economy-port';
 
+const TEAM_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(1, { seats: [0, 1], level: 1 }) };
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 
 function fixture(server?: ServerEconomy) {
@@ -81,10 +84,10 @@ const endCases = {
 } satisfies Record<OnlineEndReason, { winner: 0 | 1 | null; court?: 0 | 1 | null; end?: Partial<OnlineView> }[]>;
 
 describe('one counted result for the end board and streak tracking', () => {
-  it('an online playtest leaves the stored win streak alone, also when the page closes during it (#2982)', async () => {
+  it.each([['an online playtest (#2982)', PLAYTEST_RULES], ['two against two (#3000)', TEAM_RULES]])('%s leaves the stored win streak alone, also when the page closes during it', async (_, rules) => {
     const { S, repo, mine, settlement } = fixture();
     S.stats[mine.id].rewardStreak = 7; await repo.saveStats(mine.id, S.stats[mine.id]);
-    S.online.rules = PLAYTEST_RULES; S.online.phase = 'playing'; S.match.score = [0, 1];
+    S.online.rules = rules; S.online.team = rules.team ? onlineTeamMatch(rules.team, ['Orange', 'Blau'], [mine, mine], 'Bot') : null; S.online.phase = 'playing'; S.match.score = [0, 1];
     expect(await settlement.observe()).toBe(false);
     expect([S.stats[mine.id].rewardStreak, (await repo.loadStats(mine.id))?.rewardStreak]).toEqual([7, 7]);
   });

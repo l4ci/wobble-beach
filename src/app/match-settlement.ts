@@ -1,5 +1,6 @@
 import { ruleInputs } from '../game/session';
-import { isPlaytest, trialMatch } from '../game/playtest';
+import { trialMatch } from '../game/playtest';
+import { offRecord } from '../game/run-match';
 import { isLive, onlineProfileAt, onlineView, quitDeparture } from '../game/online-match';
 import { newProfileStats } from '../profile/model';
 import { hasAfkReceipt } from '../profile/stats';
@@ -85,7 +86,7 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
   async function observe(): Promise<boolean> {
     if (S.mode !== 'online') return false;
     const o = onlineView(S);
-    if (isPlaytest(S)) return false;   // no match for the streak (#2982)
+    if (offRecord(S)) return false;   // no match for the streak: a playtest (#2982), two against two (#3000)
     if (!o.conn.policy.pays) return false;   // it changes no streak, so there is nothing to hold
     if (o.phase === 'ended') {
       const courtWinner = match.phase === 'over' ? (match.sets[1] > match.sets[0] ? 1 : 0) : null;
