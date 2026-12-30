@@ -8,5 +8,6 @@
 @import './screens/career-list.css';
 @import './screens/admin.css';
 @import './screens/stats.css';
+@import './components/profile-card.css';
 @import './components/chart.css';
 @import './screens/replay-viewer.css';

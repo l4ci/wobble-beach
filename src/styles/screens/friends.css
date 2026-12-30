@@ -1,7 +1,5 @@
 /* Friends (#2326) outside their list: the friend action and the challenge. The list: friends-row.css. */
 /* The friend action on a profile page and on the online end board (`friendActionHtml`). */
-.pl-friend{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 0}
-.pl-friend:empty{display:none}
 .fr-mark{display:inline-flex;align-items:center;box-sizing:border-box;height:var(--badge-h);padding:0 9px;border:2px solid var(--ink);border-radius:999px;background:var(--ok-fill);color:var(--ink);font-size:var(--badge-font);font-weight:700}
 .oe-friend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:8px 0 0}
 .oe-friend[hidden]{display:none}

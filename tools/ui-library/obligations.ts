@@ -9,7 +9,6 @@ import { ITEMS as ITEM_DEFS, ITEM_SLOT_ORDER } from '../../src/data/items';
 import { THEME_WEEK_IDS } from '../../src/config/sky';
 import { OPEN_WEEKS, THEME_WEEKS } from '../../src/data/theme-weeks';
 import { INPUT_ORDER } from '../../src/profile/input-selection';
-import { STAT_ICON_IDS } from '../../src/config/icon-ids';
 import { QUEST_ICONS } from '../../src/render/icons/quest-registry';
 import type { Obligation } from './types';
 export { QUEST_HELP_KINDS } from './quest-contract';
@@ -40,7 +39,6 @@ export const DEVICES: readonly string[] = INPUT_ORDER;
 
 /** The case `quests-icons` declares one state per quest icon name. */
 export const QUEST_ICON_NAMES = Object.keys(QUEST_ICONS) as (keyof typeof QUEST_ICONS)[];
-export const STAT_ICON_NAMES = STAT_ICON_IDS.map(id => id.slice('stat:'.length));
 export const ICON_SHEET_SURFACES = ['sand', 'day'].flatMap(surface => [16, 24, 32].map(size => `${surface}-${size}`)).concat(['sand', 'day'].flatMap(surface => [16, 24, 32].map(size => `flags-${surface}-${size}`)));
 export const ICON_SHEET_STATES = [...ICON_SHEET_SURFACES, ...Object.entries(ICON_GLYPH_GROUPS).flatMap(([group, names]) => names.map(name => `${group}:${name}`))];
 /** Path prefixes and shared component files the group obligation lists name their sources with. */

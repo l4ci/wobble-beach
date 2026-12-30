@@ -3,6 +3,7 @@ import type { PublicProfileRead, PublicProfilesUi } from '../contracts/public-pr
 import type { FriendActionResult, FriendsUi } from '../contracts/friends';
 import { friendActionHtml, friendActionState, friendRefusalText, type FriendActionState } from '../components/friend-action';
 import { toast } from '../components/toast';
+import { beachPart, lookFigure } from '../components/beach-picture';
 import { closeButton } from '../components/close-button';
 import { profileCard, type ProfileCardModel } from '../components/profile-card';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
@@ -10,19 +11,20 @@ import type { BoardVisibility } from '@wobble/shared/protocol';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { profileLink } from '../entry-link';
-import type { SessionView } from '../context';
+import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { BoardUi } from '../contracts/board';
 import { t } from '../../i18n';
 import { PLAYER_DEF } from './defs';
-import { drawProfileWobble } from '../../render/skins/item-image';
 
 const HTML = `<div id="m-player" class="cv menu-style" hidden>
   <div id="pl-body"></div>
-  <div id="pl-friend" class="pl-friend"></div>
-  <div id="pl-own" class="pl-own" hidden>
-    <span id="pl-own-note"><span id="pl-own-text"></span> <button class="btn" id="pl-change" type="button" data-i18n="screens.ownProfile.visibility"></button></span>
-    <button class="btn primary" id="pl-share" type="button" data-i18n="screens.ownProfile.share"></button>
+  <div class="actions" id="pl-actions" hidden>
+    <div id="pl-friend"></div>
+    <div id="pl-own" hidden>
+      <span id="pl-own-note"><span id="pl-own-text"></span> <button class="btn" id="pl-change" type="button" data-i18n="screens.ownProfile.visibility"></button></span>
+      <button class="btn primary" id="pl-share" type="button" data-i18n="screens.ownProfile.share"></button>
+    </div>
   </div>
   ${closeButton('pl-back', 'screens.common.close')}
 </div>`;
@@ -33,6 +35,7 @@ export interface PlayerPorts {
   router: Pick<ScreenRouter, 'show'>;
   home: Pick<HomeReturn, 'to'>;
   session: Pick<SessionView, 'profiles'>;
+  query: Pick<SessionQuery, 'features'>;
   cloud?: {
     publicProfiles: PublicProfilesUi;
     /** The own public profile (#2888): its link, and who sees it. */
@@ -49,7 +52,7 @@ export function playerCardModel(read: PlayerRead): ProfileCardModel {
   return read.state === 'friends-only' ? { state: 'private', name: read.name } : read;
 }
 
-/** The friend action under the card (#2326): by the relation a signed-in read names; nothing for a guest, the own profile or a failed read. */
+/** The friend action in the bottom row (#2326): by the relation a signed-in read names; nothing for a guest, the own profile or a failed read. */
 export function playerFriendState(read: PlayerRead): FriendActionState {
   if (read.state === 'public') return friendActionState(read.profile.relation, read.profile.canRequest);
   if (read.state === 'friends-only') return friendActionState(read.relation, read.canRequest);
@@ -70,14 +73,14 @@ export type PlayerHandle = ScreenHandle & {
 };
 
 /**
- * Public player profile (#2325): the profile card of one public id, with the player's wobble drawn into the card. A signed-in viewer
- * gets the friend action under the card (#2326); a Friends profile shows its private card to everyone but its friends. The X goes back through
+ * Public player profile (#2325): the profile card of one public id, with the player's wobble on the beach. A signed-in viewer
+ * gets the friend action in the bottom row (#2326); a Friends profile shows its private card to everyone but its friends. The X goes back through
  * history (the leaderboard it was opened from); without an entry to step onto it returns home.
  */
 export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
   const el = insertCard(root, PLAYER_DEF.id, HTML);
-  const body = $('pl-body');
-  let id: string | null = null, read: PlayerRead = { state: 'loading' }, shown: string | null = null, shownFriend: string | null = null;
+  const body = $('pl-body'), writeCard = beachPart(body);
+  let id: string | null = null, read: PlayerRead = { state: 'loading' }, shownFriend: string | null = null;
   const friendBox = $('pl-friend');
   /** Each read gets a number; a reply that is no longer the newest read (another id, Retry, closed) is dropped. */
   let generation = 0;
@@ -88,19 +91,17 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     renderFriend();
     const own = ownVisibility(ctx.cloud, id);
     renderOwn(own?.visibility ?? null);
-    // The server answers nobody about a private profile, not even its owner: the note under the card says why.
+    $('pl-actions').hidden = !shownFriend && !own;
+    // The server answers nobody about a private profile, not even its owner: the note in the bottom row says why.
     const model: ProfileCardModel = own?.visibility === 'private' && read.state === 'not-found'
       ? { state: 'private', name: ctx.session.profiles.find(p => p.id === own.profileId)?.name ?? '' } : playerCardModel(read);
-    const html = profileCard(model);
-    if (shown === html) return;
+    const look = model.state === 'public' ? model.profile.look : null;
     // Retry replaces its own button: keep the focus inside the card (on Retry again, else on the X).
     const hadFocus = el.contains(document.activeElement);
-    shown = html; body.innerHTML = html;
-    body.querySelector('.pcard-retry')?.addEventListener('click', () => { void load(); });
-    // The wobble draws once its parts are loaded (`data-ready` then); a card replaced meanwhile only loses a detached canvas.
-    const canvas = body.querySelector<HTMLCanvasElement>('canvas.pcard-look');
-    if (canvas && model.state === 'public' && model.profile.look) drawProfileWobble(canvas, model.profile.look).then(() => { canvas.dataset.ready = ''; }, () => {});
-    if (hadFocus && !el.contains(document.activeElement)) (body.querySelector<HTMLElement>('.pcard-retry') ?? $('pl-back')).focus();
+    if (writeCard(profileCard(model), look ? [lookFigure(look, 'neutral', ctx.query.features.skins)] : [])) {
+      body.querySelector('.pcard-retry')?.addEventListener('click', () => { void load(); });
+      if (hadFocus && !el.contains(document.activeElement)) (body.querySelector<HTMLElement>('.pcard-retry') ?? $('pl-back')).focus();
+    }
   }
   /** Share link and, while not everybody sees it, who does, with the way to change that (#2888). */
   function renderOwn(visibility: BoardVisibility | null): void {
@@ -121,7 +122,7 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     })();
   });
   $('pl-change').addEventListener('click', () => ctx.cloud?.account.open('visibility'));
-  /** The friend action under the card; rebuilt only when it changes, so a focused button keeps its node. */
+  /** The friend action; rebuilt only when it changes, so a focused button keeps its node. */
   function renderFriend(): void {
     const html = ctx.cloud?.friends ? friendActionHtml(playerFriendState(read)) : '';
     if (shownFriend === html) return;

@@ -13,9 +13,7 @@ import { ACH_TIERS } from '../../../src/data/achievement-tiers';
 import type { AchievementRewardTiers } from '@wobble/shared/protocol';
 import { newProfileStats } from '../../../src/profile/model';
 import { FREE_ITEMS } from '../../../src/data/items';
-import { STAT_ICON_PATHS, type StatIconId } from '../../../src/ui/components/stat-icons';
 
-const ICON_IDS = Object.keys(STAT_ICON_PATHS) as StatIconId[];
 
 const statsSources = [src('quests.ts', 'mountQuests / QUESTS_DEF', '#goals-ach'), { file: 'src/ui/components/achievement-list.ts', symbol: 'mountAchievementList', selector: '#pf-ach' }, { file: 'src/data/achievements.ts', symbol: 'ACH' }];
 const numberSources = [src('own-profile.ts', 'mountOwnProfile / OWN_PROFILE_DEF', '#m-me'), { file: 'src/ui/components/stats-overview.ts', symbol: 'statsOverviewHtml', selector: '#pf-stats' }, { file: 'src/styles/screens/stats.css', symbol: '.st-*', selector: '.st-record' }];
@@ -214,19 +212,6 @@ export const stats: LibraryCase[] = [
       { state: 'only-wins', selector: '.st-bar.all i', act: numbers({ games: 1, wins: 1, seconds: 60, bestStreak: 1 }) },
       { state: 'only-losses', selector: '.st-bar:not(.none)', absent: '.st-bar i', act: numbers({ games: 1, losses: 1, seconds: 60 }) },
     ], mount: fixture => mountNumbers(fixture, HIGH),
-  },
-  {
-    ...decl('stats-icons'), presentation: 'atom', atomLayout: 'single-sheet', fitContent: true, title: 'Stat tile · every icon', group: 'Foundations', owners: ['m-player'],
-    description: 'The statistics tile of the profile card, once with each drawn icon.',
-    sources: [{ file: 'src/ui/components/stat-tile.ts', symbol: 'statTile', selector: '.stat' }, { file: 'src/ui/components/stat-icons.ts', symbol: 'statIcon', selector: '.stat-icon' }],
-    capabilities: 'Production statTile() over every id of the icon registry; the values are samples.',
-    expectations: ICON_IDS.map(id => ({ state: `icon-${id}`, selector: `.stat .si [data-icon="${id}"] :is(path, rect, circle)` })),
-    async mount() {
-      const { statTile } = await import('../../../src/ui/components/stat-tile');
-      const sheet = document.createElement('div'); sheet.className = 'pcard-stats';
-      sheet.innerHTML = ICON_IDS.map((id, i) => statTile('stat', id, id, String(i * 7), id)).join('');
-      document.body.append(sheet);
-    },
   },
   {
     ...meta, ...decl('stats-achievements'), title: 'Goals · achievements', description: `Achievement grid ordered by claimable gold, next-tier progress, completed, untouched and undiscovered rows. The list is the third tab of Goals (#3085); over the pause list it counts the running match and offers no claims. Progress and next-tier phrases wrap as units on phones. ${NOTE}`,

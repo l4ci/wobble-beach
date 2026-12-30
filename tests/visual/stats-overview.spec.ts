@@ -95,7 +95,7 @@ test('the picture of My profile is low in every size @desktop', async ({ page })
   for (const [width, height, limit] of [[1280, 800, 150], [390, 844, 175], [320, 568, 185], [844, 390, 125]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const facts = await page.locator('.me-hero').evaluate(el => ({ high: (el as HTMLElement).offsetHeight, tag: (el.querySelector('.me-tag') as HTMLElement).offsetHeight }));
+    const facts = await page.locator('#m-me .me-hero').evaluate(el => ({ high: (el as HTMLElement).offsetHeight, tag: (el.querySelector('.me-tag') as HTMLElement).offsetHeight }));
     console.log(`HERO ${width}x${height}: ${facts.high} px, badge ${facts.tag} px`);
     expect(facts.high, `${width}x${height}`).toBeLessThanOrEqual(limit);
     expect(facts.tag, 'badge height').toBe(24);

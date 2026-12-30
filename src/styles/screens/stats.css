@@ -1,15 +1,6 @@
-/* The numbers of a player: the tiles (.stat) of the profile card (components/profile-card.css), then the statistics on My profile (#3076). */
-  .stat .si{flex:none;display:grid;place-items:center;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;background:var(--g);color:#fff}
-  .stat-icon{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-  .stat .si .stat-icon{width:17px;height:17px}
-  .stat{min-width:0;display:flex;align-items:center;gap:var(--space-2);padding:6px var(--space-2);background:var(--panel-light);border:2px solid var(--ink);border-radius:var(--card-corner)}
-  /* The value shrinks with its length so six digits or a points pair stay inside the tile: --n is the character count, .6em a digit of the display face with its outline. */
-  .stat .sv{min-width:0;flex:1 1 0;container-type:inline-size}
-  .stat b{display:block;font:400 min(24px,calc(100 * var(--cqw) / (var(--n,1) * .6)))/1.15 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);white-space:nowrap}
-  .stat .sl{display:block;hyphens:manual;overflow-wrap:anywhere;font:600 12px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
-
-  /* The statistics on My profile: a card with wins and losses, then number tiles. Nothing here can be tapped, so nothing has a lower edge. */
-  #pf-stats > .menu-card{margin-top:var(--space-3)}
+/* The numbers of a player on My profile (#3076) and on the profile of another player (#3138): a card with wins and losses, then number tiles.
+   Nothing here can be tapped, so nothing has a lower edge. */
+  :is(#pf-stats,.pcard) > .menu-card{margin-top:var(--space-3)}
   .st-record{display:grid;gap:7px;padding:10px 14px 12px}
   .st-record p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:0}
   .st-result{font-size:1rem;font-weight:600;line-height:1.25}
