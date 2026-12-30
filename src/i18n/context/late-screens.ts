@@ -42,6 +42,7 @@ export const ctxLateScreens = {
   'screens.replays.copy': 'Button in the share panel beside the created link: copies that link to the clipboard again. Verb phrase, short.',
   'screens.replays.copyFailed': 'Status line in the share panel when the link was created but the browser refused the clipboard: the link exists and stays on screen; the player can select it or press the copy button again.',
   'screens.replays.shareDone': 'Button in the share panel after the link was created: closes the panel and returns to the replay list. One word.',
+  'admin.title': 'Heading of the admin metrics screen, visible to admin accounts only. Keep under 24 characters.',
   'screens.settings.tiltSensitivity': 'Slider label in settings: how strongly tilting the phone moves the blob. Max ~28 characters.',
   'screens.settings.tiltRecalibrate': 'Button in settings: set the neutral tilt position again. Max ~28 characters.',
   'screens.settings.tiltCalibrationHelp': 'Help text under the recalibrate button: the current holding angle becomes the neutral centre. Max ~60 characters.',

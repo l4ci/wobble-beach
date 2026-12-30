@@ -1,5 +1,4 @@
 import { daAchievements } from './achievements';
-import { daAdmin } from './admin';
 import { daBoard } from './board';
 import { daBonusRun } from './bonus-run';
 import { daCosmetics } from './cosmetics';
@@ -11,4 +10,4 @@ import { daReferral } from './referral';
 import { daWatch } from './watch';
 
 /** The late part (#2951): texts of the screens fetched after the start. No text the start can show belongs here (`late-texts.test.ts`). */
-export const daLate = { ...daAchievements, ...daAdmin, ...daBoard, ...daBonusRun, ...daCosmetics, ...daCup, ...daLateScreens, ...daRanked, ...daWatch, ...daQuestsLate, ...daReferral };
+export const daLate = { ...daAchievements, ...daBoard, ...daBonusRun, ...daCosmetics, ...daCup, ...daLateScreens, ...daRanked, ...daWatch, ...daQuestsLate, ...daReferral };

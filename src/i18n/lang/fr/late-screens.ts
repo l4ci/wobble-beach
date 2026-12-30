@@ -35,6 +35,7 @@ export const frLateScreens = {
   "screens.replays.loss": "Défaite",
   "screens.replays.keepsLocal": "Cet appareil garde les {n} derniers replays.",
   "screens.replays.keepsAccount": "Ton compte garde les {n} derniers replays.",
+  "admin.title": "Admin",
   "screens.settings.tiltSensitivity": "Sensibilité à l’inclinaison",
   "screens.settings.tiltRecalibrate": "Recalibrer l’inclinaison",
   "screens.settings.tiltCalibrationHelp": "L’angle actuel de ton appareil devient la position neutre.",
