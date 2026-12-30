@@ -10,7 +10,7 @@ describe('the PLAY panel in Tab order (#1439, #3084)', () => {
   it('Back, the tabs, then the tiles of the open tab', () => {
     const root = rootOf(playScreen(SIGNED_IN, { last: 'quick' }));
     const focusable = root.querySelectorAll('button').filter(b => !b.closest('[hidden], [inert]') && b.getAttribute('aria-hidden') !== 'true');
-    expect(ids(focusable)).toEqual(['m-sub-back', 'play-tab-online', 'play-tab-solo', 'play-tab-two', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-cup']);
+    expect(ids(focusable)).toEqual(['m-sub-back', 'play-tab-online', 'play-tab-solo', 'play-tab-two', 'oc-quick', 'oc-ranked', 'oc-friend', 'oc-team', 'oc-cup']);
   });
   it('each tab names its panel', () => {
     const p = playScreen(SIGNED_IN);

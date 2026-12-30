@@ -4,6 +4,7 @@ import { BRACKET, RANKED, UNRATED } from '../../../src/config/match-policy';
 import type { PlayTile } from '../../../src/config/play-tiles';
 import { createFxState } from '../../../src/fx/state';
 import { PLAYTEST_RULES, selectPlaytest } from '../../../src/game/playtest';
+import { selectTeam } from '../../../src/game/team-match';
 import { createAppState, type Session } from '../../../src/game/state';
 import { lastPlayTile } from '../../../src/profile/play-history';
 import { seededRng } from '../../../src/sim/rng';
@@ -24,6 +25,8 @@ describe('the tile of the last started match (#3084 AC-5)', () => {
     ['bot', s => { s.mode = 'bot'; }], ['bots', s => { s.mode = 'bots'; }], ['2p', s => { s.mode = '2p'; }], ['tournament', s => { s.mode = 'tournament'; }],
     ['quick', online({ quick: true, policy: UNRATED })], ['ranked', online({ quick: true, policy: RANKED })],
     ['friend', online({ quick: false, policy: UNRATED })], ['cup', online({ quick: false, policy: BRACKET })],
+    ['2v2', s => { selectTeam(s, [true, true, false, true], 1); }],
+    ['2v2-room', s => { online({ quick: false, policy: UNRATED })(s); s.online.team = {} as never; }],
     ['pt-bot', s => { selectPlaytest(s, 1); }],
     ['pt-quick', s => { online({ quick: true, policy: UNRATED })(s); s.online.rules = PLAYTEST_RULES; }],
     ['pt-friend', s => { online({ quick: false, policy: UNRATED })(s); s.online.rules = PLAYTEST_RULES; }],

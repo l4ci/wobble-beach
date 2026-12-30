@@ -1,8 +1,8 @@
 /** The tiles of the PLAY panel (#3084) by tab, in their order. A tile is finer than a play mode: Quick match and Ranked are both `online`. */
 export const PLAY_TABS = {
-  online: ['quick', 'ranked', 'friend', 'cup'],
+  online: ['quick', 'ranked', 'friend', '2v2-room', 'cup'],
   solo: ['bot', 'career', 'run', 'bots'],
-  two: ['2p', 'tournament'],
+  two: ['2p', '2v2', 'tournament'],
   playtest: ['pt-bot', 'pt-quick', 'pt-friend', 'pt-moves'],   // the panel shows it only while a playtest runs (#2982)
 } as const;
 export type PlayTab = keyof typeof PLAY_TABS;

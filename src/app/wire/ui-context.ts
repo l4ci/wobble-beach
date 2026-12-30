@@ -270,7 +270,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
     actions: {
       ...actionsContext(h, setLanguage),
       playAgain: () => playAgain({
-        mode: () => againMode(S, { career: visibleFeatures(S).career }),   // without the device: `select` says why 2 Players cannot start
+        mode: () => againMode(S, { career: visibleFeatures(S).career }),   // without the device: `select` says why 1v1 cannot start
         closed: () => openMatchReason(uiCtx.openMatch), notice: toast,
         career: () => startNextCareer(uiCtx.career!, S),
         online: {

@@ -20,7 +20,7 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
  * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
-export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'run' | 'career' | '2p' | 'tournament' | 'crouch' | 'spike' | 'dive';
+export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'run' | 'career' | '2p' | '2v2' | '2v2-room' | 'tournament' | 'crouch' | 'spike' | 'dive';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
@@ -131,6 +131,17 @@ function paintTournament(c: Ctx): void {
   trophy(c, 0, FEET + 4, 1.2);
 }
 
+/** Two against two (#3000): a player on the head of a teammate, against two bots. */
+function paintTeams(c: Ctx): void {
+  for (const x of [-46, 29, 60]) footShadow(c, x, 16);
+  net(c, 44);
+  wobble(c, { x: -46, size: 0.52, side: 0, color: 'Blau', gaze: UP_RIGHT });
+  wobble(c, { x: -44, y: 54, size: 0.52, side: 0, color: 'Orange', face: 'cheer', gaze: UP_RIGHT });
+  robot(c, { x: 60, foot: FEET, size: 0.46, side: 1, lamp: '#ffd84a' });
+  robot(c, { x: 29, foot: FEET, size: 0.46, side: 1, lamp: '#5df2ff' });
+  ball(c, 6, 20, 11);
+}
+
 export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
   // Two players from anywhere: the globe between them is their net.
   online: { accent: 'online', paint(c) {
@@ -197,6 +208,8 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
     wobble(c, { x: 54, y: 82, size: 0.74, side: 1, color: 'Blau', face: 'jump', wob: -0.1, gaze: UP_LEFT });
     ball(c, 4, 19, 13);
   } },
+  '2v2': { accent: 'local', paint: paintTeams },
+  '2v2-room': { accent: 'online', paint: paintTeams },
   tournament: { accent: 'local', paint: paintTournament },
   // The three playtest moves (#2982), in the poses the match draws.
   crouch: { accent: 'solo', paint(c) {

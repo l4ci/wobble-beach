@@ -26,7 +26,7 @@ import { createOutsideTap } from '../menu-nav';
 import type { BonusRunPorts } from '../contracts/bonus-run';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
-/** One tile: picture and name (two lines at most; `data-fit` shrinks a longer translation). The one-line subtitle is the tile's title (the title of the 2-player and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
+/** One tile: picture and name (two lines at most; `data-fit` shrinks a longer translation). The one-line subtitle is the tile's title (the title of the 1v1 and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
 const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
   `<button type="button" class="modebtn" data-mode="${mode}"${mode === '2p' || mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
@@ -39,6 +39,9 @@ const careerEntryHtml = `<button type="button" class="modebtn" id="mode-career">
 /** The Bonus Run (#2976): opens its card. Purist keeps it. */
 const runEntryHtml = `<button type="button" class="modebtn" id="mode-run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span></button>`;
 
+/** Two against two on one device (#3000): opens its set-up. A phone plays it with one person and bots, so it has no lock. */
+const teamEntryHtml = `<button type="button" class="modebtn" id="mode-team" data-i18n-title="menu.mode.2v2Sub">${modeScene('2v2')}<span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span></button>`;
+
 /** A tile of the running playtest (#2982). */
 const playtestTile = (id: string, scene: ModeSceneId, name: TextKey) =>
   `<button type="button" class="modebtn" id="play-pt-${id}">${modeScene(scene)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
@@ -46,14 +49,14 @@ const playtestTile = (id: string, scene: ModeSceneId, name: TextKey) =>
 const TABS: Record<PlayTab, { panel: string; text: TextKey }> = {
   online: { panel: 'mg-online', text: 'menu.mode.online' },
   solo: { panel: 'mg-solo', text: 'menu.mode.groupSolo' },
-  two: { panel: 'mg-local', text: 'menu.mode.groupTwo' },
+  two: { panel: 'mg-local', text: 'menu.mode.groupLocal' },
   playtest: { panel: 'mg-playtest', text: 'menu.mode.playtest' },
 };
 const TAB_IDS = Object.keys(TABS) as PlayTab[];
 /** Where each tile stands in the markup. */
 const TILE: Record<PlayTile, string> = {
-  quick: '#oc-quick', ranked: '#oc-ranked', friend: '#oc-friend', cup: '#oc-cup', career: '#mode-career', run: '#mode-run',
-  bot: '.modebtn[data-mode="bot"]', bots: '.modebtn[data-mode="bots"]', '2p': '.modebtn[data-mode="2p"]', tournament: '.modebtn[data-mode="tournament"]',
+  quick: '#oc-quick', ranked: '#oc-ranked', friend: '#oc-friend', '2v2-room': '#oc-team', cup: '#oc-cup', career: '#mode-career', run: '#mode-run',
+  bot: '.modebtn[data-mode="bot"]', bots: '.modebtn[data-mode="bots"]', '2p': '.modebtn[data-mode="2p"]', '2v2': '#mode-team', tournament: '.modebtn[data-mode="tournament"]',
   'pt-bot': '#play-pt-bot', 'pt-quick': '#play-pt-quick', 'pt-friend': '#play-pt-friend', 'pt-moves': '#play-pt-moves',
 };
 
@@ -70,7 +73,7 @@ const HTML = `<div id="m-sub" class="xhost menu-style" hidden>
       <div id="play-tabs"></div>
       ${tabPanel('online', '')}
       ${tabPanel('solo', `${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${careerEntryHtml}${runEntryHtml}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}`)}
-      ${tabPanel('two', `${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}`)}
+      ${tabPanel('two', `${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${teamEntryHtml}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}`)}
       ${tabPanel('playtest', `${playtestTile('bot', 'bot', 'menu.mode.bot')}${playtestTile('quick', 'online', 'menu.online.quick')}${playtestTile('friend', 'friend', 'menu.online.friend')}${playtestTile('moves', 'spike', 'menu.mode.playtestMoves')}`)}
     </div>
     <span class="sr-only" id="m-sub-2p-reason"></span>
@@ -107,7 +110,7 @@ export interface ModeSelectPorts {
 }
 
 /**
- * The PLAY panel: the tabs Online, Solo and Two players, and Playtest while one runs (#3084). A mode click opens match setup or tournament setup; the Online tiles start
+ * The PLAY panel: the tabs Online, Solo and Local, and Playtest while one runs (#3084). A mode click opens match setup or tournament setup; the Online tiles start
  * Quick-Match or Ranked, or open the lobby. It opens on the mode played last, which is yellow; a return from a setup, a search or a lobby
  * finds the tab and the mode it left.
  */
@@ -157,6 +160,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     },
     signIn: () => { ctx.cloud?.account.open(); },
     friend: () => { returnFocus('oc-friend'); select('online'); },
+    team: () => { returnFocus('oc-team'); ctx.actions.online.hostTeam?.(); showSearch(); },
     cup: () => {
       const { cup } = ctx;
       returnFocus('oc-cup');
@@ -208,6 +212,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   el.querySelectorAll<HTMLElement>('.modebtn').forEach(b => {
     if (b.dataset.mode) b.addEventListener('click', () => { select(b.dataset.mode as GameMode, true); });
   });
+  $('mode-team').addEventListener('click', () => { returnFocus('mode-team'); ctx.router.show('m-team'); });
   /** A closed tile stays in view with its reason as the title; its click names the reason. */
   function lock(b: HTMLElement, reason: string | null, title: string): void {
     b.classList.toggle('locked', reason !== null); b.setAttribute('aria-disabled', String(reason !== null));
@@ -285,7 +290,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       }
     }
   }
-  /** Re-evaluate the lock state of the 2-player tile on every open (keyboard, rotation, gamepad). */
+  /** Re-evaluate the lock state of the 1v1 tile on every open (keyboard, rotation, gamepad). */
   function render(): void {
     renderRun();
     onlineCard.render();

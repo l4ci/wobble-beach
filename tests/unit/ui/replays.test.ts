@@ -369,6 +369,10 @@ describe('a card tells the result at a glance (#2612, #2883)', () => {
     const flag = replayList([match('online', [2, 0], [15, 8], { countries: ['DE', null] })]);
     expect(flag).toContain('data-icon="flag:DE"');
     expect(replayList([match('tournament', [2, 0], [15, 8], { tournament: { round: 'Final', matchIndex: 0 } })])).toContain('Tournament · Final<');
+    expect(replayList([match('2p', [1, 0], [15, 8], {})])).toContain('1v1<');
+    const mate = { color: ['#fff', '#fff'], skin: { id: 'bumps', parts: [] } }, mates = { mates: [mate, mate] } as never;   // two against two (#3000)
+    for (const mode of ['bot', '2p'] as const) expect(replayList([match(mode, [1, 0], [15, 8], mates)])).toContain(' · 2v2<');
+    expect(replayList([match('online', [1, 0], [15, 8], mates)])).toContain('Online · 2v2<');
   });
   it('2883 says today and yesterday with the time, else the date, without headings, and puts replays that cannot play last', () => {
     setLang('en');

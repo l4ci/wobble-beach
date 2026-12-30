@@ -98,7 +98,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   function render(): void {
     applyI18n(el);
     if (el.hidden) return;
-    setCardTitle(t('team.title'));
+    setCardTitle(t('menu.mode.2v2'));
     const l = current();
     el.querySelector('.tm-lead')!.textContent = t(phone() && !port.pads().length ? 'team.leadPhone' : 'team.lead');
     el.querySelector<HTMLElement>('.tm-level')!.hidden = l.every(Boolean);

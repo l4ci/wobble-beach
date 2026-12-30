@@ -382,7 +382,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   const again = (): AgainMode | null => againMode(ctx.session, { career: !!ctx.career && ctx.query.features.career, twoPlayers: !twoPlayerLock(ctx.deviceEnv()).locked });
   function renderAgain(): void {
     const button = $('m-again'), mode = again();
-    if (!mode && document.activeElement === button) $('m-playbig').focus();   // a controller that goes takes 2 Players with it
+    if (!mode && document.activeElement === button) $('m-playbig').focus();   // a controller that goes takes 1v1 with it
     button.hidden = !mode;
     if (!mode) return;
     const text = $('m-again-text'), name = t('menu.main.again', { mode: t(AGAIN_NAMES[mode]) }), closed = openMatchReason(ctx.openMatch);   // a match in progress (#2407)

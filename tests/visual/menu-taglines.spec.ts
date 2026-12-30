@@ -183,7 +183,7 @@ for (const [random, en, de] of [
     await settle(page);
     // #3084: no title and no heading; the tabs name the groups, in the chosen language.
     await expect(page.locator('#m-sub :is(h1, h2, h3)')).toHaveCount(0);
-    await expect(page.locator('#play-tab-two')).toHaveText('Two players');
+    await expect(page.locator('#play-tab-two')).toHaveText('Local');
     await readable(page, '#play-tab-two');
     const heading = await page.locator('#play-tabs').evaluate(el => {
       const range = document.createRange(); range.selectNodeContents(el);

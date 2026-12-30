@@ -213,3 +213,17 @@ test('#3084 AC-13: Enter on PLAY puts the focus on the yellow tile with a visibl
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(page.locator('#mode-career')).toBeFocused();
 });
+
+test('#3000: the 2v2 tile of the tab Local starts a match of one person and three bots, also on a phone, and the panel opens on it again @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await openPlay(page);
+  await clickTile(page, '#mode-team');
+  await expect(page.locator('#m-team')).toBeVisible();
+  await expect(page.locator('.tm-place.bot')).toHaveCount(3);
+  await page.locator('#tm-back').click();
+  await expect(tab(page, 'two')).toHaveAttribute('aria-selected', 'true');
+  await expect(chosen(page)).toHaveAttribute('id', 'mode-team');
+  await page.locator('#mode-team').click();
+  await page.locator('#tm-go').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).lastPlayTile)).toBe('2v2');
+});

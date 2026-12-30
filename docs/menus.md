@@ -38,6 +38,8 @@ A random tagline beneath the logo stays throughout each page visit, across menus
 
 The top-right gear opens Settings from home, the play panel, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally. On a match result the gear sits left of the menu button, which keeps its icon and its corner until the player leaves the result.
 
+The play panel has the tabs Online, Solo and Local (and Playtest while one runs). Local holds 1v1, 2v2 and the tournament; Online holds Quick match, Ranked, Invite a friend, 2v2 (a room with a code) and the tournament between devices. A phone without a gamepad locks 1v1. Local 2v2 stays open there: one person plays with three bots, and a second person joins with a gamepad.
+
 Paused local two-player/tournament matches allow separate participant-input selection. Exclusively assigned devices are disabled; changes affect match seats, preserving saved profile preferences.
 
 Display's Fullscreen toggles fullscreen. Supported browsers offer it once per device on home; No thanks/Escape dismisses, leaving the toggle available. Unsupported browsers instead suggest adding the page to the home screen for browserless play, once per device; Close/Escape records dismissal likewise. Already running standalone/fullscreen from the home screen suppresses both offers, while supported fullscreen toggles remain available.
