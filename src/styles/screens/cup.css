@@ -8,22 +8,21 @@
 .cup-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 var(--space-3)}
 .cup-head .btn{margin-left:auto}
 .cup-head b{white-space:nowrap}
-.cup-watch{margin:0 0 var(--space-3);font:600 12.5px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
+.cup-watch{margin:0 0 var(--space-3);font:600 var(--text-smaller)/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
 .cup-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}
-.cup-place{display:flex;flex-direction:column;box-sizing:border-box;min-width:0;padding:0;overflow:hidden;font:inherit;color:var(--ink);background:#fff8e4;border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+.cup-place{display:flex;flex-direction:column;box-sizing:border-box;min-width:0;padding:0;overflow:hidden;font:inherit;color:var(--ink);background:#fff8e4;border:3px solid var(--ink);border-radius:var(--card-corner)}
 .cup-place > b{display:grid;place-items:center;flex:1;min-height:34px;padding:4px 6px;font-size:14px;line-height:1.1;text-align:center;overflow-wrap:anywhere}
-button.cup-place{cursor:pointer}
+button.cup-place{cursor:pointer;box-shadow:0 3px 0 var(--ink)}
 .cup-place[aria-pressed=true]{outline:4px solid var(--o-fill)}
-.cup-place.free{min-height:112px;background:rgba(255,255,255,.35);border-style:dashed;box-shadow:none}
+.cup-place.free{min-height:112px;background:rgba(255,255,255,.35);border-style:dashed}
 .cup-pic{--fig:62px;width:100%;height:76px;border-bottom:3px solid var(--ink)}
 .cup-pic .beach-figure{left:50%;bottom:5px;transform:translateX(-50%)}
-/* Under the name, so it never covers a face, in any language. */
-.cup-badge{align-self:center;box-sizing:border-box;max-width:calc(100% - 8px);margin:0 4px 6px;padding:1px 7px;text-align:center;border:2px solid var(--ink);border-radius:12px;background:#fff;font-weight:700;font-size:12px;line-height:1.3}
+/* Under the name, so it never covers a face, in any language. A long text ("Away for now") takes a second line. */
+.cup-badge{align-self:center;box-sizing:border-box;max-width:calc(100% - 8px);min-height:var(--badge-h);margin:0 4px 6px;padding:0 7px;text-align:center;overflow-wrap:anywhere;border:2px solid var(--ink);border-radius:calc(var(--badge-h) / 2);background:#fff;font-weight:700;font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px)}
 .cup-badge.host{background:var(--sun)}
-.cup-pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);margin-top:var(--space-3);padding:var(--space-2) var(--space-3);background:#fff4cc;border:3px solid var(--ink);border-radius:14px}
+.cup-pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2);margin-top:var(--space-3);padding:var(--space-2) var(--space-3);background:#fff4cc;border:3px solid var(--ink);border-radius:var(--card-corner)}
 .cup-pick > span{display:flex;gap:var(--ctl-gap)}
-.cup-pick .danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
-.cup-turn{padding:var(--space-3);text-align:center;background:#fff4cc;border:3px solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
+.cup-turn{padding:var(--space-3);text-align:center;background:#fff4cc;border:3px solid var(--ink);border-radius:var(--card-corner)}
 .cup-turn.gone{background:#ffdcd4}
 .cup-turn h3,.cup-ended h3{margin:0;font:400 19px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-wrap:balance}
 .cup-turn p{margin:var(--space-2) 0 0;font-weight:600;line-height:1.35}
@@ -36,17 +35,17 @@ button.cup-place{cursor:pointer}
 .cup-friend:nth-child(odd){background:rgba(29,35,64,.06)}
 .cup-friend b,.cup-friend small{display:block;overflow-wrap:anywhere;line-height:1.2}
 .cup-friend small{font-weight:700;font-size:14px;color:var(--text-hint)}
-.cup-friend .btn{margin:0;min-height:44px}
+.cup-friend .btn{margin:0}
 .cup-friend .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .cup-friend .btn:disabled{opacity:.55;cursor:default}
 /* The rooms that wait for players: the host, the rules, how many are missing, and the button. */
 .cup-rooms{list-style:none;margin:var(--space-2) 0 0;padding:0;display:grid;gap:var(--space-3)}
-.cup-room{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(118px,auto);align-items:center;gap:0 var(--space-3);box-sizing:border-box;min-height:80px;padding:var(--space-2) var(--space-3);background:#fcf6e8;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}
+.cup-room{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(118px,auto);align-items:center;gap:0 var(--space-3);box-sizing:border-box;min-height:80px;padding:var(--space-2) var(--space-3);background:#fcf6e8;border:3px solid var(--ink);border-radius:var(--card-corner)}
 .cup-room b,.cup-room small{display:block;overflow-wrap:anywhere;line-height:1.25}
 .cup-room small{font-weight:700;font-size:14px;color:var(--text-hint)}
 .cup-count{grid-column:3;text-align:right}
 .cup-count b{font:400 18px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
-.cup-room .btn{grid-column:4;justify-self:end;margin:0;min-height:44px}
+.cup-room .btn{grid-column:4;justify-self:end;margin:0}
 .cup-room .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 .cup-hint{margin:var(--space-3) 0;font-weight:600;line-height:1.35;color:var(--text-hint)}
 .cup-time{font-variant-numeric:tabular-nums}
@@ -62,7 +61,7 @@ button.cup-place{cursor:pointer}
 /* base.css fixes every canvas over the screen. */
 .cup-disc canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cup-face.lost .cup-disc{filter:grayscale(1);opacity:.6}
-.cup-live{padding:1px 8px;border:2px solid var(--ink);border-radius:99px;background:#c9331f;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.cup-live{box-sizing:border-box;height:var(--badge-h);padding:0 9px;font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px);border:2px solid var(--ink);border-radius:99px;background:#c9331f;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
 #cup-foot > p{flex:1 1 100%;margin:0;font-weight:600;line-height:1.35;color:var(--danger-text)}
 @media (max-width:640px){
   .cup-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
@@ -73,7 +72,7 @@ button.cup-place{cursor:pointer}
   .cup-count{grid-column:2;text-align:left}
   .cup-room .btn{grid-column:3}
 }
-#cup-new > .menu-card{--ctl-h:var(--menu-ctl-h);margin-block:var(--space-2) var(--space-3)}
+#cup-new > .menu-card{margin-block:var(--space-2) var(--space-3)}
 /* A phone in landscape: eight places in a row, and the box beside the bracket. */
 @media (max-height:520px) and (min-width:640px){
   .cardwrap:has(> #m-cup:not([hidden])){width:min(980px,100%)}
@@ -81,7 +80,7 @@ button.cup-place{cursor:pointer}
   .cup-face,.cup-face:last-child{flex-direction:column;gap:2px;text-align:center}
   .cup-turn{padding:var(--space-2)}
   .cup-turn h3{font-size:16px}
-  .cup-turn p{margin-top:4px;font-size:13.5px}
+  .cup-turn p{margin-top:4px;font-size:var(--text-small)}
   .cup-disc{width:36px;height:36px}
   .cup-disc .beach-figure{--fig:31px}
   .cup-place.free{min-height:84px}

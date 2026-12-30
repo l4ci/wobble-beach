@@ -223,7 +223,7 @@ export const catalogCases: LibraryCase[] = [
     { state: 'stranded', selector: '.cup-turn h3', text: key('cup.cannot'), act: () => show(running([live([3, 5])])) },
     { state: 'way-back', selector: '#cup-return [data-om-continue].primary:enabled', text: key('screens.return.back'), act: () => { back = AWAY; show(running([live([3, 5])])); } },
     { state: 'way-back', selector: '#cup-top[hidden]' },
-    { state: 'give-up', selector: '#cup-foot [data-act="leave"].danger', text: key('cup.giveUpGo'), act: () => { back = null; show(running([ready()])); click('[data-act="ask"]'); } },
+    { state: 'give-up', selector: '#cup-foot [data-act="leave"].danger-fill', text: key('cup.giveUpGo'), act: () => { back = null; show(running([ready()])); click('[data-act="ask"]'); } },
   ]),
   cupCase('cup-run-wait', 'between matches', 'After a win the box names the match that decides the next opponent, with its score. After a loss the player can follow the bracket and leave for the menu.', () => running([...quarters().slice(0, 1), live([9, 11])]), [
     { state: 'wait', selector: '.cup-turn h3', text: () => t('cup.wait', { round: t('tour.round.semi') }) },

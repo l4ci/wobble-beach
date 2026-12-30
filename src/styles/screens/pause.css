@@ -8,7 +8,7 @@
   /* Names break between words, a long word by hyphenation (document language); break-word stays the last resort. */
   #m-pause .pause-participant strong{display:block;max-width:100%;font-size:16px;font-weight:700;line-height:1.2;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
   #m-pause .pause-participant strong::before{content:"";display:inline-block;box-sizing:border-box;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border-radius:50%;background:var(--participant-color);border:3px solid var(--ink)}
-  #m-pause .pause-bot{font-size:12.5px;font-weight:700;color:var(--text-hint)}
+  #m-pause .pause-bot{font-size:var(--text-smaller);font-weight:700;color:var(--text-hint)}
   #m-pause .pause-vs{font:400 20px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:#ff7a1a;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
   #m-pause .pause-rules{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 12px;margin:0;font-size:15px}
   #m-pause .pause-rules > div{display:contents}
@@ -20,8 +20,6 @@
   /* #2573: the side that lost its gamepad, above the overview and across both columns; one line per side. */
   #m-pause .pause-pads{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink);font-weight:700;overflow-wrap:anywhere}
   #m-pause .pause-pads[hidden]{display:none}
-  /* The normal control height of the menu style (rule 9). */
-  #m-pause .board-foot{--ctl-h:var(--menu-ctl-h)}
   #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-list .btn{width:100%}
   /* #2410: the tournament's "Who gives up?" question replaces the list while it is open. */
@@ -37,7 +35,7 @@
   .award .plus{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:26px;line-height:1;color:#fff;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .plus.gold{color:#f2a900}
   .award .lvpill{display:flex;align-items:center;gap:8px;align-self:stretch;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:3px 10px 3px 3px;box-shadow:0 4px 0 var(--ink),0 8px 16px rgba(0,0,0,.25)}
-  .award .lvbadge{flex:none;background:var(--ink);color:#fff;border-radius:999px;padding:3px 10px;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:15px;line-height:1.1}
+  .award .lvbadge{flex:none;background:var(--ink);color:#fff;border-radius:999px;box-sizing:border-box;height:var(--badge-h);padding:0 9px;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:var(--badge-font);line-height:calc(var(--badge-h) + 2px)}
   .award .lvpill .xpbar{flex:1;min-width:0}
   .award .awline{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:16px;line-height:1.1;color:#ff7a00;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
   .award .awline.streak svg{display:inline-block;width:1.25em;height:1em;vertical-align:-.125em}
@@ -50,7 +48,6 @@
     .award .awtotals{gap:12px}
     .award .plus{font-size:22px}
     .award .lvpill{padding:2px 8px 2px 2px;box-shadow:0 3px 0 var(--ink),0 6px 12px rgba(0,0,0,.25)}
-    .award .lvbadge{font-size:13px;padding:2px 8px}
     .award .awline{font-size:14px}
     .award .awslot{font-size:14px}
   }
@@ -76,7 +73,7 @@
   @media (prefers-reduced-motion:reduce){.board-figure[data-place]{animation:none}}
   /* The board sits outside #menu, so the footer takes the menu's button font itself (#1578). */
   /* Buttons as in the pause footer; the padding gives back their extra 8 px, so the board stays as high and its body does not scroll (#2809). */
-  :is(#gameover,#online-end) .board-foot{--ctl-h:var(--menu-ctl-h);padding-block:var(--space-2) var(--space-4)}
+  :is(#gameover,#online-end) .board-foot{padding-block:var(--space-2) var(--space-4)}
   #gameover .board-foot{align-items:center;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */
   #gameover .board-foot > .left{order:-1}
@@ -90,7 +87,7 @@
   /* Two cards side by side from 640px, so a phone in landscape keeps both beside each other (mockup C, 844x390). */
   @media (min-width:640px){#gameover.twoawards .awards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
   @media (max-height:450px){:is(#gameover,#online-end) .go-sets{font-size:26px}}
-  :is(#gameover,#online-end) .award{gap:6px;min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:16px;box-shadow:0 3px 0 var(--ink)}
+  :is(#gameover,#online-end) .award{gap:6px;min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:var(--card-corner)}
   /* Mockup order: name, level, totals, then the lines (streak, level-up, new item) in their own order. */
   :is(#gameover,#online-end) .award .who{order:1;display:flex;align-items:center;gap:6px;max-width:100%;font-weight:700;overflow-wrap:anywhere}
   :is(#gameover,#online-end) .award .av{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:var(--av);border:3px solid var(--ink)}
@@ -153,7 +150,7 @@
 #save-conflict .board-body > p { margin: 0 0 var(--space-3); line-height: 1.4; }
 #save-conflict .sc-note { margin-top: calc(-1 * var(--space-2)); font-size: 14px; }
 .sc-cards { display: flex; gap: var(--space-3); flex-wrap: wrap; }
-.sc-card { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-3); background: var(--panel-light); border: var(--edge-w) solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink); color: var(--ink); }
+.sc-card { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: var(--space-3); background: var(--panel-light); border: var(--edge-w) solid var(--ink); border-radius: var(--card-corner); color: var(--ink); }
 .sc-card .sc-place { margin: 0 0 6px; }
 .sc-card .sc-sum { flex: 1 0 auto; margin: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .sc-card > .actions > .btn { flex: 1 1 auto; }

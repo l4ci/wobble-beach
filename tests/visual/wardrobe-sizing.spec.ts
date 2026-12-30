@@ -150,7 +150,7 @@ test('wardrobe sizing follows free area, preserves phone sizes and touch targets
       expect(s.colors.side).toBeGreaterThanOrEqual(64);
       expect(s.items.thumb).toBeGreaterThan(64);
       expect(s.items.thumb).toBeLessThanOrEqual(128 * s.bar.z);   // 128 in the menu's own lengths; measured 165.75 = 112 x 1.48 at 1920x1080 (#2584)
-      expect(s.items.label).toBeGreaterThan(13);
+      expect(s.items.label).toBe(12);   // one text size for every name, before the menu zoom (#3078)
       expect(s.items.dot).toBeGreaterThan(9);
       expect(s.bar.paint, 'painted swatch in menu lengths').toBeCloseTo(32, 1);
     }

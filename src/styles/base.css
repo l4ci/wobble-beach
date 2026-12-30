@@ -19,7 +19,9 @@
   /* One menu style (#3074, rules in docs/ui-library.md). A screen takes these values with the class `menu-style` on its card:
      card corners, the height of every control, one badge size and the three sizes of small text. */
   :root{--card-corner:16px;--card-line:rgba(29,35,64,.16);--menu-ctl-h:2.5rem;--badge-h:1.5rem;--text-small:.875rem;--text-smaller:.8125rem;--text-smallest:.75rem;--badge-font:var(--text-smaller)}
-  .menu-style{--ctl-h:var(--menu-ctl-h)}
+  .menu-style,.board{--ctl-h:var(--menu-ctl-h)}
+  :is(.menu-style,.board) :is(.swt,.helpbtn){--ctl-h:2rem}   /* switches and help buttons stay small (rule 9) */
+  :where(.menu-style,.board) small{font-size:var(--text-smaller)}
   /* color-scheme: the one brand look is light; native popups (select lists, range inputs) follow it on a dark OS too (#1784 F7). */
   /* #2584: the menu UI grows with the window; --ui-scale is published by app/viewport.ts (1 up to a phone-sized fit, and in a browser without CSS zoom, #2723). */
   /* Lengths inside the zoomed menu are multiplied by the zoom, viewport units too: rules say var(--vw), var(--vh), var(--dvh) for a share of the window, and --app-height is the window height divided by the factor. A share of a container is var(--cqw), never cqw or cqi: WebKit zooms those twice (app/viewport.ts). */
@@ -31,10 +33,6 @@
   #menu.hidden,#menu.hidden:has(.cv:not([hidden])){display:none}
   /* The ribbon overlaps the panel's top edge, so the card area keeps 36px of room above it (12px elsewhere).
      --panel-floor raises that room while the search pill shows (online.css, #1719). */
-  /* The player card and Quests clear the logo block above k = 1 (the Purist badge hangs under the tagline; centred, the low quest card showed an end of the tagline and an edge of the ball, #2725): app/menu-scene-layout.ts publishes where it ends (#2584).
-     Without a logo (the pause list, a match) there is nothing to clear; the second rule has the same specificity and comes later, and both stay below the search pill's floor (online.css). */
-  #menu:has(:is(#m-profile,#m-newprofile,#m-account):not([hidden])){--panel-floor:var(--brand-clear,0px)}
-  #menu:not(:has(#m-brand:not([hidden]))){--panel-floor:initial}
   #menu:has(.cv:not([hidden])){background:rgba(var(--overlay-rgb),var(--overlay-alpha));overflow:hidden;overflow:clip;display:flex;align-items:center;justify-content:center;--panel-top:calc(36px + var(--safe-area-top));padding:max(var(--panel-top),var(--panel-floor,0px)) calc(12px + var(--safe-area-right)) calc(12px + var(--safe-area-bottom)) calc(12px + var(--safe-area-left));animation:dim-in var(--motion-panel) ease}
   /* While any shared app control (menu button or settings gear, 32px at 12px) is on screen the close X must clear them, else the controls cover it. */
   body:not(.settings-online-pause):has(#app-controls :is(#menubtn:not(.hidden),#settings-button:not([hidden]))) #menu:has(.cv:not([hidden])){--panel-top:calc(72px / var(--ui-scale,1) + var(--safe-area-top))}
@@ -47,9 +45,9 @@
   }
   /* Menu style (#3074): every panel opens at the same height, so nothing jumps between tabs and screens, and the logo is hidden behind it.
      The height is the one that clears the shared app controls, also on a screen without them. In a match the rule above for the menu button is stronger. */
-  #menu:has(.menu-style:not([hidden])){align-items:flex-start;--panel-top:calc(72px / var(--ui-scale,1) + var(--safe-area-top))}
-  @media (max-height:500px){#menu:has(.menu-style:not([hidden])){--panel-top:calc(36px + var(--safe-area-top))}}
-  #menu:has(.menu-style:not([hidden])) #m-brand{visibility:hidden}
+  #menu:has(.menu-style:not([hidden],.xhost)){align-items:flex-start;--panel-top:calc(72px / var(--ui-scale,1) + var(--safe-area-top))}
+  @media (max-height:500px){#menu:has(.menu-style:not([hidden],.xhost)){--panel-top:calc(36px + var(--safe-area-top))}}
+  #menu:has(:is(.menu-style,#m-inventory):not([hidden])) #m-brand{visibility:hidden}
   /* #cardwrap is the frame: it stays overflow:visible so the ribbon and the close X can overlap its edge. The visible .cv card scrolls inside it. */
   /* The board panel (#1204): one rule set for both hosts, the menu card (#cardwrap) and the game overlay (.board, board-overlay.css). */
   .cardwrap{display:none}

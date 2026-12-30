@@ -26,9 +26,11 @@ test('replay card confirmation hides browsing actions and restores them on cance
     const layout = await page.locator('#replays-list article').evaluate(row => {
       const bounds = row.getBoundingClientRect();
       return [...row.querySelectorAll('button')].filter(button => button.getClientRects().length).map(button => {
-        const box = button.getBoundingClientRect();
+        const box = button.getBoundingClientRect(), range = document.createRange();
+        range.selectNodeContents(button);
+        const text = range.getBoundingClientRect();   // not scrollWidth: that counts the invisible touch area too
         return { contained: box.left >= bounds.left && box.right <= bounds.right,
-          textFits: button.scrollWidth <= button.clientWidth, x: box.x, y: box.y, right: box.right, bottom: box.bottom };
+          textFits: text.left >= box.left && text.right <= box.right, x: box.x, y: box.y, right: box.right, bottom: box.bottom };
       });
     });
     for (const [i, button] of layout.entries()) {

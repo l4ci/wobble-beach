@@ -183,7 +183,7 @@ for (const [name, id] of CARD_CASES.filter(([n]) => ['credits', 'settings', 'new
 
 test('the danger link in the profile footer has 4.5:1 on both sand stops', async ({ page }) => {
   const frame = await open(page, 'profile-settings', '1280x800');
-  const color = await frame.locator('.cv:not([hidden]) > .actions .dz').first().evaluate(el => getComputedStyle(el).color);
+  const color = await frame.locator('.cv:not([hidden]) > .actions .danger').first().evaluate(el => getComputedStyle(el).color);
   expect(contrast(color, '#f4e2b8'), 'on the light stop').toBeGreaterThanOrEqual(4.5);
   expect(contrast(color, '#e9d09a'), 'on the shaded footer').toBeGreaterThanOrEqual(4.5);
 });
@@ -425,7 +425,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify(facts)}`);
     expect(facts.viewport).toEqual([width, height]);
     expect(facts.defaultScroll, 'default room cards fit without scrolling').toBe(0);
-    expectPx(facts.codeHeight, 32, facts.k, 'room code height');   // measured at 1280x800: 38.390625 for 32 x 1.2
+    expectPx(facts.codeHeight, 40, facts.k, 'room code height');   // the control height of the menu style (#3078)
     expect(facts.columns).toBe(width >= 640 ? 2 : 1);
     expect(facts.setsOptions).toBe(3);
     expect(facts.overflow).toBe(false);

@@ -109,9 +109,9 @@
   .actions button,.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;max-width:100%;min-height:var(--ctl-h);text-align:center;overflow-wrap:break-word;font:inherit;font-weight:700;font-size:var(--ctl-font);line-height:1.15;padding:.1875rem var(--ctl-pad);border-radius:var(--radius-pill);border:var(--edge-w) solid var(--edge);background:var(--surface-fill);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
   .actions button:is(:active,.pressed),.btn:is(:active,.pressed){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
   .actions .primary{background:linear-gradient(#fff09a,var(--sun))}
-  /* The large primary action of a board footer (Match-Setup kick-off, #1441). */
-  .actions .big{min-height:2.5rem;padding:.1875rem 1.375rem;font-size:1.0625rem}
-  .actions .danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
+  /* A button that ends, deletes or removes something is white with red text. Where it asks first, the button that confirms it is filled (rule 10, #3078). */
+  :is(.btn,.actions button).danger{color:var(--danger-text)}
+  :is(.btn,.actions button).danger-fill{background:linear-gradient(#d34330,#c9331f);color:#fff}
   /* Close X at the panel corner (#1112): the screen's own Back button, drawn as an X. The text stays as the accessible name.
      The in-match rotate hint (#2164) wears the same X at its corner. A full screen without a panel (the play screen) is an
      `.xhost` and wears it at its top-right corner (#2309): one Back control on every menu screen. */
@@ -123,12 +123,10 @@
   :is(.cardwrap,.board,.rotate-hint,.xhost) .pclose:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .actions button:disabled{opacity:.45;cursor:default}
   .actions .left{margin-right:auto;display:flex;gap:var(--ctl-gap);flex-wrap:wrap}
-  /* Danger link: red text link that expands to a box; the box takes the whole row while open. */
-  .actions .dz{box-sizing:border-box;padding:0 2px;border:0;border-radius:6px;background:none;box-shadow:none;color:var(--danger-text);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px;cursor:pointer;text-align:left}
-  .actions .dz:is(:active,.pressed){transform:none;box-shadow:none}
+  /* The question of a danger button (`dangerAsk` in confirm.ts): the box takes the whole row while it is open. */
   .actions .left:has(.dzbox:not([hidden])){flex:1 1 100%}
-  .dzbox{box-sizing:border-box;width:100%;padding:12px 14px;border:3px solid #ea4b36;border-radius:16px;background:#fff4f1}
-  .dzbox p{margin:0 0 10px;font-size:14px;font-weight:600;color:#5a2a22}
+  .dzbox{box-sizing:border-box;width:100%;padding:12px 14px;border:3px solid #ea4b36;border-radius:var(--card-corner);background:#fff4f1}
+  .dzbox p{margin:0 0 10px;font-size:var(--text-small);font-weight:600;color:#5a2a22}
   .dzbox .row{display:flex;gap:var(--ctl-gap);flex-wrap:wrap}
   /* The arrow is drawn here, so the control looks the same whatever the system draws (#1114). */
   :is(#menu select,#quest-profile){-webkit-appearance:none;appearance:none;background-color:#fff;background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;background-image:var(--select-chevron);text-overflow:ellipsis}
@@ -141,11 +139,11 @@
   .lc-form small{display:block;margin:0 0 6px}
   .prow .lc-input{letter-spacing:.2em;font-variant-numeric:tabular-nums;max-width:11em}
   /* Account: one status line (tone dot, text, one action) */
-  .kstatus{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:10px 14px;margin:12px 0;font-weight:600}
+  .kstatus{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:3px solid var(--ink);border-radius:var(--card-corner);padding:10px 14px;margin:12px 0;font-weight:600}
   .kstatus .kdot{width:12px;height:12px;flex:none;border-radius:50%;border:2px solid var(--ink);background:#c7cbd6}
   .kstatus .kdot.ok{background:#35c780}.kstatus .kdot.info{background:var(--o)}.kstatus .kdot.warn{background:var(--sun)}.kstatus .kdot.error{background:#e5483a}
   .kstatus .kt{flex:1;min-width:160px}
-  .kstatus small{display:block;color:var(--text-hint);font-size:13px;font-weight:600}
+  .kstatus small{display:block;color:var(--text-hint);font-size:var(--text-smaller);font-weight:600}
   .chip.rm{position:relative}
   .pfchip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#f1f3f8;border:3px solid var(--ink);font-size:16px;font-weight:700}
   .pfchip .dot{margin:0}
@@ -204,13 +202,12 @@
 .bind-buttons{display:flex;flex-wrap:wrap;gap:var(--ctl-gap)}
 .bind-panel .btn{margin-top:2px}
 .bind-panel .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
-.bind-panel .btn.danger{background:linear-gradient(#d34330,#c9331f);color:#fff}
 .bind-foot{display:flex;margin-top:10px}
 
-/* The shared rule controls in the menu style (#3075), also on screens that do not have the class `menu-style` yet: they set the
-   control height and the side padding of their panel (for the tab bar) themselves. */
+/* The shared rule controls in the menu style (#3075), also outside a panel: they set the control height and, on a board, its side
+   padding (for the tab bar) themselves. */
 .rule-set,.custom-rule-controls{min-width:0;max-width:100%;--ctl-h:var(--menu-ctl-h)}
-:is(.cv:not(.menu-style),.board) .custom-rule-controls{--cv-pad:var(--space-6)}
+.board .custom-rule-controls{--cv-pad:var(--space-6)}
 .custom-rule-controls[hidden],.custom-rule-controls [role=tabpanel][hidden]{display:none}
 /* Two lines in a rule strip fit its 40px; on the narrowest phones less side padding keeps every language to two.
    There the options start from their longest word, so a word breaks only when the strip has no room for it. */
@@ -244,7 +241,7 @@
    Selected, semantic, colour-picker and unavailable controls keep their own fills;
    expanded help retains the dark fill supplied by its production mouseenter handler. */
 @media (hover:hover){
-  :is(.btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip):not(:disabled,[aria-disabled=true],.on,.off,.primary,.danger,.dz,.pclose,.inv-sw,.owned,.complete,.locked,.helpbtn[aria-expanded=true],.tabrow [aria-selected=true],.sw .chip,.balls .chip,.chips.locked .chip,.inv-tile:is(.on,.picked) .inv-main):is(:hover,.hover),
+  :is(.btn,.actions button,.chip,.tabrow [role=tab],.dd-btn,.helpbtn,.inv-main,.item-bar .item-bar-row button,.pfpill,.home-icon,.home-top .gold-chip):not(:disabled,[aria-disabled=true],.on,.off,.primary,.danger-fill,.pclose,.inv-sw,.owned,.complete,.locked,.helpbtn[aria-expanded=true],.tabrow [aria-selected=true],.sw .chip,.balls .chip,.chips.locked .chip,.inv-tile:is(.on,.picked) .inv-main):is(:hover,.hover),
   #settings-button:not(:disabled):is(:hover,.hover){background-color:#fff4dc}
 }
 

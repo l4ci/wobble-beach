@@ -17,7 +17,7 @@ import { diffKey } from '../text-keys';
 import { BONUS_RUN_DEF } from './defs';
 import { insertBefore, insertCard, setCardTitle, type ScreenHandle } from './types';
 
-const HTML = `<div id="m-bonus-run" class="cv" hidden>
+const HTML = `<div id="m-bonus-run" class="cv menu-style" hidden>
   <div class="br-body"></div>
   <div class="actions br-foot"><div class="br-yours"></div><button type="button" class="primary" id="br-go"></button></div>
   ${closeButton('br-back', 'screens.common.close')}

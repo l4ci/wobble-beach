@@ -56,7 +56,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}sign-out-others.ts`, 'control:button~account.others.link', 'link that opens the box', ['closed', 'busy'], ['account-sign-out-others']),
   at(`${C}sign-out-others.ts`, 'control:input.lc-input', 'sign-out code field', ['code', 'wrong-code', 'unknown-result'], ['account-sign-out-others']),
   at(`${C}sign-out-others.ts`, 'control:button', 'cancel or hide button', ['request', 'code', 'done'], ['account-sign-out-others']),
-  at(`${C}sign-out-others.ts`, 'control:button.danger', 'request or final button', ['request', 'code', 'unknown-result', 'busy'], ['account-sign-out-others']),
+  at(`${C}sign-out-others.ts`, 'control:button.danger-fill', 'request or final button', ['request', 'code', 'unknown-result', 'busy'], ['account-sign-out-others']),
   ...same(`${C}sign-out-others.ts`, 'SignOutOthersModel.stage', ['request', 'code', 'done'], 'sign-out-others stage', 'account-sign-out-others'),
   ...([['idle', 'closed'], ['code', 'code'], ['done', 'done']] as const).map(([stage, state]) => at(XA, `state:SignOutOthersView.stage.${stage}`, 'sign-out-others stage', [state], ['account-sign-out-others'])),
   ...([['failed', 'request-failed'], ['rate-limited', 'rate-limited'], ['wrong-code', 'wrong-code'], ['code-locked', 'code-locked'], ['code-expired', 'code-expired'], ['unknown', 'unknown-result']] as const).map(([problem, state]) => at(XA, `state:SignOutOthersView.problem.${problem}`, 'sign-out-others problem', [state], ['account-sign-out-others'])),

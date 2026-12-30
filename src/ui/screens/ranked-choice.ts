@@ -28,7 +28,7 @@ const tile = (mode: RankedMode): string => `<button type="button" class="modebtn
     ${modeScene(mode === 'turbo' ? 'turbo' : 'ranked')}<span class="mode-name" data-fit></span><span class="rk-rule"></span><span class="rk-rank" hidden></span><span class="rk-last" data-i18n="screens.ranked.last" hidden></span>
   </button>`;
 
-const HTML = `<div id="m-ranked" class="cv" hidden>
+const HTML = `<div id="m-ranked" class="cv menu-style" hidden>
   <p class="rk-lead" data-i18n="screens.ranked.lead"></p>
   <div class="rk-tiles">${RANKED_MODES.map(tile).join('')}</div>
   ${closeButton('rk-back', 'screens.common.close')}

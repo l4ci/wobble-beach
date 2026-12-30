@@ -33,7 +33,7 @@ export const frCosmetics = {
   "screens.item.sunglasses": "Lunettes de soleil",
   "screens.item.nerdglasses": "Lunettes de geek",
   "screens.item.monocle": "Monocle",
-  "screens.item.divingmask": "Masque de plongée et tuba",
+  "screens.item.divingmask": "Masque et tuba",
   "screens.item.heartglasses": "Lunettes cœur",
   "screens.item.starglasses": "Lunettes étoile",
   "screens.item.glasses3d": "Lunettes 3D",

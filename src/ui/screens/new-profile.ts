@@ -15,7 +15,7 @@ import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { NEW_PROFILE_DEF } from './defs';
 
-const HTML = `<div id="m-newprofile" class="cv" hidden>
+const HTML = `<div id="m-newprofile" class="cv menu-style" hidden>
   ${profileFormHtml('np')}
   <div class="actions"><button class="btn primary" id="np-create" type="button" data-i18n="screens.profile.create"></button></div>
   ${closeButton('np-back', 'screens.common.close')}

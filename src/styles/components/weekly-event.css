@@ -7,7 +7,7 @@
   .event-board :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   .event-body{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--space-2) var(--space-6) 0;overflow-wrap:anywhere}
   .event-body h3{margin:0 0 var(--space-2);font:400 24px/1.05 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
-  .event-body p{margin:0 0 var(--space-2);font-weight:600;font-size:14.5px;line-height:1.4}
+  .event-body p{margin:0 0 var(--space-2);font-weight:600;font-size:var(--text-small);line-height:1.4}
   .event-body .rule-pills{justify-content:flex-start;margin-bottom:var(--space-2)}
   .event-body .event-quiet{color:var(--text-hint);font-size:13px}
   .event-body [data-event-ends]{margin-bottom:var(--space-3)}

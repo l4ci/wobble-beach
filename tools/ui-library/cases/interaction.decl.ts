@@ -4,7 +4,7 @@ export const order = 32;
 /** Reuse the owning production fixtures, including their event handlers and surrounding selectors. */
 export const INTERACTION_CONTROLS = [
   ['button', 'controls-compact', '[data-state="buttons"] .btn:not(.primary):not(.danger):not(:disabled)'],
-  ['action', 'game-over-buttons', '.actions button:not(.primary):not(.danger):not(.dz)'],
+  ['action', 'game-over-buttons', '.actions button:not(.primary):not(.danger):not(.danger-fill)'],
   ['chip', 'chips-basic', '.chip:not(.on):not(:disabled)'],
   ['tab', 'tab-row', '[role="tab"][aria-selected="false"]'],
   ['dropdown', 'dropdown', '[data-state="closed"] .dd-btn'],

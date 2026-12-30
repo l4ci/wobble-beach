@@ -102,7 +102,7 @@ export function mountBindingEditor(el: HTMLElement, model: BindingEditorModel, a
       p.append(node('p', 'bind-warn', t(isPad ? 'screens.settings.bindings.reserved.pad' : 'screens.settings.bindings.reserved.key', { key: valueLabel(m.set, ph.value) })), cancel());
     } else if (ph.kind === 'reset-confirm') {
       p.append(node('p', 'bind-lead', t('screens.settings.bindings.reset.confirm')));
-      const row = node('div', 'bind-buttons'); row.append(button('btn danger', t('screens.settings.bindings.reset.go'), 'reset-go', actions.confirmReset), cancel()); p.append(row);
+      const row = node('div', 'bind-buttons'); row.append(button('btn danger-fill', t('screens.settings.bindings.reset.go'), 'reset-go', actions.confirmReset), cancel()); p.append(row);
     } else if (ph.kind === 'not-saved') {
       p.append(node('p', 'bind-warn', t('screens.settings.bindings.notSaved')), node('p', 'bind-hint', t('screens.settings.bindings.notSaved.hint')), button('btn primary', t('screens.settings.bindings.retry'), 'retry', actions.retry));
     }

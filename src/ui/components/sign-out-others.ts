@@ -3,8 +3,8 @@ import type { TextKey } from '../../i18n';
 import { t } from '../../i18n';
 import { $ } from '../dom';
 
-/** "Sign out other devices" (#2649) in the Account window: a link that expands to a box with a code request, then the code, the warning and the final button. */
-export const signOutOthersHtml = (id: string): string => `<div id="${id}-row" class="actions" hidden><span class="left"><button class="dz" id="${id}" type="button" data-i18n="account.others.link"></button>
+/** "Sign out other devices" (#2649) in the Account window: a button that expands to a box with a code request, then the code, the warning and the final button. */
+export const signOutOthersHtml = (id: string): string => `<div id="${id}-row" class="actions" hidden><span class="left"><button class="danger" id="${id}" type="button" data-i18n="account.others.link"></button>
       <div class="dzbox" id="${id}-box" role="group" aria-labelledby="${id}" hidden>
         <p id="${id}-problem" role="status" aria-live="polite" hidden></p>
         <p id="${id}-text"></p>
@@ -14,7 +14,7 @@ export const signOutOthersHtml = (id: string): string => `<div id="${id}-row" cl
           <small id="${id}-hint" class="mute" data-i18n="account.code.hint"></small>
         </div>
         <p id="${id}-warning" data-i18n="account.others.warning" hidden></p>
-        <div class="row"><button id="${id}-cancel" type="button"></button><button id="${id}-go" type="button" class="danger"></button></div>
+        <div class="row"><button id="${id}-cancel" type="button"></button><button id="${id}-go" type="button" class="danger-fill"></button></div>
       </div></span></div>`;
 
 type Problem = NonNullable<SignOutOthersView['problem']>;

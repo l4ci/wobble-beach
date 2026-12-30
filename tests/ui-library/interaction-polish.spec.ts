@@ -9,7 +9,7 @@ async function open(page: Page, id: string) {
 test.describe('interaction polish', () => {
   test.use({ hasTouch: true });
 
-  test('small controls paint 32px high and the touch target covers the painted box (#1114, #2014)', async ({ page }) => {
+  test('a help button paints 32px and a menu button 40px high and the touch target covers the painted box (#1114, #2014)', async ({ page }) => {
     for (const [id, selector, size] of [['help-tip', '.helpbtn', 32], ['tournament-setup', '.chip.rm', null]] as const) {
       const frame = await open(page, id);
       const control = frame.locator(selector).first();
@@ -33,7 +33,7 @@ test.describe('interaction polish', () => {
       });
       console.log(`${selector}: ${JSON.stringify(measured)}`);
       if (size !== null) { expect(measured.width).toBe(size); expect(measured.height).toBe(size); }
-      else expectPx(measured.height, 32, await menuScale(frame), 'chip height');   // measured at 1280x800: 38.390625 for 32 x 1.2 (0.01 px)
+      else expectPx(measured.height, 40, await menuScale(frame), 'chip height');
       // Rasterized bounds cover every intersected CSS pixel; compare the pixel-sampled hit count in the same space.
       // The existing 1px rounding allowance still applies. Since #2014 a coarse pointer extends the hit area with an invisible
       // pseudo-element, up to 44 px (tests/ui-library/touch-hit-areas.spec.ts checks reach and overlap); it never shrinks.

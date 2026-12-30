@@ -30,14 +30,14 @@
   /* A name takes two lines at most; `data-fit` shrinks a longer translation, so it is never cut. */
   .modebtn .mode-name{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;box-sizing:border-box;max-width:100%;padding:7px 6px 5px;font:400 17px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-align:center;text-wrap:balance;pointer-events:none}
   /* The one fact of a tile: the place on Ranked, the next opponent on Career. */
-  .mode-tag{position:absolute;top:5px;right:5px;box-sizing:border-box;max-width:calc(100% - 10px);height:24px;padding:0 8px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:#fff;font-weight:700;font-size:13px;line-height:20px;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+  .mode-tag{position:absolute;top:5px;right:5px;box-sizing:border-box;max-width:calc(100% - 10px);height:var(--badge-h);padding:0 8px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:#fff;font-weight:700;font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px);text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .mode-tag[hidden]{display:none}
 
   /* The server cannot be reached: the reason and Try again stand over the closed tiles, inside the same height. */
   .oc-acts{position:absolute;inset:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--space-2) var(--space-3);box-sizing:border-box;width:max-content;max-width:min(100% - 24px,440px);height:max-content;margin:auto;padding:var(--space-3) var(--space-4);
     border:var(--edge-w) solid var(--edge);border-radius:16px;background:var(--panel-light)}
   .oc-acts:not(:has(:not([hidden]))){display:none}
-  .oc-status{margin:0;font-size:14px;font-weight:700;text-align:center;text-wrap:balance}
+  .oc-status{margin:0;font-size:var(--text-small);font-weight:700;text-align:center;text-wrap:balance}
 
   /* On a desktop the bar floats; the panel stands above it with the same gap as over the bar of a phone. */
   @media (min-width:901px) and (min-height:501px){.play-board{--bar-lift:max(24px,var(--safe-area-bottom))}}

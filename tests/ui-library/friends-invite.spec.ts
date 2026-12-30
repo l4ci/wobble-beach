@@ -70,6 +70,6 @@ for (const [state, between] of [['search-short', []], ['search-loading', []], ['
     await field.focus();
     const down: string[] = [];
     while (down.at(-1) !== 'fr-ref-copy' && down.length < 12) { await pad(page, 'down'); down.push(await focused(page)); }
-    const rows = ['row 1', 'row 2', 'row 3', 'row 4', 'row 5', 'fr-find-MaltePublicId000000010'];
+    const rows = ['row 1', 'row 2', 'row 3', 'row 4', 'row 5'];   // the buttons are to the right of their rows
     expect(down).toEqual([...state === 'search-results' ? rows : between, 'fr-ref-copy']);
   });

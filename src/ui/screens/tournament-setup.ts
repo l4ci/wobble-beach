@@ -34,7 +34,7 @@ import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
 const RULE_ROWS = [['rules', 'menu.setup.rules'], ['sets', 'menu.setup.sets'], ['speed', 'menu.setup.speed'], ['format', 'menu.tsetup.format']] as const;
 
-const HTML = `<div id="m-tour" class="cv" hidden>
+const HTML = `<div id="m-tour" class="cv menu-style" hidden>
     <p class="hint" id="t-head"></p>
     <div class="rule-set">${settingCard(...RULE_ROWS.map(([key, text]) => cardRow({ id: `t-${key}-row`, text, nameId: `t-${key}-label`, layout: 'wraps', control: `<span id="t-${key}"></span>` })))}</div>
     <div class="rule-pills" id="t-pills" hidden></div>

@@ -20,7 +20,7 @@ async function mountEditor(fixture: FixtureContext, options: ScreenOptions = {})
   profile.show('card');
 }
 const editorMeta = { group: 'Screens', owners: ['m-profile'], capabilities: 'Real profile editor, wobble renderer and confirm helper; the profile lives in the fixture session.' } as const;
-const editorSources = [src('profile.ts', 'mountProfile', '#m-profile'), { file: 'src/ui/components/profile-form.ts', symbol: 'profileFormHtml / mountProfileFace', selector: '.pform' }, { file: 'src/ui/components/confirm.ts', symbol: 'dangerLink / setupConfirm' }];
+const editorSources = [src('profile.ts', 'mountProfile', '#m-profile'), { file: 'src/ui/components/profile-form.ts', symbol: 'profileFormHtml / mountProfileFace', selector: '.pform' }, { file: 'src/ui/components/confirm.ts', symbol: 'dangerAsk / setupConfirm' }];
 const editorObligations = ['Where Done and the X lead for each opener is covered by tests/unit/ui/profile-navigation.test.ts.'];
 
 /** Runs the five-second delete countdown fast, so `ready` is reached without a five second load. */
@@ -266,9 +266,9 @@ export const profile: LibraryCase[] = [
   ...inviteCases,
   {
     ...editorMeta, ...decl('profile-delete-confirm'), title: 'Profile · delete confirmation', sources: editorSources, obligations: [...editorObligations, 'The real five second countdown is exercised by t3.spec.ts; state verification fast-forwards the interval 50x.'],
-    description: `Destructive confirmation (dangerLink): idle link, armed box (final button disabled), ready (countdown over) and cancelled. ${NOTE}`,
+    description: `Destructive confirmation (dangerAsk): idle button, armed box (final button disabled), ready (countdown over) and cancelled. ${NOTE}`,
      expectations: [
-      { state: 'idle', selector: '#pf-del.dz:not([hidden])', absent: '#pf-del-box:not([hidden])' },
+      { state: 'idle', selector: '#pf-del.danger:not([hidden])', absent: '#pf-del-box:not([hidden])' },
       { state: 'armed', selector: '#pf-del-box:not([hidden]) #pf-del-go:disabled', act: () => click('#pf-del') },
       { state: 'armed', selector: '#pf-del-box:not([hidden]) #pf-del-cancel' },
       { state: 'ready', selector: '#pf-del-box:not([hidden]) #pf-del-go:not(:disabled)', act: async () => { click('#pf-del-cancel'); await fastCountdown(); } },

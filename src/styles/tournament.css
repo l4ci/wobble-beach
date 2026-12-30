@@ -2,19 +2,17 @@
      The class `hidden` is the overlay's state; the hidden attribute follows it. */
   #tour{z-index:21;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink)}
   #tour.hidden{display:none}
-  /* The normal control height of the menu style (rule 9). */
-  :is(#tour :is(.board-foot,.board-foot-start),#m-tour > .actions){--ctl-h:var(--menu-ctl-h)}
   #tour .board-body > .hint{margin:0 0 var(--space-2);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   #tour #t-rule-pills{margin:0 0 var(--space-3)}
-  #tour .tnote{margin:0 0 var(--space-3);font-size:14.5px;font-weight:600;line-height:1.4}
+  #tour .tnote{margin:0 0 var(--space-3);font-size:var(--text-small);font-weight:600;line-height:1.4}
   #tour .tnote + .section-head{margin-top:var(--space-3)}
   /* Next game: one column on a phone, both players beside the VS from 640px. */
   .vsrow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center}
   @media (min-width:640px){.vsrow{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
-  .mini{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:0 3px 0 var(--ink)}
+  .mini{box-sizing:border-box;min-width:0;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:var(--card-corner);padding:10px 12px}
   .mini .pl{display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;min-width:0;font:700 16px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   .mini .pl b{font-weight:700;overflow-wrap:anywhere}
-  .mini .sl{font:700 12.5px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint);margin:2px 0 -2px}
+  .mini .sl{font:700 var(--text-smaller)/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint);margin:2px 0 -2px}
   .vsbig{text-align:center;font:400 26px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--p-text);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
   #t-input-conflict:not(:empty){margin:var(--space-2) 0 0;font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--danger-text)}
   /* The bracket scrolls sideways inside the board; round titles in ink. One grid (#2816): match columns with a track for the lines between
@@ -39,8 +37,8 @@
   .link.done{z-index:1}
   .link.done path{stroke-width:9px;opacity:1}
   .link.done path + path{display:inline;stroke:var(--line);stroke-width:4px}
-  .match{align-self:center;box-sizing:border-box;min-width:166px;margin:5px 0;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:14px;padding:6px 10px;font-size:14px;box-shadow:0 3px 0 var(--ink)}
-  .match.next{background:#fff4cc;box-shadow:0 3px 0 var(--ink),0 0 0 4px var(--sun)}
+  .match{align-self:center;box-sizing:border-box;min-width:166px;margin:5px 0;background:rgba(255,255,255,.92);border:3px solid var(--ink);border-radius:var(--card-corner);padding:6px 10px;font-size:14px}
+  .match.next{background:#fff4cc;box-shadow:0 0 0 4px var(--sun)}
   .match.done{opacity:.8}
   /* A button beside both players, over the line with the number and the score. */
   .match.beside{display:grid;grid-template-columns:1fr auto;column-gap:10px}
@@ -84,14 +82,13 @@
   @media (prefers-reduced-motion:reduce){.p1 .pod-figure{animation:none}}
   #t-statsbox{max-width:100%;min-width:0}
   .statscroll{max-width:100%;overflow-x:auto}
-  table.stats{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.6);border:3px solid var(--ink);border-radius:12px;overflow:hidden}
+  table.stats{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.6);border:3px solid var(--ink);border-radius:var(--card-corner);overflow:hidden}
   table.stats th,table.stats td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--panel-line);white-space:nowrap}
-  table.stats th{font-weight:700;font-size:11.5px;color:var(--text-hint)}
+  table.stats th{font-weight:700;font-size:var(--text-smallest);color:var(--text-hint)}
   table.stats th:first-child,table.stats td:first-child{text-align:left}
   @media (max-width:640px){
     table.stats{font-size:.75rem}
     table.stats th,table.stats td{padding:5px 4px}
-    table.stats th{font-size:.5625rem}
   }
   /* The question in the footer (#1203 choice 6): it takes the whole row, Spiel starten is gone until it closes. */
   #tour .board-foot-start:has(> #t-abort-box:not([hidden])){grid-column:1 / -1}

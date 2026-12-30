@@ -9,26 +9,30 @@ import { openCase } from './open-case';
  * never overlaps it. Hit areas are measured from geometry (border box plus the `::before` extender) and confirmed by
  * hit tests just inside each edge, so an ancestor clip that eats the extender fails too.
  */
-const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,.menu-style .btn,.menu-style input[type=range],.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button,.ach-claim,#pf-achfilter';
+const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,:is(.menu-style,.board) :is(.btn,.actions button),.menu-style :is(select,input:is([type=range],[type=text],[type=email],:not([type]))),.item-bar-row button,#m-inventory .rarity-filter-trigger,.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button,.ach-claim';
 /** Per test title: controls that reach the full 44 px height, not only a neighbour's edge. The home's top row (#3080), Credits,
     the gold to collect and the filter of the achievements (#3088). */
 const FULL_HEIGHT: Record<string, string[]> = {
   'home-pad-navigation': ['#m-profile1', '#m-gold', '#settings-button'],
   'settings-default': ['#settings-credits'],
   'quests-daily-claimable-mobile': ['.ach-claim'],
+  'wardrobe-variant-bar bar-open': ['#inv-no', '#inv-buy'],
+  'wardrobe-preview-purchase affordable': ['#inv-no', '#inv-buy'],
   'goals-tabs #goals-tab-ach': ['.ach-claim', '#pf-achfilter'],
 };
 // A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links);
 // `wait` lets the screen's own refresh run first (the weekend popup rewrites its texts every second).
-type Case = string | { id: string; click?: string; wait?: number };
+type Case = string | { id: string; click?: string; wait?: number; state?: string };
 const GOALS: Case[] = ['quests-daily-claimable-mobile', 'goals-tabs', { id: 'goals-tabs', click: '#goals-tab-ach' }];
 const CASES: Case[] = ['settings-default', ...['input', 'display', 'sound'].map(tab => ({ id: 'settings-default', click: `#settings-tab-${tab}` })),
   // Tilt slider, touch jump strip and Recalibrate.
   { id: 'settings-tilt-permission', click: '#settings-tab-input' },
   'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links', ...GOALS,
+  'pause-actions', 'team-setup', 'replays-list', 'career-fresh', { id: 'wardrobe-variant-bar', state: 'bar-open' }, { id: 'wardrobe-preview-purchase', state: 'affordable' },   // screens and boards of #3078
   'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
 // On the smallest phone the gold to collect moves to the second line of a quest, below the help button.
-const VIEWPORTS = [{ width: 390, height: 844, cases: CASES }, { width: 844, height: 390, cases: CASES }, { width: 320, height: 568, cases: GOALS }];
+// The friends list and the cup room are measured where their content does not scroll by a few pixels.
+const VIEWPORTS = [{ width: 390, height: 844, cases: [...CASES, 'friends'] }, { width: 844, height: 390, cases: [...CASES, 'cup-room-host'] }, { width: 320, height: 568, cases: GOALS }];
 
 interface Box { left: number; top: number; right: number; bottom: number }
 interface InView { visible: Box; hit: Box; clip: Box }
@@ -36,9 +40,9 @@ interface Measured { name: string; listed: boolean; half: { x: number; y: number
 
 for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas ${viewport.width}x${viewport.height}`, () => {
   test.use({ hasTouch: true, viewport });
-  for (const entry of cases) { const title = typeof entry === 'string' ? entry : `${entry.id} ${entry.click ?? `after ${entry.wait} ms`}`; test(title, async ({ page }) => {
-    const { id, click, wait } = typeof entry === 'string' ? { id: entry, click: undefined, wait: undefined } : entry;
-    await openCase(page, id, { frame: true, query: '&verify=off' });
+  for (const entry of cases) { const title = typeof entry === 'string' ? entry : `${entry.id} ${entry.state ?? entry.click ?? `after ${entry.wait} ms`}`; test(title, async ({ page }) => {
+    const { id, click, wait, state }: Exclude<Case, string> = typeof entry === 'string' ? { id: entry } : entry;
+    await openCase(page, id, { frame: true, query: state ? `&state=${state}` : '&verify=off' });
     if (click) await page.locator(click).click();
     if (wait) await page.waitForTimeout(wait);
     // A label write on the button itself (textContent) drops the span that carries the close X's extender.
@@ -104,7 +108,7 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
         if (!measured[i].listed) continue;
         // Scroll only a control that is cut off: centring every control would slide some under a sticky header (the profile's).
         const seen = el.getBoundingClientRect(), clip = clipOf(el);
-        if (seen.top < Math.max(0, clip.top) || seen.bottom > Math.min(innerHeight, clip.bottom)) {
+        if (seen.top < Math.max(0, clip.top) || seen.bottom > Math.min(innerHeight, clip.bottom) || seen.left < Math.max(0, clip.left) || seen.right > Math.min(innerWidth, clip.right)) {
           el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
           await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
         }
@@ -182,7 +186,7 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
   }); }
 });
 
-test('the filter of the achievements looks the same with and without touch (#3088)', async ({ browser, baseURL }) => {
+test('the filter of the achievements looks the same with and without touch (#3088)', async ({ browser, baseURL, browserName }) => {
   const shots: PNG[] = [], sizes: number[] = [];
   for (const hasTouch of [false, true]) {
     const context = await browser.newContext({ baseURL, hasTouch, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }), page = await context.newPage();
@@ -197,5 +201,6 @@ test('the filter of the achievements looks the same with and without touch (#308
   expect(sizes[1]! - sizes[0]!, 'the control itself is higher on touch').toBeGreaterThan(0);
   const [mouse, touch] = shots as [PNG, PNG];
   expect([touch.width, touch.height]).toEqual([mouse.width, mouse.height]);
-  expect(pixelmatch(mouse.data, touch.data, undefined, mouse.width, mouse.height, { threshold: 0.1 }), 'different pixels, as the picture comparison counts them').toBe(0);
+  // Safari smooths the outer curve of a side without a border a little differently: two edge pixels at each end (#3078).
+  expect(pixelmatch(mouse.data, touch.data, undefined, mouse.width, mouse.height, { threshold: 0.1 }), 'different pixels, as the picture comparison counts them').toBeLessThanOrEqual(browserName === 'webkit' ? 4 : 0);
 });

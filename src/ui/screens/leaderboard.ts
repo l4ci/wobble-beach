@@ -26,7 +26,7 @@ import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
 import { LEADERBOARD_DEF } from './defs';
 
-const HTML = `<div id="m-leaderboard" class="cv" hidden>
+const HTML = `<div id="m-leaderboard" class="cv menu-style" hidden>
   <div id="lb-top"><div id="lb-modes" hidden></div><div id="lb-scopes"></div><span id="lb-when"></span></div>
   <div id="lb-body"></div>
   <div id="lb-foot" hidden></div>

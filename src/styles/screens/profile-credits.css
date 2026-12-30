@@ -17,12 +17,12 @@
   #pf-achcount{color:var(--text-hint);font:600 16px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
   .ach-empty{margin:var(--space-3) 0;text-align:center;color:var(--text-hint);font:600 15px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   .achlist{--ach-ico:44px;--pip:9px;--bar-h:10px;display:grid;grid-template-columns:1fr;gap:var(--space-3)}
-  .achr{display:grid;grid-template-columns:var(--ach-ico) minmax(0,1fr) auto;gap:var(--space-3);align-items:start;padding:var(--space-3);background:var(--panel-light);border:var(--edge-w) solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+  .achr{display:grid;grid-template-columns:var(--ach-ico) minmax(0,1fr) auto;gap:var(--space-3);align-items:start;padding:var(--space-3);background:var(--panel-light);border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner)}
   .achr .aic{width:var(--ach-ico);height:var(--ach-ico);display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#fff}
   .achr .ach-glyph{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .achr .ach-txt{min-width:0;overflow-wrap:anywhere}
   .achr b{display:block;font:700 15px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
-  .achr small{display:block;margin-top:2px;color:var(--text-hint);font:600 12.5px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .achr small{display:block;margin-top:2px;color:var(--text-hint);font:600 var(--text-smaller)/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
   .achr .pips{display:inline-flex;gap:3px;margin-left:var(--space-2);vertical-align:1px}
   .achr .pips i{width:var(--pip);height:var(--pip);box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:transparent}
   .achr .pips i.on{background:var(--sun)}
@@ -31,7 +31,7 @@
   .achr .pbar i[style*="width:0%"]{border-right:0}
   .achr .mark{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:var(--sun);color:var(--ink)}
   .achr .mark svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-  .achr.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
+  .achr.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5)}
   .achr.locked .aic{opacity:.5;filter:grayscale(1)}
   .achr.locked b{color:var(--text-hint)}
   .achr.locked .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
@@ -90,7 +90,7 @@
   .inv-tile.on{border-color:var(--o-fill);background:#e8f2ff;box-shadow:0 var(--tile-edge) 0 var(--o-fill)}
   .inv-tile.picked{border-color:var(--o-fill)}
   .inv-tile.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5);box-shadow:none}
-  .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:13px;line-height:1.2;text-align:center;position:relative}
+  .inv-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-weight:700;font-size:var(--text-smallest);line-height:1.2;text-align:center;position:relative}
   /* The whole card sinks into its edge; a worn or selected one keeps its blue ring (#3088). */
   .inv-tile:has(> button.inv-main:is(:active,.pressed)){--tile-edge:1px;transform:translateY(2px)}
   .inv-main b{max-width:100%;overflow-wrap:anywhere}
@@ -100,9 +100,12 @@
   .inv-x{display:flex;align-items:center;justify-content:center;font-size:34px;color:var(--text-hint)}
   .inv-tile.locked b{color:var(--text-hint)}
   .inv-color{display:block;box-sizing:border-box;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink)}
-  .inv-lock{font-size:.75rem;font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums;white-space:nowrap}
-  /* Can be bought now (#2804): a filled price tag with an ink edge, so it also differs in greyscale. The edge is a shadow and takes no room. */
+  .inv-lock{font-size:var(--text-smallest);font-weight:700;color:var(--text-hint);font-variant-numeric:tabular-nums;white-space:nowrap}
+  /* Can be bought now (#2804): a filled price tag with an ink edge, so it also differs in greyscale. On a tile it has the badge size (rule 10);
+     under a colour swatch it stays a line of small text. That edge is a shadow and takes no room. */
   .inv-lock.buyable,.item-bar-strip .vsw small.buyable{width:fit-content;margin-inline:auto;padding-inline:6px;border-radius:999px;background:var(--sun);color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+  .inv-tile .inv-lock{box-sizing:border-box;height:var(--badge-h);font-size:var(--badge-font);line-height:var(--badge-h)}
+  .inv-tile .inv-lock.buyable{padding-inline:7px;border:2px solid var(--ink);line-height:calc(var(--badge-h) - 4px);box-shadow:none}
   /* Worn mark: a sun disc with a check, drawn, on the tile corner. */
   .inv-check{position:absolute;top:-14px;right:-10px;width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
   .inv-check::after{content:"";position:absolute;left:6px;top:3px;width:5px;height:9px;box-sizing:border-box;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
@@ -129,9 +132,9 @@
   /* The one selected-item bar of shop and wardrobe (#1683; markup from itemBarHtml in item-foot.ts): a caption (name with
      rarity badge, then the price or "Owned") across the full width, above one row of colour strip (when the part has colours),
      the wardrobe's Cancel and the primary button. The strip scrolls sideways. One height in both screens and for every content
-     type, 82 px, so one full row of items still fits on a 386x534 phone (#1556); a name too long for one caption line wraps
+     type, 84 px, so one full row of items still fits on a 386x534 phone (#1556); a name too long for one caption line wraps
      to a second one (98 px) instead of being cut (PR #1745 review). Unaffordable purchases add a wrapping earning hint below. */
-  .cardwrap > .cv > .item-bar{--item-bar-row:42px;box-sizing:border-box;align-items:center;gap:2px var(--ctl-gap);margin-top:0;padding-top:8px;padding-bottom:max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);font-weight:700}
+  .cardwrap > .cv > .item-bar{--item-bar-row:44px;box-sizing:border-box;align-items:center;gap:2px var(--ctl-gap);margin-top:0;padding-top:8px;padding-bottom:max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);font-weight:700}
   .cardwrap > .cv > .item-bar[hidden]{display:none}
   .item-bar-strip{flex:1 1 0;min-width:0;box-sizing:border-box;height:var(--item-bar-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
   .item-bar-strip::-webkit-scrollbar{display:none}
@@ -140,7 +143,7 @@
   .item-bar .item-bar-strip .inv-sw{min-height:0;max-width:none;padding:0;border-width:0;border-radius:0;box-shadow:none}
   .item-bar .item-bar-strip .inv-sw:is(:active,.pressed){transform:none}
   .item-bar-strip .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
-  .item-bar-strip .vsw small{font-size:.625rem;font-weight:700;color:var(--text-hint);margin-top:-6px}
+  .item-bar-strip .vsw small{font-size:var(--text-smallest);font-weight:700;color:var(--text-hint);margin-top:-6px}
   .item-bar-row{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:var(--item-bar-row);display:flex;align-items:center;gap:var(--ctl-gap)}
   .item-bar-row .item-foot-line{flex:1 1 0}
   /* A grid (caption row, then strip | Cancel | primary); the row spans it as a subgrid, so it stays a real box
@@ -165,16 +168,16 @@
      to a second caption line, as a long name does. The strip lists the parts, name over single price, owned ones struck. */
   .item-bar .item-foot-line:has(.item-foot-save){flex-wrap:wrap;row-gap:0}
   .item-bar .item-foot-full{flex:none;color:var(--text-hint);font-size:12px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
-  .item-bar .item-foot-save{flex:none;padding:0 6px;border-radius:999px;background:var(--ok-fill);color:var(--ink);font-size:11px;line-height:16px;white-space:nowrap}
+  .item-bar .item-foot-save{flex:none;padding:0 6px;border-radius:999px;background:var(--ok-fill);color:var(--ink);font-size:var(--badge-font);line-height:var(--badge-h);white-space:nowrap}
   .item-bar-strip .set-part{flex:none;display:flex;flex-direction:column;justify-content:center;line-height:15px;color:var(--ink);text-decoration:none}
   .item-bar-strip .set-part + .set-part{margin-left:6px}
   .item-bar-strip .set-part b{font-size:12px}
-  .item-bar-strip .set-part small{font-size:11px;font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums}
+  .item-bar-strip .set-part small{font-size:var(--text-smallest);font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .item-bar-strip .set-part.owned > *{color:var(--text-hint);text-decoration:line-through}
   .item-bar .item-bar-earning{grid-area:3/1/4/-1;min-width:0;margin:4px 0 0;font-size:13px;font-weight:500;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
   .item-bar .item-bar-buy{grid-area:2/-2}
   .item-bar .item-bar-cancel{grid-area:2/2}
-  .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+  .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--menu-ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   @container app-viewport (max-width:700px){.item-bar .item-bar-row button{padding-inline:12px}}   /* room for the colour swatches beside two buttons */
   .item-bar .item-bar-row button:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .item-bar .item-bar-row button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
@@ -200,7 +203,6 @@
   /* Item-area measurements come from the same factory in the game and UI library.
      Phone rules above stay intact; only roomy drawers receive these bounded sizes. */
   .inv-scaled .inv-grid{grid-template-columns:repeat(var(--inv-columns),minmax(0,1fr));gap:12px}
-  .inv-scaled .inv-main{font-size:min(18px,calc(13px * var(--inv-scale,1)))}
   .inv-scaled .inv-main canvas,.inv-scaled .inv-main > img,.inv-scaled .inv-x,.inv-scaled .inv-tile .inv-color{width:var(--inv-thumb,64px);height:var(--inv-thumb,64px)}
   .inv-scaled .inv-x{font-size:calc(34px * var(--inv-scale,1))}
   .inv-scaled .inv-dots.hint{gap:calc(3px * var(--inv-scale,1));height:auto;min-height:calc(10px * var(--inv-scale,1));flex-wrap:wrap}
@@ -208,10 +210,10 @@
   .inv-scaled .inv-tile .inv-dice{font-size:calc(28px * var(--inv-scale,1));top:calc(14px * var(--inv-scale,1))}
   /* One tile box in every category (#2295): each roomy item tile reserves two name lines, the price line and two dot rows
      (many variants wrap), present or not, so its height no longer follows its content. Sets keep their own card. */
-  .inv-scaled .inv-tile:not(.inv-set){--inv-lock-h:1rem;--inv-dots-h:calc(21px * var(--inv-scale,1))}
+  .inv-scaled .inv-tile:not(.inv-set){--inv-lock-h:var(--badge-h);--inv-dots-h:calc(21px * var(--inv-scale,1))}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main{flex:1;justify-content:flex-start}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main > b{line-height:1.1;min-height:2.2em}
-  .inv-scaled .inv-tile:not(.inv-set) .inv-lock{display:block;height:var(--inv-lock-h);line-height:var(--inv-lock-h)}
+  .inv-scaled .inv-tile:not(.inv-set) .inv-lock{display:block}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-main:not(:has(.inv-lock))::after{content:"";flex:none;height:var(--inv-lock-h)}
   .inv-scaled .inv-tile:not(.inv-set) > .inv-dots{min-height:var(--inv-dots-h);margin-top:0;align-content:flex-start}
   .inv-scaled .inv-tile:not(.inv-set):not(:has(> .inv-dots))::after{content:"";flex:none;height:var(--inv-dots-h)}
@@ -220,7 +222,7 @@
   .news-article{padding:var(--space-4) 0 var(--space-2)}
   /* The invitation to the running playtest (#3082): one wide banner above every post, in the news' own scroll. */
   .news-playtest{display:flex;align-items:center;gap:var(--space-3);box-sizing:border-box;width:100%;min-height:48px;margin:var(--space-3) 0 5px;padding:5px var(--space-3);color:#fff;font:inherit;text-align:left;cursor:pointer;
-    background:linear-gradient(#3f86e0,var(--ribbon-end));border:var(--edge-w) solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+    background:linear-gradient(#3f86e0,var(--ribbon-end));border:var(--edge-w) solid var(--edge);border-radius:var(--card-corner);box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .news-playtest[hidden]{display:none}
   .news-playtest-mark{flex:none;display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;border:2px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);font-weight:700}
   .news-playtest strong{flex:none;padding-top:3px;font:400 16px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
@@ -241,7 +243,7 @@
   .news-nav{align-items:center;flex-wrap:nowrap;justify-content:space-between;container-type:inline-size}
   .news-step{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .news-arrow{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
-  /* Narrow phones (#1053): the steps keep only their arrow, still a 32 px control (--ctl-h). */
+  /* Narrow phones (#1053): the steps keep only their arrow, still a square control (--ctl-h). */
   @container (max-width:390px){
     .news-step{justify-content:center;min-width:var(--ctl-h);min-height:var(--ctl-h);padding-inline:12px}
     .news-step .news-label{display:none}
@@ -255,24 +257,21 @@
   .ob-brand .logo{position:relative;left:auto;right:auto;top:auto;transform:none;animation:none;font-size:inherit;text-align:center}
   .ob-explanation{margin:0 0 16px;font-size:17px;line-height:1.45;text-align:center;text-wrap:pretty}
   /* The shared selector stays above every onboarding view, in the screen focus scope. */
-  #menu:has(#m-onboard:not([hidden])){--panel-top:calc(68px + var(--safe-area-top))}
+  /* The X stays below the language list, which grows with the menu's zoom. */
+  #menu:has(#m-onboard:not([hidden])){--panel-top:calc(max(68px,72px / var(--ui-scale,1)) + var(--safe-area-top))}
+  @media (max-height:500px){#menu:has(#m-onboard:not([hidden])){--panel-top:calc(68px + var(--safe-area-top))}}
   #menu:has(#m-onboard:not([hidden])) .cardwrap{animation:panel-fade var(--motion-panel) ease backwards}
   .ob-language{position:fixed;top:max(12px,var(--safe-area-top));right:max(12px,var(--safe-area-right));z-index:4;display:flex;align-items:center;gap:6px}
   .ob-language > span{display:flex;width:28px;height:28px}
   .ob-language svg{width:100%;height:100%}
-  #ob-lang{min-height:44px;max-width:calc(calc(100 * var(--vw)) - 64px)}
+  #ob-lang{max-width:calc(calc(100 * var(--vw)) - 64px)}
   .cardwrap .ob-choices{position:static;flex-direction:column;align-items:stretch;justify-content:center}
-  /* Touch targets (#2163): the onboarding buttons have no hit extender (touch-hit.css), so under a coarse pointer they are 44 px
-     high themselves (their --ctl-h). Colour dots and chips reach 44 px through their extenders. */
-  @media (pointer:coarse){ #m-onboard .actions{--ctl-h:44px} }
   /* Legal links (#2317): the last line under the buttons of every view, left, so start, profile, login and mail show them at one place. */
   #ob-loginview > .actions > [hidden]{display:none}
   #m-onboard .actions > .legal-links{flex-basis:100%;margin-top:calc(6px - var(--ctl-gap))}   /* 6 px under the buttons: the row gap plus this margin; the links' hit areas meet the buttons' (touch-hit.css) */
   /* The input on a phone is one joined strip (#3077). */
-  #ob-dev.strip{--ctl-h:var(--menu-ctl-h)}
   #ob-dev > .strip-opt.off{opacity:.45}
   #ob-dev > .strip-opt{padding-block:0}   /* the icon stands above the word on a phone; the strip stays 40 px high */
-  @media (orientation:landscape) and (max-height:400px){#ob-dev.strip{--ctl-h:2rem}}   /* no spare height there: the form must not scroll (#2317), and its X must stay clear of the language list */
   @container app-viewport (max-width:360px){#ob-dev > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}
   /* Profile rows (#2317): more room between them. The name row stays one line on a phone, the dice on the input's line. */
   #ob-profile > .row{margin-block:10px}
@@ -322,9 +321,13 @@
     #ob-profile > .row > #ob-country{flex:1 1 auto;min-width:0}
     #ob-profile > .actions{--ob-foot-pad:8px;padding-top:6px;padding-bottom:var(--ob-foot-pad)}
   }
-  /* Lower still: the space above the footer gives the title its room, so the form does not scroll. */
-  @media (orientation:landscape) and (max-height:374px){
-    #ob-profile > .actions{margin-top:4px}
+  /* Lower still: the links stand beside the buttons, and the title, the rows and the footer stand closer, so the form does not scroll while its
+     controls keep their 40 px. */
+  @media (orientation:landscape) and (max-height:400px){
+    #ob-profile > .ob-title{margin-bottom:0;padding-top:6px}
+    #ob-profile > .row{margin-block:3.25px}
+    #m-onboard #ob-profile > .actions{margin-top:0}
+    #m-onboard .actions:not(.ob-choices) > .legal-links{flex:0 1 auto;order:-1;align-self:center;margin:0 auto 0 0}
   }
   /* Narrower still: the title needs the full width for its one line, so the wobble stands under it. */
   @media (orientation:landscape) and (max-height:500px) and (max-width:720px){
@@ -354,14 +357,14 @@
   .cosmetic-name{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;max-width:100%;min-height:22px}
   .cosmetic-name b{min-width:0;font-weight:600}
   /* A card name wraps between words and never ends in an ellipsis (#1894, #2814); every card keeps room for two lines so the prices of a row share one line.
-     fitNames (text-fit.ts) makes a name smaller when a word or a third line needs it. Only a word wider than the tile at 12px breaks, by hyphenation in the document language. */
-  .inv-main .cosmetic-name b{hyphens:none;-webkit-hyphens:none;overflow-wrap:normal}
-  .fit-words .inv-main .cosmetic-name b{width:min-content;max-width:none;flex:none}
+     All names have one size (#3078). breakNames (text-fit.ts) lets a name break inside a word where it does not fit two lines; its soft hyphens come first. */
+  .inv-main .cosmetic-name b{hyphens:manual;-webkit-hyphens:manual;overflow-wrap:normal}
   .inv-main .cosmetic-name b.fit-break{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
   /* `auto` also breaks between the soft hyphens of a name, at any syllable. */
   .inv-main .cosmetic-name b.fit-parts{hyphens:manual;-webkit-hyphens:manual}
-  /* The wardrobe sets its two lines closer and its tiles take 6px padding, so one row still shows above the footer at 386x534 (#1556). */
-  .inv-main .cosmetic-name{line-height:1.1;min-height:2.2em}
+  /* The wardrobe sets its two lines closer and its tiles take 6px padding, so one row still shows above the footer at 386x534 (#1556).
+     A name uses 5px of that padding at each side: the longest names need it for two lines. */
+  .inv-main .cosmetic-name{align-self:stretch;max-width:none;margin-inline:-5px;line-height:1.1;min-height:2.2em}
   .rarity-pill{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;height:20px;padding:0 4px;border-radius:999px;border:2px solid var(--ink);box-shadow:0 1px 0 var(--ink);background:var(--rarity-pill)}
   .rarity-pill svg{display:block;width:13px;height:13px}
   .rarity-help-row{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;margin:8px 0;font-size:14px;line-height:1.35;font-weight:600}
@@ -377,7 +380,7 @@
   .inv-setsec:first-child{margin-top:0}
   /* Theme week (#2950): the end in words beside the heading, a note beside the one ball. */
   .inv-week-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-  .inv-week-head small{font-size:.8em;font-weight:600;text-transform:none;letter-spacing:0}
+  .inv-week-head small{font-size:var(--text-smaller);font-weight:600;text-transform:none;letter-spacing:0}
   .inv-week-note{grid-column:2/-1;align-self:center;margin:0;font-size:.875rem;line-height:1.35;font-weight:600;color:var(--ink)}
   .inv-scaled .inv-week-note{font-size:1.0625rem}
   .inv-set-prices{font-size:.75rem;font-weight:700;font-variant-numeric:tabular-nums}
@@ -388,7 +391,7 @@
   /* Own sets (#2687): the heading with its save button, then one row of five small cards above the built-in sets. Neutral border: the slots carry no rarity. */
   .own-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
   .own-head .inv-setsec{margin:0}
-  .own-head .own-save{flex:none;min-height:38px;margin:0;padding:4px 14px;font-size:14px}
+  .own-head .own-save{flex:none;min-height:var(--menu-ctl-h);margin:0;padding:4px 14px;font-size:14px}
   .own-save.own-saving{visibility:hidden}
   .own-signin{grid-column:1/-1;margin:0 0 8px}
   .own-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-inline:2px}
@@ -402,30 +405,28 @@
   .own-plus::before{content:"";width:16px;height:16px;background:linear-gradient(var(--ink) 0 0) center/4px 100% no-repeat,linear-gradient(var(--ink) 0 0) center/100% 4px no-repeat}
   .item-bar-strip canvas{position:static;display:block;flex:none;width:42px;height:42px}
   .own-arrow{font-weight:800}
-  @media (pointer:coarse){
-    .own-head .own-save,.own-signin .btn{min-height:44px}
-    .cardwrap > .cv > .item-bar.own-bar{--item-bar-row:44px}
-    .item-bar.own-bar .item-bar-row button{min-height:44px}
-  }
+  .own-signin .btn{min-height:var(--menu-ctl-h)}
   /* A 320px phone: both pictures of the question stay in view beside the two buttons. */
   @media (max-width:360px){
-    .own-strip .inv-main{padding-inline:0;font-size:11px}
+    .inv-main{gap:1px}   /* two whole rows above the edge at 320x568 */
+    .own-strip{gap:5px;margin-inline:0}
+    .own-strip .inv-main{padding-inline:0}
     .own-bar .item-bar-strip{gap:2px}
     .own-bar .item-bar-strip canvas{width:28px;height:28px}
     .item-bar.own-bar .item-bar-row button{padding-inline:6px}
   }
   @media (max-height:500px){
     .own-save.own-saving{display:none}
-    .own-strip .inv-main{padding-inline:0;font-size:12px}
+    .own-strip .inv-main{padding-inline:0}
     .own-bar .item-bar-strip{gap:4px}
     .own-bar .item-bar-strip canvas{width:36px;height:36px}
     .item-bar.own-bar .item-bar-row button{padding-inline:10px}
     .cardwrap > .cv > .item-bar.own-bar{padding-top:4px;padding-bottom:max(6px,var(--safe-area-bottom))}
   }
 
-  .rarity-help .helpbtn.rarity-filter-trigger{gap:0;padding:0 12px}
+  .rarity-help .helpbtn.rarity-filter-trigger{height:var(--menu-ctl-h);gap:0;padding:0 12px}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
   .rarity-filter{max-height:calc(calc(100 * var(--dvh)) - var(--safe-area-top) - var(--safe-area-bottom) - var(--ctl-h) - 26px);overflow-y:auto}
   .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0}
-  .rarity-filter .rarity-help-row small{display:block;font-size:11px;font-weight:400;line-height:1.4}
+  .rarity-filter .rarity-help-row small{display:block;font-size:var(--text-smallest);font-weight:400;line-height:1.4}
   .rarity-filter .rarity-help-row small[hidden]{display:none}

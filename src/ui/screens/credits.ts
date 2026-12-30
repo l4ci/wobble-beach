@@ -8,7 +8,7 @@ import { t } from '../../i18n';
 import { linkIcon } from '../components/link-icon';
 import { CREDITS_DEF } from './defs';
 
-const HTML = `<div id="m-credits" class="cv" hidden>
+const HTML = `<div id="m-credits" class="cv menu-style" hidden>
       <div class="credits">
         <p class="big">Wobble Beach</p>
         <p data-i18n="screens.credits.tagline"></p>

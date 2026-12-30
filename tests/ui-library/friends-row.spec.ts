@@ -38,11 +38,11 @@ for (const size of SCREENS) test(`2987 name, score, level and the text of each b
       parts.forEach((a, i) => { expect(inside(a, row), `${locale}: part ${i} in its row`).toBe(true); parts.slice(i + 1).forEach((b, k) => expect(meet(a, b), `${locale}: parts ${i} and ${i + k + 1}`).toBe(false)); });
       for (const x of [...texts, ...(main ? [main.label] : [])]) { expect(x.lines, `${locale}: ${x.what}`).toBe(1); expect(x.over, `${locale}: ${x.what}`).toBeLessThan(0.5); }
       expect(name.width, locale).toBeGreaterThan(60);
-      expect(Math.min(more.width, more.height), locale).toBeGreaterThanOrEqual(44);
+      expect(Math.min(more.width, more.height), locale).toBeGreaterThanOrEqual(40);
       // One line per friend, but for the main action on the narrowest phones.
       expect(row.height, locale).toBeLessThan(size[0] <= 360 && main ? 106 : 64);
       if (!main) continue;
-      expect(main.height, locale).toBeGreaterThanOrEqual(44); expect(main.size).toBeGreaterThanOrEqual(14);
+      expect(main.height, locale).toBeGreaterThanOrEqual(40); expect(main.size).toBeGreaterThanOrEqual(14);
       expect(inside(main.label, main), locale).toBe(true); expect(inside(main.icon, main), locale).toBe(true);
       expect(main.icon.x + main.icon.width, 'the icon is left of the text').toBeLessThanOrEqual(main.label.x);
     }

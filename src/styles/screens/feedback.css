@@ -17,5 +17,5 @@
 #fb-send[aria-disabled=true]{opacity:.6;cursor:default}
 @media (max-width:700px){.fb-face{padding-inline:0;font-size:var(--text-smallest)}.fb-face .ratingface{height:40px}}
 /* The smallest phones: a name keeps its words whole. */
-@media (max-width:360px){.fb-faces{gap:0}.fb-face{font-size:.6875rem;letter-spacing:-.01em}}
+@media (max-width:360px){.fb-faces{gap:0}.fb-face{letter-spacing:-.01em}}
 @media (max-height:500px){.fb-face .ratingface{height:33px}#fb-text{height:4.2em}}

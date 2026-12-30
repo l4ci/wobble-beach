@@ -1,15 +1,15 @@
 /* #3000: the set-up screen of a match of two against two. Loaded with src/ui/screens/team-setup.ts. */
-.tm-lead{margin:0 0 8px;text-align:center;font-weight:600;font-size:14.5px;line-height:1.3;text-wrap:balance}
+.tm-lead{margin:0 0 8px;text-align:center;font-weight:600;font-size:var(--text-small);line-height:1.3;text-wrap:balance}
 .tm-court{--court:linear-gradient(#6fcdf8,#dff5f3 46%,#1c74bd 46%,#3fc9cd 58%,#fff 58%,#fff 58.8%,#ffe5a3 58.8%,#eeb45a);--net:linear-gradient(#a9b1bf 0 8%,#d34330 8% 14%,#a9b1bf 14%);
   display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);height:290px;border:3px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--court)}
 .tm-side{position:relative;display:grid;grid-template:100% / repeat(2,minmax(0,1fr))}
 .tm-net,.tm-side::after{box-sizing:border-box;width:12px;height:58%;margin-bottom:62px;border:2px solid #4b5366;border-radius:5px;background:var(--net);justify-self:center;align-self:end}
-.tm-label{position:absolute;z-index:1;top:8px;left:8px;padding:3px 11px;border:3px solid var(--ink);border-radius:99px;background:var(--o-fill);color:#fff;font:400 15px/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+.tm-label{position:absolute;z-index:1;top:8px;left:8px;box-sizing:border-box;height:var(--badge-h);padding:3px 9px 0;border:2px solid var(--ink);border-radius:99px;background:var(--o-fill);color:#fff;font:400 var(--badge-font)/1.3 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
 [data-side="1"] .tm-label{left:auto;right:8px;background:#0b7f63}
 .tm-place{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;min-height:0;margin:0;padding:30px 5px 10px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
 .tm-fig{position:relative;flex:1 1 0;min-height:0;max-height:170px;width:100%;margin-bottom:3px}
 .tm-fig canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 4px 0 rgba(29,35,64,.2))}
-.tm-plate{flex:none;box-sizing:border-box;width:100%;max-width:152px;min-height:46px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:1px;padding:3px 6px;border:3px solid var(--ink);border-radius:14px;background:#fff;box-shadow:0 4px 0 var(--ink);line-height:1.2}
+.tm-plate{flex:none;box-sizing:border-box;width:100%;max-width:152px;min-height:46px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:1px;padding:3px 6px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#fff;box-shadow:0 4px 0 var(--ink);line-height:1.2}
 .tm-plate b{display:flex;justify-content:center;gap:4px;min-width:0;font-size:15px}
 /* A long name is cut, the mark of the own place stays whole. */
 .tm-plate b span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -18,14 +18,14 @@
 .tm-place.bot .tm-plate{background:#e4e8f0}
 .tm-place.me .tm-plate{background:var(--sun)}
 .tm-foot{align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:12px;margin-top:12px}
-.tm-level{display:flex;align-items:center;gap:10px;flex:none}
+.tm-level{display:flex;align-items:center;gap:10px;flex:none;max-width:100%}
 .tm-level[hidden]{display:none}
 .tm-level b{font:400 18px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
 .tm-note{flex:1 1 0;min-width:0;margin:0;font-weight:600;font-size:13px;line-height:1.25;color:var(--text-hint);text-wrap:balance}
 #tm-go{flex:none;min-width:104px}
 #m-team .tm-pop{position:fixed}
 .tm-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
-.tm-opt{box-sizing:border-box;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:8px;min-height:50px;padding:4px 10px;border:3px solid var(--ink);border-radius:14px;background:#fff;box-shadow:0 4px 0 var(--ink);color:var(--ink);font:inherit;line-height:1.15;text-align:left;cursor:pointer}
+.tm-opt{box-sizing:border-box;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:8px;min-height:50px;padding:4px 10px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#fff;box-shadow:0 4px 0 var(--ink);color:var(--ink);font:inherit;line-height:1.15;text-align:left;cursor:pointer}
 .tm-opt .inline-icon{width:24px;height:24px}
 .tm-bot{position:static;width:26px;height:28px;justify-self:center}
 .tm-opt b,.tm-opt small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -47,12 +47,12 @@
   #tm-go{width:100%}
 }
 @media (max-height:500px) and (min-width:640px){
-  .tm-lead{margin-bottom:6px;font-size:13.5px}
+  .tm-lead{margin-bottom:6px}
   .tm-court{height:177px}
   .tm-net{height:52%;margin-bottom:52px}
   .tm-place{padding:12px 5px 7px}
   .tm-plate{min-height:44px}
-  .tm-label{top:5px;left:50%;transform:translateX(-50%);font-size:13px}
+  .tm-label{top:5px;left:50%;transform:translateX(-50%)}
   [data-side="1"] .tm-label{right:auto;left:50%}
   .tm-foot{margin-top:8px}
   .tm-opts{grid-template-columns:repeat(3,minmax(0,1fr))}

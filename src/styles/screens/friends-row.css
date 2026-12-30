@@ -5,7 +5,7 @@
 #fr-tabs{margin:0 0 8px;flex-shrink:0}
 /* The player search (#3067): one field over the list, the loupe and the X inside it. 16px at least, or a phone zooms into the field. */
 .fr-search{position:relative;flex-shrink:0;margin:0 0 4px}
-#menu .fr-search input{width:100%;height:max(48px,var(--ctl-h));padding:0 48px 0 44px;font-size:max(16px,var(--ctl-font))}
+#menu .fr-search input{width:100%;height:var(--ctl-h);padding:0 48px 0 44px;font-size:max(16px,var(--ctl-font))}
 /* The X is hidden while the field is empty, so the hint text takes its room. */
 #menu .fr-search input:placeholder-shown{padding-right:14px}
 .fr-search-icon{position:absolute;left:14px;top:50%;width:22px;height:22px;transform:translateY(-50%);color:var(--ink);pointer-events:none}
@@ -29,7 +29,7 @@
 .fr-score{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-level{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-act{position:relative;z-index:1;display:flex;gap:6px}
-.fr-act .btn{min-height:36px;padding:4px 10px;font-size:14px}
+.fr-act .btn{padding:4px 10px;font-size:14px}
 .fr-act [data-wait]{opacity:.55;cursor:default}
 /* A friend's status (#2327): a dot on the wobble's lower right edge, green online, blue in a match, grey offline. */
 .fr-lead{position:relative;display:block;width:36px;height:36px}
@@ -41,7 +41,7 @@
 .fr-row a.lb-name::after{content:'';position:absolute;inset:0;border-radius:12px}
 .fr-row .lb-name{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
 .fr-act:has(.fr-dots){gap:4px}
-.fr-act .fr-dots,.fr-act .fr-main{flex:none;height:44px;min-height:44px}
+.fr-act .fr-dots,.fr-act .fr-main{flex:none;height:var(--ctl-h);min-height:var(--ctl-h)}
 .fr-act .fr-main{display:inline-flex;align-items:center;gap:5px;padding:0 10px 0 8px;white-space:nowrap}
 .fr-main svg{display:block;flex:none;width:24px;height:24px;overflow:visible;pointer-events:none}
 .fr-act .fr-main:not(:disabled){background:linear-gradient(#fff09a,var(--sun));box-shadow:0 3px 0 var(--ink)}
@@ -72,7 +72,6 @@
   /* The question takes a line of its own under the friend. */
   .lb-row.fr-row:has([data-act="remove-go"]){padding-bottom:8px}
   .fr-row:has([data-act="remove-go"]) > .fr-act{grid-area:3 / 1 / auto / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
-  .fr-row [data-act^="remove-"].btn{min-height:44px}
 }
 /* The narrowest phones: "Herausfordern" leaves no room for a name, so the main action stands under it. */
 @media (max-width:360px){

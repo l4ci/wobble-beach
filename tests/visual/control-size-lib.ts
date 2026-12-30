@@ -2,7 +2,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { finishAnimations, type Scenario } from './scenarios';
 
 /**
- * #1114: every menu control is 32px high, the painted box is the touch target, neighbours in a row
+ * #1114: every menu control has one height (40px in the menu style, 32px elsewhere), the painted box is the touch target, neighbours in a row
  * keep the `--ctl-gap`, and no label is cut. The walk opens every visual scenario and measures EVERY
  * visible button, tab, switch, link, input and select against an explicit exempt list. A new screen with
  * a 44px rule, an overlap or a cut label fails here and names the element.
@@ -44,16 +44,10 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.
  *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport. */
 export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
-  { selector: '#ob-lang', height: 44, reason: 'shared onboarding language dropdown (#2318 AC-6): the phone touch target is at least 44px; clipping, text and spacing checks still apply' },
-  { selector: '#menu .pform-line :is(input, select, .btn), #account-form input', height: 46, reason: 'fields of the profile forms and the e-mail field of the Account window (#2888): fixed 46px in profile.css' },
-  { selector: '#account-logout', height: 44, reason: 'Log out in the Account window (#2888): fixed 44px touch target in profile.css' },
-  { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, #inv-rarity-help > .helpbtn, #inv-buybar button, .inv-sw)', height: 44, reason: 'edge controls, item bar buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
-  { selector: ':is(.menu-style, .rule-set, .custom-rule-controls) :is(.tabrow, .btn, .chip, .dd-btn), .strip-opt, .menu-style :is(.prow, .who) input, #m-play, #reset-cu-', height: 40, reason: 'rule 9 of the menu style (#3074, docs/ui-library.md): 40px before the menu zoom, a strip with its border; switches and help buttons keep 32px. The rule controls (#3075) bring that height into other screens, and the buttons of Match Setup stand in the foot outside its panel' },
-  { selector: ':is(#m-pause, #tour, #gameover, #online-end) .board-foot button, #tour .board-foot-start button, #m-tour > .actions button, #br-go', height: 40, reason: 'rule 9 of the menu style on the pause, the match end, the tournaments and the Bonus Run (#3077)' },
-  { selector: '#m-onboard .actions button', height: 'ctl-h', reason: 'onboarding buttons (#2163): 44px touch targets under a coarse pointer (their --ctl-h), 32px with a mouse' },
-  { selector: '.menu-style :is(.ach-claim, select)', height: 40, reason: 'rule 9 of the menu style: the claim button and the filter of the achievements in Goals (#3085)' },
-  { selector: ':is(.rp-foot, .rp-acts) .btn', height: 'ctl-h', reason: 'replay Share, Delete and the delete confirmation (#2612, #2883): 36px with a mouse, 44px under a coarse pointer (the --ctl-h of the card foot)' },
-  { selector: '#ob-rnd', height: 28, reason: 'onboarding dice beside the name input (#2317): its 28px box plus the 4px chip ledge spans the 32px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
+  { selector: '#ob-rnd', height: 36, reason: 'onboarding dice beside the name input (#2317): its 36px box plus the 4px chip ledge spans the 40px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
+  { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, .inv-sw)', height: 44, reason: 'round edge buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
+  { selector: '#inv-rarity-help > .helpbtn, .cardwrap > .cv > .item-bar button:not(.inv-sw)', height: 40, reason: 'rule 9 of the menu style in the wardrobe, whose panel has its own layout and so no class menu-style (#3078)' },
+  { selector: ':is(.menu-style, .board, .pm-board, .rule-set, .custom-rule-controls) :is(.tabrow, .btn, .chip, .dd-btn, .ach-claim, select, input:not([type=range]), .actions button), .strip-opt, #m-play, #reset-cu-', height: 40, reason: 'rule 9 of the menu style (#3074 to #3078, docs/ui-library.md): 40px before the menu zoom, a strip with its border; switches and help buttons keep 32px. The rule controls (#3075) bring that height into other screens, and the buttons of Match Setup stand in the foot outside its panel' },
 ];
 
 /** Ancestors that scale or rotate the screen. They are laid flat before measuring and their scale is annotated; any other transformed ancestor fails the walk. */

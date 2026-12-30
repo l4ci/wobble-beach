@@ -20,7 +20,7 @@ function mount() {
 it('uses the registered back action for the board X and returns to Play', () => {
   const { get, markup, show, to } = mount();
   expect(markup).toContain(`id="${screenMeta('m-online').backButton}" class="pclose"`);
-  expect(markup).toContain('class="cv"');
+  expect(markup).toContain('class="cv menu-style"');
   expect(markup).not.toContain('class="back btn"');
   get(screenMeta('m-online').backButton!).click();
   expect(to).toHaveBeenCalledExactlyOnceWith('m-sub');

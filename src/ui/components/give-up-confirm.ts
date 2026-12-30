@@ -4,7 +4,7 @@ import { t } from '../../i18n';
  * The confirmation before a bot, career or weekly event match is given up: the warning, Cancel and Give up. The match-in-progress
  * notice (#2407) and the pause screen (#2734) share it. The notice mounts on two screens, so its parts carry data attributes; an id is optional.
  */
-export const giveUpConfirmHtml = (id = ''): string => `<div${id ? ` id="${id}"` : ''} class="om-sure" data-om-sure hidden><p data-om-sure-text></p><div class="om-actions"><button type="button" class="btn" data-om-cancel></button><button type="button" class="btn danger" data-om-yes></button></div></div>`;
+export const giveUpConfirmHtml = (id = ''): string => `<div${id ? ` id="${id}"` : ''} class="om-sure" data-om-sure hidden><p data-om-sure-text></p><div class="om-actions"><button type="button" class="btn" data-om-cancel></button><button type="button" class="btn danger-fill" data-om-yes></button></div></div>`;
 
 /** Wires the markup above; `el` is its root. The owner hides its own controls while the question is open. */
 export function bindGiveUpConfirm(el: HTMLElement, on: { cancel(): void; confirm(): void }) {

@@ -16,7 +16,7 @@ for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
       await expect(page.locator('.ob-language label')).toHaveCount(0);
       const box = (await language.boundingBox())!, card = (await page.locator('#cardwrap').boundingBox())!;
       console.log(`LANGUAGE ${state} ${size.width}x${size.height} height=${box.height} cardGap=${card.y - box.y - box.height}`);
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(40);
       expect(box.y).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);
       expect(box.y + box.height).toBeLessThanOrEqual(card.y);
