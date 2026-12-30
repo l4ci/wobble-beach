@@ -37,5 +37,6 @@ export const enFeedback = {
   'feedback.closed': 'Feedback is switched off right now. Please come back later.',
   'feedback.tooMany': 'That was a lot of messages at once. Wait a little, then try again.',
   'feedback.signedOut': 'You are no longer signed in. If you tap "Send" again, your message goes without an account.',
+  'feedback.refused': 'The server could not take your message right now. Please try again later.',
   'feedback.failed': 'Your message was not sent. Check your connection and try again.',
 } satisfies Record<string, Msg>;

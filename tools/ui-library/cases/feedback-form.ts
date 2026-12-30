@@ -10,7 +10,7 @@ export { order } from './feedback-form.decl';
 const key = (path: TextKey) => () => t(path);
 let show: ((state: string) => Promise<void>) | null = null;
 const act = (state: string) => (): Promise<void> => { if (!show) throw new Error('No feedback form is mounted'); return show(state); };
-const OUTCOMES: Partial<Record<string, FeedbackOutcome>> = { sent: 'sent', 'sent-without-replay': 'sent-without-replay', failed: 'failed', 'too-many': 'too-many', 'signed-out': 'signed-out' };
+const OUTCOMES: Partial<Record<string, FeedbackOutcome>> = { sent: 'sent', 'sent-without-replay': 'sent-without-replay', failed: 'failed', refused: 'refused', 'too-many': 'too-many', 'signed-out': 'signed-out' };
 
 const formCase: LibraryCase = {
   ...decl('feedback-form'), title: 'Feedback and bug reports', group: 'Screens', owners: ['m-feedback'],
@@ -21,7 +21,7 @@ const formCase: LibraryCase = {
     { state: 'rated', selector: '#fb-rate-4[aria-pressed=true]', text: key('feedback.rate.4'), act: act('rated') },
     { state: 'as-account', selector: '#c-fb-as [aria-pressed=true]', text: () => 'Sunny', act: act('as-account') },
     { state: 'guest', selector: '#fb-guest:not([hidden])', text: key('feedback.noAccount'), absent: '#fb-sender:not([hidden])', act: act('guest') },
-    { state: 'bug', selector: '#fb-attached:not([hidden]) #fb-from', text: key('screens.title.settings'), act: act('bug') },
+    { state: 'bug', selector: '#fb-attached:not([hidden]) #fb-from', text: key('feedback.home'), act: act('bug') },
     { state: 'bug-no-match', selector: '#fb-match', text: key('feedback.noMatch'), act: act('bug-no-match') },
     { state: 'sending', selector: '#fb-send[aria-disabled=true]', text: key('feedback.sending'), act: act('sending') },
     { state: 'sent', selector: '#fb-status', text: key('feedback.sent'), absent: '#fb-form:not([hidden])', act: act('sent') },
@@ -30,6 +30,8 @@ const formCase: LibraryCase = {
     { state: 'too-many', selector: '#fb-status', text: key('feedback.tooMany'), act: act('too-many') },
     { state: 'signed-out', selector: '#fb-status', text: key('feedback.signedOut'), act: act('signed-out') },
     { state: 'closed', selector: '#fb-status', text: key('feedback.closed'), absent: '#fb-form:not([hidden])', act: act('closed') },
+    { state: 'refused', selector: '#fb-status', text: key('feedback.refused'), act: act('refused') },
+    { state: 'closed-with-text', selector: '#fb-form:not([hidden]) #fb-text-ask', text: key('feedback.textAsk'), absent: '#fb-send:not([hidden])', act: act('closed-with-text') },
   ],
   mount: async fixture => {
     const { mountFeedback } = await import('../../../src/ui/screens/feedback');
@@ -37,7 +39,7 @@ const formCase: LibraryCase = {
       const bug = state.startsWith('bug') || state === 'sent-without-replay', guest = state === 'guest' || state === 'bug-no-match';
       let account = guest ? null : { id: 'demo', name: 'Sunny' };
       const port: FeedbackUi = {
-        closed: () => state === 'closed', check: () => Promise.resolve(), account: () => account,
+        closed: () => state.startsWith('closed'), check: () => Promise.resolve(), account: () => account,
         attachment: from => ({ tech: { version: '0.39.0', browser: 'Samsung Internet 29, Android 16', device: 'phone', screen: '393x852', lang: getLang(), from }, match: guest ? null : { ...replayFixture(60).doc, names: ['Sunny', 'Mia'], createdAt: Date.UTC(2026, 11, 28, 10, 15) } }),
         send: draft => {
           fixture.emit({ name: 'feedback.send', value: { kind: draft.kind, account: draft.account } });
@@ -50,7 +52,7 @@ const formCase: LibraryCase = {
       const card: { el?: HTMLElement } = {};
       const screen = mountFeedback(cardRoot(), { router: { show: () => { card.el!.hidden = false; } }, home: { to: id => { fixture.emit({ name: 'home', value: id }); } } }, port);
       card.el = screen.el;
-      screen.open('m-settings');
+      screen.open('m-step1');
       const $ = <E extends HTMLElement = HTMLElement>(s: string): E => screen.el.querySelector<E>(s)!;
       if (bug) $('#fb-tab-bug').click();
       if (state === 'as-account' || state === 'signed-out') $('#c-fb-as button:last-child').click();

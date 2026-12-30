@@ -85,7 +85,8 @@ export function createFeedbackService(d: FeedbackDeps): FeedbackUi {
     if (reply.status >= 200 && reply.status < 300 && isFeedbackReply(reply.body)) { last = null; return replay && !reply.body.replay ? 'sent-without-replay' : 'sent'; }
     if (reply.status === 401 && draft.account !== null) { refused = session?.session; void d.refreshAccount().catch(() => {}); return 'signed-out'; }
     if (reply.status === 404) { closed = true; return 'closed'; }
-    return reply.status === 429 ? 'too-many' : 'failed';
+    if (reply.status === 429) return 'too-many';
+    return reply.status >= 400 ? 'refused' : 'failed';
   }
 
   return {

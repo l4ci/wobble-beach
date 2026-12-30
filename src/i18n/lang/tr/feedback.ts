@@ -37,5 +37,6 @@ export const trFeedback = {
   'feedback.closed': 'Geri bildirim şu anda kapalı. Daha sonra tekrar uğra.',
   'feedback.tooMany': 'Kısa sürede çok mesaj gönderdin. Biraz bekleyip tekrar dene.',
   'feedback.signedOut': 'Oturumun kapandı. “Gönder”e tekrar dokunursan mesajın hesapsız gider.',
+  'feedback.refused': 'Sunucu şu anda mesajını kabul edemedi. Daha sonra tekrar dene.',
   'feedback.failed': 'Mesajın gönderilemedi. Bağlantını kontrol edip tekrar dene.',
 } satisfies Record<string, Msg>;

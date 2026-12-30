@@ -37,5 +37,6 @@ export const frFeedback = {
   'feedback.closed': 'Les avis sont fermés pour le moment. Reviens plus tard.',
   'feedback.tooMany': 'Ça fait beaucoup de messages d’un coup. Attends un peu, puis réessaie.',
   'feedback.signedOut': 'Ta session est terminée. Si tu touches encore « Envoyer », ton message partira sans compte.',
+  'feedback.refused': 'Le serveur n’a pas pu accepter ton message pour le moment. Réessaie plus tard.',
   'feedback.failed': 'Ton message n’est pas parti. Vérifie ta connexion et réessaie.',
 } satisfies Record<string, Msg>;

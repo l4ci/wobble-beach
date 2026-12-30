@@ -37,5 +37,6 @@ export const daFeedback = {
   'feedback.closed': 'Feedback er slået fra lige nu. Kig forbi igen senere.',
   'feedback.tooMany': 'Det var mange beskeder på én gang. Vent lidt, og prøv igen.',
   'feedback.signedOut': 'Du er ikke logget ind længere. Hvis du trykker på "Send" igen, bliver din besked sendt uden konto.',
+  'feedback.refused': 'Serveren kunne ikke tage imod din besked lige nu. Prøv igen senere.',
   'feedback.failed': 'Din besked blev ikke sendt. Tjek din forbindelse, og prøv igen.',
 } satisfies Record<string, Msg>;

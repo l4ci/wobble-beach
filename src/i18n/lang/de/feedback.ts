@@ -37,5 +37,6 @@ export const deFeedback = {
   'feedback.closed': 'Feedback ist gerade abgeschaltet. Schau später noch mal vorbei.',
   'feedback.tooMany': 'Das waren viele Nachrichten auf einmal. Warte ein bisschen und versuch es dann noch mal.',
   'feedback.signedOut': 'Du bist nicht mehr angemeldet. Wenn du noch mal auf „Senden“ tippst, geht deine Nachricht ohne Konto raus.',
+  'feedback.refused': 'Der Server konnte deine Nachricht gerade nicht annehmen. Versuch es später noch mal.',
   'feedback.failed': 'Deine Nachricht ist nicht angekommen. Prüf deine Verbindung und versuch es noch mal.',
 } satisfies Record<string, Msg>;

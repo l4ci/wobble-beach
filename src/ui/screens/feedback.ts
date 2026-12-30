@@ -17,10 +17,12 @@ import { insertCard, setCardTitle, type ScreenHandle } from './types';
 const TABS: readonly { id: FeedbackKind; label: TextKey }[] = [{ id: 'feedback', label: 'feedback.title' }, { id: 'bug', label: 'feedback.bug' }];
 /** What the player reads after a try. The closed form and the thanks stand alone; the others stand above Send. */
 const SAYS: Record<FeedbackOutcome, TextKey> = {
-  sent: 'feedback.sent', 'sent-without-replay': 'feedback.sentNoReplay', closed: 'feedback.closed', 'too-many': 'feedback.tooMany', 'signed-out': 'feedback.signedOut', failed: 'feedback.failed',
+  sent: 'feedback.sent', 'sent-without-replay': 'feedback.sentNoReplay', closed: 'feedback.closed', 'too-many': 'feedback.tooMany', 'signed-out': 'feedback.signedOut', refused: 'feedback.refused', failed: 'feedback.failed',
 };
 /** The screens the form is opened from; another one shows its id, which is what is sent. */
-const SCREEN: Partial<Record<ScreenId, TextKey>> = { 'm-settings': 'screens.title.settings', 'm-step1': 'feedback.home', 'm-feedback': 'feedback.title' };
+const SCREEN: Partial<Record<ScreenId, TextKey>> = {
+  'm-settings': 'screens.title.settings', 'm-step1': 'feedback.home', 'm-feedback': 'feedback.title', 'm-tour': 'menu.tsetup.title', 'm-online': 'online.title', 'm-online-status': 'online.title',
+};
 
 const face = (rating: FeedbackRating): string =>
   `<button type="button" class="fb-face" id="fb-rate-${rating}">${ratingFace(rating)}<span data-i18n="feedback.rate.${rating}"></span></button>`;
@@ -38,7 +40,7 @@ const HTML = `<div id="m-feedback" class="cv menu-style" hidden>
           <div id="fb-attached">${sectionHeading('feedback.attached')}${settingCard(
             dataRow('feedback.account', 'fb-account'), dataRow('feedback.match', 'fb-match'), dataRow('feedback.game', 'fb-game'),
             dataRow('feedback.browser', 'fb-browser'), dataRow('feedback.device', 'fb-device'), dataRow('feedback.screen', 'fb-from'))}</div>
-          <p class="fb-note" data-i18n="feedback.hint"></p>
+          <p class="fb-note" id="fb-hint" data-i18n="feedback.hint"></p>
         </div>
         <p id="fb-status" role="status"></p>
         <div class="actions fb-send"><button type="button" class="primary" id="fb-send"></button><button type="button" class="primary" id="fb-done" data-i18n="screens.common.close"></button></div>
@@ -94,19 +96,22 @@ export function mountFeedback(root: HTMLElement, ctx: FeedbackPorts, port: Feedb
       draw();
     });
     $('fb-panel').setAttribute('aria-labelledby', `fb-tab-${tab}`);
-    $('fb-form').hidden = sent || closed;
+    // A closed form still shows what was written, so the player can copy it.
+    const alone = sent || (closed && !written());
+    $('fb-form').hidden = alone;
+    text.readOnly = closed; $('fb-hint').hidden = closed;
     $('fb-form').inert = sending;
-    $('fb-rating').hidden = bug;
+    $('fb-rating').hidden = bug || closed;
     for (const n of FEEDBACK_RATINGS) $(`fb-rate-${n}`).setAttribute('aria-pressed', String(rating === n));
     $('fb-text-ask').textContent = t(bug ? 'feedback.bugAsk' : 'feedback.textAsk');
-    $('fb-sender').hidden = bug || !account;
-    $('fb-guest').hidden = bug || !!account;
+    $('fb-sender').hidden = bug || closed || !account;
+    $('fb-guest').hidden = bug || closed || !!account;
     if (account) choiceStrip<string | null>($('c-fb-as'), [{ value: null, label: t('feedback.anonymous') }, { value: account.id, label: account.name }], sender, v => { sender = v; keepControlFocus(el, edited); }, 'l-fb-as');
-    $('fb-attached').hidden = !bug;
+    $('fb-attached').hidden = !bug || closed;
     drawAttachment();
     const says = closed ? 'closed' : outcome === 'closed' ? null : outcome;
     $('fb-status').textContent = says ? t(SAYS[says]) : '';
-    $('fb-status').classList.toggle('alone', sent || closed);
+    $('fb-status').classList.toggle('alone', alone);
     send.hidden = sent || closed; done.hidden = !sent;
     send.disabled = !sending && !ready();
     send.setAttribute('aria-disabled', String(sending));   // it keeps the focus while the message is on its way
@@ -141,7 +146,7 @@ export function mountFeedback(root: HTMLElement, ctx: FeedbackPorts, port: Feedb
       unseen = false;
       ctx.router.show('m-feedback');
       attach(); draw();
-      void port.check().then(() => { if (!el.hidden) draw(); });
+      void port.check().then(() => { if (!el.hidden) keepControlFocus(el, draw); });
     },
   };
 }

@@ -138,6 +138,13 @@ describe('3096 limits and the account', () => {
     at(START + 86_400_000);
     expect((await post(feedback(200), {}, inside(200))).statusCode).toBe(200);
   });
+  it('keeps the messages one network may no longer send out of the total of the hour', async () => {
+    const { post } = await make({ feedback: { perMinute: 1000 } });
+    const inside = (n: number): string => `2001:db8:1:${n.toString(16)}::1`, other = '2001:db8:2::1';
+    expect((await post(feedback(0), {}, other)).statusCode).toBe(200);
+    for (let i = 1; i <= 420; i++) expect((await post(feedback(i), {}, inside(i))).statusCode).toBe(i <= 200 ? 200 : 429);
+    expect((await post(feedback(421), {}, other)).statusCode).toBe(200);
+  });
   it('takes 2,000 messages a day from all networks', async () => {
     const { post, at } = await make({ feedback: { perMinute: 1000 } });
     for (let i = 0; i < 2000; i++) { if (i % 500 === 0) at(START + i / 500 * 3_600_000); expect((await post(feedback(i, { account: false }), {}, place(i))).statusCode).toBe(200); }

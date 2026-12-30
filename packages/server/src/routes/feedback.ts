@@ -39,7 +39,8 @@ export function feedbackRoutes(app: FastifyInstance, store: FeedbackStore, optio
     if (!message.account && (req.headers.authorization !== undefined || cookieSecret(req))) return reply.code(400).send({ error: 'login-with-anonymous' });
     if (message.account && !options.cloudReady()) return reply.code(503).send({ error: 'cloud-unavailable' });
     const accountId = message.account ? (await app.accountGuard.requireSession(req)).accountId : null, address = clientKey(req.ip), network = registrationNetworkKey(req.ip);
-    if (!hourly.take(address, 0) || !total(network) || !daily.network.take(network, 0) || !daily.all.take('all', 0)) return reply.code(429).header('retry-after', '3600').send({ error: 'rate-limited' });
+    // The limits of the sender come first: what they refuse must not count for everybody.
+    if (!hourly.take(address, 0) || !daily.network.take(network, 0) || !total(network) || !daily.all.take('all', 0)) return reply.code(429).header('retry-after', '3600').send({ error: 'rate-limited' });
     const { bytes, fits } = replaySize(message);
     const keepReplay = fits && replays.address.take(address, bytes) && replays.network.take(network, bytes) && replays.all.take('all', bytes);
     // Without an account only the full hour: the exact time could be matched with the log lines of a signed-in player.

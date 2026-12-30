@@ -37,5 +37,6 @@ export const ctxFeedback = {
   'feedback.closed': 'Shown in place of the form while the server takes no messages.',
   'feedback.tooMany': 'Above the Send button: the server refused the message because too many came in a short time. The text stays in the form.',
   'feedback.signedOut': 'Above the Send button: the message was not sent, because the player is signed out now. Quotes the button `feedback.send`.',
+  'feedback.refused': 'Above the Send button: the server answered, but did not take the message. The connection is fine. The text stays in the form.',
   'feedback.failed': 'Above the Send button: the message did not arrive. The text stays in the form.',
 } satisfies Record<keyof typeof deFeedback, string>;

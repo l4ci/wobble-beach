@@ -56,3 +56,31 @@ test('feedback: the pad walks from the faces over the text to Send (#3096) @desk
   await pad.tap(13);
   await expect(page.locator('#fb-send')).toBeFocused();
 });
+
+test('feedback: the answer of the server check keeps the focus, and a bug report names the screen before the settings (#3096) @desktop', async ({ page }) => {
+  await seedPage(page, { preset: PRESETS.player, clear: true });
+  await stubApi(page, { session: () => accountJson(false), rest: 200, answer: () => undefined });
+  let answer = (): void => {}, sent: { tech?: { from: string } } = {};
+  const asked = new Promise<void>(resolve => { answer = resolve; });
+  await page.route('**/api/feedback', async route => {
+    if (route.request().method() === 'GET') { await asked; return route.fulfill({ json: { on: true } }); }
+    sent = route.request().postDataJSON() as typeof sent;
+    return route.fulfill({ json: { replay: false } });
+  });
+  await page.goto('/dist-cloud/index.html'); await expectBooted(page);
+  await page.locator('#settings-button').click();
+  await page.locator('#settings-feedback').click();
+  const account = page.locator('#c-fb-as button').last();
+  await account.focus();
+  await account.evaluate(e => { e.dataset.before = '1'; });
+  const checked = page.waitForResponse(r => r.url().endsWith('/api/feedback'));
+  answer(); await checked;
+  await expect(page.locator('#c-fb-as [data-before]')).toHaveCount(0);   // the row was drawn again
+  await expect(account).toBeFocused();
+  await page.locator('#fb-tab-bug').click();
+  await expect(page.locator('#fb-from')).toHaveText('Home');
+  await page.locator('#fb-text').fill('It stopped');
+  await page.locator('#fb-send').click();
+  await expect(page.locator('#fb-done')).toBeVisible();
+  expect(sent.tech?.from).toBe('m-step1');
+});

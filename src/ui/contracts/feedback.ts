@@ -10,8 +10,8 @@ export interface FeedbackAttachment { readonly tech: FeedbackTech; readonly matc
 export type FeedbackDraft = { readonly account: string | null; readonly text: string } & (
   | { readonly kind: 'feedback'; readonly rating: FeedbackRating | null }
   | { readonly kind: 'bug'; readonly attachment: FeedbackAttachment });
-/** `signed-out`: nothing was stored, because the account the form named is gone; the player decides again. */
-export type FeedbackOutcome = 'sent' | 'sent-without-replay' | 'closed' | 'too-many' | 'signed-out' | 'failed';
+/** `signed-out`: nothing was stored, because the account the form named is gone; the player decides again. `refused`: the server answered, but did not take the message. `failed`: no answer of the server. */
+export type FeedbackOutcome = 'sent' | 'sent-without-replay' | 'closed' | 'too-many' | 'signed-out' | 'refused' | 'failed';
 
 export interface FeedbackUi {
   /** The server takes no messages; false until it said so. */

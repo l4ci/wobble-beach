@@ -37,5 +37,6 @@ export const itFeedback = {
   'feedback.closed': 'Al momento non si possono inviare feedback. Riprova più tardi.',
   'feedback.tooMany': 'Hai inviato tanti messaggi di fila. Aspetta un po\' e riprova.',
   'feedback.signedOut': 'La tua sessione è scaduta. Se tocchi di nuovo "Invia", il messaggio parte senza account.',
+  'feedback.refused': 'Il server non ha potuto accettare il messaggio in questo momento. Riprova più tardi.',
   'feedback.failed': 'Il messaggio non è partito. Controlla la connessione e riprova.',
 } satisfies Record<string, Msg>;

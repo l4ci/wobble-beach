@@ -37,5 +37,6 @@ export const plFeedback = {
   'feedback.closed': 'Wysyłanie opinii jest teraz wyłączone. Zajrzyj później.',
   'feedback.tooMany': 'To było dużo wiadomości naraz. Odczekaj chwilę i spróbuj ponownie.',
   'feedback.signedOut': 'Twoja sesja wygasła. Jeśli znów wybierzesz „Wyślij”, wiadomość pójdzie bez konta.',
+  'feedback.refused': 'Serwer nie mógł teraz przyjąć wiadomości. Spróbuj ponownie później.',
   'feedback.failed': 'Wiadomość nie dotarła. Sprawdź połączenie i spróbuj ponownie.',
 } satisfies Record<string, Msg>;

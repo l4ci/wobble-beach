@@ -37,5 +37,6 @@ export const esFeedback = {
   'feedback.closed': 'Ahora mismo no se pueden enviar opiniones. Vuelve más tarde.',
   'feedback.tooMany': 'Has enviado muchos mensajes seguidos. Espera un poco e inténtalo de nuevo.',
   'feedback.signedOut': 'Tu sesión se ha cerrado. Si vuelves a tocar «Enviar», tu mensaje saldrá sin cuenta.',
+  'feedback.refused': 'El servidor no ha podido aceptar tu mensaje ahora. Inténtalo de nuevo más tarde.',
   'feedback.failed': 'Tu mensaje no se ha enviado. Comprueba la conexión e inténtalo de nuevo.',
 } satisfies Record<string, Msg>;

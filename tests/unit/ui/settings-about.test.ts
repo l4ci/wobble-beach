@@ -47,11 +47,13 @@ it('opens the credits from the About section', () => {
   expect(get('r-credits').hidden).toBe(false);
   get('settings-credits').click(); expect(openCredits).toHaveBeenCalledOnce();
 });
-/** #3096: the form is told that the player came from the settings. */
+/** #3096: the form is told on which screen the player opened the settings. */
 it('opens the feedback form from the About section, never over a match', () => {
   const { get, openFeedback } = setup(false);
   expect(get('r-feedback').hidden).toBe(false);
-  get('settings-feedback').click(); expect(openFeedback).toHaveBeenCalledExactlyOnceWith('m-settings');
+  get('settings-feedback').click(); expect(openFeedback).toHaveBeenCalledExactlyOnceWith('m-step1');
+  const online = setup(false, { kind: 'screen', screen: 'm-online', profileIdentity: null });
+  online.get('settings-feedback').click(); expect(online.openFeedback).toHaveBeenCalledExactlyOnceWith('m-online');
   expect(setup(false, { kind: 'pause', profileIdentity: null, mode: 'bot', matchIdentity: 1, runner: null, roomCode: '' }).get('r-feedback').hidden).toBe(true);
 });
 it('hides the credits link while the settings sit over a match', () => {

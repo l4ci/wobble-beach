@@ -384,7 +384,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   $('m-settings-back').addEventListener('click', settingsBack);
   $('settings-bindings-toggle').addEventListener('click', () => setBindingsOpen(!bindingsOpen));
   $('settings-credits').addEventListener('click', () => a.openCredits());
-  $('settings-feedback').addEventListener('click', () => a.openFeedback('m-settings'));
+  // A bug report names the screen under the settings: every report comes through them.
+  $('settings-feedback').addEventListener('click', () => a.openFeedback(settingsFrom?.kind === 'screen' ? settingsFrom.screen : 'm-settings'));
   // The settings card closes so the court is visible; Save or Cancel brings it back on the same tab.
   $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();

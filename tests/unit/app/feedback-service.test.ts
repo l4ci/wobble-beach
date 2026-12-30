@@ -88,7 +88,7 @@ describe('feedback on the wire (#3096)', () => {
 
 describe('outcomes', () => {
   it.each<[string, Answer, string]>([
-    ['404', { status: 404 }, 'closed'], ['429', { status: 429 }, 'too-many'], ['400', { status: 400 }, 'failed'], ['503', { status: 503 }, 'failed'],
+    ['404', { status: 404 }, 'closed'], ['429', { status: 429 }, 'too-many'], ['400', { status: 400 }, 'refused'], ['503', { status: 503 }, 'refused'],
     ['no network', new Error('offline'), 'failed'], ['an answer that is not ours', { status: 200, body: { hello: 1 } }, 'failed'],
   ])('%s', async (_name, answer, outcome) => {
     for (const account of [null, 'acc-1']) expect(await make({ answers: [answer] }).service.send(note({ account }))).toBe(outcome);
@@ -134,7 +134,7 @@ describe('the replay of a bug report', () => {
   });
   it('goes again without it after a 413, otherwise the same, also at the next try', async () => {
     const { service, calls, bug } = make({ answers: [{ status: 413 }, { status: 503 }, ok(false)] });
-    expect(await service.send(bug())).toBe('failed');
+    expect(await service.send(bug())).toBe('refused');
     expect(await service.send(bug())).toBe('sent-without-replay');
     const [first, second, third] = calls.map(c => c.body);
     const { replay, ...rest } = first!;

@@ -102,7 +102,17 @@ it('tells about a report that arrived without its replay, also when the answer c
   f.screen.open('m-settings'); expect(f.get('fb-status').textContent).toBe(t('feedback.sentNoReplay'));
   f.el.hidden = true; f.screen.open('m-settings'); expect(f.get('fb-form').hidden).toBe(false);
 });
-it('shows no form while the server takes no messages, and keeps the text', async () => {
+it('shows only the written text while the server takes no messages', async () => {
   const f = setup(); f.screen.open('m-settings'); f.type('Hi'); f.tap('fb-send'); f.close(); await f.reply('closed');
-  expect([f.get('fb-form').hidden, f.get('fb-send').hidden, f.get('fb-status').textContent, f.get('fb-text').value]).toEqual([true, true, t('feedback.closed'), 'Hi']);
+  expect([f.get('fb-form').hidden, f.get('fb-send').hidden, f.get('fb-status').textContent, f.get('fb-text').value]).toEqual([false, true, t('feedback.closed'), 'Hi']);
+  expect(f.get('fb-text') as unknown).toHaveProperty('readOnly', true);   // to copy, not to go on writing
+  for (const id of ['fb-rating', 'fb-sender', 'fb-guest', 'fb-attached', 'fb-hint']) expect(f.get(id).hidden, id).toBe(true);
+});
+it('shows no form while the server takes no messages and nothing is written', () => {
+  const f = setup({ closed: true }); f.screen.open('m-step1');
+  expect([f.get('fb-form').hidden, f.get('fb-send').hidden, f.get('fb-status').textContent]).toEqual([true, true, t('feedback.closed')]);
+});
+it('does not blame the connection when the server answered', async () => {
+  const f = setup(); f.screen.open('m-step1'); f.type('Hi'); f.tap('fb-send'); await f.reply('refused');
+  expect([f.get('fb-status').textContent, f.get('fb-text').value, f.get('fb-send').disabled]).toEqual([t('feedback.refused'), 'Hi', false]);
 });
