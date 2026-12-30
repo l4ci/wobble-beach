@@ -292,7 +292,7 @@ export function createSessionFacade(d: { app: AppState; deps(): SessionDeps; nav
   const toMainMenu = (): void => {
     const online = leftOnline === app.session.matchIdentity, playtest = online || isPlaytest(app.session), played = !online && app.session.match.phase === 'over' ? playedMoves(app.session) : playtestDone ?? playedMoves(app.session), finished = playtestDone !== null || app.session.match.phase === 'over';
     playtestDone = null; leftOnline = null;
-    const run = runMatch(app.session) && runOutcome(app.session), trial = trialMatch(app.session) !== null, team = teamMatch(app.session);
+    const run = runMatch(app.session) && runOutcome(app.session), trial = trialMatch(app.session) !== null, team = app.session.mode !== 'online' && teamMatch(app.session);
     endWait(); d.rerollAfterQuit(); game.toMainMenu(app, d.deps()); d.afterMainMenu();
     trialChanged();
     if (trial) d.afterTrial?.();

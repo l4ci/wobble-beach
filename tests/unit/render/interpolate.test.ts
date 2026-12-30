@@ -278,3 +278,18 @@ it('reports the blob movement of an ordinary tick and none for a pause, a seek o
   it.beginTick(m); m.frame = 41; m.blobs[0].x += 200; it.endTick(m);   // teleport
   expect(it.blobSteps(m)).toBeNull();
 });
+
+it('a correction is blended for the two teammates as well, and all four stay in the picture (#3000)', () => {
+  const m = matchAt(10, 100), it = createInterpolator(), still = { vx: 0, vy: 0 };
+  m.blobs = [m.blobs[0], m.blobs[1], { ...structuredClone(m.blobs[0]), ...still, x: 200 }, { ...structuredClone(m.blobs[1]), ...still, x: 500 }];
+  it.beginTick(m, 0);
+  m.frame = 11; m.blobs[2]!.x = 206; m.trail.push({ x: 100, y: 100 });
+  it.endTick(m, 0);
+  it.beginTick(m, 0);
+  m.frame = 12; m.blobs[2]!.x = 200; m.trail.push({ x: 100, y: 100 });
+  it.endTick(m, 1, { ...snapshotPositions(m), frame: 11 });
+  const v = it.view(m, 0);
+  expect(v.blobs).toHaveLength(4);
+  expect(v.blobs[2]!.x).toBeCloseTo(206); expect(v.blobs[3]!.x).toBe(500);
+  expect(it.view(m, 0.999).blobs[2]!.x).toBeCloseTo(200 + 6 * 2 / 3, 1);
+});

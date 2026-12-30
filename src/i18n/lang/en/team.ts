@@ -12,4 +12,7 @@ export const enTeam = {
   'team.newPlayer': 'New player',
   'team.note': 'No gold, XP or quest progress in 2v2 yet.',
   'team.change': '{place}, {name}: change',
+  'team.online.left': 'The other player left. The match ends without a winner.',
+  'team.online.gaveUp': 'You gave up. The match ends without a winner.',
+  'team.online.afk': 'A player was away too long. The match ends without a winner.',
 } satisfies Record<string, Msg>;
