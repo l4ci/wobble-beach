@@ -32,11 +32,11 @@ Home shows [daily/weekly quests](quests.md), progress and gold. The Goals button
 
 ## Menu taglines
 
-A random tagline beneath the logo stays throughout each page visit, across menus/Settings; language changes translate the same line. Mode selection has its own subtitle.
+A random tagline beneath the logo stays throughout each page visit, across menus/Settings; language changes translate the same line. The logo is hidden while the play panel is open.
 
 ## Settings
 
-The top-right gear opens Settings from home, mode selection, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally. On a match result the gear sits left of the menu button, which keeps its icon and its corner until the player leaves the result.
+The top-right gear opens Settings from home, the play panel, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally. On a match result the gear sits left of the menu button, which keeps its icon and its corner until the player leaves the result.
 
 Paused local two-player/tournament matches allow separate participant-input selection. Exclusively assigned devices are disabled; changes affect match seats, preserving saved profile preferences.
 
