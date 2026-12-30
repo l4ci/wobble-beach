@@ -88,6 +88,7 @@ export const SEASON_SWAP: Record<SeasonId, Partial<Record<GimmickType, GimmickTy
   newYear: { rocket: 'fireworks', crab: 'partyCrab' }, valentine: { gulls: 'heartBirds' },
   stPatrick: { kite: 'rainbow' }, easter: { turtle: 'bunny' }, midsummer: { bats: 'fireflies' },
   halloween: { castle: 'pumpkins', heron: 'bats' }, christmas: { plane: 'santa' }, winter: { seal: 'snowman' },
+  spring: {}, summer: {}, autumn: {},
   weekFairy: {}, weekSpace: {}, weekOcean: {}, weekChampions: {}, weekHeroes: {}, weekTime: {},
 };
 export const SPAWN_POOL = (Object.keys(GIMMICKS) as GimmickType[]).flatMap(t => Array<GimmickType>(GIMMICKS[t].weight).fill(t));

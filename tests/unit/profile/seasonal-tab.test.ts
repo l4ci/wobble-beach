@@ -5,10 +5,11 @@ import { featuredShop, seasonalShop, shopGroups, shopTabs } from '../../../src/p
 const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 
 describe('seasonalShop', () => {
-  it('lists the winter items in winter and nothing in summer', () => {
+  it('lists the winter items in winter and only those of summer in summer', () => {
     const ids = seasonalShop(winter).map(i => i.id);
     expect(ids).toEqual(expect.arrayContaining(['icingoutfit', 'ball:snowball', 'color:Schneemann']));
-    expect(seasonalShop(summer)).toEqual([]);
+    expect(seasonalShop(summer).map(i => 'season' in i && i.season)).toEqual(seasonalShop(summer).map(() => 'summer'));
+    expect(seasonalShop(summer).map(i => i.id)).toContain('ball:palm');
   });
   it('holds only seasonal items', () => {
     for (const i of seasonalShop(winter)) expect('season' in i && i.season).toBeTruthy();

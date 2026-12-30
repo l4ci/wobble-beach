@@ -147,6 +147,11 @@ test('a match records the week it is played in @desktop', async ({ page }) => {
   await page.click('#m-play');
   await expect.poll(() => recorded(page)).toEqual(['weekFairy']);
 });
+test('a match in summer records no season: an older version refuses a replay with a name it does not know (#3143) @desktop', async ({ page }) => {
+  await openBots(page, '2027-07-06T12:00:00');
+  await page.click('#m-play');
+  await expect.poll(() => recorded(page)).toEqual([]);
+});
 for (const [name, before, after, seasons] of [
   ['start', '2027-04-18T23:59:00', '2027-04-19T00:01:00', ['weekFairy']], ['end', '2027-04-25T23:59:00', '2027-04-26T00:01:00', []],
 ] as const) test(`Play and the automatic rematch follow the ${name} of a week @desktop`, async ({ page }) => {

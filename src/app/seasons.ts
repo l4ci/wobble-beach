@@ -1,4 +1,5 @@
 import { activeSeasons, seasonLastDay, type SeasonId } from '../data/seasons';
+import { matchSeasonIds } from '../config/sky';
 import { weekSets } from '../data/theme-weeks';
 
 interface Deps {
@@ -8,6 +9,7 @@ interface Deps {
   matchSeasons(): readonly SeasonId[] | undefined;
 }
 
+/** The seasons of matches and scenery (`matchSeasonIds`): never spring, summer or autumn. Sales ask `itemSeasons`. */
 export interface Seasons {
   /** Those of the match first, then the debug pin, then the calendar. */
   current(): readonly SeasonId[];
@@ -20,13 +22,14 @@ export interface Seasons {
 }
 
 export function createSeasons(deps: Deps): Seasons {
-  let calendar = itemSeasons(deps.now());
+  const today = (): readonly SeasonId[] => matchSeasonIds(itemSeasons(deps.now()));
+  let calendar = today();
   let pinned: readonly SeasonId[] | undefined;
   return {
     current: () => deps.matchSeasons() ?? pinned ?? calendar,
-    local: () => pinned ?? itemSeasons(deps.now()),
-    refresh: () => { calendar = itemSeasons(deps.now()); },
-    pin: id => { pinned = id === null ? [] : [id]; },
+    local: () => pinned ?? today(),
+    refresh: () => { calendar = today(); },
+    pin: id => { pinned = id === null ? [] : matchSeasonIds([id]); },
   };
 }
 

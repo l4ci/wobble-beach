@@ -75,6 +75,16 @@ To open a week, add its ball or balls (Shell, 110 gold, `season` set to the week
 | Superhero | September 13 to 19 | September 11 to 17 | yes |
 | Time Travel | November 8 to 14 | November 6 to 12 | yes |
 
+## Spring, summer and autumn
+
+Three long seasons (#3143, `QuarterId` in `src/config/sky.ts`) fill the year together with winter: spring from March to May, summer from June to August, autumn from September to November. One of the four runs on every day, so the wardrobe always has its Seasons button. Holidays and theme weeks run on top and stand first.
+
+Each has a ball that is sold only then. Its category also lists `SEASON_PICKS` (`src/data/season-picks.ts`): sets and items that fit. They stay on sale all year at their own price and level, and none is in two seasons, a holiday or a theme week.
+
+These seasons have no decoration in the arena, and a match does not name them. `matchSeasonIds` leaves them out of the handshake, the live view and the replay, because an older version refuses a replay with a season name it does not know. The shop asks `itemSeasons` and still sees them.
+
+The server prices their items from the same tables and needs no migration. It goes live before the client.
+
 ## Contact sheet and quality checks
 
 `pnpm asset:sheet <part-id>` (default output `tmp/asset-sheets/<part-id>.png`, a gitignored scratch path) shows deformations, reverse direction, head shapes and variants in a PR strip, followed by frame, mirror, color and face measurements. Frame violations, mirror deviation >= 3%, color change <= 30%, and resting-face coverage > 2% exit 1 after writing PNG. Extreme-face coverage/body contact are warnings. Never commit the sheet (AGENTS.md, Verification); name its scratch path in the PR body. [Cosmetic skill](../.claude/skills/new-cosmetic/SKILL.md) lists details/exceptions.

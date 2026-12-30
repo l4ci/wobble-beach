@@ -16,6 +16,7 @@ import { ITEM_SLOT_ORDER, colorOfItem, cosmeticById, type ItemSlot } from '../..
 import { colorLabel, type ColorName } from '../../data/colors';
 import type { Profile, SkinRef } from '../../config/types';
 import type { SeasonId } from '../../data/seasons';
+import { seasonPicks, type SeasonPicks } from '../../data/season-picks';
 import { themeWeekOf } from '../../data/theme-weeks';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setLoadoutIds } from '../../profile/cosmetic-sets';
@@ -24,7 +25,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -40,7 +41,7 @@ import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { shownEconomy } from '../../profile/economy';
-import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, seasonNameKey, setCategoryKey } from '../text-keys';
+import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, seasonKey, seasonNameKey, setCategoryKey } from '../text-keys';
 import { INVENTORY_DEF } from './defs';
 import { runPurchase } from '../purchase-flow';
 
@@ -184,7 +185,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** A season tab's sets (#2491): the same entries and cards as the Sets tab. */
   const seasonSets = (season: SeasonId | undefined) => season && ctx.sets && s.profile ? wardrobeSeasonSets(s.profile, ctx.sets.list, season, ctx.query.itemSeasons?.() ?? [], shown) : [];
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
-   * `lock`: the level the player still needs, in a theme week, which shows every set. Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
+   * `lock`: the level the player still needs, in a theme week or a season, which show every set. Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet, lock?: Parameters<typeof tileLockHtml>[0]): string {
     const name = t(cosmeticSetKey(w.id)), nameId = `inv-set-${esc(w.id)}`;
     const saving = w.fullPrice - w.price;
@@ -277,19 +278,37 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
-  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => themeWeekOf(season) ? t(weekEndKey(ctx.query.itemSeasonRemaining?.(season))) : t('screens.shop.endsIn', { time: countdownText(ctx.query.itemSeasonRemaining?.(season) ?? 0) });
+  const countdownLabel = (season: NonNullable<ReturnType<typeof shopTabSeason>>) => {
+    const left = ctx.query.itemSeasonRemaining?.(season);
+    if (themeWeekOf(season)) return t(weekEndKey(left));
+    return seasonPicks(season) ? daysLeftText(left ?? 0) : t('screens.shop.endsIn', { time: countdownText(left ?? 0) });
+  };
+  /** A set card with the level its player still needs. */
+  function leveledSetHtml(set: WardrobeSet): string {
+    const p = s.profile, own = p && s.stats[p.id], definition = ctx.sets?.list.find(entry => entry.id === set.id);
+    if (!p || !own || !definition || set.complete) return setCardHtml(set);
+    const { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
+    const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
+    return setCardHtml(set, status.kind === 'level' ? { status, price: set.price } : undefined);
+  }
+  /** A heading of the season category with a small text after it. */
+  const seasonHead = (text: string, small: string, id = '') => `<h2 class="inv-setsec inv-week-head"${id && ` id="${id}"`}>${esc(text)} ${small}</h2>`;
+  /** The heading of what is sold only now, with the time that is left. */
+  const onlyNowHead = (text: string, season: SeasonId) => seasonHead(text, `<small id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>`);
   /** A theme week (#2950): the balls that are sold only now, then the sets of the week, each with the level it still needs. */
   function weekHtml(week: SeasonId, balls: readonly string[], sets: readonly WardrobeSet[]): string {
-    const p = s.profile, own = p && s.stats[p.id];
-    const lockOf = (set: WardrobeSet) => {
-      const definition = ctx.sets?.list.find(entry => entry.id === set.id); if (!p || !own || !definition || set.complete) return undefined;
-      const { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
-      const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
-      return status.kind === 'level' ? { status, price: set.price } : undefined;
-    };
-    return `<h2 class="inv-setsec inv-week-head">${esc(t('screens.inv.week.only'))} <small id="inv-countdown" data-season="${esc(week)}">${esc(countdownLabel(week))}</small></h2>` +
+    return onlyNowHead(t('screens.inv.week.only'), week) +
       `${balls.join('')}<p class="inv-week-note">${esc(t(balls.length > 1 ? 'screens.inv.week.noteAll' : 'screens.inv.week.note'))}</p>` +
-      `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(set => setCardHtml(set, lockOf(set))).join('')}`;
+      `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(leveledSetHtml).join('')}`;
+  }
+  /** Spring, summer or autumn (#3143): what is sold only now, then the sets and the items that fit and stay on sale all year. */
+  function seasonHtml(season: SeasonId, picks: SeasonPicks, tiles: readonly Tile[], tilesHtml: readonly string[], sets: readonly WardrobeSet[]): string {
+    const setsOf = (fit: boolean) => sets.filter(set => picks.sets.includes(set.id) === fit).map(leveledSetHtml).join('');
+    const itemsOf = (fit: boolean) => tilesHtml.filter((_, i) => [tiles[i]!.id, tiles[i]!.part].some(id => picks.items.includes(id)) === fit).join('');
+    const allYear = `<small>${esc(t('screens.inv.fit.year'))}</small>`;
+    return onlyNowHead(t(seasonKey(season)), season) + setsOf(false) + itemsOf(false) +
+      seasonHead(t('screens.inv.fit.sets'), allYear, 'inv-season-sets') + setsOf(true) +
+      seasonHead(t('screens.inv.fit.items'), allYear, 'inv-season-items') + itemsOf(true);
   }
   let ticker: ReturnType<typeof setInterval> | undefined;
   let disposed = false;
@@ -373,8 +392,10 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
     const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + sectionHead('items', 'screens.inv.items') : '';
     const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked));
-    if (season && themeWeekOf(season)) $('inv-grid').innerHTML = weekHtml(season, tilesHtml, setsOfSeason);
-    else $('inv-grid').innerHTML = (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml.join('');
+    const picks = seasonPicks(season);
+    $('inv-grid').innerHTML = season && picks ? seasonHtml(season, picks, view.tiles, tilesHtml, setsOfSeason)
+      : season && themeWeekOf(season) ? weekHtml(season, tilesHtml, setsOfSeason)
+      : (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml.join('');
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));

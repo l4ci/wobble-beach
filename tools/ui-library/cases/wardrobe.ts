@@ -1,3 +1,4 @@
+import { SEASON_PICKS } from '../../../src/data/season-picks';
 import { thresholdFor } from '../../../src/profile/level';
 import type { Outfit } from '../../../src/config/types';
 import { inertCloud } from '../cloud-fixture';
@@ -175,6 +176,22 @@ const wardrobeShowcases: LibraryCase[] = [
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['weekFairy'], tab: 'seasonal:weekFairy', gold: 640, xp: 0 }),
   },
+  ...([['spring', 'Spring', 'ball:blossom'], ['summer', 'Summer', 'ball:palm'], ['autumn', 'Autumn with Halloween', 'ball:leaf']] as const).map(([id, title, ball]): LibraryCase => {
+    const picks = SEASON_PICKS[id], fits = (part: string) => `:has([data-part="${part.replace(/^color:/, '')}"])`;
+    return {
+      ...invMeta, ...decl(`wardrobe-season-${id}`), title: `Wardrobe · ${title}`,
+      description: `The category of a long season (#3143), with the ball of the season as its picture: first what is sold only now, then the sets and the single items that fit and stay on sale all year. ${id === 'spring' ? 'This new player still needs a level for the sets. ' : id === 'autumn' ? 'Halloween runs at the same time, so the second row has one button for each. ' : ''}${NOTE}`,
+      expectations: [
+        ...id === 'spring' ? [{ state: 'set-level', selector: '#inv-grid [data-set="frog"] .inv-lock' }] : [],
+        ...id === 'autumn' ? [{ state: 'season-tabs', selector: '#inv-subcats:not([hidden]) > [data-chip="seasonal:halloween"] + [data-chip="seasonal:autumn"].on img.cat-art' }] : [],
+        { state: 'season-now', selector: `#inv-grid > .inv-week-head:first-child #inv-countdown[data-season="${id}"]`, text: () => t('menu.week.daysLeft', { n: 28 }) },
+        { state: 'season-ball', selector: `#inv-grid > .inv-tile.locked:has([data-part="${ball}"]) + #inv-season-sets` },
+        { state: 'fitting-sets', selector: `#inv-grid > #inv-season-sets ${picks.sets.map(set => `+ [data-set="${set}"]`).join(' ')} + #inv-season-items` },
+        { state: 'fitting-items', selector: `#inv-grid > #inv-season-items ${picks.items.map(part => `+ .inv-tile${fits(part)}`).join(' ')}:last-child` },
+      ],
+      mount: fixture => mountWardrobeShowcase(fixture, { seasons: id === 'autumn' ? ['halloween', id] : [id], tab: `seasonal:${id}`, remaining: 27.5 * 86400000, gold: 640, ...id === 'spring' ? { xp: 0 } : {} }),
+    };
+  }),
   ...([
     ['weekSpace', 'space', 'Space Week', 'Comet, which is also the picture of the category, and Ice Comet'],
     ['weekOcean', 'ocean', 'Ocean Week', 'Porthole, which is also the picture of the category, and Pearl'],
