@@ -14,7 +14,7 @@ export interface AccountDeletionStore {
   delete(proof:AccountProof,grantHash:string,journal:DeletionJournal,hooks?:DeletionHooks):Promise<void>;
   reconcile(journal:DeletionJournal):Promise<void>;
 }
-/** A durable fence/intent may exist. Never reopen this app until reconciliation succeeds. */
+/** A durable fence/intent may exist. The app stays locked until reconciliation succeeds. */
 export class DeletionPendingError extends Error { constructor(cause?:unknown){super('deletion requires reconciliation',cause===undefined?undefined:{cause});} }
 export function fileDeletionJournal(path:string):DeletionJournal {
   return {read:()=>readDeletionJournal(path),append:intent=>appendDeletionIntent(path,intent)};
