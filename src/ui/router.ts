@@ -7,6 +7,8 @@ export type ScreenGroup = 'menu' | 'overlay';
 export interface ScreenDef {
   id: ScreenId;
   group: ScreenGroup;
+  /** The screen this one stands on: it stays in view while this one shows. */
+  over?: ScreenId;
   /** id of the element to focus first, or a resolver receiving the screen root. */
   primary?: string | ((root: HTMLElement) => HTMLElement | null);
   /**
@@ -37,12 +39,14 @@ export class ScreenRouter {
     return this.entries.find(e => e.def.id === id);
   }
 
-  /** Shows `id`, hides every other screen of the same group. Other groups are untouched. */
+  /** Shows `id` (and the screen it stands on), hides every other screen of the same group. Other groups are untouched. */
   show(id: ScreenId): void {
     const target = this.find(id);
     if (!target) return;
+    const below = target.def.over ? this.find(target.def.over) : undefined;
     this.run(() => {
-      for (const e of this.entries) if (e !== target && e.def.group === target.def.group) e.host.hidden = true;
+      for (const e of this.entries) if (e !== target && e !== below && e.def.group === target.def.group) e.host.hidden = true;
+      if (below) below.host.hidden = false;
       target.host.hidden = false;
       this.onShow?.(id);
     });
@@ -66,10 +70,18 @@ export class ScreenRouter {
     return this.find(id)?.host.hidden === false;
   }
 
-  /** First non-hidden screen in registration order. */
+  /** The screen on top: the first non-hidden one in registration order that no other visible screen stands on. */
   visible(): ScreenId | null {
-    for (const e of this.entries) if (!e.host.hidden) return e.def.id;
+    for (const { def, host } of this.entries) {
+      if (!host.hidden && !this.entries.some(on => on.def.over === def.id && !on.host.hidden)) return def.id;
+    }
     return null;
+  }
+
+  /** Whether the screen on top stands on `id`: showing `id` then only takes that one away, and it does not enter a second time. */
+  standsUnder(id: ScreenId): boolean {
+    const top = this.visible();
+    return top !== null && this.find(top)?.def.over === id;
   }
 
   primaryOf(id: ScreenId): ScreenDef['primary'] | null {
@@ -105,7 +117,7 @@ export interface HomeReturn {
 }
 
 export interface HomeReturnDeps {
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'standsUnder'>;
   render(id: HomeScreenId): void;
   setTitle(text: string): void;
   /** The quick return animation (`replay(el, true)`); it must run right after the show. */
@@ -115,6 +127,6 @@ export interface HomeReturnDeps {
 export function createHomeReturn(d: HomeReturnDeps): HomeReturn {
   const title = (): void => d.setTitle(HOME_TITLE);
   // Title first: the panel close keeps the title seen while the card was open (#1116), and the target renders with the home ribbon.
-  const to = (id: HomeScreenId): void => { title(); d.router.show(id); d.render(id); d.replay(id); };
+  const to = (id: HomeScreenId): void => { const stood = d.router.standsUnder(id); title(); d.router.show(id); d.render(id); if (!stood) d.replay(id); };
   return { title, to, back: from => to(ORIGIN_HOME[from]) };
 }

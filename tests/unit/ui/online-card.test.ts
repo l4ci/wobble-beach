@@ -3,13 +3,15 @@ import { MODE_SELECT_DEF } from '../../../src/ui/screens/mode-select';
 import { onlineCardModel, rankedStart } from '../../../src/ui/components/online-card';
 import { t as t$ } from '../../../src/i18n';
 import type { OnlineReach, OnlineView } from '../../../src/config/online-view';
-import { playScreen as setup, SIGNED_IN, SIGNED_OUT, type PlayAccount } from './play-screen-dom';
+import { playScreen, SIGNED_IN, SIGNED_OUT, type PlayAccount, type PlayOptions } from './play-screen-dom';
 import type { AccountUi } from '../../../src/ui/contracts/account';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+/** The panel on its Online tab. */
+const setup = (account?: PlayAccount, opts: PlayOptions = {}) => playScreen(account, { last: 'quick', ...opts });
 const ON = { shown: true, disabled: false }, OFF = { shown: false, disabled: false }, DIMMED = { shown: true, disabled: true };
 /** The account port as the card reads it; `ready: false` = the initial lookup has not settled. */
 const acct = (account: PlayAccount, ready = true) => (account ? { ready, view: account } : null) as AccountUi | null;
@@ -184,16 +186,16 @@ describe('Online search tiles (#1888)', () => {
     for (const id of ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-cup']) {
       const tile = t.$(id);
       expect(tile.classList.contains('modebtn'), id).toBe(true);
-      // Ranked also holds the place line (#2588), hidden until a place is known.
-      expect(tile.children.map(n => n.className), id).toEqual(id === 'oc-ranked' ? ['mode-scene', 'mode-name', 'mode-sub'] : ['mode-scene', 'mode-name']);
+      // Ranked also holds the place as its tag (#2588, #3084), hidden until a place is known.
+      expect(tile.children.map(n => n.className), id).toEqual(id === 'oc-ranked' ? ['mode-scene', 'mode-tag', 'mode-name'] : ['mode-scene', 'mode-name']);
       expect(tile.children[0].getAttribute('aria-hidden')).toBe('true');
     }
     t.modes.render();
     expect(new Set(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-cup'].map(id => t.$(id).querySelector('canvas')!.getAttribute('data-scene'))).size).toBe(4);
   });
-  it('a blocked or hidden Online tile is skipped by initial keyboard focus', () => {
+  it('blocked Online tiles are skipped by initial keyboard focus: it lands on Try again', () => {
     const t = setup(SIGNED_IN, { reach: 'unreachable' });
-    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.dataset.mode).toBe('bot');
+    expect(MODE_SELECT_DEF.primary instanceof Function && MODE_SELECT_DEF.primary(t.modes.el)?.id).toBe('oc-retry');
   });
   it('cancelling Ranked returns focus to Ranked without starting an offline match setup', () => {
     const t = setup(SIGNED_IN);

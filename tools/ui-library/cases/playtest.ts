@@ -1,7 +1,7 @@
 import { NEWS, PLAYTEST_NEWS_ID } from '../../../src/data/news';
 import { t, type TextKey } from '../../../src/i18n';
-import type { PlaytestFeedback, PlaytestPorts } from '../../../src/ui/contracts/playtest';
-import { cardRoot, screenSrc as src } from '../case-setup';
+import type { PlaytestFeedback } from '../../../src/ui/contracts/playtest';
+import { cardRoot, playtestPorts, screenSrc as src } from '../case-setup';
 import { serviceModel } from '../net-fixture';
 import { NEWEST_NEWS } from '../news-contract';
 import { catalogNewsTexts } from '../news-texts';
@@ -12,10 +12,6 @@ export { order } from './playtest.decl';
 const key = (path: TextKey, params?: Record<string, string | number>) => () => t(path, params);
 const NOTE = 'View fixture: no match starts and no vote leaves the page.';
 const service = (fixture: FixtureContext) => serviceModel(fixture, { account: 'signed-in', profile: true, board: {} });
-const ports = (fixture: FixtureContext): PlaytestPorts => ({
-  load: () => Promise.resolve(),
-  startBot: level => fixture.emit({ name: 'playtest.bot', value: String(level) }),
-});
 let show: ((state: string) => void) | null = null;
 const act = (state: string) => (): void => { if (!show) throw new Error('No playtest fixture is mounted'); show(state); };
 
@@ -31,7 +27,7 @@ const entryCase: LibraryCase = {
   mount: async fixture => {
     const [{ mountNews }, svc] = await Promise.all([import('../../../src/ui/screens/news'), service(fixture)]);
     svc.ctx.actions.openPlaytest = () => fixture.emit({ name: 'playtest.open' });
-    svc.ctx.playtest = ports(fixture);
+    svc.ctx.playtest = playtestPorts(fixture);
     svc.ctx.session.newsRead.push(PLAYTEST_NEWS_ID, ...NEWS.map(e => e.id));   // already read: opening would otherwise render the home badge, which this frame does not mount
     const news = mountNews(cardRoot(), svc.ctx, catalogNewsTexts(new Map()));
     svc.ctx.router.register(news.def, news.el); news.open(NEWEST_NEWS.id);
@@ -51,11 +47,7 @@ const cardCase: LibraryCase = {
   ],
   mount: async fixture => {
     const [{ mountPlaytest }, svc] = await Promise.all([import('../../../src/ui/screens/playtest'), service(fixture)]);
-    svc.ctx.playtest = {
-      ...ports(fixture),
-      online: { quick: () => fixture.emit({ name: 'playtest.quick' }), friend: () => fixture.emit({ name: 'playtest.friend' }) },
-      feedback: { last: () => ({ votes: {}, comment: '' }), send: () => Promise.resolve(), due: () => false, holds: () => false, finished: () => {}, refresh: () => Promise.resolve(), offers: () => 'vote' as const, playsOnline: () => true },
-    };
+    svc.ctx.playtest = playtestPorts(fixture);
     const handle = mountPlaytest(cardRoot(), svc.ctx);
     svc.ctx.router.register(handle.def, handle.el); handle.open();
     show = state => { for (const id of ['pt-quick', 'pt-friend', 'pt-rate']) document.getElementById(id)!.hidden = state === 'bot-only'; };

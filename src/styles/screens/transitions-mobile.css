@@ -7,7 +7,6 @@
   @keyframes flyL{from{opacity:0;transform:translateX(calc(-60px / var(--ui-scale,1))) rotate(-4deg) scale(.9)}to{opacity:1;transform:rotate(-4deg)}}
   @media (max-width:700px){
     .logo{top:max(calc(7 * var(--vh)),calc(var(--safe-area-top) + 56px));left:0;right:0;text-align:center;font-size:clamp(40px,calc(12.5 * var(--vw)),64px)}
-    .mode-heading{top:max(calc(9 * var(--vh)),94px)}
   }
   /* The large narrow-screen brand is for portrait phones; a phone in landscape (at most 500 px high) keeps the short-screen brand of main-menu.css, else it leaves the home wobble no stage (#1739). */
   @media (max-width:700px) and (min-height:501px){

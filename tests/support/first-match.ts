@@ -1,3 +1,4 @@
+import { EVENT_CONTROL } from './play-panel';
 import { expect, type Page } from '@playwright/test';
 import { dismissFullscreenOffer } from './fullscreen-offer';
 
@@ -28,4 +29,10 @@ export async function dismissDueFullscreenOffer(page: Page): Promise<void> {
 export async function playFirstMatch(page: Page): Promise<void> {
   await page.locator('#m-playbig').click();
   await leaveFirstMatch(page);
+}
+
+/** Opens the weekly event as a player with one finished match: on a desktop only the signpost of such a player names the event (#3083). */
+export async function openWeeklyEvent(page: Page): Promise<void> {
+  await page.evaluate(() => { const s = window.__wbDebug!.session(); s.stats[s.profile!.id]!.games ||= 1; });
+  await page.click(EVENT_CONTROL);
 }

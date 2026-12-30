@@ -16,5 +16,3 @@
 #m-step1>.open-match{position:absolute;z-index:2;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 64px);width:auto;max-width:560px;margin:0}
 /* An upright phone: the news, ranking and replays icons stand at the right edge there (#3080). */
 @media (max-width:600px) and (orientation:portrait){#m-step1>.open-match{right:calc(max(12px,env(safe-area-inset-right)) + var(--ctl-h) + 8px)}}
-/* The career tile closed by a match in progress looks like the other closed tiles. */
-.mode-career.locked{filter:grayscale(.8) opacity(.6)}

@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -12,7 +13,7 @@ async function boot(page: Page) {
   await finishAnimations(page);
 }
 async function startBotMatch(page: Page) {
-  await openPlay(page); await page.click('[data-mode="bot"]'); await page.click('#m-play');
+  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
   await page.evaluate(() => window.__tick(200));
 }
 /*

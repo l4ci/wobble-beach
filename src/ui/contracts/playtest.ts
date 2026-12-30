@@ -21,8 +21,11 @@ export interface TrialPorts {
 
 /** What the playtest screen and its question need from the app. */
 export interface PlaytestPorts {
-  /** Loads the moves and their controls; the card waits for it. */
+  /** Loads the moves, their controls and the server's word (`feedback`), once; a failed load can be tried again. The card waits for it. */
   load(): Promise<void>;
+  /** The level of the bot: the one chosen last on the card, else the player's own. The card and the PLAY panel (#3084) share it. */
+  level(): number;
+  pickLevel(level: number): void;
   /** Starts a match against the bot of this level with the moves. */
   startBot(level: number): void;
   /** Online among playtest players only; the card shows it once the server says it has the playtest (`playsOnline`). */

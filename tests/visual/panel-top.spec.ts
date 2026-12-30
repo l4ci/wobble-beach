@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -13,7 +14,7 @@ test('settings opened from a pause leave the close X clear of the menu button @d
   await seedPage(page, { preset: PRESETS.player, clear: true });
   await page.goto('/dist/index.html?wbdebug=1');
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await page.click('#menubtn');

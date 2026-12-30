@@ -24,7 +24,7 @@ import type { OnlineGroup } from '../wire/online';
 import type { RoutingGroup } from '../wire/routing';
 import type { UiContextGroup } from '../wire/ui-context';
 import type { InputGroup } from '../wire/input';
-import { addressRoom, replayViewerUrl, type Destinations, type NavEffect, type NavEvent, type NavFacts } from './destinations';
+import { addressRoom, replayViewerUrl, type Destinations, type NavEffect, type NavEvent, type NavFacts, type PlaytestFrom } from './destinations';
 import { cupAddress, cupInside } from '../wire/online-tournament';
 import type { AppCore } from '../core';
 
@@ -110,9 +110,11 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
   });
 }
 
-/** The news post that opened the playtest (#3082), over the matches and searches started from it; the home or the play screen ends that trail. */
-const playtestPost = (h: NavigationContext): string | null =>
-  newsIdFromPath(h.navigation.previous(route => route === screenPath('m-step1') || route === screenPath('m-sub') || newsIdFromPath(route) !== null) ?? '');
+/** What opened the playtest, over the matches and searches started from it: a news post (#3082) or the PLAY panel (#3084). The home screen ends that trail. */
+const playtestFrom = (h: NavigationContext): PlaytestFrom => {
+  const from = h.navigation.previous(route => route === screenPath('m-step1') || route === screenPath('m-sub') || newsIdFromPath(route) !== null) ?? '';
+  return from === screenPath('m-sub') ? 'panel' : newsIdFromPath(from);
+};
 
 /** The facts the destination step reads, once per event. */
 function facts(h: NavigationContext): NavFacts {
@@ -121,7 +123,7 @@ function facts(h: NavigationContext): NavFacts {
     href: location.href, hasProfile: !!S.profile, accountEnabled: h.identity.view.enabled, accountReady: h.account.ready, sessionUnknown: h.identity.sessionRead().failed,
     conn: onlineView(S).conn, bracketMatch: onlineView(S).conn.policy.bracket, cupInside: cupInside(h.uiCtx.cup?.view()), runnerLive: !!S.online.runner, visible: h.router.visible(), route: h.routes.route(),
     matchPhase: S.match.phase, attract: !!S.attract, mode: S.mode, settingsTarget: !!h.settingsScreen.target(),
-    from: { ownProfile: h.ownProfileScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: playtestPost(h) },
+    from: { ownProfile: h.ownProfileScreen.from(), profile: h.profileScreen.from(), leaderboard: h.leaderboardScreen.from(), playtest: playtestFrom(h) },
     initialReplay: h.replayLinksSlot.ref.waiting(),
   };
 }
@@ -168,7 +170,8 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'settings-back': h.settingsUi.backFromPlayer(); return;
     case 'close-profile': (h.router.visible() === 'm-account' ? h.accountScreen : h.profileScreen).close(); return;
     case 'history-back':
-      h.navigation.back(fx.fallback === 'close-profile' ? () => h.closePlayer() : () => { h.dest.dispatch({ kind: 'back-fallback' }); button?.click(); }, fx.parent);
+      // Dispatched, not `click()`: Escape, pad B and PLAY press the button with `click()`, and a second one inside it does nothing.
+      h.navigation.back(fx.fallback === 'close-profile' ? () => h.closePlayer() : () => { h.dest.dispatch({ kind: 'back-fallback' }); button?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }, fx.parent);
       return;
     case 'forget-offer': h.dest.dispatch({ kind: 'offer-dropped' }); return;
   }

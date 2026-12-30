@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { MOVES_STANDARD } from '../../src/config/moves';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { playFirstMatch } from '../support/first-match';
@@ -56,7 +57,7 @@ async function bothMove(...pages: Page[]): Promise<void> {
 test('a playtest search meets only playtest players, both see every move, and a closed page comes back to it', async ({ browser }) => {
   test.setTimeout(180_000);
   const [a, b, other] = await Promise.all([open(browser, 'Anna', 0), open(browser, 'Ben', 3), open(browser, 'Cem', 1)]);
-  await other.page.click('#m-playbig'); await other.page.click('#oc-quick');
+  await other.page.click('#m-playbig'); await clickTile(other.page, '#oc-quick');
   await expect(other.page.locator('#os-title')).toBeVisible();
   await card(a.page); await a.page.click('#pt-quick');
   await expect(a.page.locator('#os-title')).toBeVisible();

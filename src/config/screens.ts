@@ -16,6 +16,8 @@ export interface ScreenMeta {
   readonly backButton?: string;
   /** The Back button uses its own return target, without a history entry: URL navigation does not intercept its click. */
   readonly directBack?: true;
+  /** The screen this one stands on (#3084): it stays in view below. `ScreenRouter.visible()` names the one on top. */
+  readonly over?: 'm-step1';
   /** Card over the start screen: the logo stays visible behind the scrim (#454). */
   readonly brand?: true;
   /** Selects the home camera in menus; the wardrobe keeps its own target. */
@@ -36,7 +38,7 @@ export interface ScreenMeta {
 
 const SCREEN_META = {
   'm-step1': { group: 'menu', primary: 'm-playbig', path: '', zoom: true, toolbar: true, ball: 'home', deviceBound: true },
-  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', zoom: true, emptyBeach: true, toolbar: true },
+  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', over: 'm-step1', zoom: true, toolbar: true },
   'm-step2': { route: 'mode', group: 'menu', primary: 'm-play', backButton: 'm-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
   'm-tour': { group: 'menu', primary: 't-start', path: '/play/tournament', backButton: 't-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
   'm-online': { group: 'menu', primary: 'ol-create', path: '/play/online', backButton: 'ol-back', toolbar: true },

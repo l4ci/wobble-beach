@@ -1,3 +1,4 @@
+import { EVENT_CONTROL } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
 import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
@@ -38,12 +39,12 @@ test('all production hover effects require hover capability (#1895)', async ({ p
 
 test.describe('touch hover feedback', () => {
   test.use({ hasTouch: true, isMobile: true });
-  test('weekly banner and close controls rest after a tap (#1895)', async ({ page }) => {
+  test('the event button and close controls rest after a tap (#1895)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    let frame = await open(page, 'mode-select');
+    let frame = await open(page, 'home-event');
     expect(await frame.locator('body').evaluate(() => matchMedia('(hover:hover)').matches)).toBe(false);
-    await frame.locator('#weekly-event-toggle').tap();
-    await expect(frame.locator('.weekly-event')).toHaveCSS('transform', 'none');
+    await frame.locator(EVENT_CONTROL).tap();
+    await expect(frame.locator(EVENT_CONTROL)).toHaveCSS('transform', 'none');
 
     for (const [id, selector] of [['controls-compact', '.pclose'], ['online-quick-bar', '#oq-cancel']] as const) {
       frame = await open(page, id);
@@ -55,22 +56,18 @@ test.describe('touch hover feedback', () => {
   });
 });
 
-test('four existing mouse hover effects keep their appearance (#1895)', async ({ page }) => {
+test('the mouse hover effects of the close controls keep their appearance (#1895)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  let frame = await open(page, 'mode-select');
-  await frame.locator('#weekly-event-toggle').hover();
-  await expect(frame.locator('.weekly-event')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -2)');
-  await expect(frame.locator('#weekly-event-toggle')).toHaveCSS('box-shadow', 'rgb(29, 35, 64) 0px 6px 0px 0px, rgba(0, 0, 0, 0.2) 0px 16px 20px 0px');
   for (const [id, selector, property, expected] of [
     ['controls-compact', '.pclose', 'background-color', 'rgb(255, 247, 224)'],
     ['online-quick-bar', '#oq-cancel', 'background-color', 'rgba(29, 35, 64, 0.08)'],
   ] as const) {
-    frame = await open(page, id);
+    const frame = await open(page, id);
     const control = frame.locator(selector).first();
     await control.hover();
     await expect(control).toHaveCSS(property, expected);
   }
-  console.log('existing mouse hover effects preserved: 4/4');
+  console.log('existing mouse hover effects preserved: 2/2');
 });
 
 test('the event popup X has the hover and press of every other close X (#2786)', async ({ page }) => {

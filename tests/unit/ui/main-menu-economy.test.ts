@@ -26,7 +26,7 @@ const cloudWith = (economy?: object) => fakePorts<MainMenuPorts['cloud']>({ acco
 function mount(economy?: { shown(id: string): { gold: number; xp: number; pending: number } | null }, extra: Partial<MainMenuPorts> = {}) {
   const d = dom();
   const ctx = fakePorts<MainMenuPorts>({
-    router: { show: vi.fn() }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: false },
+    router: { show: vi.fn(), onShown() {} }, session: { profile: { id: 'p', inventory: [] }, newsRead: [], stats: { p: { ...newProfileStats(), gold: 42 } }, purist: false },
     query: { phase: 'menu', menuMode: 'start', features: { inventory: true, replays: true, achievements: true, quests: true, progression: true, accountNudges: true } },
     actions: { showSettings: vi.fn() }, deviceEnv: () => ({ coarseOnly: false, shortSide: 1200, gamepads: 0 }),
     cloud: cloudWith(economy), ...extra,

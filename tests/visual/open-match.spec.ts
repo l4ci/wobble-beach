@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -21,7 +22,7 @@ async function boot(page: Page, custom: Record<string, unknown> | null): Promise
 }
 async function startBotMatch(page: Page): Promise<void> {
   await openPlay(page);
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
 }
@@ -322,12 +323,12 @@ test('an open bot match leaves the online and the tournament start free and clos
   await openPlay(page);
   // Counter-check: the bot start is closed with its reason.
   await expect(page.locator('.modebtn[data-mode="bot"]')).toHaveAttribute('aria-disabled', 'true');
-  await page.click('.modebtn[data-mode="tournament"]');
+  await clickTile(page, '.modebtn[data-mode="tournament"]');
   await expect(page.locator('#m-tour')).toBeVisible();
   await expect(page.locator('#toast')).toBeHidden();
   await home(page);
   await openPlay(page);
-  await page.click('#oc-friend');   // the online lobby; Quick-Match needs a reachable server
+  await clickTile(page, '#oc-friend');   // the online lobby; Quick-Match needs a reachable server
   await expect(page.locator('#m-online')).toBeVisible();
   await expect(page.locator('#toast')).toBeHidden();
   expect(await page.evaluate(() => localStorage.getItem('bv.openMatch.v1'))).not.toBeNull();

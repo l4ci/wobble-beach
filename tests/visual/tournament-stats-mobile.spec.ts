@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -13,7 +14,7 @@ async function finishedTournament(page: Page, lang: 'de' | 'en'): Promise<void> 
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
   await openPlay(page); await finishAnimations(page);
-  await page.click('[data-mode="tournament"]'); await finishAnimations(page);
+  await clickTile(page, '.modebtn[data-mode="tournament"]'); await finishAnimations(page);
   await page.click('#t-start'); await page.evaluate(() => window.__tick(10)); await finishAnimations(page);
   await page.evaluate(() => window.__wbDebug!.finishTournament());
   // A settings round trip re-renders the overlay in its finished stage.

@@ -2,7 +2,7 @@ import type { LeaderboardMe, LeaderboardReply, RankedMode } from '@wobble/shared
 import { t, type TextKey } from '../../../src/i18n';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import { rankedRuleLines } from '../../../src/ui/screens/ranked-choice';
-import { cardRoot, screenSrc as src } from '../case-setup';
+import { cardRoot, mountPlayPanel, screenSrc as src } from '../case-setup';
 import { serviceModel } from '../net-fixture';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import { decl } from './ranked.decl';
@@ -35,7 +35,7 @@ async function model(fixture: FixtureContext, first: LeaderboardReply) {
 }
 
 const tileCase: LibraryCase = {
-  ...decl('mode-select-ranked'), title: 'Mode select · Ranked tile', group: 'Screens', owners: ['m-sub'],
+  ...decl('mode-select-ranked'), title: 'PLAY panel · Ranked tile', group: 'Screens', owners: ['m-sub'],
   description: `The Ranked tile looks the same with and without Ranked Turbo (#2926). While the server has one ranked mode, a tap starts the search (emits online.ranked); with two it opens the choice (emits ranked.choice). ${NOTE}`,
   sources: [src('mode-select.ts', 'mountModeSelect', '#oc-ranked')], obligations: ['What each tap emits is checked by tests/unit/ui/ranked-choice.test.ts.'], capabilities: 'Real mode-select factory; controlled leaderboard port.',
   expectations: [
@@ -43,10 +43,9 @@ const tileCase: LibraryCase = {
     { state: 'two-modes', selector: '#oc-ranked:not(:disabled) .mode-name', text: key('menu.online.ranked'), act: set('turbo', reply(place(3, 1540), place(5, 1031))) },
   ],
   mount: async fixture => {
-    const [{ mountModeSelect }, { svc, state }] = await Promise.all([import('../../../src/ui/screens/mode-select'), model(fixture, reply(place(3, 1540), null))]);
-    const modes = mountModeSelect(document.getElementById('menu')!, svc.ctx);
+    const { svc, state } = await model(fixture, reply(place(3, 1540), null));
+    const modes = await mountPlayPanel(svc.ctx, 'ranked');
     state.render = () => modes.render();
-    svc.ctx.router.register(modes.def, modes.el); svc.ctx.router.show('m-sub'); modes.render();
   },
 };
 

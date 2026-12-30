@@ -1,3 +1,4 @@
+import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
@@ -32,7 +33,7 @@ test('Purist toggles pinned night to arena noon during a paused match @desktop @
   expect(homeNoon[3], 'the home baseline must be a painted frame').toBe(255);
   await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await page.evaluate(() => window.__tick(220));
   const arenaNoon = await sky(page);
@@ -61,7 +62,7 @@ test('Purist toggles pinned night to arena noon during a paused match @desktop @
   await page.evaluate(() => window.__tick(60));
   expect(await sky(page), 'the home keeps its zoomed noon while Purist is active').toEqual(homeNoon);
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await tick(page);
   expect(await sky(page), 'a new match stays at noon while Purist is active').toEqual(arenaNoon);
@@ -73,7 +74,7 @@ test('Purist toggles pinned night to arena noon during a paused match @desktop @
   await page.click('#m-settings-back');
   await page.click('#p-main');
   await page.click('#m-playbig');
-  await page.click('.modebtn[data-mode="bot"]');
+  await clickTile(page, '.modebtn[data-mode="bot"]');
   await page.click('#m-play');
   await tick(page);
   expect(await sky(page), 'starting again must retain the night pin').toEqual(regularNight);

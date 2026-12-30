@@ -56,13 +56,6 @@ test('the Credits title reads on the panel (#2810)', async ({ page }) => {
   await expectInk(page, '.credits .big');
 });
 
-test('the Play title over the scene stays white with its outline (#2810)', async ({ page }) => {
-  await frame(page, 'mode-select');
-  const title = page.locator('.screentitle.head').filter({ visible: true });
-  await expect(title).toHaveCSS('color', 'rgb(255, 255, 255)');
-  expect(await title.evaluate(el => parseFloat(getComputedStyle(el).webkitTextStrokeWidth))).toBeGreaterThan(0);
-});
-
 test('the text of a locked career opponent reads, its figure stays pale (#3088)', async ({ page }) => {
   await frame(page, 'career-fresh');
   const rows = page.locator('.career-opp[data-state="locked"]'), texts = rows.locator('.career-who :is(b,.career-boss,.career-meta,.career-state,.career-rules,.career-gold)');

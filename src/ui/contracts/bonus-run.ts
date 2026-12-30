@@ -24,7 +24,7 @@ export interface BonusRunCourse {
   /** The match that runs now, for the strip beside the court. */
   match(): { step: number; picks: readonly RunBonusId[] };
 }
-/** A run that goes on, for the home and the play screen: `choose` while a bonus waits, `step` the match after it. */
+/** A run that goes on, for the home screen: `choose` while a bonus waits, `step` the match after it. */
 export interface RunNow { readonly wins: number; readonly step: number; readonly choose: boolean }
 export interface BonusRunPorts {
   /** Loads the course; the screen waits for it. */

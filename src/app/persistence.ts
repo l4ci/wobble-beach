@@ -1,3 +1,4 @@
+import type { PlayTile } from '../config/play-tiles';
 import { collectSettings as collectSettingsFor } from '../game/settings-store';
 import { audio } from '../audio/context';
 import type { LockableSaveRepository, SaveResult, SaveRepository } from '../storage/repository';
@@ -50,6 +51,6 @@ export function createPersistence(d: PersistenceDeps) {
       return saved;
     },
     /** Match history changes only device history, independent of account scope and live setup defaults. */
-    savePlayHistory(mode: PlayHistoryMode): void { reportSave(persistStartedPlay(deviceRepo, mode)); },
+    savePlayHistory(mode: PlayHistoryMode | null, tile: PlayTile | null): void { reportSave(persistStartedPlay(deviceRepo, mode, tile)); },
   };
 }
