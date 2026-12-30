@@ -28,6 +28,7 @@ export const caseDecls = [
   kase('home-ocean-week', 'ocean-flag'),
   kase('home-champions-week', 'champions-flag'),
   kase('home-superhero-week', 'superhero-flag'),
+  kase('home-time-week', 'time-flag'),
   kase('home-account-signed-out', 'account-signed-out', 'account-nudge-shown', 'account-nudge-dismissed', 'leaderboard-icon'),
   kase('home-account-signed-in', 'account-signed-in', 'leaderboard-icon'),
   kase('home-friends', 'friends-tile', 'friends-requests', 'friends-online'),

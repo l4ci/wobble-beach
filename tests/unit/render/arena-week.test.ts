@@ -129,6 +129,7 @@ describe.each([
   // The Stadium has no fixed object there: only the screen edge counts.
   { week: 'weekChampions', count: 2, fixed: [-20, 1020] },
   { week: 'weekHeroes', count: 2, fixed: [76, 929] },
+  { week: 'weekTime', count: 2, fixed: [117, 922] },
 ] as const)('the decoration of $week', ({ week, count, fixed }) => {
   const widths = Array.from({ length: 1101 }, (_, i) => 800 + i);
   it('shows every figure and keeps it 8 units from the poles and the fixed objects, inside the screen and far from the net, at every screen width', () => {

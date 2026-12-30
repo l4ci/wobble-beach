@@ -113,6 +113,7 @@ export const itGame = {
   "ball.pearl": "Perla",
   "ball.rosette": "Coccarda",
   "ball.maskedball": "Palla mascherata",
+  "ball.pocketwatch": "Orologio da taschino",
   "hud.time.nextPoint": "Vince il prossimo",
   "hud.catchup": "Corsa −{n}%",
   "hud.speedup": "Palla +{n}%",

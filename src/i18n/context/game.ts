@@ -115,6 +115,7 @@ export const ctxGame = {
   'ball.pearl': 'Second ball of Ocean Week: an open pink shell with a white pearl. The pearl of a shell, not a bead. Max ~24 characters.',
   'ball.rosette': 'Ball sold only in Champions Week: a red and white prize ribbon with a gold star, as a winner wears on the chest. Not a flower and not an ornament of a church. Max ~24 characters.',
   'ball.maskedball': 'Ball sold only in Superhero Week: a ball that wears the violet eye mask of a hero. A pun on the masked ball (the dance) where the language has one. Max ~24 characters.',
+  'ball.pocketwatch': 'Ball sold only in Time Travel Week: an old gold pocket watch with a crown. Max ~24 characters.',
   "hud.time.nextPoint": "HUD line: the time is over and the score is level, so the next point wins. Keep under 22 characters.",
   "hud.catchup": "HUD line under the leading player: how much slower they run. {n} is a percentage. Keep under 14 characters.",
   "hud.speedup": "HUD line: how much faster the ball flies in the running rally (speed-up rally). {n} is a percentage. Keep under 14 characters.",

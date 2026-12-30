@@ -293,4 +293,15 @@ export const BALL_ART = {
     dot(ctx, 10.4, 1.4, 2.9, INK); dot(ctx, -10.4, 1.4, 2.9, INK);
     path(ctx, 'M-8 17.4Q0 22.6 8 17.4', null, INK, 2.6);
   }) },
+  'ball:pocketwatch': { draw: ball(ctx => {                 // Pocket Watch: a gold case with a crown, a cream face, blue hands
+    dot(ctx, 0, 0, 29, '#d9c6ff'); dot(ctx, 0, 0, 26.6, '#5a35c9');
+    ctx.beginPath(); ctx.arc(0, -21.6, 4.4, 0, TAU); ctx.strokeStyle = INK; ctx.lineWidth = 5.4; ctx.stroke(); ctx.strokeStyle = '#ffc93c'; ctx.lineWidth = 2.6; ctx.stroke();
+    path(ctx, 'M-4.6-20H4.6V-14H-4.6Z', '#ffc93c', INK, 1.6);
+    dot(ctx, 0, 4.4, 22, '#ffc93c', INK, 2); dot(ctx, 0, 4.4, 17.8, '#fffaf0', '#a86a00', 1.8);
+    at(ctx, 0, 4.4, 0, 1, () => {
+      spin(ctx, 12, i => i % 3 ? line(ctx, 0, -15.4, 0, -13.8, INK, 1.2) : line(ctx, 0, -14.6, 0, -11.6, INK, 2.8));
+      line(ctx, 0, 0, -6.4, -5.4, '#1f4fd8', 4); line(ctx, 0, 0, 7.6, -8.2, '#1f4fd8', 3); dot(ctx, 0, 0, 2.6, '#f0394a');
+    });
+    path(ctx, 'M-19.6 0Q-17.6-9-10-14', null, '#fff3c0', 2);
+  }) },
 } satisfies Partial<Record<BallId, BallStyle>>;

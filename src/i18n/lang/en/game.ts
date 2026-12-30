@@ -115,6 +115,7 @@ export const enGame = {
   "ball.pearl": "Pearl",
   "ball.rosette": "Rosette",
   "ball.maskedball": "Masked Ball",
+  "ball.pocketwatch": "Pocket Watch",
   "hud.time.nextPoint": "Next point wins",
   "hud.catchup": "Speed −{n}%",
   "hud.speedup": "Ball +{n}%",

@@ -114,6 +114,7 @@ export const deGame = {
   "ball.pearl": "Perle",
   "ball.rosette": "Siegerschleife",
   "ball.maskedball": "Maskenball",
+  "ball.pocketwatch": "Taschenuhr",
   "hud.time.nextPoint": "Nächster Punkt zählt",
   "hud.catchup": "Tempo −{n} %",
   "hud.speedup": "Ball +{n} %",

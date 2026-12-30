@@ -114,6 +114,7 @@ export const esGame = {
   "ball.pearl": "Perla",
   "ball.rosette": "Escarapela",
   "ball.maskedball": "Balón enmascarado",
+  "ball.pocketwatch": "Reloj de bolsillo",
   "hud.time.nextPoint": "Próximo punto gana",
   "hud.catchup": "Ritmo −{n} %",
   "hud.speedup": "Balón +{n} %",

@@ -114,6 +114,7 @@ export const trGame = {
   "ball.pearl": "İnci",
   "ball.rosette": "Rozet",
   "ball.maskedball": "Maskeli Top",
+  "ball.pocketwatch": "Cep Saati",
   "hud.time.nextPoint": "Sonraki sayı kazanır",
   "hud.catchup": "Hız −%{n}",
   "hud.speedup": "Top +%{n}",
