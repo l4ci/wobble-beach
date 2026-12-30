@@ -114,7 +114,7 @@ test('a low side panel keeps the full height of the buttons and shows the chosen
 
 test('the icon of the chosen category keeps its ink: the drawing shows on the selected fill', async ({ page }) => {
   const frame = await open(page, 'wardrobe-season-overlap', '568x320', 'en');
-  for (const chip of ['seasons', 'sets', 'featured']) {   // the categories that always show a drawing, never the worn item
+  for (const chip of ['sets', 'featured']) {   // the categories that always show a drawing, never the worn item or the ball of a season (#3137)
     await frame.locator(`#inv-cats [data-chip="${chip}"]`).click();
     const icon = frame.locator('#inv-cats [aria-selected="true"] .ci');
     await expect(icon.locator('svg'), chip).toHaveCount(1);

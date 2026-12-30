@@ -10,6 +10,7 @@
 @media (min-width:600px){.cat-nav{--cat-h:54px;--cat-w:clamp(44px,calc((100% - 11 * var(--cat-gap)) / 12),84px);justify-content:safe center}.cat-nav .chip{flex:0 1 var(--cat-w)}}
 .cat-nav .ci{min-width:32px;display:flex;align-items:center;justify-content:center;height:26px;font-size:20px}
 .cat-art{position:static;display:block;flex:none;width:27px;height:27px}   /* the page's canvas rule is fixed to the screen */
+.inv-subcats .cat-art{width:1.25em;height:1.25em;margin-block:-.125em}   /* as wide as the clock, so the row of running seasons keeps its size (#3137) */
 .cat-color{box-sizing:border-box;width:21px;height:21px;border:2.5px solid var(--ink);border-radius:50%}
 /* A column: the buttons share the height, from 44 to 56px. In a low column --cat-cut (category-nav.ts) leaves the last button in view cut in half. */
 .cat-nav[aria-orientation=vertical]{--cat-gap:4px;flex-direction:column;justify-content:flex-start;padding:3px 0 8px;margin:0;min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y}

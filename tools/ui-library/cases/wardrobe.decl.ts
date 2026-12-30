@@ -19,8 +19,9 @@ export const order = 11.5;
 export const caseDecls = [
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
   kase('wardrobe-new', 'new-first', 'owned', 'locked', 'preview', 'bought', 'worn'),
-  kase('wardrobe-seasonal', 'christmas-tab', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
+  kase('wardrobe-seasonal', 'christmas-tab', 'season-ball', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
   kase('wardrobe-season-overlap', 'seasons-button', 'season-tabs', 'winter-isolated', 'christmas-isolated', 'christmas-sets'),
+  kase('wardrobe-season-new-year', 'first-season-ball', 'row-balls'),
   kase('wardrobe-season-no-sets', 'valentine-tab', 'no-set-section', 'season-items'),
   kase('wardrobe-theme-week', 'week-first', 'until-sunday', 'week-ball', 'week-sets', 'set-level', 'week-ball-bought'),
   kase('wardrobe-theme-week-last-day', 'last-day', 'week-ball-owned', 'week-set-owned', 'week-set-buyable'),
