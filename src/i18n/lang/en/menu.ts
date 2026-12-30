@@ -235,9 +235,18 @@ export const enMenu = {
   "menu.setup.help.catchup": "The player leading in the current set runs more slowly. A bigger lead increases the slowdown.",
   "menu.setup.help.speedup": "The ball gets faster with each touch during a rally, up to a limit. The speed resets for the next rally.",
   "menu.setup.help.jump": "Changes how high both players can jump.",
+  "menu.week.newYear": "New Year",
+  "menu.week.valentine": "Valentine’s",
+  "menu.week.stPatrick": "St Patrick’s",
+  "menu.week.easter": "Easter",
+  "menu.week.midsummer": "Midsummer",
+  "menu.week.halloween": "Halloween",
+  "menu.week.christmas": "Christmas",
+  "menu.week.winter": "Winter",
   "menu.week.weekFairy": "Fairy Tale Week",
   "menu.week.weekSpace": "Space Week",
   "menu.week.until": "until Sunday",
+  "menu.week.daysLeft": "{n} days left",
   "menu.week.lastDay": "last day",
 
 } as const satisfies Record<keyof typeof deMenu, Msg>;

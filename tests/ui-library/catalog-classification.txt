@@ -117,6 +117,7 @@ home-account-signed-out composition
 goals-tabs composition
 home-ach-claims composition
 home-ach-claims-none composition
+home-holiday composition
 home-news-playtest composition
 home-space-week composition
 home-rating-ask composition
@@ -151,6 +152,7 @@ home-sign-career-done composition
 home-sign-new composition
 home-sign-night composition
 home-sign-purist composition
+home-winter composition
 icon-ink-comparison single-sheet-atom
 icon-set single-sheet-atom
 icon-tooltip per-state-atom

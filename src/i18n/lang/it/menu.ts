@@ -214,9 +214,18 @@ export const itMenu = {
   "menu.setup.help.catchup": "Il giocatore in vantaggio nel set corre più lentamente. Un vantaggio maggiore aumenta il rallentamento.",
   "menu.setup.help.speedup": "La palla accelera a ogni tocco durante lo scambio, fino a un limite. La velocità si azzera per lo scambio successivo.",
   "menu.setup.help.jump": "Cambia quanto in alto possono saltare entrambi i giocatori.",
+  "menu.week.newYear": "Capodanno",
+  "menu.week.valentine": "San Valentino",
+  "menu.week.stPatrick": "San Patrizio",
+  "menu.week.easter": "Pasqua",
+  "menu.week.midsummer": "Solstizio",
+  "menu.week.halloween": "Halloween",
+  "menu.week.christmas": "Natale",
+  "menu.week.winter": "Inverno",
   "menu.week.weekFairy": "Settimana delle fiabe",
   "menu.week.weekSpace": "Settimana dello spazio",
   "menu.week.until": "fino a domenica",
+  "menu.week.daysLeft": "ancora {n} giorni",
   "menu.week.lastDay": "ultimo giorno",
 
 } as const satisfies Record<keyof typeof deMenu, Msg>;
