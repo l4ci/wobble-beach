@@ -9,7 +9,7 @@ import { openCase } from './open-case';
  * never overlaps it. Hit areas are measured from geometry (border box plus the `::before` extender) and confirmed by
  * hit tests just inside each edge, so an ancestor clip that eats the extender fails too.
  */
-const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,.menu-style .btn,.menu-style input[type=range],.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button,.ach-claim,#pf-achfilter';
+const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,:is(.menu-style,.board) :is(.btn,.actions button),.menu-style :is(select,input:is([type=range],[type=text],[type=email])),.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button,.ach-claim';
 /** Per test title: controls that reach the full 44 px height, not only a neighbour's edge. The home's top row (#3080), Credits,
     the gold to collect and the filter of the achievements (#3088). */
 const FULL_HEIGHT: Record<string, string[]> = {
@@ -26,9 +26,11 @@ const CASES: Case[] = ['settings-default', ...['input', 'display', 'sound'].map(
   // Tilt slider, touch jump strip and Recalibrate.
   { id: 'settings-tilt-permission', click: '#settings-tab-input' },
   'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links', ...GOALS,
+  'pause-actions', 'team-setup', 'replays-list', 'career-fresh',   // screens and boards of #3078
   'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
 // On the smallest phone the gold to collect moves to the second line of a quest, below the help button.
-const VIEWPORTS = [{ width: 390, height: 844, cases: CASES }, { width: 844, height: 390, cases: CASES }, { width: 320, height: 568, cases: GOALS }];
+// The friends list and the cup room are measured where their content does not scroll by a few pixels.
+const VIEWPORTS = [{ width: 390, height: 844, cases: [...CASES, 'friends'] }, { width: 844, height: 390, cases: [...CASES, 'cup-room-host'] }, { width: 320, height: 568, cases: GOALS }];
 
 interface Box { left: number; top: number; right: number; bottom: number }
 interface InView { visible: Box; hit: Box; clip: Box }

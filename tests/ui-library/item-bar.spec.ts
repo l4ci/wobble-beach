@@ -44,7 +44,7 @@ for (const [width, height] of [[390, 844], [1280, 800]] as const) {
       const strip = content === 'part-colours', bar = height > width ? 90 : 84;   // upright: 44px targets (#2934)
       for (const state of ITEM_BAR_SHOWCASE_STATES) {
         const showcase = await barFacts(page, 'showcase', `${content}-${state}`);
-        // The bar's height is read rounded, in window pixels: 84 menu px (90 upright) times the factor (100.8 at 1280x800); both edges are rounded, so it can read 1 px less.
+        // The bar's height is read rounded, in window pixels: 84 menu px (90 upright) times the factor (100.8 at 1280x800); the browser draws the 2 px border as whole pixels, so 100 is right there.
         const k = await menuScale(page);
         if (state === 'too-dear') expect.soft(showcase.height, `${state}: room for earning guidance`).toBeGreaterThan(bar * k);
         else if (k === 1) expect.soft(showcase.height, `${state}: one bar height (#1683, PR #1745 review)`).toBe(bar);
