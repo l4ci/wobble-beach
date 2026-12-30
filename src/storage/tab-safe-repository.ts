@@ -2,7 +2,7 @@ import { KEYS } from './keys';
 import { decodeProfiles, unsupportedProfileSchema } from './profile-codec';
 import { decodeStats, encodeStats } from './stats-codec';
 import { decodeStreak } from './streak-codec';
-import { mergeTabProfiles, mergeTabStats, mergeTabStreak } from './tab-merge';
+import { keepHigher, mergeTabProfiles, mergeTabStats, mergeTabStreak, wroteOver } from './tab-merge';
 import type { KeyValueStore } from './kv-repository';
 import type { LockableSaveRepository, SaveRepository, SaveResult } from './repository';
 import type { InputCapabilities, InputSelection } from '../profile/input-selection';
@@ -21,11 +21,16 @@ export interface HeldGuestSave { profiles: Profile[]; stats: Record<string, Prof
  * between tabs: a tab that slept for a day is safe too. Without Web Locks the read, the merge and the write still run in
  * one task, so only two writes in the same instant could meet.
  *
+ * A tab of a version before this rule can still write old statistics over newer ones. Their totals are then below the ones this
+ * tab last saw: the higher values stay (`keepHigher`).
+ *
  * Only the guest save goes through here; an account save has its own conflict rules (`AccountRepository`).
  */
 export class TabSafeRepository implements LockableSaveRepository {
-  /** Stored text by key, as this tab last read or wrote it. */
-  private readonly seen = new Map<string, string>();
+  /** Stored text by key, as this tab last read or wrote it; null: there was none, which counts as an empty document. */
+  private readonly seen = new Map<string, string | null>();
+  /** Statistics to measure this tab's own changes from, where the stored text cannot serve: an old version wrote it. */
+  private readonly basis = new Map<string, ProfileStats>();
   /** Profiles another tab created, which this tab does not hold; and profiles another tab deleted, which it still holds. */
   private readonly foreign = new Set<string>();
   private readonly gone = new Set<string>();
@@ -67,7 +72,7 @@ export class TabSafeRepository implements LockableSaveRepository {
   }
 
   /** The guest's documents were saved elsewhere on behalf of this tab (`AccountRepository`, while an account choice is open). */
-  noteSaved(texts: Record<string, string>): void { for (const [key, text] of Object.entries(texts)) if (this.seen.has(key)) this.seen.set(key, text); }
+  noteSaved(texts: Record<string, string>): void { for (const [key, text] of Object.entries(texts)) if (this.seen.has(key)) this.remember(key, text); }
 
   /** The guarded documents over `repo`; a writer when `repo` is one. */
   private over(repo: SaveRepository): SaveRepository {
@@ -96,7 +101,8 @@ export class TabSafeRepository implements LockableSaveRepository {
         return saved(KEYS.stats(id), () => repo.saveStats(id, s));
       },
       saveStreak: async (level, s) => {
-        this.guard(() => this.takeStreak(level, s));
+        // The game saves a streak only when a match ended: 0 here is a loss, also when it was 0 before.
+        this.guard(() => this.takeStreak(level, s, true));
         return saved(KEYS.streak(level), () => repo.saveStreak(level, s));
       },
     };
@@ -104,13 +110,13 @@ export class TabSafeRepository implements LockableSaveRepository {
 
   /** A store that cannot be read cannot be compared; the write that follows reports the failure. */
   private guard<T>(run: () => T): T | null { try { return run(); } catch { return null; } }
+  /** Remembers the stored text; false when there is none. */
   private see(key: string): boolean {
-    const raw = this.guard(() => this.kv.get(key));
-    if (raw === null) return false;
-    this.seen.set(key, raw); return true;
+    return this.guard(() => { const raw = this.kv.get(key); this.remember(key, raw); return raw !== null; }) ?? false;
   }
+  private remember(key: string, text: string | null): void { this.seen.set(key, text); this.basis.delete(key); }
   /** The text of `key` before and now, when another tab changed it since this tab last looked; else null. */
-  private changed(key: string): { was: string; now: string } | null {
+  private changed(key: string): { was: string | null; now: string } | null {
     const now = this.kv.get(key), was = this.seen.get(key);
     return now === null || was === undefined || was === now ? null : { was, now };
   }
@@ -118,14 +124,18 @@ export class TabSafeRepository implements LockableSaveRepository {
   private takeStats(id: string, mine: ProfileStats): boolean {
     const key = KEYS.stats(id), text = this.changed(key);
     if (!text || !isJson(text.now, v => typeof v === 'object' && v !== null && !Array.isArray(v))) return false;
-    replace(mine, mergeTabStats(decodeStats(text.was), mine, decodeStats(text.now)));
-    this.seen.set(key, text.now); return true;
+    const base = this.basis.get(key) ?? decodeStats(text.was), stored = decodeStats(text.now), over = wroteOver(base, stored);
+    replace(mine, over ? keepHigher(mine, stored) : mergeTabStats(base, mine, stored));
+    this.remember(key, text.now);
+    // Another new tab restores the same totals, so they are no gain when they come back.
+    if (over) this.basis.set(key, keepHigher(base, stored));
+    return true;
   }
-  private takeStreak(level: number, mine: Streak): boolean {
+  private takeStreak(level: number, mine: Streak, played = false): boolean {
     const key = KEYS.streak(level), text = this.changed(key);
     if (!text) return false;
-    const read = (raw: string): Streak => { try { return decodeStreak(JSON.parse(raw)); } catch { return decodeStreak(null); } };
-    replace(mine, mergeTabStreak(read(text.was), mine, read(text.now)));
+    const read = (raw: string | null): Streak => { try { return decodeStreak(JSON.parse(raw ?? 'null')); } catch { return decodeStreak(null); } };
+    replace(mine, mergeTabStreak(read(text.was), mine, read(text.now), played));
     this.seen.set(key, text.now); return true;
   }
   /**
@@ -136,7 +146,7 @@ export class TabSafeRepository implements LockableSaveRepository {
     const now = this.kv.get(KEYS.identities), was = this.seen.get(KEYS.identities);
     if (now === null || was === undefined || (now === was && !this.foreign.size && !this.gone.size)) return null;
     if (unsupportedProfileSchema(now) || !isJson(now, Array.isArray)) return null;
-    const read = (raw: string): Profile[] => { let n = 0; return decodeProfiles(raw, null, () => `unnamed-${++n}`).profiles; };
+    const read = (raw: string | null): Profile[] => { let n = 0; return decodeProfiles(raw, null, () => `unnamed-${++n}`).profiles; };
     const base = read(was).filter(p => !this.foreign.has(p.id)), stored = read(now);
     const has = (list: Profile[], id: string): boolean => list.some(p => p.id === id);
     for (const p of stored) if (!has(base, p.id) && !has(mine, p.id)) this.foreign.add(p.id);

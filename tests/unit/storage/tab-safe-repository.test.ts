@@ -83,6 +83,73 @@ describe('a guest save in two tabs', () => {
     expect(JSON.parse(map.get('bv.streak.1')!)).toEqual({ cur: 0, best: 6 });
   });
 
+  it('keeps the bot streak another tab started when both opened before the first one', async () => {
+    const b = browser(), a = b.tab(), late = b.tab(), mine = await a.loadStreak(1), theirs = await late.loadStreak(1);
+    Object.assign(mine, { cur: 5, best: 5 }); await a.saveStreak(1, mine);
+    Object.assign(theirs, { cur: 1, best: 1 }); await late.saveStreak(1, theirs);
+    expect(JSON.parse(b.map.get('bv.streak.1')!)).toEqual({ cur: 6, best: 6 });
+  });
+
+  it('keeps the first profile of each of two tabs that opened without a save', async () => {
+    const b = browser(), a = b.tab(), late = b.tab();
+    await a.loadProfiles(); await late.loadProfiles();
+    const mine = [profile('a')], theirs = [profile('b')], st = stats({ games: 5 });
+    await a.saveProfiles(mine, 'a'); await a.saveStats('a', st);
+    await late.saveProfiles(theirs, 'b'); await late.saveStats('b', stats());
+    st.games++; await a.saveStats('a', st); await a.saveProfiles(mine, 'a');
+    expect((JSON.parse(b.map.get('bv.identities')!) as Profile[]).map(p => p.id).sort()).toEqual(['a', 'b']);
+    expect(b.read('a').games).toBe(6);
+  });
+
+  describe('beside a tab of a version that does not merge', () => {
+    const played = { games: 30, wins: 20, losses: 5, xp: 900, gold: 600, goldEarned: 3000, streak: 4, bestStreak: 7, rewardLevel: 5 };
+    /** What the old version writes: its own memory from before, plus one match. */
+    const oldWrite = JSON.stringify(stats({ games: 11, wins: 7, gold: 105, goldEarned: 2005, xp: 60 }));
+
+    it('keeps the higher totals and adds only what was played since', async () => {
+      const { other, map, read } = await twoTabs();
+      Object.assign(other.stats, played); await other.repo.saveStats('a', other.stats);
+      map.set('bv.stats.a', oldWrite);
+      other.repo.takeIn({ profiles: [], stats: { a: other.stats }, streaks: {} });
+      expect(other.stats).toMatchObject(played);
+      other.stats.games++; other.stats.gold += 5; other.stats.goldEarned! += 5;
+      await other.repo.saveStats('a', other.stats);
+      expect(read('a')).toMatchObject({ ...played, games: 31, gold: 605, goldEarned: 3005 });
+    });
+
+    it('counts the restored totals once when two new tabs are open', async () => {
+      const { old: second, other: first, map, read } = await twoTabs();
+      const look = (tab: typeof first) => tab.repo.takeIn({ profiles: [], stats: { a: tab.stats }, streaks: {} });
+      Object.assign(first.stats, played); await first.repo.saveStats('a', first.stats); look(second);
+      map.set('bv.stats.a', oldWrite); look(first); look(second);
+      first.stats.games++; await first.repo.saveStats('a', first.stats); look(second);
+      second.stats.games++; await second.repo.saveStats('a', second.stats); look(first);
+      expect(read('a')).toMatchObject({ ...played, games: 32 });
+      expect(first.stats).toEqual(read('a'));
+    });
+
+    it('still takes in less gold when the other tab bought something', async () => {
+      const { old, other, read } = await twoTabs();
+      other.stats.gold -= 60; await other.repo.saveStats('a', other.stats);
+      old.stats.games++; await old.repo.saveStats('a', old.stats);
+      expect(read('a')).toMatchObject({ gold: 40, games: 11 });
+    });
+  });
+
+  it('ends the run of the other tab with a loss at streak 0', async () => {
+    const lost = mergeTabStats(stats({ losses: 1 }), stats({ losses: 2 }), stats({ losses: 1, streak: 5, bestStreak: 5, rewardStreak: 5 }));
+    expect(lost).toMatchObject({ streak: 0, bestStreak: 5, rewardStreak: 0 });
+    const idle = mergeTabStats(stats(), stats({ games: 1, wins: 1 }), stats({ streak: 5, rewardStreak: 5 }));
+    expect(idle).toMatchObject({ streak: 5, rewardStreak: 5 });
+    // A lost Bonus Run match counts a loss and leaves the streak as it is.
+    expect(mergeTabStats(stats({ streak: 2 }), stats({ streak: 2, losses: 1 }), stats({ streak: 5 })).streak).toBe(5);
+
+    const b = browser({ 'bv.streak.1': '{"cur":0,"best":4}' }), a = b.tab(), other = b.tab(), mine = await a.loadStreak(1), theirs = await other.loadStreak(1);
+    Object.assign(theirs, { cur: 5, best: 5 }); await other.saveStreak(1, theirs);
+    await a.saveStreak(1, mine);
+    expect(JSON.parse(b.map.get('bv.streak.1')!)).toEqual({ cur: 0, best: 5 });
+  });
+
   it('keeps the items, the name and the profiles of both tabs, also in the save after', async () => {
     const { old, other, map } = await twoTabs();
     other.profiles[0]!.inventory.push('cap'); other.profiles[0]!.name = 'Other'; other.profiles.push(profile('b'));
