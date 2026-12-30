@@ -1,7 +1,7 @@
 import { ARENA_ACTORS } from '../../../src/config/arena-actors';
 import type { ArenaExtra } from '../../../src/config/arena-extras';
 import { REACTION_IDS } from '../../../src/config/reactions';
-import { OPEN_WEEKS } from '../../../src/data/theme-weeks.ts';
+import type { ThemeWeekId } from '../../../src/config/sky';
 import { ARENAS } from '../../../src/config/arenas';
 import { arenaAllows, hasSea } from '../../../src/config/arena-visitors';
 import { GIMMICKS } from '../../../src/fx/gimmicks/table';
@@ -13,6 +13,10 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 19;
 export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'fish', 'jellyfish', 'octopus', 'worm', 'crab', 'clam', 'starfish', 'hermitCrab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'bats', 'hedgehog', 'pumpkins', 'fireworks', 'heartBirds', 'rainbow', 'fireflies', 'santa', 'partyCrab', 'bunny', 'snowman'] as const;
+/** The weeks with a decoration (`WEEK_DECOR`), also those that are not open yet. */
+export const DECORATED_WEEKS = ['weekFairy', 'weekSpace'] as const satisfies readonly ThemeWeekId[];
+/** Moon Base in Space Week on these screens: its flag and telescope follow the screen and keep clear of the poles. 1180 x 820 has no room for the telescope. */
+export const WEEK_SCREENS = [[390, 844], [768, 1024], [844, 390], [1180, 820], [1280, 800], [1920, 1080]] as const;
 /** Arena and sea gimmick pairs, one state each: the kind at its three distances in the water of the arena. */
 export const SEA_DISTANCE_STATES = ARENAS.filter(arena => hasSea(arena)).flatMap(arena => VISITORS.filter(id => GIMMICKS[id].layer === 'sea' && arenaAllows(arena, id)).map(id => `${arena}-${id}`));
 /** Arena and actor pairs, one state each. */
@@ -44,7 +48,7 @@ export const caseDecls = [
   kase('canvas-hud-match-point', 'desktop', 'phone'),
   kase('canvas-hud-resume', 'desktop', 'phone', 'phone-landscape', 'reduced-motion'),
   kase('canvas-hud-live', 'zoom-announcement', 'set-announcement', 'message', 'reason', 'streak-line', 'score-pulse', 'ball-above', 'ball-above-rotated', 'ball-above-score', 'ball-safe-area', 'ball-in-view', 'ball-left-edge', 'ball-right-edge', 'time-left', 'time-next-point', 'catch-up', 'speed-up', 'dark-player'),
-  kase('canvas-arena-weeks', ...OPEN_WEEKS.flatMap(week => ['noon', 'dusk', 'night'].map(day => `${week}-${day}`))),
+  kase('canvas-arena-weeks', ...DECORATED_WEEKS.flatMap(week => ['noon', 'dusk', 'night'].map(day => `${week}-${day}`)), ...WEEK_SCREENS.map(([w, h]) => `weekSpace-${w}x${h}`)),
   kase('canvas-arenas', ...ARENAS.flatMap(arena=>DAYS.map(day=>`${arena}-${day}`))),
   kase('canvas-arena-actors', ...ACTOR_STATES),
   kase('canvas-arena-extras', ...EXTRA_STATES),

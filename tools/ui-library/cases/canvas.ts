@@ -1,8 +1,7 @@
-import { OPEN_WEEKS } from '../../../src/data/theme-weeks';
 import { artworkGroup } from './registry';
 import { extraAtRest } from '../../../src/config/arena-extras';
 import { ARENAS } from '../../../src/config/arenas';
-import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, EXTRA_POSES, EXTRA_STATES, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS } from './canvas.decl';
+import { ACTOR_STATES, ARENA_SCREEN_STATES, ARENA_SCREENS, decl, DECORATED_WEEKS, EXTRA_POSES, EXTRA_STATES, REACTION_STATES, SEA_DISTANCE_STATES, VISITORS, WEEK_SCREENS } from './canvas.decl';
 export { order } from './canvas.decl';
 import type { FixtureContext, LibraryCase, StateExpectation } from '../types';
 import type { Daytime } from '../../../src/data/daytime';
@@ -258,17 +257,24 @@ const canvasArenas: LibraryCase = {
 
 const canvasArenaWeeks: LibraryCase = {
   ...decl('canvas-arena-weeks'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Arenas in a theme week', group: artworkGroup,
-  description: 'Each open theme week decorates one arena at its outer edges (#2950). The decoration is part of the cached picture and does not move. Purist and the switch for extras turn it off.',
+  description: 'Each theme week decorates one arena at its outer edges (#2950). The decoration is part of the cached picture and does not move. Purist and the switch for extras turn it off.',
   sources: [{ file: 'src/render/arenas/week-decor.ts', symbol: 'WEEK_DECOR' }],
   owners: ['backdrop'], obligations: [], capabilities: 'Production arena with the week pinned.',
   expectations: decl('canvas-arena-weeks').states.map(state=>({state,selector:`canvas[data-week="${state}"][data-drawn="true"]`})),
   async mount(){
     const [{drawArena,forgetArena},{seededRng},{WEEK_DECOR}]=await Promise.all([import('../../../src/render/arenas'),import('../../../src/sim/rng'),import('../../../src/render/arenas/week-decor')]);
     const grid=sheet('Theme weeks'),owner=createFxState();
-    for(const week of OPEN_WEEKS)for(const daytime of ['noon','dusk','night'] as const){
+    for(const week of DECORATED_WEEKS)for(const daytime of ['noon','dusk','night'] as const){
       const {canvas,paint}=figure(grid,'week',`${week}-${daytime}`,640,384);
       paint.setTransform(.64,0,0,.64,64,0);
       drawArena(paint,{id:WEEK_DECOR[week]!.arena,owner,identity:0,reduced:true,week},{view:{...fullView(.64),ox:64,x0:-100,x1:900},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],sandTex:canvas,rng:seededRng(490),daytime});
+      drawn(canvas);
+    }
+    for(const [w,h] of WEEK_SCREENS){
+      const px=Math.min(1,640/w),s=Math.min(w/800,h/600)*px,ox=(w*px-800*s)/2,oy=(h*px-600*s)/2;
+      const {canvas,paint}=figure(grid,'week',`weekSpace-${w}x${h}`,Math.round(w*px),Math.round(h*px));
+      paint.setTransform(s,0,0,s,ox,oy);
+      drawArena(paint,{id:'moon',owner,identity:0,reduced:true,week:'weekSpace'},{view:{s,ox,oy,dpr:1,x0:-ox/s,x1:800+ox/s,y0:-oy/s,y1:600+oy/s},fx:{...BACKDROP_FX,gimmicks:true,clouds:true},frame:0,sunFlash:0,flagFlapT:[0,0],clouds:[],glitter:[],gimmicks:[],actors:[],extra:extraAtRest('flower'),sandTex:canvas,rng:seededRng(490),daytime:'noon'});
       drawn(canvas);
     }
     forgetArena(owner);
