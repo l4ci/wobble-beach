@@ -199,6 +199,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   let kept: Spare[] = [];
   let spare: Spare | null = null, fetching = false, wasOffline = false;
   let lastFailure: TicketFailure | null = null;
+  /** The run whose request `lastFailure` answers: a refused place says nothing about another run (#3093). */
+  let failedRun: number | undefined;
   let ticketGeneration = 0;
   const taken = new Map<string, Taken>();
   /** The ticket in `taken`, when a bot match plays on it. */
@@ -214,8 +216,8 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   const claimNow = (req: LocalTicketRequest): string | null => { try { return claimOf(req, deps.declared(0), req.profiles[1] === null ? null : deps.declared(1)); } catch { return null; } };
   const wanted = (mode: GameMode): boolean => isTicketMode(mode) && !!issuer?.wanted();
   /** Remembers why this start has no ticket, so a final refusal never becomes an offline notice. */
-  const fail = (f: TicketFailure, what = ''): void => {
-    wasOffline = f.offline; lastFailure = f;
+  const fail = (f: TicketFailure, what = '', runSeed?: number): void => {
+    wasOffline = f.offline; lastFailure = f; failedRun = runSeed;
     log.warn(`match ticket: not issued (${what}${f.why}), local matches are not verified for now`);
   };
   /**
@@ -301,7 +303,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const got = await issuer.issue({ mode: req.mode, rules: req.rules, level: req.level, initialFrame: req.initialFrame, declared: d0, profiles: req.profiles, declared1: d1, personality: req.personality, ...(req.bracketId ? { bracketId: req.bracketId } : {}), ...(req.event ? { event: req.event } : {}), ...(req.career ? { career: req.career } : {}), ...(req.runSeed === undefined ? {} : { runSeed: req.runSeed }) });
     // a cancelled start gives its late ticket back
     if (generation !== ticketGeneration) { if (got.kind !== 'failed') giveBack(got.ticket.id, account); return; }
-    if (got.kind === 'failed') { fail(got.failure); return; }
+    if (got.kind === 'failed') { fail(got.failure, '', req.runSeed); return; }
     wasOffline = false; lastFailure = null;
     const t = got.ticket;
     if (got.kind === 'issued') {
@@ -400,7 +402,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (!req || !s || s.seed !== null) return;
     if (s.marked && !wanted(req.mode)) return;   // no mark was sent for this start: the failure that stopped requests stands
     if (!s.marked) { remove(s); giveBack(s.grant.id, s.account); }
-    fail(s.markFailure ?? { why: 'start-mark-timeout', status: 0, offline: true }, 'start mark: ');
+    fail(s.markFailure ?? { why: 'start-mark-timeout', status: 0, offline: true }, 'start mark: ', s.req.runSeed);
   }
   /** The wait of a start for the seed of the fitting spare it is about to play (#2706), or null when there is nothing to wait for. */
   function seedWait(snap: StartSnapshot): Promise<void> | null {
@@ -433,6 +435,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     if (!snap.ticketing) return { kind: 'now', ticket: null, unpaid: false };
     if (unknownRun(snap)) return { kind: 'now', ticket: null, unpaid: false, blocked: true, runWaits: true };
     unseeded(snap.req);
+    if (lastFailure?.why === MATCH_ERROR_CODES.runOrder.error && failedRun !== snap.req?.runSeed) lastFailure = null;
     // Regular bot practice stays available during known outages. Only network failures are called offline; an HTTP outage
     // carries its refusal instead. Disabled verification keeps the existing shadow rewards. Career and a Bonus Run (#3118) always need a ticket.
     const bot = verifiedBot(snap), isRun = snap.req?.runSeed !== undefined, ordinaryBot = bot && snap.req?.career === undefined && !isRun;
