@@ -30,10 +30,16 @@ export class TabSafeRepository implements LockableSaveRepository {
   private readonly foreign = new Set<string>();
   private readonly gone = new Set<string>();
   private readonly direct: SaveRepository;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly inner: LockableSaveRepository, private readonly kv: KeyValueStore) { this.direct = this.over(inner); }
 
-  withWriteLock<T>(run: (writer: SaveRepository) => Promise<T>): Promise<T> { return this.inner.withWriteLock(writer => run(this.over(writer))); }
+  /** One write of this tab at a time, also without Web Locks: an overlapping one would take this tab's own write for another tab's. */
+  withWriteLock<T>(run: (writer: SaveRepository) => Promise<T>): Promise<T> {
+    const result = this.queue.then(() => this.inner.withWriteLock(writer => run(this.over(writer))));
+    this.queue = result.catch(() => {});
+    return result;
+  }
 
   loadSettings(defaults?: Settings): Promise<Settings | null> { return this.inner.loadSettings(defaults); }
   loadTourPlayers(): Promise<TourPlayerSeed[] | null> { return this.inner.loadTourPlayers(); }

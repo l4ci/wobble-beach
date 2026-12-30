@@ -58,6 +58,15 @@ describe('a guest save in two tabs', () => {
     expect(read('a').gold).toBe(557);
   });
 
+  it('never takes its own write for one of another tab when saves overlap without a browser lock', async () => {
+    const { old, other, read } = await twoTabs();
+    const saves = [1, 2, 3].map(() => { other.stats.games++; return other.repo.saveStats('a', other.stats); });
+    await Promise.all(saves);
+    old.stats.games++;
+    await Promise.all([old.repo.saveStats('a', old.stats), old.repo.saveStats('a', old.stats)]);
+    expect(read('a').games).toBe(14);
+  });
+
   it('writes the save of a single tab as it is', async () => {
     const { old, map } = await twoTabs();
     old.stats.gold = 3; old.stats.games = 0;
