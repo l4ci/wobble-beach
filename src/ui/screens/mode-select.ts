@@ -302,7 +302,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     if (back && !el.hidden) el.querySelector<HTMLElement>(`#${back}`)?.focus();
   }
   ctx.router.onShown(id => {
-    if (id === 'm-step1') closed = true;
+    if (id === 'm-step1') { closed = true; delete el.dataset.returnFocus; }   // a match that started here ends on the home screen
     if (id !== 'm-sub') return;
     renderTabs(); closed = false;
     askPlaytest();

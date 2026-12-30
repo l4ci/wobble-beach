@@ -5,7 +5,7 @@ import { fakeDom } from './fake-dom';
 import { fakePorts } from './fake-ports';
 
 vi.mock('../../../src/ui/components/weekend-bonus', () => ({ mountWeekendBonus: () => ({ render() {} }) }));
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function home() {
   const parts = [{ inert: false }, { inert: false }];
@@ -21,13 +21,23 @@ function home() {
 
 describe('the home screen under the PLAY panel (#3084)', () => {
   it('PLAY opens the panel, and a second press closes it and keeps the focus (AC-1, AC-8)', () => {
+    vi.useFakeTimers();
     const h = home();
     h.play.fire('click');
     expect([h.show.mock.calls, h.expanded()]).toEqual([[['m-sub']], 'true']);
     h.play.fire('click');
+    expect(h.back, 'the second press of a double click').not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    h.play.fire('click');
+    h.play.fire('click');
     expect(h.back).toHaveBeenCalledOnce();
     expect(h.expanded()).toBe('false');
     expect(h.focus).toHaveBeenCalledOnce();
+  });
+  it('PLAY works at once after another way closed the panel (#3130)', () => {
+    const h = home();
+    h.play.fire('click'); h.show('m-step1'); h.play.fire('click');
+    expect([h.expanded(), h.back.mock.calls.length]).toEqual(['true', 0]);
   });
   it('everything but the bar is out of reach while the panel is open (AC-12)', () => {
     const h = home();

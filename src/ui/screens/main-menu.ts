@@ -5,6 +5,7 @@ import { weekBall } from '../../data/balls';
 import { runningWeek } from '../../data/theme-weeks';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { mountWeekendBonus } from '../components/weekend-bonus';
+import { closePopups } from '../components/modal-popup';
 import { goalClaims, goalClaimSum } from '../components/goal-claims';
 import type { EconomyPorts } from '../contracts/economy';
 import { againMode, firstMatchDue, type AgainMode } from '../../profile/play-history';
@@ -52,6 +53,8 @@ export function inventoryTile(profile: Profile | null): { locked: boolean; title
   return { locked, title: locked ? t('menu.main.inventoryLockedTitle') : t('menu.main.inventory') };
 }
 
+/** Two presses on PLAY within this time are one: the usual limit of a double click. */
+const DOUBLE_PRESS_MS = 500;
 const ICON = (fill: string, body: string): string => `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${fill}${body}</svg>`;
 const NAV_ICONS = {
   wardrobe: ICON('<path class="ic-fill" style="fill:#ff7a1a" d="M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/>', '<path d="M8 7V5a4 4 0 0 1 8 0v2M6 8Q6 6 9 6h6q3 0 3 2l1 11q0 2-2 2H7q-2 0-2-2z"/><path d="M8 13h8v5H8zM9 9h6"/>'),
@@ -299,6 +302,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   function openPlay(): void { ctx.screens.modeSelect.render(); ctx.router.show('m-sub'); }
   /** Under the PLAY panel (#3084) only the bar stays in reach. A closed panel gives the focus back to PLAY, whatever the bar opened meanwhile. */
   function cover(on: boolean): void {
+    if (on) closePopups(el);   // browser Forward opens the panel over one; before the parts below get inert, which a closing popup lifts
     covered = on;
     el.classList.toggle('covered', on);
     $('m-playbig').setAttribute('aria-expanded', String(on));
@@ -311,7 +315,15 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     if (closed) $('m-playbig').focus();
   });
   // A new player's first PLAY starts the first career match, an Easy one-set bot, without the play screen (#2160).
-  $('m-playbig').addEventListener('click', () => { if (covered) $('m-sub-back').click(); else if (ctx.career && firstMatchDue(ctx.session)) startNextCareer(ctx.career, ctx.session); else openPlay(); });
+  // PLAY stays in place under the panel: the second press of a double click or a double tap would undo the first.
+  let pressed: 'opened' | 'closed' | null = null, pressTimer: ReturnType<typeof setTimeout> | undefined;
+  $('m-playbig').addEventListener('click', () => {
+    if (pressed === 'closed' || (pressed === 'opened' && covered)) return;
+    if (!covered && ctx.career && firstMatchDue(ctx.session)) { startNextCareer(ctx.career, ctx.session); return; }
+    pressed = covered ? 'closed' : 'opened';
+    clearTimeout(pressTimer); pressTimer = setTimeout(() => { pressed = null; }, DOUBLE_PRESS_MS);
+    if (covered) $('m-sub-back').click(); else openPlay();
+  });
   // The weekly event (#1115, #3084): its details open here. A search or a room that starts in them leads back to their control.
   const events = ctx.weeklyEvent;
   /** The event has one button at a time: its board of the signpost (#3083) or the event button. A new player's signpost has no such board. */

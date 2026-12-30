@@ -6,9 +6,9 @@ import { openPlay, settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
-/** The built app with a player whose last match had `last` as its tile; the clock stands on a weekday. */
-async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash = '', preset = PRESETS.player } = {}): Promise<void> {
-  await page.clock.setFixedTime(Date.parse('2026-11-19T12:00:00Z'));
+/** The built app with a player whose last match had `last` as its tile; the clock stands on a weekday unless `now` says otherwise. */
+async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash = '', preset = PRESETS.player, now = '2026-11-19T12:00:00Z' } = {}): Promise<void> {
+  await page.clock.setFixedTime(Date.parse(now));
   await seedPage(page, { preset }, last => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...st, lastPlayedMode: last ? 'bot' : null, lastPlayTile: last ?? undefined, playCounts: last ? { bot: 5 } : {} }));
@@ -16,6 +16,8 @@ async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash
   await page.goto(`/dist/${lang}/index.html${hash}`);
   if (!hash) await settleHome(page);
 }
+/** A press on PLAY sooner than this after the one before belongs to it (main-menu.ts). */
+const DOUBLE_PRESS = 600;
 const panel = (page: Page) => page.locator('#m-sub');
 const tab = (page: Page, id: 'online' | 'solo' | 'two' | 'playtest') => page.locator(`#play-tab-${id}`);
 const chosen = (page: Page) => page.locator('#m-sub [aria-current="true"]');
@@ -54,7 +56,7 @@ test('#3084 AC-8: PLAY, the close button, Escape, Back and a tap beside the pane
   await boot(page);
   await openPlay(page);
   const ways: [string, () => Promise<unknown>][] = [
-    ['PLAY', () => page.click('#m-playbig')], ['close button', () => page.click('#m-sub-back')], ['Escape', () => page.keyboard.press('Escape')],
+    ['PLAY', async () => { await page.waitForTimeout(DOUBLE_PRESS); await page.click('#m-playbig'); await page.waitForTimeout(DOUBLE_PRESS); }], ['close button', () => page.click('#m-sub-back')], ['Escape', () => page.keyboard.press('Escape')],
     ['Back', () => page.goBack()], ['tap beside', () => page.mouse.click(page.viewportSize()!.width / 2, 80)],
   ];
   for (const [name, close] of ways) {
@@ -71,6 +73,46 @@ test('#3084 AC-8: PLAY, the close button, Escape, Back and a tap beside the pane
   await page.goForward();
   await expect(panel(page)).toBeVisible();
   await page.goBack();
+  await expect(panel(page)).toBeHidden();
+});
+
+test('#3130: a double press on PLAY is one press, and a held Enter too @desktop @mobile', async ({ page, hasTouch }) => {
+  await boot(page);
+  const play = page.locator('#m-playbig'), box = (await play.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const twice = async () => { if (hasTouch) { await page.touchscreen.tap(x, y); await page.touchscreen.tap(x, y); } else await page.mouse.dblclick(x, y); };
+  await twice();
+  await expect(panel(page)).toBeVisible();
+  await expect(play).toHaveAttribute('aria-expanded', 'true');
+  await page.waitForTimeout(DOUBLE_PRESS);
+  await twice();
+  await expect(panel(page)).toBeHidden();
+  await expect(play).toHaveAttribute('aria-expanded', 'false');
+  await page.waitForTimeout(DOUBLE_PRESS);
+  await play.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(panel(page)).toBeVisible();
+});
+
+for (const [name, opener, popup, now] of [
+  ['weekly event', EVENT_CONTROL, '#weekly-event-details', '2026-11-19T12:00:00Z'],
+  ['profile menu', '#m-profile1', '#m-profiles', '2026-11-19T12:00:00Z'],
+  ['weekend medal', '#m-step1 .weekend-bonus', '#m-step1-weekend-details', '2026-11-21T12:00:00Z'],
+] as const) test(`#3130: the ${name} of the home screen closes when Forward opens the panel @desktop @mobile`, async ({ page }) => {
+  await boot(page, 'bot', { preset: PRESETS.playerSignpost, now });
+  await openPlay(page);
+  await page.goBack();
+  await expect(panel(page)).toBeHidden();
+  await page.click(opener);
+  await expect(page.locator(popup)).toBeVisible();
+  await page.goForward();
+  await expect(panel(page)).toBeVisible();
+  await expect(page.locator(popup)).toBeHidden();
+  await expect(page.locator('.home-quick')).toHaveJSProperty('inert', true);
+  await page.click('#play-tab-two');
+  await expect(tab(page, 'two')).toHaveAttribute('aria-selected', 'true');
+  await page.waitForTimeout(DOUBLE_PRESS);
+  await page.click('#m-playbig');
   await expect(panel(page)).toBeHidden();
 });
 
@@ -128,7 +170,7 @@ test('#3084 AC-11: the event button opens the details on the home screen; the pa
 });
 
 // AC-6 and AC-13: one height, the rows, no name cut or broken in a word, 44 px targets; in every language and on every device shape.
-for (const [name, width, height, rows] of [['desktop', 1280, 800, 1], ['phone', 390, 844, 2], ['small phone', 320, 568, 2], ['landscape', 844, 390, 1], ['small landscape', 667, 375, 1], ['low landscape', 640, 360, 1]] as const) {
+for (const [name, width, height, rows] of [['desktop', 1280, 800, 1], ['phone', 390, 844, 2], ['small phone', 320, 568, 2], ['landscape', 844, 390, 1], ['small landscape', 667, 375, 1], ['low landscape', 640, 360, 1], ['lowest landscape', 568, 320, 1]] as const) {
   test(`#3084 AC-6/AC-13: same height in every tab, ${rows} row(s), names whole in 8 languages on a ${name} ${width}x${height} @desktop`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const lang of ['en', 'de', 'es', 'fr', 'it', 'pl', 'da', 'tr']) {

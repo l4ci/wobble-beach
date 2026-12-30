@@ -71,6 +71,13 @@ describe('the PLAY panel (#3084)', () => {
     p.popTo('m-sub');
     expect([p.tab(), p.chosen()]).toEqual(['solo', ['bot']]);
   });
+  it('forgets the tile to return to as well, so the keyboard lands on the yellow mode (#3130)', () => {
+    const p = panel({ last: 'career' });
+    p.press('online'); p.$('oc-friend').click();
+    p.router.show('m-step1');
+    p.popTo('m-sub');
+    expect((MODE_SELECT_DEF.primary as (root: HTMLElement) => HTMLElement | null)(p.modes.el)?.id).toBe('mode-career');
+  });
   it('a return target from elsewhere opens its tab (Again after a failed search)', () => {
     const p = panel({ last: 'bot', reach: 'unreachable' });
     p.router.show('m-step1'); p.modes.returnFocus('oc-retry'); p.popTo('m-sub');
