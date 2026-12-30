@@ -71,9 +71,9 @@ To open a week, add its ball or balls (Shell, 110 gold, `season` set to the week
 | Fairy Tale | April 19 to 25 | April 24 to 30 | yes |
 | Space | May 17 to 23 | May 15 to 21 | yes |
 | Ocean | July 19 to 25 | July 17 to 23 | yes |
-| Champions | August 16 to 22 | not dated yet | no |
-| Superhero | September 13 to 19 | not dated yet | no |
-| Time Travel | November 8 to 14 | not dated yet | no |
+| Champions | August 16 to 22 | August 14 to 20 | yes |
+| Superhero | September 13 to 19 | September 11 to 17 | yes |
+| Time Travel | November 8 to 14 | November 6 to 12 | yes |
 
 ## Contact sheet and quality checks
 

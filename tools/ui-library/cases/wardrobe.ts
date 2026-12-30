@@ -178,6 +178,9 @@ const wardrobeShowcases: LibraryCase[] = [
   ...([
     ['weekSpace', 'space', 'Space Week', 'Comet, which is also the picture of the category, and Ice Comet'],
     ['weekOcean', 'ocean', 'Ocean Week', 'Porthole, which is also the picture of the category, and Pearl'],
+    ['weekChampions', 'champions', 'Champions Week', 'Rosette, which is also the picture of the category'],
+    ['weekHeroes', 'superhero', 'Superhero Week', 'Masked Ball, which is also the picture of the category'],
+    ['weekTime', 'time', 'Time Travel Week', 'Pocket Watch, which is also the picture of the category'],
   ] as const).map(([week, id, name, ballText]): LibraryCase => {
     const balls = BALL_ITEMS.filter(ball => ball.season === week), two = balls.length > 1;
     return {

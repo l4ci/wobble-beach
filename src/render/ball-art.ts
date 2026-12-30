@@ -274,4 +274,34 @@ export const BALL_ART = {
     path(ctx, 'M-13 10L-7 21M-4.5 12L-2.5 22M4.5 12L2.5 22M13 10L7 21', null, '#c93f69', 1.6);
     dot(ctx, 0, 2, 9.4, '#fdf7ee', INK, 1.8); path(ctx, 'M-6 5Q-1 10 6 6Q3 12-2 10Q-5 9-6 5Z', '#d9cbe6'); oval(ctx, -3, -2, 2.8, 1.9, -0.6, '#ffffff');
   }) },
+  'ball:rosette': { draw: ball(ctx => {                     // Rosette: a red pleated prize ribbon with a gold star and two tails
+    dot(ctx, 0, 0, 29, '#ffffff'); dot(ctx, 0, 0, 26.2, '#2466dd');
+    path(ctx, 'M-9 6L-17 24L-9.6 21.6L-4.4 28L1 8Z', '#ff4153', INK, 1.8); path(ctx, 'M9 6L17 24L9.6 21.6L4.4 28L-1 8Z', '#ff4153', INK, 1.8);
+    at(ctx, 0, -3.8, 0, 1.2, () => {
+      dot(ctx, 0, 0, 17.4, INK);
+      spin(ctx, 12, i => path(ctx, 'M0 0L-4.2-15.4Q0-18.6 4.2-15.4Z', i % 2 ? '#ff2f45' : '#ffffff'));
+      dot(ctx, 0, 0, 11, '#ffcf33', INK, 1.7);
+      polygon(ctx, Array.from({ length: 10 }, (_, i) => [Math.sin(i * TAU / 10) * (i % 2 ? 3.7 : 8.4), 0.6 - Math.cos(i * TAU / 10) * (i % 2 ? 3.7 : 8.4)]).flat(), '#ffffff', '#9a5a00', 1.2);
+    });
+  }) },
+  'ball:maskedball': { draw: ball(ctx => {                  // Masked Ball: a hero mask with a knot on a comic burst
+    dot(ctx, 0, 0, 29, '#ff7a1c'); dot(ctx, 0, 0, 26.4, '#ffe14a');
+    spin(ctx, 9, () => path(ctx, 'M0 0L-4.6-27L4.6-27Z', '#ffb52b'));
+    path(ctx, 'M16-4L28-15L26-4L29 5L17 4Z', '#4a2bd0', INK, 1.8);
+    path(ctx, 'M0-5.4Q8-14 19-10.4Q24.6-7 22.4 2Q19 12.4 10 12.4Q3 12 0 5Q-3 12-10 12.4Q-19 12.4-22.4 2Q-24.6-7-19-10.4Q-8-14 0-5.4Z', '#4a2bd0', INK, 2.2);
+    path(ctx, 'M3.6 2.4Q8-7 18-5.4Q19 5.4 10 7.4Q4.6 7.2 3.6 2.4Z', '#ffffff', INK, 1.4); path(ctx, 'M-3.6 2.4Q-8-7-18-5.4Q-19 5.4-10 7.4Q-4.6 7.2-3.6 2.4Z', '#ffffff', INK, 1.4);
+    dot(ctx, 10.4, 1.4, 2.9, INK); dot(ctx, -10.4, 1.4, 2.9, INK);
+    path(ctx, 'M-8 17.4Q0 22.6 8 17.4', null, INK, 2.6);
+  }) },
+  'ball:pocketwatch': { draw: ball(ctx => {                 // Pocket Watch: a gold case with a crown, a cream face, blue hands
+    dot(ctx, 0, 0, 29, '#d9c6ff'); dot(ctx, 0, 0, 26.6, '#5a35c9');
+    ctx.beginPath(); ctx.arc(0, -21.6, 4.4, 0, TAU); ctx.strokeStyle = INK; ctx.lineWidth = 5.4; ctx.stroke(); ctx.strokeStyle = '#ffc93c'; ctx.lineWidth = 2.6; ctx.stroke();
+    path(ctx, 'M-4.6-20H4.6V-14H-4.6Z', '#ffc93c', INK, 1.6);
+    dot(ctx, 0, 4.4, 22, '#ffc93c', INK, 2); dot(ctx, 0, 4.4, 17.8, '#fffaf0', '#a86a00', 1.8);
+    at(ctx, 0, 4.4, 0, 1, () => {
+      spin(ctx, 12, i => i % 3 ? line(ctx, 0, -15.4, 0, -13.8, INK, 1.2) : line(ctx, 0, -14.6, 0, -11.6, INK, 2.8));
+      line(ctx, 0, 0, -6.4, -5.4, '#1f4fd8', 4); line(ctx, 0, 0, 7.6, -8.2, '#1f4fd8', 3); dot(ctx, 0, 0, 2.6, '#f0394a');
+    });
+    path(ctx, 'M-19.6 0Q-17.6-9-10-14', null, '#fff3c0', 2);
+  }) },
 } satisfies Partial<Record<BallId, BallStyle>>;

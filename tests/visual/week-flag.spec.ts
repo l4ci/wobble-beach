@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
+import { OPEN_WEEKS } from '../../src/data/theme-weeks';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
 
@@ -9,6 +10,11 @@ const LANGS = ['da', 'de', 'en', 'es', 'fr', 'it', 'pl', 'tr'];
 const SLOGANS = Object.fromEntries(LANGS.map(lang => {
   const source = readFileSync(new URL(`../../src/i18n/lang/${lang}/menu.ts`, import.meta.url), 'utf8');
   return [lang, [...source.matchAll(/['"]menu\.main\.tagline\.\w+['"]\s*:\s*(?:"([^"]*)"|'((?:[^'\\]|\\.)*)')/g)].map(m => (m[1] ?? m[2]!).replaceAll("\\'", "'"))];
+}));
+/** The names of all open weeks: the flag must keep clear with each of them, not only with that of the week in the test. */
+const NAMES = Object.fromEntries(LANGS.map(lang => {
+  const source = readFileSync(new URL(`../../src/i18n/lang/${lang}/menu.ts`, import.meta.url), 'utf8');
+  return [lang, [...source.matchAll(/"menu\.week\.week\w+": ("[^"]*")/g)].map(m => JSON.parse(m[1]!) as string)];
 }));
 /** `full`: ball, name and end; else only the ball. */
 const SIZES = [
@@ -32,12 +38,15 @@ for (const lang of LANGS) test(`the flag covers nothing on any size, ${lang} @de
   await openHome(page, '2027-04-22', lang);
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   expect(SLOGANS[lang]).toHaveLength(16);
+  expect(NAMES[lang]).toHaveLength(OPEN_WEEKS.length);
   for (const { width, height, full } of SIZES) {
     const size = `${width}x${height}`;
     await page.setViewportSize({ width, height });
     await expect(page.locator('#m-week'), size).toBeVisible();
     await expect(page.locator('#m-week-name'), size).toBeVisible({ visible: full });
-    await expect.poll(() => page.evaluate(slogans => {
+    await expect.poll(() => page.evaluate(({ slogans, names }) => names.flatMap(name => {
+      const label = document.getElementById('m-week-name')!, before = label.textContent;
+      label.textContent = name;
       const flag = document.getElementById('m-week')!.getBoundingClientRect(), found: string[] = [];
       const check = (name: string, q: DOMRect, gap = 0) => { if (q.width && q.left < flag.right + gap && q.right > flag.left - gap && q.top < flag.bottom + gap && q.bottom > flag.top - gap) found.push(`${name} ${Math.round(q.left - flag.right)}`); };
       document.querySelectorAll('#m-step1 button:not(#m-week), #app-controls button').forEach(b => check(b.id || b.className, b.getBoundingClientRect()));
@@ -48,8 +57,9 @@ for (const lang of LANGS) test(`the flag covers nothing on any size, ${lang} @de
       slogan.textContent = shown;
       for (const id of ['m-week-name', 'm-week-end']) { const e = document.getElementById(id)!; if (e.scrollWidth > e.clientWidth + 1) found.push(`${id} is cut`); }
       if (flag.left < 0 || flag.bottom > innerHeight) found.push('outside the screen');
-      return found;
-    }, SLOGANS[lang]), size).toEqual([]);
+      label.textContent = before;
+      return found.map(what => `${name}: ${what}`);
+    }), { slogans: SLOGANS[lang]!, names: NAMES[lang]! }), size).toEqual([]);
   }
 });
 

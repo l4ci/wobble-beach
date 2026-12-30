@@ -83,6 +83,61 @@ const anchor = ({ local, oval, path, line }: Brushes, dark: boolean): void => {
   }, -0.2);
   local(24, 14.5, 0.7, () => path('M0 -15L3.6 -5.6L13.6 -5L5.8 1.4L8.4 11L0 5.6L-8.4 11L-5.8 1.4L-13.6 -5L-3.6 -5.6Z', dark ? '#c4553c' : '#ff7a4d', INK, 2.2));
 };
+const rosetteSign = ({ oval, path, dot }: Brushes, dark: boolean) => (): void => {
+  const red = dark ? '#c12c3d' : '#ff3d50', white = dark ? '#cfd3e6' : '#ffffff';
+  path('M-7 4L-10 17.5L-5.4 15.4L-2 18L1 6Z', red, INK, 1.4); path('M7 4L10 17.5L5.4 15.4L2 18L-1 6Z', red, INK, 1.4);
+  oval(0, -3, 13, 13, white, 0, INK, 1.8);
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; dot(Math.cos(a) * 9.8, Math.sin(a) * 9.8 - 3, 2.3, red); }
+  oval(0, -3, 6.8, 6.8, dark ? '#dca936' : '#ffd034', 0, INK, 1.6);
+};
+/** A gold cup on a winner's block; it stands on y = 0. */
+const cup = ({ rect, oval, path, line, grad }: Brushes, dark: boolean): void => {
+  const gold = dark ? grad(-22, 22, '#d1b871', '#c4912e', '#8a5717') : grad(-22, 22, '#ffe88f', '#ffc42e', '#c9801a'), white = dark ? '#b9c0da' : '#ffffff';
+  oval(0, 0, 34, 4, '#2a163055');
+  rect(-30, -30, 60, 30, white, 3, INK, 2.5); rect(-30, -30, 60, 8, dark ? '#4a35a0' : '#6a4bd6', 3, INK, 2.5);
+  path('M-2.6 -17.5L2.6 -19V-4H-1.6V-13.6L-4.4 -12.6L-5 -15.8Z', dark ? '#4a35a0' : '#6a4bd6');
+  path('M-13 -30L-10 -38H10L13 -30Z', dark ? '#5a4326' : '#8a5a2c', INK, 2.2); path('M-5 -38L-3 -52H3L5 -38Z', gold, INK, 2.2);
+  for (const s of [1, -1]) { line(INK, 7, 20 * s, -86, 31 * s, -84, 29 * s, -70, 15 * s, -63); line(dark ? '#c4912e' : '#ffc42e', 3, 20 * s, -86, 31 * s, -84, 29 * s, -70, 15 * s, -63); }
+  path('M-23 -93H23Q23 -62 8 -53H-8Q-23 -62 -23 -93Z', gold, INK, 2.5); rect(-25, -97, 50, 7, dark ? '#d9b65a' : '#ffe07a', 3, INK, 2.3);
+  path('M0 -84L2.7 -77.6L9.6 -77L4.4 -72.4L6 -65.6L0 -69.2L-6 -65.6L-4.4 -72.4L-9.6 -77L-2.7 -77.6Z', white, INK, 1.4);
+  line(white, 2.6, -17, -85, -14, -70);
+};
+const maskSign = ({ path }: Brushes, dark: boolean) => (): void => {
+  path('M14 -4L22 -9L21 -2L23 5L14 3Z', dark ? '#c99a2c' : '#ffc62e', INK, 1.4);
+  path('M0 -5Q6 -11 14 -8Q18.6 -6 17 1Q14.4 9 7.6 9Q2.4 8.6 0 4Q-2.4 8.6 -7.6 9Q-14.4 9 -17 1Q-18.6 -6 -14 -8Q-6 -11 0 -5Z', dark ? '#dca936' : '#ffd034', INK, 1.8);
+  for (const s of [1, -1]) path(`M${3 * s} 1.6Q${6 * s} -5 ${13 * s} -3.8Q${13.6 * s} 4 ${7.4 * s} 5.2Q${3.6 * s} 5 ${3 * s} 1.6Z`, INK);
+};
+/** A striped changing cabin of the beach with a hero mask over the door; a red cape hangs out of it. It stands on y = 0. */
+const cabin = (b: Brushes, dark: boolean): void => {
+  const { rect, oval, path, line, local } = b;
+  const white = dark ? '#b9c0da' : '#fffaf0', stripe = dark ? '#b88626' : '#ffc62e', red = dark ? '#a62a3a' : '#f0394a';
+  oval(0, 0, 34, 4, '#2a163055');
+  rect(-27, -78, 54, 78, white, 0, INK, 2.5);
+  for (const x of [-25.7, -8, 9.7]) rect(x, -76.7, 9, 75.4, stripe);
+  path('M-35 -76L0 -106L35 -76Z', dark ? '#4a35a0' : '#6a4bd6', INK, 2.6);
+  rect(-16, -62, 32, 62, dark ? '#2c2f55' : '#3b3f72', [4, 4, 0, 0], INK, 2.3);
+  path('M-15 -61H9L4 -1H-15Z', white, INK, 2); line(dark ? '#7f86a8' : '#c9bfa6', 1.8, -9, -57, -10, -4); line(dark ? '#7f86a8' : '#c9bfa6', 1.8, -1, -57, -3, -4);
+  path('M6 -46Q15 -44 19 -30Q24 -14 27 -7Q20 -2 14 -6Q8 -1 2 -5Q8 -24 6 -46Z', red, INK, 2.2); line(dark ? '#7c1c2b' : '#b31f33', 1.8, 12, -36, 15, -10);
+  oval(0, -28, 2.4, 2.4, dark ? '#dca936' : '#ffd034', 0, INK, 1.4);
+  local(0, -86, 0.62, maskSign(b, dark));
+};
+const watchSign = ({ oval, path, line }: Brushes, dark: boolean) => (): void => {
+  const gold = dark ? '#dca936' : '#ffd034';
+  oval(0, -15.5, 3, 3, null, 0, INK, 4.4); oval(0, -15.5, 3, 3, null, 0, gold, 2); path('M-3 -14H3V-9H-3Z', gold, INK, 1.3);
+  oval(0, 2, 14, 14, gold, 0, INK, 1.8); oval(0, 2, 10.4, 10.4, dark ? '#d6cfbb' : '#fffaf0', 0, INK, 1.2);
+  line('#1f4fd8', 2.6, -4, -2, 0, 2, 5, -4);
+};
+/** An hourglass in a wooden frame, filled with beach sand; it stands on y = 0. */
+const hourglass = ({ rect, oval, path, line, grad }: Brushes, dark: boolean): void => {
+  const wood = dark ? grad(-28, 28, '#a3683a', '#7c4722', '#53290f') : grad(-28, 28, '#d9924f', '#b0662c', '#7c3f14'), brass = dark ? '#c4912e' : '#ffc93c', sand = dark ? '#cfa257' : '#ffd277';
+  oval(0, 2, 33, 4, '#2a163055');
+  for (const x of [-22, 22]) { line(INK, 7.6, x, -86, x, -8); line(brass, 3.6, x, -86, x, -8); }
+  path('M-16 -86Q-18 -62 -3.4 -49Q-3 -47 -3.4 -45Q-18 -32 -16 -8H16Q18 -32 3.4 -45Q3 -47 3.4 -49Q18 -62 16 -86Z', dark ? '#7fa9c4' : '#d8f5ff', INK, 2.4);
+  path('M-14 -69Q-11 -57 -2 -49L-1.4 -44V-24Q-12 -20 -14.4 -9H14.4Q12 -20 1.4 -24V-44L2 -49Q11 -57 14 -69Q0 -65 -14 -69Z', sand);
+  line(dark ? '#c6dbe8' : '#ffffff', 2.4, -11.6, -81, -10.6, -71);
+  rect(-29, -95, 58, 10, wood, 3, INK, 2.5); rect(-25, -14, 50, 8, wood, 2, INK, 2.5); rect(-31, -8, 62, 10, wood, 3, INK, 2.5);
+  for (const x of [-22, 22]) { oval(x, -97, 3.6, 3.6, brass, 0, INK, 1.8); }
+};
 /** Room between a figure and a flag pole or a fixed object of the arena, and between it and the screen edge, in world units. */
 const GAP = 8, EDGE = 6;
 /**
@@ -98,7 +153,7 @@ function outerPlace(side: -1 | 1, out: number, inward: number, sceneScale: numbe
 /** Draws a figure on its foot at a world x, without the stretch of the scenery. */
 const standing = (b: Brushes, sceneScale: number) => (x: number, y: number, s: number, draw: () => void): void => b.local((x - 400) / sceneScale + 500, y, s / sceneScale, draw, 0, s);
 /** The size of the week flag, and how far it reaches from its mast: the foot to the back, the cloth to the front. */
-const FLAG = 0.95, FLAG_BACK = 15 * FLAG;
+const FLAG = 0.95, FLAG_BACK = 15 * FLAG, FLAG_CLOTH = 53.3 * FLAG;
 
 export const WEEK_DECOR: Readonly<Partial<Record<ThemeWeekId, WeekDecor>>> = {
   // Fairy Tale Week in Lantern Lake: two flags hang from the blossom branches, three toadstools stand on the deck at the shore. The lake dragon swims at x 834 to 930.
@@ -118,5 +173,23 @@ export const WEEK_DECOR: Readonly<Partial<Record<ThemeWeekId, WeekDecor>>> = {
     const b = brushes(ctx), stand = standing(b, sceneScale), x = outerPlace(1, FLAG_BACK, 67, sceneScale, 917);
     stand(x, 463, FLAG, () => weekFlag(b, dark, -1, portholeSign(b, dark)));
     stand(x - 34, 467, 0.74, () => anchor(b, dark));
+  } },
+  // Champions Week in the Stadium: the rosette flag on the left, a gold cup on a winner's block on the right. The bird and the sweeper pass in front of the flag.
+  weekChampions: { arena: 'stadium', paint(ctx, dark, sceneScale) {
+    const b = brushes(ctx), stand = standing(b, sceneScale);
+    stand(outerPlace(-1, FLAG_BACK, FLAG_CLOTH, sceneScale), 472, FLAG, () => weekFlag(b, dark, 1, rosetteSign(b, dark)));
+    stand(outerPlace(1, 34, 34, sceneScale), 478, 0.95, () => cup(b, dark));
+  } },
+  // Superhero Week in the City: the mask flag on the left, a changing cabin with a red cape on the right.
+  weekHeroes: { arena: 'city', paint(ctx, dark, sceneScale) {
+    const b = brushes(ctx), stand = standing(b, sceneScale);
+    stand(outerPlace(-1, FLAG_BACK, FLAG_CLOTH, sceneScale, 76), 472, FLAG, () => weekFlag(b, dark, 1, maskSign(b, dark)));
+    stand(outerPlace(1, 39, 39, sceneScale, 929), 476, 1, () => cabin(b, dark));
+  } },
+  // Time Travel Week at the Beach: the watch flag on the left, an hourglass with beach sand on the right. Both stay below the far islands.
+  weekTime: { arena: 'beach', paint(ctx, dark, sceneScale) {
+    const b = brushes(ctx), stand = standing(b, sceneScale);
+    stand(outerPlace(-1, FLAG_BACK, FLAG_CLOTH, sceneScale, 117), 490, 0.92, () => weekFlag(b, dark, 1, watchSign(b, dark)));
+    stand(outerPlace(1, 27, 27, sceneScale, 922), 474, 0.8, () => hourglass(b, dark));
   } },
 };

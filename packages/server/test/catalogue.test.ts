@@ -61,6 +61,9 @@ describe('server sale catalogue', () => {
   it.each([
     ['weekSpace', [5, 17], ['ball:comet', 'ball:icecomet'], ['astronaut', 'robot', 'alien']],
     ['weekOcean', [7, 19], ['ball:porthole', 'ball:pearl'], ['olddiver', 'merfolk', 'octopus']],
+    ['weekChampions', [8, 16], ['ball:rosette'], ['champion', 'boxer', 'racingdriver']],
+    ['weekHeroes', [9, 13], ['ball:maskedball'], ['classichero', 'moonowl', 'beetlehero', 'badgerhero', 'coloursquad']],
+    ['weekTime', [11, 8], ['ball:pocketwatch'], ['caveman', 'pharaoh', 'knight']],
   ] as const)('sells the balls of %s in their week only, with the time-zone span at the edges, and its sets all year (#2950)', (week, [m, monday], balls, sets) => {
     const on = (day: number, h = 12) => seasonsAt(Date.UTC(2027, m - 1, monday + day, h)).includes(week);
     for (const id of balls) expect(quote(id, CATALOGUE_VERSION), id).toEqual({ kind: 'ok', price: 110, season: week });

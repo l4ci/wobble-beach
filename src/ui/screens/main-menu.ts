@@ -45,7 +45,7 @@ import { GOLD_COIN } from '../components/gold-chip';
 import { shownEconomy } from '../../profile/economy';
 
 /** The name on the menu flag of each open theme week (#2950). It is in the first load, so a week gets its name here only when it opens. */
-export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace', weekOcean: 'menu.week.weekOcean' };
+export const WEEK_NAMES: Readonly<Partial<Record<ThemeWeekId, TextKey>>> = { weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace', weekOcean: 'menu.week.weekOcean', weekChampions: 'menu.week.weekChampions', weekHeroes: 'menu.week.weekHeroes', weekTime: 'menu.week.weekTime' };
 
 /** The name on that flag of each holiday and of winter (#3142), also in the first load: the names in the wardrobe come later. */
 export const HOLIDAY_NAMES: Readonly<Record<HolidayId, TextKey>> = {

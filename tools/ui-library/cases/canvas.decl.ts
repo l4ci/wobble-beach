@@ -14,7 +14,7 @@ import type { Obligation } from '../types.ts';
 export const order = 19;
 export const VISITORS = ['gulls', 'swallows', 'heron', 'plane', 'ufo', 'rocket', 'satellite', 'meteor', 'sail', 'row', 'cruise', 'fish', 'jellyfish', 'octopus', 'worm', 'crab', 'clam', 'starfish', 'hermitCrab', 'turtle', 'kite', 'dolphin', 'whale', 'castle', 'seal', 'bats', 'hedgehog', 'pumpkins', 'fireworks', 'heartBirds', 'rainbow', 'fireflies', 'santa', 'partyCrab', 'bunny', 'snowman'] as const;
 /** The weeks with a decoration (`WEEK_DECOR`), also those that are not open yet. */
-export const DECORATED_WEEKS = ['weekFairy', 'weekSpace', 'weekOcean'] as const satisfies readonly ThemeWeekId[];
+export const DECORATED_WEEKS = ['weekFairy', 'weekSpace', 'weekOcean', 'weekChampions', 'weekHeroes', 'weekTime'] as const satisfies readonly ThemeWeekId[];
 /** The weeks whose figures follow the screen and keep clear of the poles, shown on `WEEK_SCREENS`. Moon Base has no room for its telescope at 1180 x 820. */
 export const SCREEN_WEEKS = DECORATED_WEEKS.filter(week => week !== 'weekFairy');
 export const WEEK_SCREENS = [[390, 844], [768, 1024], [844, 390], [1180, 820], [1280, 800], [1920, 1080]] as const;
@@ -76,6 +76,9 @@ export const caseDecls = [
   kase('canvas-faces', 'neutral', 'jump', 'smash', 'lost', 'cheer'),
   kase('canvas-comet-balls', ...ballStates(['comet', 'icecomet'])),
   kase('canvas-ocean-balls', ...ballStates(['porthole', 'pearl'])),
+  kase('canvas-champions-balls', ...ballStates(['rosette'])),
+  kase('canvas-superhero-balls', ...ballStates(['maskedball'])),
+  kase('canvas-time-balls', ...ballStates(['pocketwatch'])),
   kase('canvas-present-ball', ...['mini', 'normal', 'huge'].flatMap(size => [0, 1, 2, 3].map(turn => `${size}-${turn}`)))
 ];
 export const decl = caseDeclaration(caseDecls);
