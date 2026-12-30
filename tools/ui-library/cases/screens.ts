@@ -211,9 +211,6 @@ const homeCases: LibraryCase[] = [
       { profile: true, weeklyEvent: true, seasons: ['weekFairy'], seasonHours: hours }, id === 'home-theme-week'
         ? [{ state: 'week-flag', selector: '#m-week:not([hidden])[data-week="weekFairy"] img[src^="data:"]' }, { state: 'until-sunday', selector: '#m-week-end', text: () => t('menu.week.until') }]
         : [{ state: 'last-day', selector: '#m-week-end', text: () => t('menu.week.lastDay') }], false, true)),
-  home('home-space-week', 'Home · Space Week', 'The violet flag in Space Week (#2950): it shows Comet, the first of the two balls of the week. The rest is as in every theme week.',
-    { profile: true, weeklyEvent: true, seasons: ['weekSpace'], seasonHours: 80 },
-    [{ state: 'space-flag', selector: '#m-week:not([hidden])[data-week="weekSpace"] img[src^="data:"]' }], false, true),
   // Half a day off a whole number of days: the count is the same at every time of the day.
   ...([['home-holiday', 'Home · holiday', 'christmas', 9, 'holiday-flag'], ['home-winter', 'Home · winter', 'winter', 60, 'winter-flag'],
     ['home-spring', 'Home · spring', 'spring', 92, 'spring-flag'], ['home-summer', 'Home · summer', 'summer', 45, 'summer-flag'], ['home-autumn', 'Home · autumn', 'autumn', 9, 'autumn-flag']] as const).map(([id, title, season, days, state]) =>
@@ -222,6 +219,15 @@ const homeCases: LibraryCase[] = [
         { state, selector: `#m-week:not([hidden])[data-week="${season}"] img[src^="data:"]` },
         { state: 'days-left', selector: '#m-week-end', text: () => t('menu.week.daysLeft', { n: days }) },
       ], false, true)),
+  ...([
+    ['weekSpace', 'space', 'Space Week', 'Comet, the first of the two balls of the week'],
+    ['weekOcean', 'ocean', 'Ocean Week', 'Porthole, the first of the two balls of the week'],
+    ['weekChampions', 'champions', 'Champions Week', 'Rosette, the ball of the week'],
+    ['weekHeroes', 'superhero', 'Superhero Week', 'Masked Ball, the ball of the week'],
+    ['weekTime', 'time', 'Time Travel Week', 'Pocket Watch, the ball of the week'],
+  ] as const).map(([week, id, name, ball]) => home(`home-${id}-week`, `Home · ${name}`, `The violet flag in ${name} (#2950): it shows ${ball}. The rest is as in every theme week.`,
+    { profile: true, weeklyEvent: true, seasons: [week], seasonHours: 80 },
+    [{ state: `${id}-flag`, selector: `#m-week:not([hidden])[data-week="${week}"] img[src^="data:"]` }], false, true)),
   home('home-news', 'Home · unread news icon', 'The round news icon in the top row with a dot for unread posts; its accessible name has their number (#3080). The clock is pinned to the day after the newest post.', {},
      [
       { state: 'news-icon-badge', selector: `#m-news-icon[aria-label*="${HOME_NEWS_UNREAD}"] #m-news-badge:not([hidden]):empty` },

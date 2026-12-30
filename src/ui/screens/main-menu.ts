@@ -52,7 +52,8 @@ export const WEEK_NAMES: Readonly<Partial<Record<SeasonId, TextKey>>> = {
   newYear: 'menu.week.newYear', valentine: 'menu.week.valentine', stPatrick: 'menu.week.stPatrick', easter: 'menu.week.easter',
   midsummer: 'menu.week.midsummer', halloween: 'menu.week.halloween', christmas: 'menu.week.christmas', winter: 'menu.week.winter',
   spring: 'menu.week.spring', summer: 'menu.week.summer', autumn: 'menu.week.autumn',
-  weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace',
+  weekFairy: 'menu.week.weekFairy', weekSpace: 'menu.week.weekSpace', weekOcean: 'menu.week.weekOcean',
+  weekChampions: 'menu.week.weekChampions', weekHeroes: 'menu.week.weekHeroes', weekTime: 'menu.week.weekTime',
 };
 
 /** State of the inventory tile: locked without an active profile, with a hint in the tooltip (#21 AC-2). */

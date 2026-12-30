@@ -36,6 +36,7 @@ canvas-arena-weeks single-sheet-atom
 canvas-arenas single-sheet-atom
 canvas-beach single-sheet-atom
 canvas-beards single-sheet-atom
+canvas-champions-balls single-sheet-atom
 canvas-comet-balls single-sheet-atom
 canvas-crabs single-sheet-atom
 canvas-daytimes single-sheet-atom
@@ -49,6 +50,7 @@ canvas-interpolation composition
 canvas-jellyfish single-sheet-atom
 canvas-loose-parts single-sheet-atom
 canvas-monocle single-sheet-atom
+canvas-ocean-balls single-sheet-atom
 canvas-octopus single-sheet-atom
 canvas-patterns single-sheet-atom
 canvas-present-ball single-sheet-atom
@@ -58,6 +60,8 @@ canvas-sea-distances single-sheet-atom
 canvas-season-balls single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-set-thumbnails single-sheet-atom
+canvas-superhero-balls single-sheet-atom
+canvas-time-balls single-sheet-atom
 canvas-visitors single-sheet-atom
 canvas-winter single-sheet-atom
 career-complete composition
@@ -119,11 +123,14 @@ home-ach-claims composition
 home-ach-claims-none composition
 home-autumn composition
 home-holiday composition
+home-champions-week composition
 home-news-playtest composition
+home-ocean-week composition
 home-space-week composition
 home-rating-ask composition
 home-spring composition
 home-summer composition
+home-superhero-week composition
 home-theme-week composition
 home-theme-week-last-day composition
 home-event composition
@@ -156,6 +163,7 @@ home-sign-new composition
 home-sign-night composition
 home-sign-purist composition
 home-winter composition
+home-time-week composition
 icon-ink-comparison single-sheet-atom
 icon-set single-sheet-atom
 icon-tooltip per-state-atom
@@ -420,11 +428,13 @@ tournament-setup composition
 trial-bar composition
 visibility-choice per-state-atom
 wardrobe-categories composition
+wardrobe-champions-week composition
 wardrobe-colors composition
 wardrobe-dismiss composition
 wardrobe-foot-line composition
 wardrobe-footer-states composition
 wardrobe-lock-states composition
+wardrobe-ocean-week composition
 wardrobe-own-sets composition
 wardrobe-own-sets-empty composition
 wardrobe-own-sets-full composition
@@ -443,6 +453,7 @@ wardrobe-season-no-sets composition
 wardrobe-season-spring composition
 wardrobe-season-summer composition
 wardrobe-space-week composition
+wardrobe-superhero-week composition
 wardrobe-theme-week composition
 wardrobe-theme-week-last-day composition
 wardrobe-seasonal composition
@@ -452,6 +463,7 @@ wardrobe-sizes composition
 wardrobe-snowman-hidden composition
 wardrobe-snowman-owned composition
 wardrobe-tile-states composition
+wardrobe-time-week composition
 wardrobe-title-row-few composition
 wardrobe-title-row-many composition
 wardrobe-upright composition
