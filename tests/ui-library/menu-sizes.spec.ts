@@ -9,7 +9,7 @@ const RED_TEXT = 'rgb(168, 38, 21)', WHITE = 'rgb(255, 255, 255)';
 type Shown = readonly [id: string, state: string];
 const PANELS: readonly Shown[] = [
   ['settings-default', 'default'], ['profile-board', 'board-visible'], ['profile-settings', 'settings'], ['profile-new', 'draft'], ['friends', 'friends-list'], ['leaderboard', 'few'],
-  ['replays-list', 'playable'], ['career-fresh', 'fresh'], ['tournament-setup', 'default'], ['team-setup', 'solo'], ['cup-room-host', 'picked'], ['credits', 'default'], ['news-steps', 'default'],
+  ['replays-list', 'playable'], ['career-fresh', 'fresh'], ['tournament-setup', 'default'], ['team-setup', 'solo'], ['cup-room-host', 'picked'], ['credits', 'default'], ['news-steps', 'default'], ['feedback-form', 'empty'],
 ];
 const BOARDS: readonly Shown[] = [['pause-actions', 'give-up'], ['tournament-running', 'title'], ['cup-end', 'podium'], ['mode-select', 'tab-solo']];
 
@@ -124,16 +124,53 @@ for (const locale of LANGS) test(`wardrobe names have one size, two lines and fi
       const found = await page.evaluate(async key => {
         document.querySelector<HTMLElement>(`#inv-cats [data-chip="${key}"]`)!.click();
         await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+        // Places where a line ends inside a word although the text has no hyphen or hyphenation point there.
+        const splits = (el: HTMLElement): string => {
+          const text = el.firstChild as Text, out: string[] = [], letter = document.createRange();
+          let last: number | null = null;
+          for (let i = 0; i < text.data.length; i++) {
+            if (/[\s\u00ad]/.test(text.data[i]!)) continue;
+            letter.setStart(text, i); letter.setEnd(text, i + 1);
+            const top = [...letter.getClientRects()].at(-1)!.top;
+            if (last !== null && top - last > 4 && !/[\s\u00ad-]/.test(text.data[i - 1]!)) out.push(`${text.data.slice(0, i)}/${text.data.slice(i)}`);
+            last = top;
+          }
+          return out.join();
+        };
+        // The browser draws the hyphen of `hyphens: auto` itself. Such a break stays when a word may no longer split at any letter.
+        const bare = (el: HTMLElement): string | false => {
+          const before = splits(el);
+          if (!before) return false;
+          el.style.overflowWrap = 'normal';
+          const after = splits(el);
+          el.style.overflowWrap = '';
+          return after !== before && `no hyphen at ${before}`;
+        };
         return [...document.querySelectorAll<HTMLElement>('#inv-grid .inv-tile')].flatMap(tile => {
           const b = tile.querySelector<HTMLElement>('.cosmetic-name > b'), price = tile.querySelector<HTMLElement>('.inv-lock');
           if (!b || !tile.getClientRects().length) return [];
           const css = getComputedStyle(b), lines = Math.round(b.offsetHeight / parseFloat(css.lineHeight)), t = tile.getBoundingClientRect();
           const inside = (el: Element) => { const r = el.getBoundingClientRect(); return r.left >= t.left && r.right <= t.right + .5 && r.bottom <= t.bottom + .5; };
-          return [css.fontSize !== '12px' && `size ${css.fontSize}`, lines > 2 && `${lines} lines`, (b.scrollWidth > b.clientWidth + 1 || !inside(b)) && 'cut', price && !inside(price) && 'price outside']
+          return [css.fontSize !== '12px' && `size ${css.fontSize}`, lines > 2 && `${lines} lines`, (b.scrollWidth > b.clientWidth + 1 || !inside(b)) && 'cut', bare(b), price && !inside(price) && 'price outside']
             .filter(Boolean).map(fault => `${b.textContent}: ${fault}`);
         });
       }, chip);
       expect(found, `${chip} ${width}x${height}`).toEqual([]);
     }
+  }
+});
+
+for (const locale of LANGS) test(`the badges of a tournament room show their whole text (${locale})`, async ({ page }) => {
+  await openVerifiedFrame(page, 'cup-room-host', 'away', 'noon', { locale });
+  for (const [width, height] of [...VIEWPORTS, [360, 740]] as const) {
+    await page.setViewportSize({ width, height });
+    const badges = await page.locator('.cup-badge:visible').evaluateAll(els => els.map(el => {
+      const text = document.createRange(), box = el.getBoundingClientRect(), tile = el.closest('.cup-place')!.getBoundingClientRect();
+      text.selectNodeContents(el);
+      const t = text.getBoundingClientRect();
+      return { name: el.textContent, whole: t.left >= box.left && t.right <= box.right && t.top >= box.top - 1 && t.bottom <= box.bottom + 1 && box.left >= tile.left && box.right <= tile.right && box.bottom <= tile.bottom };
+    }));
+    expect(badges.length, `${width}x${height}`).toBeGreaterThan(1);
+    expect(badges.filter(b => !b.whole), `${width}x${height}`).toEqual([]);
   }
 });

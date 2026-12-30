@@ -357,7 +357,7 @@
   .cosmetic-name{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;max-width:100%;min-height:22px}
   .cosmetic-name b{min-width:0;font-weight:600}
   /* A card name wraps between words and never ends in an ellipsis (#1894, #2814); every card keeps room for two lines so the prices of a row share one line.
-     All names have one size (#3078). breakNames (text-fit.ts) lets a name break inside a word where it does not fit two lines; its soft hyphens come first.
+     All names have one size (#3078). breakNames (text-fit.ts) lets a name break inside a word where it does not fit two lines; its soft hyphens come first. */
   .inv-main .cosmetic-name b{hyphens:manual;-webkit-hyphens:manual;overflow-wrap:normal}
   .inv-main .cosmetic-name b.fit-break{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
   /* `auto` also breaks between the soft hyphens of a name, at any syllable. */

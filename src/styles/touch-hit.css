@@ -62,6 +62,10 @@
   :is(.chips,.chip-row){--hit-half-x:calc(var(--ctl-gap) / 2)}
   /* The category chip row scrolls sideways with 4 px padding above: a taller extender would let it scroll vertically too. */
   .chip-row{--hit-half-y:4px}
+  /* The category buttons of the wardrobe stand closer: 6px in a row, 4px in a column (category-nav.css). Their
+     2.5px border is 2px wide on a screen of normal density. */
+  .cat-nav{--hit-b:2px;--hit-half-x:calc(var(--cat-gap) / 2)}
+  .cat-nav[aria-orientation=vertical]{--hit-half-x:initial;--hit-half-y:calc(var(--cat-gap) / 2)}
   /* The translation note under the links has opacity, so it paints above the links' extenders without this. */
   .legal-links a::before{z-index:1}
   /* Onboarding ends each view with the links, 6 px under its buttons (#2317): an extender below them would make the card scroll
