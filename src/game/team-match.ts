@@ -1,5 +1,7 @@
+import { W } from '../config/constants';
 import type { TeamRules } from '../config/rules';
 import type { TeamPlace, TeamSeats } from '../config/team';
+import { TEAM_W } from '../config/tower';
 import { COLORS, type ColorName } from '../data/colors';
 import { botLook, type TeamLook, type TeamLooks } from '../profile/team-look';
 import type { ReplayDoc, ReplayMate } from '../storage/replay-codec';
@@ -52,5 +54,5 @@ export function paintTeam(s: Session): void {
 /** Where the wobble of local player `i` stands, on the usual court a pointer is on. Online two against two moves the own place on the wide one. */
 export function pointerBlobX(s: Pick<Session, 'online' | 'match'>, i: number): number {
   const { rules, side, team } = s.online, seats = team && rules.team?.online?.seats;
-  return seats ? s.match.blobs[seats[side as Side]]!.x * W / TEAM_W : s.match.blobs[i]!.x;
+  return seats ? s.match.blobs[seats[side as 0 | 1]]!.x * W / TEAM_W : s.match.blobs[i]!.x;
 }

@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { W } from '../../../src/config/constants';
 import { MOVES_STANDARD } from '../../../src/config/moves';
+import { TEAM_W } from '../../../src/config/tower';
 import { PAUSE_BUDGET_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT, type TeamRules } from '../../../src/config/rules';
 import { createFxState } from '../../../src/fx/state';
@@ -10,7 +12,7 @@ import { offRecord } from '../../../src/game/run-match';
 import { isPlaytest } from '../../../src/game/playtest';
 import { deviceLost, gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';
-import { teamMatch } from '../../../src/game/team-match';
+import { pointerBlobX, teamMatch } from '../../../src/game/team-match';
 import type { HandshakeResult } from '../../../src/net/handshake';
 import type { Cosmetics } from '../../../src/net/protocol';
 import { checksumMatch } from '../../../src/sim/checksum';
@@ -102,6 +104,13 @@ describe.each(LINE_UPS)('an online match of two against two, people %s (#3000)',
   it('knows on which side the player of this device is', () => {
     const { peers } = pair(seats);
     peers.forEach((p, seat) => { for (const w of [0, 1] as const) expect(deviceLost(p.app, w)).toBe((seats[seat]! & 1) !== w); });
+  });
+
+  it('a pointer steers the own wobble: its place comes from the wide court, and its target goes back to it', () => {
+    const { peers, run } = pair(seats, () => ({ ...IDLE, dragX: 120 }));
+    peers.forEach((p, seat) => { expect(pointerBlobX(p.app.session, 0)).toBeCloseTo(p.app.session.match.blobs[seats[seat]!]!.x * W / TEAM_W); });
+    run(() => peers.every(p => online(p).runner!.confirmedTicks >= 20));
+    for (const [seat, p] of peers.entries()) expect(online(p).lockstep!.framesThrough(10)[9]![seat]!.dragX).toBe(Math.round(120 * TEAM_W / W));
   });
 
   const noWinner = (peers: readonly Peer[]) => {
