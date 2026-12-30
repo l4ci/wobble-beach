@@ -307,7 +307,7 @@ for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) fo
     const pad = await boot(page);
     await openPlay(page);
     // This build has no account service, so Ranked and the online tiles of the playtest stay hidden; the unit test pins their place in the order.
-    for (const [tab, tiles] of [['solo', ['mode-bot', 'mode-career', 'mode-run', 'mode-bots']], ['online', ['oc-quick', 'oc-friend', 'oc-cup']], ['two', ['mode-2p', 'mode-tournament']], ['playtest', ['play-pt-bot', 'play-pt-moves']]] as const) {
+    for (const [tab, tiles] of [['solo', ['mode-bot', 'mode-career', 'mode-run', 'mode-bots']], ['online', ['oc-quick', 'oc-friend', 'oc-team', 'oc-cup']], ['two', ['mode-2p', 'mode-team', 'mode-tournament']], ['playtest', ['play-pt-bot', 'play-pt-moves']]] as const) {
       await page.locator(`#play-tab-${tab}`).focus();
       if (input === 'arrows') await page.keyboard.press('Enter'); else await pad.tap(0);
       await expect(page.locator(`#play-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
