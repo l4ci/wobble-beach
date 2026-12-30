@@ -28,6 +28,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}app-controls.ts`, 'control:button#settings-button', 'icon button', ['default'], ['settings-default']),
   at(`${U}defs.ts`, 'screen:m-settings', 'settings screen', ['default', 'eight-languages', 'locale-review'], ['settings-default', 'settings-eight-languages', 'settings-locale-review']),
   at(`${U}settings.ts`, 'control:button#settings-admin', 'button', ['admin'], ['settings-admin']),
+  at(`${U}settings.ts`, 'control:button#settings-feedback', 'button, opens the feedback form (#3096)', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-credits', 'button, opens the credits (#1233)', ['default'], ['settings-default']),
   at(`${U}settings.ts`, 'control:button#settings-tilt-calibrate', 'button', ['tilt-permission'], ['settings-tilt-permission']),
   at(`${U}settings.ts`, 'control:create:button@renderSettings', 'device chips', ['paused-participants'], ['settings-paused-participants']),

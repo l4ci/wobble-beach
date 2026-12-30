@@ -91,6 +91,9 @@ export class ReplayService {
     return !this.refused;
   }
 
+  /** The last finished match on this device, as stored; null when the store refused it. */
+  lastOnDevice(): ReplayDoc | null { return this.refused ? null : this.store.list()[0] ?? null; }
+
   list(): ReplayDoc[] {
     if (!this.identity || !this.accountDocs) return this.store.list().slice(0, 5);
     const own = this.store.list().filter(onDeviceOnly);

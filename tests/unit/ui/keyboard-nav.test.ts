@@ -386,3 +386,9 @@ it('stays with the items beside a column of tabs on a press up or down', () => {
   t.keyboard.menuAction('down');
   expect(document.activeElement).not.toBe(head);
 });
+
+it('reaches a text field with the arrows and the pad, like the other controls (#3096)', () => {
+  const t = setup();
+  t.primary.focus(); t.keyboard.menuAction('down');
+  expect(t.view.querySelectorAll).toHaveBeenCalledWith(expect.stringMatching(/\btextarea\b/));
+});

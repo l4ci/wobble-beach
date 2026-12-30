@@ -98,3 +98,18 @@ describe('verify and remove (#381)', () => {
     expect(store.load('a')).toBeNull();
   });
 });
+
+it('hands out the last finished match of this device as stored, and none when the store refused it (#3096)', () => {
+  const values = new Map<string, string>();
+  const store = new storeModule.ReplayStore!({ get: k => values.get(k) ?? null, set: (k, v) => { values.set(k, v); }, remove: k => { values.delete(k); } });
+  const service = new serviceModule.ReplayService!(store, () => 7);
+  expect(service.lastOnDevice()).toBeNull();
+  const doc = codec.encodeReplay!({ seed: 1, rules: { mode: 'bot', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, frames: [] },
+    { id: 'last', createdAt: 1, names: ['A', 'B'], skins: [{ id: 'blob', parts: [] }, { id: 'blob', parts: [] }],
+      faces: [{ kind: 'neutral', framesLeft: 0 }, { kind: 'neutral', framesLeft: 0 }], colors: [['a', 'b'], ['c', 'd']],
+      ballStyle: 0, build: 'test', marks: [], finalChecksum: 1, score: [15, 8], sets: [1, 0] });
+  expect(service.onMatchEnd(doc)).toBe(true);
+  expect(service.lastOnDevice()).toEqual(JSON.parse(values.get('bv.replay:last')!));
+  expect(service.onMatchEnd({ ...doc, id: 'huge', body: 'x'.repeat(600_000) })).toBe(false);
+  expect(service.lastOnDevice()).toBeNull();
+});

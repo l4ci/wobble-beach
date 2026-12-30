@@ -26,6 +26,7 @@ import type { mountAccount } from '../../ui/screens/account';
 import { mountProfile } from '../../ui/screens/profile';
 import type { mountQuests } from '../../ui/screens/quests';
 import type { mountCredits } from '../../ui/screens/credits';
+import type { mountFeedback } from '../../ui/screens/feedback';
 import type { mountCareer } from '../../ui/screens/career';
 import { mountNotFound } from '../../ui/screens/not-found';
 import type { NewsHandle, NewsTexts } from '../../ui/screens/news';
@@ -70,7 +71,7 @@ import { loadLateStyles } from '../late-styles';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FEEDBACK_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -134,6 +135,7 @@ export interface ProfileScreens {
   saveConflict: SaveConflictHandle;
   questScreen: ReturnType<typeof mountQuests>;
   credits: ReturnType<typeof mountCredits>;
+  feedbackScreen: ReturnType<typeof mountFeedback>;
   career: ReturnType<typeof mountCareer>;
   notFound: ReturnType<typeof mountNotFound>;
   news: LazyNews;
@@ -168,7 +170,7 @@ interface ProfileScreensInputs {
   context: Pick<UiContextGroup, 'uiCtx' | 'replayState'>;
   router: RoutingGroup['router'];
   lazy: LazyScreens;
-  account: Pick<AccountGroup, 'saveConflictGate' | 'identity'>;
+  account: Pick<AccountGroup, 'saveConflictGate' | 'identity' | 'board'>;
   menuScreens: Pick<MenuScreens, 'mainMenu' | 'modeSelect' | 'pauseMenu' | 'onlineLobby'>;
   menu: Pick<MenuGroup, 'menu'>;
   navigation: Pick<NavigationGroup, 'closePlayer'>;
@@ -227,7 +229,7 @@ export function mountMenuScreens(h: MenuScreensInputs): MenuScreens {
   return { matchStatus, mainMenu, modeSelect, matchSetup, onlineLobby, onlineStatus, tournamentSetup, pauseMenu };
 }
 
-/** Profile area: the card screens in `#cardwrap` (profile, stats, inventory, replays, settings, admin, news, credits). */
+/** Profile area: the card screens in `#cardwrap` (profile, stats, inventory, replays, settings, admin, news, credits, feedback). */
 export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const { onAccountCloudChange, accountCloud, replayService } = h.core.host;
   // Card screens in #cardwrap (stays in index.html with .ptitle), then the body siblings after #menu: #stick, #stick2, #tour, #version, #toast, #ctrlhint, #help
@@ -246,6 +248,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const newProfileScreen = lazy.screen(NEW_PROFILE_DEF, () => import('../../ui/screens/new-profile').then(m => () => m.mountNewProfile(cardwrap, uiCtx)), {}).handle;
   const questScreen = lazy.screen(QUESTS_DEF, () => import('../../ui/screens/quests').then(m => () => m.mountQuests(cardwrap, uiCtx, from => uiCtx.home.back(from))), { close: () => {}, leave: () => {} }).handle;
   const credits = lazy.screen(CREDITS_DEF, () => import('../../ui/screens/credits').then(m => () => m.mountCredits(cardwrap, uiCtx)), {}).handle;
+  const feedbackScreen = lazy.screen(FEEDBACK_DEF, () => Promise.all([import('../../ui/screens/feedback'), import('../feedback')]).then(([m, { feedbackPort }]) => () => m.mountFeedback(cardwrap, uiCtx, feedbackPort(h.core.host, h.account))), {}).handle;
   const career = lazy.screen(CAREER_DEF, () => import('../../ui/screens/career').then(m => () => m.mountCareer(cardwrap, uiCtx)), {}).handle;
   const notFound = mountNotFound(cardwrap, uiCtx);
   const addedNews = new Map<string, NewsText>();
@@ -310,7 +313,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, questScreen, credits, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, teamScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, questScreen, credits, feedbackScreen, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, teamScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */

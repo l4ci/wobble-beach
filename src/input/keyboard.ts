@@ -50,7 +50,7 @@ export function attachKeyboard(core: InputCore): void {
   }
   addEventListener('keydown', e => {
     const tg = e.target as HTMLElement | null;
-    if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'SELECT')) return;
+    if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'SELECT' || tg.tagName === 'TEXTAREA')) return;
     if (e.code === 'Escape') {
       e.preventDefault();
       host.escape();
@@ -82,5 +82,5 @@ export function attachKeyboard(core: InputCore): void {
     }
   });
   // Escape in input fields: leave the field instead of closing the menu
-  addEventListener('keydown', e => { const tg = e.target as HTMLElement | null; if (e.code === 'Escape' && tg && tg.tagName === 'INPUT') { e.preventDefault(); tg.blur(); } });
+  addEventListener('keydown', e => { const tg = e.target as HTMLElement | null; if (e.code === 'Escape' && tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA')) { e.preventDefault(); tg.blur(); } });
 }

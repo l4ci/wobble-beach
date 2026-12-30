@@ -1,0 +1,66 @@
+import { replayFixture } from '../../../tests/support/replay-fixture';
+import { getLang, t, type TextKey } from '../../../src/i18n';
+import type { FeedbackOutcome, FeedbackUi } from '../../../src/ui/contracts/feedback';
+import { cardRoot, PORTS_NOTE, screenSrc as src } from '../case-setup';
+import { wait } from '../acts';
+import type { LibraryCase } from '../types';
+import { decl } from './feedback-form.decl';
+export { order } from './feedback-form.decl';
+
+const key = (path: TextKey) => () => t(path);
+let show: ((state: string) => Promise<void>) | null = null;
+const act = (state: string) => (): Promise<void> => { if (!show) throw new Error('No feedback form is mounted'); return show(state); };
+const OUTCOMES: Partial<Record<string, FeedbackOutcome>> = { sent: 'sent', 'sent-without-replay': 'sent-without-replay', failed: 'failed', 'too-many': 'too-many', 'signed-out': 'signed-out' };
+
+const formCase: LibraryCase = {
+  ...decl('feedback-form'), title: 'Feedback and bug reports', group: 'Screens', owners: ['m-feedback'],
+  description: `Rating, feedback text and bug report (#3096) with the sender, the data that goes with a report and every outcome of a try. ${PORTS_NOTE}`,
+  sources: [src('feedback.ts', 'mountFeedback', '#m-feedback')], obligations: ['The requests are covered by tests/unit/app/feedback-service.test.ts.'], capabilities: 'Real screen factory; a controlled port answers.',
+  expectations: [
+    { state: 'empty', selector: '#fb-send:disabled', text: key('feedback.send'), act: act('empty') },
+    { state: 'rated', selector: '#fb-rate-4[aria-pressed=true]', text: key('feedback.rate.4'), act: act('rated') },
+    { state: 'as-account', selector: '#c-fb-as [aria-pressed=true]', text: () => 'Sunny', act: act('as-account') },
+    { state: 'guest', selector: '#fb-guest:not([hidden])', text: key('feedback.noAccount'), absent: '#fb-sender:not([hidden])', act: act('guest') },
+    { state: 'bug', selector: '#fb-attached:not([hidden]) #fb-from', text: key('screens.title.settings'), act: act('bug') },
+    { state: 'bug-no-match', selector: '#fb-match', text: key('feedback.noMatch'), act: act('bug-no-match') },
+    { state: 'sending', selector: '#fb-send[aria-disabled=true]', text: key('feedback.sending'), act: act('sending') },
+    { state: 'sent', selector: '#fb-status', text: key('feedback.sent'), absent: '#fb-form:not([hidden])', act: act('sent') },
+    { state: 'sent-without-replay', selector: '#fb-status', text: key('feedback.sentNoReplay'), act: act('sent-without-replay') },
+    { state: 'failed', selector: '#fb-status', text: key('feedback.failed'), act: act('failed') },
+    { state: 'too-many', selector: '#fb-status', text: key('feedback.tooMany'), act: act('too-many') },
+    { state: 'signed-out', selector: '#fb-status', text: key('feedback.signedOut'), act: act('signed-out') },
+    { state: 'closed', selector: '#fb-status', text: key('feedback.closed'), absent: '#fb-form:not([hidden])', act: act('closed') },
+  ],
+  mount: async fixture => {
+    const { mountFeedback } = await import('../../../src/ui/screens/feedback');
+    show = async state => {
+      const bug = state.startsWith('bug') || state === 'sent-without-replay', guest = state === 'guest' || state === 'bug-no-match';
+      let account = guest ? null : { id: 'demo', name: 'Sunny' };
+      const port: FeedbackUi = {
+        closed: () => state === 'closed', check: () => Promise.resolve(), account: () => account,
+        attachment: from => ({ tech: { version: '0.39.0', browser: 'Samsung Internet 29, Android 16', device: 'phone', screen: '393x852', lang: getLang(), from }, match: guest ? null : { ...replayFixture(60).doc, names: ['Sunny', 'Mia'], createdAt: Date.UTC(2026, 11, 28, 10, 15) } }),
+        send: draft => {
+          fixture.emit({ name: 'feedback.send', value: { kind: draft.kind, account: draft.account } });
+          const outcome = OUTCOMES[state];
+          if (outcome === 'signed-out') account = null;
+          return outcome ? Promise.resolve(outcome) : new Promise(() => {});
+        },
+      };
+      document.getElementById('m-feedback')?.remove();
+      const card: { el?: HTMLElement } = {};
+      const screen = mountFeedback(cardRoot(), { router: { show: () => { card.el!.hidden = false; } }, home: { to: id => { fixture.emit({ name: 'home', value: id }); } } }, port);
+      card.el = screen.el;
+      screen.open('m-settings');
+      const $ = <E extends HTMLElement = HTMLElement>(s: string): E => screen.el.querySelector<E>(s)!;
+      if (bug) $('#fb-tab-bug').click();
+      if (state === 'as-account' || state === 'signed-out') $('#c-fb-as button:last-child').click();
+      if (['empty', 'guest', 'bug', 'bug-no-match', 'closed'].includes(state)) return;
+      if (!bug) $('#fb-rate-4').click();
+      $<HTMLTextAreaElement>('#fb-text').value = t(bug ? 'feedback.bugAsk' : 'feedback.textAsk');
+      $('#fb-text').dispatchEvent(new Event('input'));
+      if (state === 'sending' || state in OUTCOMES) { $('#fb-send').click(); await wait(20); }
+    };
+    await show('empty');
+  },
+};
+export const catalogCases: LibraryCase[] = [formCase];

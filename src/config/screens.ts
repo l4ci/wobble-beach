@@ -51,6 +51,8 @@ const SCREEN_META = {
   'm-onboard': { group: 'menu', primary: { resolve: 'onboarding' }, backResolver: 'onboarding', path: '/onboarding', zoom: true, emptyBeach: true, deviceBound: true, rerender: true },
   'm-inventory': { group: 'menu', primary: { back: true }, path: '/inventory', backButton: 'inv-back', zoom: true, ball: 'wardrobe', rerender: true },
   'm-credits': { group: 'menu', primary: { back: true }, path: '/credits', backButton: 'm-credits-back', brand: true, rerender: true },
+  // Ratings, feedback and bug reports (#3096), opened from Settings.
+  'm-feedback': { group: 'menu', primary: { back: true }, path: '/feedback', backButton: 'm-feedback-back', brand: true, rerender: true },
   // Opened from the play screen (#1725), like the leaderboard: no logo behind it.
   'm-career': { group: 'menu', primary: { resolve: 'career' }, path: '/career', backButton: 'career-back', zoom: true, emptyBeach: true, rerender: true },
   // Watch (#3081): the running matches of others, then the player's replays. `/replays` was its address before.

@@ -20,12 +20,12 @@ function setup(allowed: boolean, from: object = { kind: 'screen', screen: 'm-ste
   vi.stubGlobal('MutationObserver', class { observe() {} });   // Settings ends a capture when it is hidden
   vi.stubGlobal('navigator', {});
   get('version').textContent = 'v1.2.3';
-  const open = vi.fn(), openCredits = vi.fn();
+  const open = vi.fn(), openCredits = vi.fn(), openFeedback = vi.fn();
   const ctx = fakePorts<SettingsPorts>({ router: { show: vi.fn() }, session: { fx: {}, profile: null, bindings: DEFAULT_BINDINGS }, query: { features: { gimmicks: true }, inputSelection: () => [], twoHumans: () => false, matchOverview: { participants: [] } },
-    actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits }, cloud: { admin: { view: { allowed }, open } } });
+    actions: { returnFromSettings: vi.fn(), secret: vi.fn(), setLanguage: vi.fn(), openCredits, openFeedback }, cloud: { admin: { view: { allowed }, open } } });
   const settings = mountSettings(root, ctx);
   settings.show(from as never);
-  return { get, open, openCredits };
+  return { get, open, openCredits, openFeedback };
 }
 
 it('shows the version number in the settings', () => {
@@ -46,6 +46,13 @@ it('opens the credits from the About section', () => {
   const { get, openCredits } = setup(false);
   expect(get('r-credits').hidden).toBe(false);
   get('settings-credits').click(); expect(openCredits).toHaveBeenCalledOnce();
+});
+/** #3096: the form is told that the player came from the settings. */
+it('opens the feedback form from the About section, never over a match', () => {
+  const { get, openFeedback } = setup(false);
+  expect(get('r-feedback').hidden).toBe(false);
+  get('settings-feedback').click(); expect(openFeedback).toHaveBeenCalledExactlyOnceWith('m-settings');
+  expect(setup(false, { kind: 'pause', profileIdentity: null, mode: 'bot', matchIdentity: 1, runner: null, roomCode: '' }).get('r-feedback').hidden).toBe(true);
 });
 it('hides the credits link while the settings sit over a match', () => {
   const { get } = setup(false, { kind: 'pause', profileIdentity: null, mode: 'bot', matchIdentity: 1, runner: null, roomCode: '' });

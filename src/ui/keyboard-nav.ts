@@ -27,7 +27,7 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       ?? v.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])');
     // The shared toolbar and the search indicator (#1719) sit over every screen: arrows and the pad reach them too.
     const shared = dialog ? [] : [$opt('app-controls'), $opt('online-quick-bar')].flatMap(host => [...host?.querySelectorAll('button') ?? []]);
-    return ([...(dialog ?? v).querySelectorAll('button, input, select, a[href], [tabindex="0"]'), ...shared] as HTMLElement[]).filter(el => {
+    return ([...(dialog ?? v).querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]'), ...shared] as HTMLElement[]).filter(el => {
       if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [inert]')) return false;
       const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
     });

@@ -18,11 +18,12 @@ import type { FixtureContext } from './types';
 /** The admin port over a fixture view: every call emits `admin.<call>` and changes nothing. */
 export function adminPorts(fixture: FixtureContext, view: AdminView): AdminUi {
   const emit = (name: string, value?: unknown) => fixture.emit({ name, value });
-  return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), loadConnections: async () => emit('admin.loadConnections'), loadPlaytest: async query => emit('admin.loadPlaytest', query), loadPlaytestNumbers: async () => emit('admin.loadPlaytestNumbers'), savePlaytestNumbers: async (_numbers, from) => { emit('admin.savePlaytestNumbers', from); return 'failed'; }, open: () => emit('admin.open') };
+  return { view, refresh: async () => emit('admin.refresh'), loadAccounts: async cursor => emit('admin.loadAccounts', cursor), loadConnections: async () => emit('admin.loadConnections'), loadPlaytest: async query => emit('admin.loadPlaytest', query), loadPlaytestNumbers: async () => emit('admin.loadPlaytestNumbers'), savePlaytestNumbers: async (_numbers, from) => { emit('admin.savePlaytestNumbers', from); return 'failed'; },
+    loadFeedbackRatings: async () => emit('admin.loadFeedbackRatings'), loadFeedback: async (kind, cursor) => emit('admin.loadFeedback', cursor ?? kind), watchFeedbackReplay: async id => { emit('admin.watchFeedbackReplay', id); return 'unplayable'; }, open: () => emit('admin.open') };
 }
 
 /** An admin view that is allowed and has read nothing yet; fresh per call, so no two mounts share one view object. */
-export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle' });
+export const idleAdminView = (): AdminView => ({ allowed: true, status: 'idle', stats: null, accounts: null, accountsStatus: 'idle', connections: null, connectionsStatus: 'idle', playtest: null, playtestStatus: 'idle', playtestNumbers: null, playtestNumbersStatus: 'idle', feedbackRatings: null, feedbackRatingsStatus: 'idle', feedback: null, feedbackStatus: 'idle', bugs: null, bugsStatus: 'idle' });
 
 type SettingsVariant = 'default' | 'tilt-permission' | 'paused-participants' | 'admin';
 
@@ -73,7 +74,7 @@ export function settingsFixture(fixture: FixtureContext, variant: SettingsVarian
     showSettings: () => emit('settings.open'), openNews: unsupported('openNews'), openLeaderboard: from => emit('leaderboard.open', from), openFriends: () => emit('friends.open'),
     applyColors: unsupported('applyColors'), applyCoopProfiles: unsupported('applyCoopProfiles'), applyModeDefaults: unsupported('applyModeDefaults'),
     openPlaytest: unsupported('openPlaytest'),
-    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), openNewProfile: unsupported('openNewProfile'), openPlayer: unsupported('openPlayer'), showOwnProfile: from => emit('own.show', from ?? 'menu'), openCredits: unsupported('openCredits'), openReplays: unsupported('openReplays'), openWatchList: () => emit('watch.list'), openRankedChoice: () => emit('ranked.choice'),
+    showQuests: unsupported('showQuests'), showProfile: unsupported('showProfile'), openNewProfile: unsupported('openNewProfile'), openPlayer: unsupported('openPlayer'), showOwnProfile: from => emit('own.show', from ?? 'menu'), openCredits: unsupported('openCredits'), openFeedback: unsupported('openFeedback'), openReplays: unsupported('openReplays'), openWatchList: () => emit('watch.list'), openRankedChoice: () => emit('ranked.choice'),
     openInventory: unsupported('openInventory'), openWardrobe: unsupported('openWardrobe'), focusMenuFigure: unsupported('focusMenuFigure'),
     buyItem: unsupported('buyItem'), resumeGame: unsupported('resumeGame'), startMatch: unsupported('startMatch'),
     toMainMenu: unsupported('toMainMenu'), giveUp: unsupported('giveUp'), showTournament: unsupported('showTournament'), applyProfileToPlayer1: unsupported('applyProfileToPlayer1'),

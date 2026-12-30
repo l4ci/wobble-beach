@@ -40,6 +40,7 @@ const CARDS: Card[] = [
   { id: 'm-me', open: byHash('#/me'), x: 'me-back', outside: true },
   { id: 'm-quests-screen', open: byClick('#m-quests'), x: 'quest-close', outside: true },
   { id: 'm-credits', open: byHash('#/credits'), x: 'm-credits-back', outside: true },
+  { id: 'm-feedback', open: byHash('#/feedback'), x: 'm-feedback-back', outside: true },
   { id: 'm-replays', open: byHash('#/replays'), x: 'm-replays-back', outside: true },
   { id: 'm-news', open: byClick('#m-news-icon'), x: 'm-news-back', outside: true },
   { id: 'm-admin', open: byHash('#/admin'), x: 'admin-back', outside: true, boot: bootAdmin },

@@ -5,6 +5,7 @@ import { ctxBonusRun } from './bonus-run';
 import { ctxCareer } from './career';
 import { ctxCosmetics } from './cosmetics';
 import { ctxAdmin } from './admin';
+import { ctxFeedback } from './feedback';
 import { ctxLateScreens } from './late-screens';
 import { ctxLegal } from './legal';
 import { ctxData } from './data';
@@ -22,5 +23,5 @@ import { ctxCup } from './cup';
 import { ctxWeeklyEvent } from './weekly-event';
 
 export const context: Readonly<Record<string, string>> = {
-  ...ctxBonusRun, ...ctxPlaytest, ...ctxTeam, ...ctxQuests, ...ctxRanked, ...ctxCareer, ...ctxWeeklyEvent, ...ctxWatch, ...ctxCup, ...ctxBoard, ...ctxMeta, ...ctxMenu, ...ctxScreens, ...ctxCosmetics, ...ctxLateScreens, ...ctxGame, ...ctxData, ...ctxOnline, ...ctxAccount, ...ctxAdmin, ...ctxLegal,
+  ...ctxBonusRun, ...ctxPlaytest, ...ctxTeam, ...ctxQuests, ...ctxRanked, ...ctxCareer, ...ctxWeeklyEvent, ...ctxWatch, ...ctxCup, ...ctxBoard, ...ctxMeta, ...ctxMenu, ...ctxScreens, ...ctxCosmetics, ...ctxFeedback, ...ctxLateScreens, ...ctxGame, ...ctxData, ...ctxOnline, ...ctxAccount, ...ctxAdmin, ...ctxLegal,
 };
