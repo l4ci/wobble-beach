@@ -1,18 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BOT_FACTOR } from '../../src/data/economy';
 import { installMenuPad } from '../support/menu-pad';
+import { sessionJson, stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
+import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
-import { PRESETS } from './presets';
+import { PRESETS, twoKontoDocs } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
 // #2976: a run from its address: a match, the cards, the bonus in the next match, and the result after a loss.
 
-async function boot(page: Page, path = '/play/bonus-run', screen = '#m-bonus-run'): Promise<void> {
-  await seedPage(page, { preset: PRESETS.player }, ({ settings }) => {
+async function boot(page: Page, path = '/play/bonus-run', screen = '#m-bonus-run', build = 'dist', preset = PRESETS.player): Promise<void> {
+  await seedPage(page, { preset }, ({ settings }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
   }, { settings: { turbo: true, setsMode: 5 } });
-  await page.goto(`/dist/en/index.html?wbdebug=1#${path}`);
+  await page.goto(`/${build}/en/index.html?wbdebug=1#${path}`);
   await expect.poll(() => page.evaluate(() => !!window.__wbDebug), { timeout: BOOT_TIMEOUT_MS }).toBe(true);
   await expect(page.locator(screen)).toBeVisible();
 }
@@ -304,4 +306,42 @@ test('@desktop @mobile from the tile through a run: one card shows it at home an
   await expect(sub).toHaveText('Best: 1 win');
   await expect(notes).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+// `known`: the page heard who plays before the connection went; else it was opened without one.
+for (const known of [true, false]) test(`@desktop @mobile a run waits without a connection, can be left, and starts at the same match later (${known ? 'signed in' : 'opened without one'}, #3118)`, async ({ page }) => {
+  let up = known;
+  const steps: number[] = [], saves = linkedSaves(twoKontoDocs);
+  await stubApi(page, { session: sessionJson({ accountId: 'acc1' }), rest: 503, answer: (route, path, request) => {
+    if (!up) return route.abort('internetdisconnected');
+    if (!path.startsWith('/api/account/matches/tickets')) return saves(route, path, request);
+    if (path.endsWith('/start')) return route.fulfill({ json: { seed: 7 } });
+    if (!path.endsWith('/tickets')) return route.fulfill({ json: {} });
+    const req = request.postDataJSON() as { version: number; initialFrame: number; level: number; personality?: string[]; declared: object; rules: { run: { step: number } } };
+    steps.push(req.rules.run.step);
+    return route.fulfill({ status: 201, json: { id: `run-ticket-${steps.length}`, side: 0, mode: 'bot', initialFrame: req.initialFrame, version: req.version, expiresAt: Date.now() + 3_600_000, declared: req.declared,
+      rules: { ...req.rules, level: req.level, ...(req.personality ? { personality: req.personality } : {}) } } });
+  } });
+  const synced = known ? page.waitForResponse('**/api/v4/account/saves') : null;
+  await boot(page, '/play/bonus-run', '#m-bonus-run', 'dist-cloud', PRESETS.twoProfilesAccount);
+  await synced;
+  up = false;
+  const card = page.locator('#m-bonus-run'), go = page.locator('#br-go'), toast = page.locator('#toast.show .toast-item');
+  await go.click();
+  await expect(toast).toContainText('You need a connection to go on. Your run waits at match 1.', { timeout: 10_000 });
+  await expect(card).toHaveAttribute('data-view', 'due');
+  await expect(go).toHaveText('Fight');
+  expect((await state(page)).phase).toBe('menu');
+  await page.click('#br-back');
+  await expect(card).toBeHidden();
+  await page.evaluate(() => { location.hash = '#/play/bonus-run'; });
+  await expect(card).toHaveAttribute('data-view', 'due');
+  up = true;
+  const read = known ? null : page.waitForResponse('**/api/account');
+  await page.evaluate(() => { dispatchEvent(new Event('online')); });
+  await read;
+  await go.click();
+  await playing(page);
+  await expect(page.locator('#run-strip')).toContainText('Match 1');
+  expect(steps[0]).toBe(1);
 });
