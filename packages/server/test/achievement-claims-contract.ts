@@ -2,6 +2,7 @@ import { MOVES_STANDARD } from '../../../src/config/moves';
 import { expect, it } from 'vitest';
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type MatchTicketMode, type VerifiedResult } from '@wobble/shared';
 import { CANONICAL_VERSION, CATALOGUE_VERSION } from '@wobble/shared/match';
+import { COSMETIC_SETS } from '../../../src/data/cosmetic-sets';
 import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { ClaimInput } from '../src/achievement-claims';
@@ -360,6 +361,35 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await m.release(f.proof, f.device, 'late-mark', base + 7 + 120_001)).toEqual({ kind: 'started' });
       await play(f, 'p2', true, base + 8);
       expect(await s.progress(f.proof.accountId, 'p2')).toMatchObject({ progress: { counters: { streak: 1, bestStreak: 2, wins: 3 } } });
+    });
+
+    // #3166 moved the sets steps from 1 and 2 to 1, 5, 20 and 50. Claims are stored as step numbers.
+    const setItems = (n: number): string[] => COSMETIC_SETS.slice(0, n).flatMap(set => [...set.items]);
+    const setClaim = (tier: number): ClaimInput => claim({ id: 'sets', tier, requestId: `s${tier}` });
+
+    it('keeps the old sets claims of the baseline claimed and pays only the steps above them', async () => {
+      const f = await make(), s = f.store.achievements, l = f.store.ledger, me = f.proof.accountId;
+      await freeze(f, await withDocs(f, { inventory: setItems(20), stats: { achClaims: { sets: 2 } } }));
+      expect(await s.claim(f.proof, f.device, setClaim(1))).toEqual({ kind: 'claimed' });
+      expect(await s.claim(f.proof, f.device, setClaim(2))).toEqual({ kind: 'claimed' });
+      expect(await s.claimed(me)).toMatchObject({ sets: 2 });
+      expect(await s.claim(f.proof, f.device, setClaim(3))).toMatchObject({ kind: 'ok', claim: { gold: 100 } });
+      expect(await s.claim(f.proof, f.device, setClaim(4))).toEqual({ kind: 'unreached' });
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 100 });
+    });
+
+    it('pays sets step 2 from 5 sets on, not at the 2 sets of before', async () => {
+      const f = await make(), s = f.store.achievements;
+      await freeze(f, await withDocs(f, { inventory: setItems(4) }));
+      expect(await s.claim(f.proof, f.device, setClaim(2))).toEqual({ kind: 'unreached' });
+    });
+
+    it('pays all four sets steps once, 370 gold, to an account with 50 sets and no claims', async () => {
+      const f = await make(), s = f.store.achievements, l = f.store.ledger, me = f.proof.accountId;
+      await freeze(f, await withDocs(f, { inventory: setItems(50) }));
+      for (const tier of [1, 2, 3, 4]) expect(await s.claim(f.proof, f.device, setClaim(tier))).toMatchObject({ kind: 'ok' });
+      expect(await s.claim(f.proof, f.device, { ...setClaim(2), requestId: 'again' })).toEqual({ kind: 'claimed' });
+      expect(await l.balance(me, 'p1')).toMatchObject({ gold: 370 });
     });
   });
 }

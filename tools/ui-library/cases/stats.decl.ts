@@ -31,6 +31,7 @@ export const obligations: readonly Obligation[] = [
   // #1406, #2937: the claim button, the tier amounts and the smaller amounts of what only the game can report.
   at(`${C}achievement-row.ts`, 'control:button.ach-claim', 'achievement claim button', ['row-claimable', 'claimed', 'claim-focus', 'pause-no-claim', 'claim-offline', 'server-behind', 'mixed-gold', 'server-count', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'], ['stats-achievement-claim', 'stats-achievement-claim-offline', 'stats-achievement-no-gold']),
   at('src/data/economy.ts', 'registry:ACH_TIER_GOLD.*computed', 'achievement tier gold', ['row-claimable', 'tier-gold'], ['stats-achievement-claim']),
+  at('src/data/economy.ts', 'registry:ACH_SETS_TIER_GOLD.*computed', 'gold of the complete sets steps', ['row-claimable', 'tier-gold'], ['stats-achievement-claim']),
   at(`${U}own-profile.ts`, 'state:OwnProfileFrom.menu', 'My profile origin', ['stats'], ['stats-stats']),
   at(`${U}own-profile.ts`, 'state:OwnProfileFrom.pause', 'My profile origin', ['pause'], ['stats-stats']),
   at(`${C}achievement-list.ts`, 'control:select#pf-achfilter', 'achievement filter', ['filter-all', 'filter-done', 'filter-progress', 'filter-locked', 'filter-empty'], ['stats-achievement-filter', 'stats-achievement-filter-empty']),
