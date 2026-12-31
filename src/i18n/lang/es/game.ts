@@ -37,7 +37,7 @@ export const esGame = {
   'reaction.sad': 'Triste',
   'reaction.wave': 'Saludo',
   'reaction.target': 'En el blanco',
-  'hud.mouseLocked': 'Ratón capturado: mover = correr, clic = saltar · Esc libera el ratón',
+  'hud.mouseLocked': 'Ratón en el juego: mover = correr, clic = saltar · Esc lo suelta',
   'toast.cloudFailing': 'Copia en la nube no disponible; guardado en el dispositivo',
   'toast.saveFailed': 'No se ha podido guardar',
   'toast.resultNotSaved': 'Resultado no guardado',
