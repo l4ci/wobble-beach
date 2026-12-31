@@ -5,10 +5,11 @@ import type { ChallengesUi } from '../../../src/ui/contracts/challenges';
 import { friendRow, friendsBody, friendsTabs, mountFriends, searchBody, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { icon } from '../../../src/ui/components/icon';
 import { registry as actions } from '../../../src/render/icons/action-registry';
-import { t } from '../../../src/i18n';
+import { LANGS, t } from '../../../src/i18n';
 import { tabRow } from '../../../src/ui/components/tab-row';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import { fakeDom } from './fake-dom';
+import { toast } from '../../../src/ui/components/toast';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 vi.mock('../../../src/ui/components/tab-row', () => ({ tabRow: vi.fn() }));
@@ -292,11 +293,11 @@ describe('2326 friends screen', () => {
   });
 });
 
-describe('2524 the Friends tab offers the invite', () => {
+describe('3180 the Invite tab', () => {
   const LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
   const invite: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: LINK, unseen: 0, rows: [] } };
   /** A signed-in player with a profile; `offered` false leaves out one condition of the invite gate. */
-  function mount(list: FriendsReply, opts: { progression?: boolean } = {}) {
+  function mount(list: FriendsReply, opts: { progression?: boolean; tab?: 'friends' | 'invite' } = {}) {
     const dom = fakeDom({ hidden: true });
     const referrals = { view: () => invite, refresh: vi.fn(async () => {}), freshen: vi.fn(async () => {}) };
     const ctx = {
@@ -309,14 +310,16 @@ describe('2524 the Friends tab offers the invite', () => {
       query: { features: { progression: opts.progression ?? true } },
     } as unknown as FriendsPorts;
     const handle = mountFriends(dom.root, ctx);
-    handle.open();
+    handle.open(opts.tab ?? 'invite');
     return { ...dom, handle, referrals, ctx: ctx as unknown as { query: { features: { progression: boolean } } } };
   }
-  const tabTo = (id: 'friends' | 'requests'): void => (vi.mocked(tabRow).mock.calls.at(-1)![3] as (id: string) => void)(id);
-  it('with no friends the tab shows the loaded invite link at once and reads nothing', () => {
+  const tabTo = (id: 'friends' | 'requests' | 'invite'): void => (vi.mocked(tabRow).mock.calls.at(-1)![3] as (id: string) => void)(id);
+  it('the tab shows the loaded invite link at once and reads nothing', () => {
     const s = mount(reply());
     expect(s.get('fr-invite').hidden).toBe(false);
-    expect(s.get('fr-ref-link-value').textContent).toBe(LINK);
+    expect(s.get('fr-ref-url-box').value).toBe(LINK);
+    expect(s.get('fr-list').innerHTML).toBe('');
+    expect(s.get('fr-search').hidden).toBe(true);
     expect(s.referrals.refresh).not.toHaveBeenCalled();
   });
   it('each appearance asks the service to freshen after the render pass, never to read outright', async () => {
@@ -324,7 +327,7 @@ describe('2524 the Friends tab offers the invite', () => {
     expect(s.referrals.freshen).not.toHaveBeenCalled();
     await Promise.resolve();
     expect(s.referrals.freshen).toHaveBeenCalled();
-    for (let i = 0; i < 10; i++) { tabTo('requests'); tabTo('friends'); }
+    for (let i = 0; i < 10; i++) { tabTo('requests'); tabTo('invite'); }
     await Promise.resolve();
     expect(s.referrals.refresh).not.toHaveBeenCalled();
   });
@@ -341,27 +344,56 @@ describe('2524 the Friends tab offers the invite', () => {
     expect(s.get('fr-invite').hidden).toBe(true);
     expect(back).toHaveBeenCalled();
   });
-  it('the hint how to add a friend stays beside it', () => {
-    const s = mount(reply());
+  it('the Friends tab has no invite; its empty list has the button that opens the tab', () => {
+    const s = mount(reply(), { tab: 'friends' });
+    expect(s.get('fr-invite').hidden).toBe(true);
     expect(s.get('fr-list').innerHTML).toContain(t('screens.friends.empty'));
+    expect(s.get('fr-list').innerHTML).toContain('id="fr-invite-open"');
+    const focus = vi.spyOn(s.get('fr-tab-invite'), 'focus');
+    (s.get('fr-body') as unknown as { fire(e: string, ev: unknown): void }).fire('click', { target: { closest: (sel: string) => sel === '#fr-invite-open' ? {} : null } });
     expect(s.get('fr-invite').hidden).toBe(false);
+    expect(focus).toHaveBeenCalled();
   });
-  it('one friend: the invite stands under the list (#2888)', () => {
-    const s = mount(reply({ friends: [f('Ada', A)] }));
+  it('a friend in the list: no invite under it and no button', () => {
+    const s = mount(reply({ friends: [f('Ada', A)] }), { tab: 'friends' });
+    expect(s.get('fr-invite').hidden).toBe(true);
     expect(s.get('fr-list').innerHTML).toContain(`data-act="menu" data-id="${A}"`);
-    expect(s.get('fr-invite').hidden).toBe(false);
-    expect(s.get('fr-ref-link-value').textContent).toBe(LINK);
-    expect(s.referrals.refresh).not.toHaveBeenCalled();
+    expect(s.get('fr-list').innerHTML).not.toContain('fr-invite-open');
   });
-  it.each([['progression off', { progression: false }]] as const)('%s: only the empty line', (_, opts) => {
+  it.each([['progression off', { progression: false }]] as const)('%s: a request for the tab shows Friends, without the button', (_, opts) => {
     const s = mount(reply(), opts);
     expect(s.get('fr-invite').hidden).toBe(true);
     expect(s.get('fr-list').innerHTML).toContain(t('screens.friends.empty'));
+    expect(s.get('fr-list').innerHTML).not.toContain('fr-invite-open');
+    expect(vi.mocked(tabRow).mock.calls.at(-1)![2]).toBe('friends');
+  });
+  it('three tabs while the invite is offered', () => {
+    expect(friendsTabs(ready(reply()), true).map(x => x.id)).toEqual(['friends', 'requests', 'invite']);
   });
   it('the Requests tab stays as it is: no invite there', () => {
     const s = mount(reply({ incoming: [{ player: p('Bo', B), at: 1 }] }));
     tabTo('requests');
     expect(s.get('fr-invite').hidden).toBe(true);
     expect(s.get('fr-list').innerHTML).toContain('data-act="accept"');
+  });
+  const fire = (node: unknown): void => { (node as { fire(e: string): void }).fire('click'); };
+  it('Copy writes the link; Share shows only where the device can share', async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const s = mount(reply());
+    expect(s.get('fr-ref-share').hidden).toBe(true);
+    fire(s.get('fr-ref-copy'));
+    expect(writeText).toHaveBeenCalledWith(LINK);
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(t('online.status.copied')));
+    vi.stubGlobal('navigator', { share: vi.fn() });
+    s.handle.render();
+    expect(s.get('fr-ref-share').hidden).toBe(false);
+    vi.unstubAllGlobals();
+  });
+  it('the QR code words of the tab are those of a team room, in every language', async () => {
+    for (const lang of LANGS) {
+      const load = async (file: string) => Object.values(await import(`../../../src/i18n/lang/${lang}/${file}.ts`))[0] as Record<string, string>;
+      expect((await load('referral'))['referral.qr']).toBe((await load('team'))['team.online.qr']);
+    }
   });
 });

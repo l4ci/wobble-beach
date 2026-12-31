@@ -6,9 +6,7 @@ import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../../data
 import { t } from '../../i18n';
 import { botLook, PLACE_COLORS, type TeamLook, type TeamLooks } from '../../profile/team-look';
 import { choiceStrip } from '../components/choice-strip';
-import { closeButton } from '../components/close-button';
-import { mountModalPopup } from '../components/modal-popup';
-import { mountQrCode } from '../components/qr-code';
+import { mountQrPopup } from '../components/qr-popup';
 import { mountTeamCourt, teamCourtHtml, type CourtSpot, type CourtSpots } from '../components/team-court';
 import type { OnlineActions } from '../contracts/online';
 import { esc } from '../dom';
@@ -72,20 +70,14 @@ const HTML = `<p class="tm-lead" data-i18n="team.online.lead"></p>
   ${teamCourtHtml()}
   <div class="tr-foot"><div class="tm-level"><b id="tr-level-name" data-i18n="menu.setup.bot"></b><span id="tr-level"></span></div>
   <p class="tm-note" data-i18n="team.note"></p></div>`;
-const QR_HTML = `<div class="modal-pop tr-pop" id="tr-pop" role="dialog" aria-modal="true" aria-labelledby="tr-pop-title" hidden>
-  <section class="board narrow"><div class="ptitle"><h1 id="tr-pop-title" data-i18n="team.online.qr"></h1></div>
-  <div class="board-body"><div class="qr" id="tr-qr" hidden></div></div>${closeButton('tr-pop-close', 'screens.common.close')}</section></div>`;
-
 /** The room of two against two between two devices (#3000), a part of the status board `board`: the court with the four places and the level of the bots. */
 export function mountTeamRoom(board: HTMLElement, ctx: TeamRoomPorts): TeamRoom {
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => board.querySelector<E>(`#${id}`)!;
   const root = $('os-team');
   root.innerHTML = HTML;
-  board.insertAdjacentHTML('beforeend', QR_HTML);
   $('os-copy').insertAdjacentHTML('afterend', '<button type="button" class="btn" id="tr-qr-open" data-i18n="team.online.qr" aria-haspopup="dialog" aria-expanded="false"></button>');
   // On a phone held sideways the code has no room beside the court (online.css): it opens from a button.
-  const popup = mountModalPopup({ pop: $('tr-pop'), host: board, opener: $('tr-qr-open'), closeButton: $('tr-pop-close') }), qr = mountQrCode($('tr-qr'));
-  $('tr-qr-open').addEventListener('click', () => { void qr.set($<HTMLInputElement>('os-url-box').value || null); popup.open(); });
+  const qrPopup = mountQrPopup({ host: board, opener: $('tr-qr-open'), id: 'tr', title: 'team.online.qr', link: () => $<HTMLInputElement>('os-url-box').value || null });
   const court = mountTeamCourt(root.querySelector('.tm-court')!, (place: TeamPlace) => ctx.actions.online.lineUp?.({ place }));
   let drawn = '';
   return {
@@ -93,7 +85,7 @@ export function mountTeamRoom(board: HTMLElement, ctx: TeamRoomPorts): TeamRoom 
       const c = v && roomCourt(v);
       root.hidden = !c; board.classList.toggle('team', !!c);
       if (!v) return null;
-      if (!(c?.host && v.conn.phase === 'waiting')) popup.close(false);
+      if (!(c?.host && v.conn.phase === 'waiting')) qrPopup.close();
       if (c) {
         root.querySelector<HTMLElement>('.tm-level')!.hidden = !c.host;
         const colorEffects = ctx.colorEffects?.() ?? true, now = JSON.stringify([c, colorEffects, t('team.note')]);

@@ -73,8 +73,8 @@ interface RouteDeps {
   player: { current(): string | null; open(publicId: string): void };
   /** My profile with the statistics (#2325 T4, #3076). */
   ownProfile: Pick<OwnProfileHandle, 'open' | 'from'>;
-  /** The friends list (#2326); a signed-out player gets the pitch (#2542). `friends` opens it on that tab, where the invites are. */
-  friends: { open(tab?: 'friends'): void };
+  /** The friends list (#2326); a signed-out player gets the pitch (#2542). `invite` opens it on the Invite tab. */
+  friends: { open(tab?: 'invite'): void };
   signedIn(): boolean;
   accountEnabled(): boolean;
   /** The server has Ranked Classic and Turbo (#2926). */
@@ -237,7 +237,7 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === screenPath('m-friends') || path === FORMER_INVITE_PATH) {
       // A first load waits for the session (#2521). A signed-out player gets the pitch (#2542); a build without accounts keeps the notice.
-      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'friends' : undefined); } else unavailable();
+      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'invite' : undefined); } else unavailable();
       return;
     }
     if (path === screenPath('m-admin')) {
