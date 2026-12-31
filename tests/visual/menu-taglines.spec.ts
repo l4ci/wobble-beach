@@ -41,7 +41,7 @@ async function settledBox(page: Page, selector: string) {
 }
 
 async function readable(page: Page, selector: string): Promise<void> {
-  // A tab's touch area reaches past its box (touch-hit.css), so its height says nothing about the text; `textFits` does.
+  // A tab's touch area reaches past its box (touch-hit.css), and past a tab under 44 px wide, so its scroll size says nothing about the text; `textFits` does.
   const tab = selector.startsWith('#play-tab-');
   const copy = page.locator(selector);
   await expect(copy).toBeVisible();
@@ -52,11 +52,11 @@ async function readable(page: Page, selector: string): Promise<void> {
     const range = document.createRange(); range.selectNodeContents(el);
     const text = range.getBoundingClientRect();
     return { left: r.left, right: r.right, top: r.top, bottom: r.bottom,
-      width: innerWidth, height: innerHeight, fits: el.scrollWidth <= el.clientWidth && (tab || el.scrollHeight <= el.clientHeight),
+      width: innerWidth, height: innerHeight, scroll: [el.scrollWidth, el.clientWidth, el.scrollHeight, el.clientHeight], fits: tab || (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
       textRect: { left: text.left, right: text.right, top: text.top, bottom: text.bottom },
       textFits: text.left >= r.left - 1 && text.right <= r.right + 1 && text.top >= r.top - 1 && text.bottom <= r.bottom + 1 };
   }, tab);
-  expect(bounds.fits).toBe(true);
+  expect(bounds.fits, `${selector} ${JSON.stringify(bounds)}`).toBe(true);
   expect(bounds.textFits).toBe(true);
   // The copy sits in the tilted, full-width brand: on a short landscape its box may overshoot the viewport by a pixel or two while
   // the text itself stays inside, so the viewport check measures the text.
@@ -183,7 +183,7 @@ for (const [random, en, de] of [
     await settle(page);
     // #3084: no title and no heading; the tabs name the groups, in the chosen language.
     await expect(page.locator('#m-sub :is(h1, h2, h3)')).toHaveCount(0);
-    await expect(page.locator('#play-tab-two')).toHaveText('Two players');
+    await expect(page.locator('#play-tab-two')).toHaveText('Local');
     await readable(page, '#play-tab-two');
     const heading = await page.locator('#play-tabs').evaluate(el => {
       const range = document.createRange(); range.selectNodeContents(el);
@@ -204,7 +204,7 @@ for (const [random, en, de] of [
     await closeSettings(page);
     await page.click('#m-playbig');
     await settle(page);
-    await expect(page.locator('#play-tab-two')).toHaveText('Zu zweit');
+    await expect(page.locator('#play-tab-two')).toHaveText('Lokal');
     await readable(page, '#play-tab-two');
     await clickTile(page, '.modebtn[data-mode="bot"]');
     await expect(page.locator('#m-play')).toBeVisible();

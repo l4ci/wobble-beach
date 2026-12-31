@@ -34,8 +34,8 @@ export function fitText(el: HTMLElement): void {
   const box = layoutWidth(el);
   if (box === 0) return;
   const css = getComputedStyle(el);
-  // A clamped label keeps its width and hides the lines past the clamp, so the overflow shows in its height.
-  const overflows = css.webkitLineClamp !== 'none' ? () => el.scrollHeight > el.clientHeight : () => naturalWidth(el) > box + 0.01;
+  // A clamped label keeps its width and hides the lines past the clamp, so the overflow shows in its height; one long word runs out at the side.
+  const overflows = css.webkitLineClamp !== 'none' ? () => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth : () => naturalWidth(el) > box + 0.01;
   if (!overflows()) return;
   const min = (Number(el.dataset.fitMin) || MIN_PX) * rootPx() / 16;
   let size = property === 'font-size' ? parseFloat(css.fontSize) : toPx(css.getPropertyValue(property));
@@ -65,18 +65,21 @@ export function breakNames(labels: readonly HTMLElement[]): void {
 
 /** Keeps every `data-fit` label under `root` fitted when its text, its screen or its box changes. Returns a disposer. */
 export function installTextFit(root: HTMLElement): () => void {
-  const bound = new Map<HTMLElement, HTMLElement>();   // box (observed) → label
-  const resize = new ResizeObserver(entries => entries.forEach(e => { const label = bound.get(e.target as HTMLElement); if (label) fitText(label); }));
+  const bound = new Map<HTMLElement, Set<HTMLElement>>();   // box (observed) → its labels: a tile has a name and a tag
+  const resize = new ResizeObserver(entries => entries.forEach(e => { bound.get(e.target as HTMLElement)?.forEach(fitText); }));
   const refresh = () => {
     if (root.classList.contains('hidden')) return;   // no box to fit; the class change that shows the root brings the next pass (#3160)
     for (const label of root.querySelectorAll<HTMLElement>(TEXT_FIT_SELECTOR)) {
       // The box is the parent: a fitted label shrinks with its text, so only the parent tells when room grows again.
       const box = label.parentElement;
-      // A re-render (innerHTML) puts a new label into the same box: the box then maps to the new label.
-      if (box && bound.get(box) !== label) { if (!bound.has(box)) resize.observe(box); bound.set(box, label); }
+      if (box) { let labels = bound.get(box); if (!labels) { bound.set(box, labels = new Set()); resize.observe(box); } labels.add(label); }
       fitText(label);
     }
-    for (const [box, label] of bound) if (!label.isConnected) { bound.delete(box); resize.unobserve(box); }
+    // A re-render (innerHTML) puts a new label into the same box; the old one goes.
+    for (const [box, labels] of bound) {
+      for (const label of labels) if (!label.isConnected || label.parentElement !== box) labels.delete(label);
+      if (!labels.size) { bound.delete(box); resize.unobserve(box); }
+    }
   };
   let queued = 0;
   const schedule = () => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; refresh(); }); };

@@ -1,4 +1,6 @@
 import { expect, type Page } from '@playwright/test';
+import { leaveFirstMatch } from '../support/first-match';
+import { clickTile } from '../support/play-panel';
 import { appUrl, closeOpenedPages, openApp } from './online-player';
 import { test } from './signaling';
 
@@ -12,10 +14,18 @@ const state = (page: Page) => page.evaluate(() => {
 });
 const xs = (page: Page) => page.evaluate(() => window.__wbDebug!.session().match.blobs.map(b => b.x));
 
+/** From the home screen into a room, as a player does it. */
+async function openRoom(page: Page): Promise<void> {
+  await page.click('#m-playbig');
+  // The first PLAY after onboarding starts a match at once (#2160): leave it and press PLAY again.
+  if (await page.locator('#menu.hidden').count()) { await leaveFirstMatch(page); await page.click('#m-playbig'); }
+  await clickTile(page, '#oc-team');
+}
+
 test('two people choose their places in a room and play with two bots', async ({ browser }) => {
   test.setTimeout(120_000);
   const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
-  await a.page.goto(`${appUrl()}#/play/2v2/room`);
+  await openRoom(a.page);
   await expect(a.page.locator('#os-code')).toHaveText(/^\w{4,}$/, { timeout: 20_000 });
   await expect(place(a.page, 0)).toHaveClass(/free/);
   await b.page.goto(`${appUrl()}&room=${await a.page.locator('#os-code').textContent()}`);
@@ -45,7 +55,7 @@ test('two people choose their places in a room and play with two bots', async ({
 test('the host sees that the other person left and opens the room again with the same places', async ({ browser }) => {
   test.setTimeout(120_000);
   const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
-  await a.page.goto(`${appUrl()}#/play/2v2/room`);
+  await openRoom(a.page);
   await expect(a.page.locator('#os-code')).toHaveText(/^\w{4,}$/, { timeout: 20_000 });
   await b.page.goto(`${appUrl()}&room=${await a.page.locator('#os-code').textContent()}`);
   await expect(place(b.page, 0)).toHaveClass(/me/, { timeout: 30_000 });
