@@ -207,6 +207,11 @@ export function wire(core: AppCore): Wired {
     openFriends: () => { menu.menu.showContainer(); profileScreens.friendsScreen.open('requests'); },
     openLobby: () => { location.hash = '/play/online'; },
     openTournament: room => { showHome(); cup.join(room); cup.open(); },
+    openGoals: () => { location.hash = '/quests'; },
+    // The old shop address opens the wardrobe on the season's tab.
+    openSeason: () => { location.hash = '/shop'; },
+    openNews: () => { location.hash = '/news'; },
+    openPlaytest: () => { showHome(); menuScreens.modeSelect.returnFocus('play-pt-bot'); routing.router.show('m-sub'); menuScreens.modeSelect.render(); },
   }) : undefined;
   const input = inputSlot.bind(buildInput({ core, online, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
   const h = {

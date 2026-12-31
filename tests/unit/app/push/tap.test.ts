@@ -6,6 +6,7 @@ describe('push taps', () => {
     expect(parsePushTap('#push=invite')).toEqual({ to: 'invite' });
     expect(parsePushTap('#push=ready')).toEqual({ to: 'ready' });
     expect(parsePushTap('#push=friends')).toEqual({ to: 'friends' });
+    for (const to of ['goals', 'season', 'news', 'playtest']) expect(parsePushTap(`#push=${to}`)).toEqual({ to });
     expect(parsePushTap('#push=tournament&room=ab_C-1')).toEqual({ to: 'tournament', room: 'ab_C-1' });
     for (const bad of ['', '#push=other', '#push=tournament', '#push=tournament&room=a/b', '#push=invite&x=1', '#/friends']) expect(parsePushTap(bad), bad).toBeNull();
   });

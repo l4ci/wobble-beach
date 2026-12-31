@@ -13,7 +13,7 @@ function page(store = new Map<string, string>(), over: Partial<PushFlowDeps> = {
   const flow = createPushFlow({
     push, tap: null, now: () => at.now, ready: () => true, signedIn: () => true, idle: () => true, hostedRoom: () => at.room, seat: () => 'seat',
     online: () => !['idle', 'failed'].includes(at.phase), friendsLoaded: () => true, invited: () => false,
-    loadFriends: () => {}, openTournament: () => {}, inviteOver: () => {},
+    loadFriends: () => {}, openTournament: () => {}, inviteOver: () => {}, openGoals: () => {}, openSeason: () => {}, openNews: () => {}, openPlaytest: () => {},
     kv: { get: k => store.get(k) ?? null, set: (k, v) => { store.set(k, v); }, remove: k => { store.delete(k); } },
     conn: () => ({ phase: at.phase, error: at.error }), rules: () => ({ mode: 'online', turbo: false, setsMode: 1, custom: {} }) as never,
     visible: () => at.visible, account: () => 'me', untouched: () => true, ...calls, ...over,

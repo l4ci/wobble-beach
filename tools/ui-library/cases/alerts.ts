@@ -9,14 +9,16 @@ import { specimen } from '../scaffold';
 const VIEW: AlertsView = { state: 'off', guest: false, settings: defaultPushSettings(), tip: false, codeHint: false, busy: false, note: null };
 /** Each state of the tab as the service would report it. */
 const VIEWS: Record<string, Partial<AlertsView>> = {
-  off: { tip: true }, on: { state: 'on' }, blocked: { state: 'blocked' },
+  off: { tip: true }, on: { state: 'on' },
+  reminders: { state: 'on', settings: { ...defaultPushSettings(), types: { ...defaultPushSettings().types, quests: true, season: true, news: true, playtest: true } } }, blocked: { state: 'blocked' },
   'home-screen': { state: 'home-screen' }, 'home-screen-guest': { state: 'home-screen', guest: true },
   'in-app': { state: 'in-app' }, unsupported: { state: 'unsupported' }, guest: { state: 'guest', guest: true, codeHint: true },
   unavailable: { state: 'unavailable' }, loading: { state: 'loading' }, tested: { state: 'on', note: 'tested' }, failed: { state: 'on', note: 'failed' }, dropped: { note: 'dropped' },
 };
 /** A part that shows only in that state. */
 const PROBES: Record<string, string> = {
-  off: '#al-tip:not([hidden])', on: '#c-al-invite button[aria-checked=true]:not(:disabled)', blocked: '#al-blocked:not([hidden])',
+  off: '#al-tip:not([hidden])', on: '#c-al-invite button[aria-checked=true]:not(:disabled)',
+  reminders: '#c-al-playtest button[aria-checked=true]:not(:disabled)', blocked: '#al-blocked:not([hidden])',
   'home-screen': '#al-steps:not([hidden]) .al-steps li', 'home-screen-guest': '#al-steps-signin:not([hidden])',
   'in-app': '#al-line:not([hidden])', unsupported: '#al-line:not([hidden])', guest: '#al-signin:not([hidden])', unavailable: '#al-line:not([hidden])',
   loading: '#c-al-main button:disabled', tested: '#al-note:not([hidden])', failed: '#al-note:not([hidden])', dropped: '#al-note:not([hidden])',

@@ -57,6 +57,12 @@ export interface PushFlowDeps {
   openFriends(): void;
   openLobby(): void;
   openTournament(room: string): void;
+  openGoals(): void;
+  /** The wardrobe on the tab of the running season. */
+  openSeason(): void;
+  openNews(): void;
+  /** The PLAY panel on its Playtest tab. */
+  openPlaytest(): void;
   inviteOver(): void;
 }
 
@@ -140,6 +146,10 @@ export function createPushFlow(d: PushFlowDeps): PushFlow {
   function open(next: PushTap): void {
     switch (next.to) {
       case 'friends': d.openFriends(); return;
+      case 'goals': d.openGoals(); return;
+      case 'season': d.openSeason(); return;
+      case 'news': d.openNews(); return;
+      case 'playtest': d.openPlaytest(); return;
       case 'tournament': d.openTournament(next.room); return;
       // The room of this player is already on screen, or the return to it is offered by the game itself.
       case 'ready': if (!d.online() && !goBack('tap')) d.openLobby(); return;

@@ -221,6 +221,8 @@ export type QuestClaimResult =
 export interface QuestStore {
   /** The server quest state of (account, profile); null before its first assignment. */
   state(accountId: string, profileId: string): Promise<QuestState | null>;
+  /** The server quest states of all profiles of these accounts, in one read (#3211). */
+  statesOf(accountIds: readonly string[]): Promise<{ accountId: string; state: QuestState }[]>;
   /**
    * The visit event (`questVisitOf`) of a profile of the requesting account at server time `at`, in its own account transaction;
    * `unknown-profile` when `profileId` is no live profile of the account's stored collection.
@@ -264,6 +266,10 @@ export function memoryQuestStore(
         const credits = seats.map(([a, p, side]) => [a, p, questCreditOf(states.get(key(a, p)) ?? null, t, side, result, questDocsOf(collectionOf(a), p), at)] as const);
         for (const [a, p, c] of credits) apply(a, p, c);
       } catch (e) { onError(e); }
+    },
+    async statesOf(accountIds) {
+      const wanted = new Set(accountIds);
+      return [...states].map(([k, s]) => ({ accountId: k.slice(0, k.indexOf('\u0000')), state: copy(s) })).filter(r => wanted.has(r.accountId));
     },
     async state(accountId, profileId) { const s = states.get(key(accountId, profileId)); return s ? copy(s) : null; },
     async visit(proof, device, profileId, at) {

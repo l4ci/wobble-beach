@@ -1,7 +1,7 @@
 import type { PushType } from '@wobble/shared';
 import type { Lang } from '@wobble/shared/languages';
 
-/** The texts of the messages (#3210): short, with the glossary's words (docs/i18n-glossary.md). `{name}` is the other player. */
+/** The texts of the messages (#3210): short, with the glossary's words (docs/i18n-glossary.md). `{name}` is the other player, or what a reminder is about (gold, season, version). */
 export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, body: string]>> = {
   de: {
     invite: ['Match mit Freunden', '{name} fordert dich heraus.'],
@@ -10,6 +10,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['Neuer Freund', '{name} hat deine Anfrage angenommen.'],
     'tournament-start': ['Dein Turnier beginnt', 'Öffne das Spiel.'],
     'tournament-turn': ['Du bist dran', 'Dein Match im Turnier wartet.'],
+    quests: ['Quest fast geschafft', 'Nur noch wenig fehlt für {name} Gold.'],
+    season: ['Neu am Strand: {name}', 'Neue Sachen sind in der Garderobe.'],
+    news: ['Wobble Beach {name}', 'Sieh, was neu ist.'],
+    playtest: ['Neuer Playtest', 'Probiere die neuen Moves aus und stimme ab.'],
     test: ['Wobble Beach', 'Die Mitteilungen funktionieren.'],
   },
   en: {
@@ -19,6 +23,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['New friend', '{name} accepted your request.'],
     'tournament-start': ['Your tournament starts', 'Open the game.'],
     'tournament-turn': ['It is your turn', 'Your tournament match is waiting.'],
+    quests: ['Quest almost done', 'Only a little is missing for {name} gold.'],
+    season: ['New on the beach: {name}', 'New items are in the wardrobe.'],
+    news: ['Wobble Beach {name}', 'See what is new.'],
+    playtest: ['New playtest', 'Try the new moves and vote.'],
     test: ['Wobble Beach', 'Notifications work.'],
   },
   es: {
@@ -28,6 +36,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['Nuevo amigo', '{name} ha aceptado tu solicitud.'],
     'tournament-start': ['Empieza tu torneo', 'Abre el juego.'],
     'tournament-turn': ['Te toca', 'Tu partido del torneo te espera.'],
+    quests: ['Misión casi lista', 'Falta poco para ganar {name} de oro.'],
+    season: ['Nuevo en la playa: {name}', 'Hay cosas nuevas en el armario.'],
+    news: ['Wobble Beach {name}', 'Mira las novedades.'],
+    playtest: ['Nueva prueba de juego', 'Prueba los nuevos movimientos y vota.'],
     test: ['Wobble Beach', 'Las notificaciones funcionan.'],
   },
   it: {
@@ -37,6 +49,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['Nuovo amico', '{name} ha accettato la tua richiesta.'],
     'tournament-start': ['Inizia il tuo torneo', 'Apri il gioco.'],
     'tournament-turn': ['Tocca a te', 'La tua partita del torneo ti aspetta.'],
+    quests: ['Missione quasi finita', 'Manca poco per avere {name} oro.'],
+    season: ['Novità in spiaggia: {name}', 'Ci sono cose nuove nel guardaroba.'],
+    news: ['Wobble Beach {name}', 'Guarda le novità.'],
+    playtest: ['Nuovo playtest', 'Prova le nuove mosse e vota.'],
     test: ['Wobble Beach', 'Le notifiche funzionano.'],
   },
   pl: {
@@ -46,6 +62,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['Nowy znajomy', '{name} przyjmuje twoje zaproszenie.'],
     'tournament-start': ['Twój turniej się zaczyna', 'Otwórz grę.'],
     'tournament-turn': ['Twoja kolej', 'Twój mecz w turnieju czeka.'],
+    quests: ['Zadanie prawie gotowe', 'Niewiele brakuje do {name} złota.'],
+    season: ['Nowość na plaży: {name}', 'W garderobie są nowe rzeczy.'],
+    news: ['Wobble Beach {name}', 'Zobacz, co nowego.'],
+    playtest: ['Nowy playtest', 'Wypróbuj nowe ruchy i zagłosuj.'],
     test: ['Wobble Beach', 'Powiadomienia działają.'],
   },
   fr: {
@@ -55,6 +75,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['Nouvel ami', '{name} a accepté ta demande.'],
     'tournament-start': ['Ton tournoi commence', 'Ouvre le jeu.'],
     'tournament-turn': ['À toi de jouer', 'Ton match de tournoi t’attend.'],
+    quests: ['Quête presque finie', 'Il manque peu pour gagner {name} or.'],
+    season: ['Nouveau sur la plage : {name}', 'De nouveaux objets sont dans la garde-robe.'],
+    news: ['Wobble Beach {name}', 'Découvre les nouveautés.'],
+    playtest: ['Nouveau playtest', 'Essaie les nouveaux gestes et vote.'],
     test: ['Wobble Beach', 'Les notifications fonctionnent.'],
   },
   tr: {
@@ -64,6 +88,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['Yeni arkadaş', '{name} isteğini kabul etti.'],
     'tournament-start': ['Turnuvan başlıyor', 'Oyunu aç.'],
     'tournament-turn': ['Sıra sende', 'Turnuva maçın seni bekliyor.'],
+    quests: ['Görev neredeyse tamam', '{name} altın için az kaldı.'],
+    season: ['Sahilde yeni: {name}', 'Gardıropta yeni parçalar var.'],
+    news: ['Wobble Beach {name}', 'Yeniliklere bak.'],
+    playtest: ['Yeni oyun testi', 'Yeni hareketleri dene ve oy ver.'],
     test: ['Wobble Beach', 'Bildirimler çalışıyor.'],
   },
   da: {
@@ -73,6 +101,10 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     'friend-accepted': ['Ny ven', '{name} har accepteret din anmodning.'],
     'tournament-start': ['Din turnering starter', 'Åbn spillet.'],
     'tournament-turn': ['Det er din tur', 'Din kamp i turneringen venter.'],
+    quests: ['Missionen er næsten klaret', 'Der mangler kun lidt til {name} guld.'],
+    season: ['Nyt på stranden: {name}', 'Der er nye ting i garderoben.'],
+    news: ['Wobble Beach {name}', 'Se, hvad der er nyt.'],
+    playtest: ['Ny playtest', 'Prøv de nye træk og stem.'],
     test: ['Wobble Beach', 'Notifikationer virker.'],
   },
 };

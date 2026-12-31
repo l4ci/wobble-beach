@@ -1373,3 +1373,16 @@ describe('migration 061 (feedback and bug reports, #3096)', () => {
     expect(await migrate(pool)).toEqual([]);
   });
 });
+
+describe('migration 063 (reminders, #3211)', () => {
+  it('adds two columns to the push table, keeps its rows and can run again', async () => {
+    const files = await realFiles(), pool = await schemas.fresh();
+    await migrate(pool, await dirWith(files.filter(f => f < '063')));
+    const a = (await one(pool, "INSERT INTO accounts(email) VALUES('a@example.com') RETURNING id")).id as string;
+    await pool.query("INSERT INTO push_subscriptions(endpoint,account_id,session_hash,p256dh,auth,time_zone,lang,created_at,used_at) VALUES('e',$1,'s','k','a','UTC','en',1,1)", [a]);
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= '063'));
+    expect(files).toContain('063_push_reminders.sql');
+    expect(await one(pool, 'SELECT endpoint, reminded_at, reminded FROM push_subscriptions')).toEqual({ endpoint: 'e', reminded_at: null, reminded: {} });
+    expect(await migrate(pool)).toEqual([]);
+  });
+});

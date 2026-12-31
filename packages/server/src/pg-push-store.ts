@@ -1,6 +1,6 @@
 import type pg from 'pg';
-import { PUSH_DEFAULTS, defaultPushSettings } from '@wobble/shared';
-import { PUSH_SUBSCRIPTIONS_MAX, readSwitches, type PushRow, type PushStore } from './push-store';
+import { PUSH_DEFAULTS, PUSH_REMINDERS, defaultPushSettings } from '@wobble/shared';
+import { PUSH_SUBSCRIPTIONS_MAX, readSwitches, type PushRow, type PushStore, type ReminderRow } from './push-store';
 
 interface Row { account_id: string; session_hash: string; endpoint: string; p256dh: string; auth: string; enabled: boolean; types: Record<string, unknown>; quiet: boolean; time_zone: string; lang: string; created_at: string; used_at: string }
 const read = (r: Row): PushRow => ({
@@ -18,6 +18,9 @@ const SAVE = `INSERT INTO push_subscriptions AS s (endpoint, account_id, session
     quiet = COALESCE($10::boolean, CASE WHEN s.account_id = excluded.account_id THEN s.quiet ELSE excluded.quiet END),
     created_at = CASE WHEN s.account_id = excluded.account_id THEN s.created_at ELSE excluded.created_at END
   RETURNING *`;
+
+/** The switches of the reminders, as the names are fixed in the protocol. */
+const WANTS_REMINDER = PUSH_REMINDERS.map(type => `types @> '{"${type}":true}'`).join(' OR ');
 
 export function pgPushStore(pool: pg.Pool): PushStore {
   const run = async (sql: string, values: unknown[]): Promise<void> => { await pool.query(sql, values); };
@@ -48,6 +51,19 @@ export function pgPushStore(pool: pg.Pool): PushStore {
       const found = await pool.query<{ account_id: string }>(
         `SELECT DISTINCT account_id FROM push_subscriptions WHERE account_id = ANY($1::uuid[]) AND enabled AND coalesce((types->>'invite')::boolean, $2)`, [accounts, PUSH_DEFAULTS.invite]);
       return new Set(found.rows.map(r => r.account_id));
+    },
+    async reminderDue(after, before, limit) {
+      const found = await pool.query<Row & { reminded: ReminderRow['reminded'] }>(
+        `SELECT * FROM push_subscriptions WHERE enabled AND (${WANTS_REMINDER}) AND (reminded_at IS NULL OR reminded_at < $2) AND endpoint > $1 ORDER BY endpoint LIMIT $3`,
+        [after, before, limit]);
+      return found.rows.map(r => ({ ...read(r), reminded: r.reminded }));
+    },
+    async claimReminder(endpoint, type, occasion, now, before) {
+      const claimed = await pool.query(
+        `UPDATE push_subscriptions SET reminded_at = $4, reminded = reminded || jsonb_build_object($2::text, $3::text)
+          WHERE endpoint = $1 AND enabled AND types @> jsonb_build_object($2::text, true) AND (reminded_at IS NULL OR reminded_at < $5)`,
+        [endpoint, type, occasion, now, before]);
+      return claimed.rowCount === 1;
     },
     removeBySession: sessionHash => run('DELETE FROM push_subscriptions WHERE session_hash = $1', [sessionHash]),
     removeOtherSessions: (accountId, keptSession) => run('DELETE FROM push_subscriptions WHERE account_id = $1 AND session_hash <> $2', [accountId, keptSession]),

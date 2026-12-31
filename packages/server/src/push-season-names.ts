@@ -1,0 +1,20 @@
+/** The season names of the wardrobe (`screens.shop.seasonName.*`) for the reminder (#3211); a test keeps them equal. */
+export const SEASON_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  newYear: { de: 'Neujahr', en: 'New Year', es: 'Año Nuevo', fr: 'Nouvel An', it: 'Capodanno', pl: 'Nowy Rok', da: 'Nytår', tr: 'Yılbaşı' },
+  valentine: { de: 'Valentinstag', en: 'Valentine’s', es: 'San Valentín', fr: 'Saint-Valentin', it: 'San Valentino', pl: 'Walentynki', da: 'Valentinsdag', tr: 'Sevgililer Günü' },
+  stPatrick: { de: 'St. Patrick', en: 'St Patrick’s', es: 'San Patricio', fr: 'Saint-Patrick', it: 'San Patrizio', pl: 'Św. Patryk', da: 'Sankt Patrick', tr: 'Aziz Patrick' },
+  easter: { de: 'Ostern', en: 'Easter', es: 'Pascua', fr: 'Pâques', it: 'Pasqua', pl: 'Wielkanoc', da: 'Påske', tr: 'Paskalya' },
+  midsummer: { de: 'Mittsommer', en: 'Midsummer', es: 'Solsticio', fr: 'Solstice', it: 'Solstizio', pl: 'Przesilenie', da: 'Midsommer', tr: 'Yaz Ortası' },
+  halloween: { de: 'Halloween', en: 'Halloween', es: 'Halloween', fr: 'Halloween', it: 'Halloween', pl: 'Halloween', da: 'Halloween', tr: 'Cadılar Bayramı' },
+  christmas: { de: 'Weihnachten', en: 'Christmas', es: 'Navidad', fr: 'Noël', it: 'Natale', pl: 'Boże Narodzenie', da: 'Jul', tr: 'Noel' },
+  winter: { de: 'Winter', en: 'Winter', es: 'Invierno', fr: 'Hiver', it: 'Inverno', pl: 'Zima', da: 'Vinter', tr: 'Kış' },
+  weekFairy: { de: 'Märchen', en: 'Fairy Tale', es: 'Cuentos', fr: 'Contes', it: 'Fiabe', pl: 'Baśnie', da: 'Eventyr', tr: 'Masallar' },
+  weekSpace: { de: 'Weltraum', en: 'Space', es: 'Espacio', fr: 'Espace', it: 'Spazio', pl: 'Kosmos', da: 'Rummet', tr: 'Uzay' },
+  weekOcean: { de: 'Meer', en: 'Ocean', es: 'Océano', fr: 'Océan', it: 'Oceano', pl: 'Ocean', da: 'Havet', tr: 'Okyanus' },
+  weekChampions: { de: 'Sieger', en: 'Champions', es: 'Campeones', fr: 'Champions', it: 'Campioni', pl: 'Mistrzowie', da: 'Mestre', tr: 'Şampiyon' },
+  weekHeroes: { de: 'Helden', en: 'Superhero', es: 'Héroes', fr: 'Héros', it: 'Eroi', pl: 'Herosi', da: 'Helte', tr: 'Kahraman' },
+  weekTime: { de: 'Zeitreise', en: 'Time Travel', es: 'Épocas', fr: 'Époques', it: 'Epoche', pl: 'Epoki', da: 'Tidsrejse', tr: 'Çağlar' },
+  spring: { de: 'Frühling', en: 'Spring', es: 'Primavera', fr: 'Printemps', it: 'Primavera', pl: 'Wiosna', da: 'Forår', tr: 'İlkbahar' },
+  summer: { de: 'Sommer', en: 'Summer', es: 'Verano', fr: 'Été', it: 'Estate', pl: 'Lato', da: 'Sommer', tr: 'Yaz' },
+  autumn: { de: 'Herbst', en: 'Autumn', es: 'Otoño', fr: 'Automne', it: 'Autunno', pl: 'Jesień', da: 'Efterår', tr: 'Sonbahar' },
+};

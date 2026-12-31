@@ -3,7 +3,7 @@ import { C, U, at } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
 export const order = 123;
-const TAB_STATES = ['off', 'on', 'blocked', 'home-screen', 'home-screen-guest', 'in-app', 'unsupported', 'guest', 'unavailable', 'loading', 'tested', 'failed', 'dropped'];
+const TAB_STATES = ['off', 'on', 'reminders', 'blocked', 'home-screen', 'home-screen-guest', 'in-app', 'unsupported', 'guest', 'unavailable', 'loading', 'tested', 'failed', 'dropped'];
 const OFFER_STATES = ['waiting', 'request', 'done', 'later', 'refused', 'invite-over', 'room-gone'];
 export const caseDecls = [kase('settings-alerts', ...TAB_STATES), kase('push-offer', ...OFFER_STATES)];
 export const decl = caseDeclaration(caseDecls);

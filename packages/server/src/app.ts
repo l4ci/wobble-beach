@@ -1,5 +1,6 @@
 import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath } from '@wobble/shared';
 import { createPush, type Push } from './push';
+import { startReminders } from './push-reminders';
 import { createWebPush, type SendPush, type VapidKeys } from './web-push';
 import { pushRoutes } from './routes/push';
 import { connectTimeBucket } from '@wobble/shared/protocol';
@@ -273,6 +274,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     ...(pushKeys ? { web: { publicKey: pushKeys.publicKey, send: deps.push?.send ?? createWebPush({ vapid: pushKeys, subject: policyOrigin, now }) } } : {}),
   });
   app.decorate('push', push);
+  if (push.enabled) {
+    const stopReminders = startReminders({ store: deps.store.push, push, quests: ids => deps.store.quests.statesOf(ids), now, playtest: deps.playtest?.on ?? true }, cloudReady);
+    app.addHook('onClose', () => { stopReminders(); });
+  }
   const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, playtest: deps.playtest?.on, align: deps.clockAlign, stunUrls: deps.stunUrls, relayMonths }, metrics.observe, deps.turn, ranked, watch, seat => push.guestJoined(seat));
   const tours = tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms, watch, push);
   replaysRoutes(app, deps, deviceOf, limits);

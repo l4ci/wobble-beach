@@ -5,7 +5,7 @@ import { PUSH_SUBSCRIPTIONS_MAX, type PushStore } from '../src/push-store';
 /** One contract for the memory and the PostgreSQL store (#3210). `accounts` are two accounts that exist. */
 export function pushStoreContract(name: string, make: () => Promise<{ store: PushStore; accounts: [string, string] }>): void {
   const sub = (n: number | string, settings?: PushSettings) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, p256dh: `key-${n}`, auth: `auth-${n}`, lang: 'de', timeZone: 'Europe/Berlin', ...(settings ? { settings } : {}) });
-  const off: PushSettings = { enabled: false, types: { invite: false, ready: true, friend: false, tournament: true }, quiet: false };
+  const off: PushSettings = { enabled: false, types: { invite: false, ready: true, friend: false, tournament: true, quests: false, season: false, news: false, playtest: false }, quiet: false };
   describe(`3210 ${name} push store`, () => {
     it('saves a device with the default choices and reads it back', async () => {
       const { store, accounts: [a, b] } = await make();
@@ -71,12 +71,48 @@ export function pushStoreContract(name: string, make: () => Promise<{ store: Pus
     });
     it('names those accounts that have a device for invites', async () => {
       const { store, accounts: [a, b] } = await make();
-      const off = { enabled: true, types: { invite: false, ready: true, friend: true, tournament: true }, quiet: true };
+      const off = { enabled: true, types: { invite: false, ready: true, friend: true, tournament: true, quests: false, season: false, news: false, playtest: false }, quiet: true };
       await store.save(a, 's', sub(1), 1); await store.save(b, 't', { ...sub(2), settings: off }, 1);
       expect([...await store.invitable([a, b])]).toEqual([a]);
       await store.save(a, 's', { ...sub(1), settings: { ...off, types: { ...off.types, invite: true }, enabled: false } }, 2);
       expect([...await store.invitable([a, b])]).toEqual([]);
       expect([...await store.invitable([])]).toEqual([]);
+    });
+    const wants = (over: Partial<PushSettings['types']>, enabled = true): PushSettings => ({ ...defaultPushSettings(), enabled, types: { ...defaultPushSettings().types, ...over } });
+    it('3211 lists only devices that are on with a reminder switch, in batches by address', async () => {
+      const { store, accounts: [a, b] } = await make();
+      await store.save(a, 's', sub(1), 1);
+      await store.save(a, 's', sub(2, wants({ news: true }, false)), 1);
+      await store.save(a, 's', sub(3, wants({ quests: true })), 1);
+      await store.save(b, 't', sub(4, wants({ playtest: true })), 1);
+      await store.save(b, 't', sub(5, wants({ season: true })), 1);
+      const first = await store.reminderDue('', 100, 2);
+      expect(first.map(r => r.endpoint)).toEqual([sub(3).endpoint, sub(4).endpoint]);
+      expect(first[0]).toMatchObject({ accountId: a, reminded: {}, timeZone: 'Europe/Berlin' });
+      expect((await store.reminderDue(first[1]!.endpoint, 100, 2)).map(r => r.endpoint)).toEqual([sub(5).endpoint]);
+    });
+    it('3211 marks a reminder for one caller, and keeps the mark over a new save', async () => {
+      const { store, accounts: [a] } = await make();
+      await store.save(a, 's', sub(1, wants({ news: true, season: true })), 1);
+      const claims = await Promise.all([store.claimReminder(sub(1).endpoint, 'news', 'v1-0-0', 100, 50), store.claimReminder(sub(1).endpoint, 'news', 'v1-0-0', 100, 50)]);
+      expect(claims.filter(Boolean)).toHaveLength(1);
+      // The limit is one over all types.
+      expect(await store.claimReminder(sub(1).endpoint, 'season', 'x', 120, 100)).toBe(false);
+      expect(await store.reminderDue('', 100, 9)).toEqual([]);
+      await store.save(a, 's2', sub(1), 130);
+      expect(await store.reminderDue('', 100, 9)).toEqual([]);
+      expect(await store.claimReminder(sub(1).endpoint, 'season', 'x', 500, 101)).toBe(true);
+      expect((await store.reminderDue('', 600, 9))[0]!.reminded).toEqual({ news: 'v1-0-0', season: 'x' });
+    });
+    it('3211 marks nothing for a switch that is off, a device that is off or a row that is gone', async () => {
+      const { store, accounts: [a] } = await make();
+      await store.save(a, 's', sub(1, wants({ news: true })), 1);
+      expect(await store.claimReminder(sub(1).endpoint, 'quests', 'x', 100, 50)).toBe(false);
+      await store.save(a, 's', sub(1, wants({ news: true }, false)), 2);
+      expect(await store.claimReminder(sub(1).endpoint, 'news', 'x', 100, 50)).toBe(false);
+      await store.removeBySession('s');
+      expect(await store.claimReminder(sub(1).endpoint, 'news', 'x', 100, 50)).toBe(false);
+      expect(await store.reminderDue('', 100, 9)).toEqual([]);
     });
     it('notes when a message reached the device', async () => {
       const { store, accounts: [a] } = await make();

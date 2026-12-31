@@ -1,4 +1,4 @@
-import { CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_SENDS_PER_MINUTE, SIGNAL_REPLACED, type FriendsReply, CHALLENGE_TIMEOUT_MS, CUSTOM_DEFAULT, ROUTES, TOUR_NO_SHOW_MS, TOUR_PUSH_WAIT_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, routePath, type PresenceServerMsg, type PushPayload, type TourServerMsg } from '@wobble/shared';
+import { CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_SENDS_PER_MINUTE, SIGNAL_REPLACED, type FriendsReply, CHALLENGE_TIMEOUT_MS, CUSTOM_DEFAULT, ROUTES, defaultPushSettings, TOUR_NO_SHOW_MS, TOUR_PUSH_WAIT_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, routePath, type PresenceServerMsg, type PushPayload, type TourServerMsg } from '@wobble/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AppDeps } from '../src/app';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
@@ -177,7 +177,7 @@ describe('3210 push routes', () => {
     expect(await w.store.push.list(w.accounts.ben!)).toHaveLength(1);
   });
 });
-const defaultSettings = { enabled: true, types: { invite: true, ready: true, friend: true, tournament: true }, quiet: true };
+const defaultSettings = defaultPushSettings();
 
 describe('3210 triggers', () => {
   it('tells a friend request and its acceptance, once each', async () => {
