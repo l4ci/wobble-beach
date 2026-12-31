@@ -185,6 +185,8 @@ export interface MainMenuPorts {
 }
 
 export interface MainMenuHandle extends ScreenHandle {
+  /** The wardrobe on the running season; nothing without one. */
+  openSeason(): void;
   /** Opens the details of the weekly event; `opener` gets the focus back, by default the event button. */
   openEvent(opener?: HTMLElement): void;
 }
@@ -365,7 +367,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   });
   // The gold balance opens the newest cosmetics in the wardrobe (#2296).
   $('m-gold').addEventListener('click', () => { if (ctx.session.profile && ctx.query.features.inventory) ctx.actions.openWardrobe({ tab: wardrobeStartTab(ctx.query.itemSeasons?.() ?? []) }); });
-  $('m-week').addEventListener('click', () => { const season = shownSeason(); if (season) { el.dataset.returnFocus = 'm-week'; ctx.actions.openWardrobe({ tab: seasonTab(season) }); } });
+  /** The wardrobe on the season of the flag: from the flag, and from the reminder that a season started (#3211). */
+  function openSeason(): void {
+    const season = shownSeason();
+    if (season) { el.dataset.returnFocus = 'm-week'; ctx.actions.openWardrobe({ tab: seasonTab(season) }); }
+  }
+  $('m-week').addEventListener('click', openSeason);
   // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
@@ -576,6 +583,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   // A hidden menu, for example behind a match, does nothing (#3160).
   doc?.defaultView?.setInterval(() => { if (el.isConnected && visible()) { renderWeek(); refreshMinute(); renderSign(); } }, 1000);
   if (events) doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') { minute = -1; refreshMinute(); } });
-  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent };
+  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent, openSeason };
   return handle;
 }
