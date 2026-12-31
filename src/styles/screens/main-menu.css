@@ -153,6 +153,8 @@
   .time-left svg{position:static;width:1.1em;height:1.1em;background:none;stroke-width:2}
 
   /* Bottom bar: entries left and right of a raised Play. A hidden entry leaves no gap: the rest moves up to Play, which stays centred. */
+  /* The iPhone Duo reports its bar at the top right as a right safe area over the full height (#3235); the bottom rows lie below that bar. */
+  @media (orientation:portrait){.home-nav,.home-quick{--safe-area-right:0px}}
   .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + var(--safe-area-bottom));box-sizing:border-box;padding:0 max(4px,var(--safe-area-right)) var(--safe-area-bottom) max(4px,var(--safe-area-left));display:grid;grid-template-columns:1fr calc(var(--go-w) + var(--go-gap)) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border-top:4px solid var(--ink)}
   .home-nav-side{display:flex;align-items:center;min-width:0}

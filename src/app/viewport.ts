@@ -28,10 +28,26 @@ export function menuFactorWriter(): (k: number, height: number) => void {
   };
 }
 
+/** No phone keyboard is lower than this (CSS px); browser bars are. */
+const KEYBOARD_MIN = 120;
+
+/** The field the player types in, or null. */
+function typedField(): Element | null {
+  const active = document.activeElement;
+  return active?.matches('input:not([type=button],[type=checkbox],[type=radio],[type=range]),textarea') ? active : null;
+}
+
+/** Brings the field above the keyboard, with the button of its form where both fit (#3234). */
+function showField(field: Element): void {
+  field.closest('form')?.scrollIntoView({ block: 'end' });
+  field.scrollIntoView({ block: 'nearest' });
+}
+
 /** Keep all fixed app descendants in one visible-viewport containing block. */
 export function attachViewport(resize: () => void): () => void {
   const visible = typeof visualViewport === 'undefined' ? null : visualViewport;
   let previous: ViewportMetrics | null = null;
+  let shown: Element | null = null;   // the field last brought into view
   let pending: number | null = null;
   const writeFactor = menuFactorWriter();
   function update(): void {
@@ -43,6 +59,10 @@ export function attachViewport(resize: () => void): () => void {
     // A shorter visual viewport keeps legacy vh anchors tied to the taller layout viewport.
     // Ignore subpixel rounding so normal viewport styling remains unchanged.
     document.body.classList.toggle('viewport-constrained', next.height < innerHeight - 1);
+    // The keyboard of a phone leaves little room: fixed bars scroll along (base.css), and the field stays in view (#3234).
+    const keyboard = innerHeight - next.height > KEYBOARD_MIN && Math.abs((visible?.scale ?? 1) - 1) < .01;   // not a pinch zoom
+    document.body.classList.toggle('keyboard-open', keyboard);
+    const field = keyboard ? typedField() : null;
     const style = document.body.style;
     style.width = next.width + 'px'; style.height = next.height + 'px';
     style.transform = `translate(${next.left}px, ${next.top}px)`;
@@ -51,11 +71,13 @@ export function attachViewport(resize: () => void): () => void {
     style.setProperty('--app-height', next.height + 'px');
     previous = next;
     if (dimensionsChanged) resize();
+    if (field && (dimensionsChanged || field !== shown)) showField(field);
+    shown = field;
   }
   function schedule(): void {
     if (pending === null) pending = requestAnimationFrame(update);
   }
-  const events = ['resize', 'orientationchange', 'pageshow'] as const;
+  const events = ['resize', 'orientationchange', 'pageshow', 'focusin', 'focusout'] as const;
   for (const event of events) window.addEventListener(event, schedule);
   visible?.addEventListener('resize', schedule);
   visible?.addEventListener('scroll', schedule);

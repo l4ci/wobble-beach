@@ -261,9 +261,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       }
       expect(boxes.length).toBeGreaterThan(0);
       await test.info().attach('safe-area-bounds', { body: JSON.stringify({ id, viewport, insets, boxes }), contentType: 'application/json' });
+      // #3235: only the iPhone Duo has a right inset in an upright window. Its bar ends at 166 px; the wardrobe and the bottom rows of the home use the width below it.
+      const fullWidthBelowBar = viewport.width < viewport.height && ['home-pad-navigation', 'wardrobe-sheet'].includes(id);
       for (const b of boxes) {
         expect.soft(b.left, `${b.id} left`).toBeGreaterThanOrEqual(insets.left);
-        expect.soft(b.right, `${b.id} right`).toBeLessThanOrEqual(viewport.width - insets.right);
+        expect.soft(b.right, `${b.id} right`).toBeLessThanOrEqual(viewport.width - (fullWidthBelowBar && b.top >= 166 ? 0 : insets.right));
         expect.soft(b.top, `${b.id} top`).toBeGreaterThanOrEqual(insets.top);
         expect.soft(b.bottom, `${b.id} bottom`).toBeLessThanOrEqual(viewport.height - insets.bottom);
         if (b.interactive) expect.soft(b.hit, `${b.id} receives a tap`).toBe(true);
@@ -441,3 +443,11 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-custom.png`) });
   });
 }
+
+// #3235: the front display of the iPhone Duo has its bar at the top right only; the bottom rows stand in the middle of the screen.
+test('front display of the iPhone Duo: the bottom rows of the home screen are centred', async ({ page }) => {
+  await page.setViewportSize({ width: 466, height: 678 });
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 84, bottom: 34, left: 0 } });
+  await navigateCase(page, 'home-profile', { frame: true, query: 'verify=off' });
+  await expect.poll(() => page.locator('#m-playbig').evaluate(el => { const r = el.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2); })).toBeLessThanOrEqual(1);
+});
