@@ -741,7 +741,8 @@ for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-u
     const count = state === 'claims-open' ? 16 : state === 'claims-server' ? 1 : 0;
     if (count) {
       await expect(badge).toBeVisible();
-      await expect(badge).toHaveText(String(count));
+      await expect(badge.locator('.gold-icon')).toBeVisible();
+      await expect(badge).toHaveText('');
       await expect(entry).toHaveAccessibleName(`${t('quests.title')} · ${t('quests.claimCount', { n: count })}`);
     } else {
       await expect(badge).toBeHidden();

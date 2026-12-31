@@ -85,10 +85,10 @@ const SIGN_CASES: readonly (readonly [string, string, string, ScreenOptions, str
 const homeCases: LibraryCase[] = [
   // #1406: the Goals entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   {
-    ...home('home-ach-claims', 'Home · achievement rewards to claim', 'The badge and accessible name count claimable rows. Server rewards cap the count; unknown or unpaid tiers hide it.',
+    ...home('home-ach-claims', 'Home · achievement rewards to claim', 'Goals shows a coin (#3176) and its accessible name counts the claimable rows. Server rewards cap the count; with unknown or unpaid tiers there is no coin.',
       { profile: true, openClaims: true }, [
-        { state: 'claims-open', selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '16' },
-        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '1' },
+        { state: 'claims-open', selector: '#m-quests[aria-label*="16"] #m-quests-badge.gold:not([hidden]) .gold-icon' },
+        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-quests[aria-label*="1"]:not([aria-label*="16"]) #m-quests-badge.gold:not([hidden]) .gold-icon' },
         // Unknown comes last: its failed-read cooldown must not mask a later fixture reply.
         ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-quests:not([aria-label])', absent: '#m-quests-badge:not([hidden])' })),
       ]),

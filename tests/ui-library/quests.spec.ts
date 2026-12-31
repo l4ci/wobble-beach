@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 import { settleHome } from '../visual/menu-entry';
@@ -367,11 +367,12 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
         quest: { x: quest.x, y: quest.y, width: quest.width, height: quest.height },
         gap: quest.left - go.right,
         viewportBottom: innerHeight, questBottom: quest.bottom,
-        badgeCount: badge && !badge.hidden ? Number(badge.textContent) : null,
+        badge: badge && !badge.hidden ? { width: badge.offsetWidth, height: badge.offsetHeight, kind: badge.className } : null,
       };
     });
     console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
-    await expect(frame.locator('#m-quests-badge')).toHaveText('2');
+    expect(metrics.badge).toMatchObject({ kind: 'gold' });
+    await expect(frame.locator('#m-quests-badge')).toHaveText('');
     await expect(frame.locator('#m-quests')).toHaveAccessibleName('Ziele · 2 Belohnungen abzuholen');
     expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
     expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
@@ -381,26 +382,42 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
   });
 }
 
-test('the badge of Goals adds quests and achievements, in gold with readable numbers (#3085)', async ({ page }) => {
-  await openQuest(page, 'home-menu-badges');
-  for (const [state, text] of [['goals-both', '18'], ['goals-achievements', '16']] as const) {
-    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-    const badge = page.frameLocator(`iframe[aria-label$="· ${state}"]`).locator('#m-quests-badge');
-    await expect(badge).toHaveText(text);
-    const paint = await badge.evaluate(el => {
-      const rgb = (c: string) => c.match(/\d+/g)!.slice(0, 3).map(Number);
-      const lum = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
-      const s = getComputedStyle(el), a = lum(rgb(s.backgroundColor)), b = lum(rgb(s.color));
-      return { bg: s.backgroundColor, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
-    });
-    expect(paint.bg).toBe('rgb(240, 160, 0)');
-    // The number on gold reads as well as body text (WCAG AA, 4.5:1).
-    expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
-  }
+/** The look of the mark on Goals: its box, the box and fill of its drawing, and the contrast of its ink. */
+const goalsMark = (badge: Locator) => badge.evaluate((el: HTMLElement) => {
+  const rgb = (c: string) => c.match(/\d+/g)!.slice(0, 3).map(Number);
+  const lum = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  const ring = el.querySelector('.gold-icon circle'), box = el.getBoundingClientRect(), draw = (ring ?? el).getBoundingClientRect(), s = getComputedStyle(el);
+  const fill = ring ? getComputedStyle(ring).fill : s.backgroundColor, a = lum(rgb(fill)), b = lum(rgb(s.color));
+  // The box of the ring leaves out its stroke of 2 units, 1 on each side.
+  const scale = box.height / el.offsetHeight, stroke = ring ? 2 * 26.4 / 24 * scale : 0;
+  return { kind: el.className, text: el.textContent, width: el.offsetWidth, height: el.offsetHeight, drawn: (draw.width + stroke) / scale, fill, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
 });
 
-test('the Goals entry has a badge only for gold to collect, and is away in Purist', async ({ page }) => {
-  for (const state of ['badge', 'no-profile', 'purist']) {
+for (const viewport of ['390x844', '1280x800']) {
+  test(`the mark on Goals: coin, yellow number, clock and check ${viewport} (#3176)`, async ({ page }) => {
+    const marks = [
+      ['claims', 'gold', '', 'rgb(240, 160, 0)', '2 rewards to claim'],
+      ['badge', 'open', '6', 'rgb(255, 210, 31)', '6 open quests'],
+      ['saving', 'saving', '', 'rgb(255, 210, 31)', 'Complete · saving'],
+      ['done', 'done', '', null, 'All quests done'],
+    ] as const;
+    for (const [state, kind, text, fill, name] of marks) {
+      const frame = await openQuest(page, `quests-home-${state}`, `&locale=en&viewport=${viewport}`);
+      await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+      const look = await goalsMark(frame.locator('#m-quests-badge'));
+      console.log('GOALS_MARK', viewport, state, JSON.stringify(look));
+      expect(look).toMatchObject({ kind, text, width: 22, height: 22, ...(fill ? { fill } : {}) });
+      // Every mark fills the same 22 px, and its ink reads as well as body text (WCAG AA, 4.5:1). None is red.
+      expect(look.drawn).toBeCloseTo(22, 0);
+      expect(look.contrast).toBeGreaterThanOrEqual(4.5);
+      expect(look.fill).not.toBe('rgb(255, 75, 58)');
+      await expect(frame.locator('#m-quests')).toHaveAccessibleName(`Goals · ${name}`);
+    }
+  });
+}
+
+test('the Goals entry has no mark without a profile, and is away in Purist', async ({ page }) => {
+  for (const state of ['no-profile', 'purist']) {
     const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
     await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(frame.locator('#m-quests-badge')).toBeHidden();
@@ -420,7 +437,7 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await openQuest(page, `quests-home-${state}`, `&viewport=${viewport}`);
       await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-      await expect(frame.locator('#m-quests-badge')).toHaveText('2');
+      await expect(frame.locator('#m-quests-badge.gold .gold-icon')).toBeVisible();
       const facts = await frame.locator('#m-quests').evaluate(el => {
         const button = el.getBoundingClientRect();
         const badge = document.getElementById('m-quests-badge')!.getBoundingClientRect();

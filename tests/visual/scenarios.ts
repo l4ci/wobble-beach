@@ -315,23 +315,23 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
     await expect(page.locator('#save-conflict[open]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // the home camera's 350ms tween must be over, or the poles stand wherever the tween was caught
-    await expect(page.locator('#m-quests-badge')).toBeVisible();
-    await expect(page.locator('#m-quests-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
+    await expect(page.locator('#m-quests')).toHaveAttribute('aria-label', /2/);
   } },
   { name: 'save-conflict-economy-live', preset: 'playerConflict', api: 'conflict-live', run: async (page) => {
     await expect(page.locator('#save-conflict[open] .sc-note')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
-    await expect(page.locator('#m-quests-badge')).toBeVisible();
-    await expect(page.locator('#m-quests-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
+    await expect(page.locator('#m-quests')).toHaveAttribute('aria-label', /2/);
   } },
   { name: 'save-conflict-confirm', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await click(page, '#save-conflict [data-keep="other"]');
     await expect(page.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
-    await expect(page.locator('#m-quests-badge')).toBeVisible();
-    await expect(page.locator('#m-quests-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
+    await expect(page.locator('#m-quests')).toHaveAttribute('aria-label', /2/);
   } },
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
@@ -722,8 +722,7 @@ export const SCENARIOS: Scenario[] = [
       } });
     },
     run: async page => {
-      await expect(page.locator('#m-quests-badge')).toHaveText('1');
-      await expect(page.locator('#m-quests-badge')).toBeVisible();
+      await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
       await expect(page.locator('#m-quests')).toHaveAccessibleName(/1/);
       await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');

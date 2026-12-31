@@ -10,14 +10,12 @@ for (const viewport of ['desktop', 'mobile'] as const) {
     try {
       // The shared scenario opens Achievements, refreshing the production tier owner.
       await page.locator('#quest-close').click();
-      await expect(page.locator('#m-quests-badge')).toBeVisible();
-      await expect(page.locator('#m-quests-badge')).toHaveText('1');
+      await expect(page.locator('#m-quests-badge.gold .gold-icon')).toBeVisible();
       await expect(page.locator('#m-quests')).toHaveAccessibleName(/1/);
       await page.locator('#m-quests').click();
       await expect(page.locator('#pf-ach [data-ach="wins"] button.ach-claim')).toBeVisible();
       await page.locator('#quest-close').click();
-      await expect(page.locator('#m-quests-badge')).toBeVisible();
-      await expect(page.locator('#m-quests-badge')).toHaveText('1');
+      await expect(page.locator('#m-quests-badge.gold .gold-icon')).toBeVisible();
       await expect(page.locator('#m-quests')).toHaveAccessibleName(/1/);
     } finally { await context.close(); }
   });
