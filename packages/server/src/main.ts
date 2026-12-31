@@ -23,6 +23,8 @@ import { pgPlaytestSetStore, playtestSetMatches } from './pg-playtest-sets';
 import { pgPlaytestStore, playtestMatches } from './pg-playtest-store';
 import { startPlaytestPurge } from './playtest-store';
 import { startFeedbackPurge } from './feedback-store';
+import { startAuthPurge } from './auth-store';
+import { startConnectOutcomePurge } from './connect-outcome-store';
 import { economyAtBoot } from './economy-cutover';
 
 const url = process.env.DATABASE_URL;
@@ -57,6 +59,8 @@ if (!cloudReady) console.error(`economy ${matches.economyLive ? 'opening' : 'che
 else if (!(await economyAtBoot(store.cutover, matches.economyLive, Date.now(), line => (/^economy (opening|check) failed|^economy switch missing/.test(line) ? console.error(line) : console.log(line))))) process.exit(1);
 const limits = loadLimits(process.env);
 const playtestStore = pgPlaytestStore(pool);
+const authStore = pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs });
+const connectOutcomes = pgConnectOutcomeStore(pool);
 const app = await buildApp({
   cloudReady:()=>cloudReady,
   ...(process.env.APP_VERSION?{version:process.env.APP_VERSION}:{}),
@@ -64,11 +68,11 @@ const app = await buildApp({
   probeWrite:()=>probeWrite(pool),
   requestLog:line=>console.info(line),
   ...(journalPath?{deletion:{journalPath}}:{}),
-  auth: { store: pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs }), policy: loadAuthPolicy(process.env), mailer },
+  auth: { store: authStore, policy: loadAuthPolicy(process.env), mailer },
   store,
   metrics: { store: pgRoomMetricsStore(pool) },
   visits: { store: pgVisitStore(pool) },
-  connectOutcomes: { store: pgConnectOutcomeStore(pool) },
+  connectOutcomes: { store: connectOutcomes },
   playtest: { store: playtestStore, matches: () => playtestMatches(pool), sets: pgPlaytestSetStore(pool, MOVES_STANDARD), setMatches: () => playtestSetMatches(pool), on: loadPlaytest(process.env), enabled: loadPlaytestVotes(process.env) },
   feedback: { on: loadFeedback(process.env) },
   hashSecret: s => createHash('sha256').update(s).digest('hex'),
@@ -93,7 +97,9 @@ const stopDeviceExpiry=startDeviceExpiry(store,limits.unusedDeviceDays);
 const stopDeclinePurge=startDeclinePurge(store.friends);
 const stopPlaytestPurge=startPlaytestPurge(playtestStore);
 const stopFeedbackPurge=startFeedbackPurge(store.feedback);
-app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); stopDeclinePurge(); stopPlaytestPurge(); stopFeedbackPurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
+const stopAuthPurge=startAuthPurge(authStore);
+const stopConnectOutcomePurge=startConnectOutcomePurge(connectOutcomes);
+app.addHook('onClose', async () => { stopReplayPurge(); stopDeviceExpiry(); stopDeclinePurge(); stopPlaytestPurge(); stopFeedbackPurge(); stopAuthPurge(); stopConnectOutcomePurge(); mailer?.close(); }); // the pool is closed by shutdown() after app.close(), so the metrics flush still has it
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.once(sig, () => { shutdownAndExit(app, pool, code => process.exit(code)); });

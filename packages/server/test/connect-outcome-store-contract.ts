@@ -39,6 +39,14 @@ export function connectOutcomeStoreContract(name: string, make: () => Promise<Co
       expect(await rowCount()).toBe(2);
       expect((await store.read(NOW)).map(r => r.day)).toEqual(['2026-11-18', '2026-12-17']);
     });
+    it('purges rows older than 30 days without a new record (#3157)', async () => {
+      const { store, rowCount } = await make();
+      await store.record(NOW, 'success', 'host', 'lt1s');
+      await store.purge(NOW + 29 * DAY);
+      expect(await rowCount()).toBe(1);
+      await store.purge(NOW + 30 * DAY);
+      expect(await rowCount()).toBe(0);
+    });
     it('refuses a key or bucket outside the closed sets and writes nothing', async () => {
       const { store, rowCount } = await make();
       const bad: [Parameters<ConnectOutcomeStore['record']>[1], string, string][] = [
