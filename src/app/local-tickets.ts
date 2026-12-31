@@ -6,6 +6,7 @@ import { createTicketIssuer, LOCAL_BACKOFF, ticketFailureKind, type TicketFailur
 import { matchSubmission, registrationOutcome, transientStatus, uploadOutcome, verifiedCareerWin } from './match-upload';
 import type { Session } from '../game/state';
 import { trialMatch } from '../game/playtest';
+import { teamMatch } from '../game/team-match';
 import { ruleInputs, samePersonality, startPersonality, type PersonalityPair } from '../game/match-rules';
 import { botEvent, effectiveBotLevel } from '../game/weekly-event';
 import { careerMatch } from '../game/career';
@@ -68,8 +69,8 @@ export interface StartNow { kind: 'now'; ticket: MatchTicketGrant | null; unpaid
 /** What a match start does about its ticket: start or refuse now, or wait until `until` resolves (never rejects), then call `resume` to take the ticket against the current session. */
 export type StartAnswer = StartNow | { kind: 'wait'; until: Promise<void>; resume(): StartNow; cancel?(): void };
 
-/** Whether a start takes part in the tickets: a trial of numbers nobody saved (#3065) never does, so the server never hears of it. */
-const ticketing = (s: Session): boolean => isTicketMode(s.mode) && !s.attract && !trialMatch(s);
+/** Whether a start takes part in the tickets: a trial of numbers nobody saved (#3065) never does, so the server never hears of it. Nor does a match of two against two (#3000): it counts nowhere, and the server knows no ticket for it. */
+const ticketing = (s: Session): boolean => isTicketMode(s.mode) && !s.attract && !trialMatch(s) && !teamMatch(s);
 
 /** The ticket request of the match the session would start now, or null when it wants none (see `StartSnapshot.req`). */
 function startRequest(s: Session, seat: SeatOf, draw = s.personalityDraws[0]): LocalTicketRequest | null {
