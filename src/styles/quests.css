@@ -1,7 +1,16 @@
 .quest-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.quest-row{position:relative;min-width:0;padding-bottom:12px;border-bottom:1px solid #1d234029}.quest-row:last-child{border-bottom:0;padding-bottom:0}.quest-gold{font-size:13px;color:var(--gold-text);white-space:nowrap}.quest-help{flex:none;display:inline-flex}.quest-row .helppanel p{margin:0}.quest-row .helppanel .hp-h{margin-top:8px;font-weight:700}.quest-row .helppanel .hp-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}.quest-row .helppanel .hp-list li{display:flex;align-items:center;gap:8px}.quest-row .helppanel :is(.hp-cust,.hp-run){display:flex;align-items:flex-start;gap:8px;margin-top:8px;color:#4e546b}.quest-row .helppanel .mode-cross,.quest-row .helppanel .mode-icon{font-size:20px;--halo:#fff}.quest-row .helppanel :is(.hp-cust,.hp-run) .mode-icon{flex:none;margin-top:1px}.quest-row .helppanel .mode-icon{vertical-align:middle}.quest-progress{height:7px;overflow:hidden;border-radius:5px;background:#e1e4eb}.quest-progress>span{display:block;height:100%;background:#287d51}.quest-footer{margin-top:12px;color:#4e546b;font-size:var(--text-smallest)}.quest-footer p{margin:5px 0 0}.quest-updated{font-size:12px;background:#fff1c6;border-radius:6px;padding:7px;margin:8px 0 0}.quest-error{padding:10px;margin-bottom:12px;border:2px solid #9e3c2f;border-radius:10px}.quest-error p{margin:0 0 8px}
 #m-quests-badge,#m-friends1-badge{position:absolute;right:2px;top:-4px;box-sizing:border-box;min-width:22px;height:22px;padding:0 5px;border:2px solid var(--ink);border-radius:11px;background:#ff4b3a;color:#fff;font:700 13px/18px Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+/* The mark on Goals (#3176): a yellow number for the open quests, or a drawing. The coin fills the badge and has a deeper gold than the number. */
+#m-quests-badge{background:var(--sun);color:var(--ink)}
+#m-quests-badge:is(.gold,.saving,.done){display:flex;align-items:center;justify-content:center;width:22px;padding:0}
+#m-quests-badge.gold{border:0;background:none}
+/* The ring of the coin is 20 of its 24 units wide: 26.4px draw it at 22px. */
+#m-quests-badge .gold-icon{flex:none;width:26.4px;height:26.4px}
+#m-quests-badge .gold-icon circle{fill:#f0a000}
+#m-quests-badge.done{background:var(--ok-fill)}
+#m-quests-badge :is(.quest-check,.quest-saving){position:static;width:14px;height:14px;padding:0;border:0;border-radius:0;background:none}
 /* Gold to collect (#1680): the ink number reads at 7.1:1. */
-#m-quests-badge.gold,.tab-badge{background:#f0a000;color:var(--ink)}
+.tab-badge{background:#f0a000;color:var(--ink)}
 /* The number on a tab of Goals (#3085): the size of every badge (rule 11), in the tab's line. */
 .tab-badge{display:inline-block;box-sizing:border-box;min-width:var(--badge-h);height:var(--badge-h);margin:-3px 0 -3px 6px;padding:0 5px;border:2px solid var(--ink);border-radius:calc(var(--badge-h)/2);font:700 var(--badge-font)/calc(var(--badge-h) - 4px) Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;text-align:center;vertical-align:middle}
 #m-quests[hidden],#m-quests-badge[hidden],#m-friends1-badge[hidden],#m-friends1-online[hidden]{display:none}
