@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { COMMON_TOKEN_SPECS, MANUAL_SPECS, NEVER_BY_TOKEN, PATH_RULES, TOKEN_RULE_CAP, bySuite, changedLines, isTokenSource, lineTokens, manualLines, reasonLines, selectSpecs, shellQuote, tokensOf } from '../../../scripts/affected-specs-lib.mjs';
+import { COMMON_TOKEN_SPECS, MANUAL_SPECS, NEVER_BY_TOKEN, PATH_RULES, bySuite, changedLines, isTokenSource, lineTokens, leftOutLines, manualLines, reasonLines, selectSpecs, shellQuote, tokensOf } from '../../../scripts/affected-specs-lib.mjs';
+import { readTestModules } from '../../../scripts/affected-specs-files.mjs';
 
 type Spec = { path: string; text: string };
 const spec = (path: string, text = ''): Spec => ({ path, text });
@@ -25,12 +26,12 @@ describe('rule b: path rules', () => {
   });
 
   it('keeps the rules in one table', () => {
-    expect(PATH_RULES.map(r => r.name)).toEqual(['game-loop']);
+    expect(PATH_RULES.map(r => r.name)).toEqual(['game-loop', 'saving', 'sync', 'online', 'server', 'shared', 'part-images', 'deploy']);
   });
 
   it('is never capped', () => {
-    const specs = Array.from({ length: TOKEN_RULE_CAP + 10 }, (_, i) => spec(`tests/engines/s${String(i).padStart(2, '0')}.spec.ts`));
-    expect(selectSpecs({ changed: ['src/game/state.ts'], diff: '', specs }).selected).toHaveLength(TOKEN_RULE_CAP + 10);
+    const specs = Array.from({ length: 30 }, (_, i) => spec(`tests/engines/s${String(i).padStart(2, '0')}.spec.ts`));
+    expect(selectSpecs({ changed: ['src/game/state.ts'], diff: '', specs }).selected).toHaveLength(30);
   });
 });
 
@@ -71,11 +72,14 @@ describe('rule c: tokens of the diff', () => {
     const diff = diffOf('src/ui/a.ts', "+x('popular-id'); x('rare-id');");
     const many = Array.from({ length: COMMON_TOKEN_SPECS + 1 }, (_, i) => spec(`tests/ui-library/m${i}.spec.ts`, 'popular-id'));
     const edge = Array.from({ length: COMMON_TOKEN_SPECS }, (_, i) => spec(`tests/visual/e${i}.spec.ts`, 'rare-id'));
-    expect(paths(selectSpecs({ changed: ['src/ui/a.ts'], diff, specs: [...many, ...edge] }))).toEqual(edge.map(s => s.path));
+    const r = selectSpecs({ changed: ['src/ui/a.ts'], diff, specs: [...many, ...edge] });
+    expect(paths(r)).toEqual(edge.map(s => s.path));
+    expect(r.common).toEqual(['popular-id']);
+    expect(leftOutLines(r)).toEqual([`1 changed word(s) select nothing, more than ${COMMON_TOKEN_SPECS} spec files name each: "popular-id"`]);
   });
 
   it('selects nothing for an empty diff and an empty change', () => {
-    expect(selectSpecs({ changed: [], diff: '', specs: [spec('tests/visual/a.spec.ts', 'anything-here')] })).toEqual({ selected: [], manual: [], dropped: 0 });
+    expect(selectSpecs({ changed: [], diff: '', specs: [spec('tests/visual/a.spec.ts', 'anything-here')] })).toEqual({ selected: [], manual: [], excluded: [], common: [] });
   });
 });
 
@@ -109,36 +113,78 @@ describe('rule d: the pixel catalogue is never selected by a token', () => {
     expect(NEVER_BY_TOKEN).toEqual(['tests/visual/compare.spec.ts']);
     const diff = diffOf('src/ui/a.ts', "+const k = 'pixel-token';");
     const specs = [spec('tests/visual/compare.spec.ts', 'pixel-token'), spec('tests/visual/other.spec.ts', 'pixel-token')];
-    expect(paths(selectSpecs({ changed: ['src/ui/a.ts'], diff, specs }))).toEqual(['tests/visual/other.spec.ts']);
+    const r = selectSpecs({ changed: ['src/ui/a.ts'], diff, specs });
+    expect(paths(r)).toEqual(['tests/visual/other.spec.ts']);
+    expect(leftOutLines(r)).toEqual(['tests/visual/compare.spec.ts: NOT RUN, names "pixel-token"; the pixel catalogue runs only in the full gate']);
     expect(paths(selectSpecs({ changed: ['tests/visual/compare.spec.ts'], diff: '', specs }))).toEqual(['tests/visual/compare.spec.ts']);
   });
 });
 
-describe('rule e: the cap of the token rule', () => {
-  const total = TOKEN_RULE_CAP + 3;
+describe('rule e: the token rule has no cap', () => {
+  it('selects every spec that names a changed token', () => {
+    const specs = Array.from({ length: 30 }, (_, i) => spec(`tests/visual/v${String(i).padStart(2, '0')}.spec.ts`, `uniq-${i}`));
+    const diff = diffOf('src/ui/a.ts', ...specs.map((_, i) => `+x('uniq-${i}');`));
+    expect(paths(selectSpecs({ changed: ['src/ui/a.ts'], diff, specs }))).toEqual(specs.map(s => s.path));
+  });
+});
 
-  it('keeps the specs with the most token hits and reports the rest as dropped', () => {
-    // Spec i names tokens uniq-0..uniq-(i % 3): the last specs of the list name the most tokens.
-    const specs = Array.from({ length: total }, (_, i) => spec(`tests/ui-library/s${String(i).padStart(2, '0')}.spec.ts`, [0, 1, 2].filter(k => k <= i % 3).map(k => `hit-${k}-${i}`).join(' ') + ' shared-0 shared-1'));
-    const diff = diffOf('src/ui/a.ts', ...specs.flatMap((_, i) => [0, 1, 2].filter(k => k <= i % 3).map(k => `+x('hit-${k}-${i}');`)));
-    const r = selectSpecs({ changed: ['src/ui/a.ts'], diff, specs });
-    expect(r.selected).toHaveLength(TOKEN_RULE_CAP);
-    expect(r.dropped).toBe(3);
-    // The three dropped ones are the ones with a single hit and the last paths.
-    const kept = new Set(paths(r));
-    const dropped = specs.filter(s => !kept.has(s.path));
-    expect(dropped.every(s => Number(/s(\d+)/.exec(s.path)![1]) % 3 === 0)).toBe(true);
+describe('rule b: the source folder map', () => {
+  const real = readTestModules('.');
+  const select = (...changed: string[]) => paths(selectSpecs({ changed, diff: '', specs: real.specs }));
+  const has = (selected: string[], ...names: string[]) => expect(selected).toEqual(expect.arrayContaining(names.map(n => `tests/${n}.spec.ts`)));
+
+  it('lists only spec files that exist, none of them manual', () => {
+    const listed = [...new Set(PATH_RULES.flatMap(r => r.specs ?? []))];
+    expect(listed.filter(p => !existsSync(p))).toEqual([]);
+    expect(listed.filter(p => MANUAL_SPECS.some(m => m.path === p))).toEqual([]);
   });
 
-  it('counts only the token rule: specs of rule a and b stay on top of the cap', () => {
-    // 'tok-one' is named by more than the common limit, so use distinct tokens per spec.
-    const own = Array.from({ length: total }, (_, i) => spec(`tests/visual/v${String(i).padStart(2, '0')}.spec.ts`, `uniq-${i}`));
-    const lines = own.map((_, i) => `+x('uniq-${i}');`);
-    const engine = [spec('tests/engines/e1.spec.ts'), spec('tests/engines/e2.spec.ts')];
-    const r = selectSpecs({ changed: ['src/ui/a.ts', 'src/game/loop.ts', 'tests/visual/v00.spec.ts'], diff: diffOf('src/ui/a.ts', ...lines), specs: [...own, ...engine] });
-    expect(r.selected).toHaveLength(TOKEN_RULE_CAP + 2 + 1);
-    expect(r.dropped).toBe(total - 1 - TOKEN_RULE_CAP);
-    expect(paths(r)).toEqual(expect.arrayContaining(['tests/engines/e1.spec.ts', 'tests/engines/e2.spec.ts', 'tests/visual/v00.spec.ts']));
+  it('selects browser and account specs for saving, sync, online play and the server', () => {
+    has(select('src/storage/profile-codec.ts'), 'accounts/accounts', 'visual/visit-storage', 'visual/save-conflict');
+    has(select('src/app/account-cloud.ts'), 'accounts/accounts', 'visual/account-pill', 'visual/guest-two-tabs');
+    has(select('src/net/lockstep.ts'), 'accounts/accounts', 'engines/online-app', 'visual/open-match');
+    has(select('src/app/online-match-code.ts'), 'accounts/accounts', 'engines/online-app');
+    has(select('packages/server/src/ledger.ts'), 'accounts/accounts', 'engines/online-app');
+    has(select('packages/shared/src/protocol.ts'), 'accounts/accounts', 'engines/online-app', 'visual/open-match');
+  });
+
+  it('stays small: a source change in one area selects no other suite in full', () => {
+    expect(select('src/storage/profile-codec.ts').length).toBeLessThan(12);
+    expect(select('src/ui/screens/credits.ts')).toEqual([]);
+  });
+
+  it('selects the asset tests for part images and the deploy tests for the Caddy file', () => {
+    expect(select('src/render/skins/parts/freckles.ts')).toEqual(['tests/assets/']);
+    expect(select('docs/item-images/hat.png')).toEqual(['tests/assets/']);
+    expect(select('deploy/caddy/wobble-beach.fun.caddy')).toEqual(['tests/deploy/']);
+    const r = selectSpecs({ changed: ['deploy/caddy/wobble-beach.fun.caddy', 'tests/assets/eyes.test.mjs'], diff: '', specs: real.specs });
+    expect(bySuite(r.selected).map(g => g.suite)).toEqual(['assets', 'deploy']);
+  });
+});
+
+describe('rule r: a removed file selects the specs that load it by path', () => {
+  const load = "const names = ['achievement', 'stat'];\nawait import(`/src/render/icons/${group}-registry.ts`);";
+
+  it('reads a path with a hole, a path without an extension and a path through a helper', () => {
+    const specs = [spec('tests/ui-library/icons.spec.ts', load), spec('tests/visual/a.spec.ts', "import { x } from '../../src/ui/panel';"),
+      spec('tests/visual/b.spec.ts', "import { open } from '../support/open';")];
+    const helpers = [spec('tests/support/open.ts', "readFileSync(`${root}/src/config/sky.ts`);")];
+    const selected = (...removed: string[]) => paths(selectSpecs({ changed: removed, removed, diff: '', specs, helpers }));
+    expect(selected('src/render/icons/stat-registry.ts')).toEqual(['tests/ui-library/icons.spec.ts']);
+    expect(selected('src/ui/panel.ts')).toEqual(['tests/visual/a.spec.ts']);
+    expect(selected('src/config/sky.ts')).toEqual(['tests/visual/b.spec.ts']);
+    expect(selected('src/ui/other.ts')).toEqual([]);
+  });
+
+  it('selects nothing by path for a file that still exists', () => {
+    const specs = [spec('tests/ui-library/icons.spec.ts', load)];
+    expect(paths(selectSpecs({ changed: ['src/render/icons/flag-registry.ts'], diff: '', specs }))).toEqual([]);
+  });
+
+  it('selects the icon test when an icon registry is removed (#3141)', () => {
+    const { specs, helpers } = readTestModules('.');
+    const removed = ['src/render/icons/stat-registry.ts', 'src/ui/components/stat-tile.ts'];
+    expect(paths(selectSpecs({ changed: removed, removed, diff: '', specs, helpers }))).toContain('tests/ui-library/icon-adapters.spec.ts');
   });
 });
 

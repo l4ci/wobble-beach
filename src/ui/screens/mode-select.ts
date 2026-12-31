@@ -7,7 +7,7 @@ import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../conte
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
 import { PLAY_TABS, tabOfTile, type PlayTab, type PlayTile } from '../../config/play-tiles';
-import { lastPlayTile } from '../../profile/play-history';
+import { lastPlayTile, needsTwoPeople } from '../../profile/play-history';
 import type { ModeSceneId, SceneLook } from '../../render/mode-scenes';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
@@ -26,9 +26,9 @@ import { createOutsideTap } from '../menu-nav';
 import type { BonusRunPorts } from '../contracts/bonus-run';
 import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model';
 
-/** One tile: picture and name (two lines at most; `data-fit` shrinks a longer translation). The one-line subtitle is the tile's title (the title of the 1v1 and the bot tile is their lock reason while locked, set in render, so a language apply does not overwrite it). */
+/** One tile: picture and name (two lines at most; `data-fit` shrinks a longer translation). The one-line subtitle is the tile's title (a tile that can be locked has the reason as its title then: set in render, so a language apply does not overwrite it). */
 const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
-  `<button type="button" class="modebtn" data-mode="${mode}"${mode === '2p' || mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
+  `<button type="button" class="modebtn" data-mode="${mode}"${mode === 'bots' ? ` data-i18n-title="${sub}"` : ''}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
 /**
  * The career tile (#1725, #1818) has the next opponent in its picture and that opponent's name as its tag. It opens the career screen, never a
@@ -178,7 +178,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       return true;
     }
     if (mode === 'bot') { const reason = openMatchReason(ctx.openMatch); if (reason) { toast(reason); return false; } }   // a match in progress (#2407)
-    if (mode === '2p') { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return false; } }
+    if (needsTwoPeople(mode)) { const { locked, reason } = twoPlayerLock(ctx.deviceEnv()); if (locked) { toast(reason!); return false; } }
     choose(mode);   // a Back from the setup finds this tile, also after an address opened the setup
     const prepare = (): void => {
       const changed = s.mode !== mode || preparedMode !== mode;
@@ -290,15 +290,17 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       }
     }
   }
-  /** Re-evaluate the lock state of the 1v1 tile on every open (keyboard, rotation, gamepad). */
+  /** Re-evaluate the lock state of the 1v1 and tournament tiles on every open (keyboard, rotation, gamepad). */
   function render(): void {
     renderRun();
     onlineCard.render();
     renderCareer();
     renderPlaytest();
-    const two = tileEl('2p'), { locked, reason } = twoPlayerLock(ctx.deviceEnv());
-    lock(two, locked ? reason : null, t('menu.mode.2pSub'));
-    describeLock(two, $('m-sub-2p-reason'), reason);
+    const { reason } = twoPlayerLock(ctx.deviceEnv());
+    for (const [id, sub] of [['2p', 'menu.mode.2pSub'], ['tournament', 'menu.mode.tourSub']] as const) {
+      lock(tileEl(id), reason, t(sub));
+      describeLock(tileEl(id), $('m-sub-2p-reason'), reason);
+    }
     lock(tileEl('bot'), openMatchReason(ctx.openMatch), t('menu.mode.botSub'));
     renderTabs();
     if (ctx.router.visible() === 'm-sub') paint();

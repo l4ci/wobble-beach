@@ -67,7 +67,7 @@ export const deScreens = {
   'screens.common.off': 'Aus',
   'screens.common.on': 'An',
   'screens.replays.gone': 'Replay nicht mehr verfügbar.',
-  'screens.title.leaderboard': 'Bestenliste',
+  'screens.title.leaderboard': 'Rangliste',
   'screens.notFound.title': 'Ball im Aus!',
   'screens.notFound.text': 'Diese Seite ist im Sand versunken. Vielleicht hat sie jemand beim Baggern erwischt.',
   'screens.notFound.back': 'Zurück ans Netz',
@@ -137,7 +137,7 @@ export const deScreens = {
   'screens.profile.level': 'Level {level}',
   'screens.profile.toastSaved': 'Profil gespeichert.',
   'screens.profile.toastDeleted': 'Profil „{name}“ gelöscht.',
-  'screens.profile.countryLocked': 'Du kannst dein Bestenlisten-Land am {date} wieder ändern.',
+  'screens.profile.countryLocked': 'Du kannst dein Ranglisten-Land am {date} wieder ändern.',
   'screens.leaderboard.meInactive': 'Kein Rang: seit {days} Tagen kein Ranked-Match. Spiel ein Ranked-Match, um zurückzukehren.',
   'screens.leaderboard.provisional': 'Vorläufige Wertung',
   'screens.profile.rank': 'Rang #{rank}',
@@ -194,7 +194,7 @@ export const deScreens = {
   // ----- Game end -----
   'screens.go.plan': 'Zum Spielplan',
   'screens.go.new': 'Neue Runde',
-  'screens.go.exit': 'Exit',
+  'screens.go.exit': 'Verlassen',
   'screens.go.winner': '{name} gewinnt!',
   'screens.go.givenUp': 'Aufgegeben',
   'screens.go.endedEarly': 'Match vorzeitig beendet',
@@ -209,7 +209,7 @@ export const deScreens = {
   'screens.go.levelUpGold': 'Level-Up! +{n} Gold',
   'screens.go.levelGold': '+{n} Gold für dein Level',
   'screens.go.levelItem': 'Neu: {name}',
-  'screens.inv.levelLocked': 'Stufe {n}',
+  'screens.inv.levelLocked': 'Level {n}',
 
   // ----- Messages -----
   'screens.msg.tiltDenied': 'Neigung nicht erlaubt – es gilt Touch',

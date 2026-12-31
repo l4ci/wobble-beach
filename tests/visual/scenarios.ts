@@ -1,5 +1,5 @@
 import { EVENT_CONTROL, showTile } from '../support/play-panel';
-import { pickSetupInput } from './menu-entry';
+import { allowLocalModes, pickSetupInput } from './menu-entry';
 import { openReplayFixture, openReplayListFixture, finishedReplays } from './replay-viewer-helpers';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
@@ -196,15 +196,8 @@ const openModes = async (page: Page) => {
 };
 /** Presses a tile of the open panel after its tab. */
 const pressTile = async (page: Page, selector: string) => { await showTile(page, selector); await click(page, `#m-sub ${selector}`); };
-// 2 players is locked on phone viewports without a second input device (#79): the mobile scenarios
-// play the split screen like a tablet with a mouse attached (only `any-hover` is reported,
-// `hasFine` stays as at load; the lock reads live).
-const allowTwoPlayer = (page: Page) => page.evaluate(() => {
-  const mm = window.matchMedia.bind(window);
-  window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
-});
 const openSetup = async (page: Page, mode: string) => {
-  if (mode === '2p') await allowTwoPlayer(page);
+  if (mode === '2p' || mode === 'tournament') await allowLocalModes(page);
   await openModes(page);
   await pressTile(page, `.modebtn[data-mode="${mode}"]`);
   await settleScene(page);

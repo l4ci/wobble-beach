@@ -74,7 +74,10 @@
 	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png /robots.txt /sitemap.xml
 	header @static Cache-Control "public, max-age=86400, must-revalidate"
 
-	file_server
+	# The image holds a .br file next to each text file (scripts/precompress.mjs); other browsers are packed by `encode`.
+	file_server {
+		precompressed br
+	}
 
 	# Unknown paths: static Wobble Beach page (public/404.html) with status 404, no SPA start.
 	# Responses of the API (/api/*) and the preview come from the upstream and do not pass through here.
@@ -84,6 +87,7 @@
 			rewrite * /404.html
 			header Cache-Control "no-cache"
 			file_server {
+				precompressed br
 				status 404
 			}
 		}

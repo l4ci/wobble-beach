@@ -35,6 +35,8 @@ curl -X POST http://127.0.0.1:8093/devices                 # 201: API is running
 
 The web image builds with `pnpm build` (`deploy/Dockerfile.web`), without `WB_DEBUG_HOOK`: the debug hook (`window.__wbDebug` with point fixtures) belongs only in test builds (`pnpm build:test`, `pnpm build:cloud:test`, `WB_DEBUG_HOOK=1`). A release build ignores `?wbdebug=1`; `tests/unit/build/debug-hook-flag.test.ts` builds without the flag and checks that the fixtures are missing. Never set `WB_DEBUG_HOOK` in `deploy/Dockerfile.web` or in the Compose file.
 
+The web image also writes a Brotli file next to each text file of the build (`scripts/precompress.mjs`); local and test builds do not. `web` sends it to browsers that accept Brotli (`precompressed br` in `deploy/Caddyfile`) and packs for every other browser during the request, as before. The files in the image do not change at runtime (read-only container), so a `.br` file cannot be out of date.
+
 Order for a save format change: build and recreate `api` first, publish the new `web` afterwards (`deploy/deploy.sh` does this). Older clients then get `426 save-upgrade-required` on the old save routes and must reload; their local copies stay. A new client on an old server gets `404` for the new routes, holds changes locally and does not fall back to an older prefix. The new client uses `/v4/sync` and `/v4/account/saves`. `/v3` answers `426` like the other old prefixes, without changing stored documents or revisions. Sign-in, device registration and signaling keep their routes.
 
 After new ball equipment has been saved, never roll the API back to an old save decoder: an old API image could remove ownership and restore spent gold. For a presentation bug, revert only the presentation and keep the current save decoder and v2 support in client and API; the alternative is a coordinated data restore.
@@ -51,7 +53,7 @@ Each run keeps the **unencrypted database dump and unencrypted journal copy** ne
 
 With `BACKUP_REMOTE_KEEP_DAYS` the script also deletes remote backups after a successful upload: 1–9999 sets the period in days; empty or unset means **14 days** (#1378, #1867: the dumps also hold deleted accounts). Only an explicit `0` turns deletion off; then the operator must cap remote dumps at 14 days some other way. Only the exact finished names `backup-<UTC>-<pid>.dump.age` and `backup-<UTC>-<pid>-journal.jsonl.age` qualify, aged by their UTC timestamp, not the remote modification time. The script lists only the configured target directory and deletes names one by one, without wildcards. So the backup access needs delete rights by default; check this before the first run of this version, or every run fails after the upload with `remote retention remove failed`. List or delete errors fail the run without a success ping; the files just uploaded stay. Choose at most 14 days, and also cap snapshots and other copies on the storage (#1378). The manual cutover copies keep their own deletion date; `migrate.sh` still manages `pre-deploy-*`.
 
-The maintainer owns failed or missing runs. Errors name the step and exit code, exit non-zero and appear in `journalctl -u wobble-backup.service`; on a transfer error the local finished files stay. Optionally `BACKUP_DEADMAN_URL` reports only a fully successful run to an external dead man's check. Set its interval to daily with catch-up slack and its recipient to the maintainer. Without it there is no automatic alert, and the operator must check timer and journal daily. This is not general monitoring.
+The maintainer owns failed or missing runs. Errors name the step and exit code, exit non-zero and appear in `journalctl -u wobble-backup.service`; on a transfer error the local finished files stay. `BACKUP_DEADMAN_URL` reports to an external dead man's check: a fully successful run pings the URL, a failed run pings it with `/fail` appended. A run that never starts, or fails before the lock (configuration or backup directory), sends nothing, so the check turns red when the success ping is missing. Set its period to one day with a grace time for a catch-up run, and its recipient to the maintainer. Without the URL there is no alarm, each successful run says so in the journal, and the operator must check timer and journal daily. See [Alarms](#alarms).
 
 Installation (only after the merge, together with the maintainer; the template itself installs nothing):
 
@@ -61,7 +63,7 @@ Installation (only after the merge, together with the maintainer; the template i
    - `BACKUP_KEEP_DAYS`, `BACKUP_REMOTE_KEEP_DAYS`: empty means 14; `0` turns remote retention off (see above).
    - `BACKUP_TARGET`: the form `backup@nas.example:/backups/` (placeholder); the absolute path refers to the possibly restricted SFTP view and must already exist.
    - `BACKUP_SSH_KEY` and `BACKUP_KNOWN_HOSTS`: absolute paths without spaces or shell special characters, for example `/etc/wobble-beach-backup/key` and `/etc/wobble-beach-backup/known_hosts`.
-   - `BACKUP_AGE_RECIPIENT`: the public recipient. `BACKUP_DEADMAN_URL`: optional.
+   - `BACKUP_AGE_RECIPIENT`: the public recipient. `BACKUP_DEADMAN_URL`: the ping URL of the backup check; without it no alarm exists.
 3. Create the separate `known_hosts` after comparing the host key independently with the storage operator, and protect it as root-owned; an unchecked `ssh-keyscan` alone confirms no key. The run sets `StrictHostKeyChecking=yes` and `BatchMode=yes` and ignores the general SSH configuration. Check key changes in a controlled way; never turn the check off.
 4. Create the directory set in `BACKUP_DIR`, for example `sudo install -d -m 700 /srv/wobble-beach/backups` (on Eve: `/var/backups/wobble-beach`). `sudo install -m 644 deploy/wobble-backup.service deploy/wobble-backup.timer /etc/systemd/system/`. Adjust the checkout path in the service file if needed. The configuration must be a regular, root-owned file with mode 600 outside the checkout. `BACKUP_CONFIG_FILE` allows another absolute configuration path under the same rules.
 5. `sudo systemctl daemon-reload && sudo systemctl start wobble-backup.service`. Check the exit code and `sudo journalctl -u wobble-backup.service`, confirm both encrypted files on the target and decrypt them once off the host. Only then run `sudo systemctl enable --now wobble-backup.timer`. `systemctl list-timers wobble-backup.timer` must show the next daily run; `Persistent=true` catches up a missed run. The run holds a kernel lock on `.backup.lock` (released at process exit; the file may stay). After taking the lock, a start removes only incomplete `.partial` files with this script's exact names; normal exit and HUP/INT/TERM clean up this run's incomplete file. The unit stops a run still active after its 30-minute start timeout; SSH uses a 30-second connect timeout and keepalives every 30 seconds with at most three unanswered probes, so a stalled link does not stay active forever.
@@ -87,6 +89,155 @@ rm rehearsal.dump
 ```
 
 Then, for a full start rehearsal, check migrations and journal replay with an isolated API and a **copy of the current journal** before any traffic is allowed; procedure and lock rules are in [Account operations and restore](account-operations.md#separate-deletion-journal-and-restore). An old journal copy next to the dump does not replace the current revocation state.
+
+## Restore after a loss
+
+These steps put a backup back into the live database. Read the whole section before you start. Rules:
+
+- A restore loses every write made after the dump.
+- **Never run `journal-init.mjs` on a server that had a journal.** The deletion journal is never re-initialised and never taken back to an older state. The API replays the current journal at each start, so accounts deleted after the dump are deleted again ([Separate deletion journal and restore](account-operations.md#separate-deletion-journal-and-restore)).
+- Run every command in one root shell on the server, in `/srv/wobble-beach/repo`. Stop at the first result that differs from the one written here.
+
+Tried on 2026-12-31 with test data: a local Docker project built from this Compose file, dumps made by `deploy/backup.sh` and `deploy/migrate.sh`; the restore on the same server with both kinds of dump, the way back after a failed load, the restore with empty volumes, and steps 1 to 4 of the manual copy. **Not tried:** a real production backup, a second machine, the transfer to and from the real backup storage (SFTP and `scp`), the `deploy/deploy.sh` commands named below, the systemd units and the rebuild of the server settings.
+
+### Which dump
+
+| Backup | Made by | Where | Load with |
+|---|---|---|---|
+| Daily dump, on the server | `deploy/backup.sh` | `BACKUP_DIR` of `/etc/wobble-beach-backup.env` (Eve: `/var/backups/wobble-beach`), `backup-<UTC>-<pid>.dump` | step 9a |
+| Daily dump, off the server | `deploy/backup.sh` | backup storage, `backup-<UTC>-<pid>.dump.age` | [fetch it](#fetch-the-off-server-copy), then step 9a |
+| Dump before a deployment | `deploy/migrate.sh` | `/srv/wobble-beach/backups`, `pre-deploy-<UTC>.sql.gz` | step 9b |
+
+The daily journal copy (`…-journal.jsonl`) is only for a server whose journal is lost ([New server](#new-server)).
+
+### Restore on the same server
+
+The deletion journal is still in its volume and stays there.
+
+If a migration of the last deployment caused the damage, first run `deploy/deploy.sh rollback` (you see `Rollback done.`). Otherwise the current `api` image applies the same migration again at step 10. Read the [limits of a rollback](#scripted-deployment) before.
+
+1. Go to the checkout. You see no output.
+   `cd /srv/wobble-beach/repo`
+2. Name the dump file. You see no output.
+   `DUMP=/var/backups/wobble-beach/backup-<UTC>-<pid>.dump`
+3. Check the file. You see one line with a size above 0.
+   `ls -l "$DUMP"`
+4. Stop the daily backup. You see no output.
+   `systemctl stop wobble-backup.timer`
+5. Stop the application. Players cannot reach the game from now on. You see `Stopped` for `web` and `api` (on a new server: no output).
+   `docker compose -f deploy/docker-compose.yml stop web api`
+6. Start the database. You see `Healthy`.
+   `docker compose -f deploy/docker-compose.yml up -d --wait db`
+7. Put the old database aside. You see `ALTER DATABASE`.
+   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d postgres -c 'ALTER DATABASE wobble RENAME TO wobble_before_restore'`
+8. Create an empty database. You see no output.
+   `docker compose -f deploy/docker-compose.yml exec -T db createdb -U wobble wobble`
+9. Load the dump with **one** of these. You see no output.
+   - 9a, daily dump (`.dump`):
+     `docker compose -f deploy/docker-compose.yml exec -T db pg_restore --exit-on-error --no-owner --no-privileges -U wobble -d wobble < "$DUMP"`
+   - 9b, dump before a deployment (`.sql.gz`):
+     `( set -o pipefail; gzip -dc "$DUMP" | docker compose -f deploy/docker-compose.yml exec -T db psql -q -o /dev/null -v ON_ERROR_STOP=1 -U wobble -d wobble )`
+10. Start the API on a spare port that the edge does not serve. It runs the migrations and replays the current journal. You see `Healthy`.
+    `API_PORT=18093 docker compose -f deploy/docker-compose.yml up -d --wait --no-deps --no-build api`
+11. Check readiness. You see `"status":"ok"`, `"database":true` and `"cloud":true`. With `"cloud":false`, stop here and read the API log.
+    `curl -s http://127.0.0.1:18093/healthz`
+12. Check the data. You see a number of accounts that you expect.
+    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -c 'SELECT count(*) FROM accounts'`
+13. Open the game again, on the normal ports. You see `Healthy` for `api` and `web`.
+    `docker compose -f deploy/docker-compose.yml up -d --wait --no-build api web`
+14. Start the daily backup again. You see no output.
+    `systemctl start wobble-backup.timer`
+15. Within 14 days, when the game is in order, delete the old database. It holds account data. You see no output.
+    `docker compose -f deploy/docker-compose.yml exec -T db dropdb -U wobble wobble_before_restore`
+
+Also delete every dump file that you copied to the server for this restore.
+
+### If step 9 fails
+
+Go back to the old database, which step 7 put aside:
+
+1. Remove the half-filled database. You see no output.
+   `docker compose -f deploy/docker-compose.yml exec -T db dropdb -U wobble wobble`
+2. Name the old database back. You see `ALTER DATABASE`.
+   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d postgres -c 'ALTER DATABASE wobble_before_restore RENAME TO wobble'`
+
+Then do steps 13 and 14 above.
+
+### Fetch the off-server copy
+
+On the restore machine that holds the age key, in a private directory outside the checkout:
+
+1. Protect new files. You see no output.
+   `umask 077`
+2. Fetch the dump. You see `Fetching … 100%`.
+   `sftp backup@nas.example:/backups/backup-<UTC>-<pid>.dump.age .`
+3. Decrypt it. You see no output.
+   `age --decrypt -i /secure/backup-identity.txt -o restore.dump 'backup-<UTC>-<pid>.dump.age'`
+4. Make a private directory on the server. You see no output.
+   `ssh eve 'install -d -m 700 /root/restore'`
+5. Copy the file to it. You see the file name and `100%`.
+   `scp -p restore.dump eve:/root/restore/`
+6. Delete the plain file here. You see no output.
+   `rm restore.dump`
+
+Then use `DUMP=/root/restore/restore.dump` in step 2 above. `backup@nas.example:/backups/` stands for your `BACKUP_TARGET`.
+
+### New server
+
+The old server and its journal volume are gone. You need the server settings ([Server settings](#server-settings)), the newest daily dump **and** the newest journal copy from the backup storage. Fetch and decrypt both as above (`…-journal.jsonl.age` becomes `journal.jsonl`). The copy can miss deletions made after it was taken: read the rule for that case in [Separate deletion journal and restore](account-operations.md#separate-deletion-journal-and-restore) before you open the game. Keep DNS pointed away from the new server, or the edge snippet not imported, until step 13.
+
+Meet the VPS prerequisites at the top of this page, clone the checkout to `/srv/wobble-beach/repo`, put `deploy/.env` back, and copy `restore.dump` and `journal.jsonl` to `/root/restore`. Then:
+
+1. Go to the checkout. You see no output.
+   `cd /srv/wobble-beach/repo`
+2. Build the images. You see `Built` for `api` and `web`.
+   `docker compose -f deploy/docker-compose.yml build api web`
+3. Put the journal copy into the empty volume, before the API starts for the first time. You see no output. `File exists` means that the volume already has a journal: keep that one and go on.
+   `docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api sh -c 'umask 077; set -C; cat > /var/lib/wobble-deletions/journal.jsonl' < /root/restore/journal.jsonl`
+4. Check it. You see the same two numbers as for `wc -l -c < /root/restore/journal.jsonl`. If they differ, and only now, before the first API start, remove the file that you just wrote with `docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api rm /var/lib/wobble-deletions/journal.jsonl` and do step 3 again.
+   `docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api sh -c 'wc -l -c < /var/lib/wobble-deletions/journal.jsonl'`
+
+Go on with [Restore on the same server](#restore-on-the-same-server), steps 2 to 13 with `DUMP=/root/restore/restore.dump`, without the rollback and without step 4. Then run `deploy/deploy.sh --no-pull` (it sets the quick-match build list), set up the [TURN relay](#turn-relay) if you use it, install the [daily backup](#daily-backup) again, and do step 15 later.
+
+### Server settings
+
+The backups hold the database and the deletion journal. They do not hold the settings. Keep a current copy of these in a password manager, and update it after each change:
+
+- `deploy/.env`
+- `/etc/wobble-beach-backup.env`
+- the age private key (without it, no off-server backup can be read)
+- the SSH key for the backup storage
+
+On the same server, an earlier `deploy/.env` is in `/srv/wobble-beach/backups/env-<UTC>`: copy it back with `install -m 600 /srv/wobble-beach/backups/env-<UTC> deploy/.env`, then recreate the API with `docker compose -f deploy/docker-compose.yml up -d --no-deps api`.
+
+On a new server, write the copy to `deploy/.env` with mode 600. Then change `TURN_EXTERNAL_IP` (and `TURN_URLS` if it holds an address) to the new server.
+
+Without a copy, start from `deploy/.env.example` and make new values:
+
+- `POSTGRES_PASSWORD`: any new one, set before the first start.
+- `PUBLIC_ORIGIN` and `SMTP_*`: see [Mail delivery](account-operations.md#mail-delivery); make a new sending key.
+- `MATCH_VERIFY=1` and `ECONOMY_LIVE=1` as in production, `RANKED_TURBO` as last decided.
+- `TURN_*` and `CLOUDFLARE_*`: see [Cloudflare relay](#cloudflare-relay-3004) and [TURN relay](#turn-relay).
+- `HEALTHCHECK_*`: copy the ping URLs from the monitoring service.
+
+The backup settings, its SSH access and the host key check are made again with the installation steps of [Daily backup](#daily-backup). The edge snippet, the timers and the scripts are in the repository.
+
+### Copy a backup off the server by hand
+
+Use this when the daily run stops with `journal copy failed`: the dump is then in `BACKUP_DIR`, not yet encrypted. Run as root in `/srv/wobble-beach/repo`:
+
+1. Name the newest dump. You see no output.
+   `DUMP=$(ls -t /var/backups/wobble-beach/backup-*.dump | head -n 1)`
+2. Copy the journal with a one-off container. You see no output.
+   `( umask 077; docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api cat /var/lib/wobble-deletions/journal.jsonl > "${DUMP%.dump}-journal.jsonl" )`
+3. Encrypt the dump, with `BACKUP_AGE_RECIPIENT` from `/etc/wobble-beach-backup.env`. You see no output.
+   `age -r <recipient> -o "$DUMP.age" "$DUMP"`
+4. Encrypt the journal. You see no output.
+   `age -r <recipient> -o "${DUMP%.dump}-journal.jsonl.age" "${DUMP%.dump}-journal.jsonl"`
+5. Open the backup storage, with `BACKUP_SSH_KEY`, `BACKUP_KNOWN_HOSTS` and the host of `BACKUP_TARGET`. You see `sftp>`.
+   `sftp -i <key> -o UserKnownHostsFile=<known_hosts> backup@nas.example`
+6. Send both files with one `put` each to the directory of `BACKUP_TARGET`. You see `100%` for each.
+   `put /var/backups/wobble-beach/<file>.age /backups/`
 
 ## Database migrations
 
@@ -128,7 +279,7 @@ Good: `LOCK TABLE`, then `INSERT 0 <number of profiles>`. The command sets the n
 
 Migration 015 (`015_drop_account_snapshots.sql`) is destructive and forward only: it dropped the table `account_snapshots` with all rows. Older API images expect this table, so a rollback to an image from before 015 is impossible.
 
-Rollback: an old image runs on the new schema as long as the release rule was kept (exception: migration 015, see above). A data rollback from a dump loses all writes since the dump. Before a restore, follow the steps in `docs/account-operations.md` (stop the application, keep the current journal, restore only the database).
+Rollback: an old image runs on the new schema as long as the release rule was kept (exception: migration 015, see above). A data rollback from a dump loses all writes since the dump. To restore, follow [Restore after a loss](#restore-after-a-loss).
 
 Migrations that add a `CHECK` constraint or a recreated check (039, 042, 043) hold an exclusive lock on the table while they verify all rows. That is fine for the small tables there. On a large table, create the check `NOT VALID` and run `VALIDATE CONSTRAINT` in a separate file. `CREATE INDEX` blocks writes only while it builds.
 
@@ -709,6 +860,13 @@ External monitoring: healthchecks.io polls no URL; it is a dead man's switch. Th
 - Check "API": `GET https://wobble-beach.gg/api/healthz`, healthy on `200` and `"cloud":true` in the body. Variable `HEALTHCHECK_API_PING_URL`.
 - Check `Spiel` (the game): `GET https://wobble-beach.gg/`, healthy on `200` and the marker `id="wrap"` in the body (the game container from `index.html`). Variable `HEALTHCHECK_WEB_PING_URL`.
 
+Check "API" also fails for two faults that leave the public status at `200`, so the game stays online (#3155):
+
+- The database takes no writes: the body holds `"dbWrite":false`. The API checks this at start and then once a minute, not per request: one transaction with an `UPDATE` that matches no row, so it leaves nothing behind. A check that is still open after a minute counts as failed. The script prints `database-write FAIL`.
+- A disk is nearly full: `df` on the host reports 90 percent or more for `/`. `HEALTHCHECK_DISK_PATHS` (space-separated) and `HEALTHCHECK_DISK_MAX_PERCENT` in `deploy/.env` change paths and limit. Name each file system that holds Docker volumes or backups and is not `/`. An unreadable path or limit counts as a fault. The script prints `disk FAIL <path>`.
+
+The disk check runs only with `HEALTHCHECK_API_PING_URL` set.
+
 An empty variable skips its check; with both empty the script does nothing and exits `0`. The ping uses `curl -m 10 --retry 5` (as the healthchecks.io shell docs do) and passes the URL through stdin, so it is not in the process list. A timer runs both checks every minute.
 
 Setup by the operator:
@@ -731,6 +889,27 @@ Alert types:
 - Pings stop (the check turns red after period plus grace time): host, timer or network is down. Check: `systemctl status wobble-healthcheck.timer`, `sudo journalctl -u wobble-healthcheck.service -n 20` (without `sudo`, `journalctl` shows a non-root user no service messages).
 - `/fail` on check `Spiel`: the host runs, but `/` does not return `200` with the game page (web container, edge proxy or TLS broken).
 - `/fail` on check "API": the host runs, but `/api/healthz` is not healthy: a status other than `200` (database or API down, edge proxy broken) or `"cloud":false` (cloud and accounts locked after a deletion journal error; never recreate the deletion journal, see `docs/account-operations.md`).
+
+### Alarms
+
+| Alarm | Meaning | What to do |
+|---|---|---|
+| Check "API" or `Spiel`: pings stop | Host, timer or network is down. | `systemctl status wobble-healthcheck.timer`, `sudo journalctl -u wobble-healthcheck.service -n 20`. |
+| Check `Spiel`: `/fail` | `/` does not deliver the game page. | Check the web container and `edge-caddy` (commands below). |
+| Check "API": `/fail`, journal shows only `api FAIL` | `/api/healthz` is not `200`, or says `"cloud":false`. | Commands below. For a locked cloud, see [Account operations](account-operations.md#separate-deletion-journal-and-restore). Never recreate the deletion journal. |
+| Check "API": `/fail`, journal shows `disk FAIL <path>` | That file system is nearly full (or `df` cannot read it). | `df -h <path>`, `docker system df`, `du -xsh` on the backup directory. Remove old images (`docker image prune`) and old manual copies. Never delete the database or deletion volume. |
+| Check "API": `/fail`, journal shows `database-write FAIL` | PostgreSQL refuses or does not answer writes. | `df -h` first, then `docker compose -f …/deploy/docker-compose.yml logs --tail=100 db api`. The API log names the code: `25006` read-only, `53100` disk full. The alarm clears by itself within a minute after the repair. |
+| Backup check: `/fail` | A backup run failed. | `sudo journalctl -u wobble-backup.service -n 30` names the step. Repair it, then `sudo systemctl start wobble-backup.service`. |
+| Backup check: success ping missing | No run finished: timer off, host down, or a fault before the backup began. | `systemctl list-timers wobble-backup.timer` and the journal as above. |
+
+Some faults raise no alarm and show only in the API log (`docker compose … logs api`). No line holds an address, code, token or name:
+
+| Log line | Meaning | What to do |
+|---|---|---|
+| `mail send failed (sign-in \| sign-out-others \| account-deletion): …` | A mail did not go out; the player saw an error. `smtp=` is the answer of the mail server. | `EAUTH`, `ECONNECTION`, `ETIMEDOUT`: check the SMTP settings and the mail provider. `EENVELOPE` or `ERECIPIENT` alone: one address was refused. |
+| `match sweep failed: …` | The run that settles overdue match tickets failed. It runs again after 30 s. | If it repeats, check the database. |
+| `ranked ticket failed: …` or `ranked ticket void failed: …` | A ranked pair got no ticket, or a broken pairing kept its ticket. | If it repeats, check the database. |
+| `database write check failed: …` | See the alarm above. | As above. |
 
 First checks on the host after a `/fail` (for an alert of check "API" only, start with `ps` and `curl`; for `Spiel`, with `ps` and the `edge-caddy` container):
 

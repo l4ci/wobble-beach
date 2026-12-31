@@ -32,7 +32,7 @@ describe('menu texts follow the language', () => {
     expect(pauseMainLabel('play', 'bot')).toBe('Give up');
     expect(pauseMainLabel('over', 'bot')).toBe('Leave');
     expect(inventoryTile(null).title).toBe('Wardrobe: create a profile first');
-    expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('1v1 needs a tablet, a keyboard or a controller');
+    expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('Two players need a tablet, a keyboard or a controller');
   });
   it('names the ways to play on one device by where and how many (#3000)', () => {
     const names = () => [t('menu.mode.groupLocal'), t('menu.mode.2p'), t('menu.mode.2pSub'), t('menu.mode.2v2'), t('menu.mode.2v2Sub')];

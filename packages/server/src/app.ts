@@ -101,6 +101,9 @@ export interface AppDeps {
   clockAlign?: boolean;
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
+  /** Database write check for `/healthz` (#3155); `writeProbeMs` is for tests. */
+  probeWrite?: () => Promise<void>;
+  writeProbeMs?: number;
   /** Release version shown by `/healthz`. */
   version?: string;
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency, session hash, client build). Absent: no request log. */
@@ -191,7 +194,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, relay: () => rooms.relayState(), ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
+  healthRoutes(app, { ping: deps.ping, probeWrite: deps.probeWrite, writeProbeMs: deps.writeProbeMs, cloudReady, version: deps.version, relay: () => rooms.relayState(), ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   const outcomes = deps.connectOutcomes?.store ?? memoryConnectOutcomeStore(), outcomeWaitMs = deps.connectOutcomes?.waitMs ?? 1000;
   /** Counting is best effort: a failing or slow store never changes the answer, and never holds a reply longer than `outcomeWaitMs`. */
   const countOutcome = async (kind: 'failure' | 'success', key: string, elapsedMs: number): Promise<void> => {

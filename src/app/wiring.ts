@@ -25,6 +25,8 @@ import type { OnlineGroup } from './wire/online';
 import type { NavigationGroup } from './navigation/wire';
 import type { AppCore } from './core';
 import { wireAudio } from './audio-wiring';
+import { onlineOpen } from './online-open';
+import { onlineView } from '../game/online-match';
 import { createChallenges } from './challenges';
 import { createTournamentInvites } from './tournament-invites';
 import { dismissStack } from '../ui/dismiss-stack';
@@ -179,7 +181,7 @@ export function wire(core: AppCore): Wired {
   const navigation = navigationCallbacksSlot.bind(buildNavigation(h));
   bindNavigationEvents({ ...h, ...navigation });
   // Page-wide audio (#2304, #2299, #2315): unlock on the first gesture, the press sound, the menu music once per tick.
-  const audio = wireAudio(document, core.host.S);
+  const audio = wireAudio(document, core.host.S, () => onlineOpen(onlineView(core.host.S), challenges.view().state, cup.view().phase));
   return {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     step: () => {
