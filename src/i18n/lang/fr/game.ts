@@ -37,7 +37,7 @@ export const frGame = {
   "reaction.sad": "Triste",
   "reaction.wave": "Salut",
   "reaction.target": "Dans le mille",
-  "hud.mouseLocked": "Souris capturée : bouger = courir, clic = saut · Esc pour libérer la souris",
+  "hud.mouseLocked": "Souris dans le jeu : bouger = courir, clic = saut · Esc la libère",
   "toast.cloudFailing": "Sauvegarde en ligne indisponible, enregistrée sur cet appareil",
   "toast.saveFailed": "Échec de la sauvegarde",
   "toast.resultNotSaved": "Résultat non enregistré",

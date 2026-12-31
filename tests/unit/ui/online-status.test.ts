@@ -190,7 +190,7 @@ describe('statusModel', () => {
   it('labels each peer with their own claimed country and level, host first', () => {
     const m = statusModel(view({ phase: 'found', role: 'guest' }), true);
     expect(m.players.map(p => p.label)).toEqual([{ mark: { kind: 'flag', code: 'DE' }, text: 'Ann (Lv 4)' }, { mark: { kind: 'flag', code: 'XX' }, text: 'Ben (Lv —)' }]);
-    expect(m.players[0]!.spoken).toBe('Ann, Land: Deutschland, Stufe 4');
+    expect(m.players[0]!.spoken).toBe('Ann, Land: Deutschland, Level 4');
   });
   it('Purist hides the levels but keeps the flags', () => {
     const m = statusModel(view({ phase: 'found', role: 'guest' }), false);
