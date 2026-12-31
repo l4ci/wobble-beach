@@ -20,7 +20,7 @@ async function loadMedal(): Promise<MedalCode> {
  * and their styles (`weekend-medal.ts`, #2992) are fetched when a weekend shows them, so the medal arrives a moment after the screen.
  * Display only: the credited match award owns the bonus fixed at match start.
  */
-export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement, now: () => number, purist: () => boolean): { render(): void } {
+export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement, now: () => number, purist: () => boolean, visible: () => boolean): { render(): void } {
   let medal: ReturnType<MedalCode['mountWeekendMedal']> | null = null;
   let load: 'idle' | 'running' | 'failed' = 'idle';
   function render(): void {
@@ -36,6 +36,7 @@ export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement
   }
   // Both screen hosts live for the page lifetime. Keep an open screen's UTC boundary and countdown current even when navigation
   // triggers no render. A failed fetch waits for the next render of the screen, not for the next second.
-  container.ownerDocument?.defaultView?.setInterval(() => { if (container.isConnected && load !== 'failed') render(); }, 1000);
+  // A hidden screen, for example behind a match, does nothing (#3160).
+  container.ownerDocument?.defaultView?.setInterval(() => { if (container.isConnected && visible() && load !== 'failed') render(); }, 1000);
   return { render };
 }
