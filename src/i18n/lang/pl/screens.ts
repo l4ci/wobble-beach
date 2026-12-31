@@ -195,7 +195,7 @@ export const plScreens = {
   // ----- game over -----
   'screens.go.plan': "Do drabinki",
   'screens.go.new': "Nowa runda",
-  'screens.go.exit': "Wyjdź",
+  'screens.go.exit': "Opuść",
   'screens.go.winner': "{name} wygrywa!",
   'screens.go.givenUp': 'Mecz poddany',
   'screens.go.endedEarly': 'Mecz zakończony wcześniej',

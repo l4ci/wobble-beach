@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlayTile } from '../../../src/config/play-tiles';
 import { MODE_SELECT_DEF } from '../../../src/ui/screens/mode-select';
+import { toast } from '../../../src/ui/components/toast';
 import { playScreen, SIGNED_IN, SIGNED_OUT, type PlayOptions } from './play-screen-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
@@ -44,6 +45,22 @@ describe('the PLAY panel (#3084)', () => {
     expect(p.router.visible()).toBe('m-team');
     p.router.show('m-sub');
     expect([p.tab(), p.chosen()]).toEqual(['two', ['mode-team']]);
+  });
+  it('a phone locks 1v1 and the local tournament with the same notice, until a gamepad is there (#3164)', () => {
+    const p = panel({ last: 'bot' });
+    const tiles = () => ['2p', 'tournament'].map(mode => p.el.querySelector(`.modebtn[data-mode="${mode}"]`)!);
+    Object.assign(p.env, { coarseOnly: true, shortSide: 375 });
+    p.modes.render();
+    p.press('two');
+    expect(tiles().map(b => [b.classList.contains('locked'), b.getAttribute('aria-disabled'), b.getAttribute('aria-describedby')]))
+      .toEqual([[true, 'true', 'm-sub-2p-reason'], [true, 'true', 'm-sub-2p-reason']]);
+    expect(tiles()[1]!.title).toBe(tiles()[0]!.title);
+    expect(p.modes.select('tournament')).toBe(false);
+    expect(p.router.visible()).toBe('m-sub');
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(tiles()[0]!.title);
+    Object.assign(p.env, { gamepads: 1 });
+    p.modes.render();
+    expect(tiles().map(b => [b.classList.contains('locked'), b.getAttribute('aria-describedby')])).toEqual([[false, null], [false, null]]);
   });
   it('2v2 in Solo opens the same set-up for one person and three bots, and Back finds its tab (#3000)', () => {
     const p = panel({ last: 'bot' });

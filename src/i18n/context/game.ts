@@ -38,7 +38,7 @@ export const ctxGame = {
   'reaction.sad': 'Accessible name of the sad face reaction in the in-match reaction picker; screen readers read it, the picker shows a drawing. Short noun phrase, keep under 20 characters.',
   'reaction.wave': 'Accessible name of the waving hand (hello / bye) reaction in the in-match reaction picker; screen readers read it, the picker shows a drawing. Short noun phrase, keep under 20 characters.',
   'reaction.target': 'Accessible name of the target hit dead centre ("bullseye", a well-aimed shot) reaction in the in-match reaction picker; screen readers read it, the picker shows a drawing. Short noun phrase, keep under 20 characters.',
-  'hud.mouseLocked': 'Hint line while the mouse pointer is locked to the game: move to run, click to jump, Esc releases the mouse. "gecaptured" = pointer captured. Keep under 80 characters.',
+  'hud.mouseLocked': 'Hint line while the mouse pointer is locked to the game: move to run, click to jump, Esc releases the mouse. The German says the mouse is in the game. Keep under 80 characters.',
   'toast.cloudFailing': 'Toast: cloud backup currently fails, progress was saved locally only. Keep under 60 characters.',
   'toast.saveFailed': 'Toast: saving failed. Keep under 30 characters.',
   'toast.resultNotSaved': 'Toast: a match result could not be saved after about 10 minutes of tries; the retry stopped. Keep under 30 characters.',
