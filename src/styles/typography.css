@@ -5,6 +5,10 @@
   .ptitle::before{left:-16px;border-radius:8px 0 0 8px}
   .ptitle::after{right:-16px;border-radius:0 8px 8px 0}
   .ptitle > h1{position:relative;z-index:1;display:block;box-sizing:border-box;min-width:0;height:100%;margin:0;padding:0 var(--space-4);font:inherit;letter-spacing:inherit;line-height:38px;overflow:hidden;text-overflow:ellipsis;background:var(--ribbon-fill);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink)}
+  /* A board ribbon never cuts its title (#3159): it wraps to two lines, then `data-fit` shrinks it. One line keeps the 44px ribbon.
+     The card ribbon (#m-title) stays one line and only shrinks. */
+  .board > .ptitle{width:max-content;height:auto;min-height:44px;white-space:normal}
+  .board > .ptitle > h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;height:auto;padding-block:calc((38px - 1.1em) / 2);line-height:1.1em;text-wrap:balance}
   .label{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:22px;letter-spacing:1px;color:var(--sun);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink);margin:12px 0 6px}
   /* Not the page title: its ribbon has room for one line, and `text-wrap` would undo its `nowrap` (#1377). */
   .head,.label,.slot .sh,.news-body h3{text-wrap:balance}

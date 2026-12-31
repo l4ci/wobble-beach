@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { boardHtml, setBoardTitle } from '../../../src/ui/components/board';
+import { installTextFit } from '../../../src/ui/components/text-fit';
+
+vi.mock('../../../src/ui/components/text-fit', () => ({ installTextFit: vi.fn() }));
 
 // #1204: the overlay host carries the same board as a menu card: ribbon, body, X only where a neutral "go back" exists, footer.
 describe('board on the overlay host', () => {
   it('renders a hidden host with the ribbon, the body, the X and the footer in focus order', () => {
     const html = boardHtml({ id: 'm-x', titleKey: 'menu.pause.title', close: { id: 'x-close', labelKey: 'menu.pause.resume' }, body: '<p id="b"></p>', foot: '<button id="f"></button>', size: 'narrow' });
     expect(html).toMatch(/^<div id="m-x" class="board-host" hidden>\s*<section class="board narrow" role="dialog" aria-labelledby="m-x-title">/);
-    expect(html).toContain('<div class="ptitle"><h1 id="m-x-title" data-i18n="menu.pause.title"></h1></div>');
+    expect(html).toContain('<div class="ptitle"><h1 id="m-x-title" data-i18n="menu.pause.title" data-fit data-fit-words></h1></div>');
     const order = ['<div class="board-body"><p id="b"></p></div>', '<button id="x-close" class="pclose" type="button"><span class="x-label" data-i18n="menu.pause.resume"></span></button>', '<div class="actions board-foot"><button id="f"></button></div>'].map(part => html.indexOf(part));
     expect(order.every(i => i > 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -37,5 +40,13 @@ describe('board on the overlay host', () => {
     setBoardTitle(host, 'Lena gewinnt!');
     expect(h1.textContent).toBe('Lena gewinnt!');
     expect(h1.removed).toEqual(['data-i18n']);
+  });
+  it('fits a board from its first written title on, once per board (#3159)', () => {
+    vi.stubGlobal('ResizeObserver', class {});
+    const h1 = { textContent: '', removeAttribute() {} };
+    const host = { querySelector: () => h1 } as unknown as HTMLElement;
+    setBoardTitle(host, 'a'); setBoardTitle(host, 'b');
+    expect(installTextFit).toHaveBeenCalledExactlyOnceWith(host);
+    vi.unstubAllGlobals();
   });
 });

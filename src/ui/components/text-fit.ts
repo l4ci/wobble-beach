@@ -34,8 +34,9 @@ export function fitText(el: HTMLElement): void {
   const box = layoutWidth(el);
   if (box === 0) return;
   const css = getComputedStyle(el);
-  // A clamped label keeps its width and hides the lines past the clamp, so the overflow shows in its height.
-  const overflows = css.webkitLineClamp !== 'none' ? () => el.scrollHeight > el.clientHeight : () => naturalWidth(el) > box + 0.01;
+  // A clamped label keeps its width and hides the lines past the clamp, so the overflow shows in its height. With
+  // `data-fit-words` a word wider than the box counts too (board ribbons, #3159); tile names break such a word instead.
+  const overflows = css.webkitLineClamp !== 'none' ? () => el.scrollHeight > el.clientHeight || ('fitWords' in el.dataset && el.scrollWidth > el.clientWidth) : () => naturalWidth(el) > box + 0.01;
   if (!overflows()) return;
   const min = (Number(el.dataset.fitMin) || MIN_PX) * rootPx() / 16;
   let size = property === 'font-size' ? parseFloat(css.fontSize) : toPx(css.getPropertyValue(property));
