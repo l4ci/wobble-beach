@@ -522,8 +522,8 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
           text: el.textContent };
       });
       console.log('QUEST_COUNTDOWN_METRIC', locale, viewport, JSON.stringify(metrics));
-      // The computed size is in the menu's own lengths, so it is 13px at every menu factor (#2725).
-      expect(metrics.font).toBeCloseTo(13, 1);
+      // The computed size is in the menu's own lengths, so it is 14px at every menu factor (#2725); 14px since the calm list (#3179).
+      expect(metrics.font).toBeCloseTo(14, 1);
       expect(metrics.overflow).toBe(0);
       expect(metrics.fits).toBe(true);
       const units: Record<string, string> = { de: '6T 10Std 55Min', en: '6d 10h 55m', es: '6d 10h 55min', it: '6g 10h 55min', pl: '6d 10godz 55min', fr: '6j 10h 55min', tr: '6g 10sa 55dk', da: '6d 10t 55min' };
@@ -531,7 +531,7 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
       await frame.locator('[data-tab="daily"]').click();
       await expect(reset).toHaveAttribute('data-quest-reset', 'daily');
       await expect(reset).not.toContainText(':');
-      expect(await reset.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(13, 1);
+      expect(await reset.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(14, 1);
     });
   }
 }

@@ -77,7 +77,8 @@ test('quest rows are whole and clear of each other on the smallest phone and the
     const rows = await frame.locator('.quest-line').evaluateAll(els => els.map(el => {
       const main = el.querySelector('.quest-main')!, box = main.getBoundingClientRect(), row = el.getBoundingClientRect(), card = el.closest('.cv')!.getBoundingClientRect();
       return { top: row.top, bottom: row.bottom, inCard: row.left >= card.left && row.right <= card.right,
-        inside: [...main.children].every(part => { const r = part.getBoundingClientRect(); return r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5; }) };
+        // The parts themselves: on the smallest phone the body wrapper has no box of its own (#3179).
+        inside: [...main.querySelectorAll('.quest-dot, .quest-name, .quest-info, .quest-count, .quest-progress, .quest-note, .quest-event-ends, .quest-gold, .quest-claim')].every(part => { const r = part.getBoundingClientRect(); return r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5; }) };
     }));
     expect(rows.length, `${id} at ${viewport}`).toBeGreaterThan(0);
     rows.forEach((row, i) => {
