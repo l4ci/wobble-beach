@@ -231,5 +231,5 @@ export const plScreens = {
   "screens.challenge.busy": "{name} nie jest teraz dostępny.",
   "screens.challenge.cancelled": "Wyzwanie anulowane.",
   "screens.challenge.rateLimited": "Za dużo wyzwań. Spróbuj ponownie za minutę.",
-  "screens.challenge.unavailable": "To wyzwanie nie jest już dostępne.",
+  "screens.challenge.unavailable": "To wyzwanie nie jest teraz możliwe.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

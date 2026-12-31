@@ -213,5 +213,5 @@ export const trScreens = {
   "screens.challenge.busy": "{name} şu anda meşgul.",
   "screens.challenge.cancelled": "Meydan okuma iptal edildi.",
   "screens.challenge.rateLimited": "Çok fazla meydan okuma. Bir dakika sonra tekrar dene.",
-  "screens.challenge.unavailable": "Bu meydan okuma artık geçerli değil.",
+  "screens.challenge.unavailable": "Bu meydan okuma şu an mümkün değil.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

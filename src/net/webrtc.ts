@@ -16,6 +16,9 @@ export { canonicalEventDescriptor, ConnectError, EventConnectError, type Connect
  */
 export type PairType = 'host' | 'srflx' | 'prflx' | 'relay' | 'unknown';
 
+/** On top of the wait the server names for an absent host (#3210). */
+const HOST_WAIT_SLACK_MS = 5_000;
+
 export interface PeerLink {
   /** Over one reliable, ordered DataChannel. Keeps at most 256 messages while no `onMessage` listener is attached, and gives them to every listener that attaches in the same turn. */
   channel: Channel;
@@ -67,6 +70,8 @@ export interface ConnectCommon {
    * For a clock mark and the state on the screen: it must not throw or wait.
    */
   onNegotiating?(): void;
+  /** The guest of a room whose host is away (#3210): true while it waits for them. */
+  onHostAway?(away: boolean): void;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
   keepSignaling?: boolean;
   /** Ends the attempt without a failure report: a link prepared beside a path that came back is not needed any more. */
@@ -304,7 +309,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
 export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
-  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable, onNegotiating, abort } = options;
+  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable, onNegotiating, onHostAway, abort } = options;
   /** Quick match and Ranked: the server pairs us and picks the seat. */
   const search = options.role === 'quick' ? options.quick : options.role === 'ranked' ? options.ranked : undefined;
   return new Promise<PeerLink>((resolve, reject) => {
@@ -394,6 +399,15 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
     const startClock = () => { if (search && timer === undefined && !settled) timer = setTimeout(() => fail('timeout'), search.pairedTimeoutMs); };
     let negotiating = false;
     const markNegotiating = () => { if (negotiating || rejoin) return; negotiating = true; try { onNegotiating?.(); } catch { /* what the caller marks or shows never changes the connect */ } };
+    let hostAway = false;
+    const hostWait = (ms: number | null): void => {
+      if (ms === null && !hostAway) return;
+      hostAway = ms !== null;
+      clearTimeout(timer);
+      // A little longer than the server's own end of the wait, so its `peer-left` answers first.
+      timer = setTimeout(() => fail('timeout'), ms === null ? timeoutMs : ms + HOST_WAIT_SLACK_MS);
+      onHostAway?.(hostAway);
+    };
     const send = (data: SignalPayload) => signaling.send({ t: 'signal', data });
     /** Work on a connection that was replaced in the meantime has nothing left to say. */
     const guard = (work: Promise<void>) => { const at = pc; work.catch(() => { if (pc === at) fail('ice-failed'); }); };
@@ -486,7 +500,8 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         signalBuffer.push(msg);
         return;
       }
-      if ((msg.t === 'joined' || msg.t === 'peer-joined') && (!options.reserved || msg.t !== 'joined' || msg.peer !== false) && !msg.ice && allowTurn && turn && !pairingTurnRequested) {
+      // With the other seat empty the server refuses a `signal`: the request waits for `peer-joined` (also for a host who is away, #3210).
+      if ((msg.t === 'joined' || msg.t === 'peer-joined') && (msg.t !== 'joined' || msg.peer !== false || (!options.reserved && !msg.wait)) && !msg.ice && allowTurn && turn && !pairingTurnRequested) {
         if (!metadata(msg, true)) return;
         pairingTurnRequested = true;
         refreshPair = msg;
@@ -523,11 +538,15 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
           if (msg.role !== 'guest') { fail('not-found'); break; }   // the host left: nobody to offer
           markNegotiating();
           listen();
+          if (msg.wait) hostWait(msg.wait);
           break;
         }
         case 'peer-joined':
           if (!metadata(msg, true)) break;
+          const returned = hostAway && role === 'guest';
+          hostWait(null);
           useIce(msg.ice);
+          if (returned) listen();   // again, with what the server named for this pairing
           if (!rejoin) { if (role === 'host') { markNegotiating(); startClock(); guard(offer()); } }
           else if (role === 'guest') sayReady();   // a new socket: whatever the host heard or offered before is gone
           break;

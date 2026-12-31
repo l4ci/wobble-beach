@@ -26,11 +26,11 @@ const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
 // `signin` stays last: the failures case ends on it, and t4.spec.ts presses its sign-in button.
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'ranked-turbo', 'unreachable', 'signin'];
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'ranked-turbo', 'unreachable', 'replaced', 'signin'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 /** The host's rules of a found match in these views: Turbo, Best of 3 (two pills, as in the mockup). */
 const FOUND_RULES = { rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } };
-const IDLE_CONN = { phase: 'idle', role: null, code: '', privateRoom: false, error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0 };
+const IDLE_CONN = { phase: 'idle', role: null, code: '', privateRoom: false, error: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0, hostAway: false };
 
 /** Replaces the whole conn block so a state never inherits a flag from the previous one. */
 const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => {
@@ -161,6 +161,8 @@ const statusCases: LibraryCase[] = [
       { state: 'host-waiting', selector: '#os-qr:not([hidden]) svg[role="img"]', role: 'img', attribute: ['aria-label', key('online.qr.label')], act: () => until('#os-qr:not([hidden]) svg') },
       { state: 'host-waiting', selector: '#os-qr:not([hidden])', attribute: ['data-qr-link', () => roomLink(location, CODE)!] },
       { state: 'guest-connecting', selector: '#os-detail', text: key('online.status.room', { code: CODE }), act: setConn({ phase: 'connecting', role: 'guest', code: CODE }) },
+      { state: 'guest-host-away', selector: '#os-title', text: key('online.status.hostTold'), act: setConn({ phase: 'connecting', role: 'guest', code: CODE, hostAway: true }) },
+      { state: 'guest-host-away', selector: '#os-detail', text: key('online.status.hostToldDetail') },
       { state: 'found-host', selector: '#os-start:not([hidden])', act: setConn({ phase: 'found', role: 'host', code: CODE, pairType: 'host' }, FOUND_RULES) },
       { state: 'found-host', selector: '#os-players .osp' }, { state: 'found-host', selector: '#os-players .osp .flag-icon img' }, { state: 'found-host', selector: '#os-rules .pill' }, { state: 'found-host', selector: '#os-link', text: key('online.link.lan') },
       { state: 'found-guest', selector: '#os-detail', text: key('online.status.waitStart', { name: 'Ada' }), act: setConn({ phase: 'found', role: 'guest', code: CODE }, FOUND_RULES) },

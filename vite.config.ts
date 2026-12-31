@@ -100,6 +100,10 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/ui/components/weekend-medal.ts')) return { stage: 'screen', name: 'weekend-medal' };
     // A friend's invitation to a tournament (#2892): loaded when the first one arrives.
     if (id.endsWith('/src/ui/components/tour-offer.ts')) return { stage: 'screen', name: 'tour-offer' };
+    // Messages to a closed game (#3210): loaded by a signed-in start and the Alerts tab; the offer card when it is first asked.
+    const push = /\/src\/app\/push\/(service|device)\.ts$/.exec(id)?.[1];
+    if (push) return { stage: 'screen', name: `push-${push}` };
+    if (id.endsWith('/src/ui/components/push-offer.ts')) return { stage: 'screen', name: 'push-offer' };
     // The question for a rating (#3096): loaded after the first finished match.
     if (id.endsWith('/src/app/rating-ask-card.ts')) return { stage: 'screen', name: 'rating-ask' };
     // The wobble pictures: loaded by the first screen that shows one, and by the onboarding form after its first paint (#2811).

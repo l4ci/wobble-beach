@@ -12,11 +12,18 @@ export interface ServiceWorkerPage {
   later(run: () => void): void;
 }
 
+const manifestHref = (): string | undefined => globalThis.document?.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href;
+/**
+ * Read while the script loads: the link is relative in a built page, and the navigation later puts the language into the
+ * address (`/en/`), where there is no `sw.js`.
+ */
+const MANIFEST_AT_LOAD = manifestHref();
+
 const page = (): ServiceWorkerPage => ({
   dev: import.meta.env.DEV,
   testBuild: __WB_DEBUG_HOOK__,
   search: location.search,
-  manifest: document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href,
+  manifest: MANIFEST_AT_LOAD,
   container: () => navigator.serviceWorker,
   later: run => { (globalThis.requestIdleCallback ?? ((later: () => void) => setTimeout(later, 1)))(run); },
 });

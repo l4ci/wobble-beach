@@ -34,7 +34,7 @@ export interface ReturnLoader { at: AppReturns | null; load(): Promise<void>; st
 
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
-  onlineActions: UiContext['actions']['online'] & { challenge: NonNullable<UiContext['actions']['online']['challenge']> };
+  onlineActions: UiContext['actions']['online'] & { challenge: NonNullable<UiContext['actions']['online']['challenge']>; resumeRoom: ReturnType<typeof createOnlineService>['resumeRoom'] };
   returns: ReturnLoader;
   /** How this player looks to others: a tournament between devices shows it (#2892). */
   look(): WatchLook;
@@ -152,5 +152,5 @@ function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online' | 'eve
     set: r => onlineMatch(h.core.host.app).setReach(r),
     changed: () => { const modes = h.menuScreens.modeSelect; if (!modes.el.hidden) modes.render(); renderLeaderboard(h); },
   });
-  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), hostTeam: () => svc().hostTeam(), join: (c, v) => { const { dest } = h.destination; const viaLink = v || dest.view.offeredRoom === c; dest.dispatch({ kind: 'offer-dropped' }); svc().join(c, viaLink); }, challenge: room => svc().challenge(room), quick: (playlist, playtest) => svc().quick(playlist, playtest), ranked: mode => svc().ranked(mode), start: () => svc().start(), lineUp: change => svc().lineUp(change), rematch: playlist => { h.match.session.noteOnlinePlaytest(false); svc().rematch(playlist); }, playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { h.match.session.noteOnlinePlaytest(true); svc().leave(); }, giveUp: () => svc().giveUp(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
+  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), hostTeam: () => svc().hostTeam(), join: (c, v) => { const { dest } = h.destination; const viaLink = v || dest.view.offeredRoom === c; dest.dispatch({ kind: 'offer-dropped' }); svc().join(c, viaLink); }, challenge: room => svc().challenge(room), resumeRoom: room => svc().resumeRoom(room), quick: (playlist, playtest) => svc().quick(playlist, playtest), ranked: mode => svc().ranked(mode), start: () => svc().start(), lineUp: change => svc().lineUp(change), rematch: playlist => { h.match.session.noteOnlinePlaytest(false); svc().rematch(playlist); }, playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { h.match.session.noteOnlinePlaytest(true); svc().leave(); }, giveUp: () => svc().giveUp(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
 }

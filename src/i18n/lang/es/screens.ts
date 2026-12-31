@@ -213,5 +213,5 @@ export const esScreens = {
   "screens.challenge.busy": "{name} no está disponible ahora.",
   "screens.challenge.cancelled": "Desafío cancelado.",
   "screens.challenge.rateLimited": "Demasiados desafíos. Inténtalo en un minuto.",
-  "screens.challenge.unavailable": "Este desafío ya no está disponible.",
+  "screens.challenge.unavailable": "Este desafío no es posible ahora.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

@@ -102,6 +102,8 @@ This data is deleted with the account; the player number is kept without a link 
 
 To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter. The server deletes expired links, codes and sessions within about an hour. If you request a link for a new account and do not use it, it deletes your e-mail address in the same way.
 
+If you turn on notifications, we store with your account the address of your device at the push service, two keys, your choices, language, time zone, and when it was saved and last used. The message travels encrypted through the push service of your browser (Google, Mozilla, Apple or Microsoft). We delete this data when you sign out, delete your account, another account signs in on the device, or the address no longer works.
+
 Legal basis: Art. 6 (1) (b) GDPR (user agreement for the account).
 
 Sending e-mail: the sign-in e-mails are sent by Resend (Plus Five Five, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA) as a processor. Your e-mail address and the content of the sign-in e-mail are transferred to the USA. Basis of the transfer: the certification under the EU-U.S. Data Privacy Framework (Art. 45 GDPR) and, in addition, standard contractual clauses (Art. 46 (2) (c) GDPR). Resend stores the sending data for the term of the contract and deletes it within 90 days after its end.
@@ -221,6 +223,7 @@ Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve the game 
 ## 11. Retention
 
 - Account data: until you delete the account.
+- Data for notifications: until you sign out, delete your account, another account signs in on the device, or the address no longer works.
 - Copy of your profile without an account: until your device has not contacted the server for 30 days.
 - Sign-in links and codes (valid for 15 minutes) and sessions (at most 30 days, 7 days without use): the server deletes them within about an hour after they expire.
 - Visit count: 90 days; daily totals with no expiry.
@@ -243,7 +246,7 @@ After deletion, the bare player number stays in the database with no expiry, lin
 
 ## 13. Recipients
 
-Your data goes only to the processors named above (hosting, e-mail sending, connection for online matches) and, as described in sections 6 to 8, to other players and visitors of public profiles. I do not sell data and do not pass it on for advertising.
+Your data goes only to the processors named above (hosting, e-mail sending, connection for online matches), if you turn on notifications, to the push service of your browser (Google, Mozilla, Apple or Microsoft) and, as described in sections 6 to 8, to other players and visitors of public profiles. I do not sell data and do not pass it on for advertising.
 
 ## 14. Your rights
 

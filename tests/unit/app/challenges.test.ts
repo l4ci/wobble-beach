@@ -280,3 +280,43 @@ describe('2328 friend challenge rule choice', () => {
   });
 
 });
+
+describe('3210 invites to a friend whose game is closed', () => {
+  function away(reaches = true) {
+    let now = 100;
+    const view: FriendsView = { status: 'ready', reply: null, pending: [], presence: {} };
+    const base = rig().view.reply!;
+    const reply = { ...base, friends: base.friends.map(f => ({ ...f, offlineInvite: reaches })) };
+    const sent: ChallengeClientMsg[] = [], poll = vi.fn();
+    const service = createChallenges({ friends: () => view, signedIn: () => true, visible: () => true, inMatch: () => false, now: () => now, send: m => { sent.push(m); return true; }, changed: () => {}, start: () => {}, poll });
+    service.connected(true);
+    return { service, sent, poll, load: () => Object.assign(view, { reply }), advance: (ms: number) => { now += ms; service.update(); } };
+  }
+  it('can invite an offline friend only when the server says an invite reaches them', () => {
+    const on = away(), off = away(false);
+    on.load(); off.load();
+    expect(on.service.canChallenge(ID)).toBe(true);
+    expect(off.service.canChallenge(ID)).toBe(false);
+  });
+  it('waits as long as the server gives', () => {
+    const t = away(); t.load();
+    t.service.send(ID); t.service.confirm(QUICK_RULES);
+    t.service.receive({ t: 'challenge-pending', id: 'send-1', publicId: ID, expiresAt: 1_180_000, serverTime: 1_000_000 });
+    expect(t.service.view()).toMatchObject({ state: 'waiting', seconds: 180 });
+  });
+  it('keeps an offer that came before the friends list', () => {
+    const t = away();
+    t.service.receive({ t: 'challenge-offer', id: 'offer-1', publicId: ID, expiresAt: 1_180_000, serverTime: 1_000_000 });
+    expect(t.poll).toHaveBeenCalled();
+    expect(t.service.view().state).toBe('idle');
+    t.load(); t.advance(3_000);
+    expect(t.service.view()).toMatchObject({ state: 'incoming', name: 'Ada', seconds: 177 });
+  });
+  it('drops a kept offer that ended meanwhile', () => {
+    const t = away();
+    t.service.receive({ t: 'challenge-offer', id: 'offer-1', publicId: ID, expiresAt: 1_180_000, serverTime: 1_000_000 });
+    t.service.receive({ t: 'challenge-ended', id: 'offer-1', reason: 'cancelled' });
+    t.load(); t.advance(1_000);
+    expect(t.service.view().state).toBe('idle');
+  });
+});

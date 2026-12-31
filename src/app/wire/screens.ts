@@ -298,7 +298,8 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   const rankedChoice = lazy.screen(RANKED_DEF, () => import('../../ui/screens/ranked-choice').then(m => () => m.mountRankedChoice(cardwrap, uiCtx)), {}).handle;
   const zoomBar = mountZoomBar(menuEl, uiCtx);
   const bindings = lazy.part(() => import('../../ui/screens/settings-bindings'));
-  const settingsScreen = lazy.screen(SETTINGS_DEF, () => import('../../ui/screens/settings').then(m => () => m.mountSettings(cardwrap, uiCtx, zoomBar, bindings)), { target: () => null, retarget: () => {}, clear: () => {} }).handle;
+  const alerts = lazy.part(() => import('../../ui/screens/settings-alerts'));
+  const settingsScreen = lazy.screen(SETTINGS_DEF, () => import('../../ui/screens/settings').then(m => () => m.mountSettings(cardwrap, uiCtx, zoomBar, bindings, alerts)), { target: () => null, retarget: () => {}, clear: () => {} }).handle;
   const adminScreen = lazy.screen(ADMIN_DEF, () => Promise.all([import('../../ui/screens/admin'), loadAdminTexts()]).then(([m]) => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
   // Back without a history entry to step onto: the origin's home screen.
   const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => uiCtx.home.back(from))), { from: () => 'direct' }).handle;

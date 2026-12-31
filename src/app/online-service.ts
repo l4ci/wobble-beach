@@ -164,6 +164,8 @@ const MOVES_LOAD_MS = 10_000;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
+  /** Back into the waiting room this player opened before the game was closed (#3210). */
+  resumeRoom(room: { code: string; seat: string; rules: RuleInputs }): void;
   challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; bracket?: 'paid' | 'unpaid' }): void;
   /** How this player looks to others: the look a tournament between devices shows (#2892). */
   look(): WatchLook;
@@ -177,6 +179,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   peerPublicId(): string | null;
   /** How many people watch the running match (#2895). */
   viewers(): number;
+  /** The seat token of the room this player is in; the server is told it for the message of a join (#3210). */
+  seatToken(): string | null;
   /** Takes up the match of a closed page (#2964). True once it runs here; false when the time is over or the player went on to something else. */
   comeBack(run: ReturnSearch): Promise<boolean>;
   /** Two against two (#3000): this player's own place, and from the host the level of the bots. A place the other player has is not given away. */
@@ -278,6 +282,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     setLink: up => match.setLink(up),
     peerAsks: () => prepareLink(attempts.current()),
     socketLost: () => checkPath(attempts.current()),
+    replaced: () => { seatTaken(); },
   });
   const openSignal = () => {
     const sig = signalLife.open();
@@ -359,6 +364,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.conn.apply({ type: 'reset' });
     quick.clearAlternatives();
     quick.stopSearch();
+  }
+  /** Another window holds this seat now (#3210): this one stops waiting and never asks for the seat again. */
+  function seatTaken(): void {
+    signal.forgetSeat();
+    if (returning || isLive(o.phase) || (c.phase !== 'waiting' && c.phase !== 'connecting' && c.phase !== 'found')) return;
+    lastStart = null;
+    stopSearchTicker(); quick.clearWatchdog(); quick.stopSearch();
+    attempts.supersede();   // the connect that now ends has nothing to say
+    match.conn.apply({ type: 'failed', error: 'replaced' });
   }
   function fail(g: OnlineAttempt, e: unknown): void {
     if (!g.isCurrent()) return;
@@ -568,6 +582,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           if (c.quick && c.policy.rated) { stopSearchTicker(); match.conn.apply({ type: 'connecting' }); }
         });
       },
+      onHostAway: on => g.run(() => { match.conn.apply({ type: 'hostAway', on }); }),
       turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
     };
   }
@@ -740,6 +755,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     look: () => lookOf(own()),
     comeBack,
     viewers: () => signal.viewers,
+    seatToken: () => signal.seat ?? null,
     linkPath: () => attempts.current().run(r => r.link?.path()) ?? null,
     silentMs: () => attempts.current().run(r => r.link?.silentMs()) ?? 0,
     retry() { lastStart?.(); },
@@ -768,6 +784,20 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
       });
+    },
+    resumeRoom({ code, seat, rules: stored }) {
+      lastStart = () => api.host(stored);
+      reset();
+      playtest = false;
+      const g = attempts.current(), rules: RuleInputs = { ...stored, mode: 'online', custom: { ...stored.custom } };
+      if (rules.team) teamRoom = rules;
+      match.conn.apply({ type: 'hosting', ...(rules.team ? { policy: TEAM_ROOM } : {}) });
+      match.conn.apply({ type: 'roomCode', code });
+      if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = teamRoom ? 'none' : d.spectators?.(); });
+      match.preview({ rules, cosmetics: [own(), own()], playlist: null, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
+      d.changed();
+      void connect({ role: 'host' }, HOST_WAIT_MS, g, { code, seat }).then(l => hostLink(g, l, rules)).catch(e => fail(g, e));
+      announceMatch();
     },
     challenge(reserved) {
       const accepted = reserved.rules ?? QUICK_RULES;

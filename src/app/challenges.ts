@@ -1,4 +1,4 @@
-import { decodeChallengeRules, encodeChallengeRules, CHALLENGE_TIMEOUT_MS, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared/protocol';
+import { decodeChallengeRules, encodeChallengeRules, CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_TIMEOUT_MS, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared/protocol';
 import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { ChallengesUi, ChallengeView } from '../ui/contracts/challenges';
 import type { FriendsView } from '../ui/contracts/friends';
@@ -13,6 +13,8 @@ export interface ChallengeDeps {
   send(message: ChallengeClientMsg): boolean;
   changed(): void;
   start(room: ChallengeRoom): void;
+  /** Reads the friends list, for an offer that came before it. */
+  poll?(): void;
 }
 export interface ChallengeService extends ChallengesUi {
   receive(message: ChallengeServerMsg): void;
@@ -27,6 +29,8 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   let rules: RuleInputs | null = null;
   const copyRules = (r: RuleInputs): RuleInputs => ({ ...r, mode: 'online', custom: { ...r.custom } });
   let ready = false, id: string | null = null, publicId: string | null = null, deadline = 0, cancelPending = false;
+  /** An offer that arrived before the friends list did (a tap on a message opens the game anew, #3210). */
+  let early: { message: Extract<ChallengeServerMsg, { t: 'challenge-offer' }>; at: number } | null = null;
   const active = (): boolean => view.state === 'choosing' || view.state === 'sending' || view.state === 'waiting' || view.state === 'incoming';
   const player = (who: string) => d.friends().reply?.friends.find(f => f.publicId === who);
   const available = (): boolean => {
@@ -34,7 +38,12 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     return ready && d.signedIn() && d.visible() && !d.inMatch()
       && (own ? own.state === 'online' && own.showStatus : friends.reply?.showStatus !== false);
   };
-  const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && d.friends().presence?.[who] === 'online';
+  /** Online, or offline and reachable by a message. */
+  const invitable = (who: string): boolean => {
+    const state = d.friends().presence?.[who] ?? 'offline';
+    return state === 'online' || (state === 'offline' && d.friends().reply?.friends.find(f => f.publicId === who)?.offlineInvite === true);
+  };
+  const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && invitable(who);
   function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
     view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}) };
     d.changed();
@@ -61,7 +70,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     },
     confirm(draft) {
       if (view.state !== 'choosing' || !publicId) return;
-      if (!available() || !player(publicId) || d.friends().presence?.[publicId] !== 'online') { end('unavailable'); return; }
+      if (!available() || !player(publicId) || !invitable(publicId)) { end('unavailable'); return; }
       const code = encodeChallengeRules(draft);
       const accepted = code === null ? null : decodeChallengeRules(code);
       if (!accepted) { end('unavailable'); return; }
@@ -100,14 +109,20 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     connected(next) {
       if (ready === next) return;
       ready = next;
+      if (!ready) early = null;
       if (!ready && active()) end('offline');
       else d.changed();
     },
     reset() {
-      ready = false; cancelPending = false;
+      ready = false; cancelPending = false; early = null;
       end('idle');
     },
     update() {
+      if (early && d.friends().reply) {
+        const { message, at } = early;
+        early = null;
+        svc.receive({ ...message, serverTime: message.serverTime + (d.now() - at) });
+      }
       if (!active()) return;
       if (!available()) {
         const own = d.friends().ownPresence;
@@ -125,6 +140,10 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
       if (!ready) return;
       switch (message.t) {
         case 'challenge-offer': {
+          if (!d.friends().reply) {
+            if (message.expiresAt > message.serverTime) { early = { message, at: d.now() }; d.poll?.(); }
+            return;
+          }
           const friend = player(message.publicId);
           // Another eligible tab may hold this offer. Silence here must not become its explicit decline.
           if (!friend || !available()) return;
@@ -139,14 +158,14 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           rules = copyRules({ ...offered, mode: 'online' });
           cancelPending = false;
           id = message.id; publicId = message.publicId;
-          deadline = d.now() + Math.max(0, Math.min(CHALLENGE_TIMEOUT_MS, message.expiresAt - message.serverTime));
+          deadline = d.now() + Math.max(0, Math.min(CHALLENGE_AWAY_TIMEOUT_MS, message.expiresAt - message.serverTime));
           show('incoming', friend.name, remaining());
           return;
         }
         case 'challenge-pending':
           if (message.publicId !== publicId || view.state !== 'sending' || id !== null) return;
           id = message.id;
-          deadline = d.now() + Math.max(0, Math.min(CHALLENGE_TIMEOUT_MS, message.expiresAt - message.serverTime));
+          deadline = d.now() + Math.max(0, Math.min(CHALLENGE_AWAY_TIMEOUT_MS, message.expiresAt - message.serverTime));
           show('waiting', view.name, remaining());
           if (cancelPending) { cancelPending = false; svc.cancel(); }
           return;
@@ -159,6 +178,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           d.start({ code: message.code, seat: message.seat, role: message.role, rules: acceptedRules });
           return;
         case 'challenge-ended':
+          if (message.id === early?.message.id) early = null;
           if (message.id === id) { cancelPending = false; end(message.reason); }
           return;
         case 'challenge-error':

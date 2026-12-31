@@ -7,6 +7,7 @@ import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildApp } from '../../packages/server/src/app';
 import { testApp } from '../../packages/server/test/test-app';
+import { createVapidKeys } from '../../packages/server/src/web-push';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -79,6 +80,8 @@ test.beforeEach(async () => {
   guestStore = store;
   api = await testApp({
     ...deletion,
+    // 3210 needs a server that sends messages; the send itself goes nowhere.
+    ...(test.info().title.startsWith('3210') ? { push: { keys: createVapidKeys(), send: async () => 'ok' as const } } : {}),
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
     ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') || test.info().title.startsWith('2886') || run || test.info().title.startsWith('2895') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
@@ -1957,6 +1960,68 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
   } finally { clearInterval(stirring); await a.close(); await b.close(); }
 });
 
+test('3210 a tapped message opens the friend requests, and the settings have the Alerts tab', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await profile(page, 'Tapper', true);
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'push-tap@example.test'));
+    await page.goto('/#push=friends');
+    await expect(page.locator('#m-friends')).toBeVisible();
+    await expect(page.locator('#fr-tab-requests')).toHaveAttribute('aria-selected', 'true');
+    await expect(page).not.toHaveURL(/push=/);
+    await page.goto('/');
+    await page.locator('#settings-button').click();
+    await page.locator('#settings-tab-alerts').click();
+    // The main switch stands there in every case of a signed-in device; a refused permission adds its hint to the same card.
+    await expect(page.locator('#al-main')).toBeVisible();
+  } finally { await context.close(); }
+});
+
+test('3210 a host who closed the game comes back to the waiting room and meets the guest', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const a = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } }), b = await browser.newContext({ locale: 'en-US' });
+  try {
+    // The test browser has no push service: a device that already takes messages stands in.
+    await a.addInitScript(keys => {
+      const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/returning-host', toJSON: () => ({ keys }), unsubscribe: async () => true };
+      Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+      PushManager.prototype.getSubscription = async () => subscription as unknown as PushSubscription;
+      PushManager.prototype.subscribe = async () => subscription as unknown as PushSubscription;
+    }, { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' });
+    const host = await a.newPage(), guest = await b.newPage();
+    await profile(host, 'Away Host', true);
+    await account(host);
+    await confirmLink(host, await requestLink(host, 'away-host@example.test'));
+    await closeProfile(host);
+    // A test build registers the service worker only when the address asks for it, and after the first boot with a profile.
+    await host.goto('/?wbsw=1');
+    await host.evaluate(async () => { await navigator.serviceWorker.ready; });
+    // A device takes messages only after the player's own switch.
+    await host.locator('#settings-button').click();
+    await host.locator('#settings-tab-alerts').click();
+    const main = host.locator('#c-al-main button');
+    await main.click();
+    await expect(main).toHaveAttribute('aria-checked', 'true');
+    await host.goto('/');
+    await profile(guest, 'Patient Guest', true);
+    for (const page of [host, guest]) { await openPlay(page); await clickTile(page, '#oc-friend'); await expect(page.locator('#m-online')).toBeVisible(); }
+    await host.locator('#ol-create').click();
+    await expect(host.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+    const code = (await host.locator('#os-code').textContent())!;
+    await expect.poll(() => host.evaluate(() => localStorage.getItem('bv.pushRoom.v1') ?? '')).toContain(code);
+    await host.close({ runBeforeUnload: true });
+    await guest.locator('#ol-code').fill(code);
+    await guest.locator('#ol-join').click();
+    await expect(guest.locator('#os-title')).toHaveText('Waiting for the host');
+    const back = await a.newPage();
+    await back.goto('/');
+    await expect(back.locator('#os-start')).toBeVisible({ timeout: 30_000 });
+    await expect(guest.locator('#os-title')).not.toHaveText('Waiting for the host');
+  } finally { await Promise.all([a.close(), b.close()]); }
+});
+
 test('3162 a short Bonus Run signed in pays gold and counts the quests on the server', async ({ browser }) => {
   test.setTimeout(120_000);
   const context = await browser.newContext({ locale: 'en-US' });
@@ -1974,6 +2039,8 @@ test('3162 a short Bonus Run signed in pays gold and counts the quests on the se
     const gold = async () => (await guestStore.ledger.profileEconomy(accountId, profileId)).gold;
     const goldBefore = await gold();
     await page.goto('/#/play/bonus-run');
+    // The game wires itself after the load event, so `goto` alone does not mean that the match port is there.
+    await page.waitForFunction(() => 'accountMatchTest' in window);
 
     /** Starts the due match of the run on the screen and plays it to its end with inputs the server simulates again. */
     const play = async (winner: 0 | 1) => {

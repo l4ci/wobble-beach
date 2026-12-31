@@ -1828,3 +1828,20 @@ describe('online playtest (#2982)', () => {
     expect(isPlaytest(t.app.session)).toBe(false);
   });
 });
+
+describe('3210 a waiting room that another window took over', () => {
+  it('stops waiting with its own words and leaves no seat behind', async () => {
+    const t = setup();
+    t.svc.resumeRoom({ code: 'ABCD', seat: 'tok', rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } } });
+    await flush();
+    expect(t.attempts[0]!.opts).toMatchObject({ role: 'host', code: 'ABCD', reserved: { seat: 'tok' } });
+    t.sockets[0]!.emit({ t: 'joined', code: 'ABCD', role: 'host', seat: 'tok', peer: false });
+    expect(t.app.session.online.conn.phase).toBe('waiting');
+    t.sockets[0]!.end(4409);
+    t.attempts[0]!.reject(new ConnectError('signaling-closed'));
+    await flush();
+    expect(t.app.session.online.conn).toMatchObject({ phase: 'failed', error: 'replaced' });
+    expect(t.svc.seatToken()).toBeNull();
+    expect(t.attempts).toHaveLength(1);
+  });
+});

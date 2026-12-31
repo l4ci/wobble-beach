@@ -15,7 +15,7 @@ export type OnlineReach = 'ok' | 'offline' | 'unreachable';
 /** Why an attempt got no relay: this address has no relay left (its two allocations are in use, or it asked too often), or the relay itself is full. */
 export type TurnRefusal = 'address' | 'global';
 /** `unreachable` = the signalling server closed or could not be reached, `no-direct` = no link could be made: a connect timeout, an ICE failure, or the peer that left or changed during a reconnect (`failureOf` in `app/online-service.ts` folds all of these), `version` = the builds differ, `closed` = the other side left, `room-expired` = the server dropped the room while it waited, `queue-full` = the quick-match queue has no room for this build, `nobody` = the quick-match socket closed with nobody to play, `other` = anything else, `signin` = Ranked needs a signed-in account, `ranked` = Ranked could not start (pass, pairing or ticket failed). */
-export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable' | 'signin' | 'ranked' | 'ranked-turbo' | 'unreachable';
+export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable' | 'signin' | 'ranked' | 'ranked-turbo' | 'unreachable' | 'replaced';
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
 export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null; /** What the room of two against two draws (#3000). */ skin?: { id: string; parts?: string[] } }
@@ -100,6 +100,7 @@ export interface OnlineView {
     /** Somebody waits in the other ranked mode, and it is this player's turn to hear it (#2926). */
     readonly otherWaits?: boolean;
     readonly searchSince: number;
+    readonly hostAway?: boolean;
   };
 }
 

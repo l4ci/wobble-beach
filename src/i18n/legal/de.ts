@@ -104,6 +104,8 @@ Diese Daten werden mit dem Konto gelöscht; die Spielernummer bleibt ohne Verbin
 
 Zur Anmeldung schicke ich dir eine E-Mail mit einem Link und einem Code. Beide gelten 15 Minuten und nur einmal. Die E-Mail-Adresse nutze ich nur für die Anmeldung und für Nachrichten, die dein Konto betreffen. Einen Newsletter gibt es nicht. Abgelaufene Links, Codes und Sitzungen löscht der Server innerhalb etwa einer Stunde. Forderst du für ein neues Konto einen Link an und nutzt ihn nicht, löscht er auf dieselbe Weise auch deine E-Mail-Adresse.
 
+Wenn du Mitteilungen einschaltest, speichern wir zu deinem Konto die Adresse deines Geräts beim Push-Dienst, zwei Schlüssel, deine Auswahl, Sprache, Zeitzone und den Zeitpunkt der Speicherung und letzten Nutzung. Die Nachricht geht verschlüsselt über den Push-Dienst deines Browsers (Google, Mozilla, Apple oder Microsoft). Wir löschen diese Daten, wenn du dich abmeldest, dein Konto löschst, sich ein anderes Konto auf dem Gerät anmeldet oder die Adresse nicht mehr gilt.
+
 Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Nutzungsvertrag über das Konto).
 
 E-Mail-Versand: Die Anmeldemails versendet Resend (Plus Five Five, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA) als Auftragsverarbeiter. Dabei werden deine E-Mail-Adresse und der Inhalt der Anmeldemail in die USA übermittelt. Grundlage der Übermittlung: die Zertifizierung nach dem EU-U.S. Data Privacy Framework (Art. 45 DSGVO) und zusätzlich Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Resend speichert die Versanddaten für die Laufzeit des Vertrags und löscht sie spätestens 90 Tage nach dessen Ende.
@@ -223,6 +225,7 @@ Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, da
 ## 11. Speicherdauer
 
 - Kontodaten: bis du das Konto löschst.
+- Daten für Mitteilungen: bis du dich abmeldest, dein Konto löschst, sich ein anderes Konto auf dem Gerät anmeldet oder die Adresse nicht mehr gilt.
 - Kopie deines Profils ohne Konto: bis sich dein Gerät 30 Tage lang nicht gemeldet hat.
 - Anmeldelinks und Codes (15 Minuten gültig) und Sitzungen (höchstens 30 Tage, 7 Tage ohne Nutzung): Der Server löscht sie innerhalb etwa einer Stunde nach Ablauf.
 - Besuchszählung: 90 Tage; Tagessummen ohne Frist.
@@ -245,7 +248,7 @@ Nach der Löschung bleibt die bloße Spielernummer ohne Verknüpfung zu einem Ko
 
 ## 13. Empfänger
 
-Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand, Verbindung bei Online-Partien) und, wie in Abschnitt 6 bis 8 beschrieben, andere Spieler und Besucher öffentlicher Profile. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
+Deine Daten erhalten nur die genannten Auftragsverarbeiter (Hosting, E-Mail-Versand, Verbindung bei Online-Partien), wenn du Mitteilungen einschaltest, der Push-Dienst deines Browsers (Google, Mozilla, Apple oder Microsoft) und, wie in Abschnitt 6 bis 8 beschrieben, andere Spieler und Besucher öffentlicher Profile. Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.
 
 ## 14. Deine Rechte
 

@@ -10,6 +10,8 @@ export interface FriendsDeps {
   /** The view changed: the menu tile, the open friends list and the settings switch repaint. */
   changed(): void;
   now(): number;
+  /** A friend request went out: a moment to offer messages (#3210). */
+  requested?(): void;
 }
 export interface FriendsService extends FriendsUi {
   /** Forgets everything on an identity change; a reply still in flight is dropped. */
@@ -125,7 +127,7 @@ export function createFriends(deps: FriendsDeps): FriendsService {
       } catch { return { state: mine === epoch ? 'offline' : 'stale' }; }
     },
     send: publicId => act(publicId, api => api.send(ROUTES.friendRequestSend, { body: { publicId }, errorBody: true }),
-      body => (ROUTES.friendRequestSend.res(body) ? { ok: true, result: body.result } : null)),
+      body => (ROUTES.friendRequestSend.res(body) ? { ok: true, result: body.result } : null)).then(result => { if (result.ok) deps.requested?.(); return result; }),
     accept: noBody(ROUTES.friendRequestAccept),
     decline: noBody(ROUTES.friendRequestDecline),
     withdraw: noBody(ROUTES.friendRequestWithdraw),

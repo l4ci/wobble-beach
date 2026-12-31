@@ -40,7 +40,7 @@ export class FakePeerConnection extends EventTarget {
   candidate(c: unknown): void { this.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: c })); }
 }
 
-export interface FakeSignaling extends Signaling { sent: ClientMsg[]; closeCalled: boolean; emit(msg: ServerMsg): void; end(): void; open(): void }
+export interface FakeSignaling extends Signaling { sent: ClientMsg[]; closeCalled: boolean; emit(msg: ServerMsg): void; end(code?: number): void; open(): void }
 
 /** A signalling socket that is open from the start. */
 export function fakeSignaling(): FakeSignaling { return signalingFake(true); }
@@ -49,7 +49,7 @@ export function connectingSignaling(): FakeSignaling { return signalingFake(fals
 
 function signalingFake(opened: boolean): FakeSignaling {
   const messageCbs = new Set<(m: ServerMsg) => void>();
-  const closeCbs = new Set<() => void>();
+  const closeCbs = new Set<(code?: number) => void>();
   const openCbs = new Set<() => void>();
   const sig: FakeSignaling = {
     sent: [], closeCalled: false,
@@ -60,7 +60,7 @@ function signalingFake(opened: boolean): FakeSignaling {
     onClose(cb) { closeCbs.add(cb); return () => { closeCbs.delete(cb); }; },
     close() { sig.closeCalled = true; sig.end(); },
     emit(msg) { for (const cb of [...messageCbs]) cb(msg); },
-    end() { for (const cb of [...closeCbs]) cb(); },
+    end(code) { for (const cb of [...closeCbs]) cb(code); },
   };
   return sig;
 }

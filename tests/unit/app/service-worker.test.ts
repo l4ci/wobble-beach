@@ -52,7 +52,7 @@ describe('registerServiceWorker', () => {
 });
 
 describe('public/sw.js', () => {
-  it('handles only install and activate, takes over at once and keeps no files', () => {
+  it('takes over at once, handles messages and keeps no files', () => {
     const source = readFileSync('public/sw.js', 'utf8');
     const listeners = new Map<string, (event: { waitUntil(p: unknown): void }) => void>();
     const self = {
@@ -60,11 +60,30 @@ describe('public/sw.js', () => {
       skipWaiting: vi.fn(), clients: { claim: vi.fn() },
     };
     new Function('self', source)(self);
-    expect([...listeners.keys()]).toEqual(['install', 'activate']);   // no fetch handler: nothing old can be served
+    expect([...listeners.keys()]).toEqual(['install', 'activate', 'push', 'notificationclick']);   // no fetch handler: nothing old can be served
     listeners.get('install')!({ waitUntil: () => {} });
     listeners.get('activate')!({ waitUntil: () => {} });
     expect(self.skipWaiting).toHaveBeenCalledOnce();
     expect(self.clients.claim).toHaveBeenCalledOnce();
     expect(source.replace(/\/\/.*$/gm, '')).not.toMatch(/caches|fetch|importScripts/);
+  });
+});
+
+describe('3210 the address the worker is registered from', () => {
+  it('is the one of the start, also after the language entered the address', async () => {
+    const link = { href: 'https://example.test/manifest.webmanifest' };
+    vi.stubGlobal('document', { querySelector: () => link });
+    vi.stubGlobal('location', { search: '' });
+    vi.stubGlobal('__WB_DEBUG_HOOK__', false);
+    vi.stubEnv('DEV', false);
+    const register = vi.fn(async (_url: URL) => {});
+    vi.stubGlobal('navigator', { serviceWorker: { register } });
+    vi.stubGlobal('requestIdleCallback', (run: () => void) => { run(); });
+    vi.resetModules();
+    const fresh = await import('../../../src/app/service-worker');
+    link.href = 'https://example.test/en/manifest.webmanifest';
+    fresh.registerServiceWorker();
+    expect(String(register.mock.calls[0]?.[0])).toBe('https://example.test/sw.js');
+    vi.unstubAllEnvs(); vi.unstubAllGlobals();
   });
 });
