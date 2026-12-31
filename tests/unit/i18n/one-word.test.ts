@@ -9,14 +9,11 @@ const tables = Object.entries(modules).map(([path, mod]) => {
 });
 const text = (table: Table, key: string): string => table[key] as string;
 
-/** Quest help is read on the Goals screen only and changes with it (#3193). */
-const questHelp = (key: string): boolean => key.startsWith('quests.help.');
-
 describe('German uses the approved words', () => {
   const de = tables.find(([lang]) => lang === 'de')![1];
 
   it.each([['Bestenliste', /Bestenliste/i], ['Custom-Regeln', /Custom-Regel/i], ['Exit', /\bExit\b/i]])('never says %s', (_word, pattern) => {
-    const found = Object.entries(de).filter(([key, value]) => !questHelp(key) && typeof value === 'string' && pattern.test(value));
+    const found = Object.entries(de).filter(([, value]) => typeof value === 'string' && pattern.test(value));
     expect(found.map(([key]) => key)).toEqual([]);
   });
 
