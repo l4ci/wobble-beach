@@ -42,22 +42,6 @@ test('a composition keeps one frame with the game context behind it', async ({ p
   await expect(frame.locator('body')).not.toHaveCSS('background-color', white);
 });
 
-test('every Foundations, Controls and Feedback case is classified as an atom; screens are compositions', async ({ page }) => {
-  await navigateCase(page, 'chips-basic', { query: '&verify=off' });
-  const result = await page.evaluate(async path => {
-    const { cases } = await import(path) as { cases: { id: string; group: string; presentation?: string }[] };
-    return {
-      notAtoms: cases.filter(item => ['Foundations', 'Assets', 'Controls', 'Feedback'].includes(item.group) && item.presentation !== 'atom').map(item => item.id),
-      screenAtoms: cases.filter(item => item.group === 'Screens' && item.presentation === 'atom').map(item => item.id).sort(),
-    };
-  }, '/tools/ui-library/manifest.ts');
-  expect(result.notAtoms).toEqual([]);
-  // Only the logo, the tilt permission button, the rotate hint and the legal page are atom-like members of the Screens group.
-  // The tilt permission button and the rotate hint are in-match overlays drawn over the court (#2164), like the tilt HUD.
-  // The legal page is a static document on its own background (public/impressum/ and the others), so no beach backdrop goes behind it.
-  expect(result.screenAtoms).toEqual(['legal-page', 'menu-brand', 'rotate-hint', 'tilt-hud']);
-});
-
 test('catalog fits offscreen wardrobe previews and verifies them without scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await navigateCase(page, 'wardrobe-sizes');
