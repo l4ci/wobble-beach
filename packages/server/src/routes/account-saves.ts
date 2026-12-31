@@ -1,4 +1,4 @@
-import { ROUTES, normalizeCurrentCollection, parseKnown, previousSavePath, type AccountCollection, type AccountSave, type AccountSaveReply, type AccountSelection, type SaveEconomy } from '@wobble/shared';
+import { ROUTES, normalizeCurrentCollection, parseKnown, type AccountCollection, type AccountSave, type AccountSaveReply, type AccountSelection, type SaveEconomy } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DepsOf } from '../app';
 import { ACCOUNT_BODY_BYTES, AccountSaveError, DEFAULT_ACCOUNT_SAVE_LIMITS, type AccountProof, type SaveFence } from '../account-save-store';
@@ -33,15 +33,13 @@ export function accountSavesRoutes(app:FastifyInstance,deps:DepsOf<'accountLimit
  /** `economy` of a read or changed poll reply, so the save choice can tell the player before it selects (#1347 T7). */
  const economyOf=async():Promise<SaveEconomy>=>await economyLive(deps)?'live':'shadow';
  const replied=async(save:Promise<AccountSave>,viewOf:ViewOf|null):Promise<AccountSaveReply>=>({...(await save),economy:viewOf?'live':'shadow'});
- // Each route under the current and the previous prefix; app.ts answers the previous one 426 while the economy is live.
- const both=(path:string):string[]=>[path,previousSavePath(path)];
- for(const path of both(ROUTES.accountSavesRead.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>({...(await deps.store.accounts.read(proof,device)),economy:await economyOf()}));});
- for(const path of both(ROUTES.accountSavesPoll.path))app.get(path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>{
+ app.get(ROUTES.accountSavesRead.path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>({...(await deps.store.accounts.read(proof,device)),economy:await economyOf()}));});
+ app.get(ROUTES.accountSavesPoll.path,options,async(req,reply)=>{reply.header('Cache-Control','no-store');return run(req,async(proof,device)=>{
   const known=parseKnown(req.query);if(!known)return reply.code(400).send({error:'collection'});
   const polled=await deps.store.accounts.poll(proof,device,known);
   return 'unchanged' in polled?polled:{...polled,economy:await economyOf()};
  });});
- for(const path of both(ROUTES.accountSavesSelect.path))app.post(path,options,async(req,reply)=>run(req,async(proof,device)=>{
+ app.post(ROUTES.accountSavesSelect.path,options,async(req,reply)=>run(req,async(proof,device)=>{
   // An unlisted key is refused before any read (#2475); `localBackups` of client v0.13.0 is accepted and ignored.
   if(!ROUTES.accountSavesSelect.req(req.body))return reply.code(400).send({error:'collection'});
   const body=req.body as Partial<AccountSelection>;tooMany(body.local);
@@ -51,7 +49,7 @@ export function accountSavesRoutes(app:FastifyInstance,deps:DepsOf<'accountLimit
   if(!local||!revision(body.accountRevision)||!revision(body.deviceRevision)||(body.choice!=='local'&&body.choice!=='account'))return reply.code(400).send({error:'collection'});
   return replied(deps.store.accounts.select(proof,device,{local,accountRevision:body.accountRevision,deviceRevision:body.deviceRevision,choice:body.choice},limits,viewOf?storeFence(viewOf,body.choice==='local'):undefined),viewOf);
  }));
- for(const path of both(ROUTES.accountSavesWrite.path))app.put(path,options,async(req,reply)=>run(req,async(proof,device)=>{
+ app.put(ROUTES.accountSavesWrite.path,options,async(req,reply)=>run(req,async(proof,device)=>{
   if(!ROUTES.accountSavesWrite.req(req.body))return reply.code(400).send({error:'collection'});
   const body=req.body;tooMany(body.collection);
   const viewOf=await liveViews(proof,async()=>[body.collection]);const docs=collection(body.collection,viewOf);

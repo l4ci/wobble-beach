@@ -36,7 +36,7 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const v = ac.val(st, owned), f = ac.fmt ?? ((x: number) => x);
   const last = tiers[tiers.length - 1], next = tiers[tier] ?? last, prev = tier > 0 ? tiers[tier - 1] : undefined;
   const nextN = next?.[0] ?? 0, prevN = prev?.[0] ?? 0;
-  const pct = maxed ? 100 : Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN)));
+  const pct = maxed ? 100 : Math.max(0, Math.min(100, Math.round(100 * (v - prevN) / (nextN - prevN))));
   const title = (prev ?? tiers[0])?.[1] ?? '';
   const payableTier = opts.payableTier === undefined ? opts.rewardTier : opts.payableTier;
   // A tier claimed before the server started its own count (#2937), or by another profile of the account, pays nothing again.

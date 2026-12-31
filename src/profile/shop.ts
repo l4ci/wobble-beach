@@ -6,7 +6,7 @@ import { COLOR_ITEMS, FREE_ITEMS, ITEMS, ITEM_SLOT_ORDER, cosmeticById, itemInSe
 import { compareRelease, releaseOf } from '../data/releases';
 import type { Profile, ProfileStats } from '../config/types';
 import { COSMETIC_SETS, SET_DISCOUNT_PERCENT, cosmeticSetById, type CosmeticSet } from '../data/cosmetic-sets';
-import { setOffer, type SetOffer } from './cosmetic-sets';
+import { setOffer } from './cosmetic-sets';
 
 export type BuyStatus = { kind: 'owned' } | { kind: 'season'; season: SeasonId } | { kind: 'level'; level: number } | { kind: 'buyable' } | { kind: 'short'; missing: number };
 
@@ -81,11 +81,6 @@ export function buySet(p: Profile, st: ProfileStats, setId: string, seasons: rea
   p.inventory.push(...o.missing);
 }
 
-/** The sets on sale now, in list order; complete sets stay as cards without a purchase. */
-export function setsShop(owned: readonly string[], seasons: readonly SeasonId[] = [], sets: readonly CosmeticSet[] = []): SetOffer[] {
-  return sets.map(set => setOffer(owned, set, seasons)).filter(o => o.offered);
-}
-
 const seasonal = (item: CosmeticItem): boolean => 'season' in item && item.season !== undefined;
 const afterRelease = (item: CosmeticItem, upTo: string): boolean => { const r = releaseOf(item); return r !== undefined && compareRelease(r, upTo) > 0; };
 
@@ -123,19 +118,6 @@ export function catalogueVersionOf(table: SaleTable): number {
  */
 export const CATALOGUE_VERSION = catalogueVersionOf({ items: saleCatalogue(), sets: COSMETIC_SETS, setDiscountPercent: SET_DISCOUNT_PERCENT });
 
-/** Offered items of one part (`cap`, `cap:rot`, …); a ball or colour is a group of one. */
-export interface ShopGroup { part: string; items: CosmeticItem[] }
-
-/** Groups shop items by part in their order and leaves out every group whose items are all owned (fully bought, #1061), unless `keepOwned` (the New tab #1684, and season tabs while the shop shows owned items #2079). */
-export function shopGroups(items: readonly CosmeticItem[], owned: readonly string[], keepOwned = false): ShopGroup[] {
-  const groups = new Map<string, CosmeticItem[]>();
-  for (const item of items) {
-    const part = 'part' in item ? item.part : item.id;
-    groups.set(part, [...groups.get(part) ?? [], item]);
-  }
-  return [...groups].filter(([, g]) => keepOwned || g.some(i => !owned.includes(i.id))).map(([part, g]) => ({ part, items: g }));
-}
-
 export interface FeaturedShop { newest: { release: string; items: CosmeticItem[] } | null }
 
 /**
@@ -167,21 +149,4 @@ export const isShopTab = (v: string | undefined): v is ShopTabId => SHOP_TAB_ORD
 /** Seasonal tab (#1236): the seasonal items on sale now, in shop order. */
 export function seasonalShop(seasons: readonly SeasonId[] = []): CosmeticItem[] {
   return offer(seasons).filter(seasonal);
-}
-
-/** New, one tab per active season (also when fully owned), then Sets while something remains to buy. */
-export function shopTabs(owned: readonly string[], seasons: readonly SeasonId[] = [], sets: readonly CosmeticSet[] = [], upTo?: string): ShopTabId[] {
-  return [
-    ...(featuredShop(seasons, upTo).newest?.items.length ? [FEATURED_TAB] as const : []),
-    ...[...new Set(seasons)].map(seasonTab),
-    ...(setsShop(owned, seasons, sets).some(o => !o.complete) ? [SETS_TAB] as const : []),
-  ];
-}
-
-/** The tab to show when `active` may have emptied: itself while visible, else the next visible one, else the previous, else null (no release in the catalogue). */
-export function nextShopTab(active: ShopTabId, visible: readonly ShopTabId[]): ShopTabId | null {
-  if (visible.includes(active)) return active;
-  const at = SHOP_TAB_ORDER.indexOf(active);
-  const rank = (tab: ShopTabId) => SHOP_TAB_ORDER.indexOf(tab);
-  return visible.find(tab => rank(tab) > at) ?? [...visible].reverse().find(tab => rank(tab) < at) ?? null;
 }

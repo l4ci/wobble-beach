@@ -91,7 +91,9 @@ A Bonus Run counts as one match for "Games" and, with its third won match, as on
 |  |  | 3 | 30 | Walk-In Closet | 100 |  |
 |  |  | 4 | 718 | Wardrobe Collector | 200 |  |
 | Complete cosmetic sets | no | 1 | 1 | Matching Outfit | 20 | server |
-|  |  | 2 | 2 | Full Ensemble | 50 |  |
+|  |  | 2 | 5 | Set Collector | 50 |  |
+|  |  | 3 | 20 | Big Collection | 100 |  |
+|  |  | 4 | 50 | Set Master | 200 |  |
 | Friends who joined through your link | no | 1 | 5 | Good Host | 20 | server |
 | Played an online rematch | no | 1 | 1 | Again, Again! | 20 | server |
 | Won with custom rules | no | 1 | 1 | Rule Bender | 20 | server |
