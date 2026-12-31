@@ -27,7 +27,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      grep: /@desktop/,
+      grep: /@desktop|^(?!.*@mobile)/,   // a title without a mark runs here, otherwise it would run nowhere and nobody would notice
       use: { viewport: { width: 1280, height: 800 }, hasTouch: false, launchOptions },
     },
     {
