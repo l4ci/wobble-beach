@@ -6,7 +6,7 @@ export const daMenu = {
   'menu.back': "← Tilbage",
   'menu.player': "Spiller",
   'menu.chip.taken': " (optaget af den anden spiller)",
-  'menu.twoPlayerLock': "1 mod 1 kræver en tablet, et tastatur eller en controller",
+  'menu.twoPlayerLock': "To spillere kræver en tablet, et tastatur eller en controller",
   // bot levels
   'menu.diff.0': "Let",
   'menu.diff.1': "Mellem",

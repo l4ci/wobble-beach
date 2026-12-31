@@ -2,7 +2,7 @@ import { EVENT_CONTROL, clickTile, showTile } from '../support/play-panel';
 import { focusMark } from '../support/focus-mark';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
-import { openPlay, settleHome } from './menu-entry';
+import { allowLocalModes, openPlay, settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
@@ -123,6 +123,7 @@ for (const [name, opener, popup, now] of [
 test('#3084 AC-9: Back from a setup, a lobby and a search opens the panel on the same tab and mode @desktop @mobile', async ({ page }) => {
   await page.routeWebSocket(/.*/, () => {});   // the search stays open
   await boot(page);
+  await allowLocalModes(page);
   await openPlay(page);
   for (const [tile, screen, back, id] of [['.modebtn[data-mode="tournament"]', '#m-tour', '#t-back', 'two'], ['#oc-friend', '#m-online', '#ol-back', 'online'], ['.modebtn[data-mode="bots"]', '#m-step2', '#m-back', 'solo'], ['#mode-career', '#m-career', '#career-back', 'solo'], ['#oc-quick', '#m-online-status', '#os-back', 'online']] as const) {
     await clickTile(page, tile);

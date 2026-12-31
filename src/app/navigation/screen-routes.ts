@@ -243,7 +243,8 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === screenPath('tour')) {
       if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); render('tour'); }
-      else { d.selectMode('tournament'); d.notice(t('screens.navigation.sessionExpired')); }
+      else if (!d.selectMode('tournament')) show('m-sub');   // refused: its reason is shown (#3164)
+      else d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
     const match = /^\/match\/(bot|bots|local|tournament|online)(\/pause)?$/.exec(path);
@@ -254,7 +255,8 @@ export function createScreenRoutes(d: RouteDeps) {
         if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-me') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
         else d.menu.closeMenu();
       } else if (mode === 'bot' && d.openMatchHeld()) show('m-step1');
-      else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
+      else if (!d.selectMode(mode)) show('m-sub');
+      else d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
     // Unknown address: the 404 screen with its way home instead of silently staying on the current screen.

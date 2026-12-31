@@ -164,18 +164,21 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
 test('2-player and tournament stay reachable through Spielen @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-playbig');
   await shown(page, '#m-sub');
+  // A phone without a gamepad or keyboard locks both (#3164).
+  if (info.project.use.hasTouch) {
+    for (const mode of ['2p', 'tournament']) await expect(page.locator(`.modebtn[data-mode="${mode}"]`)).toHaveAttribute('aria-disabled', 'true');
+    return;
+  }
   await clickTile(page, '.modebtn[data-mode="tournament"]');
   await shown(page, '#m-tour');
   await page.click('#t-back');
   await shown(page, '#m-sub');
-  if (!info.project.use.hasTouch) {
-    await clickTile(page, '.modebtn[data-mode="2p"]');
-    await shown(page, '#m-step2');
-    await expect(page.locator('#m-slots')).toBeVisible();
-  }
+  await clickTile(page, '.modebtn[data-mode="2p"]');
+  await shown(page, '#m-step2');
+  await expect(page.locator('#m-slots')).toBeVisible();
 });
 
-test('Again starts the last mode in one tap and counts the match; a tournament opens its setup @desktop @mobile', async ({ page }) => {
+test('Again starts the last mode in one tap and counts the match; a tournament opens its setup @desktop @mobile', async ({ page }, info) => {
   await lastMode(page, 'bots');
   await page.locator('#m-again').click();
   await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
@@ -183,10 +186,14 @@ test('Again starts the last mode in one tap and counts the match; a tournament o
   await page.evaluate(() => localStorage.removeItem('bv.openMatch.v1'));
   await page.goto(BUILD); await settleHome(page);
   await lastMode(page, 'tournament');
-  await page.locator('#m-again').click();
-  await shown(page, '#m-tour');
-  await page.click('#t-back');
-  await page.goto(BUILD); await settleHome(page);
+  // A phone without a gamepad or keyboard cannot play it, so Again is not offered (#3164).
+  if (info.project.use.hasTouch) await expect(page.locator('#m-again')).toBeHidden();
+  else {
+    await page.locator('#m-again').click();
+    await shown(page, '#m-tour');
+    await page.click('#t-back');
+    await page.goto(BUILD); await settleHome(page);
+  }
   await page.locator('#m-event:visible, #m-sign-event:visible').click();
   await shown(page, '#m-step1');
   await expect(page.locator('#weekly-event-details')).toBeVisible();
@@ -231,7 +238,7 @@ test('Again: 1v1 on a phone comes and goes with a controller, and a refused tap 
   await expect(again).toHaveText('Nochmal: 1 gegen 1');
   await pads(0);   // the controller is gone, the browser has not told yet
   await again.tap();
-  await expect(page.locator('#toast')).toContainText('1 gegen 1 braucht ein Tablet');
+  await expect(page.locator('#toast')).toContainText('Zu zweit braucht es ein Tablet');
   await shown(page, '#m-step1');
   await again.focus();
   await pads(0, 'gamepaddisconnected');
