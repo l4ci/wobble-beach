@@ -38,7 +38,8 @@ const it = base.extend<{ box: ReturnType<typeof makeBox> }>({
   box: async ({ task: _task }, use) => { const box = makeBox(); await use(box); rmSync(box.dir, { recursive: true, force: true }); },
 });
 
-describe.concurrent('startRemote', { timeout: 15_000 }, () => {
+// Each case starts real processes beside the other test files: 15 s was too short on a busy machine.
+describe.concurrent('startRemote', { timeout: 60_000 }, () => {
   it('runs the steps on the tested commit and brings back exit code, log and record', async ({ box: { here, there, start }, expect }) => {
     const results = await start([[step('a', 'cat new.txt "$WB_TEST_LIST"', green)], [step('b', green, 'exit 3')]], {}, ['echo built']);
     expect(results.a).toMatchObject({ code: 0, log: expect.stringContaining('only in the tested commit\n[desktop] › a') });

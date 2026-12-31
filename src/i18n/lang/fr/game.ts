@@ -4,8 +4,8 @@ import type { Msg } from '../../types';
 export const frGame = {
   "hud.point.ground.named": "Ballon au sol du côté de {name}",
   "hud.point.ground.you": "Ballon au sol de ton côté",
-  "hud.point.touches.named": "{name} a trop touché le ballon",
-  "hud.point.touches.you": "Tu as trop touché le ballon",
+  "hud.point.touches.named": "{name} : trop de touches (max. {n})",
+  "hud.point.touches.you": "Toi : trop de touches (max. {n})",
   "hud.setWin": "{name}\nREMPORTE LE SET {n}",
   "hud.gameWin": "{name}\nGAGNE !",
   "hud.serve": "C’EST PARTI !",

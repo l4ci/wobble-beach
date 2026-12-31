@@ -109,7 +109,9 @@ const DIFF_KEYS: readonly TextKey[] = ['menu.diff.0', 'menu.diff.1', 'menu.diff.
 
 /** "Vs Bot · Medium", "Tournament · Final": the mode with what the replay stores about it (bot level, bracket round). */
 function modeLabel(doc: ReplayDoc): string {
-  const { mode, level } = doc.rules, parts: string[] = [t(MODES[mode][0])];
+  const { mode, level } = doc.rules;
+  if (doc.mates) return mode === 'online' ? `${t(MODES[mode][0])} · ${t('menu.mode.2v2')}` : t('menu.mode.2v2');   // two against two (#3000)
+  const parts: string[] = [t(MODES[mode][0])];
   if (mode === 'bot' && level !== undefined && DIFF_KEYS[level]) parts.push(t(DIFF_KEYS[level]!));
   if (doc.tournament) parts.push(doc.tournament.round);
   return parts.join(' · ');

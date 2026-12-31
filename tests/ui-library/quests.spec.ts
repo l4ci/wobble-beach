@@ -30,7 +30,7 @@ test('quest help draws 20px crossed icons for the modes where the quest does not
   await expect(icons).toHaveCount(4);
   const box = await icons.first().boundingBox();
   expect(Math.round(box!.width)).toBe(20);
-  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li')).toHaveText(['2 Spieler', 'Turnier', 'Online', 'Bot vs Bot']);
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li')).toHaveText(['1 gegen 1', 'Turnier', 'Online', 'Bot vs Bot']);
   await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).toContainText('15 Punkten pro Satz');
 });
 

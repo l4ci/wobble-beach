@@ -5,8 +5,8 @@ const ballName = 'Name of a selectable ball skin in the ball picker and settings
 export const ctxGame = {
   'hud.point.ground.named': 'Banner text in the match after a point: the ball hit the ground on the named player\'s side (so the other player scores). {name} is a player name. Keep under 36 characters.',
   'hud.point.ground.you': 'Same banner, local player\'s side (bot or online match, "you"). Keep under 36 characters.',
-  'hud.point.touches.named': 'Banner after a point: the named player touched the ball too often in a row (more contacts than allowed), a fault. {name} is a player name. Keep under 44 characters.',
-  'hud.point.touches.you': 'Same banner for the local player ("you"). Keep under 44 characters.',
+  'hud.point.touches.named': 'Banner after a point: the named player touched the ball too often in a row (more contacts than allowed), a fault. {name} is a player name, {n} the number of touches a side is allowed in this match (1 to 5). Keep under 36 characters.',
+  'hud.point.touches.you': 'Same banner for the local player ("you"), with the same {n}. Keep under 36 characters.',
   'hud.setWin': 'Large in-match overlay (uppercase) when a set ends. Line break \\n is kept. {name} is the player name, {n} the set number. "Satz" = set of the match. Keep each line under 22 characters.',
   'hud.gameWin': 'Large in-match overlay (uppercase) when the whole match is won. Line break \\n is kept. {name} is the winner. Keep each line under 20 characters.',
   'hud.serve': 'Large in-match overlay (uppercase) shown just before a rally starts; a "let\'s go" shout, not the volleyball term serve. Keep under 16 characters.',

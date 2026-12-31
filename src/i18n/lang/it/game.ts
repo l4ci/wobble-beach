@@ -3,8 +3,8 @@ import type { Msg } from '../../types';
 export const itGame = {
   'hud.point.ground.named': 'Palla nel campo di {name}',
   'hud.point.ground.you': 'Palla nel tuo campo',
-  'hud.point.touches.named': '{name} ha toccato la palla troppe volte',
-  'hud.point.touches.you': 'Hai toccato la palla troppe volte',
+  'hud.point.touches.named': '{name}: troppi tocchi (max. {n})',
+  'hud.point.touches.you': 'Tu: troppi tocchi (max. {n})',
   'hud.setWin': '{name}\nVINCE IL SET {n}',
   'hud.gameWin': '{name}\nVINCE!',
   'hud.serve': 'SI PARTE!',

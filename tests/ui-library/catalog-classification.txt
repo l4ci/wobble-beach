@@ -58,6 +58,7 @@ canvas-reaction-bubbles single-sheet-atom
 canvas-santa-beard single-sheet-atom
 canvas-sea-distances single-sheet-atom
 canvas-season-balls single-sheet-atom
+canvas-season-outfits single-sheet-atom
 canvas-seasons single-sheet-atom
 canvas-set-thumbnails single-sheet-atom
 canvas-superhero-balls single-sheet-atom
@@ -190,6 +191,7 @@ legal-links single-sheet-atom
 legal-page single-sheet-atom
 line-chart per-state-atom
 board-hosts per-state-atom
+match-hints composition
 match-viewers composition
 menu-brand per-state-atom
 menu-button per-state-atom

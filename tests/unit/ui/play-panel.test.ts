@@ -20,10 +20,10 @@ const panel = (opts: PlayOptions = {}, account = SIGNED_IN) => {
     press: (tab: string) => { el.querySelectorAll('button[role="tab"]').find(b => b.getAttribute('data-tab') === tab)!.click(); },
   };
 };
-const tileOf = (tile: PlayTile) => ({ quick: 'oc-quick', ranked: 'oc-ranked', friend: 'oc-friend', cup: 'oc-cup', career: 'mode-career', run: 'mode-run', bot: 'bot', bots: 'bots', '2p': '2p', tournament: 'tournament', 'pt-bot': 'play-pt-bot', 'pt-quick': 'play-pt-quick', 'pt-friend': 'play-pt-friend', 'pt-moves': 'play-pt-moves' })[tile];
+const tileOf = (tile: PlayTile) => ({ quick: 'oc-quick', ranked: 'oc-ranked', friend: 'oc-friend', cup: 'oc-cup', '2v2-room': 'oc-team', '2v2': 'mode-team', '2v2-solo': 'mode-team-solo', career: 'mode-career', run: 'mode-run', bot: 'bot', bots: 'bots', '2p': '2p', tournament: 'tournament', 'pt-bot': 'play-pt-bot', 'pt-quick': 'play-pt-quick', 'pt-friend': 'play-pt-friend', 'pt-moves': 'play-pt-moves' })[tile];
 
 describe('the PLAY panel (#3084)', () => {
-  it('has the tabs Online, Solo and Two players, no heading, and one open tab (AC-2)', () => {
+  it('has the tabs Online, Solo and Local, no heading, and one open tab (AC-2)', () => {
     const p = panel();
     expect(p.tabs().map(([id]) => id)).toEqual(['online', 'solo', 'two']);
     expect(p.el.querySelectorAll('h2')).toHaveLength(0);
@@ -32,7 +32,35 @@ describe('the PLAY panel (#3084)', () => {
   it('holds the modes of each tab in the order of the ticket (AC-3)', () => {
     const p = panel(), names = (id: string) => p.$(id).querySelectorAll('.modebtn').map(n => n.id || n.dataset.mode);
     expect([names('mg-online'), names('mg-solo'), names('mg-local')]).toEqual([
-      ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-cup'], ['bot', 'mode-career', 'mode-run', 'bots'], ['2p', 'tournament']]);
+      ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-team', 'oc-cup'], ['bot', 'mode-career', 'mode-run', 'mode-team-solo', 'bots'], ['2p', 'mode-team', 'tournament']]);
+  });
+  it('2v2 on one device opens its set-up, also on a phone where 1v1 is locked, and Back finds the tile (#3000)', () => {
+    const p = panel({ last: 'bot' });
+    Object.assign(p.env, { coarseOnly: true, shortSide: 375 });
+    p.modes.render();
+    p.press('two');
+    expect([p.$('mode-team').classList.contains('locked'), p.el.querySelector('.modebtn[data-mode="2p"]')!.classList.contains('locked')]).toEqual([false, true]);
+    p.$('mode-team').click();
+    expect(p.router.visible()).toBe('m-team');
+    p.router.show('m-sub');
+    expect([p.tab(), p.chosen()]).toEqual(['two', ['mode-team']]);
+  });
+  it('2v2 in Solo opens the same set-up for one person and three bots, and Back finds its tab (#3000)', () => {
+    const p = panel({ last: 'bot' });
+    p.press('two'); p.$('mode-team').click(); p.router.show('m-sub');
+    p.press('solo');
+    p.$('mode-team-solo').click();
+    expect([p.router.visible(), p.openTeam.mock.calls]).toEqual(['m-team', [['local'], ['solo']]]);
+    p.router.show('m-sub');
+    expect([p.tab(), p.chosen()]).toEqual(['solo', ['mode-team-solo']]);
+  });
+  it('2v2 online opens a room with a code on the status board (#3000)', () => {
+    const p = panel({ last: 'bot' });
+    p.press('online');
+    p.$('oc-team').click();
+    expect([p.hostTeam.mock.calls.length, p.router.visible()]).toEqual([1, 'm-online-status']);
+    p.router.show('m-sub');
+    expect([p.tab(), p.chosen()]).toEqual(['online', ['oc-team']]);
   });
   it('has tags for the place on Ranked and the next opponent on Career, and no other (AC-4)', () => {
     const p = panel({ board: { me: { state: 'listed', row: { rank: 42 } } } });
@@ -40,7 +68,7 @@ describe('the PLAY panel (#3084)', () => {
     expect(tags.map(n => n.parent!.id)).toEqual(['oc-ranked', 'mode-career']);
     expect(tags.every(n => n.textContent !== '')).toBe(true);
   });
-  it.each<[PlayTile, string]>([['quick', 'online'], ['ranked', 'online'], ['friend', 'online'], ['cup', 'online'], ['bot', 'solo'], ['career', 'solo'], ['run', 'solo'], ['bots', 'solo'], ['2p', 'two'], ['tournament', 'two']])('opens on the last played mode: %s (AC-5)', (last, tab) => {
+  it.each<[PlayTile, string]>([['quick', 'online'], ['ranked', 'online'], ['friend', 'online'], ['cup', 'online'], ['2v2-room', 'online'], ['2v2', 'two'], ['2v2-solo', 'solo'], ['bot', 'solo'], ['career', 'solo'], ['run', 'solo'], ['bots', 'solo'], ['2p', 'two'], ['tournament', 'two']])('opens on the last played mode: %s (AC-5)', (last, tab) => {
     const p = panel({ last });
     expect([p.tab(), p.openPanels(), p.chosen()]).toEqual([tab, [tab], [tileOf(last)]]);
   });

@@ -298,6 +298,9 @@ Images show each item on an idle orange character facing right. Regenerate: `pnp
 | pyjamas | body | 130 | Shell | ![pyjamas](../item-images/pyjamas.png) | – | – |
 | beekeeperhat | head-top | 130 | Shell | ![beekeeperhat](../item-images/beekeeperhat.png) | – | – |
 | beekeepersuit | body | 240 | Starfish | ![beekeepersuit](../item-images/beekeepersuit.png) | – | – |
+| tuliphat | head-top | 130 | Shell | ![tuliphat](../item-images/tuliphat.png) | – | – |
+| butterflywings | body | 240 | Starfish | ![butterflywings](../item-images/butterflywings.png) | – | – |
+| dandelion | mouth | 20 | Pebble | ![dandelion](../item-images/dandelion.png) | – | – |
 
 ## Level rewards
 
@@ -377,6 +380,7 @@ Patterns deform with the body, leaving the face clear. Disabling color effects s
 | color:Brandung | shorebreak | 120 | – | ![color:Brandung](../item-images/color%253ABrandung.png) |
 | color:Koi | koi | 230 | – | ![color:Koi](../item-images/color%253AKoi.png) |
 | color:Einhorn | unicorn | 230 | – | ![color:Einhorn](../item-images/color%253AEinhorn.png) |
+| color:Blumenwiese | meadow | 230 | spring | ![color:Blumenwiese](../item-images/color%253ABlumenwiese.png) |
 
 ## Balls
 

@@ -32,6 +32,8 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   const byId = (id: string) => { if (!tracked.has(id)) tracked.set(id, trackedElement()); return tracked.get(id)!; };
   vi.stubGlobal('document', { getElementById: (id: string) => opts.track ? byId(id) : element(), addEventListener: listen, createElement: element, body: { appendChild() {} } });
   vi.stubGlobal('window', {});
+  const waiting = { help: false };
+  vi.stubGlobal('getComputedStyle', () => ({ visibility: waiting.help ? 'hidden' : 'visible' }));
   vi.stubGlobal('screen', { orientation: { type: 'landscape-primary' } });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600);
   let selected = initial, pads: Gamepad[] = [], menu = false, phase = 'play';
@@ -48,7 +50,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
     for (const cb of listeners.get(name) ?? []) cb(event);
   };
   return {
-    api, host, emit, cfg, byId, sceneClick: host.sceneClick, sample: () => api.sample()[0],
+    api, host, emit, cfg, byId, waiting, sceneClick: host.sceneClick, sample: () => api.sample()[0],
     select: (value: InputSource[]) => { selected = value; api.poll(); },
     menu: (value: boolean) => { menu = value; api.poll(); },
     setPhase: (value: string) => { phase = value; api.poll(); },
@@ -61,6 +63,17 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
 }
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it('a tap dismisses the help line, but not while it waits behind another hint (#3158)', () => {
+  const rt = setup(['touch'], undefined, { track: true }), help = rt.byId('help');
+  help.style.opacity = '';
+  rt.waiting.help = true;
+  rt.pointer('pointerdown', 1, 600, 300); rt.pointer('pointerup', 1, 600, 300);
+  expect(help.style.opacity).toBe('');
+  rt.waiting.help = false;
+  rt.pointer('pointerdown', 2, 600, 300);
+  expect(help.style.opacity).toBe('0');
+});
 
 describe('idle touch layout classes (#344)', () => {
   type Row = { name: string; fixed: boolean; autoHide: boolean; jump: 'stick' | 'button'; two?: boolean; menu?: boolean; source?: InputSource[]; stick: boolean; btn: boolean; tj?: boolean };

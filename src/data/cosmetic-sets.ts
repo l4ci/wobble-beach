@@ -125,6 +125,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   // The sleep mask hangs round the neck, so the eyes stay free.
   { id: 'pyjamaparty', category: 'style', items: ['nightcap', 'sleepmask', 'pyjamas'] },
   { id: 'beekeeper', category: 'jobs', items: ['beekeeperhat', 'beekeepersuit'] },
+  { id: 'butterfly', category: 'style', items: ['tuliphat', 'dandelion', 'butterflywings', 'color:Blumenwiese', 'ball:blossom'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */
