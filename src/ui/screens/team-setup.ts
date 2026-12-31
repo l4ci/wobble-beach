@@ -56,13 +56,13 @@ export interface TeamScreenPorts {
 }
 
 /** Two against two on one device (#3000): four wobbles stand on the court, and a tap on a place changes who plays there. */
-export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenHandle & { open(): void; showLineUp(l: LineUp): void } {
+export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenHandle & { open(from?: 'solo' | 'local'): void; showLineUp(l: LineUp): void } {
   const el = insertCard(root, TEAM_DEF.id, HTML), port = ctx.team!;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const phone = (): boolean => !hasFine();
   const controls = (): TeamControl[] => controlsFor({ phone: phone(), tilt: hasTilt(), pads: port.pads() });
   const popup = mountModalPopup({ pop: $('tm-pop'), host: el, opener: el.querySelector<HTMLElement>('.tm-place')!, closeButton: $('tm-pop-close') });
-  let level = ctx.session.level, seats: LineUp | null = null, picked: Place = 0, joinedBy = '';
+  let level = ctx.session.level, seats: LineUp | null = null, picked: Place = 0, joinedBy = '', from: 'solo' | 'local' = 'local';
   const court = mountTeamCourt(el.querySelector('.tm-court')!, (place, button) => { picked = place; render(); popup.open(button); }, true);
 
   /** The player's usual control, when this screen has it. */
@@ -98,7 +98,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   function render(): void {
     applyI18n(el);
     if (el.hidden) return;
-    setCardTitle(t('team.title'));
+    setCardTitle(t('menu.mode.2v2'));
     const l = current();
     el.querySelector('.tm-lead')!.textContent = t(phone() && !port.pads().length ? 'team.leadPhone' : 'team.lead');
     el.querySelector<HTMLElement>('.tm-level')!.hidden = l.every(Boolean);
@@ -122,11 +122,12 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   addEventListener('keyup', e => { if (e.code === joinedBy) joinedBy = ''; });
   port.padJump(n => n >= 1 && n <= 4 && joins(`pad${n as 1 | 2 | 3 | 4}`));
   port.padsChanged(() => { if (!el.hidden) render(); });
-  $('tm-go').addEventListener('click', () => { const l = current(); port.start({ bots: lineUpOf(l), seats: seatsOf(l), looks: looks(l), level }); });
+  $('tm-go').addEventListener('click', () => { const l = current(); port.start({ bots: lineUpOf(l), seats: seatsOf(l), looks: looks(l), level, from }); });
   $('tm-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
   return {
     el, def: TEAM_DEF, render,
-    open() { ctx.router.show(TEAM_DEF.id); render(); replay(el); },
+    /** Solo starts with one person and three bots, whatever stood here before. Without `from` (back from a match) all stays. */
+    open(tab) { if (tab) from = tab; if (tab === 'solo') seats = null; ctx.router.show(TEAM_DEF.id); render(); replay(el); },
     /** Replaces who plays where; the library shows its states with it. */
     showLineUp(l) { change(l); },
   };

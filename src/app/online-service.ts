@@ -8,6 +8,7 @@ import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer, typ
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, searchRules, type RuleInputs, type TeamRules } from '../config/rules';
 import { isPlaytest, playtestRules } from '../game/playtest';
+import { teamRoomRules } from '../game/team-match';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
 import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED, TEAM_ROOM } from '../config/match-policy';
 import { onlineTeam, type TeamPlace } from '../config/team';
@@ -730,6 +731,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   const api: OnlineService = {
+    hostTeam: () => { api.host(teamRoomRules(S.level)); },
     currentEvent: async () => events.current(),
     eventNow: events.now,
     endPause() { match.endPause(); d.changed(); },

@@ -3,7 +3,7 @@ import type { TeamSeats } from '../../config/team';
 import type { TeamLook, TeamLooks } from '../../profile/team-look';
 
 /** A chosen match: everything per place of the simulation, and one level for all bots. */
-export interface TeamStart { bots: TeamRules['bots']; seats: TeamSeats; looks: TeamLooks; level: number }
+export interface TeamStart { bots: TeamRules['bots']; seats: TeamSeats; looks: TeamLooks; level: number; /** The tab of the PLAY panel that led here. */ from: 'solo' | 'local' }
 
 /** What the set-up screen of a match of two against two (#3000) needs from the app. */
 export interface TeamPorts {
