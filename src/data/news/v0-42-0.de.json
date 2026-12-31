@@ -1,0 +1,29 @@
+{
+  "headline": "Version 0.42.0: Nachrichten von deinen Freunden",
+  "extract": "Bekomm eine Mitteilung, wenn dich ein Freund einlädt, leg das Spiel auf den Home-Bildschirm und sammle neue Sachen für Sommer und Herbst.",
+  "body": [
+    "## Neu",
+    "",
+    "- Hinweise: Du bekommst eine Mitteilung, wenn dich ein Freund einlädt, jemand in deinen Raum kommt oder dein Turniermatch bereit ist, auch wenn das Spiel zu ist. Was du bekommst, wählst du im neuen Tab Hinweise der Einstellungen",
+    "- Erinnerungen an Quests, Saisons, News und Playtests. Sie sind aus, bis du sie einschaltest, und es kommt höchstens eine am Tag",
+    "- Leg das Spiel auf den Home-Bildschirm deines Handys und öffne es wie eine App. Auf dem iPhone brauchst du das für die Mitteilungen",
+    "- Der Sommer bringt das Set Strandurlaub und der Herbst das Set Herbstwind, jedes mit vier neuen Sachen",
+    "",
+    "## Verbessert",
+    "",
+    "- Ziele zeigt Quests und Erfolge als eine ruhige Liste. Tippe auf eine Zeile, um die Hilfe dazu zu sehen",
+    "- Freunde hat einen eigenen Tab zum Einladen, mit deinem Link, einem Knopf zum Kopieren und dem QR-Code",
+    "- Der Erfolg für komplette Sets hat jetzt Stufen bei 1, 5, 20 und 50 Sets",
+    "- Das Spiel nennt überall dasselbe beim selben Namen, und alte Hilfetexte stimmen wieder",
+    "- Die Datenschutzseite nennt alle gespeicherten Daten und wie lange sie bleiben",
+    "",
+    "## Behoben",
+    "",
+    "- Lange Titel sind ganz zu lesen",
+    "- Kommentare und Namen werden nicht mehr mitten in einem Emoji abgeschnitten",
+    "- Eine falsch gestellte Uhr am Gerät blockiert die täglichen Quests von Gästen nicht mehr",
+    "- Das lokale Turnier sagt, wenn ein Handy für zwei Spieler eine Tastatur oder einen Controller braucht",
+    "- Der Ton pausiert, wenn du den Tab verlässt",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}

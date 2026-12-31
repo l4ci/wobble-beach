@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.42.0 — 2026-12-31
+
+Get a message when a friend invites you, put the game on your home screen, and collect new items for summer and autumn.
+
+## New
+
+- Alerts: get a message when a friend invites you, somebody joins your room, or your tournament match is ready, even when the game is closed. You choose each type in the new Alerts tab of the settings.
+- Reminders for quests, seasons, news and playtests. They are off until you turn them on, and at most one comes per day.
+- Add the game to the home screen of your phone and open it like an app. On an iPhone, alerts need this.
+- Summer brings the Beach holiday set and autumn the Autumn wind set, each with four new items.
+
+## Improved
+
+- Goals shows quests and achievements as one calm list. Tap a row to see its help.
+- Friends has its own Invite tab with your link, a copy button and the QR code.
+- The achievement for complete sets now has steps at 1, 5, 20 and 50 sets.
+- The game uses the same word for the same thing everywhere, and old help texts are corrected.
+- The privacy page lists all stored data and how long it is kept.
+
+## Fixed
+
+- Long titles are shown in full.
+- Comments and names are no longer cut in the middle of an emoji.
+- A wrong clock on your device no longer blocks the daily quests of guests.
+- The local tournament says when a phone needs a keyboard or controller for two players.
+- The sound pauses when you leave the tab.
+- Security, performance and server optimisations.
+
+## Stats
+160 commits, 862 files changed, +10118 −1783 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.41.0...v0.42.0
+
 ## v0.41.0 — 2026-12-31
 
 Play two against two, see on the beach what is being celebrated, and wear new items through the year.
