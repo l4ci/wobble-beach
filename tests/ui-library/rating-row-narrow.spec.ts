@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 
 // #1456: the online-end case at the phone presets. The verify run ends in ranked-rated, the last state; the rating row then sits
 // in the frame with the production CSS, in the end board's body (#1624) under the score, with a side margin, and its text fits the box.

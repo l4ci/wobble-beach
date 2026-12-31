@@ -11,6 +11,7 @@ function fixture(t, overrides = {}) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = join(root, 'bin'); mkdirSync(bin);
   const backups = join(root, 'backups'); mkdirSync(backups, { mode: 0o700 });
+  const preDeploy = join(root, 'pre-deploy'); mkdirSync(preDeploy);
   const log = join(root, 'calls'); writeFileSync(log, '');
   const fake = (name, body) => { const path = join(bin, name); writeFileSync(path, `#!/usr/bin/env bash\nset -eu\nprintf '%s\\n' '${name}' >> "$CALL_LOG"\n${body}\n`); chmodSync(path, 0o700); };
   // stat is faked only for config ownership: CI runs unprivileged on macOS too.
@@ -18,7 +19,7 @@ function fixture(t, overrides = {}) {
   fake('docker', `printf '%s\\n' "$*" >> "$CALL_LOG"
 case "$*" in
   *'exec -T db pg_dump -Fc'*) printf 'PGDMP-database'; if [ -n "\${INTERRUPT_DUMP:-}" ]; then kill -"$INTERRUPT_DUMP" "$PPID"; exit 137; fi; [ "\${FAIL_DUMP:-0}" = 0 ] || printf 'dump fixture diagnostic\\n' >&2; exit "\${FAIL_DUMP:-0}" ;;
-  *'exec -T api cat /var/lib/wobble-deletions/journal.jsonl'*) printf '{"deletion":"fixture"}\\n'; exit "\${FAIL_JOURNAL:-0}" ;;
+  *'run --rm --no-deps -T api cat /var/lib/wobble-deletions/journal.jsonl') printf '{"deletion":"fixture"}\\n'; exit "\${FAIL_JOURNAL:-0}" ;;
   *) exit 90 ;;
 esac`);
   fake('age', `if [ "\${FAIL_AGE:-0}" != 0 ]; then printf 'age fixture diagnostic\\n' >&2; exit "$FAIL_AGE"; fi
@@ -78,9 +79,9 @@ for (const line of lines) {
   const pings = join(root, 'pings'); writeFileSync(pings, '');
   fake('curl', 'cat >> "$BACKUP_FIXTURE_ROOT/pings"; exit "${FAIL_PING:-0}"');
   const config = join(root, 'backup.env');
-  const values = { BACKUP_DIR: backups, BACKUP_AGE_RECIPIENT: 'age-public-placeholder', BACKUP_TARGET: 'backup@nas.example:/backups/', BACKUP_SSH_KEY: '/etc/backup/key', BACKUP_KNOWN_HOSTS: '/etc/backup/known_hosts', BACKUP_DEADMAN_URL: 'https://ping.example/secret', ...overrides };
+  const values = { BACKUP_DIR: backups, BACKUP_AGE_RECIPIENT: 'age-public-placeholder', BACKUP_TARGET: 'backup@nas.example:/backups/', BACKUP_SSH_KEY: '/etc/backup/key', BACKUP_KNOWN_HOSTS: '/etc/backup/known_hosts', BACKUP_DEADMAN_URL: 'https://ping.example/secret', BACKUP_PRE_DEPLOY_DIR: preDeploy, ...overrides };
   writeFileSync(config, Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n'), { mode: 0o600 });
-  return { backups, remote, config, log, run(extra = {}) { return spawnSync('bash', [resolve(process.env.BACKUP_TEST_SCRIPT ?? 'deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, BACKUP_FIXTURE_ROOT: root, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, pings() { return readFileSync(pings, 'utf8').split('\n').filter(Boolean); }, files() { return readdirSync(backups).filter(n => n !== '.backup.lock').sort(); } };
+  return { backups, preDeploy, remote, config, log, run(extra = {}) { return spawnSync('bash', [resolve(process.env.BACKUP_TEST_SCRIPT ?? 'deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, BACKUP_FIXTURE_ROOT: root, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, pings() { return readFileSync(pings, 'utf8').split('\n').filter(Boolean); }, files() { return readdirSync(backups).filter(n => n !== '.backup.lock').sort(); } };
 }
 
 const PING = 'url = "https://ping.example/secret"';
@@ -126,10 +127,93 @@ test('failed dump removes partial output and never uploads or pings', t => {
   assert.doesNotMatch(f.calls(), /age|sftp/); reportsFailure(f); privateOutput(r);
 });
 
-test('failed journal copy keeps the completed dump, removes partial and never uploads', t => {
-  const f = fixture(t); assert.notEqual(f.run({ FAIL_JOURNAL: '1' }).status, 0);
-  assert.equal(f.files().length, 1); assert.match(f.files()[0], /\.dump$/);
-  assert.doesNotMatch(f.calls(), /age|sftp/); reportsFailure(f);
+test('unreadable journal: the dump is still transferred, then the run fails and reports it', t => {
+  const f = fixture(t); const r = f.run({ FAIL_JOURNAL: '17' });
+  assert.equal(r.status, 17);
+  assert.match(r.stderr, /journal copy failed \(exit 17\)/);
+  const files = f.files();
+  assert.equal(files.length, 2, files.join()); // no journal file, no partial
+  assert.match(files[0], /\.dump$/); assert.match(files[1], /\.dump\.age$/);
+  assert.deepEqual(readdirSync(f.remote), [files[1]]);
+  reportsFailure(f); privateOutput(r);
+});
+
+test('the journal is read by a one-off container that starts no server and writes nothing', t => {
+  const f = fixture(t); assert.equal(f.run().status, 0);
+  const journalCalls = f.calls().split('\n').filter(line => line.includes('journal.jsonl') && line.startsWith('compose'));
+  assert.deepEqual(journalCalls, ['compose -f deploy/docker-compose.yml run --rm --no-deps -T api cat /var/lib/wobble-deletions/journal.jsonl']);
+  assert.doesNotMatch(f.calls(), /exec -T api|compose.* (up|start|restart)\b/);
+});
+
+test('without a new journal copy the newest remote one stays past the retention period', t => {
+  const f = fixture(t);
+  const older = `backup-${stamp(40)}-12-journal.jsonl.age`, newest = `backup-${stamp(20)}-12-journal.jsonl.age`;
+  const dump = `backup-${stamp(20)}-12.dump.age`;
+  for (const name of [older, newest, dump]) writeFileSync(join(f.remote, name), 'ciphertext');
+  assert.equal(f.run({ FAIL_JOURNAL: '1' }).status, 1);
+  assert(existsSync(join(f.remote, newest)));
+  assert(!existsSync(join(f.remote, older))); assert(!existsSync(join(f.remote, dump)));
+});
+
+// Writes a file and sets its age, for the local retention cases.
+function aged(dir, name, days) {
+  const path = join(dir, name); writeFileSync(path, 'x');
+  const time = new Date(Date.now() - days * 86400_000); utimesSync(path, time, time);
+  return path;
+}
+
+for (const [variable, code] of [['FAIL_JOURNAL', '24'], ['FAIL_AGE', '17'], ['FAIL_UPLOAD', '12'], ['FAIL_REMOTE_LIST', '31']]) {
+  test(`${variable}: old local files still go, this run's dump stays`, t => {
+    const f = fixture(t);
+    const old = aged(f.backups, `backup-${stamp(20)}-12.dump`, 20);
+    const oldCipher = aged(f.backups, `backup-${stamp(20)}-12.dump.age`, 20);
+    assert.equal(f.run({ [variable]: code }).status, Number(code));
+    assert(!existsSync(old)); assert(!existsSync(oldCipher));
+    assert(f.files().some(n => n.endsWith('.dump')));
+  });
+}
+
+test('when the dump fails, the last good local dump and journal copy stay at any age', t => {
+  const f = fixture(t);
+  const removed = [aged(f.backups, `backup-${stamp(40)}-12.dump`, 40), aged(f.backups, `backup-${stamp(40)}-12-journal.jsonl`, 40)];
+  const kept = [`backup-${stamp(30)}-12.dump`, `backup-${stamp(30)}-12.dump.age`,
+    `backup-${stamp(30)}-12-journal.jsonl`, `backup-${stamp(30)}-12-journal.jsonl.age`].map(name => aged(f.backups, name, 30));
+  assert.equal(f.run({ FAIL_DUMP: '1' }).status, 1);
+  for (const path of removed) assert(!existsSync(path), `remove ${path}`);
+  for (const path of kept) assert(existsSync(path), `keep ${path}`);
+  reportsFailure(f);
+});
+
+test('pre-deploy dumps older than 14 days go, by the time in the name, and nothing else in the folder', t => {
+  const f = fixture(t);
+  const expired = [`pre-deploy-${stamp(15)}.sql.gz`, `pre-deploy-${stamp(200)}.sql.gz`];
+  const keep = [`pre-deploy-${stamp(13)}.sql.gz`, `pre-deploy-${stamp(0)}.sql.gz`,
+    'pre-deploy-old.sql.gz', 'pre-deploy-20201399T000000Z.sql.gz', 'pre-deploy-20200101T000000Z.sql',
+    'pre-deploy-20200101T000000Z.sql.gz.bak', 'pre-deploy-20200101T000000Z-1.sql.gz', 'x-pre-deploy-20200101T000000Z.sql.gz',
+    'env-20200101-000000-1', 'cutover-old.dump', 'backup-20200101T000000Z-12.dump'];
+  for (const name of [...expired, ...keep]) aged(f.preDeploy, name, 500);
+  const directory = join(f.preDeploy, 'pre-deploy-20200102T000000Z.sql.gz'); mkdirSync(directory);
+  assert.equal(f.run().status, 0);
+  assert.deepEqual(readdirSync(f.preDeploy).sort(), [...keep, 'pre-deploy-20200102T000000Z.sql.gz'].sort());
+});
+
+test('pre-deploy dumps in the backup folder itself are cleaned up too, also when the run fails', t => {
+  const f = fixture(t);
+  writeFileSync(f.config, `\nBACKUP_PRE_DEPLOY_DIR=${f.backups}`, { flag: 'a' });
+  const old = aged(f.backups, `pre-deploy-${stamp(15)}.sql.gz`, 0);
+  const recent = aged(f.backups, `pre-deploy-${stamp(13)}.sql.gz`, 0);
+  assert.equal(f.run({ FAIL_DUMP: '1' }).status, 1);
+  assert(!existsSync(old)); assert(existsSync(recent));
+});
+
+test('pre-deploy folder: same default as migrate.sh, a missing folder is fine, a relative one is refused', t => {
+  const fallback = '/srv/wobble-beach/backups';
+  assert.match(readFileSync('deploy/migrate.sh', 'utf8'), new RegExp(`BACKUP_DIR:-${fallback}`));
+  assert.match(readFileSync('deploy/backup.sh', 'utf8'), new RegExp(`BACKUP_PRE_DEPLOY_DIR ${fallback}`));
+  const f = fixture(t); rmSync(f.preDeploy, { recursive: true });
+  assert.equal(f.run().status, 0); assert(!existsSync(f.preDeploy));
+  const g = fixture(t, { BACKUP_PRE_DEPLOY_DIR: 'relative' });
+  assert.notEqual(g.run().status, 0); assert.doesNotMatch(g.calls(), /docker/);
 });
 
 for (const [variable, phase] of [['FAIL_UPLOAD', 'push upload'], ['FAIL_RENAME', 'push rename']]) {
@@ -258,7 +342,7 @@ test('unit templates schedule a persistent daily root job and example holds key 
   assert.match(service, /^User=root$/m); assert.match(service, /^UMask=0077$/m);
   assert.match(service, /^ExecStart=.*deploy\/backup\.sh$/m);
   const keys = readFileSync('deploy/backup.env.example', 'utf8').trim().split('\n').filter(line => !line.startsWith('#'));
-  assert.equal(keys.length, 8);
+  assert.equal(keys.length, 9);
   assert(keys.includes('BACKUP_REMOTE_KEEP_DAYS='));
   for (const key of keys) assert.match(key, /^BACKUP_[A-Z_]+=$/);
 });

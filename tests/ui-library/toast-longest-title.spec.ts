@@ -1,5 +1,5 @@
 // #2690: the action-notice cases show the widest title of the 8 languages, picked by measured width, and show it whole at 320px.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 const LANGS = ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da'] as const;

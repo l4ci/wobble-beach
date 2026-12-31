@@ -17,6 +17,8 @@ export async function seedPage<Arg = undefined>(page: Page, options: SeedOptions
   // Keep the guard, writes and custom setup in one init script. Playwright does not
   // guarantee the execution order of separate addInitScript registrations.
   const seed = ({ preset, clear, once, missing }: SeedOptions) => {
+    // Init scripts run on `about:blank` too, which a spec opens between two boots: it has no storage, and reading it throws (#3162).
+    if (window.origin === 'null') return false;
     const storage = once?.storage === 'local' ? localStorage : sessionStorage;
     if (once && storage.getItem(once.key)) return false;
     if (missing && localStorage.getItem(missing)) return false;

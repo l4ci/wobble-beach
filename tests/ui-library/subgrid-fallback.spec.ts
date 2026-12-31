@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // Supported browsers (#1657, #1659): the menu card needs :has() (base.css `#menu:has(.cv:not([hidden])) .cardwrap`), so

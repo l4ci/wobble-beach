@@ -1,7 +1,7 @@
 import { seedPage } from './boot-page';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { playwrightPorts } from '../support/playwright-ports';
 import { checkPopups, measure, problems } from './control-size-lib';
 import { PRESETS } from './presets';

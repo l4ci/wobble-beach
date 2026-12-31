@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { createHash } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { QUEST_READY_NOTICE, SCENARIOS } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';

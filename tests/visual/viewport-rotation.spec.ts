@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { dismissFullscreenOffer, openPlay } from './menu-entry';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 // A controlled VisualViewport event stream isolates toolbar/keyboard/rotation ordering.
 // This is not a claim to emulate physical iOS Chrome browser chrome.

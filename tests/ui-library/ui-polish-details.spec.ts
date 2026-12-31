@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // UI polish batch (#2020): tabular digits, aligned amounts, wrap rules, toggle motion and the keyboard chip gap.

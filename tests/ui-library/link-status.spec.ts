@@ -1,6 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import type {} from '../../tools/ui-library/link-status-fixture';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 const STATES = ['good', 'fair', 'poor', 'measuring', 'waiting', 'beside-offline', 'not-online'];

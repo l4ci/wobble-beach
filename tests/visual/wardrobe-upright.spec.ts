@@ -1,5 +1,5 @@
 // The wardrobe on a screen held upright (#2934): one category row, a sheet with two heights, and a choice that is never covered.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
 import { PRESETS, unlockedWardrobe } from './presets';

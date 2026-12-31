@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { COMPLETE_LANGS } from '../../src/i18n/registry';
 
 // Chromium only: layout facts.

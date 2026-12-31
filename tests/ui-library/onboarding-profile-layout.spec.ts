@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { menuScale } from './scale';
 import { LANGS, loadLang, setLang, tList } from '../../src/i18n';

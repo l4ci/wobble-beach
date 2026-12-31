@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { MOVES_STANDARD } from '../../src/config/moves';
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { accountJson } from './panel-boot';
 import { pickLang } from './settings-lang';

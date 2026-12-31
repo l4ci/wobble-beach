@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '../support/test';
 import { PRESETS } from './presets';
 import { SCENARIOS } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';

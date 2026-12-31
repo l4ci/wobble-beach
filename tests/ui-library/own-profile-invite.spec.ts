@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { LANGS, loadLang, loadLateTexts, setLang, t } from '../../src/i18n';
 import { openVerifiedFrame } from './verified-frame';
 

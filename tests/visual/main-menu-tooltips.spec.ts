@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';

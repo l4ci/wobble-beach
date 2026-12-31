@@ -1,7 +1,7 @@
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
 import { pickTab } from './wardrobe-tabs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { writeFile } from 'node:fs/promises';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { deCosmetics } from '../../src/i18n/lang/de/cosmetics';

@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page, TestInfo } from '@playwright/test';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { PRESETS } from './presets';
 import type { Scenario } from './scenarios';
 import { bootPage } from './boot-page';

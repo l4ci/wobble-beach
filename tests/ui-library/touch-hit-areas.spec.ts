@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { openCase } from './open-case';

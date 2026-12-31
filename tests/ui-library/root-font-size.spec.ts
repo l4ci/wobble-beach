@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '../support/test';
 
 // #1801 (first rem slice of #1784, spike #1796): shared controls, the data-fit floor and fixed list row heights follow the root font
 // size, so a player who raises the browser's default text size gets larger controls. 130% stands in for that setting.

@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { LANGS } from '../../src/i18n';
 
 const narrow = (viewport: string) => parseInt(viewport, 10) < 640;

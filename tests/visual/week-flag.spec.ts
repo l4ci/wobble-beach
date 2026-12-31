@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { OPEN_WEEKS } from '../../src/data/theme-weeks';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';

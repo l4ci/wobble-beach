@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS, PRESET_NEWS_READ } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';

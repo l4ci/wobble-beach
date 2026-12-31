@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { expectBooted } from './wait-for-state';
 
 // #2150: since #2127 the first paint loads only the chosen language table. When that chunk fails, the start error must

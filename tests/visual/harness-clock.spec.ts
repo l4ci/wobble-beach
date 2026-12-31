@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { waitForBuildBoot, waitForPageState } from './wait-for-state';
 
 type ProbeWindow = Window & { __probes: number; __clock: { t: number; rafQueued: number } };

@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 test('every registered icon loads and paints through DOM and canvas adapters', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '../support/test';
 import { buildUrl, openScenario } from './scenario-page';
 import { SCENARIOS } from './scenarios';
 

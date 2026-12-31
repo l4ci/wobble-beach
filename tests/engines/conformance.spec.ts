@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import * as canonical from '../../src/profile/canonical-match';
-import { collectErrors } from '../visual/errors';
+import { collectErrors } from '../support/page-errors';
 import { observe, type ConformanceFixture } from '../fixtures/conformance/conformance';
 
 // The conformance fixtures of the canonical match boundary (#1078) in the browser engines: the production build of the sim and the

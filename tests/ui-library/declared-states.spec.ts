@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';
 import { PER_STATE_CASES, UNWALKED_CASES } from './declared-states-contract';
 import { openCase } from './open-case';

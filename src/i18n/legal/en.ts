@@ -234,7 +234,7 @@ Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve the game 
 - Feedback and bug reports with their replays: 180 days; those sent with an account no longer than the account exists.
 - Deletion log, hash values of revoked device keys and player numbers of deleted accounts: no expiry (section 12).
 - Server logs: there is no access log. The logs (section 3) are limited in size and overwritten continuously; they have no fixed period.
-- Backups: every day the server backs up the database and the deletion log. These backups are kept on the server and, encrypted, in a second storage place, and are deleted after 14 days. Before an update it also backs up the database. It keeps at most three of these backups and, at the next update, deletes all that are older than 14 days; without a new update a backup stays stored longer. The host keeps daily backups of the server for 7 days. The deletion log (section 12) makes sure that a restored backup does not bring a deleted account back.
+- Backups: every day the server backs up the database and the deletion log. These backups are kept on the server and, encrypted, in a second storage place, and are deleted after 14 days. Before an update it also backs up the database; these backups are deleted after 14 days too. The host keeps daily backups of the server for 7 days. The deletion log (section 12) makes sure that a restored backup does not bring a deleted account back.
 
 ## 12. Deleting your account
 

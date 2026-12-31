@@ -36,6 +36,15 @@ export default defineConfig(
     },
   },
   {
+    // #3162: these suites take `test` from the shared fixture, which fails a test on any unhandled error of a page.
+    files: ['tests/visual/**/*.ts', 'tests/ui-library/**/*.ts', 'tests/accounts/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: ['@playwright/test', 'playwright/test'].map(name => ({
+        name, importNames: ['test', 'default'], message: 'Import `test` from tests/support/test (it fails on unhandled page errors).',
+      })) }],
+    },
+  },
+  {
     files: ['src/**/*.ts', 'packages/*/src/**/*.ts', 'packages/shared/**/*.ts'],
     plugins: { wobble: { rules: { 'no-unlabeled-any': noUnlabeledAny } } },
     rules: { 'wobble/no-unlabeled-any': 'error' },

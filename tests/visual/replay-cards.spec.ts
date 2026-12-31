@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { contrast, parseColor } from '../support/contrast';
 import { LANGS } from '../../src/i18n/registry';
 import type { ReplayDoc } from '../../src/storage/replay-codec';

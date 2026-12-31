@@ -1,7 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 // The setup fixture declares the Window test port used below.
 import type {} from '../../tools/ui-library/cases/screens';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { menuScale, expectPx } from './scale';
 import { languageOptions } from '../visual/settings-lang';

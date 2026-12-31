@@ -1,8 +1,8 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { ReplayStore } from '../../src/storage/replay-store';
 import { finishedReplays } from './replay-viewer-helpers';
 import { SIM_VERSION } from '../../src/sim/version';

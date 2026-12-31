@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 
 for (const [state, text] of [['refused', 'Der Raum ist voll.'], ['stale', 'Das Turnier ist gerade nicht erreichbar.']] as const) {
   test(`the note of a list with rooms (${state}) shows without scrolling on every screen size`, async ({ page }) => {

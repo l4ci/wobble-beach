@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
 import { kontoDocs, PRESETS } from './presets';

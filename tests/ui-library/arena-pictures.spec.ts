@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 /** The environment tab of the solo setup at one window size, unscrolled, with its preview painted (#2815). */

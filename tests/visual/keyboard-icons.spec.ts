@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '../support/test';
 import { PRESETS } from './presets';
 
 async function keyboardIsReadable(button: Locator): Promise<void> {

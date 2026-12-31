@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 async function assertIconBoxAndPaint(glyph: Locator): Promise<void> {

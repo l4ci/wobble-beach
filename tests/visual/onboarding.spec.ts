@@ -3,7 +3,7 @@ import { NEWS, newsBacklog, unreadCount } from '../../src/data/news';
 import { seedPage } from './boot-page';
 import { dismissFullscreenOffer, settleHome } from './menu-entry';
 import { finishAnimations } from './scenarios';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { expectBooted } from './wait-for-state';
 import { languageOptions } from './settings-lang';
 import { onboard } from '../support/onboarding';

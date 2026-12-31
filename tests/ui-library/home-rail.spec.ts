@@ -1,5 +1,5 @@
 import { openCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 
 // #3085: Ranking is the last entry of the bottom bar, as large as Goals beside it; the icon row at the top keeps Watch and News.
 const SIZES = ['320x568', '375x667', '390x844', '568x320', '640x360', '667x375', '844x390', '1280x800'];

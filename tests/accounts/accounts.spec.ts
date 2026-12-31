@@ -1,6 +1,6 @@
 import { clickTile } from '../support/play-panel';
 import { memoryWorld } from '../../packages/server/src/memory-world';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../support/test';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -18,6 +18,7 @@ import { initializeDeletionJournal } from '../../packages/server/src/deletion-jo
 import { CAREER_OPPONENTS } from '../../src/data/career';
 import { IDLE_MS } from '../../src/app/account-schedule';
 import { winningLog } from './winning-log';
+import { driveLog } from '../fixtures/conformance/conformance';
 import { replayToFinish } from '../../src/sim/replay';
 import type { MatchStartReply, MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
 import { tickHz } from '../../packages/server/src/match-endings';
@@ -69,9 +70,11 @@ test.beforeEach(async () => {
   await initializeDeletionJournal(journalPath);
   const deletion = { deletion: { journalPath } };
   // 2886 pays from the server's economy, so its world is live and open before the first sign-in.
-  const live = test.info().title.startsWith('2886');
+  const run = test.info().title.startsWith('3162'), live = run || test.info().title.startsWith('2886');
   // The server's day decides the Weekend Bonus: each case names its day, so both run on every day of the week (#2900).
   if (live) matchOffset = untilNoonOn(test.info().title.endsWith('on the weekend') ? 6 : 3);
+  // 3162 reads quest progress: the board is drawn from the day and the profile, so its case names both (a Wednesday).
+  if (run) matchOffset = Date.UTC(2031, 0, 8, 12) - Date.now();
   const { store, auth } = memoryWorld(() => Date.now() + matchOffset, undefined, {}, { economyLive: live });
   if (live) await store.cutover.open(Date.now() + matchOffset);
   guestStore = store;
@@ -80,7 +83,7 @@ test.beforeEach(async () => {
     // 3210 needs a server that sends messages; the send itself goes nowhere.
     ...(test.info().title.startsWith('3210') ? { push: { keys: createVapidKeys(), send: async () => 'ok' as const } } : {}),
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
-    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') || test.info().title.startsWith('2886') || test.info().title.startsWith('2895') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
+    ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') || test.info().title.startsWith('2886') || run || test.info().title.startsWith('2895') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
       const row = JSON.parse(line) as { method: string; route: string; status: number; session?: string };
       if (row.session) sessionRequests.push(row);
@@ -2006,4 +2009,60 @@ test('3210 a host who closed the game comes back to the waiting room and meets t
     await expect(back.locator('#os-start')).toBeVisible({ timeout: 30_000 });
     await expect(guest.locator('#os-title')).not.toHaveText('Waiting for the host');
   } finally { await Promise.all([a.close(), b.close()]); }
+});
+
+test('3162 a short Bonus Run signed in pays gold and counts the quests on the server', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    // The profile id comes from `Math.random`; with a fixed one the quest board is the same in every run.
+    await context.addInitScript(() => { let n = 3162; Math.random = () => (n = (n * 48_271) % 2_147_483_647) / 2_147_483_647; });
+    const page = await context.newPage(), go = page.locator('#br-go'), card = page.locator('#m-bonus-run');
+    await profile(page, 'Run Player', true);
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'run-player@example.test'));
+    await closeProfile(page);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.economy.v1') ?? '')).toContain('revision');
+    const accountId = (await (await page.request.get(origin + '/api/account')).json() as { accountId: string }).accountId;
+    const profileId = (await page.evaluate(() => localStorage.getItem('bv.activeProfile')))!;
+    const gold = async () => (await guestStore.ledger.profileEconomy(accountId, profileId)).gold;
+    const goldBefore = await gold();
+    await page.goto('/#/play/bonus-run');
+
+    /** Starts the due match of the run on the screen and plays it to its end with inputs the server simulates again. */
+    const play = async (winner: 0 | 1) => {
+      await harness(page, h => h.takeClock());
+      const issued = page.waitForResponse(r => r.url().endsWith('/api/account/matches/tickets') && r.request().method() === 'POST');
+      const marked = page.waitForResponse(r => /\/api\/account\/matches\/tickets\/[^/]+\/start$/.test(r.url()) && r.request().method() === 'POST');
+      await go.click();
+      const ticket = await (await issued).json() as MatchTicket;
+      const { seed } = await (await marked).json() as MatchStartReply;
+      await expect.poll(() => harness(page, h => h.careerReady())).toBe(true);
+      const log = winner === 0 ? winningLog(seed, ticket.rules, ticket.initialFrame) : driveLog(seed, ticket.rules, [null, null], undefined, ticket.initialFrame);
+      expect(replayToFinish(log).winner).toBe(winner);
+      matchOffset += Math.ceil(log.frames.length / tickHz(ticket.rules) * 1000) + 1_000;   // the match was accelerated
+      const settled = page.waitForResponse(r => /\/api\/account\/matches\/tickets\/[^/]+\/result$/.test(r.url()));
+      await page.evaluate(frames => (window as unknown as { accountMatchTest: Harness }).accountMatchTest.playCareer(frames), log.frames);
+      await harness(page, h => h.showResult());
+      expect(await (await settled).json()).toMatchObject({ status: 'accepted', result: { winner } });
+    };
+
+    await play(0);   // the start screen leads straight to the first match
+    await expect(card).toHaveAttribute('data-view', 'cards', { timeout: 20_000 });
+    const goldAfterWin = await gold();
+    expect(goldAfterWin).toBeGreaterThan(goldBefore);
+    await page.locator('.br-card:not([data-bonus="start"],[data-bonus="second"])').first().click();
+    await go.click();
+    await expect(card).toHaveAttribute('data-view', 'due');
+    await play(1);
+    await expect(card).toHaveAttribute('data-view', 'result', { timeout: 20_000 });
+
+    // The result promises the gold of the whole run; the server holds exactly that.
+    const shown = Number(/\d+/.exec((await page.locator('#m-bonus-run .br-pay .gold').textContent())!)![0]);
+    await expect.poll(async () => await gold() - goldBefore, { timeout: 20_000 }).toBe(shown);
+    expect((await guestStore.ledger.entries(accountId)).filter(e => e.source === 'match')).toHaveLength(2);
+    const quests = (await guestStore.quests.state(accountId, profileId))!;
+    expect(quests.settlementSequence).toBe(2);
+    expect([...quests.daily.quests, ...quests.weekly.quests].filter(q => q.progress > 0), 'quests the run counted for').not.toEqual([]);
+  } finally { await context.close(); }
 });

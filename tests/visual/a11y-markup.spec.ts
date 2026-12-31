@@ -1,6 +1,6 @@
 import { bootPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
-import { collectErrors } from './errors';
+import { expect, test, type Page } from '../support/test';
+import { collectErrors } from '../support/page-errors';
 import { settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { contrast, parseColor } from '../support/contrast';

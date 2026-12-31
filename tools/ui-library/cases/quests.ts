@@ -131,6 +131,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   if (phase === 'participants') {
     const bo = { ...demoProfile(), id: 'p-bo', name: 'Bo' };
     ctx.session.profiles.push(bo);
+    ctx.session.stats[bo.id] = structuredClone(ctx.session.stats['p-ada']!);   // every profile of the game has stats (#3162)
     ctx.query.profileAt = i => i ? bo : ctx.session.profile;
     const other = structuredClone(state);
     for (const period of [other.daily, other.weekly]) {

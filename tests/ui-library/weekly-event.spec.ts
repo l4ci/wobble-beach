@@ -1,6 +1,6 @@
 import { EVENT_CONTROL } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 async function open(page: Page, state = 'supported', locale = 'en', size = '1280x800') {

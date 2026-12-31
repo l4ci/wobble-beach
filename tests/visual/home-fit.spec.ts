@@ -1,6 +1,6 @@
 import { expectPx } from './menu-scale';
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
 import { focusMark } from '../support/focus-mark';

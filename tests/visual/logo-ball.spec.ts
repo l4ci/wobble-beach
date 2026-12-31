@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '../support/test';
 import { PRESETS } from './presets';
 
 for (const locale of ['de-DE', 'en-US']) {

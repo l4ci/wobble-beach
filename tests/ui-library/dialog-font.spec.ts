@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // #2016: these production roots live outside #menu, so its body font cannot reach them.

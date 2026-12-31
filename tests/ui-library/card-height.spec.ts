@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '../support/test';
 import { menuScale, expectPx } from './scale';
 
 // #1626: on a tall desktop window a menu card stops at an upper bound; its body scrolls past it.

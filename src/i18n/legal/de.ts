@@ -236,7 +236,7 @@ Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO. Mein berechtigtes Interesse ist, da
 - Feedback und Fehlerberichte mit ihren Wiederholungen: 180 Tage, mit Konto gesendete längstens bis zur Löschung des Kontos.
 - Löschprotokoll, Hashwerte gesperrter Geräteschlüssel und Spielernummern gelöschter Konten: ohne Frist (Abschnitt 12).
 - Server-Logs: Es gibt kein Zugriffsprotokoll. Die Protokolle (Abschnitt 3) sind in der Größe begrenzt und werden laufend überschrieben; eine feste Frist haben sie nicht.
-- Sicherungen: Jeden Tag sichert der Server die Datenbank und das Löschprotokoll. Die Sicherungen liegen auf dem Server und verschlüsselt an einem zweiten Speicherort und werden nach 14 Tagen gelöscht. Vor einem Update sichert er die Datenbank zusätzlich. Von diesen Sicherungen behält er höchstens drei und löscht beim nächsten Update alle, die älter als 14 Tage sind; ohne neues Update bleibt eine Sicherung auch länger gespeichert. Der Hoster bewahrt tägliche Sicherungen des Servers 7 Tage auf. Das Löschprotokoll (Abschnitt 12) sorgt dafür, dass eine eingespielte Sicherung ein gelöschtes Konto nicht zurückbringt.
+- Sicherungen: Jeden Tag sichert der Server die Datenbank und das Löschprotokoll. Die Sicherungen liegen auf dem Server und verschlüsselt an einem zweiten Speicherort und werden nach 14 Tagen gelöscht. Vor einem Update sichert er die Datenbank zusätzlich; auch diese Sicherungen werden nach 14 Tagen gelöscht. Der Hoster bewahrt tägliche Sicherungen des Servers 7 Tage auf. Das Löschprotokoll (Abschnitt 12) sorgt dafür, dass eine eingespielte Sicherung ein gelöschtes Konto nicht zurückbringt.
 
 ## 12. Konto löschen
 

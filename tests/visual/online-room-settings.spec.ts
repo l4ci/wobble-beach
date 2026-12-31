@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { pickSetupInput, openPlay } from './menu-entry';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
 
 for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) {

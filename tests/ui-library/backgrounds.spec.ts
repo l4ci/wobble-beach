@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { ARENAS, type Arena } from '../../src/config/arenas';
 
 type Measure = typeof import('./measure-backgrounds')['measure'];

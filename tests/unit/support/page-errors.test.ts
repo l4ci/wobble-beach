@@ -1,6 +1,6 @@
 import type { ConsoleMessage, Page } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
-import { collectErrors } from '../../visual/errors';
+import { collectErrors } from '../../support/page-errors';
 
 /** A page that only knows its listeners; `log` and `crash` play the browser's part. */
 function fakePage() {

@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
 
 const atoms = INTERACTION_CONTROLS.filter(([name]) => ['button', 'chip', 'tab', 'dropdown', 'help'].includes(name));

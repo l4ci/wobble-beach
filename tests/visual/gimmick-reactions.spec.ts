@@ -1,9 +1,9 @@
 import { clickTile } from '../support/play-panel';
 import { bootPage } from './boot-page';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '../support/test';
 import type { Gimmick } from '../../src/fx/gimmicks';
 import { PRESETS } from './presets';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { openPlay } from './menu-entry';
 
 test.use({ locale: 'de-DE' });

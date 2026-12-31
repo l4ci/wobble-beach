@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { settleHome } from './menu-entry';
 import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';

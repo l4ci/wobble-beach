@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { editProfiles, ownOnly } from './seed-save';
 import { settleHome } from './menu-entry';

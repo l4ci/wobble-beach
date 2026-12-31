@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 // Chromium only: layout facts and computed animation styles; the visual scenarios compare the boards in WebKit too.
 /** #2809: both wobbles on the top edge of the result boards. One frame per declared state, at the size of the device. */

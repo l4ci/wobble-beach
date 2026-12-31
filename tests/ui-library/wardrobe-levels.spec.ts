@@ -1,5 +1,5 @@
 import { openCase } from './open-case';
-import { expect, test, type FrameLocator } from '@playwright/test';
+import { expect, test, type FrameLocator } from '../support/test';
 import { LANGS } from '../../src/i18n';
 import { pickTab } from '../visual/wardrobe-tabs';
 
