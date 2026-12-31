@@ -1,4 +1,5 @@
 /** General feedback (#3096): a rating of the game, a text, or a bug report. */
+import { hasControlChar } from './free-text';
 export const FEEDBACK_KINDS = ['feedback', 'bug'] as const;
 /** From 1 (bad) to 5 (great). */
 export const FEEDBACK_RATINGS = [1, 2, 3, 4, 5] as const;
@@ -34,17 +35,15 @@ export interface BugReport extends Sent { kind: 'bug'; tech: FeedbackTech; repla
 export type FeedbackMessage = FeedbackNote | BugReport;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f]/;
 const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Exactly these fields, so no other data can come along. */
 const exactly = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
-const line = (v: unknown, max: number): boolean => typeof v === 'string' && v.length > 0 && v.length <= max && !CONTROL.test(v) && !v.includes('\n');
+const line = (v: unknown, max: number): boolean => typeof v === 'string' && v.length > 0 && v.length <= max && !hasControlChar(v) && !v.includes('\n');
 
 export const isFeedbackId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 export const isFeedbackRating = (v: unknown): v is FeedbackRating => (FEEDBACK_RATINGS as readonly unknown[]).includes(v);
 /** Line breaks are fine, other control characters are not. */
-export const isFeedbackText = (v: unknown): v is string => typeof v === 'string' && v.length <= FEEDBACK_TEXT_MAX && !CONTROL.test(v);
+export const isFeedbackText = (v: unknown): v is string => typeof v === 'string' && v.length <= FEEDBACK_TEXT_MAX && !hasControlChar(v);
 export const isFeedbackTech = (v: unknown): v is FeedbackTech => plain(v) && exactly(v, ['version', 'browser', 'device', 'screen', 'lang', 'from'])
   && line(v.version, 60) && line(v.browser, 60) && (FEEDBACK_DEVICES as readonly unknown[]).includes(v.device)
   && typeof v.screen === 'string' && /^\d{1,5}x\d{1,5}$/.test(v.screen) && line(v.lang, 20) && line(v.from, 40);
