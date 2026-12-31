@@ -13,7 +13,8 @@
     "noUnusedParameters": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["src", "test", "../shared/index.ts", "../shared/match.ts", "vitest.config.ts", "vitest.int.config.ts"]
 }

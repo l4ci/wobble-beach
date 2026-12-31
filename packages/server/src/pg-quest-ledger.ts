@@ -99,6 +99,11 @@ export async function deleteAccountQuests(client: Client, accountId: string): Pr
 export function pgQuestStore(pool: pg.Pool): QuestStore {
   return {
     state: (accountId, profileId) => readQuestState(pool, accountId, profileId, false),
+    async statesOf(accountIds) {
+      if (!accountIds.length) return [];
+      const r = await pool.query<{ account_id: string; state: QuestState }>('SELECT account_id, state FROM quest_state WHERE account_id = ANY($1::uuid[])', [accountIds]);
+      return r.rows.map(row => ({ accountId: row.account_id, state: row.state }));
+    },
     /**
      * Lock order as a settlement's tail: (1) the requester's account row (`withAccountTransaction`), (6) the profile's balance row,
      * (8) its quest state row. No ticket is held, and a settlement takes its balance rows before its quest rows too, so a visit

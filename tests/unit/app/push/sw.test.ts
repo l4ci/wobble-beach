@@ -41,6 +41,11 @@ describe('public/sw.js', () => {
     for (const url of ['/#push=invite', '/#push=tournament&room=abc', 'https://else.test/', '/admin', 42]) await t.tap(url);
     expect(t.openWindow.mock.calls.map(c => c[0])).toEqual([`${SCOPE}#push=invite`, `${SCOPE}#push=tournament&room=abc`, SCOPE, SCOPE, SCOPE]);
   });
+  it('opens the places of the reminders (#3211)', async () => {
+    const t = worker(), urls = ['goals', 'season', 'news', 'playtest'].map(to => `/#push=${to}`);
+    for (const url of urls) await t.tap(url);
+    expect(t.openWindow.mock.calls.map(c => c[0])).toEqual(urls.map(url => `${SCOPE}${url.slice(1)}`));
+  });
   it('focuses an open game and passes the path on; other pages of the site do not count', async () => {
     const legal = page(`${SCOPE}privacy/`), game = page(`${SCOPE}#/play`);
     const t = worker([legal, game]);
@@ -51,6 +56,6 @@ describe('public/sw.js', () => {
     expect(t.openWindow).not.toHaveBeenCalled();
   });
   it('lets through the paths the game reads', () => {
-    for (const path of ['#push=invite', '#push=ready', '#push=friends', '#push=tournament&room=a-B_9']) expect(parsePushTap(path)).not.toBeNull();
+    for (const path of ['#push=invite', '#push=ready', '#push=friends', '#push=goals', '#push=season', '#push=news', '#push=playtest', '#push=tournament&room=a-B_9']) expect(parsePushTap(path)).not.toBeNull();
   });
 });

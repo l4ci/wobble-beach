@@ -9,7 +9,7 @@ function setup(over: Partial<PushFlowDeps> = {}) {
     subscribe: (fn: () => void) => { subscribers.push(fn); return () => {}; },
     hosting: vi.fn(async () => true), offer: vi.fn(async () => {}), withdraw: vi.fn(),
   };
-  const calls = { openFriends: vi.fn(), openLobby: vi.fn(), openTournament: vi.fn(), inviteOver: vi.fn(), loadFriends: vi.fn() };
+  const calls = { openFriends: vi.fn(), openLobby: vi.fn(), openTournament: vi.fn(), inviteOver: vi.fn(), loadFriends: vi.fn(), openGoals: vi.fn(), openSeason: vi.fn(), openNews: vi.fn(), openPlaytest: vi.fn() };
   const flow = createPushFlow({
     push, tap: null, now: () => at.now, ready: () => true, signedIn: () => true, idle: () => true, hostedRoom: () => at.room, seat: () => 'seat',
     online: () => false, kv: { get: () => null, set: () => {}, remove: () => {} }, conn: () => ({ phase: 'idle', error: null }),
@@ -28,6 +28,11 @@ describe('push flow', () => {
     expect(t.calls.openFriends).toHaveBeenCalledTimes(1);
     expect(t.calls.openTournament).toHaveBeenCalledWith('r1');
     expect(t.calls.openLobby).toHaveBeenCalledTimes(1);
+  });
+  it('3211 opens the place of a tapped reminder', () => {
+    const t = setup();
+    for (const to of ['goals', 'season', 'news', 'playtest']) { t.flow.tapped(`/#push=${to}`); t.flow.step(); }
+    expect([t.calls.openGoals, t.calls.openSeason, t.calls.openNews, t.calls.openPlaytest].map(f => f.mock.calls.length)).toEqual([1, 1, 1, 1]);
   });
   it('moves nothing during a match', () => {
     const t = setup({ idle: () => false, tap: { to: 'friends' } });

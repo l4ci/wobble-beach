@@ -1,5 +1,5 @@
 import { isCompleteLang, FALLBACK_LANG } from '@wobble/shared/languages';
-import type { PushPayload, PushSwitch, PushType } from '@wobble/shared';
+import { PUSH_REMINDERS, type PushPayload, type PushSwitch, type PushType } from '@wobble/shared';
 import { PUSH_COPY } from './push-copy';
 import type { PushRow, PushStore } from './push-store';
 import type { PushSendOptions, SendPush } from './web-push';
@@ -26,8 +26,14 @@ const KINDS: Record<PushType, Kind> = {
   'friend-accepted': { switch: 'friend', ttl: DAY, urgent: false, once: DAY * 1000 },
   'tournament-start': { switch: 'tournament', ttl: 180, urgent: true, once: 0 },
   'tournament-turn': { switch: 'tournament', ttl: 180, urgent: true, once: 0 },
+  // Reminders (#3211): their limits are per device and stored (push-reminders.ts).
+  quests: { switch: 'quests', ttl: DAY, urgent: false, once: 0 },
+  season: { switch: 'season', ttl: DAY, urgent: false, once: 0 },
+  news: { switch: 'news', ttl: DAY, urgent: false, once: 0 },
+  playtest: { switch: 'playtest', ttl: DAY, urgent: false, once: 0 },
   test: { switch: null, ttl: 60, urgent: true, once: 0 },
 };
+const isReminder = (type: PushType): boolean => (PUSH_REMINDERS as readonly string[]).includes(type);
 
 /** `name`: the other player. `url`: the relative address a tap opens. */
 export interface PushNote { type: PushType; name?: string; path: string }
@@ -46,6 +52,11 @@ export interface Push {
   plan(accountId: string, note: PushNote, from?: string): Promise<(() => Promise<boolean>) | null>;
   /** `plan` and send; true when a push service accepted it. */
   notify(accountId: string, note: PushNote, from?: string): Promise<boolean>;
+  /**
+   * A reminder (#3211) to one device: nothing while the player sees or plays the game. `claim` stores that it goes out and
+   * runs before the send; false sends nothing. Resolves once the send is done.
+   */
+  remind(row: PushRow, note: PushNote, claim: () => Promise<boolean>): Promise<void>;
   /** "Send a test": to this device whatever its switches and the hour say. */
   test(row: PushRow): void;
   /** `accountId` opened the room whose host seat is `seat`. */
@@ -60,7 +71,7 @@ export interface Push {
 }
 
 /** The time of day in the stored time zone, in seconds; an unknown zone counts as UTC. */
-function localSeconds(timeZone: string, now: number): number {
+export function localSeconds(timeZone: string, now: number): number {
   const format = (zone: string): string => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(now);
   let time: string;
   try { time = format(timeZone); } catch { time = format('UTC'); }
@@ -77,7 +88,8 @@ export const secondsToQuiet = (timeZone: string, now: number): number => isQuiet
 
 export function payloadOf(lang: string, { type, name = '', path }: PushNote): PushPayload {
   const [title, body] = PUSH_COPY[isCompleteLang(lang) ? lang : FALLBACK_LANG][type];
-  return { type, title, body: body.replace('{name}', () => name), url: path };
+  const named = (text: string): string => text.replace('{name}', () => name);
+  return { type, title: named(title), body: named(body), url: path };
 }
 
 export interface PushOptions {
@@ -113,8 +125,8 @@ export function createPush({ store, now, presence, web }: PushOptions): Push {
     queue.push(async () => {
       try {
         let ttl = kind.ttl - (kind.urgent ? Math.floor((now() - at) / 1000) : 0);
-        // A friend message does not arrive in the quiet hours of the device.
-        if (kind.switch === 'friend' && row.settings.quiet) ttl = Math.min(ttl, secondsToQuiet(row.timeZone, now()));
+        // A friend message does not arrive in the quiet hours of the device, a reminder never at night.
+        if (isReminder(note.type) || (kind.switch === 'friend' && row.settings.quiet)) ttl = Math.min(ttl, secondsToQuiet(row.timeZone, now()));
         if (ttl < 1) return;
         const result = await web.send(row, JSON.stringify(payloadOf(row.lang, note)), { ttl, urgent: kind.urgent });
         accepted(result === 'ok');
@@ -156,6 +168,10 @@ export function createPush({ store, now, presence, web }: PushOptions): Push {
     publicKey: web?.publicKey,
     plan,
     notify,
+    async remind(row, note, claim) {
+      if (!web || presence.watching(row.accountId) || presence.inMatch(row.accountId) || queue.length >= PUSH_QUEUE_MAX) return;
+      if (await claim()) await enqueue(row, note);
+    },
     test: row => { void enqueue(row, { type: 'test', path: '/' }); },
     hosting(seat, accountId) {
       if (!web) return;

@@ -1,21 +1,24 @@
 import { bool, exact, lit, obj, opt, str, type Check } from './check';
 
-/** The switches a player has per device (#3210). A later type (#3211) is added here; stored choices need no migration. */
-export const PUSH_SWITCHES = ['invite', 'ready', 'friend', 'tournament'] as const;
+/** The reminders (#3211), in the order of their switches; all off until the player switches them on. */
+export const PUSH_REMINDERS = ['quests', 'season', 'news', 'playtest'] as const;
+export type PushReminder = (typeof PUSH_REMINDERS)[number];
+/** The switches a player has per device (#3210). Stored choices need no migration for a new one. */
+export const PUSH_SWITCHES = ['invite', 'ready', 'friend', 'tournament', ...PUSH_REMINDERS] as const;
 export type PushSwitch = (typeof PUSH_SWITCHES)[number];
 /** What one message is about; the service worker and the client read it from the payload. */
-export type PushType = 'invite' | 'ready' | 'friend-request' | 'friend-accepted' | 'tournament-start' | 'tournament-turn' | 'test';
+export type PushType = 'invite' | 'ready' | 'friend-request' | 'friend-accepted' | 'tournament-start' | 'tournament-turn' | PushReminder | 'test';
 /** The decrypted payload. `url` is relative to the game's origin. */
 export interface PushPayload { type: PushType; title: string; body: string; url: string }
 
 /** `enabled` is the main switch of the device; off keeps the other choices. `quiet`: no message from 22:00 to 8:00. */
 export interface PushSettings { enabled: boolean; types: Record<PushSwitch, boolean>; quiet: boolean }
-/** Whether a switch is on before the player chose, per type; a later type may start off (#3211). */
-export const PUSH_DEFAULTS: Record<PushSwitch, boolean> = { invite: true, ready: true, friend: true, tournament: true };
+/** Whether a switch is on before the player chose, per type. */
+export const PUSH_DEFAULTS: Record<PushSwitch, boolean> = { invite: true, ready: true, friend: true, tournament: true, quests: false, season: false, news: false, playtest: false };
 export const defaultPushSettings = (): PushSettings => ({ enabled: true, types: { ...PUSH_DEFAULTS }, quiet: true });
 export const isPushSettings: Check<PushSettings> = exact<PushSettings>({
   enabled: bool,
-  types: exact<Record<PushSwitch, boolean>>({ invite: bool, ready: bool, friend: bool, tournament: bool }),
+  types: exact<Record<PushSwitch, boolean>>({ invite: bool, ready: bool, friend: bool, tournament: bool, quests: bool, season: bool, news: bool, playtest: bool }),
   quiet: bool,
 });
 

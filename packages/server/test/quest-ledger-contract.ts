@@ -147,6 +147,9 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       await m.commit(f.proof, f.device, 'q2', input(1, ok('q2')));
       const client = questClient.settle(pid, { issuedAt: 100, settledAt: 200, mode: 'bot', level: 1, declared, result: verified('q2') });
       expect(boards(await f.store.quests.state(me, pid))).toEqual(boards(client.state));
+      // #3211: the reminders read the states of many accounts at once.
+      expect(await f.store.quests.statesOf([me])).toEqual([{ accountId: me, state: await f.store.quests.state(me, pid) }]);
+      expect(await f.store.quests.statesOf([])).toEqual([]);
       expect(quests(await f.store.ledger.entries(me))).toEqual([]);
       expect((await f.store.quests.state(me, pid))!.settlementSequence).toBe(1);
     });

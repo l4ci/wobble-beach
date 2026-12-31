@@ -2079,3 +2079,27 @@ test('3162 a short Bonus Run signed in pays gold and counts the quests on the se
     expect([...quests.daily.quests, ...quests.weekly.quests].filter(q => q.progress > 0), 'quests the run counted for').not.toEqual([]);
   } finally { await context.close(); }
 });
+
+test('3211 a tap on each reminder opens its screen', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US' });
+  try {
+    const page = await context.newPage();
+    await profile(page, 'Reminded Player', true);
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'reminded@example.test'));
+    await closeProfile(page);
+    const tap = async (to: string) => { await page.goto('about:blank'); await page.goto(`/#push=${to}`); };
+    await tap('goals');
+    await expect(page.locator('#m-quests-screen')).toBeVisible();
+    await tap('news');
+    await expect(page.locator('#m-news')).toBeVisible();
+    await tap('season');
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    // A holiday or a quarter stands under Seasons, a theme week has its own tab; the plain start of the wardrobe is "featured".
+    await expect(page.locator('#inv-cats .on')).toHaveAttribute('data-chip', /^season/);
+    await tap('playtest');
+    await expect(page.locator('#play-tab-playtest')).toHaveAttribute('aria-selected', 'true');
+  } finally {
+    await context.close();
+  }
+});

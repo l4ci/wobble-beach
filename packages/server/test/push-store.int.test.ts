@@ -28,6 +28,6 @@ describe('3210 postgres push table', () => {
     const store = pgPushStore(pool), id = await account();
     await store.save(id, 's', { endpoint: 'https://fcm.googleapis.com/fcm/send/old', p256dh: 'k', auth: 'a', lang: 'en', timeZone: 'UTC' }, 1);
     await pool.query(`UPDATE push_subscriptions SET types='{"friend":false}' WHERE account_id=$1`, [id]);
-    expect((await store.list(id))[0]!.settings.types).toEqual({ invite: true, ready: true, friend: false, tournament: true });
+    expect((await store.list(id))[0]!.settings.types).toEqual({ invite: true, ready: true, friend: false, tournament: true, quests: false, season: false, news: false, playtest: false });
   });
 });

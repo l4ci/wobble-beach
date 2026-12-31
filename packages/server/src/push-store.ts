@@ -1,4 +1,4 @@
-import { PUSH_DEFAULTS, PUSH_SWITCHES, defaultPushSettings, type PushSettings, type PushSubscriptionWrite } from '@wobble/shared';
+import { PUSH_DEFAULTS, PUSH_REMINDERS, PUSH_SWITCHES, defaultPushSettings, type PushReminder, type PushSettings, type PushSubscriptionWrite } from '@wobble/shared';
 
 /** Devices one account may keep; a further one replaces the device unused the longest. */
 export const PUSH_SUBSCRIPTIONS_MAX = 10;
@@ -7,6 +7,9 @@ export interface PushRow {
   accountId: string; sessionHash: string; endpoint: string; p256dh: string; auth: string;
   lang: string; timeZone: string; settings: PushSettings; createdAt: number; usedAt: number;
 }
+
+/** A device with a reminder switch on. `reminded`: the last occasion it was told of, per reminder. */
+export interface ReminderRow extends PushRow { reminded: Partial<Record<PushReminder, string>> }
 
 export interface PushStore {
   /**
@@ -21,6 +24,16 @@ export interface PushStore {
   replaceSession(from: string, accountId: string, to: string): Promise<void>;
   /** Of `accounts` those with a device that takes messages and has the type 'invite' on; one read for all of them. */
   invitable(accounts: readonly string[]): Promise<Set<string>>;
+  /**
+   * Devices that take messages, have a reminder switch on and got no reminder since `before`: up to `limit`, by address,
+   * after the address `after`.
+   */
+  reminderDue(after: string, before: number, limit: number): Promise<ReminderRow[]>;
+  /**
+   * Marks a reminder as sent, before it is sent: true for exactly one caller, and only while the device still takes this
+   * type and got no reminder since `before`.
+   */
+  claimReminder(endpoint: string, type: PushReminder, occasion: string, now: number, before: number): Promise<boolean>;
   /** The session signed out. */
   removeBySession(sessionHash: string): Promise<void>;
   /** Sign out other devices: every subscription of the account that another session saved. */
@@ -38,8 +51,11 @@ export const readSwitches = (stored: Readonly<Record<string, unknown>>): PushSet
 
 export function memoryPushStore(accountExists: (accountId: string) => boolean = () => true): PushStore {
   const rows = new Map<string, PushRow>();
+  /** Kept per address, so a new save of the device keeps them. */
+  const marks = new Map<string, { at: number; reminded: ReminderRow['reminded'] }>();
+  const open = (r: PushRow, before: number): boolean => r.settings.enabled && (marks.get(r.endpoint)?.at ?? -Infinity) < before;
   const of = (accountId: string): PushRow[] => [...rows.values()].filter(r => r.accountId === accountId);
-  const removeIf = (match: (r: PushRow) => boolean): Promise<void> => { for (const r of [...rows.values()]) if (match(r)) rows.delete(r.endpoint); return Promise.resolve(); };
+  const removeIf = (match: (r: PushRow) => boolean): Promise<void> => { for (const r of [...rows.values()]) if (match(r)) { rows.delete(r.endpoint); marks.delete(r.endpoint); } return Promise.resolve(); };
   const copy = (r: PushRow): PushRow => structuredClone(r);
   return {
     save(accountId, sessionHash, { endpoint, p256dh, auth, lang, timeZone, settings }, now) {
@@ -47,7 +63,7 @@ export function memoryPushStore(accountExists: (accountId: string) => boolean = 
       const old = rows.get(endpoint), mine = old?.accountId === accountId ? old : undefined;
       const row: PushRow = { accountId, sessionHash, endpoint, p256dh, auth, lang, timeZone, settings: structuredClone(settings ?? mine?.settings ?? defaultPushSettings()), createdAt: mine?.createdAt ?? now, usedAt: now };
       rows.set(endpoint, row);
-      for (const extra of of(accountId).filter(r => r !== row).sort((a, b) => b.usedAt - a.usedAt).slice(PUSH_SUBSCRIPTIONS_MAX - 1)) rows.delete(extra.endpoint);
+      for (const extra of of(accountId).filter(r => r !== row).sort((a, b) => b.usedAt - a.usedAt).slice(PUSH_SUBSCRIPTIONS_MAX - 1)) { rows.delete(extra.endpoint); marks.delete(extra.endpoint); }
       return Promise.resolve(structuredClone(row.settings));
     },
     list: accountId => Promise.resolve(of(accountId).map(copy)),
@@ -59,6 +75,16 @@ export function memoryPushStore(accountExists: (accountId: string) => boolean = 
     invitable(accounts) {
       const wanted = new Set(accounts);
       return Promise.resolve(new Set([...rows.values()].filter(r => wanted.has(r.accountId) && r.settings.enabled && r.settings.types.invite).map(r => r.accountId)));
+    },
+    reminderDue: (after, before, limit) => Promise.resolve([...rows.values()]
+      .filter(r => r.endpoint > after && open(r, before) && PUSH_REMINDERS.some(type => r.settings.types[type]))
+      .sort((a, b) => a.endpoint < b.endpoint ? -1 : 1).slice(0, limit)
+      .map(r => ({ ...copy(r), reminded: { ...marks.get(r.endpoint)?.reminded } }))),
+    claimReminder(endpoint, type, occasion, now, before) {
+      const r = rows.get(endpoint);
+      if (!r || !open(r, before) || !r.settings.types[type]) return Promise.resolve(false);
+      marks.set(endpoint, { at: now, reminded: { ...marks.get(endpoint)?.reminded, [type]: occasion } });
+      return Promise.resolve(true);
     },
     removeBySession: sessionHash => removeIf(r => r.sessionHash === sessionHash),
     removeOtherSessions: (accountId, keptSession) => removeIf(r => r.accountId === accountId && r.sessionHash !== keptSession),

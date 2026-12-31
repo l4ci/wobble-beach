@@ -1,5 +1,7 @@
 /** The moves of the running playtest (#2982). A new playtest changes this list, the columns of `playtest_votes` and the client's texts. */
 import { hasControlChar } from './free-text';
+/** The running playtest for its reminder (#3211): a new one gets a new `id` and the UTC day it starts. */
+export const PLAYTEST_ROUND: Readonly<{ id: string; since: string }> = { id: 'moves', since: '2026-12-27' };
 export const PLAYTEST_VOTE_MOVES = ['crouch', 'spike', 'dive'] as const;
 /** How the player steered in the match before the vote. `keyboard` includes the mouse, `touch` includes tilt. */
 export const PLAYTEST_DEVICES = ['keyboard', 'touch', 'gamepad'] as const;

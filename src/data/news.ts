@@ -107,5 +107,5 @@ export function neighbours(entries: readonly NewsEntry[], id: string): { prev: N
 /** `/news/<id>` (the URL fragment `#/news/<id>`) → id, or `null` for every other shape. */
 export function newsIdFromPath(path: string): string | null {
   const m = /^\/news\/([a-z0-9-]+)$/.exec(path);
-  return m ? m[1] : null;
+  return m ? m[1]! : null;
 }

@@ -11,13 +11,21 @@ import { $ } from '../dom';
 const SCRIPT = import.meta.url;
 const ICON = import.meta.env.DEV ? '/apple-touch-icon.png' : new URL('../apple-touch-icon.png', SCRIPT).href;
 
-/** The types of messages shown today, in the order of the tab; the reminders (#3211) come later. */
-const TYPES: readonly (readonly [PushSwitch, TextKey, TextKey])[] = [
+type Row = readonly [PushSwitch, TextKey, TextKey];
+/** The types of messages in the order of the tab: about friends, then the reminders (#3211). */
+const FRIENDS: readonly Row[] = [
   ['invite', 'alerts.invite', 'alerts.invite.note'],
   ['ready', 'alerts.ready', 'alerts.ready.note'],
   ['friend', 'alerts.request', 'alerts.request.note'],
   ['tournament', 'alerts.tournament', 'alerts.tournament.note'],
 ];
+const REMINDERS: readonly Row[] = [
+  ['quests', 'alerts.quests', 'alerts.quests.note'],
+  ['season', 'alerts.season', 'alerts.season.note'],
+  ['news', 'alerts.news', 'alerts.news.note'],
+  ['playtest', 'alerts.playtest', 'alerts.playtest.note'],
+];
+const TYPES: readonly Row[] = [...FRIENDS, ...REMINDERS];
 /** One line instead of the controls. */
 const LINE: Partial<Record<AlertsState, TextKey>> = { 'in-app': 'alerts.inApp', unsupported: 'alerts.unsupported', unavailable: 'alerts.unavailable' };
 
@@ -47,7 +55,8 @@ const HTML = `<div id="al-steps" class="menu-card al-info" hidden>
   ${line('al-line', 'alerts.unavailable', 'al-line')}
   ${line('al-tip', 'alerts.tip')}
   <p class="al-fine al-status" id="al-note" role="status"></p>
-  <div id="al-choices">${sectionHeading('alerts.friends')}${settingCard(...TYPES.map(([type, text, note]) => switchRow(type, text, note)))}
+  <div id="al-choices">${sectionHeading('alerts.friends')}${settingCard(...FRIENDS.map(([type, text, note]) => switchRow(type, text, note)))}
+    ${sectionHeading('alerts.reminders')}${settingCard(...REMINDERS.map(([type, text, note]) => switchRow(type, text, note)))}
     <div class="al-gap">${settingCard(switchRow('quiet', 'alerts.quiet', 'alerts.quiet.note'))}</div>
     <div class="al-center"><button class="btn" id="al-test" type="button" data-i18n="alerts.test"></button></div>
     <p class="al-fine" data-i18n="alerts.never"></p>

@@ -18,7 +18,7 @@ self.addEventListener('push', event => {
 });
 
 // Only these paths of the game open; the same list as src/app/push/tap.ts.
-const PATHS = /^\/(#push=((invite|ready|friends)|tournament&room=[A-Za-z0-9_-]{1,64}))?$/;
+const PATHS = /^\/(#push=((invite|ready|friends|goals|season|news|playtest)|tournament&room=[A-Za-z0-9_-]{1,64}))?$/;
 // Pages of the site beside the game.
 const OTHER_PAGES = /\/(privacy|datenschutz|imprint|impressum)(\/|$)/;
 
