@@ -2039,6 +2039,8 @@ test('3162 a short Bonus Run signed in pays gold and counts the quests on the se
     const gold = async () => (await guestStore.ledger.profileEconomy(accountId, profileId)).gold;
     const goldBefore = await gold();
     await page.goto('/#/play/bonus-run');
+    // The game wires itself after the load event, so `goto` alone does not mean that the match port is there.
+    await page.waitForFunction(() => 'accountMatchTest' in window);
 
     /** Starts the due match of the run on the screen and plays it to its end with inputs the server simulates again. */
     const play = async (winner: 0 | 1) => {

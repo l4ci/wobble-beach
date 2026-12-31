@@ -246,7 +246,7 @@ const openAccount = async (page: Page) => {
 };
 /** Account states behind a signed-in session; each answers the account API the way the state needs. */
 type KontoApi = 'conflict' | 'conflict-live' | 'ready' | 'two-profiles' | 'error' | 'device' | 'delete-unavailable' | 'delete-sent';
-const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@volkerotto.net', csrfToken: 'csrf' };
+const KONTO_SESSION = { accountId: 'acc1', isAdmin: false, email: 'hello@example.com', csrfToken: 'csrf' };
 const kontoApi = (state: KontoApi) => async (context: BrowserContext) => {
   const linked = linkedSaves(state === 'two-profiles' ? twoKontoDocs : kontoDocs('Volker', 80, 41, 900));
   await stubApi(context, { session: KONTO_SESSION, answer: (route, path, request) => {
