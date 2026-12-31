@@ -370,7 +370,7 @@ describe('every state has a text and its action', () => {
   // `Record` makes a new status fail the typecheck until it is listed here.
   const ACCOUNT: Record<AccountView['status'], KontoAction | null> = {
     idle: null, 'signed-out': null, sent: null, email: null, error: null, 'invalid-link': null, 'wrong-browser': null, 'wrong-code': null, 'code-locked': null,
-    'code-expired': null, unavailable: null, 'rate-limited': null, 'save-choice-pending': 'resolve', 'cloud-deleted': null,
+    'code-expired': null, unavailable: null, 'rate-limited': null, 'save-choice-pending': 'resolve', 'unsent-changes': null, 'cloud-deleted': null,
   };
   const SAVE: Record<AccountSaveView['status'], KontoAction | null> = {
     disabled: 'reactivate', 'signed-out': null, conflict: 'resolve', ready: null, pending: null, paused: 'refresh', 'device-bound': 'connect',

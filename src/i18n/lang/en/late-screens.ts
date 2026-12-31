@@ -135,6 +135,8 @@ export const enLateScreens = {
   'screens.ownProfile.visibility': "Change",
   "screens.friends.tabs": "Friends list",
   "screens.friends.tabFriends": "Friends",
+  "screens.friends.tabInvite": "Invite",
+  "screens.friends.inviteAction": "Invite friends",
   "screens.friends.requests": "Requests",
   "screens.friends.requestsCount": "Requests ({n})",
   "screens.friends.loading": "Loading your friends…",

@@ -55,11 +55,14 @@ for (const phone of PHONES) {
 }
 
 for (const phone of PHONES) {
-  test(`2586 invite tab ${phone.width}x${phone.height}: link, Copy, Share and the QR code are all in reach without overlap`, async ({ page }) => {
+  test(`2586 3180 invite tab ${phone.width}x${phone.height}: link, Copy and the QR code button are in reach, the code opens in a popup`, async ({ page }) => {
     await page.setViewportSize(phone);
-    await openVerifiedFrame(page, 'friends', 'friends-empty-invite');
-    expectNoOverlap(await boxes(page, ['#fr-ref-link-value', '#fr-ref-copy', '#fr-ref-share', '#fr-ref-qr svg']));
-    await reachable(page, ['#fr-ref-link-value', '#fr-ref-copy', '#fr-ref-share', '#fr-ref-qr']);
+    await openVerifiedFrame(page, 'friends', 'invite-phone');
+    await expect(page.locator('#fr-ref-qr svg')).toBeHidden();
+    expectNoOverlap(await boxes(page, ['#fr-ref-url-box', '#fr-ref-copy', '#fr-ref-qr-open']));
+    await reachable(page, ['#fr-ref-url-box', '#fr-ref-copy', '#fr-ref-qr-open']);
+    await page.locator('#fr-ref-qr-open').click();
+    await reachable(page, ['#fr-ref-qr', '#fr-ref-pop-close']);
     expect(await modulePx(page, '#fr-ref-qr svg')).toBeGreaterThanOrEqual(MIN_MODULE_PX);
   });
 }

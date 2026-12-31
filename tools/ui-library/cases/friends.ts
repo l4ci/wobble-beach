@@ -45,7 +45,7 @@ const MANY: FriendsReply = { ...EMPTY, incoming: Array.from({ length: FRIEND_REQ
   player: player(`Player ${i + 1}`, `Many${String(i).padStart(18, '0')}`, 'DE', 1 + (i % 40), null), at: Date.parse('2026-12-01T10:00:00Z') - i * 60_000,
 })) };
 
-/** Invite friends (#2524) on the empty Friends tab: the profile's invite port, a fixed link and nobody invited yet. */
+/** Invite friends (#2524, #3180) on the Invite tab: the profile's invite port, a fixed link and nobody invited yet. */
 const INVITE_LINK = 'https://wobble-beach.gg/?ref=K7MQ2XRA';
 const INVITE: ReferralView = { status: 'ready', reply: { code: 'K7MQ2XRA', link: INVITE_LINK, unseen: 0, rows: [] } };
 
@@ -56,15 +56,16 @@ const signedOut = (cloud: FriendsPorts['cloud'], ready = true, status: 'idle' | 
 
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
 let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; cloud: FriendsPorts['cloud']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
-/** `invite`: the profile offers "Invite friends" (a signed-in account); without it the empty tab has its line only. */
-const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' = 'friends', invite = false) => async (): Promise<void> => {
+/** `invite`: the profile offers the invite (a signed-in account), so the Invite tab is there; without it the empty list has its line only. */
+const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' | 'invite' = 'friends', invite = false) => async (): Promise<void> => {
   if (!live) throw new Error('No friends case is mounted');
   live.ctx.cloud = invite ? live.cloud : status === 'off' ? signedOut(live.cloud) : noInvite(live.cloud);
   live.eligibility.value = false;
   Object.assign(live.view, { status, reply, presence: undefined, watch: undefined }); live.render();
   click(`#fr-tab-${tab}`);
 };
-const inviteShown = set('ready', EMPTY, 'friends', true);
+const emptyShown = set('ready', EMPTY, 'friends', true);
+const inviteShown = set('ready', EMPTY, 'invite', true);
 
 /** Every relation a found player can have (#3067), two players with one name among them. */
 const FOUND: FriendSearchRow[] = [
@@ -135,7 +136,7 @@ const friendsCase: LibraryCase = {
   // The pad state needs a real card height: a short catalog frame squeezes the tab row to no height, and the pad skips it.
   // So do the states that open the menu of a row: it closes at once when its button is outside the visible card.
   viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 }, 'search-phone': { width: 390, height: 844 }, 'remove-confirm': { width: 390, height: 844 }, 'menu-open': { width: 390, height: 844 } },
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends and Requests (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), as round icons, then three dots with a small menu: Visit profile and Remove friend, which asks in the row (Really remove / Cancel, #2987); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Above the friends stands the player search (#3067): while the field has text, the players found (or one line that says why there are none) stand in the place of the list, each with Add friend, Request sent, Accept or the Friends mark. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends, Requests and, where the invite is offered, Invite (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), as round icons, then three dots with a small menu: Visit profile and Remove friend, which asks in the row (Really remove / Cancel, #2987); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Above the friends stands the player search (#3067): while the field has text, the players found (or one line that says why there are none) stand in the place of the list, each with Add friend, Request sent, Accept or the Friends mark. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
@@ -174,25 +175,22 @@ const friendsCase: LibraryCase = {
     { state: 'friends-empty', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row, #fr-invite:not([hidden])', act: set('ready', EMPTY) },
     { state: 'friends-empty', selector: '#fr-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
     // #2524: where the profile offers "Invite friends", the empty tab shows it under its line; the tabs stay.
-    { state: 'friends-empty-invite', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row', act: inviteShown },
-    { state: 'friends-empty-invite', selector: '#fr-invite:not([hidden]) #fr-ref-intro', text: key('referral.intro') },
-    { state: 'friends-empty-invite', selector: '#fr-ref-link:not([hidden]) #fr-ref-link-value', text: INVITE_LINK },
-    // #2586: the QR code of the invite link, drawn on first use.
-    { state: 'friends-empty-invite', selector: '#fr-ref-qr:not([hidden]) svg[role="img"]', role: 'img', attribute: ['aria-label', key('online.qr.label')], act: () => until('#fr-ref-qr:not([hidden]) svg') },
-    { state: 'friends-empty-invite', selector: '#fr-ref-qr:not([hidden])', attribute: ['data-qr-link', INVITE_LINK] },
-    { state: 'friends-empty-invite', selector: '#fr-ref-copy', role: 'button', text: key('referral.copy') },
-    { state: 'friends-empty-invite', selector: '#fr-ref-share', role: 'button', text: key('referral.share') },
-    { state: 'friends-empty-invite', selector: '#fr-tab-requests[role="tab"]', text: key('screens.friends.requests') },
-    { state: 'invite-phone', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('referral.copy'), act: inviteShown },
-    { state: 'invite-desktop', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('referral.copy'), act: inviteShown },
-    { state: 'invite-pad-focus', selector: '#fr-ref-copy', focused: true, act: async () => {
+    { state: 'friends-empty-invite', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row, #fr-invite:not([hidden])', act: emptyShown },
+    { state: 'friends-empty-invite', selector: '#fr-invite-open', role: 'button', text: key('screens.friends.inviteAction') },
+    { state: 'friends-empty-invite', selector: '#fr-tab-invite[role="tab"]', text: key('screens.friends.tabInvite') },
+    { state: 'invite-qr', selector: '#fr-ref-pop:not([hidden]) #fr-ref-qr:not([hidden]) svg[role="img"]', role: 'img', attribute: ['aria-label', key('online.qr.label')], act: async () => { await inviteShown(); click('#fr-ref-qr-open'); await until('#fr-ref-qr:not([hidden]) svg'); } },
+    { state: 'invite-qr', selector: '#fr-ref-qr', attribute: ['data-qr-link', INVITE_LINK] },
+    { state: 'invite-qr', selector: '#fr-ref-pop-title', text: key('referral.qr') },
+    { state: 'invite-phone', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('online.status.copy'), act: inviteShown },
+    { state: 'invite-desktop', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('online.status.copy'), act: inviteShown },
+    { state: 'invite-pad-focus', selector: '#fr-ref-url-box', focused: true, act: async () => {
       await inviteShown();
-      document.getElementById('fr-tab-friends')!.focus();
-      live!.pad('down'); live!.pad('down');   // the search field (#3067) stands between the tab and the invitation
+      document.getElementById('fr-tab-invite')!.focus();
+      live!.pad('down');
     } },
     { state: 'friends-list', selector: '#fr-search:not([hidden]) #fr-search-text', attribute: ['placeholder', key('screens.friends.search.label')], absent: '#fr-search-clear:not([hidden])' },
-    // The invitation stays under whatever the search shows.
-    ...(['search-short', 'search-loading', 'search-results', 'search-none', 'search-limited', 'search-offline'] as const).map(state => ({ state, selector: '#fr-list + #fr-invite:not([hidden]) #fr-ref-copy', text: key('referral.copy') })),
+    // The invitation is on its own tab (#3180), never under what the search shows.
+    ...(['search-short', 'search-loading', 'search-results', 'search-none', 'search-limited', 'search-offline'] as const).map(state => ({ state, selector: '#fr-list', absent: '#fr-invite:not([hidden])' })),
     { state: 'search-short', selector: '#fr-body .fr-note', text: key('screens.friends.search.hint'), absent: '#fr-body .lb-row', act: find('#12', null, '#fr-body .fr-note') },
     { state: 'search-loading', selector: '#fr-body[aria-busy="true"] .fr-note[role="status"]', text: key('screens.friends.search.loading'), act: find('Mal', null, '#fr-body .fr-note') },
     { state: 'search-results', selector: '#fr-body .fr-head', text: key('screens.friends.search.results'), act: find('Mal', { state: 'found', players: FOUND }, '#fr-body .fr-mark') },

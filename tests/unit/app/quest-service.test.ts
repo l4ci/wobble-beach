@@ -48,7 +48,7 @@ function board(): QuestState {
   return state;
 }
 
-function fixture(existing = true) {
+function fixture(existing = true, guest = false) {
   let now = initialNow;
   const stats: Record<string, ProfileStats> = {
     p: {
@@ -67,6 +67,7 @@ function fixture(existing = true) {
   });
   const reportSave = vi.fn();
   const service = createQuestService({
+    guest: () => guest,
     getStats: id => stats[id],
     inventory: () => inventory,
     activeProfileId: () => stats.p ? 'p' : null,
@@ -171,6 +172,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 describe('quest runtime persistence', () => {
+  it('draws a guest new quests once the clock is right again; an account keeps its boards (#3165)', async () => {
+    for (const guest of [true, false]) {
+      const f = fixture(false, guest);
+      f.time(initialNow + 30 * 86400000);
+      await f.service.activate('p');
+      f.time(initialNow);
+      await f.service.activate('p');
+      expect(f.service.view('p').state?.daily.key).toBe(guest ? '2026-11-09' : '2026-12-09');
+      f.service.dispose();
+    }
+  });
+
   it('does not expose first assignments or capture them before a successful save', async () => {
     const f = fixture(false);
     const finish = deferNextSave(f);

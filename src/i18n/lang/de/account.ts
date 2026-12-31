@@ -27,6 +27,8 @@ export const deAccount = {
   "account.status.code-expired.hint": "Der Code ist abgelaufen, wurde schon verwendet oder gehört zu einem anderen Browser. Fordere eine neue Mail an.",
   "account.status.save-choice-pending": "Wähle zuerst deinen Spielstand",
   "account.status.save-choice-pending.hint": "Schließe die Spielstandauswahl ab und melde dich danach ab.",
+  "account.status.unsent-changes": "Letzte Änderung nicht gespeichert",
+  "account.status.unsent-changes.hint": "Melde dich erneut ab, um ohne sie zu gehen.",
   "account.status.error": "Das hat nicht geklappt",
   "account.status.error.hint": "Versuche es erneut oder fordere einen neuen Link an.",
   "account.status.email": "Prüfe deine E-Mail-Adresse",
