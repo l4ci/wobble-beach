@@ -31,7 +31,7 @@ interface Deps {
 }
 export interface AccountCloud extends AccountSaveActions {
   readonly repo: AccountRepository; readonly view: AccountSaveView;
-  connect(session: Identity | null): Promise<void>; signOut(): Promise<void>; hold(): Promise<void>; start(): Promise<void>;
+  connect(session: Identity | null): Promise<void>; signOut(): Promise<void>; unsentChange(): Promise<number | null>; hold(): Promise<void>; start(): Promise<void>;
   prepareDeletion(): Promise<boolean>; deviceSecret(): string | null; reactivate(): Promise<void>;
   /** Checks explicit logout before its server request, preserving a pending choice and its live session. */
   canSignOut(): boolean;
@@ -250,8 +250,21 @@ export function createAccountCloud(d: Deps): AccountCloud {
     status = repo.cloudState().disabled ? 'disabled' : 'signed-out'; changed();
     if (previousScope !== repo.scope) await notify('scope');
   }
-  async function refresh(): Promise<void> {
-    if (busy) { rerun = true; return; }
+  /** The latest pass; `unsentChange` waits for one that already runs. */
+  let running: Promise<void> = Promise.resolve();
+  function refresh(): Promise<void> {
+    if (busy) { rerun = true; return Promise.resolve(); }
+    const next = pass();
+    running = next.catch(() => undefined);
+    return next;
+  }
+  /** Sends what still waits, before a sign-out drops it. Null when the account has everything, else the generation that stays behind. */
+  async function unsentChange(): Promise<number | null> {
+    if (busy) await running;
+    if (pendingPush()) await refresh();
+    try { const state = repo.state(); return state?.dirty ? state.generation : null; } catch { return null; }
+  }
+  async function pass(): Promise<void> {
     if (!session || !token || holdFailed) return;
     if (repo.cloudState().disabled && !reactivating) { status = 'disabled'; changed(); return; }
     busy = true; const c = connection; const scope = repo.scope, epoch = repo.epoch;
@@ -406,7 +419,7 @@ export function createAccountCloud(d: Deps): AccountCloud {
     if (c === connection && token) await refresh();
     else if (rerun) { rerun = false; arm(0); }   // the identity changed meanwhile: its save read waited for this request
   }
-  return { repo, view, connect, canSignOut, signOut, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, online, refresh, resolve, newDevice,
+  return { repo, view, connect, canSignOut, signOut, unsentChange, hold, prepareDeletion, deviceSecret, reactivate: newDevice, resume, online, refresh, resolve, newDevice,
     guestImportNote: () => economyNote.live && economyNote.connection === connection,
     start: async () => { if (holdFailed) return; const root = repo.cloudState(); if (root.disabled || root.scope !== null || root.holdGuest || root.guestLinked) { await d.guest.pause(); return; } await d.guest.start(); },
   };

@@ -6,7 +6,7 @@ import type { Session } from '../game/state';
 import type { ScoredDeparture } from '../game/online-terminal';
 import type { SaveRepository, SaveResult } from '../storage/repository';
 import { questDepartureResult } from '../profile/settle';
-import { createQuestService } from './quest-service';
+import { createQuestService, type QuestServiceDeps } from './quest-service';
 import { questGiveUpResult, questInventory, questParticipants, questResult } from './quest-context';
 
 export interface QuestsDeps {
@@ -20,12 +20,13 @@ export interface QuestsDeps {
   visited?(profileId: string): void;
   /** The quests the player sees while the server owns the economy (#1549); see `QuestServiceDeps.server`. */
   server?(profileId: string): QuestState | null | undefined;
+  guest?: QuestServiceDeps['guest'];
 }
 
 export type Quests = ReturnType<typeof createQuests>;
 
 /** Subscribers can mount before bootstrap loads profiles. No activation or timer starts at construction. */
-export function createQuests({ S, repo, reportSave, visited, server }: QuestsDeps) {
+export function createQuests({ S, repo, reportSave, visited, server, guest }: QuestsDeps) {
   const foreground = () => typeof document !== 'undefined' && !document.hidden;
   const quests = createQuestService({
     getStats: id => S.profiles.some(p => p.id === id) ? S.stats[id] : undefined,
@@ -50,6 +51,7 @@ export function createQuests({ S, repo, reportSave, visited, server }: QuestsDep
     },
     reportSave,
     server,
+    guest,
     periodChanged: id => visited?.(id),
   });
   let initialized = false;

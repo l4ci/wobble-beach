@@ -174,7 +174,7 @@ const newProfileCase: LibraryCase = {
   },
 };
 
-// Invite friends (#1703, #2888): always under the list of the Friends screen. The port is a fixed view; Retry emits `referrals.refresh`.
+// Invite friends (#1703, #3180): the Invite tab of the Friends screen. The port is a fixed view; Retry emits `referrals.refresh`.
 const INVITE_CODE = 'K7MQ2XRA', INVITE_LINK = `https://wobble-beach.gg/?ref=${INVITE_CODE}`;
 /** Fixed invitation days (noon UTC), so the shown date does not depend on the run. */
 const inviteDay = (day: number): number => Date.UTC(2026, 10, day, 12);
@@ -192,22 +192,22 @@ const inviteSources = [src('friends.ts', 'mountFriends', '#fr-invite'), src('ref
 const inviteObligations = ['The reads, the reset on an account change and the reward announcement are covered by tests/unit/app/referral-ui.test.ts; the route `/profile/invite` by tests/unit/app/screen-routes.test.ts. Copy and Share hit the denied clipboard of the frame.'];
 const inviteCase = (id: string, title: string, description: string, expectations: StateExpectation[], mount: LibraryCase['mount']): LibraryCase =>
   ({ group: 'Screens', owners: ['m-friends'], capabilities: 'Real Friends screen and invite block over fixture ports.', ...decl(id), title: `Friends · Invite friends · ${title}`, description: `${description} ${NOTE}`, sources: inviteSources, obligations: inviteObligations, expectations, mount });
-async function mountInvite(fixture: FixtureContext, view: ReferralView, options: ScreenOptions = {}): Promise<{ open(tab?: 'friends' | 'requests'): void }> {
+async function mountInvite(fixture: FixtureContext, view: ReferralView, options: ScreenOptions = {}): Promise<{ open(tab?: 'friends' | 'requests' | 'invite'): void }> {
   const [{ mountFriends }, model] = await Promise.all([import('../../../src/ui/screens/friends'), screenModel(fixture, {
     profile: true, account: 'signed-in', referral: view, friends: { status: 'ready', reply: { friends: [], incoming: [], outgoing: [], allowRequests: true }, pending: [] }, ...options })]);
   const friends = mountFriends(cardRoot(), { ...model.ctx, home: { to: () => fixture.emit({ name: 'friends.back' }) } });
-  model.ctx.router.register(friends.def, friends.el); friends.open();
+  model.ctx.router.register(friends.def, friends.el); friends.open('invite');
   return friends;
 }
 const inviteMount = (view: ReferralView, options: ScreenOptions = {}) => async (fixture: FixtureContext): Promise<void> => { await mountInvite(fixture, view, options); };
 const inviteRow = (state: typeof INVITE_ROW_STATES[number]): string => `#fr-invite .ref-list .ref-row:nth-child(${INVITE_ROW_STATES.indexOf(state) + 1})`;
 const inviteCases: LibraryCase[] = [
-  inviteCase('profile-invite', 'empty', 'A signed-in account outside Purist sees the invite under the friends list. It shows the own link with Copy and Share; the bare code is only a label, there is no field to enter one. Nobody has joined yet.', [
+  inviteCase('profile-invite', 'empty', 'A signed-in account outside Purist has the Invite tab. It shows the own link in a read-only field with Copy, the QR code button and, where the device can share, Share; the bare code is only a label, there is no field to enter one. Nobody has joined yet.', [
     { state: 'shown', selector: '#fr-invite:not([hidden]) #fr-ref-intro', text: () => t('referral.intro') },
-    { state: 'link', selector: '#fr-ref-link:not([hidden]) #fr-ref-link-value', text: INVITE_LINK, absent: '#fr-invite input' },
+    { state: 'link', selector: '#fr-ref-link:not([hidden]) #fr-ref-url-box', value: INVITE_LINK, absent: '#fr-invite input:not([readonly])' },
     { state: 'link', selector: '#fr-ref-code', text: () => t('referral.code', { code: INVITE_CODE }) },
-    { state: 'link', selector: '#fr-ref-copy', text: () => t('referral.copy') },
-    { state: 'link', selector: '#fr-ref-share', text: () => t('referral.share') },
+    { state: 'link', selector: '#fr-ref-copy', text: () => t('online.status.copy') },
+    { state: 'link', selector: '#fr-ref-qr-open', text: () => t('referral.qr') },
     { state: 'empty', selector: '#fr-invite .ref-empty', text: () => t('referral.empty'), absent: '#fr-invite .ref-row' },
     { state: 'empty', selector: '#fr-invite .empty-state > .empty-icon[aria-hidden="true"] svg' },
   ], inviteMount(inviteView([]))),
@@ -232,16 +232,16 @@ const inviteCases: LibraryCase[] = [
     { state: 'signed-out', selector: '#m-friends .fr-pitch', absent: '#fr-invite:not([hidden])' },
   ], inviteMount(inviteView([]), { account: 'signed-out', friends: { status: 'off', reply: null, pending: [] } })),
   inviteCase('profile-invite-purist', 'Purist', 'Purist hides the invite, like the rest of the economy.', [
-    { state: 'purist', selector: '#fr-body .fr-status', absent: '#fr-invite:not([hidden])' },
+    { state: 'purist', selector: '#fr-body .fr-status', absent: '#fr-invite:not([hidden]), #fr-tab-invite' },
   ], inviteMount(inviteView([]), { purist: true })),
   inviteCase('profile-invite-toast', 'reward toast', 'At the next signed-in visit after a payout, a toast says how many invitations paid gold; its View button opens the Friends screen (the app opens it only in an idle menu); its × only closes it (#2646, states action-closed and action-merged-closed of feedback-toast). Purist suppresses the toast.', [
     { state: 'reward', selector: '#toast.show .achtoast .tt', text: () => t('referral.toast') },
     { state: 'reward', selector: '#toast.show .achtoast .ts', text: () => t('referral.toastSub', { n: 5 }) },
-    { state: 'opens-friends', selector: '#fr-tab-friends[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-action') },
+    { state: 'opens-friends', selector: '#fr-tab-invite[aria-selected=true]', absent: '#toast .toast-item', act: () => click('#toast .toast-action') },
   ], async fixture => {
     const { toast } = await import('../../../src/ui/components/toast');
     const friends = await mountInvite(fixture, inviteView([INVITE_ROWS.paid]));
-    toast(referralRewardToast(5, () => { fixture.emit({ name: 'referrals.open' }); friends.open('friends'); }, () => true));
+    toast(referralRewardToast(5, () => { fixture.emit({ name: 'referrals.open' }); friends.open('invite'); }, () => true));
   }),
 ];
 

@@ -31,6 +31,8 @@ export const ctxAccount = {
   'account.status.code-expired.hint': 'Error hint: code expired, already used, or belongs to another browser; request a new mail. ' + HINT,
   'account.status.save-choice-pending': 'Warning headline: logout is blocked until the player resolves the save-game choice (local versus account save). ' + STATUS,
   'account.status.save-choice-pending.hint': 'Warning hint: finish the save-game choice, then sign out. ' + HINT,
+  'account.status.unsent-changes': 'Warning headline: sign-out stopped because the latest change could not be sent to the account. ' + STATUS,
+  'account.status.unsent-changes.hint': 'Warning hint: pressing sign out a second time signs out and loses that change. ' + HINT,
   'account.status.error': 'Generic error headline for a failed account action. ' + STATUS,
   'account.status.error.hint': 'Generic error hint: retry or request a new link. ' + HINT,
   'account.status.email': 'Invalid email address headline, shown before sending and after a server email rejection. ' + STATUS,

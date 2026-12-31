@@ -306,8 +306,8 @@ const questCases: LibraryCase[] = [
   { ...decl('quests-pause'), title: 'Quests · pause opener and focus return', group: 'Screens', sources: [...sources, { file: 'src/ui/screens/pause.ts', symbol: 'mountPause' }], owners: ['m-pause'], description: NOTE, capabilities: NOTE, expectations: [{ state: 'entry', selector: '#p-quests:not([hidden])' }, { state: 'open', selector: '#m-quests-screen:not([hidden]) .quest-durable', act: () => click('#p-quests') }, { state: 'period-tabs', selector: '#m-quests-screen > .tab-head #goals-tabs[role=tablist]' }, { state: 'corner-close', selector: '#m-quests-screen > #quest-close.pclose' }, { state: 'closed', selector: '#p-quests', focused: true, absent: '#m-quests-screen:not([hidden])', act: () => click('#quest-close') }], mount: fixture => mount(fixture, 'daily', 'in-progress', true, 'pause') },
   ...QUEST_MATRIX.map(({ id, period, phase, size }): LibraryCase => ({
     ...decl(id), title: `Quests · ${period} · ${phase} · ${size}`, group: 'Screens', presentation: 'composition', cellHeight: 520, sources, owners: ['m-quests-screen'],
-    description: NOTE, obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.', 'Layout follows the selected viewport: one 54px row on desktop, times the menu factor (#2725; pick 1280×800, 1920×1080 or 2560×1440), progress under the name at 700px and below (390×844 shows the phone layout; quest-lines.spec.ts measures both).'], capabilities: NOTE,
-    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]`, ...(phase === 'claimable' ? { also: 'button.ach-claim[data-quest-claim][aria-label]' } : { also: phase === 'credited' ? '.quest-line[data-quest-status="credited"] svg.quest-check[aria-hidden="true"]' : '.quest-line .quest-ico[aria-hidden="true"] svg' }) }],
+    description: NOTE, obligations: ['Fixture state proves presentation; application settlement and persistence are tested separately.', 'Layout follows the selected viewport: one 76px row on desktop, a finished row lower, times the menu factor (#2725; pick 1280×800, 1920×1080 or 2560×1440); a narrow card (390×844) takes smaller sizes; quest-lines.spec.ts measures both.'], capabilities: NOTE,
+    expectations: [{ state: phase, selector: `[data-quest-period="${period}"] [data-quest-row][data-quest-status="${phase}"]`, ...(phase === 'claimable' ? { also: 'button.ach-claim[data-quest-claim][aria-label]' } : { also: phase === 'credited' ? '.quest-line[data-quest-status="credited"] svg.quest-check[aria-hidden="true"]' : phase === 'complete-pending' ? '.quest-line[data-quest-status="complete-pending"] svg.quest-saving[aria-hidden="true"]' : '.quest-line .quest-ico[aria-hidden="true"] svg' }) }],
     mount: fixture => mount(fixture, period, phase, size === 'mobile'),
   })),
   ...QUEST_EXTRA_STATES.map((phase): LibraryCase => ({
@@ -319,7 +319,7 @@ const questCases: LibraryCase[] = [
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
           : phase === 'reset-archived' ? [{ state: phase, selector: '#m-quests-screen .quest-previous' }]
             : phase === 'claim-offline' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row][data-quest-status="claimable"] button.ach-claim[data-quest-claim]:disabled[title][aria-label]' }]
-            : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-help .helpbtn' }]
+            : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-hit[aria-expanded="false"]' }]
               : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
                 : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: () => countdownLabel(phase) }]
@@ -327,18 +327,18 @@ const questCases: LibraryCase[] = [
     mount: fixture => mount(fixture, 'daily', phase, true),
   })),
   ...QUEST_HELP_KINDS.map((kind): LibraryCase => {
-    const panel = '[data-quest-row] .helppanel';
-    const openPanel = (): void => { const button = document.querySelector<HTMLButtonElement>('[data-quest-row] .helpbtn'); if (button?.getAttribute('aria-expanded') !== 'true') button?.click(); };
+    const panel = '[data-quest-row] .quest-more';
+    const openPanel = (): void => { const button = document.querySelector<HTMLButtonElement>('[data-quest-row] .quest-hit'); if (button?.getAttribute('aria-expanded') !== 'true') button?.click(); };
     // The crossed modes and the Custom line differ per kind; each kind's open state names what its rules draw.
     const what = `${panel}:not([hidden]) .hp-what`;
     const drawn = { event: what, run: what, 'run-wins': what, 'run-week': what, 'run-week-wins': what, standard: `${panel}:not([hidden]) .hp-cust .mode-icon`, points: `${panel}:not([hidden]) .hp-cust`, bot: `${panel}:not([hidden]) .hp-list li[data-mode="online"] .mode-cross`, custom: `${panel}:not([hidden]) .hp-cust .mode-icon`, completed: `${panel}:not([hidden]) .hp-list li[data-mode="bots"] .mode-cross` }[kind];
     return {
       ...decl(`quests-help-${kind}`), title: `Quests · help text · ${kind}`, group: 'Controls', presentation: 'atom', cellHeight: 420, sources, owners: ['quests'],
-      description: `Quest row with its help button, closed and open, for a ${kind} quest. The tooltip is the shared mountRichHelpTip; the crossed modes come from questModeRules.`,
+      description: `Quest row with its help, closed and open inside the row, for a ${kind} quest. A tap on the row toggles it; the crossed modes come from questModeRules.`,
        obligations: ['Fixture state proves presentation; the rule derivation is pinned by the quest-modes unit test.'], capabilities: NOTE,
       expectations: [
-        { state: 'closed', selector: `${panel}[hidden]`, also: '[data-quest-row] .helpbtn[aria-expanded="false"]' },
-        { state: 'open', selector: drawn, ...(kind === 'points' ? { text: () => t('quests.help.customAny'), absent: `${panel} .hp-list li[data-mode="custom"]` } : {}), also: '[data-quest-row] .helpbtn[aria-expanded="true"]', act: openPanel },
+        { state: 'closed', selector: `${panel}[hidden]`, also: '[data-quest-row] .quest-hit[aria-expanded="false"]' },
+        { state: 'open', selector: drawn, ...(kind === 'points' ? { text: () => t('quests.help.customAny'), absent: `${panel} .hp-list li[data-mode="custom"]` } : {}), also: '[data-quest-row] .quest-hit[aria-expanded="true"]', act: openPanel },
       ],
       mount: fixture => mount(fixture, kind === 'event' || kind.startsWith('run-week') ? 'weekly' : 'daily', `help-${kind}`, false),
     };
