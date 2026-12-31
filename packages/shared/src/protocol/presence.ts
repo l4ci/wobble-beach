@@ -24,6 +24,8 @@ export const PRESENCE_CONNECTIONS_MAX = 5;
 export const PRESENCE_MAX_BYTES = 256;
 
 export const CHALLENGE_TIMEOUT_MS = 20_000;
+/** An invite to a friend who was sent a message stays open this long, so the game can be opened from it (#3210). */
+export const CHALLENGE_AWAY_TIMEOUT_MS = 180_000;
 export const CHALLENGE_SENDS_PER_MINUTE = 5;
 export const CHALLENGE_RESERVATION_MS = 60_000;
 

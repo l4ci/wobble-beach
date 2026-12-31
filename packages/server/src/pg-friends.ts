@@ -200,6 +200,17 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       return e ? { publicId: e.public_id, friends: friends.rows.map(r => r.other), showStatus: e.show_status } : null;
     },
     async friendIds(accountId) { return (await pool.query<{ other: string }>(FRIEND_IDS, [accountId])).rows.map(r => r.other); },
+    async accountByPublicId(publicId) {
+      const r = await pool.query<{ account_id: string }>(`SELECT b.account_id FROM board_entries b
+        WHERE b.public_id = $1 AND b.name IS NOT NULL AND ${liveAccount('b.account_id')}`, [publicId]);
+      return r.rows[0]?.account_id ?? null;
+    },
+    async friendPublicIds(accountId) {
+      const r = await pool.query<{ account_id: string; public_id: string }>(`SELECT b.account_id, b.public_id FROM friendships f
+        JOIN board_entries b ON b.account_id = CASE WHEN f.account_lo = $1 THEN f.account_hi ELSE f.account_lo END
+        WHERE (f.account_lo = $1 OR f.account_hi = $1) AND b.name IS NOT NULL AND ${liveAccount('b.account_id')}`, [accountId]);
+      return new Map(r.rows.map(row => [row.account_id, row.public_id]));
+    },
     async hosts(viewer, accounts) {
       if (!accounts.length) return new Map<string, RoomHost>();
       const { rows } = await pool.query<{ account_id: string; name: string; country: string; show_status: boolean; friend: boolean }>(HOSTS, [viewer, accounts]);

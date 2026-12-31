@@ -13,6 +13,8 @@ export const SIGNAL_MAX_BYTES = 16 * 1024;
  * client's host wait reads this too and never outlasts the room.
  */
 export const SIGNAL_IDLE_MS = 5 * 60_000;
+/** Close code of a signaling socket whose seat a newer connection took (#3210): do not connect again with that seat. */
+export const SIGNAL_REPLACED = 4409;
 
 /** First start for a pair admitted before reset: 15s acceptance + 15s handshake + 15s scheduling margin. */
 export const EVENT_ADMISSION_GRACE_MS = 45_000;
@@ -70,7 +72,7 @@ export type EventSignalMetadata = { playlist?: WeeklyEventDescriptor; serverTime
 export type ServerMsg =
   /** `seat`: a secret token for the seat this client holds (the server always sends it); the server hands the freed seat back only to a `join` that carries it. */
   | ({ t: 'room'; code: string; seat?: string; /** This server takes `spectators` from its host. */ spectators?: true } & EventSignalMetadata)
-  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; ice?: IceServerEntry[]; /** As in `room`, for a host and for both players of a tournament match. */ spectators?: true } & EventSignalMetadata)
+  | ({ t: 'joined'; code: string; role: SignalRole; seat?: string; /** False: the join found the opponent seat empty. */ peer?: boolean; /** The host is away and was sent a message (#3210): wait this long for them. */ wait?: number; ice?: IceServerEntry[]; /** As in `room`, for a host and for both players of a tournament match. */ spectators?: true } & EventSignalMetadata)
   | ({ t: 'peer-joined'; ice?: IceServerEntry[] } & EventSignalMetadata)
   | { t: 'event-info'; playlist: WeeklyEventDescriptor; serverTime: number }
   | { t: 'playlist'; playlist: WeeklyEventDescriptor; serverTime: number }
@@ -101,7 +103,7 @@ const eventMetadata = { playlist: opt(isWeeklyEventDescriptor), serverTime: opt(
 const TAKES_SPECTATORS = opt(lit<true>(true));
 const SERVER_MSG: Check<ServerMsg> = tagged<ServerMsg, 't'>('t', {
   room: variant({ code: str(), seat: opt(str()), spectators: TAKES_SPECTATORS, ...eventMetadata }),
-  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), peer: opt((v): v is boolean => typeof v === 'boolean'), ice: opt(SIGNAL_ICE), spectators: TAKES_SPECTATORS, ...eventMetadata }),
+  joined: variant({ code: str(), role: lit<SignalRole>('host', 'guest'), seat: opt(str()), peer: opt((v): v is boolean => typeof v === 'boolean'), wait: opt((v): v is number => typeof v === 'number'), ice: opt(SIGNAL_ICE), spectators: TAKES_SPECTATORS, ...eventMetadata }),
   'peer-joined': variant({ ice: opt(SIGNAL_ICE), ...eventMetadata }),
   'event-info': variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),
   playlist: variant({ playlist: isWeeklyEventDescriptor, serverTime: timestamp }),

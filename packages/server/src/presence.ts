@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { createChallenges, type ChallengeCheck } from './challenges';
+import { createChallenges, type ChallengeAway, type ChallengeCheck } from './challenges';
 import type { Rooms } from './rooms';
 import { createTournamentInvites, type TourInviteCheck } from './tournament-invites';
 import type { TournamentRooms } from './tournament-rooms';
@@ -47,7 +47,15 @@ export interface PresenceOptions {
  */
 export interface Presence {
   /** Charge an attempt and capture an action for authoritative store validation; completion rechecks live state. */
-  prepareChallenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg): ChallengeCheck | null;
+  prepareChallenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg, away?: ChallengeAway, charged?: boolean): ChallengeCheck | null;
+  /** Charges one invite against the limit of the account; false, and `conn` is told so, when it is used up. */
+  chargeInvite(accountId: string, conn: PresenceConnection): boolean;
+  /** The account has the game open and visible: a hidden page closes its socket. */
+  watching(accountId: string): boolean;
+  /** The account is in a match. */
+  inMatch(accountId: string): boolean;
+  /** The connected account behind a public id. */
+  accountOf(publicId: string): string | undefined;
   /** Synchronous registry seam for already-authorized callers; network input uses prepareChallenge. */
   challenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg): void;
   /** Likewise for an invitation to a tournament room or its refusal (#2892). */
@@ -138,8 +146,15 @@ export function createPresence({ now, rooms, tours, matches = () => new Map(), g
     rooms: rooms ?? { reserveChallenge: () => ({ error: 'bad-request' }), hasChallengeReservation: () => false },
     account: publicId => byPublic.get(publicId),
     peer: id => { const e = entries.get(id); return e ? { publicId: e.publicId, connections: [...e.conns.keys()] } : undefined; },
-    eligible: (a, b) => {
+    eligible: (a, b, away) => {
       const x = entries.get(a), y = entries.get(b);
+      // A friend who was sent a message may be gone; the store has already said that the two are friends and show their status.
+      if (away && !y?.conns.size) {
+        if (!x || !x.showStatus || y?.showStatus === false) return 'unavailable';
+        if (!x.conns.size) return 'offline';
+        if (!x.friends.has(b)) return 'unavailable';
+        return raw(x) === 'match' ? 'busy' : undefined;
+      }
       if (!x || !y || !x.showStatus || !y.showStatus) return 'unavailable';
       if (!x.conns.size || !y.conns.size) return 'offline';
       if (!x.friends.has(b) || !y.friends.has(a)) return 'unavailable';
@@ -157,7 +172,11 @@ export function createPresence({ now, rooms, tours, matches = () => new Map(), g
   return {
     prepareTourInvite: (accountId, conn, msg) => invites.prepare(accountId, conn, msg),
     tourInvitesHeld: () => invites.held(),
-    prepareChallenge: (accountId, conn, msg) => challenges.prepare(accountId, conn, msg),
+    prepareChallenge: (accountId, conn, msg, away, charged) => challenges.prepare(accountId, conn, msg, away, charged),
+    chargeInvite: (accountId, conn) => challenges.charge(accountId, conn),
+    watching: accountId => (entries.get(accountId)?.conns.size ?? 0) > 0,
+    inMatch: accountId => { const e = entries.get(accountId); return !!e && raw(e) === 'match'; },
+    accountOf: publicId => byPublic.get(publicId),
     challenge: (accountId, conn, msg) => challenges.message(accountId, conn, msg),
     challengePauses: () => challenges.pairPauses(),
     connect(account, conn) {
@@ -179,6 +198,7 @@ export function createPresence({ now, rooms, tours, matches = () => new Map(), g
       }
       publish(e);
       challenges.recheck();
+      challenges.arrived(account.accountId, conn);
     },
     disconnect(accountId, conn, at = now()) {
       const e = entries.get(accountId);

@@ -33,8 +33,12 @@ export const isFriendPlayer: Check<FriendPlayer> = obj<FriendPlayer>(FRIEND_PLAY
  * sends `score`; it is optional on the wire so a client keeps reading a server from before #2329 (a rollback, or web and API
  * deployed apart), and shows no score then, never `0 : 0`.
  */
-export interface FriendRow extends FriendPlayer { score?: HeadToHead }
-export const isFriendRow: Check<FriendRow> = obj<FriendRow>({ ...FRIEND_PLAYER, score: opt(isHeadToHead) });
+export interface FriendRow extends FriendPlayer {
+  score?: HeadToHead;
+  /** An invite can reach this friend while they are offline (#3210); quiet hours do not count. Absent: the server sends no messages. */
+  offlineInvite?: boolean;
+}
+export const isFriendRow: Check<FriendRow> = obj<FriendRow>({ ...FRIEND_PLAYER, score: opt(isHeadToHead), offlineInvite: opt(bool) });
 
 /** An open request; `at` is when it was sent (epoch ms). */
 export interface FriendRequestRow { player: FriendPlayer; at: number }

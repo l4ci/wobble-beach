@@ -1360,7 +1360,7 @@ describe('migration 061 (feedback and bug reports, #3096)', () => {
   it('adds one empty table, changes no other, and its account rows go with the account', async () => {
     const files = await realFiles(), pool = await schemas.fresh();
     await migrate(pool, await dirWith(files.filter(f => f < '061')));
-    const columns = async () => (await pool.query("SELECT table_name,column_name,data_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema=current_schema() AND table_name<>'feedback_messages' ORDER BY 1,2")).rows;
+    const columns = async () => (await pool.query("SELECT table_name,column_name,data_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema=current_schema() AND table_name NOT IN ('feedback_messages','push_subscriptions') ORDER BY 1,2")).rows;
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('a@example.com') RETURNING id")).id as string, before = await columns();
     expect(await migrate(pool)).toEqual(files.filter(f => f >= '061'));
     expect(files).toContain('061_feedback_messages.sql');

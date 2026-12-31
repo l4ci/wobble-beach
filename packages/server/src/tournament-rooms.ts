@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
-  PLAYER_NAME_MAX, ROOM_CODE_ALPHABET, TOUR_CODE_LENGTH, TOUR_LOG_PARTS, TOUR_MIN_PLAYERS, TOUR_NO_SHOW_MS, TOUR_READY_MS, TOUR_RETURN_MS, clipPlayerName,
+  PLAYER_NAME_MAX, ROOM_CODE_ALPHABET, TOUR_CODE_LENGTH, TOUR_LOG_PARTS, TOUR_MIN_PLAYERS, TOUR_NO_SHOW_MS, TOUR_PUSH_WAIT_MS, TOUR_READY_MS, TOUR_RETURN_MS, clipPlayerName,
   type TourClientMsg, type TourEnd, type TourHow, type TourMatchView, type TourPlaces, type TourReport, type TourServerMsg, type TourSettings, type TourWatch, type WatchLook,
 } from '@wobble/shared';
 import type { PlayedMatch, PrizeClaim, PrizeResult } from './online-podium';
@@ -39,6 +39,8 @@ export interface TournamentRoomsOptions {
   verify(log: TourLog): Promise<0 | 1 | null>;
   /** Live watching of the matches (#2895), by the players of the same tournament; absent when it is off. */
   watch?: Pick<WatchHub, 'tourPass' | 'revoke' | 'tourMatches'>;
+  /** A message to a player's closed game (#3210); true when a push service accepted it. `token`: the room, `connected`: the player's page is here. */
+  message?(account: string, kind: 'start' | 'turn', token: string, connected: boolean): Promise<boolean>;
   /** Books the gold for first place; absent where the server books no gold. */
   prize?(claim: PrizeClaim): Promise<PrizeResult>;
 }
@@ -72,6 +74,7 @@ interface Duel {
   /** When a side last said that it still plays. */ plays: [number, number];
   /** The last question after the reconnect time was sent. */ asked: boolean;
   log: { side: 0 | 1; asked: number; parts: string[]; checking: boolean } | null;
+  /** Until when a side that was sent a message is waited for. */ hold: [number, number];
 }
 interface Told extends TourReport { at: number }
 interface Result { how: TourHow; score: [number, number]; sets: [number, number]; again: boolean }
@@ -108,7 +111,10 @@ function mayJoin(room: Room, who: TourWho): TourEnd | null {
 }
 
 /** Rooms and brackets of online tournaments (#2892), in memory. Every decision is the server's; the matches run between the two devices. */
-export function createTournamentRooms({ now, randomInt, reserve, verify, watch, prize }: TournamentRoomsOptions): TournamentRooms {
+/** The longest a match is held for a message that is not answered yet: the send timeout and the way to it. */
+export const TOUR_PUSH_SENDING_MS = 10_000;
+
+export function createTournamentRooms({ now, randomInt, reserve, verify, watch, prize, message }: TournamentRoomsOptions): TournamentRooms {
   const rooms = new Map<string, Room>();
   const seats = new Map<TourConn, { room: Room; player: Player }>();
   let runs = 0;
@@ -203,7 +209,9 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
    */
   function deadline(room: Room, m: TourTreeMatch, d: Duel): number {
     const back = pairOf(room, m).map(p => (p.goneAt === null ? -Infinity : p.goneAt + TOUR_RETURN_MS)), last = Math.max(...back);
-    return last === -Infinity ? d.until : Math.min(last, Math.max(d.until, ...back.filter((_, i) => d.ready[i])));
+    const usual = last === -Infinity ? d.until : Math.min(last, Math.max(d.until, ...back.filter((_, i) => d.ready[i])));
+    // Whoever was sent a message and is not ready yet has the time to open the game.
+    return Math.max(usual, ...d.hold.filter((_, i) => !d.ready[i]));
   }
   /** Who advances at that moment: the only player who is there, else the only one of two who is ready. */
   function present(room: Room, m: TourTreeMatch, d: Duel): 0 | 1 | null {
@@ -225,9 +233,26 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
     m.winner = side === null ? null : side === 0 ? m.a! : m.b!;
     m.done = true;
   }
-  /** Follows every result: new pairs get their time to be ready, whoever gave up loses at once. */
-  function advance(room: Room): void {
-    const tour = room.tour!;
+  /** Tells `p` that the tournament starts or that a match waits; a match of `p` then waits longer when a message went out. */
+  function call(room: Room, p: Player, kind: 'start' | 'turn'): void {
+    const account = p.who.account;
+    if (!message || !account || p.out) return;
+    const i = room.players.indexOf(p), waiting = [...room.duels].find(([m]) => m.a === i || m.b === i);
+    // The match is held while the message is on its way: the player must not lose before the push service has answered.
+    const side = waiting?.[0].a === i ? 0 : 1, held = waiting && !waiting[1].hold[side] ? waiting : undefined;
+    if (held) held[1].hold[side] = now() + TOUR_PUSH_SENDING_MS;
+    const answered = (sent: boolean): void => {
+      if (!held) return;
+      const [m, d] = held;
+      if (room.duels.get(m) !== d || d.st !== 'ready') return;
+      d.hold[side] = sent ? now() + TOUR_PUSH_WAIT_MS : 0;
+      tell(room, bracketMsg(room));
+    };
+    void message(account, kind, room.token, p.conn !== null).then(answered, () => { answered(false); console.warn('push: tournament message failed'); });
+  }
+  /** Follows every result: new pairs get their time to be ready, whoever gave up loses at once. `start`: the first call of a tournament. */
+  function advance(room: Room, start = false): void {
+    const tour = room.tour!, before = new Set(room.duels.keys());
     for (let moved = true; moved;) {
       moved = false;
       resolveTree(tour);
@@ -244,6 +269,9 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
       if (prize && winner && account) room.prize = { winner, claim: { winner: account, matches: room.played, since: room.startedAt, at: room.doneAt }, ask: room.doneAt, gold: null, failed: false };
     }
     show(room);
+    // One message at the start, then one per new match.
+    if (start) for (const p of room.players) call(room, p, 'start');
+    else for (const m of room.duels.keys()) if (!before.has(m)) for (const p of pairOf(room, m)) call(room, p, 'turn');
   }
   const tellPrize = (room: Room): void => { if (room.prize?.gold) room.prize.winner.conn?.send({ t: 'prize', gold: room.prize.gold }); };
   /** Asks for the gold of first place until the answer is final; a store that fails is asked again. */
@@ -261,7 +289,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
       if (got.kind === 'paid') { p.gold = got.gold; tellPrize(room); }
     });
   }
-  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, code: '', score: [0, 0], sets: [0, 0], began: now(), heard: now(), checked: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null });
+  const fresh = (again: boolean): Duel => ({ st: 'ready', ready: [false, false], until: now() + TOUR_READY_MS + TOUR_NO_SHOW_MS, again, run: 0, code: '', score: [0, 0], sets: [0, 0], began: now(), heard: now(), checked: now(), reports: [null, null], seeds: [null, null], lost: [false, false], plays: [-Infinity, -Infinity], asked: false, log: null, hold: [0, 0] });
   /** No result both devices stand for: one repeat, then the lot decides. */
   function repeat(room: Room, m: TourTreeMatch, d: Duel): void {
     if (d.again) settle(room, m, randomInt(2) === 0 ? 0 : 1, 'drawn');
@@ -349,7 +377,7 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
     room.tour = newTournament();
     room.tour.players = room.players.map(p => ({ name: p.look.name }) as Tournament['players'][number]);
     buildTree(room.tour, seeds);
-    advance(room);
+    advance(room, true);
   }
 
   return {
@@ -405,6 +433,8 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
         const m = tour.order[msg.match], d = m && room.duels.get(m), side = m ? sideOf(room, m, player) : null;
         if (!m || !d || d.st !== 'ready' || side === null || d.ready[side]) return;
         d.ready[side] = true;
+        // Somebody who was waited for is here: the other player gets a fresh time to press Ready.
+        if (d.hold[side]) d.until = Math.max(d.until, now() + TOUR_READY_MS + TOUR_NO_SHOW_MS);
         if (!begin(room, m, d)) show(room);
         return;
       }

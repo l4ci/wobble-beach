@@ -1,0 +1,43 @@
+import { bool, exact, lit, obj, opt, str, type Check } from './check';
+
+/** The switches a player has per device (#3210). A later type (#3211) is added here; stored choices need no migration. */
+export const PUSH_SWITCHES = ['invite', 'ready', 'friend', 'tournament'] as const;
+export type PushSwitch = (typeof PUSH_SWITCHES)[number];
+/** What one message is about; the service worker and the client read it from the payload. */
+export type PushType = 'invite' | 'ready' | 'friend-request' | 'friend-accepted' | 'tournament-start' | 'tournament-turn' | 'test';
+/** The decrypted payload. `url` is relative to the game's origin. */
+export interface PushPayload { type: PushType; title: string; body: string; url: string }
+
+/** `enabled` is the main switch of the device; off keeps the other choices. `quiet`: no message from 22:00 to 8:00. */
+export interface PushSettings { enabled: boolean; types: Record<PushSwitch, boolean>; quiet: boolean }
+/** Whether a switch is on before the player chose, per type; a later type may start off (#3211). */
+export const PUSH_DEFAULTS: Record<PushSwitch, boolean> = { invite: true, ready: true, friend: true, tournament: true };
+export const defaultPushSettings = (): PushSettings => ({ enabled: true, types: { ...PUSH_DEFAULTS }, quiet: true });
+export const isPushSettings: Check<PushSettings> = exact<PushSettings>({
+  enabled: bool,
+  types: exact<Record<PushSwitch, boolean>>({ invite: bool, ready: bool, friend: bool, tournament: bool }),
+  quiet: bool,
+});
+
+/** Longest push service address the server stores. */
+export const PUSH_ENDPOINT_MAX = 1024;
+const endpoint = str(1, PUSH_ENDPOINT_MAX);
+
+/**
+ * `PUT /account/push/subscription`: what `PushManager.subscribe` gave (keys as base64url), the language of the texts and the
+ * IANA time zone for the quiet hours. Without `settings` the stored choices stay (a new device starts with the defaults).
+ */
+export interface PushSubscriptionWrite { endpoint: string; p256dh: string; auth: string; lang: string; timeZone: string; settings?: PushSettings }
+export const isPushSubscriptionWrite: Check<PushSubscriptionWrite> = exact<PushSubscriptionWrite>({
+  endpoint, p256dh: str(1, 128), auth: str(1, 64), lang: str(2, 8), timeZone: str(1, 64), settings: opt(isPushSettings),
+});
+/** Body of the delete and the test routes. */
+export interface PushEndpoint { endpoint: string }
+export const isPushEndpoint: Check<PushEndpoint> = exact<PushEndpoint>({ endpoint });
+/** `POST /account/push/hosting`: the seat token of the room this player opened, so a join can be told to them. */
+export interface PushHosting { seat: string }
+export const isPushHosting: Check<PushHosting> = exact<PushHosting>({ seat: str(1, 64) });
+
+/** `GET /account/push`. `on: false`: the server has no keys. `subscription`: the choices of the device this session saved. */
+export interface PushState { on: boolean; key?: string; subscription?: PushSettings }
+export const isPushState: Check<PushState> = obj<PushState>({ on: lit(true, false), key: opt(str(1, 128)), subscription: opt(isPushSettings) });

@@ -95,6 +95,16 @@ export function friendsContract(name: string, make: () => Promise<Harness>, seed
       expect((await f.store.friends.list(ben.proof.accountId)).friends[0]).toEqual({ publicId: ann.id, name: 'ann', country: 'DE', level: levelFor(5000), look: null, score: NO_SCORE });
     });
 
+    it('3210 names the public ids of the accepted friends by account, without open requests', async () => {
+      const f = await make();
+      const ann = await account(f, 'ann'), ben = await account(f, 'ben'), cid = await account(f, 'cid');
+      await f.store.friends.send(ann.proof.accountId, ben.id, now(f));
+      await f.store.friends.accept(ben.proof.accountId, ann.id, now(f));
+      await f.store.friends.send(cid.proof.accountId, ann.id, now(f));
+      expect([...await f.store.friends.friendPublicIds(ann.proof.accountId)]).toEqual([[ben.proof.accountId, ben.id]]);
+      expect([...await f.store.friends.friendPublicIds(cid.proof.accountId)]).toEqual([]);
+    });
+
     it('refuses a request to oneself, a second request, a request to a friend, and an unknown id', async () => {
       const f = await make();
       const ann = await account(f, 'ann'), ben = await account(f, 'ben');
