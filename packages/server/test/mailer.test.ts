@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LANGS } from '@wobble/shared/languages';
 import { loadSmtpConfig, smtpMailer } from '../src/mailer';
+import { describeMailError } from '../src/error-log';
 
 const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn(async (_message: { subject: string; text: string; html?: string }) => ({ accepted: ['player@example.com'] })) }));
 vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail, close() {} }) } }));
@@ -129,4 +130,11 @@ describe('branded single-language mail', () => {
       expect(() => smtpMailer({ ...config, publicOrigin })).toThrow('PUBLIC_ORIGIN');
     }
   });
+});
+
+it('3155 describes a mail fault by class, code, SMTP status and command only', () => {
+  const fault = Object.assign(new Error('550 <p@example.com>'), { code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO', response: 'p@example.com' });
+  expect(describeMailError(fault)).toBe('Error [EENVELOPE] smtp=550 command=RCPT TO');
+  expect(describeMailError(Object.assign(new Error('x'), { code: 'p@example.com', command: 'p@example.com' }))).toBe('Error');
+  expect(describeMailError('p@example.com')).toBe('non-error value thrown');
 });

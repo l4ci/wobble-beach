@@ -1387,3 +1387,13 @@ describe('match results: the offline time budget of a profile (#3168)', () => {
     expect((await send(ids[2]!)).json()).toMatchObject({ status: 'accepted' });
   });
 });
+
+it('3155 a failed match sweep reaches the log', async () => {
+  const { store } = memoryWorld();
+  store.matches.settleDue = async () => { throw Object.assign(new Error('secret detail'), { code: '53100' }); };
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await testApp({ store, hashSecret: s => s, newSecret: () => 'x', matches: { enabled: true, sweepMs: 5 } });
+  closers.push(() => app.close());
+  await vi.waitFor(() => expect(log).toHaveBeenCalledWith('match sweep failed: Error [53100]'));
+  log.mockRestore();
+});

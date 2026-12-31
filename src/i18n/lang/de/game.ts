@@ -36,7 +36,7 @@ export const deGame = {
   'reaction.sad': 'Traurig',
   'reaction.wave': 'Winken',
   'reaction.target': 'Volltreffer',
-  'hud.mouseLocked': 'Maus gecaptured: bewegen = laufen, Klick = springen · Esc gibt die Maus frei',
+  'hud.mouseLocked': 'Maus ist im Spiel: bewegen = laufen, Klick = springen · Esc gibt sie frei',
   'toast.cloudFailing': 'Cloud-Sicherung gerade nicht möglich, lokal gespeichert',
   'toast.saveFailed': 'Speichern fehlgeschlagen',
   'toast.resultNotSaved': 'Ergebnis nicht gespeichert',

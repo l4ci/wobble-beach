@@ -37,7 +37,7 @@ export const trGame = {
   "reaction.sad": "Üzgün",
   "reaction.wave": "El sallama",
   "reaction.target": "Tam isabet",
-  "hud.mouseLocked": "Fare yakalandı: hareket = koş, tık = zıpla · Esc fareyi bırakır",
+  "hud.mouseLocked": "Fare oyunda: hareket = koş, tık = zıpla · Esc fareyi bırakır",
   "toast.cloudFailing": "Bulut yedeği şu an yok, yerelde kaydedildi",
   "toast.saveFailed": "Kaydedilemedi",
   "toast.resultNotSaved": "Sonuç kaydedilmedi",

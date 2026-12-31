@@ -7,6 +7,7 @@ import { sameHash, type AuthStore } from '../auth-store';
 import { requestedMailLang, type Mailer } from '../mailer';
 import { newLoginCode } from '../login-code';
 import { SESSION_COOKIE as COOKIE, LOGIN_COOKIE, cookieSecret, loginRequestSecret } from '../http/auth';
+import { describeMailError } from '../error-log';
 export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Mailer;
   /** Refused by `buildApp`: the server clock is `AppDeps.now` (#1506). */
   now?: never;
@@ -42,7 +43,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     await auth.store.issue({hash:hash(token),email,accountId:account?.accountId??null,expiresAt:now()+policy.loginTtlMs,requestHash:hash(requestSecret),codeHash:codeHash(requestSecret,code)},now());
     // Legacy callers omit locale; supplied tags use only public registry entries.
     try { await auth.mailer.sendLogin(email,`${policy.origin}/#account-token=${encodeURIComponent(token)}&account-hint=${encodeURIComponent(maskedEmail(email))}`,'login',code,requestedMailLang(body?.lang)); }
-    catch { return reply.code(503).send({error:'account-unavailable'}); }
+    catch (e) { console.error(`mail send failed (sign-in): ${describeMailError(e)}`); return reply.code(503).send({error:'account-unavailable'}); }
     return reply.header('Set-Cookie',loginCookie(requestSecret)).code(202).send({status:'sent'});
   });
   /** Marks the account as in use and returns its `previousVisit` for the session reply; empty when there is none. A failing write never fails the request. */
@@ -124,7 +125,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     const email=await auth.store.issueSignOutOthers(proof,signOutCodeHash(secret,code),now()+policy.loginTtlMs);
     if (!email) return reply.code(401).send({error:'unauthorized'});
     try { await auth.mailer.sendSignOutCode(email,code,requestedMailLang(body.lang)); }
-    catch { return reply.code(503).send({error:'account-unavailable'}); }
+    catch (e) { console.error(`mail send failed (sign-out-others): ${describeMailError(e)}`); return reply.code(503).send({error:'account-unavailable'}); }
     return reply.code(202).send({status:'sent'});
   });
   // A refused code answers 403 or 429, never 401: the client reads a 401 as a lost session.

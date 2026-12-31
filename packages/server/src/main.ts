@@ -7,7 +7,7 @@ import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
 import { loadClockAlign, loadFeedback, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytest, loadPlaytestVotes, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
-import { createPool, migrate, MigrationError } from './db';
+import { createPool, migrate, MigrationError, probeWrite } from './db';
 import { describeError } from './error-log';
 import { pgStore } from './pg-store';
 import { pgAuthStore } from './pg-auth-store';
@@ -61,6 +61,7 @@ const app = await buildApp({
   cloudReady:()=>cloudReady,
   ...(process.env.APP_VERSION?{version:process.env.APP_VERSION}:{}),
   ping:async()=>{await pool.query('SELECT 1');},
+  probeWrite:()=>probeWrite(pool),
   requestLog:line=>console.info(line),
   ...(journalPath?{deletion:{journalPath}}:{}),
   auth: { store: pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs }), policy: loadAuthPolicy(process.env), mailer },

@@ -37,7 +37,7 @@ export const plGame = {
   'reaction.sad': 'Smutek',
   'reaction.wave': 'Machanie',
   'reaction.target': 'W dziesiątkę',
-  'hud.mouseLocked': "Mysz przechwycona: ruch = bieg, kliknięcie = skok · Esc uwalnia kursor",
+  'hud.mouseLocked': "Mysz w grze: ruch = bieg, kliknięcie = skok · Esc ją uwalnia",
   'toast.cloudFailing': "Chmura niedostępna, zapisano lokalnie",
   'toast.saveFailed': "Błąd zapisu",
   'toast.resultNotSaved': "Wynik nie został zapisany",
