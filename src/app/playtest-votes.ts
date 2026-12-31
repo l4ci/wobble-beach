@@ -2,7 +2,7 @@ import { isMovesRules, MOVES_STANDARD, sameMoves, type MovesRules } from '../con
 import type { InputDevice } from '../config/types';
 import { KEYS } from '../storage/keys';
 import type { PlaytestFeedback, PlaytestFeedbackPort } from '../ui/contracts/playtest';
-import { isPlaytestSet, isPlaytestState, PLAYTEST_COMMENT_MAX, PLAYTEST_VOTE_MOVES, ROUTES, type PlaytestDevice, type PlaytestMatch, type PlaytestThumbs, type PlaytestVoteMessage } from '@wobble/shared/protocol';
+import { isPlaytestSet, isPlaytestState, replaceControlChars, cutText, PLAYTEST_COMMENT_MAX, PLAYTEST_VOTE_MOVES, ROUTES, type PlaytestDevice, type PlaytestMatch, type PlaytestThumbs, type PlaytestVoteMessage } from '@wobble/shared/protocol';
 import { requestDeadline } from './request-deadline';
 
 /** The card waits this long at most for the server's word on the votes. */
@@ -50,7 +50,7 @@ const thumbsOf = (v: unknown): PlaytestThumbs => {
 };
 /** Line breaks stay; every other control character becomes a space, which is all the server accepts. */
 // eslint-disable-next-line no-control-regex
-const clean = (text: string): string => text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, PLAYTEST_COMMENT_MAX);
+const clean = (text: string): string => cutText(replaceControlChars(text.replace(/\r\n?/g, '\n'), ' ').trim(), PLAYTEST_COMMENT_MAX);
 
 /** The player's opinion on the moves (#2982): when to ask, what this device said last, and the way to the server. Loads with the playtest card. */
 export function createPlaytestVotes(d: PlaytestVotesDeps): PlaytestFeedbackPort {

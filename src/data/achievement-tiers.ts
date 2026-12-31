@@ -1,7 +1,7 @@
 import { ARENAS } from '../config/arenas';
 import type { ProfileStats } from '../config/types';
 import { completeSets } from './cosmetic-sets';
-import { ACH_HIDDEN_GOLD, ACH_REPORTED_HIDDEN_GOLD, ACH_REPORTED_TIER_GOLD, ACH_TIER_GOLD } from './economy';
+import { ACH_HIDDEN_GOLD, ACH_REPORTED_HIDDEN_GOLD, ACH_REPORTED_TIER_GOLD, ACH_SETS_TIER_GOLD, ACH_TIER_GOLD } from './economy';
 import { WARDROBE_PAID_TOTAL, wardrobeOwned } from './items';
 import { runWins } from './run-wins';
 
@@ -20,20 +20,15 @@ export interface OwnedCounts { wardrobe: number; sets: number }
 const NO_OWNED: OwnedCounts = { wardrobe: 0, sets: 0 };
 export const ownedCounts = (inventory: readonly string[]): OwnedCounts => ({ wardrobe: wardrobeOwned(inventory), sets: completeSets(inventory) });
 
-/**
- * Steps of the sets achievement: 1, 5 and all `total` sets, ascending and without duplicates. A step at or above the total
- * is left out (with 2 sets: 1 and 2), so no step is unreachable; the 5 step appears once a sixth set exists.
- */
-export function setTiers(total: number): number[] {
-  return [...new Set([1, 5, total])].filter(n => n >= 1 && n <= total);
-}
+/** Complete sets per step of the sets achievement (#3166). Its gold per step is `ACH_SETS_TIER_GOLD` (data/economy). */
+export const SETS_STEPS: readonly number[] = [1, 5, 20, 50];
 
 /**
- * The set count the sets achievement's steps are cut for: the two sets of #1282, so the steps stay 1 and 2. #1686 added sets
- * without moving the steps, because a new step pays gold and that is an economy change for the maintainer to make; until then
- * `setTiers(COSMETIC_SETS.length)` is not the table.
+ * Until #3166 the second step stood at 2 sets. Claims are stored as step numbers, so a claim of that step is a claim of
+ * today's second step: it paid the same gold, and the step stays reached while the profile still owns those 2 sets.
+ * A claim from another profile of the account does not lift a profile without them.
  */
-export const SETS_ACHIEVEMENT_TOTAL = 2;
+const keptSetsStep = (st: ProfileStats, owned: OwnedCounts): number => ((st.achClaims?.sets ?? 0) >= 2 && owned.sets >= 2 ? 2 : 0);
 
 export interface AchievementTiers {
   readonly id: string;
@@ -51,9 +46,13 @@ export interface AchievementTiers {
   readonly thresholds: readonly number[];
   /** `owned`: counts from the inventory, which is not part of the stats, so the caller passes them. */
   val(st: ProfileStats, owned?: OwnedCounts): number;
+  /** A tier that stays reached although the value is below its threshold, after the thresholds moved. */
+  floor?(st: ProfileStats, owned: OwnedCounts): number;
+  /** Gold per tier where it has its own numbers; otherwise `ACH_TIER_GOLD`. */
+  readonly gold?: readonly number[];
 }
 
-const tiers = (id: string, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, flags: { hidden?: boolean; fromInventory?: boolean; reported?: boolean; notInRun?: boolean } = {}): AchievementTiers =>
+const tiers = (id: string, thresholds: readonly number[], val: (st: ProfileStats, owned: OwnedCounts) => number, flags: Pick<AchievementTiers, 'hidden' | 'fromInventory' | 'reported' | 'notInRun' | 'floor' | 'gold'> = {}): AchievementTiers =>
   ({ id, ...flags, thresholds, val: (st, owned = NO_OWNED) => val(st, owned) });
 const GOLD_EARNED = [500, 5000, 25000, 100000];
 /**
@@ -88,7 +87,7 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
   tiers('runwins', [1, 10, 100], runWins),
   tiers('goldearned', GOLD_EARNED, goldEarned),
   tiers('wardrobe', [5, 15, 30, WARDROBE_PAID_TOTAL], (_st, owned) => owned.wardrobe, { fromInventory: true }),
-  tiers('sets', setTiers(SETS_ACHIEVEMENT_TOTAL), (_st, owned) => owned.sets, { fromInventory: true }),
+  tiers('sets', SETS_STEPS, (_st, owned) => owned.sets, { fromInventory: true, floor: keptSetsStep, gold: ACH_SETS_TIER_GOLD }),
   tiers('invites', [5], st => (st.linkJoins || []).length),
   tiers('rematch', [1], st => secret(st, 'rematch')),
   tiers('houserules', [1], st => secret(st, 'houserules')),
@@ -116,9 +115,9 @@ export const ACH_TIERS: readonly AchievementTiers[] = [
 ];
 
 /** `owned`: inventory counts (`ownedCounts`). Callers whose action cannot change the inventory may omit them: both snapshots then read 0. */
-export function achTier(a: Pick<AchievementTiers, 'thresholds' | 'val'>, st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
+export function achTier(a: Pick<AchievementTiers, 'thresholds' | 'val' | 'floor'>, st: ProfileStats, owned: OwnedCounts = NO_OWNED): number {
   const v = a.val(st, owned);
-  return a.thresholds.filter(n => v >= n).length;
+  return Math.max(a.thresholds.filter(n => v >= n).length, a.floor?.(st, owned) ?? 0);
 }
 
 const REPORTED: ReadonlySet<string> = new Set(ACH_TIERS.filter(a => a.reported).map(a => a.id));
@@ -129,8 +128,9 @@ export const achReported = (id: string): boolean => REPORTED.has(id);
  * Gold of tier `tier` (1-based) of `a` (data/economy `ACH_TIER_GOLD`, #2937 for the reported ones); a tier it does not have pays 0.
  * `kept`: a reported achievement pays its amount of before #2937 up to this tier.
  */
-export function achTierGold(a: Pick<AchievementTiers, 'id' | 'hidden' | 'thresholds'>, tier: number, kept = 0): number {
+export function achTierGold(a: Pick<AchievementTiers, 'id' | 'hidden' | 'thresholds' | 'gold'>, tier: number, kept = 0): number {
   if (tier < 1 || tier > a.thresholds.length) return 0;
   if (achReported(a.id) && tier > kept) return a.hidden ? ACH_REPORTED_HIDDEN_GOLD : ACH_REPORTED_TIER_GOLD;
-  return a.hidden ? ACH_HIDDEN_GOLD : ACH_TIER_GOLD[Math.min(tier, ACH_TIER_GOLD.length) - 1]!;
+  const table = a.gold ?? ACH_TIER_GOLD;
+  return a.hidden ? ACH_HIDDEN_GOLD : table[Math.min(tier, table.length) - 1]!;
 }

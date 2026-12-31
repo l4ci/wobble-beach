@@ -76,3 +76,19 @@ test('question for a rating: Tab goes over the faces to Not now, then to the eve
   expect(order.slice(0, 5)).toEqual(['ra-rate-2', 'ra-rate-3', 'ra-rate-4', 'ra-rate-5', 'ra-later']);
   expect(['m-event', 'm-again']).toContain(order[5]);
 });
+
+// #3206: typing past `maxlength` must not leave half of an emoji; the game's own cut covers only what it sends.
+for (const [id, state, field] of [['feedback-form', 'as-account', '#fb-text'], ['playtest-question', 'empty', '#pq-text']] as const) {
+  test(`3206 ${id}: an emoji at the maxlength leaves no half of it in the field`, async ({ page }) => {
+    await openVerifiedFrame(page, id, state, 'noon', { locale: 'en' });
+    const text = page.locator(field), max = Number(await text.getAttribute('maxlength'));
+    for (const emoji of ['\u{1F3D0}', '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}']) {
+      await text.fill('x'.repeat(max - 1));
+      await text.press('End');
+      await page.keyboard.insertText(emoji);
+      const value = await text.inputValue();
+      expect(value.length).toBeLessThanOrEqual(max);
+      expect(value).not.toMatch(/\p{Surrogate}/u);
+    }
+  });
+}

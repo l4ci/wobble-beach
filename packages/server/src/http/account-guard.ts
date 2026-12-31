@@ -1,4 +1,4 @@
-import { ROUTES, previousSavePath } from '@wobble/shared';
+import { ROUTES } from '@wobble/shared';
 import { createHmac, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DepsOf } from '../app';
@@ -38,7 +38,6 @@ const passiveRoutes = new Set([
   ROUTES.leaderboard, ROUTES.publicProfile, ROUTES.accountReferrals, ROUTES.accountReplays,
   ROUTES.accountReplayRead, ROUTES.accountHeartbeat, ROUTES.matchPublicId,
 ].map(route => `${route.method} ${route.path}`));
-for (const route of [ROUTES.accountSavesRead, ROUTES.accountSavesPoll]) passiveRoutes.add(`GET ${previousSavePath(route.path)}`);
 
 /** Decorates `app.accountGuard` and adds the session check of mutating requests. Register it before any route. */
 export function registerAccountGuard(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'deviceBySecretHash'>): void {

@@ -1,4 +1,5 @@
 /** The moves of the running playtest (#2982). A new playtest changes this list, the columns of `playtest_votes` and the client's texts. */
+import { hasControlChar } from './free-text';
 export const PLAYTEST_VOTE_MOVES = ['crouch', 'spike', 'dive'] as const;
 /** How the player steered in the match before the vote. `keyboard` includes the mouse, `touch` includes tilt. */
 export const PLAYTEST_DEVICES = ['keyboard', 'touch', 'gamepad'] as const;
@@ -27,8 +28,6 @@ export interface PlaytestVoteMessage {
 export const isPlaytestSetNo = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0 && v < 2 ** 31;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f]/;
 export const isPlaytestVotes = (v: unknown): v is PlaytestThumbs =>
   plain(v) && Object.entries(v).every(([move, thumb]) => (PLAYTEST_VOTE_MOVES as readonly string[]).includes(move) && (thumb === 'up' || thumb === 'down'));
 const KEYS = ['id', 'device', 'mode', 'votes', 'comment'];
@@ -41,7 +40,7 @@ export function isPlaytestVoteMessage(v: unknown): v is PlaytestVoteMessage {
     && typeof v.id === 'string' && UUID.test(v.id)
     && (PLAYTEST_DEVICES as readonly unknown[]).includes(v.device) && (PLAYTEST_MATCHES as readonly unknown[]).includes(v.mode)
     && isPlaytestVotes(v.votes)
-    && typeof v.comment === 'string' && v.comment.length <= PLAYTEST_COMMENT_MAX && !CONTROL.test(v.comment);
+    && typeof v.comment === 'string' && v.comment.length <= PLAYTEST_COMMENT_MAX && !hasControlChar(v.comment);
 }
 
 /** A set of numbers of the moves (#3065). Only the shape is checked here; the ranges are the simulation's (`isMovesRules`). */

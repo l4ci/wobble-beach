@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { ROUTES, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite, type BoardCountryLocked, type BoardEntry } from '@wobble/shared';
+import { ROUTES, isBoardEntryWrite, isBoardVisibilityWrite, type BoardCountryLocked, type BoardEntry } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import type { AccountProof } from '../account-save-store';
 import { CountryLockedError } from '../board-entry-store';
@@ -42,6 +42,4 @@ export function boardEntryRoutes(app:FastifyInstance,deps:DepsOf<'hashSecret','a
     })();
   }));
   app.put(ROUTES.boardEntryVisibility.path,options,(req,reply)=>run(req,reply,(proof,device)=>isBoardVisibilityWrite(req.body)?store.setVisibility(proof,device,req.body.visibility):null));
-  // Clients from before #2325 T3 send `hidden`; kept for one release, then removed with the reply's `hidden`.
-  app.put(ROUTES.boardEntryHidden.path,options,(req,reply)=>run(req,reply,(proof,device)=>isBoardHiddenWrite(req.body)?store.setVisibility(proof,device,req.body.hidden?'private':'public'):null));
 }

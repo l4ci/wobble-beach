@@ -88,7 +88,7 @@ describe('2322 GET /leaderboard without an account', () => {
       ids.push(id);
       seeded.seed(id, { rating: 1500 - 100 * i, games: 12 }, now);
       expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryWrite.path, headers: a.headers, payload: { profileId: `prof-${name}`, name: `Board ${name}`, country, chosen: false } })).statusCode).toBe(200);
-      if (name === 'ben') expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: a.headers, payload: { hidden: true } })).statusCode).toBe(200);
+      if (name === 'ben') expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryVisibility.path, headers: a.headers, payload: { visibility: 'private' } })).statusCode).toBe(200);
     }
     const read = (query = '') => app.inject({ method: 'GET', url: ROUTES.leaderboard.path + query });
     return { app, store, seeded, ids, read, advance: (ms: number) => { now += ms; }, now: () => now };
@@ -173,7 +173,7 @@ describe('1411 GET /leaderboard reads the ranked board from a cache of at most 3
       return res.json<LeaderboardReply>();
     };
     const hide = async (name: string, hidden: boolean) =>
-      expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryHidden.path, headers: seat(name).headers, payload: { hidden } })).statusCode).toBe(200);
+      expect((await app.inject({ method: 'PUT', url: ROUTES.boardEntryVisibility.path, headers: seat(name).headers, payload: { visibility: hidden ? 'private' : 'public' } })).statusCode).toBe(200);
     return { store, seeded, seat, read, hide, advance: (ms: number) => { now += ms; }, now: () => now };
   }
   const ranks = (b: LeaderboardReply) => b.top.map(r => [r.rank, r.name, r.rating]);

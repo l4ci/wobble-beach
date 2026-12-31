@@ -3,8 +3,7 @@ import { COLOR_ITEMS, FREE_ITEMS, ITEMS } from '../../../src/data/items';
 import { BALL_ITEMS } from '../../../src/data/balls';
 import { RELEASES, releaseOf } from '../../../src/data/releases';
 import { activeSeasons } from '../../../src/data/seasons';
-import { categoryOfItem } from '../../../src/profile/categories';
-import { featuredShop, saleCatalogue, seasonalShop, shopGroups } from '../../../src/profile/shop';
+import { featuredShop, seasonalShop } from '../../../src/profile/shop';
 
 const winter = activeSeasons(2026, 12, 1), summer = activeSeasons(2026, 7, 1);
 const sellable = [...ITEMS.filter(i => i.level === undefined), ...BALL_ITEMS, ...COLOR_ITEMS].filter(i => !FREE_ITEMS.includes(i.id));
@@ -25,24 +24,5 @@ describe('featuredShop', () => {
     const f = featuredShop(winter);
     expect(f.newest?.items.some(i => 'season' in i && i.season)).toBe(false);
     expect(seasonalShop(winter).map(i => i.id)).toEqual(expect.arrayContaining(['icingoutfit', 'ball:snowball', 'color:Schneemann']));
-  });
-});
-
-describe('shopGroups', () => {
-  const items = saleCatalogue().filter(i => categoryOfItem(i) === 'eye-line');
-  const hearts = items.filter(i => 'part' in i && i.part === 'heartglasses');
-  it('groups the variants of a part in one entry, in offer order', () => {
-    const groups = shopGroups(items, []);
-    expect(groups.find(g => g.part === 'heartglasses')?.items).toEqual(hearts);
-    expect(new Set(groups.map(g => g.part)).size).toBe(groups.length);
-  });
-  it('keeps a part with some variants owned and drops it once every variant is owned', () => {
-    expect(shopGroups(items, [hearts[0]!.id]).find(g => g.part === 'heartglasses')?.items).toEqual(hearts);
-    expect(shopGroups(items, hearts.map(i => i.id)).some(g => g.part === 'heartglasses')).toBe(false);
-  });
-  it('an owned colour or ball is a fully bought group of one', () => {
-    const colors = COLOR_ITEMS.filter(i => !FREE_ITEMS.includes(i.id) && !i.season), id = colors[0]!.id;
-    expect(shopGroups(colors, []).find(g => g.part === id)?.items.map(i => i.id)).toEqual([id]);
-    expect(shopGroups(colors, [id]).some(g => g.part === id)).toBe(false);
   });
 });

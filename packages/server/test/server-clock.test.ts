@@ -37,13 +37,13 @@ describe('1506 one injected server clock', () => {
       const bearer = { authorization: 'Bearer dev' };
 
       // Session proof.
-      const req = { headers: { ...bearer, cookie }, ip: '1.2.3.4', method: 'GET', routeOptions: { url: '/v3/account/saves' } } as unknown as FastifyRequest;
+      const req = { headers: { ...bearer, cookie }, ip: '1.2.3.4', method: 'GET', routeOptions: { url: '/v4/account/saves' } } as unknown as FastifyRequest;
       await expect(authenticate(app, req, deps, deviceLookup(deps)).then(({ proof }) => proof.now())).resolves.toBe(T0);
 
       // Sync clamps a future save to the injected time plus the skew.
-      const push = await app.inject({ method: 'POST', url: '/v3/sync', headers: bearer, payload: { docs: [{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: T0 + 3_600_000 }] } });
+      const push = await app.inject({ method: 'POST', url: '/v4/sync', headers: bearer, payload: { docs: [{ key: 'streak:2', body: { cur: 1, best: 1 }, updatedAt: T0 + 3_600_000 }] } });
       expect(push.statusCode).toBe(200);
-      const pulled = (await app.inject({ method: 'GET', url: '/v3/sync?since=0', headers: bearer })).json<{ docs: { updatedAt: number }[] }>().docs;
+      const pulled = (await app.inject({ method: 'GET', url: '/v4/sync?since=0', headers: bearer })).json<{ docs: { updatedAt: number }[] }>().docs;
       expect(pulled[0]!.updatedAt).toBe(T0 + SKEW_MS);
 
       // Admin reads the injected time.

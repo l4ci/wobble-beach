@@ -35,7 +35,9 @@ curl -X POST http://127.0.0.1:8093/devices                 # 201: API is running
 
 The web image builds with `pnpm build` (`deploy/Dockerfile.web`), without `WB_DEBUG_HOOK`: the debug hook (`window.__wbDebug` with point fixtures) belongs only in test builds (`pnpm build:test`, `pnpm build:cloud:test`, `WB_DEBUG_HOOK=1`). A release build ignores `?wbdebug=1`; `tests/unit/build/debug-hook-flag.test.ts` builds without the flag and checks that the fixtures are missing. Never set `WB_DEBUG_HOOK` in `deploy/Dockerfile.web` or in the Compose file.
 
-Order for a save format change: build and recreate `api` first, publish the new `web` afterwards (`deploy/deploy.sh` does this). Older clients then get `426 save-upgrade-required` on the old save routes and must reload; their local copies stay. A new client on an old server gets `404` for the new routes, holds changes locally and does not fall back to an older prefix. The new client uses `/v4/sync` and `/v4/account/saves`. With the economy live (`ECONOMY_LIVE=1`), `/v3` also answers `426`, without changing stored documents or revisions. Sign-in, device registration and signaling keep their routes.
+The web image also writes a Brotli file next to each text file of the build (`scripts/precompress.mjs`); local and test builds do not. `web` sends it to browsers that accept Brotli (`precompressed br` in `deploy/Caddyfile`) and packs for every other browser during the request, as before. The files in the image do not change at runtime (read-only container), so a `.br` file cannot be out of date.
+
+Order for a save format change: build and recreate `api` first, publish the new `web` afterwards (`deploy/deploy.sh` does this). Older clients then get `426 save-upgrade-required` on the old save routes and must reload; their local copies stay. A new client on an old server gets `404` for the new routes, holds changes locally and does not fall back to an older prefix. The new client uses `/v4/sync` and `/v4/account/saves`. `/v3` answers `426` like the other old prefixes, without changing stored documents or revisions. Sign-in, device registration and signaling keep their routes.
 
 After new ball equipment has been saved, never roll the API back to an old save decoder: an old API image could remove ownership and restore spent gold. For a presentation bug, revert only the presentation and keep the current save decoder and v2 support in client and API; the alternative is a coordinated data restore.
 
@@ -93,6 +95,155 @@ rm rehearsal.dump
 
 Then, for a full start rehearsal, check migrations and journal replay with an isolated API and a **copy of the current journal** before any traffic is allowed; procedure and lock rules are in [Account operations and restore](account-operations.md#separate-deletion-journal-and-restore). An old journal copy next to the dump does not replace the current revocation state.
 
+## Restore after a loss
+
+These steps put a backup back into the live database. Read the whole section before you start. Rules:
+
+- A restore loses every write made after the dump.
+- **Never run `journal-init.mjs` on a server that had a journal.** The deletion journal is never re-initialised and never taken back to an older state. The API replays the current journal at each start, so accounts deleted after the dump are deleted again ([Separate deletion journal and restore](account-operations.md#separate-deletion-journal-and-restore)).
+- Run every command in one root shell on the server, in `/srv/wobble-beach/repo`. Stop at the first result that differs from the one written here.
+
+Tried on 2026-12-31 with test data: a local Docker project built from this Compose file, dumps made by `deploy/backup.sh` and `deploy/migrate.sh`; the restore on the same server with both kinds of dump, the way back after a failed load, the restore with empty volumes, and steps 1 to 4 of the manual copy. **Not tried:** a real production backup, a second machine, the transfer to and from the real backup storage (SFTP and `scp`), the `deploy/deploy.sh` commands named below, the systemd units and the rebuild of the server settings.
+
+### Which dump
+
+| Backup | Made by | Where | Load with |
+|---|---|---|---|
+| Daily dump, on the server | `deploy/backup.sh` | `BACKUP_DIR` of `/etc/wobble-beach-backup.env` (Eve: `/var/backups/wobble-beach`), `backup-<UTC>-<pid>.dump` | step 9a |
+| Daily dump, off the server | `deploy/backup.sh` | backup storage, `backup-<UTC>-<pid>.dump.age` | [fetch it](#fetch-the-off-server-copy), then step 9a |
+| Dump before a deployment | `deploy/migrate.sh` | `/srv/wobble-beach/backups`, `pre-deploy-<UTC>.sql.gz` | step 9b |
+
+The daily journal copy (`…-journal.jsonl`) is only for a server whose journal is lost ([New server](#new-server)).
+
+### Restore on the same server
+
+The deletion journal is still in its volume and stays there.
+
+If a migration of the last deployment caused the damage, first run `deploy/deploy.sh rollback` (you see `Rollback done.`). Otherwise the current `api` image applies the same migration again at step 10. Read the [limits of a rollback](#scripted-deployment) before.
+
+1. Go to the checkout. You see no output.
+   `cd /srv/wobble-beach/repo`
+2. Name the dump file. You see no output.
+   `DUMP=/var/backups/wobble-beach/backup-<UTC>-<pid>.dump`
+3. Check the file. You see one line with a size above 0.
+   `ls -l "$DUMP"`
+4. Stop the daily backup. You see no output.
+   `systemctl stop wobble-backup.timer`
+5. Stop the application. Players cannot reach the game from now on. You see `Stopped` for `web` and `api` (on a new server: no output).
+   `docker compose -f deploy/docker-compose.yml stop web api`
+6. Start the database. You see `Healthy`.
+   `docker compose -f deploy/docker-compose.yml up -d --wait db`
+7. Put the old database aside. You see `ALTER DATABASE`.
+   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d postgres -c 'ALTER DATABASE wobble RENAME TO wobble_before_restore'`
+8. Create an empty database. You see no output.
+   `docker compose -f deploy/docker-compose.yml exec -T db createdb -U wobble wobble`
+9. Load the dump with **one** of these. You see no output.
+   - 9a, daily dump (`.dump`):
+     `docker compose -f deploy/docker-compose.yml exec -T db pg_restore --exit-on-error --no-owner --no-privileges -U wobble -d wobble < "$DUMP"`
+   - 9b, dump before a deployment (`.sql.gz`):
+     `( set -o pipefail; gzip -dc "$DUMP" | docker compose -f deploy/docker-compose.yml exec -T db psql -q -o /dev/null -v ON_ERROR_STOP=1 -U wobble -d wobble )`
+10. Start the API on a spare port that the edge does not serve. It runs the migrations and replays the current journal. You see `Healthy`.
+    `API_PORT=18093 docker compose -f deploy/docker-compose.yml up -d --wait --no-deps --no-build api`
+11. Check readiness. You see `"status":"ok"`, `"database":true` and `"cloud":true`. With `"cloud":false`, stop here and read the API log.
+    `curl -s http://127.0.0.1:18093/healthz`
+12. Check the data. You see a number of accounts that you expect.
+    `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d wobble -c 'SELECT count(*) FROM accounts'`
+13. Open the game again, on the normal ports. You see `Healthy` for `api` and `web`.
+    `docker compose -f deploy/docker-compose.yml up -d --wait --no-build api web`
+14. Start the daily backup again. You see no output.
+    `systemctl start wobble-backup.timer`
+15. Within 14 days, when the game is in order, delete the old database. It holds account data. You see no output.
+    `docker compose -f deploy/docker-compose.yml exec -T db dropdb -U wobble wobble_before_restore`
+
+Also delete every dump file that you copied to the server for this restore.
+
+### If step 9 fails
+
+Go back to the old database, which step 7 put aside:
+
+1. Remove the half-filled database. You see no output.
+   `docker compose -f deploy/docker-compose.yml exec -T db dropdb -U wobble wobble`
+2. Name the old database back. You see `ALTER DATABASE`.
+   `docker compose -f deploy/docker-compose.yml exec -T db psql -U wobble -d postgres -c 'ALTER DATABASE wobble_before_restore RENAME TO wobble'`
+
+Then do steps 13 and 14 above.
+
+### Fetch the off-server copy
+
+On the restore machine that holds the age key, in a private directory outside the checkout:
+
+1. Protect new files. You see no output.
+   `umask 077`
+2. Fetch the dump. You see `Fetching … 100%`.
+   `sftp backup@nas.example:/backups/backup-<UTC>-<pid>.dump.age .`
+3. Decrypt it. You see no output.
+   `age --decrypt -i /secure/backup-identity.txt -o restore.dump 'backup-<UTC>-<pid>.dump.age'`
+4. Make a private directory on the server. You see no output.
+   `ssh eve 'install -d -m 700 /root/restore'`
+5. Copy the file to it. You see the file name and `100%`.
+   `scp -p restore.dump eve:/root/restore/`
+6. Delete the plain file here. You see no output.
+   `rm restore.dump`
+
+Then use `DUMP=/root/restore/restore.dump` in step 2 above. `backup@nas.example:/backups/` stands for your `BACKUP_TARGET`.
+
+### New server
+
+The old server and its journal volume are gone. You need the server settings ([Server settings](#server-settings)), the newest daily dump **and** the newest journal copy from the backup storage. Fetch and decrypt both as above (`…-journal.jsonl.age` becomes `journal.jsonl`). The copy can miss deletions made after it was taken: read the rule for that case in [Separate deletion journal and restore](account-operations.md#separate-deletion-journal-and-restore) before you open the game. Keep DNS pointed away from the new server, or the edge snippet not imported, until step 13.
+
+Meet the VPS prerequisites at the top of this page, clone the checkout to `/srv/wobble-beach/repo`, put `deploy/.env` back, and copy `restore.dump` and `journal.jsonl` to `/root/restore`. Then:
+
+1. Go to the checkout. You see no output.
+   `cd /srv/wobble-beach/repo`
+2. Build the images. You see `Built` for `api` and `web`.
+   `docker compose -f deploy/docker-compose.yml build api web`
+3. Put the journal copy into the empty volume, before the API starts for the first time. You see no output. `File exists` means that the volume already has a journal: keep that one and go on.
+   `docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api sh -c 'umask 077; set -C; cat > /var/lib/wobble-deletions/journal.jsonl' < /root/restore/journal.jsonl`
+4. Check it. You see the same two numbers as for `wc -l -c < /root/restore/journal.jsonl`. If they differ, and only now, before the first API start, remove the file that you just wrote with `docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api rm /var/lib/wobble-deletions/journal.jsonl` and do step 3 again.
+   `docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api sh -c 'wc -l -c < /var/lib/wobble-deletions/journal.jsonl'`
+
+Go on with [Restore on the same server](#restore-on-the-same-server), steps 2 to 13 with `DUMP=/root/restore/restore.dump`, without the rollback and without step 4. Then run `deploy/deploy.sh --no-pull` (it sets the quick-match build list), set up the [TURN relay](#turn-relay) if you use it, install the [daily backup](#daily-backup) again, and do step 15 later.
+
+### Server settings
+
+The backups hold the database and the deletion journal. They do not hold the settings. Keep a current copy of these in a password manager, and update it after each change:
+
+- `deploy/.env`
+- `/etc/wobble-beach-backup.env`
+- the age private key (without it, no off-server backup can be read)
+- the SSH key for the backup storage
+
+On the same server, an earlier `deploy/.env` is in `/srv/wobble-beach/backups/env-<UTC>`: copy it back with `install -m 600 /srv/wobble-beach/backups/env-<UTC> deploy/.env`, then recreate the API with `docker compose -f deploy/docker-compose.yml up -d --no-deps api`.
+
+On a new server, write the copy to `deploy/.env` with mode 600. Then change `TURN_EXTERNAL_IP` (and `TURN_URLS` if it holds an address) to the new server.
+
+Without a copy, start from `deploy/.env.example` and make new values:
+
+- `POSTGRES_PASSWORD`: any new one, set before the first start.
+- `PUBLIC_ORIGIN` and `SMTP_*`: see [Mail delivery](account-operations.md#mail-delivery); make a new sending key.
+- `MATCH_VERIFY=1` and `ECONOMY_LIVE=1` as in production, `RANKED_TURBO` as last decided.
+- `TURN_*` and `CLOUDFLARE_*`: see [Cloudflare relay](#cloudflare-relay-3004) and [TURN relay](#turn-relay).
+- `HEALTHCHECK_*`: copy the ping URLs from the monitoring service.
+
+The backup settings, its SSH access and the host key check are made again with the installation steps of [Daily backup](#daily-backup). The edge snippet, the timers and the scripts are in the repository.
+
+### Copy a backup off the server by hand
+
+Use this when the daily run stops with `journal copy failed`: the dump is then in `BACKUP_DIR`, not yet encrypted. Run as root in `/srv/wobble-beach/repo`:
+
+1. Name the newest dump. You see no output.
+   `DUMP=$(ls -t /var/backups/wobble-beach/backup-*.dump | head -n 1)`
+2. Copy the journal with a one-off container. You see no output.
+   `( umask 077; docker compose -f deploy/docker-compose.yml run --rm --no-deps -T api cat /var/lib/wobble-deletions/journal.jsonl > "${DUMP%.dump}-journal.jsonl" )`
+3. Encrypt the dump, with `BACKUP_AGE_RECIPIENT` from `/etc/wobble-beach-backup.env`. You see no output.
+   `age -r <recipient> -o "$DUMP.age" "$DUMP"`
+4. Encrypt the journal. You see no output.
+   `age -r <recipient> -o "${DUMP%.dump}-journal.jsonl.age" "${DUMP%.dump}-journal.jsonl"`
+5. Open the backup storage, with `BACKUP_SSH_KEY`, `BACKUP_KNOWN_HOSTS` and the host of `BACKUP_TARGET`. You see `sftp>`.
+   `sftp -i <key> -o UserKnownHostsFile=<known_hosts> backup@nas.example`
+6. Send both files with one `put` each to the directory of `BACKUP_TARGET`. You see `100%` for each.
+   `put /var/backups/wobble-beach/<file>.age /backups/`
+
 ## Database migrations
 
 Migrations are SQL files in `packages/server/migrations/`, forward only, with no down path. `migrate()` applies new files in name order, each in its own transaction and under an advisory lock. `schema_migrations` stores a SHA-256 checksum per applied file; if an applied file changes later, `migrate()` stops before any further change with an error naming the file. Rows from before the checksum column get their checksum from the current file (after the first run of this version).
@@ -133,7 +284,7 @@ Good: `LOCK TABLE`, then `INSERT 0 <number of profiles>`. The command sets the n
 
 Migration 015 (`015_drop_account_snapshots.sql`) is destructive and forward only: it dropped the table `account_snapshots` with all rows. Older API images expect this table, so a rollback to an image from before 015 is impossible.
 
-Rollback: an old image runs on the new schema as long as the release rule was kept (exception: migration 015, see above). A data rollback from a dump loses all writes since the dump. Before a restore, follow the steps in `docs/account-operations.md` (stop the application, keep the current journal, restore only the database).
+Rollback: an old image runs on the new schema as long as the release rule was kept (exception: migration 015, see above). A data rollback from a dump loses all writes since the dump. To restore, follow [Restore after a loss](#restore-after-a-loss).
 
 Migrations that add a `CHECK` constraint or a recreated check (039, 042, 043) hold an exclusive lock on the table while they verify all rows. That is fine for the small tables there. On a large table, create the check `NOT VALID` and run `VALIDATE CONSTRAINT` in a separate file. `CREATE INDEX` blocks writes only while it builds.
 
@@ -210,7 +361,7 @@ Limits:
 
 - Settings in `deploy/.env` reach the API only if `deploy/docker-compose.yml` passes them in the `environment:` block of the `api` service (`NAME: ${NAME:-}`). A variable missing there has no effect and reports no error. `tests/unit/deploy/env-wiring.test.ts` fails if the API configuration reads a variable that Compose does not pass (except `PORT` and `HOST`, with the reason in the test), or if this file names a `deploy/.env` variable that Compose does not know. So a new server variable goes into Compose and into `deploy/.env.example`.
 - Every recreate of `api` drops all signaling WebSockets. No zero downtime, no second replica. Deploy at times with few open rooms.
-- The rollback swaps images only. It does not undo database migrations or stored saves. After a data format change (see above: ball equipment, `/v3` with the economy live) do not go back to an old API image; use `--no-rollback` and fix forward. The deletion journal is never touched; see [Account operations](account-operations.md).
+- The rollback swaps images only. It does not undo database migrations or stored saves. After a data format change (see above: ball equipment, the server economy going live) do not go back to an old API image; use `--no-rollback` and fix forward. The deletion journal is never touched; see [Account operations](account-operations.md).
 - `deploy.sh` runs as the version from before its own `git pull` (step 2). A deployment that brings a new step in `deploy.sh` does not run that step yet; only the next run does. On 2026-11-24 the migration step with its dump did not run for this reason; the migrations ran when the `api` container started.
 - The rollback depends on the local Docker images. `docker image prune -a` also deletes tagged images that no container uses; after that there is no rollback image.
 - The automatic cleanup uses no `-a` and keeps the current and retained rollback images. Manual tags outside `rollback-*` are never removed automatically; delete them by hand when needed. The project name in the image filter matches `name: wobble-beach` in the Compose file.
@@ -421,6 +572,8 @@ Login and deletion-link requests carry the effective UI language as optional `la
 To publish a further catalogue, add its loader, metadata and login email copy mapping, set `complete: true`, check it through the UI library’s locale preview, and after the fit check and maintainer approval set `public: true`, and rebuild the API and both web bundles. Before publishing those new entries, extend `deploy/Caddyfile`'s `@index path` matcher with each enabled `/<code>/` and `/<code>/index.html` so HTML keeps `no-cache`. Extend `@preview path` for the same codes when enabling crawler previews; API preview path validation and client `roomLink` derive their language directories from the public registry, so they need no separate allow-list update; the signaling preview copy must support them too. Caddy's `file_server` supplies the trailing-slash redirect once the directory exists. Rebuild/recreate the `web` container with the updated Caddyfile and bundles through the normal deploy; `@index` lives in the web container's `deploy/Caddyfile`, not the edge snippet, so the edge Caddy needs no change.
 
 Vite keeps `base: './'`, so the root document also works under a subpath such as `/dist/index.html`; nested language entries refer to `../assets/` and parent icons. Caddy redirects `/de`, `/en` and the six other language paths to their trailing-slash directories, preserving the query. Any `…/index.html` path outside `/api/` whose segments use only letters, digits and `._~-` gets a `301` to its directory (`/de/index.html` to `/de/`, query kept; #2133), so each page has one URL. Other paths (a backslash, a control character, an empty segment) get no redirect, because the decoded path goes into `Location` and could point off-site. Caddy serves all entry documents with `Cache-Control: no-cache`. Hashed `/assets/*` retain immutable caching. The unhashed public files `/og-image.png`, `/favicon.svg`, `/favicon-32.png`, `/apple-touch-icon.png`, `/robots.txt` and `/sitemap.xml` get `Cache-Control: public, max-age=86400, must-revalidate` (one day, then revalidate via ETag). `robots.txt` (static in `public/`) allows every crawler and names the sitemap. The build writes `sitemap.xml` (`build/seo-files.ts`, #2129) from `LANGUAGE_ALTERNATES` and `LEGAL_PAGES`, the same lists as the page heads: the root, every language page and the four legal pages, each with its hreflang alternates and x-default. A new language or legal page needs no sitemap edit; `tests/unit/seo/head-meta.test.ts` compares the sitemap with the built pages' canonicals and alternates. Caddyfile changes need a `web` rebuild. Unknown server paths return 404 with the static `404.html` (from `public/`, generated by `scripts/gen-not-found.mjs`, served by the web container's `handle_errors` block). It exists in German and English only and follows the `/de/` or `/en/` prefix, else the browser language, so a visitor under `/es/…` sees German or English, never an empty page. `/api/*` responses come unchanged from the API. Screen routes live in the fragment; an unknown one (`#/foo`) shows the in-game 404 screen (`m-notfound`).
+
+Home screen app (#3209): `/manifest.webmanifest` and `/sw.js` answer with `no-cache`, the manifest as `application/manifest+json`; the icons live one day like the other fixed names. The service worker has no fetch handler and no cache, so it never serves a game file. The Content-Security-Policy needs no extra entry: `default-src 'self'` and `script-src 'self'` cover the manifest and the worker.
 
 Imprint and privacy (#1378) are static pages too: `/impressum/` and `/datenschutz/` (German, the binding text), `/imprint/` and `/privacy/` (English translation, with a line that the German text governs). `scripts/gen-legal.mjs` (`pnpm gen:legal`, checked by `pnpm check`) writes them into `public/` from the text modules `src/i18n/legal/de.ts` and `en.ts`, with `src/styles/legal.css` inlined and no script, so they open without JavaScript under the CSP above. Each page names its translation and the English page as x-default in `hreflang` links (`legalAlternates`). Caddy redirects the paths without the trailing slash and serves them with `Cache-Control: no-cache` (`@legal`). Onboarding (every step, before a profile exists), Settings › About and the account tab link to them: German to the German pages, every other language to the English ones. Open points of the draft are marked `[PRÜFEN: …]`; `tests/unit/ui/legal/open-points.test.ts` fails while one is left.
 

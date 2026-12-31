@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LEDGER_PATH, catalogClass, ledgerGaps } from '../../../tools/ui-library/reconcile';
+import { LEDGER_PATH, catalogClass, ledgerGaps, presentationGaps } from '../../../tools/ui-library/reconcile';
 
 const cases = [
   { id: 'a-screen' },
@@ -35,5 +35,17 @@ describe('classification ledger', () => {
 
   it('reads a ledger that exists at its path', () => {
     expect(readFileSync(LEDGER_PATH, 'utf8')).toMatch(/^# /);
+  });
+});
+
+describe('presentation rule', () => {
+  const atom = 'atom' as const;
+
+  it('wants atoms in the component groups and compositions on screens', () => {
+    expect(presentationGaps([
+      { id: 'chip', group: 'Controls', presentation: atom }, { id: 'home', group: 'Screens' }, { id: 'menu-brand', group: 'Screens', presentation: atom }, { id: 'sky', group: 'Canvas' },
+    ])).toEqual([]);
+    const gaps = presentationGaps([{ id: 'toast', group: 'Feedback' }, { id: 'ball', group: 'Assets' }, { id: 'home', group: 'Screens', presentation: atom }, { id: 'tilt-hud', group: 'Screens' }]);
+    expect(gaps.map(g => [g.kind, g.key])).toEqual([['presentation', 'toast'], ['presentation', 'ball'], ['presentation', 'home'], ['presentation', 'tilt-hud']]);
   });
 });

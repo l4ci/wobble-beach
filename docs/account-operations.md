@@ -25,9 +25,9 @@ The pending choice is an optional extra field in version 1 of the local account 
 Since #1655 the API request log (format in `docs/deploy.md`) has two fields: `session`, 10 hex digits of an HMAC-SHA256 of the session, and `build`, the client's build ID. Requests without a signed-in session have no `session`; a missing or invalid header means no `build`. The HMAC key is new on each API process start and never stored, so equal values mean the same session only within one container run; after a restart or re-creation the value changes. Compare counts only within one run. The value reveals neither session nor account.
 
 ```sh
-# Save polls (current and previous prefix, /v4 and /v3) per session and build in the chosen time window; counts, session and build only.
+# Save polls per session and build in the chosen time window; counts, session and build only.
 docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml logs --no-log-prefix --since 2026-12-01T20:00:00Z --until 2026-12-01T20:01:00Z api \
-  | grep '"event":"request"' | grep -E '"route":"/v[34]/account/saves/poll"' \
+  | grep '"event":"request"' | grep -E '"route":"/v4/account/saves/poll"' \
   | jq -r '[.session // "-", .build // "-"] | join(" ")' | sort | uniq -c | sort -rn | head
 ```
 
@@ -54,7 +54,7 @@ An authorized but interrupted deletion locks the account against changes until t
 
 Sign-in links get an internal, not yet activated account ID when issued; only explicit confirmation activates the account. So the current journal can also safely clean a database state from before the first confirmation. Migration 005 invalidates older links without this owner binding; affected players request a new link. With old SQL backups, run the migrations before journal replay and before releasing cloud/auth, as on a normal production start.
 
-Before a database restore: take cloud/auth out of traffic, stop the application, keep the **current** external journal. Restore only the database, start with the current journal and confirm cleanup before traffic returns. Never roll the journal back together with an older database state. A missing or damaged journal needs a controlled restore from the newest durable state; never create an empty replacement file and never silently cut an incomplete line. Losing or rolling back database and journal together cannot be detected automatically and is not covered by this restore.
+Before a database restore: take cloud/auth out of traffic, stop the application, keep the **current** external journal. Restore only the database, start with the current journal and confirm cleanup before traffic returns (commands: [Restore after a loss](deploy.md#restore-after-a-loss)). Never roll the journal back together with an older database state. A missing or damaged journal needs a controlled restore from the newest durable state; never create an empty replacement file and never silently cut an incomplete line. Losing or rolling back database and journal together cannot be detected automatically and is not covered by this restore.
 
 The journal is **never restored from a database backup**. The daily backup keeps an encrypted journal copy as a separate file (see [Deploy: Daily backup](deploy.md#daily-backup)); after a database restore the **current** journal must be replayed so that accounts deleted since stay deleted. The API does this on start before cloud/auth; release traffic only after a successful replay and readiness check.
 
