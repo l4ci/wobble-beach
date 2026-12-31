@@ -333,10 +333,12 @@ quests-help-standard per-state-atom
 quests-home composition
 quests-home-badge composition
 quests-home-claims composition
+quests-home-done composition
 quests-home-long-name composition
 quests-home-no-profile composition
 quests-home-nudge composition
 quests-home-purist composition
+quests-home-saving composition
 quests-icons per-state-atom
 quests-loading composition
 quests-no-profile composition
