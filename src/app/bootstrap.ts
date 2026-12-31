@@ -24,6 +24,7 @@ import { createHost } from './host';
 import { createCore, type AppCore } from './core';
 import { applyDocumentLanguage, applyLanguage, languageFromPath } from './language';
 import { reportBootFailure } from './boot-error';
+import { registerServiceWorker } from './service-worker';
 import { hideBootLoading } from './boot-loading';
 import { gameView, onlineCode } from './game-view-load';
 import { ARENA_BOOT_WAIT_MS, arenaArtWithin, settleHomeArena } from './arena-load';
@@ -156,6 +157,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // come last, after everything a match needs. Test builds fetch none, so the suites stay fast; `?wbsounds=1` turns them on there.
   if (!__WB_DEBUG_HOOK__) (globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 1)))(() => { void Promise.all([preloadScreens(), gameView.warm(), preloadSkinParts()]).then(() => onlineCode.warm()).then(() => loadRecordings()); });
   else if (new URLSearchParams(location.search).has('wbsounds')) void loadRecordings();
+  registerServiceWorker();
   // An incoming collection replaces stored data as a unit. The repository keeps writes fenced
   // until this menu state has caught up; an old tab or changing scope must never save stale S.
   // The loads below take time (flag and skin images), and the menu stays usable meanwhile. What the player changes in
