@@ -28,6 +28,8 @@ export const AFK_WINNER_MIN_GOLD = 20;
 export const GOLD_TOURNAMENT_WIN = 60;
 /** Gold of an achievement tier by its position (tier 1 to 4); a later tier pays the last value (#1406). */
 export const ACH_TIER_GOLD: readonly number[] = [20, 50, 100, 200];
+/** Gold per step of the sets achievement (`SETS_STEPS`: 1, 5, 20, 50 sets; #3166). A claim is stored as the step number, so step 2 keeps the 50 it paid at 2 sets. */
+export const ACH_SETS_TIER_GOLD: readonly number[] = [20, 50, 100, 200];
 /** Gold of the one tier of a hidden achievement. */
 export const ACH_HIDDEN_GOLD = 50;
 /** Gold of every tier of an achievement only the game can report (`AchievementTiers.reported`, #2937), whatever its position. */

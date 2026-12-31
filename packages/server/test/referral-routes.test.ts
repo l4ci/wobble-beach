@@ -227,7 +227,7 @@ describe('1806 GET /v4/referral/invitation/:code', () => {
   });
   it('names no inviter who hid the entry or whose deletion is pending, and still asks with the gold', async () => {
     const f = await fixture({ ...DEFAULT_REFERRAL_CONFIG, gold: 350 }), a = await f.inviter();
-    const hide = await f.app.inject({ method: 'PUT', url: '/account/board-entry/hidden', headers: a.headers, payload: { hidden: true } });
+    const hide = await f.app.inject({ method: 'PUT', url: '/account/board-entry/visibility', headers: a.headers, payload: { visibility: 'private' } });
     expect(hide.statusCode).toBe(200);
     const hidden = await f.invitation(a.code);
     expect(hidden.statusCode).toBe(200); expect(hidden.json()).toEqual({ name: null, gold: 350 });

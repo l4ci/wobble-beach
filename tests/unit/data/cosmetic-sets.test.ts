@@ -60,6 +60,8 @@ const MATCHING: Readonly<Record<string, readonly string[]>> = {
   giraffe: ['color:Giraffe'],
   unicorn: ['color:Einhorn'],
   butterfly: ['color:Blumenwiese', 'ball:blossom'],
+  beachholiday: ['color:Eistrio', 'ball:palm'],
+  autumnwind: ['color:Herbstlaub', 'ball:leaf'],
   astronaut: ['ball:moon'],
   golfer: ['ball:golf'],
   soldier: ['color:Tarnfarbe'],
@@ -188,6 +190,8 @@ const COSTUMES: Record<string, string[]> = {
   pyjamaparty: ['nightcap', 'sleepmask', 'pyjamas'],
   beekeeper: ['beekeeperhat', 'beekeepersuit'],
   butterfly: ['tuliphat', 'dandelion', 'butterflywings'],
+  beachholiday: ['parasolhat', 'mirrorshades', 'melontrunks'],
+  autumnwind: ['acornhat', 'cheekleaf', 'windponcho'],
 };
 
 it('preserves the established sets and appends the wardrobe additions and the costumes of #2924', () => {
@@ -206,7 +210,7 @@ it('a set holds seasonal parts of one season only, so a set is permanent or of o
   const seasonOf = (set: { items: readonly string[] }) => [...new Set(set.items.map(id => cosmeticById(id)!.season).filter(Boolean))];
   for (const set of COSMETIC_SETS) expect(seasonOf(set).length, set.id).toBeLessThanOrEqual(1);
   const seasonal = Object.fromEntries(COSMETIC_SETS.filter(s => seasonOf(s).length).map(s => [s.id, seasonOf(s)[0]]));
-  expect(seasonal).toEqual({ santa: 'christmas', elf: 'christmas', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', gingerbread: 'winter', ski: 'winter', penguin: 'winter', butterfly: 'spring',
+  expect(seasonal).toEqual({ santa: 'christmas', elf: 'christmas', leprechaun: 'stPatrick', easterbunny: 'easter', halloweenghost: 'halloween', snowman: 'winter', gingerbread: 'winter', ski: 'winter', penguin: 'winter', butterfly: 'spring', beachholiday: 'summer', autumnwind: 'autumn',
     mummy: 'halloween', vampire: 'halloween' });   // #1735: Mummy and Vampire get the Halloween season
 });
 
@@ -349,8 +353,9 @@ it('ships the unicorn, bodybuilder, astronaut and fighter pilot sets as permanen
   expect(slots('bodybuilder')).toEqual(['head-top', 'body']);
   expect(slots('astronaut')).toEqual(['head-top', 'body']);
   expect(slots('jetpilot')).toEqual(['head-top', 'mouth', 'body']);
-  for (const id of Object.keys(COSTUMES).flatMap(set => cosmeticSetById(set)!.items)) {
-    expect(cosmeticById(id)?.season, id).toBe(cosmeticSetById('butterfly')!.items.includes(id as never) ? 'spring' : undefined);
+  const limited: Readonly<Record<string, string>> = { butterfly: 'spring', beachholiday: 'summer', autumnwind: 'autumn' };   // #3143
+  for (const set of Object.keys(COSTUMES)) for (const id of cosmeticSetById(set)!.items) {
+    expect(cosmeticById(id)?.season, id).toBe(limited[set]);
     expect(cosmeticById(id)?.price, id).toBe(priceOf(id));
     expect(priceOf(id), id).toBeGreaterThan(0);
   }

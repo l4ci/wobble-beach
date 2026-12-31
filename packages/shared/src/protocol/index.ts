@@ -29,6 +29,7 @@ export * from './tournament-room';
 export * from './event-admission';
 export * from './room-code';
 export * from './check';
+export * from './free-text';
 export * from './visit';
 export * from '../weekly-event';
 export * from '../custom-rules';

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { DEFAULT_LIMITS } from '../src/config';
@@ -55,4 +55,35 @@ it('773 request log has id, route pattern, status and latency but no URL, query,
   expect(typeof entry.id).toBe('string');
   expect(typeof entry.ms).toBe('number');
   for (const secret of ['abc', 's3cret', 'zzz', '203.0.113.9', 'token']) expect(lines[0]).not.toContain(secret);
+});
+
+const healthOf = async (app: Awaited<ReturnType<typeof make>>) => (await app.inject({ method: 'GET', url: '/healthz' })).json<Record<string, unknown>>();
+
+it('3155 a database that takes no writes shows as dbWrite:false with status 200, and recovers', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  let refused = true;
+  const app = await make({ ping: async () => {}, writeProbeMs: 5, probeWrite: async () => { if (refused) throw Object.assign(new Error('value player@example.com'), { code: '25006' }); } });
+  await app.ready();
+  await vi.waitFor(async () => expect(await healthOf(app)).toEqual({ status: 'ok', database: true, cloud: true, dbWrite: false }));
+  expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+  expect(log).toHaveBeenCalledWith('database write check failed: Error [25006]');
+  refused = false;
+  await vi.waitFor(async () => expect(await healthOf(app)).not.toHaveProperty('dbWrite'));
+  log.mockRestore();
+});
+
+it('3155 a write check that never answers counts as failed', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const app = await make({ ping: async () => {}, writeProbeMs: 5, probeWrite: () => new Promise<void>(() => {}) });
+  await app.ready();
+  await vi.waitFor(async () => expect(await healthOf(app)).toMatchObject({ dbWrite: false }));
+  log.mockRestore();
+});
+
+it('3155 the write check runs at start and on its timer, never for a request', async () => {
+  const probeWrite = vi.fn(async () => {});
+  const app = await make({ ping: async () => {}, probeWrite });
+  await app.ready();
+  for (let i = 0; i < 3; i++) await healthOf(app);
+  expect(probeWrite).toHaveBeenCalledTimes(1);
 });

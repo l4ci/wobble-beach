@@ -2,6 +2,7 @@ import { installAudioUnlock } from '../audio/unlock';
 import { uiSound } from '../audio/ui-sounds';
 import { createMusicPlayer, fetchTrack, MENU_TRACK, type MusicPlayer } from '../audio/music';
 import { createAmbience } from '../audio/ambience';
+import { setAudioHidden } from '../audio/context';
 import { crowd } from '../audio/crowd';
 import { fetchRecording } from '../audio/recordings';
 import { matchLiveness } from '../game/match-liveness';
@@ -25,7 +26,7 @@ export interface AudioWiring {
 }
 
 /** The page-wide audio listeners: unlock on the first gesture (#2304), the press sound (#2299), the menu music (#2315), the crowd (#2878), the arena background (#2880). */
-export function wireAudio(doc: Document, session: Session): AudioWiring {
+export function wireAudio(doc: Document, session: Session, onlineOpen: () => boolean): AudioWiring {
   installAudioUnlock(doc);
   doc.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest(PRESSABLE)) uiSound('tap'); }, true);
   // Modal dialogs (offers, questions, boards) open and close through their `open` attribute, whoever calls showModal (#2299).
@@ -34,8 +35,10 @@ export function wireAudio(doc: Document, session: Session): AudioWiring {
   }).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'], attributeOldValue: true });
   const music = createMusicPlayer({ fetchBytes: fetchTrack }), ambience = createAmbience({ fetchBytes: fetchRecording });
   // A hidden tab draws no frame, so the crowd stops here and not in `frame`.
-  doc.addEventListener('visibilitychange', () => { music.setHidden(doc.hidden); ambience.setHidden(doc.hidden); if (doc.hidden) crowd.stop(); });
-  music.setHidden(doc.hidden); ambience.setHidden(doc.hidden);
+  // The context first: on return the players can start again only once it is no longer paused (#3170).
+  const followTab = (): void => { setAudioHidden(doc.hidden, onlineOpen); music.setHidden(doc.hidden); ambience.setHidden(doc.hidden); if (doc.hidden) crowd.stop(); };
+  doc.addEventListener('visibilitychange', followTab);
+  followTab();
   const watchCrowd = createCrowdWatch(session, crowd), watchAmbience = backgroundsWanted() ? createAmbienceWatch(session, ambience) : null;
   return { music, frame(): void {
     const liveness = matchLiveness(session);

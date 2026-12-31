@@ -1,4 +1,4 @@
-import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
+import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath } from '@wobble/shared';
 import { connectTimeBucket } from '@wobble/shared/protocol';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -61,6 +61,9 @@ import { feedbackRoutes } from './routes/feedback';
 import { adminFeedbackRoutes } from './routes/admin-feedback';
 import { memoryPlaytestStore, type PlaytestStore } from './playtest-store';
 
+/** The save routes of clients before `/v4` (unversioned, `/v2`, `/v3`), matched by no route: they are answered 426. */
+const RETIRED_SAVE_PATH = /^(?:\/v[23])?\/(?:sync$|account\/saves(?:\/|$))/;
+
 export interface AppDeps {
   store: DocStore;
   auth?: AuthDeps;
@@ -98,6 +101,9 @@ export interface AppDeps {
   clockAlign?: boolean;
   /** Database liveness for `/healthz`. */
   ping?: () => Promise<void>;
+  /** Database write check for `/healthz` (#3155); `writeProbeMs` is for tests. */
+  probeWrite?: () => Promise<void>;
+  writeProbeMs?: number;
   /** Release version shown by `/healthz`. */
   version?: string;
   /** Receives one allowlisted line per finished request (request id, method, route pattern, status, latency, session hash, client build). Absent: no request log. */
@@ -155,9 +161,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // request with no route (legacy save paths, 404) falls back to the decoded path.
     const path=req.routeOptions.url??decodedPath(req.url);
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
-    // The previous prefix (/v3) joins them only while the economy is live (#1347 T2): its clients would write protected fields.
-    if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')
-      ||(isPreviousSavePath(path)&&await economyLive(deps))) {
+    if(RETIRED_SAVE_PATH.test(path)) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
     if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path||path===FEEDBACK_ROUTES.feedback.path){
@@ -171,7 +175,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if(cloud&&req.headers.authorization)await deviceOf(req);
   });
-  // One shared budget per device for every route without its own config (GET and POST /v4/sync and /v3/sync): routes with a
+  // One shared budget per device for every route without its own config (GET and POST /v4/sync): routes with a
   // route-level rateLimit get a separate child store, which would double the budget. Callers without a valid
   // secret share their IP's bucket. POST /devices sets its own per-IP window.
   app.addHook('onResponse', async (req, reply) => {
@@ -190,7 +194,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     keyGenerator: async req => { const device = await deviceOf(req); return device ? `device:${device}` : `ip:${clientKey(req.ip)}`; },
   });
   await app.register(websocket, { options: { maxPayload: limits.bodyBytes } }); // the hard cap; the route answers anything over 16 KiB itself
-  healthRoutes(app, { ping: deps.ping, cloudReady, version: deps.version, relay: () => rooms.relayState(), ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
+  healthRoutes(app, { ping: deps.ping, probeWrite: deps.probeWrite, writeProbeMs: deps.writeProbeMs, cloudReady, version: deps.version, relay: () => rooms.relayState(), ...(deps.store.economy.economyLive === true ? { economyLive: () => economyLive(deps) } : {}) });
   const outcomes = deps.connectOutcomes?.store ?? memoryConnectOutcomeStore(), outcomeWaitMs = deps.connectOutcomes?.waitMs ?? 1000;
   /** Counting is best effort: a failing or slow store never changes the answer, and never holds a reply longer than `outcomeWaitMs`. */
   const countOutcome = async (kind: 'failure' | 'success', key: string, elapsedMs: number): Promise<void> => {

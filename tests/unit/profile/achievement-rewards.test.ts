@@ -22,7 +22,7 @@ describe('achievement tier gold (#1406)', () => {
     expect(Object.fromEntries(ACH.map(a => [a.id, a.tiers.map((_, i) => achTierGold(a, i + 1))]))).toEqual({
       // The 18 that paid before keep their gold.
       games: four, wins: four, points: three, touches: four, smashes: four, smashgame: three, streak: four, bothard: three, shutouts: three, turbo: three, bo3: three,
-      onlinewins: four, wardrobe: four, sets: [20, 50], houserules: [20], arenas: three, zero: [50], time: three,
+      onlinewins: four, wardrobe: four, sets: four, houserules: [20], arenas: three, zero: [50], time: three,
       // The seven the server measures now.
       rally: four, comebacks: three, clean: three, tours: three, goldearned: four, invites: [20], rematch: [20],
       // The won matches of the Bonus Run (#3101), which it measures too.

@@ -650,6 +650,38 @@ it('spring shows its set, items and ball, then the sets and items that fit, with
   m.screen.el.hidden = true;
 });
 
+it('summer shows its set, items and ball, then the sets and items that fit (#3143)', () => {
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['summer'], itemSeasonRemaining: () => 2 * 86_400_000 },
+  });
+  m.screen.show({ tab: 'seasonal:summer' });
+  const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
+  const order = ['Nur im Sommer', 'data-set="beachholiday"', 'data-part="parasolhat"', 'data-part="ball:palm"', 'Passende Sets', 'data-set="hawaii"', 'data-set="sandcastle"', 'data-set="icecream"',
+    'data-set="surfer"', 'data-set="flamingo"', 'Passende Teile', 'data-part="swimring"', 'data-part="sunsticker"', 'data-part="zincstripe"', 'data-part="ball:watermelon"', 'data-part="ball:citrus"', 'data-part="Sonnenuntergang"'].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  for (const part of ['mirrorshades', 'melontrunks', 'Eistrio']) expect(at(`data-part="${part}"`)).toBeLessThan(at('Passende Sets'));
+  expect(html.match(/class="inv-tile/g)).toHaveLength(17);
+  m.screen.el.hidden = true;
+});
+
+it('autumn shows its set, items and ball, then the sets and items that fit (#3143)', () => {
+  const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
+    cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['autumn'], itemSeasonRemaining: () => 2 * 86_400_000 },
+  });
+  m.screen.show({ tab: 'seasonal:autumn' });
+  const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
+  const order = ['Nur im Herbst', 'data-set="autumnwind"', 'data-part="acornhat"', 'data-part="ball:leaf"', 'Passende Sets', 'data-set="farmer"', 'data-set="harbourkeeper"', 'data-set="detective"',
+    'Passende Teile', 'data-part="kitefestival"', 'data-part="beret', 'data-part="ball:hedgehog"', 'data-part="Senf"', 'data-part="Bordeaux"'].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  for (const part of ['cheekleaf', 'windponcho', 'Herbstlaub']) expect(at(`data-part="${part}"`)).toBeLessThan(at('Passende Sets'));
+  expect(html.match(/class="inv-tile/g)).toHaveLength(14);
+  m.screen.el.hidden = true;
+});
+
 /** The ball picture, or the clock, of one button in a row's markup. */
 const buttonArt = (html: string, chip: string): string | undefined => {
   const button = html.split('<button').find(part => part.includes(`data-chip="${chip}"`)) ?? '';

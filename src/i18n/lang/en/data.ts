@@ -40,4 +40,6 @@ export const enData = {
   'color.Koi': 'Koi pond',
   'color.Einhorn': 'Unicorn',
   'color.Blumenwiese': 'Flower meadow',
+  'color.Eistrio': 'Ice cream trio',
+  'color.Herbstlaub': 'Falling leaves',
 } as const satisfies Record<keyof typeof deData, Msg>;

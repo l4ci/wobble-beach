@@ -37,4 +37,6 @@ export const itData = {
   'color.Koi': 'Laghetto di koi',
   'color.Einhorn': 'Unicorno',
   'color.Blumenwiese': 'Prato fiorito',
+  'color.Eistrio': 'Tris di gelato',
+  'color.Herbstlaub': 'Foglie cadenti',
 } as const satisfies Record<keyof typeof deData, Msg>;

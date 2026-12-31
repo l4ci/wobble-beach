@@ -1,6 +1,7 @@
 import type { BallId } from '../config/balls';
 import type { BallStyle } from './ball-styles';
 import { dot, line, paint, polygon } from './drawing-primitives';
+import { MAPLE_LEAF } from './maple-leaf';
 
 /** The balls of #2938. All coordinates are for a ball of radius 28; `ball` scales them to the drawn radius. */
 type Ctx = CanvasRenderingContext2D;
@@ -249,7 +250,7 @@ export const BALL_ART = {
   'ball:leaf': { draw: ball(ctx => {                         // Maple Leaf: a tilted leaf, one half yellow and one half orange, on dark red; two colours, so it is no flag
     dot(ctx, 0, 0, 29, '#ffe9c2'); dot(ctx, 0, 0, 25.8, '#8b2436', '#4d0f1b', 1.4);
     ctx.rotate(Math.PI / 10); ctx.scale(0.96, 0.96);
-    path(ctx, 'M0-24L4.4-15.6L9.6-18.4L7.4-7.6L14.4-14.4L16.4-9.8L24-11L20.8-4L24.4-.6L12.4 9.4L13.8 14L1.7 12.2L2.2 23H-2.2L-1.7 12.2L-13.8 14L-12.4 9.4L-24.4-.6L-20.8-4L-24-11L-16.4-9.8L-14.4-14.4L-7.4-7.6L-9.6-18.4L-4.4-15.6Z', '#ffb21f', '#5e1410', 1.7);
+    polygon(ctx, MAPLE_LEAF, '#ffb21f', '#5e1410', 1.7);
     at(ctx, 0, 0, 0, 0.94, () => path(ctx, 'M0 22V-24L4.4-15.6L9.6-18.4L7.4-7.6L14.4-14.4L16.4-9.8L24-11L20.8-4L24.4-.6L12.4 9.4L13.8 14L1.7 12.2L2.2 22Z', '#f0701c'));
     path(ctx, 'M0 22V-17M0 6L-15-3.4M0 6L15-3.4M0-3L-7-11M0-3L7-11', null, '#5e1410', 1.6);
   }) },

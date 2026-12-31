@@ -8,7 +8,7 @@ import { AuthError, authenticate, bearer, deviceLookup } from '../src/http/auth'
 import { registerAccountGuard } from '../src/http/account-guard';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
-const req = (headers: Record<string, string | undefined>) => ({ headers, ip: '1.2.3.4', method: 'GET', routeOptions: { url: '/v3/account/saves' } }) as unknown as FastifyRequest;
+const req = (headers: Record<string, string | undefined>) => ({ headers, ip: '1.2.3.4', method: 'GET', routeOptions: { url: '/v4/account/saves' } }) as unknown as FastifyRequest;
 const apps: FastifyInstance[] = [];
 afterEach(async () => { await Promise.all(apps.splice(0).map(a => a.close())); });
 

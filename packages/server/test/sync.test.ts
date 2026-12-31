@@ -20,7 +20,7 @@ describe('sync round trip', () => {
 
     const stats = { ...newProfileStats(), games: 7 };
     const push = await a.inject({
-      method: 'POST', url: '/v3/sync', headers: auth,
+      method: 'POST', url: '/v4/sync', headers: auth,
       payload: { docs: [
         { key: 'streak:2', body: { cur: 3, best: 5 }, updatedAt: 100 },
         { key: 'stats:p1', body: stats, updatedAt: 101 },
@@ -29,7 +29,7 @@ describe('sync round trip', () => {
     expect(push.statusCode).toBe(200);
     expect(push.json()).toEqual({ accepted: ['streak:2', 'stats:p1'], rejected: [], invalid: [] });
 
-    const pull = await a.inject({ method: 'GET', url: '/v3/sync?since=0', headers: auth });
+    const pull = await a.inject({ method: 'GET', url: '/v4/sync?since=0', headers: auth });
     expect(pull.statusCode).toBe(200);
     const { docs, cursor } = pull.json<{ docs: { key: string; body: unknown }[]; cursor: number }>();
     expect(cursor).toBeGreaterThan(0);
@@ -38,16 +38,16 @@ describe('sync round trip', () => {
   });
 
   it('rejects requests without a valid device secret', async () => {
-    const r = await (await app()).inject({ method: 'GET', url: '/v3/sync?since=0', headers: { authorization: 'Bearer nope' } });
+    const r = await (await app()).inject({ method: 'GET', url: '/v4/sync?since=0', headers: { authorization: 'Bearer nope' } });
     expect(r.statusCode).toBe(401);
     expect(r.json()).toEqual({ error: 'unknown-device' });
   });
 
   it('answers a plain unauthorized when no bearer is sent, and unknown-device on both sync routes for an unknown one', async () => {
     const a = await app();
-    const bare = await a.inject({ method: 'GET', url: '/v3/sync?since=0' });
+    const bare = await a.inject({ method: 'GET', url: '/v4/sync?since=0' });
     expect([bare.statusCode, bare.json()]).toEqual([401, { error: 'unauthorized' }]);
-    const push = await a.inject({ method: 'POST', url: '/v3/sync', headers: { authorization: 'Bearer nope' }, payload: { docs: [] } });
+    const push = await a.inject({ method: 'POST', url: '/v4/sync', headers: { authorization: 'Bearer nope' }, payload: { docs: [] } });
     expect([push.statusCode, push.json()]).toEqual([401, { error: 'unknown-device' }]);
   });
 });
@@ -58,8 +58,8 @@ describe('sync sanity limits', () => {
     let n = 0, t = NOW;
     const a = await testApp({ store: memoryStore(() => t), newSecret: () => `secret-${++n}`, now: () => t });
     const { secret } = (await a.inject({ method: 'POST', url: '/devices' })).json<{ secret: string }>();
-    const push = async (docs: unknown[]) => (await a.inject({ method: 'POST', url: '/v3/sync', headers: { authorization: `Bearer ${secret}` }, payload: { docs } })).json<{ accepted: string[]; invalid: string[] }>();
-    const pull = async () => (await a.inject({ method: 'GET', url: '/v3/sync?since=0', headers: { authorization: `Bearer ${secret}` } })).json<{ docs: { key: string; body: any; updatedAt: number }[] }>().docs;
+    const push = async (docs: unknown[]) => (await a.inject({ method: 'POST', url: '/v4/sync', headers: { authorization: `Bearer ${secret}` }, payload: { docs } })).json<{ accepted: string[]; invalid: string[] }>();
+    const pull = async () => (await a.inject({ method: 'GET', url: '/v4/sync?since=0', headers: { authorization: `Bearer ${secret}` } })).json<{ docs: { key: string; body: any; updatedAt: number }[] }>().docs;
     return { push, pull, advance: (ms: number) => { t += ms; } };
   }
   const stats = (o: object, updatedAt = NOW) => ({ key: 'stats:p1', body: { ...newProfileStats(), ...o }, updatedAt });

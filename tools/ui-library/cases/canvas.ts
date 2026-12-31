@@ -737,6 +737,10 @@ const weekBallCases = [
 const SEASON_OUTFITS: Readonly<Record<string, { parts: readonly string[]; color?: ColorName }>> = {
   tuliphat: { parts: ['tuliphat'] }, butterflywings: { parts: ['butterflywings'] }, dandelion: { parts: ['dandelion'] },
   butterfly: { parts: ['tuliphat', 'dandelion', 'butterflywings'], color: 'Blumenwiese' },
+  parasolhat: { parts: ['parasolhat'] }, mirrorshades: { parts: ['mirrorshades'] }, melontrunks: { parts: ['melontrunks'] },
+  beachholiday: { parts: ['parasolhat', 'mirrorshades', 'melontrunks'], color: 'Eistrio' },
+  acornhat: { parts: ['acornhat'] }, cheekleaf: { parts: ['cheekleaf'] }, windponcho: { parts: ['windponcho'] },
+  autumnwind: { parts: ['acornhat', 'cheekleaf', 'windponcho'], color: 'Herbstlaub' },
 };
 const canvasSeasonOutfits: LibraryCase = {
   ...decl('canvas-season-outfits'), presentation: 'atom', atomLayout: 'single-sheet', title: 'Canvas · items of spring, summer and autumn', group: 'Canvas',
