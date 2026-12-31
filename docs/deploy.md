@@ -51,7 +51,7 @@ Each run keeps the **unencrypted database dump and unencrypted journal copy** ne
 
 With `BACKUP_REMOTE_KEEP_DAYS` the script also deletes remote backups after a successful upload: 1–9999 sets the period in days; empty or unset means **14 days** (#1378, #1867: the dumps also hold deleted accounts). Only an explicit `0` turns deletion off; then the operator must cap remote dumps at 14 days some other way. Only the exact finished names `backup-<UTC>-<pid>.dump.age` and `backup-<UTC>-<pid>-journal.jsonl.age` qualify, aged by their UTC timestamp, not the remote modification time. The script lists only the configured target directory and deletes names one by one, without wildcards. So the backup access needs delete rights by default; check this before the first run of this version, or every run fails after the upload with `remote retention remove failed`. List or delete errors fail the run without a success ping; the files just uploaded stay. Choose at most 14 days, and also cap snapshots and other copies on the storage (#1378). The manual cutover copies keep their own deletion date; `migrate.sh` still manages `pre-deploy-*`.
 
-The maintainer owns failed or missing runs. Errors name the step and exit code, exit non-zero and appear in `journalctl -u wobble-backup.service`; on a transfer error the local finished files stay. Optionally `BACKUP_DEADMAN_URL` reports only a fully successful run to an external dead man's check. Set its interval to daily with catch-up slack and its recipient to the maintainer. Without it there is no automatic alert, and the operator must check timer and journal daily. This is not general monitoring.
+The maintainer owns failed or missing runs. Errors name the step and exit code, exit non-zero and appear in `journalctl -u wobble-backup.service`; on a transfer error the local finished files stay. `BACKUP_DEADMAN_URL` reports to an external dead man's check: a fully successful run pings the URL, a failed run pings it with `/fail` appended. A run that never starts, or fails before the lock (configuration or backup directory), sends nothing, so the check turns red when the success ping is missing. Set its period to one day with a grace time for a catch-up run, and its recipient to the maintainer. Without the URL there is no alarm, each successful run says so in the journal, and the operator must check timer and journal daily. See [Alarms](#alarms).
 
 Installation (only after the merge, together with the maintainer; the template itself installs nothing):
 
@@ -61,7 +61,7 @@ Installation (only after the merge, together with the maintainer; the template i
    - `BACKUP_KEEP_DAYS`, `BACKUP_REMOTE_KEEP_DAYS`: empty means 14; `0` turns remote retention off (see above).
    - `BACKUP_TARGET`: the form `backup@nas.example:/backups/` (placeholder); the absolute path refers to the possibly restricted SFTP view and must already exist.
    - `BACKUP_SSH_KEY` and `BACKUP_KNOWN_HOSTS`: absolute paths without spaces or shell special characters, for example `/etc/wobble-beach-backup/key` and `/etc/wobble-beach-backup/known_hosts`.
-   - `BACKUP_AGE_RECIPIENT`: the public recipient. `BACKUP_DEADMAN_URL`: optional.
+   - `BACKUP_AGE_RECIPIENT`: the public recipient. `BACKUP_DEADMAN_URL`: the ping URL of the backup check; without it no alarm exists.
 3. Create the separate `known_hosts` after comparing the host key independently with the storage operator, and protect it as root-owned; an unchecked `ssh-keyscan` alone confirms no key. The run sets `StrictHostKeyChecking=yes` and `BatchMode=yes` and ignores the general SSH configuration. Check key changes in a controlled way; never turn the check off.
 4. Create the directory set in `BACKUP_DIR`, for example `sudo install -d -m 700 /srv/wobble-beach/backups` (on Eve: `/var/backups/wobble-beach`). `sudo install -m 644 deploy/wobble-backup.service deploy/wobble-backup.timer /etc/systemd/system/`. Adjust the checkout path in the service file if needed. The configuration must be a regular, root-owned file with mode 600 outside the checkout. `BACKUP_CONFIG_FILE` allows another absolute configuration path under the same rules.
 5. `sudo systemctl daemon-reload && sudo systemctl start wobble-backup.service`. Check the exit code and `sudo journalctl -u wobble-backup.service`, confirm both encrypted files on the target and decrypt them once off the host. Only then run `sudo systemctl enable --now wobble-backup.timer`. `systemctl list-timers wobble-backup.timer` must show the next daily run; `Persistent=true` catches up a missed run. The run holds a kernel lock on `.backup.lock` (released at process exit; the file may stay). After taking the lock, a start removes only incomplete `.partial` files with this script's exact names; normal exit and HUP/INT/TERM clean up this run's incomplete file. The unit stops a run still active after its 30-minute start timeout; SSH uses a 30-second connect timeout and keepalives every 30 seconds with at most three unanswered probes, so a stalled link does not stay active forever.
@@ -709,6 +709,13 @@ External monitoring: healthchecks.io polls no URL; it is a dead man's switch. Th
 - Check "API": `GET https://wobble-beach.gg/api/healthz`, healthy on `200` and `"cloud":true` in the body. Variable `HEALTHCHECK_API_PING_URL`.
 - Check `Spiel` (the game): `GET https://wobble-beach.gg/`, healthy on `200` and the marker `id="wrap"` in the body (the game container from `index.html`). Variable `HEALTHCHECK_WEB_PING_URL`.
 
+Check "API" also fails for two faults that leave the public status at `200`, so the game stays online (#3155):
+
+- The database takes no writes: the body holds `"dbWrite":false`. The API checks this at start and then once a minute, not per request: one transaction with an `UPDATE` that matches no row, so it leaves nothing behind. A check that is still open after a minute counts as failed. The script prints `database-write FAIL`.
+- A disk is nearly full: `df` on the host reports 90 percent or more for `/`. `HEALTHCHECK_DISK_PATHS` (space-separated) and `HEALTHCHECK_DISK_MAX_PERCENT` in `deploy/.env` change paths and limit. Name each file system that holds Docker volumes or backups and is not `/`. An unreadable path or limit counts as a fault. The script prints `disk FAIL <path>`.
+
+The disk check runs only with `HEALTHCHECK_API_PING_URL` set.
+
 An empty variable skips its check; with both empty the script does nothing and exits `0`. The ping uses `curl -m 10 --retry 5` (as the healthchecks.io shell docs do) and passes the URL through stdin, so it is not in the process list. A timer runs both checks every minute.
 
 Setup by the operator:
@@ -731,6 +738,27 @@ Alert types:
 - Pings stop (the check turns red after period plus grace time): host, timer or network is down. Check: `systemctl status wobble-healthcheck.timer`, `sudo journalctl -u wobble-healthcheck.service -n 20` (without `sudo`, `journalctl` shows a non-root user no service messages).
 - `/fail` on check `Spiel`: the host runs, but `/` does not return `200` with the game page (web container, edge proxy or TLS broken).
 - `/fail` on check "API": the host runs, but `/api/healthz` is not healthy: a status other than `200` (database or API down, edge proxy broken) or `"cloud":false` (cloud and accounts locked after a deletion journal error; never recreate the deletion journal, see `docs/account-operations.md`).
+
+### Alarms
+
+| Alarm | Meaning | What to do |
+|---|---|---|
+| Check "API" or `Spiel`: pings stop | Host, timer or network is down. | `systemctl status wobble-healthcheck.timer`, `sudo journalctl -u wobble-healthcheck.service -n 20`. |
+| Check `Spiel`: `/fail` | `/` does not deliver the game page. | Check the web container and `edge-caddy` (commands below). |
+| Check "API": `/fail`, journal shows only `api FAIL` | `/api/healthz` is not `200`, or says `"cloud":false`. | Commands below. For a locked cloud, see [Account operations](account-operations.md#separate-deletion-journal-and-restore). Never recreate the deletion journal. |
+| Check "API": `/fail`, journal shows `disk FAIL <path>` | That file system is nearly full (or `df` cannot read it). | `df -h <path>`, `docker system df`, `du -xsh` on the backup directory. Remove old images (`docker image prune`) and old manual copies. Never delete the database or deletion volume. |
+| Check "API": `/fail`, journal shows `database-write FAIL` | PostgreSQL refuses or does not answer writes. | `df -h` first, then `docker compose -f …/deploy/docker-compose.yml logs --tail=100 db api`. The API log names the code: `25006` read-only, `53100` disk full. The alarm clears by itself within a minute after the repair. |
+| Backup check: `/fail` | A backup run failed. | `sudo journalctl -u wobble-backup.service -n 30` names the step. Repair it, then `sudo systemctl start wobble-backup.service`. |
+| Backup check: success ping missing | No run finished: timer off, host down, or a fault before the backup began. | `systemctl list-timers wobble-backup.timer` and the journal as above. |
+
+Some faults raise no alarm and show only in the API log (`docker compose … logs api`). No line holds an address, code, token or name:
+
+| Log line | Meaning | What to do |
+|---|---|---|
+| `mail send failed (sign-in \| sign-out-others \| account-deletion): …` | A mail did not go out; the player saw an error. `smtp=` is the answer of the mail server. | `EAUTH`, `ECONNECTION`, `ETIMEDOUT`: check the SMTP settings and the mail provider. `EENVELOPE` or `ERECIPIENT` alone: one address was refused. |
+| `match sweep failed: …` | The run that settles overdue match tickets failed. It runs again after 30 s. | If it repeats, check the database. |
+| `ranked ticket failed: …` or `ranked ticket void failed: …` | A ranked pair got no ticket, or a broken pairing kept its ticket. | If it repeats, check the database. |
+| `database write check failed: …` | See the alarm above. | As above. |
 
 First checks on the host after a `/fail` (for an alert of check "API" only, start with `ps` and `curl`; for `Spiel`, with `ps` and the `edge-caddy` container):
 
