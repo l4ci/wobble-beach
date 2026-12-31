@@ -135,7 +135,9 @@ test.describe('news icon on the home', () => {
     expect(await hash(page)).toBe('');
   });
 
-  test('Escape closes the card after stepping through many more posts than the browser keeps history entries @desktop', async ({ page }) => {
+  test('Escape closes the card after stepping through many more posts than the browser keeps history entries @desktop', async ({ page, pageErrors }) => {
+    // Over 100 steps in 10 seconds, which only a test makes: Safari then refuses to write the address. The posts still change.
+    pageErrors.allow('Attempt to use history.replaceState() more than 100 times per 10 seconds');
     await boot(page);
     const GENERATED = 60;   // with the real posts, the steps exceed Chromium's 50 session history entries
     await page.evaluate(([count, before]) => {

@@ -7,11 +7,13 @@ import { expect, test } from '../support/test';
 const crash = (page: Page, text: string) => page.evaluate(t => { setTimeout(() => { throw new Error(t); }); }, text);
 const reject = (page: Page, text: string) => page.evaluate(t => { void Promise.reject(new Error(t)); }, text);
 
-test('@desktop an error and a rejection of any page, context and popup are seen', async ({ browser, page, pageErrors }) => {
-  const texts = ['fixture page', 'fixture rejection', 'second page', 'own context', 'popup'];
+test('@desktop an error and a rejection of any page, context and popup are seen', async ({ browser, browserName, page, pageErrors }) => {
+  // WebKit puts the kind of the error before the text of a rejection.
+  const rejection = browserName === 'webkit' ? 'Error: fixture rejection' : 'fixture rejection';
+  const texts = ['fixture page', rejection, 'second page', 'own context', 'popup'];
   texts.forEach(text => pageErrors.allow(text));   // provoked here on purpose
   await crash(page, texts[0]!);
-  await reject(page, texts[1]!);
+  await reject(page, 'fixture rejection');
   await crash(await page.context().newPage(), texts[2]!);
   const own = await browser.newContext();
   await crash(await own.newPage(), texts[3]!);

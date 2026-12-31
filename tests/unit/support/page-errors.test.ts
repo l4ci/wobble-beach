@@ -1,6 +1,6 @@
 import type { ConsoleMessage, Page } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
-import { collectErrors } from '../../support/page-errors';
+import { collectErrors, isGameError } from '../../support/page-errors';
 
 /** A page that only knows its listeners; `log` and `crash` play the browser's part. */
 function fakePage() {
@@ -54,5 +54,22 @@ describe('collectErrors', () => {
     log('error', 'expected failure');
     log('error', 'other failure');
     expect(errors).toEqual(['console.error: other failure']);
+  });
+});
+
+describe('isGameError', () => {
+  const game = (message: string) => isGameError(new Error(message));
+
+  it('accepts what only WebKit reports: the late size note and a request that a reload cancelled', () => {
+    expect(game('ResizeObserver loop completed with undelivered notifications.')).toBe(false);
+    expect(game('Fetch API cannot load http://localhost:4173/api/account due to access control checks.')).toBe(false);
+    expect(game('/localhost:4173/api/account due to access control checks.')).toBe(false);
+    expect(game('Fetch API cannot load http://localhost:4173/api/watch/matches?sim=7 due to access control checks.')).toBe(false);
+  });
+
+  it('keeps every other error, also a cancelled request to another address', () => {
+    expect(game('ResizeObserver is not defined')).toBe(true);
+    expect(game('Fetch API cannot load http://localhost:4173/api/account/save due to access control checks.')).toBe(true);
+    expect(game('Fetch API cannot load https://example.com/api/account due to access control checks.')).toBe(true);
   });
 });

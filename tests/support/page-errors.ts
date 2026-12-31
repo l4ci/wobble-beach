@@ -2,13 +2,20 @@ import type { ConsoleMessage, Page } from '@playwright/test';
 
 /**
  * WebKit reports a request that a navigation cancelled as an uncaught page error, also when the game catches the failure. The list of
- * live matches (#2895) is asked for as soon as the menu shows, so a reload right after can cancel it; `live-watch.ts` catches that.
+ * live matches (#2895) and the session (`GET /api/account`) are asked for as soon as the menu shows, so a reload right after can cancel
+ * them; `live-watch.ts` and the account code catch that. Under load the message can arrive without the start of the address.
  * The address is on the page's own server, where access control never applies. Any other failed request still counts.
  */
-const cancelledWatchList = (error: Error): boolean => /^(Fetch API cannot load )?(https?:)?\/{1,2}localhost:\d+\/api\/watch\/matches\?sim=\d+ due to access control checks\.$/.test(error.message);
+const cancelledRequest = (error: Error): boolean => /^(Fetch API cannot load )?(https?:)?\/{1,2}localhost:\d+\/api\/(watch\/matches\?sim=\d+|account) due to access control checks\.$/.test(error.message);
 
-/** Whether an uncaught page error is the game's: `cancelledWatchList` is not. Every collector asks it. */
-export const isGameError = (error: Error): boolean => !cancelledWatchList(error);
+/**
+ * WebKit reports the note of the browser that a size observer runs again in the next frame as an uncaught page error; Chromium does not.
+ * The observer still gets its call, so nothing is lost and the game has nothing to handle.
+ */
+const lateSizeNote = (error: Error): boolean => error.message === 'ResizeObserver loop completed with undelivered notifications.';
+
+/** Whether an uncaught page error is the game's: `cancelledRequest` and `lateSizeNote` are not. Every collector asks it. */
+export const isGameError = (error: Error): boolean => !cancelledRequest(error) && !lateSizeNote(error);
 
 /**
  * Collects the message of each uncaught page error (minus the errors `ignore` accepts); console errors are not counted.
