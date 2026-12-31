@@ -32,9 +32,8 @@ async function fixture(){
  await store.createDevice(hash('device-2'));const headers2={...headers,authorization:'Bearer device-2'};
  const put=(body:unknown,h:Record<string,string>=headers)=>app.inject({method:'PUT',url:'/account/board-entry',headers:h,payload:body as object});
  const get=(h:Record<string,string>=headers)=>app.inject({url:'/account/board-entry',headers:h});
- const hide=(hidden:unknown,h:Record<string,string>=headers)=>app.inject({method:'PUT',url:'/account/board-entry/hidden',headers:h,payload:{hidden}});
  const show=(visibility:unknown,h:Record<string,string>=headers)=>app.inject({method:'PUT',url:'/account/board-entry/visibility',headers:h,payload:{visibility}});
- return {app,store,auth,a,headers,headers2,headersB,put,get,hide,show,advance:(n:number)=>{now+=n;},remove:async()=>{
+ return {app,store,auth,a,headers,headers2,headersB,put,get,show,advance:(n:number)=>{now+=n;},remove:async()=>{
   await app.inject({method:'POST',url:'/account/delete-link',headers,payload:{}});
   const token=links.at(-1)!.split('=')[1]!.split('&')[0]!;
   return app.inject({method:'POST',url:'/account/delete',headers,payload:{token,confirm:true}});
@@ -106,8 +105,6 @@ describe('1342 board entry routes',()=>{
   for(const body of [{...entry,extra:1},{...entry,email:'board@example.com',accountId:f.a.accountId}]){const r=await f.put(body);expect(r.statusCode).toBe(400);expect(r.json()).toEqual({error:'invalid-board-entry'});}
   const vis=await f.app.inject({method:'PUT',url:'/account/board-entry/visibility',headers:f.headers,payload:{visibility:'private',extra:1}});
   expect(vis.statusCode).toBe(400);expect(vis.json()).toEqual({error:'invalid-board-entry'});
-  const hid=await f.app.inject({method:'PUT',url:'/account/board-entry/hidden',headers:f.headers,payload:{hidden:true,extra:1}});
-  expect(hid.statusCode).toBe(400);expect(hid.json()).toEqual({error:'invalid-board-entry'});
   expect((await f.get()).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...pub});
  });
  it('accepts 18 emoji units and refuses 19 and stores a name trimmed',async()=>{
@@ -119,14 +116,6 @@ describe('1342 board entry routes',()=>{
   expect((await f.put({...entry,name:'👨\u200D👩'})).statusCode).toBe(200);
  });
 
- it('PUT /account/board-entry/hidden sets only hidden, for every device of the account',async()=>{
-  const f=await fixture();
-  const first=await f.hide(true);expect(first.statusCode).toBe(200);expect(first.json()).toEqual({...empty,...priv});
-  expect((await f.put(entry,f.headers2)).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...priv});
-  expect((await f.get(f.headers2)).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...priv});
-  expect((await f.get(f.headersB)).json()).toEqual(empty);
-  expect((await f.hide(false,f.headers2)).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...pub});
- });
  it('#2325 T3 PUT /account/board-entry/visibility sets Public or Private for every device of the account',async()=>{
   const f=await fixture();
   const first=await f.show('private');expect(first.statusCode).toBe(200);expect(first.headers['cache-control']).toBe('no-store');expect(first.json()).toEqual({...empty,...priv});
@@ -142,26 +131,17 @@ describe('1342 board entry routes',()=>{
   expect((await f.show('public',{...f.headers,authorization:'Bearer invalid'})).statusCode).toBe(401);
   expect((await f.get()).json().visibility).toBe('private');
  });
- it('#2325 T3 an old client that still sends hidden sets the visibility and reads hidden back (kept for one release)',async()=>{
+ it('#3167 the removed hidden route answers 404 and changes nothing',async()=>{
   const f=await fixture();await f.put(entry);
-  expect((await f.hide(true)).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...priv});
-  expect((await f.get()).json()).toEqual({...entry,publicId:PID,look:null,countryChangeAt:null,...priv});
-  await f.show('public');expect((await f.get()).json().hidden).toBe(false);
+  const r=await f.app.inject({method:'PUT',url:'/account/board-entry/hidden',headers:f.headers,payload:{hidden:true}});
+  expect(r.statusCode).toBe(404);expect((await f.get()).json().visibility).toBe('public');
  });
  it('refuses a publish body carrying hidden and never changes hidden',async()=>{
-  const f=await fixture();await f.hide(true);
+  const f=await fixture();await f.show('private');
   expect((await f.put({...entry,countryChangeAt:null,...pub})).statusCode).toBe(400);
   expect((await f.get()).json().hidden).toBe(true);
-  await f.hide(false);expect((await f.put({...entry,countryChangeAt:null,...priv})).statusCode).toBe(400);
+  await f.show('public');expect((await f.put({...entry,countryChangeAt:null,...priv})).statusCode).toBe(400);
   expect((await f.get()).json().hidden).toBe(false);
- });
- it('refuses a malformed hidden body and requires session, device and CSRF',async()=>{
-  const f=await fixture();await f.hide(true);
-  for(const hidden of ['yes',1,null,undefined]){const r=await f.hide(hidden);expect(r.statusCode).toBe(400);expect(r.json()).toEqual({error:'invalid-board-entry'});}
-  expect((await f.get()).json().hidden).toBe(true);
-  expect((await f.hide(false,{...f.headers,'x-csrf-token':''})).statusCode).toBe(403);
-  expect((await f.hide(false,{...f.headers,authorization:'Bearer invalid'})).statusCode).toBe(401);
-  expect((await f.get()).json().hidden).toBe(true);
  });
  it('1699 AC-12 refuses an early country change with 409 country-locked and the date of the next possible change',async()=>{
   const f=await fixture();const DAY=86_400_000;

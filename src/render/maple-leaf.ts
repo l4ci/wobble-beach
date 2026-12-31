@@ -1,0 +1,2 @@
+/** Outline of a maple leaf round 0/0, 48 units high, as x/y pairs: the ball, the leaf on the cheek and the body pattern share it (#3143). */
+export const MAPLE_LEAF: readonly number[] = [0, -24, 4.4, -15.6, 9.6, -18.4, 7.4, -7.6, 14.4, -14.4, 16.4, -9.8, 24, -11, 20.8, -4, 24.4, -0.6, 12.4, 9.4, 13.8, 14, 1.7, 12.2, 2.2, 23, -2.2, 23, -1.7, 12.2, -13.8, 14, -12.4, 9.4, -24.4, -0.6, -20.8, -4, -24, -11, -16.4, -9.8, -14.4, -14.4, -7.4, -7.6, -9.6, -18.4, -4.4, -15.6];

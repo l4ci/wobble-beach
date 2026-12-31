@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import type { MatchDeclaredLoadout, MatchDeclaredQuestPeriod, MatchStoredRules, VerifiedResult } from '@wobble/shared';
+import { MATCH_TICKET_TTL_MS, type MatchDeclaredLoadout, type MatchDeclaredQuestPeriod, type MatchStoredRules, type VerifiedResult } from '@wobble/shared';
 import { holdsProfile, withAccountTransaction, withAccountsTransaction } from './pg-account-transaction';
 import { withTransaction } from './pg-transaction';
 import { DEFAULT_ENDINGS, type EndingLimits } from './match-endings';
@@ -12,6 +12,7 @@ import { creditProgress } from './pg-achievement-progress';
 import { holdSettled, rateSettled } from './pg-rating';
 import { countEnding } from './pg-ending-counts';
 import { liveAccount } from './pg-read-fence';
+import { budgetProfiles, budgetSince, inBudget, playMs, type BookedMatch } from './offline-budget';
 import { inRunOrder, needsRunPlace, runTicketsOf, type RunRow } from './run-order';
 import { ticketClosing } from './ticket-closing';
 import { logRatingSkip } from './rating';
@@ -278,6 +279,20 @@ async function version(client: Client, after: AfterCommit, t: StoredTicket, now:
  * The run tickets of (account, profile) up to match `step`, but `except` (#3118). `match_tickets_profile_issued` finds the profile's
  * tickets; the matches of a run are a part of them.
  */
+/**
+ * The booked offline matches of (account, profile) that started at `since` or later, on either seat (#3168). The ticket's start
+ * lies within its lifetime after its issue, so `issued_at` bounds the read on the two (account, profile, issued_at) indexes.
+ * The caller holds the account's lock, so no other result of the account is booked meanwhile.
+ */
+export async function bookedIn(client: Client, accountId: string, profileId: string, since: number): Promise<BookedMatch[]> {
+  const res = await client.query<{ started_at: string; rules: MatchStoredRules; ticks: number }>(BOOKED_OFFLINE_SQL, [accountId, profileId, since - MATCH_TICKET_TTL_MS, since]);
+  return res.rows.map(r => ({ startedAt: Number(r.started_at), ms: playMs(r.ticks, r.rules) }));
+}
+const bookedSeat = (account: string, profile: string): string =>
+  `SELECT t.id, t.started_at, t.rules, (r.result->>'ticks')::int AS ticks FROM match_tickets t JOIN match_results r ON r.ticket_id = t.id
+    WHERE t.${account}=$1 AND t.${profile}=$2 AND t.issued_at>=$3 AND t.started_at>=$4 AND t.status='settled' AND t.mode<>'online'`;
+export const BOOKED_OFFLINE_SQL = `${bookedSeat('account_id', 'profile_id')} UNION ${bookedSeat('opponent_account_id', 'opponent_profile_id')}`;
+
 async function runsIn(client: Client, accountId: string, profileId: string | null, now: number, except = ''): Promise<RunRow[]> {
   const res = await client.query<{ id: string; rules: MatchStoredRules; status: StoredTicket['status']; started_at: string | null; expires_at: string; closed_at: string | null; winner: 0 | 1 | null; ending: VerifiedResult['ending'] | null }>(
     `SELECT t.id, jsonb_build_object('run', t.rules->'run') AS rules, t.status, t.started_at, t.expires_at, t.closed_at, r.winner, r.result->>'ending' AS ending
@@ -386,7 +401,10 @@ export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?:
         const t = await version(client, after, locked, input.now, input.serverVersion, input.endings);
         const plain = commitStep(t, seat, input);
         // A log arrives under its account's own lock (`withAccountTransaction`), so no other result of the run settles meanwhile.
-        const step = needsRunPlace(t, plain) ? inRunOrder(plain, t, await runsIn(client, proof.accountId, t.profileId, input.now, t.id), seat, input) : plain;
+        const placed = needsRunPlace(t, plain) ? inRunOrder(plain, t, await runsIn(client, proof.accountId, t.profileId, input.now, t.id), seat, input) : plain;
+        const since = budgetSince(t.startedAt ?? t.issuedAt, input.now, input.endings), booked: BookedMatch[][] = [];
+        for (const p of budgetProfiles(t, placed)) booked.push(await bookedIn(client, proof.accountId, p, since));
+        const step = inBudget(placed, t, booked, input.now, input.endings);
         if (step.act === 'write') await writePatch(client, after, t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;
       }));

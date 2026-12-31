@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ROUTES, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite, isFriendRequestWrite, isFriendSettingsWrite,
+  ROUTES, isBoardEntryWrite, isBoardVisibilityWrite, isFriendRequestWrite, isFriendSettingsWrite,
   isMatchPublicIdCheck, isPresenceSettingsWrite, isReferralPendingRequest, parseClientMsg, weeklyEventAt, type Check,
 } from '@wobble/shared/protocol';
 
@@ -10,7 +10,6 @@ const look = { skin: 'skin:a', parts: [], color: 'color:a', ball: 'ball:a' };
 const guards: [string, Check<unknown>, object][] = [
   ['board entry', isBoardEntryWrite, { profileId: 'p1', name: 'Nina', country: 'DE', chosen: false, look }],
   ['board visibility', isBoardVisibilityWrite, { visibility: 'private' }],
-  ['board hidden', isBoardHiddenWrite, { hidden: true }],
   ['friend request', isFriendRequestWrite, { publicId: PUBLIC_ID }],
   ['friend settings', isFriendSettingsWrite, { allowRequests: true }],
   ['presence settings', isPresenceSettingsWrite, { showStatus: false }],

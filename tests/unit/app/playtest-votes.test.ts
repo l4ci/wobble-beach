@@ -1,3 +1,4 @@
+import { isPlaytestVoteMessage } from '@wobble/shared/protocol';
 import { describe, expect, it } from 'vitest';
 import { createPlaytestVotes } from '../../../src/app/playtest-votes';
 import { MOVES_STANDARD } from '../../../src/config/moves';
@@ -21,6 +22,17 @@ function make(over: { state?: unknown; status?: number; kv?: Map<string, string>
 const opinion = { votes: { crouch: 'up' as const }, comment: 'Good' };
 
 describe('playtest votes (#2982)', () => {
+  it.each([
+    ['an emoji of two units', `${'x'.repeat(299)}\u{1F3D0}`, 'x'.repeat(299)],
+    ['a joined emoji', `${'x'.repeat(297)}\u{1F468}\u200d\u{1F469}`, 'x'.repeat(297)],
+    ['an emoji that ends at the limit', `${'x'.repeat(298)}\u{1F3D0}y`, `${'x'.repeat(298)}\u{1F3D0}`],
+    ['half a pair pasted in', 'a\ud83cb', 'ab'],
+  ])('3206 sends a comment the server accepts: %s', async (_, comment, want) => {
+    const { votes, sent } = make();
+    await votes.refresh(); await votes.send({ votes: {}, comment });
+    expect((sent[0]!.body as { comment?: string }).comment).toBe(want);
+    expect(isPlaytestVoteMessage(sent[0]!.body)).toBe(true);
+  });
   it('offers a vote only when the server takes them', async () => {
     const offers = async (over: Parameters<typeof make>[0]) => { const { votes } = make(over); await votes.refresh(); return votes.offers(); };
     expect(await offers({})).toBe('vote');
