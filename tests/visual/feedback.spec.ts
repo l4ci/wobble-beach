@@ -49,9 +49,13 @@ test('feedback: the pad walks from the faces over the text to Send (#3096) @desk
   const pad = await installMenuPad(page);
   await page.goto('/dist-cloud/index.html#/feedback');
   await expect(page.locator('#m-feedback')).toBeVisible();
-  await page.locator('#fb-rate-3').focus();
-  await pad.tap(0);
-  await expect(page.locator('#fb-rate-3')).toHaveAttribute('aria-pressed', 'true');
+  const face = page.locator('#fb-rate-3');
+  // The form shows before the frame loop reads the pad, so on a slow start the first press can come too early.
+  await expect(async () => {
+    await face.focus();
+    if (await face.getAttribute('aria-pressed') !== 'true') await pad.tap(0);
+    await expect(face).toHaveAttribute('aria-pressed', 'true', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await pad.tap(13);
   await expect(page.locator('#fb-text')).toBeFocused();
   await pad.tap(13);
