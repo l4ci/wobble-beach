@@ -6,7 +6,9 @@ import { newMatchState } from '../../../src/sim/match';
 import { createHud } from '../../../src/game/hud-state';
 import { recordingCanvas, type MethodCall } from '../fx/recording-canvas';
 
-const MATRIX = { a: 2, b: 0, c: 0, d: 2, e: 100, f: 60 };
+/** Device scale the fake context reports. */
+const MATRIX_SCALE = { now: () => 2 };
+const matrix = () => ({ a: MATRIX_SCALE.now(), b: 0, c: 0, d: MATRIX_SCALE.now(), e: 100, f: 60 });
 
 /** A main context and the offscreen one a group draws into; each records its own calls and globalAlpha at every text draw. */
 function setup() {
@@ -14,7 +16,7 @@ function setup() {
   const make = (name: 'main' | 'off', width: number, height: number) => {
     const state: Record<string, unknown> = { globalAlpha: 1, font: '' };
     const handlers = {
-      getTransform: () => MATRIX,
+      getTransform: matrix,
       measureText(this: { font: string }, t: string) { return { width: t.length * 0.6 * (parseFloat(this.font) || 16), actualBoundingBoxAscent: 46, actualBoundingBoxDescent: 0 }; },
       strokeText: () => { alphaAtText[name].push(state.globalAlpha as number); },
       fillText: () => { alphaAtText[name].push(state.globalAlpha as number); },
@@ -67,6 +69,23 @@ describe('GroupLayer', () => {
     expect(layer.uses).toBe(0);
   });
 
+  it('draws glyphs over the size limit at the limit and enlarges the picture to the same place (#3160)', () => {
+    const { main, off, layer } = setup();
+    // 100 px on a scale of 2 are 200 device pixels: the layer is drawn at 160 / 200 of the size.
+    layer.draw(main.ctx, 0.5, { x: -10, y: -20, w: 40, h: 30 }, () => undefined, { px: 100, zoom: 1.5 });
+    expect(ops(off.methods, 'setTransform').at(-1)!.args).toEqual([1.6, 0, 0, 1.6, 16, 32]);
+    expect(ops(main.methods, 'drawImage')[0].args.slice(1)).toEqual([0, 0, 64, 48, 80, 20, 80, 60]);
+  });
+
+  it.each([
+    ['at or under the limit', { px: 80, zoom: 1.5 }],
+    ['that are over the limit at rest too', { px: 100, zoom: 1.2 }],
+  ])('keeps glyphs %s at full resolution (#3160)', (_name, glyphs) => {
+    const { main, layer } = setup();
+    layer.draw(main.ctx, 0.5, { x: -10, y: -20, w: 40, h: 30 }, () => undefined, glyphs);
+    expect(ops(main.methods, 'drawImage')[0].args.slice(1)).toEqual([0, 0, 80, 60, 80, 20, 80, 60]);
+  });
+
   it('without an offscreen canvas it falls back to the direct draw under the alpha', () => {
     const { main, alphaAtText } = setup();
     new GroupLayer(() => null).draw(main.ctx, 0.5, { x: 0, y: 0, w: 10, h: 10 }, c => { c.fillText('A', 0, 0); });
@@ -102,6 +121,8 @@ describe('GroupLayer default canvas', () => {
 });
 
 describe('zoom text under the HUD', () => {
+  /** Enlargement of the last layer picture. */
+  const enlarged = (m: MethodCall[]) => { const a = ops(m, 'drawImage').at(-1)!.args as number[]; return a[7]! / a[3]!; };
   let setupOff: ReturnType<typeof setup>;
   beforeEach(() => { vi.resetModules(); setupOff = setup(); Object.assign(setupOff.off.canvas, { setAttribute: () => undefined, style: {} }); vi.stubGlobal('document', { createElement: () => setupOff.off.canvas, body: { appendChild: () => undefined } }); });
   afterEach(() => { vi.unstubAllGlobals(); });
@@ -141,6 +162,16 @@ describe('zoom text under the HUD', () => {
     expect(lettering(main.methods)).toHaveLength(4);
     expect(lettering(setupOff.off.methods)).toHaveLength(0);
     expect(ops(main.methods, 'drawImage')).toHaveLength(0);
+  });
+
+  it.each([['a match text', false], ['a set announcement', true]])('%s passes its font size and zoom to the layer (#3160)', async (_name, setAnnouncement) => {
+    const scale = vi.spyOn(MATRIX_SCALE, 'now').mockReturnValue(4);   // 64 px are 256 device pixels at the zoom of 1.9, 135 at rest
+    expect(enlarged((await paint(0, setAnnouncement)).methods)).toBeCloseTo(256 / 160, 5);
+    for (const within of [2.4, 5]) {   // 154 zoomed; 168 at rest
+      scale.mockReturnValue(within);
+      expect(enlarged((await paint(0, setAnnouncement)).methods)).toBe(1);
+    }
+    scale.mockRestore();
   });
 
   it('set announcement fading out is one picture as well', async () => {

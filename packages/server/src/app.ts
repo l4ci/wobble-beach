@@ -19,6 +19,8 @@ import { withholdUnstorableBodies } from './http/storable-body';
 import type { DocStore } from './store';
 import { accountsRoutes, type AuthDeps } from './routes/accounts';
 import { accountSavesRoutes } from './routes/account-saves';
+import { deletionRecovery } from './deletion-recovery';
+import { fileDeletionJournal } from './deletion-store';
 import { accountDeletionRoutes, type AccountDeletionDeps } from './routes/account-deletion';
 import type { AccountSaveLimits } from './account-save-store';
 import { replaysRoutes } from './routes/replays';
@@ -139,9 +141,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const limits = deps.limits ?? DEFAULT_LIMITS;
   const app = Fastify({ bodyLimit: limits.bodyBytes, trustProxy: deps.trustProxy ?? false });
   app.decorate('now', now);
-  let runtimeReady=true;
+  const deletion=deps.deletion;
+  const recovery=deletion&&deletionRecovery(()=>deps.store.deletions.reconcile(fileDeletionJournal(deletion.journalPath)),deletion.retryDelaysMs);
   // The one readiness source: the cloud-route gate and `/healthz` both read it, so health matches route behavior.
-  const cloudReady=():boolean=>runtimeReady&&deps.cloudReady?.()!==false;
+  const cloudReady=():boolean=>!recovery?.locked()&&deps.cloudReady?.()!==false;
   const deviceOf = deviceLookup(deps);
   app.setErrorHandler(errorHandler(deps));
   withholdUnstorableBodies(app);
@@ -241,7 +244,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;
   accountsRoutes(app, deps, (accountId, kept) => presence?.dropOtherSessions(accountId, kept), session => presence?.signedOut(session));
-  accountDeletionRoutes(app,deps,()=>{runtimeReady=false;},accountId=>presence?.drop(accountId));
+  accountDeletionRoutes(app,deps,cause=>recovery?.interrupted(cause),accountId=>presence?.drop(accountId));
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
   const metrics = createRoomMetrics(deps.metrics?.store ?? memoryRoomMetricsStore(), now, deps.metrics);
@@ -269,6 +272,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   adminRoutes(app, deps, async now => { rooms.sweep(); return metrics.snapshot(now, rooms.size); }, async now => visitStore.stats(now), playtestSource);
   adminFeedbackRoutes(app, deps.store.feedback, feedbackOn);
   adminConnectionRoutes(app, { relay: () => rooms.relayStatus(), months: relayMonths, outcomes });
-  app.addHook('onClose', async () => { await visits.close(); await metrics.close(); });
+  app.addHook('onClose', async () => { recovery?.stop(); await visits.close(); await metrics.close(); });
   return app;
 }

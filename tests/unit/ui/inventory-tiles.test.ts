@@ -632,7 +632,7 @@ it.each([
   m.screen.el.hidden = true;
 });
 
-it('spring shows its ball, then the sets and items that fit, with the level a new player still needs (#3143)', () => {
+it('spring shows its set, items and ball, then the sets and items that fit, with the level a new player still needs (#3143)', () => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
     sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
@@ -640,11 +640,12 @@ it('spring shows its ball, then the sets and items that fit, with the level a ne
   });
   m.screen.show({ tab: 'seasonal:spring' });
   const html = m.grid.innerHTML, at = (part: string): number => { expect(html, part).toContain(part); return html.indexOf(part); };
-  const order = ['Nur im Frühling', 'data-part="ball:blossom"', 'Passende Sets', 'data-set="bee"', 'data-set="beekeeper"', 'data-set="frog"', 'Passende Teile',
+  const order = ['Nur im Frühling', 'data-set="butterfly"', 'data-part="tuliphat"', 'data-part="ball:blossom"', 'Passende Sets', 'data-set="bee"', 'data-set="beekeeper"', 'data-set="frog"', 'Passende Teile',
     'data-part="flowercrown"', 'data-part="ball:ladybird"', 'data-part="ball:rainbow"', 'data-part="Pastellregenbogen"'].map(at);
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(html.slice(at('data-set="frog"'), at('Passende Teile'))).toContain('inv-lock');
-  expect(html.match(/class="inv-tile/g)).toHaveLength(8);
+  for (const part of ['butterflywings', 'dandelion', 'Blumenwiese']) expect(at(`data-part="${part}"`)).toBeLessThan(at('Passende Sets'));
+  expect(html.match(/class="inv-tile/g)).toHaveLength(13);
   expect(m.cats.innerHTML).toMatch(/data-chip="seasons"/);
   m.screen.el.hidden = true;
 });

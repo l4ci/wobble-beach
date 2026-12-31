@@ -740,7 +740,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8093/healthz
 docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml logs --tail=100 api
 ```
 
-`ps` shows `healthy` per service; `curl` checks the API without the edge proxy. On database errors the API log shows `health check failed: database …`; on a lock, `cloud and accounts locked at start: …`. If the API answers but the public address does not, check the `edge-caddy` container and the Wobble snippet. Never print the expanded Compose config; it contains secrets.
+`ps` shows `healthy` per service; `curl` checks the API without the edge proxy. On database errors the API log shows `health check failed: database …`; on a lock, `cloud and accounts locked at start: …` or `account deletion failed after its fence commit; …` (see [Account operations](account-operations.md#separate-deletion-journal-and-restore)). If the API answers but the public address does not, check the `edge-caddy` container and the Wobble snippet. Never print the expanded Compose config; it contains secrets.
 
 ### Connect-failure reports
 

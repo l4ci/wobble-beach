@@ -11,22 +11,22 @@ const nameOf = (i: number) => (i === 0 ? 'Anna' : 'Ben');
 
 describe('game texts in both languages', () => {
   it('pointReasonText: de and en', () => {
-    expect(pointReasonText('ground', 0, '2p', nameOf)).toBe('Ball auf der Seite von Anna');
-    expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Ben hat den Ball zu oft berührt');
+    expect(pointReasonText('ground', 0, '2p', nameOf, 3)).toBe('Ball auf der Seite von Anna');
+    expect(pointReasonText('touches', 1, 'bot', nameOf, 3)).toBe('Ben: zu viele Berührungen (max. 3)');
     setLang('en');
-    expect(pointReasonText('ground', 0, '2p', nameOf)).toBe("Ball on Anna's side");
-    expect(pointReasonText('ground', 0, 'bot', nameOf)).toBe('Ball on your side');
-    expect(pointReasonText('touches', 0, 'bot', nameOf)).toBe('You touched the ball too often');
-    expect(pointReasonText('touches', 1, '2p', nameOf)).toBe('Ben touched the ball too often');
-    expect(pointReasonText('touches', 1, 'bot', nameOf)).toBe('Ben touched the ball too often');
-    expect(pointReasonText('ground', 1, 'bot', nameOf)).toBe("Ball on Ben's side");
+    expect(pointReasonText('ground', 0, '2p', nameOf, 3)).toBe("Ball on Anna's side");
+    expect(pointReasonText('ground', 0, 'bot', nameOf, 3)).toBe('Ball on your side');
+    expect(pointReasonText('touches', 0, 'bot', nameOf, 3)).toBe('You: too many touches (max. 3)');
+    expect(pointReasonText('touches', 1, '2p', nameOf, 3)).toBe('Ben: too many touches (max. 3)');
+    expect(pointReasonText('touches', 1, 'bot', nameOf, 3)).toBe('Ben: too many touches (max. 3)');
+    expect(pointReasonText('ground', 1, 'bot', nameOf, 3)).toBe("Ball on Ben's side");
   });
 
   it('English hint lines are never longer than the German ones (fixed width in the canvas)', () => {
     const modes: GameMode[] = ['2p', 'bot'];
     for (const why of ['ground', 'touches'] as PointWhy[]) for (const mode of modes) for (const loser of [0, 1]) {
-      setLang('de'); const de = pointReasonText(why, loser, mode, nameOf);
-      setLang('en'); const en = pointReasonText(why, loser, mode, nameOf);
+      setLang('de'); const de = pointReasonText(why, loser, mode, nameOf, 3);
+      setLang('en'); const en = pointReasonText(why, loser, mode, nameOf, 3);
       expect(en.length, `${why} ${mode} ${loser}`).toBeLessThanOrEqual(de.length);
     }
   });

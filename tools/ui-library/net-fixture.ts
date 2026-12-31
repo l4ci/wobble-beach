@@ -195,7 +195,7 @@ export async function serviceModel(fixture: FixtureContext, options: ServiceOpti
   const action = (name: string, effect?: () => void) => (...args: unknown[]): void => { emit(name, args.length > 1 ? args : args[0]); effect?.(); rerender(); };
   // The Settings fixture's `online` port is a throwing Proxy; replace it rather than assign into it.
   (ctx.actions as { online: UiContext['actions']['online'] }).online = {
-    host: action('online.host'), join: action('online.join'), quick: action('online.quick'), ranked: action('online.ranked'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
+    host: action('online.host'), hostTeam: action('online.hostTeam'), join: action('online.join'), quick: action('online.quick'), ranked: action('online.ranked'), playBotWhileWaiting: action('online.playBotWhileWaiting'),
     retry: action('online.retry'), retryReach: action('online.retryReach', () => { online.reach = 'ok'; }),
     eventNow: () => options.eventClock ?? 0, currentEvent: async () => weeklyEventAt(options.eventClock ?? 0),
     start: action('online.start'),

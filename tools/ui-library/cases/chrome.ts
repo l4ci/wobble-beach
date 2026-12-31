@@ -617,6 +617,32 @@ const controlHint: LibraryCase = {
   },
 };
 
+// ---------------------------------------------------------------- Match hints on a phone, one at a time
+let phoneHints: { pictures: import('../../../src/ui/screens/control-hint').ControlHintHandle; turn: import('../../../src/ui/components/rotate-hint').RotateHintHandle } | null = null;
+const matchHints: LibraryCase = {
+  ...decl('match-hints'), title: 'Match hints · one at a time on a phone', group: 'Screens',
+  description: 'The order of the hints in the first match on an upright phone (#3158): the pictures for Move and Jump, then the hint to turn the phone, then the help line. A hint waits until the one before it has gone, so none covers another.',
+  sources: [src(`${U}control-hint.ts`, 'mountControlHint', '#ctrlhint'), src(`${C}rotate-hint.ts`, 'mountRotateHint', '#rotate-hint'), src('src/ui/mode-defaults.ts', 'renderControlHelp', '#help')], owners: ['ctrlhint', 'rotate-hint'],
+  obligations: ['The end of the pictures (first ball touch or 3 s) and the phone size class come from the match; here each state starts its step directly.'],
+  capabilities: 'Real hint factories, help text and styles; the close X runs its production handler.',
+  expectations: [
+    { state: 'pictures', selector: '#ctrlhint.on.held:not(.off) .ghoststick', absent: '#rotate-hint:not([hidden])' },
+    { state: 'turn-phone', selector: '#rotate-hint:not([hidden])', text: key('menu.rotateHint'), absent: '#ctrlhint.on', act: () => { phoneHints!.pictures.flash(false); syncTurnHint(); } },
+    { state: 'help-line', selector: '#help .touch', text: key('menu.help.touch.solo'), absent: '#ctrlhint.on, #rotate-hint:not([hidden])', act: () => { phoneHints!.pictures.flash(false); syncTurnHint(); click('#rotate-hint-close'); } },
+  ],
+  async mount() {
+    const [{ mountControlHint }, { mountRotateHint }, { renderControlHelp }] = await Promise.all([import('../../../src/ui/screens/control-hint'), import('../../../src/ui/components/rotate-hint'), import('../../../src/ui/mode-defaults')]);
+    hideMenu();
+    const help = document.getElementById('help')!; help.style.display = '';
+    renderControlHelp({ mode: 'bot', two: false, touchJump: 'button', touchFixed: true, devices: ['touch', null], tiltDenied: false, bindings: DEFAULT_BINDINGS });
+    const pictures = mountControlHint();
+    pictures.setSelectedDevice('touch', DEFAULT_BINDINGS); pictures.setTouchLayout(true);
+    phoneHints = { pictures, turn: mountRotateHint(document.body) };
+    pictures.flash(true, () => false); syncTurnHint();
+  },
+};
+const syncTurnHint = (): void => phoneHints!.turn.update(!phoneHints!.pictures.showing(), true);
+
 // ---------------------------------------------------------------- Dialogs and boot chrome
 let reopen: () => void = () => {};
 const navigationLeave: LibraryCase = {
@@ -720,7 +746,7 @@ let brandCtl: ReturnType<typeof import('../../../src/ui/components/menu-brand').
 
 export const chrome: LibraryCase[] = [
   pauseOverview, pauseActions, pauseGiveUp, pauseWho, pauseOnline, tourRunning, tourConflict, tourFinished, tourPodium, tourAbortConfirm, tourDouble, tiltHud, rotateHint, gameOverButtons, gameOverAwards, gameOverFigures,
-  menuButton, touchSticks, reactionPickerTouch, controlHint, navigationLeave, bootError, boardHosts, menuBrand,
+  menuButton, touchSticks, reactionPickerTouch, matchHints, controlHint, navigationLeave, bootError, boardHosts, menuBrand,
 ];
 
 /** Canonical group export consumed by manifest discovery. */

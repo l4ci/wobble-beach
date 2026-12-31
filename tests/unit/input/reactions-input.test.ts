@@ -17,6 +17,7 @@ function setup(selection: InputSource[] = ['wasd', 'arrows', 'mouse'], opts: { t
   vi.stubGlobal('addEventListener', listen);
   vi.stubGlobal('document', { getElementById: () => element(), addEventListener: listen, createElement: element, body: { appendChild() {} } });
   vi.stubGlobal('window', {});
+  vi.stubGlobal('getComputedStyle', () => ({ visibility: 'visible' }));
   vi.stubGlobal('screen', { orientation: { type: 'landscape-primary' } });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600);
   vi.stubGlobal('navigator', { getGamepads: () => [] });

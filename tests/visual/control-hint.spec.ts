@@ -168,6 +168,12 @@ test('hint flash lasts three seconds @mobile', async ({ page }) => {
   await expect(page.locator('#ctrlhint')).not.toHaveClass(/\boff\b/);
   await page.evaluate(() => window.__tick(2));
   await expect(page.locator('#ctrlhint')).toHaveClass(/\boff\b/);
+  // The ghosts keep moving through the fade and stop with it (#3160).
+  const running = () => page.locator('#ctrlhint').evaluate(el => el.getAnimations({ subtree: true }).filter(a => a instanceof CSSAnimation).length);
+  expect(await running()).toBeGreaterThan(0);
+  await page.evaluate(() => window.__tick(25));
+  await expect(page.locator('#ctrlhint')).toBeHidden();
+  expect(await running()).toBe(0);
 });
 
 /**
@@ -351,4 +357,39 @@ test('first match after onboarding holds the hint on the own half @desktop', asy
   expectClearOfWobbles(page, right);
   // The welcome toast closed with the screen change to the match.
   await expect(page.locator('#toast .toast-item')).toHaveCount(0);
+});
+
+/** The help texts a player sees now; a hint that is hidden, waits or has faded is not one of them. */
+async function shownHints(page: Page) {
+  return page.evaluate(() => ['#hintL', '#hintR', '#rotate-hint', '#help'].flatMap(selector => {
+    const el = document.querySelector(selector)!;
+    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+    const { left, right, top, bottom } = el.getBoundingClientRect();
+    return [{ selector, left, right, top, bottom }];
+  }));
+}
+
+// #3158: the real match without the debug hook, which keeps the hint to turn the phone off.
+test('first match on an upright phone shows one hint at a time, the pictures first @mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.install();
+  await page.goto('/dist/index.html');
+  await page.locator('#boot-loading').waitFor({ state: 'detached' });
+  await page.locator('#ob-new').click();
+  await page.locator('#ob-go').click();
+  await settleHome(page);
+  await page.locator('#m-playbig').click();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await page.clock.runFor(500);
+  await expect(page.locator('#ctrlhint')).toHaveClass(/\bheld\b/);
+  const pictures = await shownHints(page);
+  expect(pictures.map(hint => hint.selector)).toEqual(['#hintL', '#hintR']);
+  expect(pictures[0].right).toBeLessThanOrEqual(pictures[1].left);
+  // The pictures go with the first ball touch, which comes without a move: the ball falls on the player at the serve.
+  const turn = page.locator('#rotate-hint');
+  await expect.poll(async () => { await page.clock.runFor(500); return turn.isVisible(); }, { timeout: 20_000 }).toBe(true);
+  // The fade runs on the browser's own clock, not on the test clock.
+  await expect.poll(async () => (await shownHints(page)).map(hint => hint.selector)).toEqual(['#rotate-hint']);
+  await page.locator('#rotate-hint-close').click();
+  expect((await shownHints(page)).map(hint => hint.selector)).toEqual(['#help']);
 });

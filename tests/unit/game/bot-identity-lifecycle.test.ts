@@ -57,7 +57,7 @@ describe('bot identity lifecycle', () => {
   it('uses the same raw identity in announcements and accessible match status', () => {
     const { app, deps } = fixture(); newGame(app, deps);
     const name = nameOf(app, 1);
-    expect(pointReasonText('ground', 1, 'bot', i => nameOf(app, i))).toContain(name);
+    expect(pointReasonText('ground', 1, 'bot', i => nameOf(app, i), 3)).toContain(name);
     const status = matchStatusView(app);
     expect(status.names[1]).toBe(`Bot, ${name}, Mittel`);
     gameOver(app, 1, app.session.match.stats, { burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame() {}, saveStreak() {} });
