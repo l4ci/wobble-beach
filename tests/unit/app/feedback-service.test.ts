@@ -92,6 +92,11 @@ describe('feedback on the wire (#3096)', () => {
     await service.send(note({ text: 'a\ud83c\u0001\udfd0b' }));   // the halves must not join into a pair
     expect(calls[2]!.body.text).toBe('ab');
   });
+  it('3206 does not cut a joined emoji apart at the limit', async () => {
+    const { service, calls } = make();
+    await service.send(note({ text: `${'x'.repeat(995)}\u{1F468}\u200d\u{1F469}\u200d\u{1F467}` }));
+    expect(calls[0]!.body.text).toBe('x'.repeat(995));
+  });
 });
 
 describe('outcomes', () => {
