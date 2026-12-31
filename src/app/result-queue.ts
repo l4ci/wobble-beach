@@ -122,16 +122,21 @@ export function createResultQueue(deps: ResultQueueDeps): ResultQueue {
       else deps.onNotBooked(current);
     }
     if (progress) delay = RETRY_FIRST_MS;
-    if (readResultQueue(kv).entries.some(mine) && !timerSet) {
-      timerSet = true;
-      deps.schedule(delay, () => { timerSet = false; void drain(); });
-      delay = Math.min(delay * 2, RETRY_MAX_MS);
-    }
+    if (readResultQueue(kv).entries.some(mine)) retryLater();
+  }
+  function retryLater(): void {
+    if (timerSet) return;
+    timerSet = true;
+    deps.schedule(delay, () => { timerSet = false; void drain(); });
+    delay = Math.min(delay * 2, RETRY_MAX_MS);
   }
   /** A result queued while a pass runs is not in that pass's snapshot: one more pass follows. */
   let again = false;
   async function loop(): Promise<void> {
-    do { again = false; await pass().catch(() => undefined); } while (again);
+    do {
+      again = false;
+      await pass().catch((error: unknown) => { console.warn('Sending match results failed', error); retryLater(); });
+    } while (again);
   }
   function drain(): Promise<void> {
     if (!running) running = loop().finally(() => { running = null; });
