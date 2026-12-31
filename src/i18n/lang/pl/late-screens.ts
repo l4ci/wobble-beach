@@ -135,6 +135,8 @@ export const plLateScreens = {
   'screens.ownProfile.visibility': "Zmień",
   "screens.friends.tabs": "Lista znajomych",
   "screens.friends.tabFriends": "Znajomi",
+  "screens.friends.tabInvite": "Zaproś",
+  "screens.friends.inviteAction": "Zaproś znajomych",
   "screens.friends.requests": "Zaproszenia",
   "screens.friends.requestsCount": "Zaproszenia ({n})",
   "screens.friends.loading": "Wczytywanie twoich znajomych…",

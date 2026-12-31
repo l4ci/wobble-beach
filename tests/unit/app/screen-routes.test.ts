@@ -317,10 +317,10 @@ describe('account, invite and new profile routes (#2888)', () => {
     expect(f.visibleScreen()).toBe('m-step1');
     expect(f.notice).toHaveBeenCalledOnce();
   });
-  it('opens /profile/invite of an old link on the Friends tab and reports the address of Friends (#1703)', () => {
+  it('opens /profile/invite of an old link on the Invite tab and reports the address of Friends (#1703)', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile/invite'), 'initial');
-    expect(f.friends.open).toHaveBeenCalledExactlyOnceWith('friends');
+    expect(f.friends.open).toHaveBeenCalledExactlyOnceWith('invite');
     expect(f.visibleScreen()).toBe('m-friends');
     expect(f.routes.route()).toBe('/friends');
     expect(f.notice).not.toHaveBeenCalled();
