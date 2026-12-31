@@ -14,8 +14,9 @@ for (const locale of LOCALES) {
       await expect.poll(() => page.locator(title).evaluate(h => h.scrollWidth <= h.clientWidth && h.scrollHeight <= h.clientHeight)).toBe(true);
       if (id === 'game-over-figures') {
         await expect(page.locator(title)).toContainText('Maximiliane-Sophie');
-        // Two lines grow upwards: the ribbon reaches no deeper into the card than one line does (22px and its shadow).
-        expect(await page.locator(title).evaluate(h => h.getBoundingClientRect().bottom - h.closest('.board')!.getBoundingClientRect().top)).toBeLessThanOrEqual(26);
+        // Two lines grow upwards: the ribbon reaches no deeper into the card than one line does (22px and its shadow; under half a pixel comes from
+        // the font rounding of another system).
+        expect(await page.locator(title).evaluate(h => h.getBoundingClientRect().bottom - h.closest('.board')!.getBoundingClientRect().top)).toBeLessThan(26.5);
       }
     });
   }

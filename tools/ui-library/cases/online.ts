@@ -132,10 +132,11 @@ const statusCases: LibraryCase[] = [
     { state: 'failed', selector: '#os-title', text: key('online.err.other'), act: setConn({ phase: 'failed', error: null }) },
     { state: 'failed', selector: '#os-actions:not([hidden]) #os-retry.primary:not([hidden])' },
   ]),
-  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure names the failure and offers a next step, with exactly one primary action: retry, quick match, reload or sign in; no-direct and nobody also offer a bot.',
+  status('online-status-failures', 'Online status · every failure', 'Each OnlineFailure names the failure and offers a next step, with exactly one primary action: retry, quick match, reload or sign in; a replaced page offers none; no-direct and nobody also offer a bot.',
     FAILURES.flatMap((error): StateExpectation[] => [
       { state: error, selector: '#os-title', text: key(`online.err.${error}` as TextKey), act: setConn({ phase: 'failed', error }) },
-      { state: error, selector: '#os-actions .primary:not([hidden])' },
+      // A page that another page of the player replaced offers no way back in: that would take the room away again.
+      ...(error === 'replaced' ? [] : [{ state: error, selector: '#os-actions .primary:not([hidden])' }]),
       ...(error === 'version' ? [{ state: error, selector: '#os-reload:not([hidden])' }] : [{ state: error, selector: '#os-reload[hidden]' }]),
       ...(error === 'ranked-turbo' ? [{ state: error, selector: '#os-classic.primary:not([hidden])', text: key('online.status.classicInstead') }] : [{ state: error, selector: '#os-classic[hidden]' }]),
       ...(error === 'signin' ? [{ state: error, selector: '#os-signin:not([hidden])', text: key('online.status.signIn') }] : [{ state: error, selector: '#os-signin[hidden]' }]),

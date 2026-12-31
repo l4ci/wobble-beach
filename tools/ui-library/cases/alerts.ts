@@ -75,7 +75,7 @@ const offerCase: LibraryCase = {
     { state: 'request', selector: '#push-offer.po-float #po-yes', role: 'button', act: () => offer('request') },
     ...(['done', 'later', 'refused'] as const).map(state => ({ state, selector: `#push-offer #po-title[data-i18n="alerts.offer.${state}"]`, act: () => offer(state) })),
     { state: 'invite-over', selector: '#toast.show .toast-item', text: () => t('alerts.inviteOver'), act: () => offer('invite-over') },
-    { state: 'room-gone', selector: '#toast.show .toast-item', text: () => t('alerts.roomGone'), act: () => offer('room-gone') },
+    { state: 'room-gone', selector: '#toast.show .toast-item:last-child', text: () => t('alerts.roomGone'), act: () => offer('room-gone') },
   ],
   async mount(fixture) {
     const { mountPushOffer, sayInviteOver, sayRoomGone } = await import('../../../src/ui/components/push-offer');
