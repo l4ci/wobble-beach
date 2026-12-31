@@ -122,6 +122,22 @@ describe('the audio context of a hidden tab (#3170)', () => {
     expect(ac().resume).not.toHaveBeenCalled();
   });
 
+  it('stays on while something online is open, and suspends at the next hide when idle', async () => {
+    const context = await unlocked();
+    let open = true;   // a waiting room
+    context.setAudioHidden(true, () => open);
+    await vi.advanceTimersByTimeAsync(context.SUSPEND_AFTER_HIDDEN_MS);
+    expect(ac().suspend).not.toHaveBeenCalled();
+    expect(context.audioCtx()).not.toBeNull();
+    open = false;
+    await vi.advanceTimersByTimeAsync(context.SUSPEND_AFTER_HIDDEN_MS);
+    expect(ac().suspend).not.toHaveBeenCalled();   // asked once per hide
+    context.setAudioHidden(false, () => open);
+    context.setAudioHidden(true, () => open);
+    await vi.advanceTimersByTimeAsync(context.SUSPEND_AFTER_HIDDEN_MS);
+    expect(ac().state).toBe('suspended');
+  });
+
   it('creates no context for a tab that never had one', async () => {
     const context = await load();
     context.setAudioHidden(true);

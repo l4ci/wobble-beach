@@ -84,12 +84,20 @@ const suspend = (ac: AudioContext): void => { void ac.suspend().catch(() => {});
 /** A refused resume leaves the context as it is; the next gesture tries again (`installAudioUnlock`). */
 const resume = (ac: AudioContext): void => { void ac.resume().then(() => { if (parked) suspend(ac); }).catch(() => {}); };
 
-/** The tab is hidden or shown again: suspends shortly after hiding, resumes on return an unlocked context without a new gesture. */
-export function setAudioHidden(hidden: boolean): void {
+/**
+ * The tab is hidden or shown again: suspends shortly after hiding, resumes on return an unlocked context without a new
+ * gesture. `keepOn` is asked once, when the delay ends: true leaves the engine on until the next hide.
+ */
+export function setAudioHidden(hidden: boolean, keepOn: () => boolean = () => false): void {
   if (suspendTimer !== null) clearTimeout(suspendTimer);
   suspendTimer = null;
   if (hidden) {
-    suspendTimer = setTimeout(() => { suspendTimer = null; parked = true; if (actx) suspend(actx); }, SUSPEND_AFTER_HIDDEN_MS);
+    suspendTimer = setTimeout(() => {
+      suspendTimer = null;
+      if (keepOn()) return;
+      parked = true;
+      if (actx) suspend(actx);
+    }, SUSPEND_AFTER_HIDDEN_MS);
     return;
   }
   // `state` changes after `suspend()` settles, so a return right after the pause may still read 'running'.

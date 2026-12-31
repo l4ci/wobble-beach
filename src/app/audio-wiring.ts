@@ -26,7 +26,7 @@ export interface AudioWiring {
 }
 
 /** The page-wide audio listeners: unlock on the first gesture (#2304), the press sound (#2299), the menu music (#2315), the crowd (#2878), the arena background (#2880). */
-export function wireAudio(doc: Document, session: Session): AudioWiring {
+export function wireAudio(doc: Document, session: Session, onlineOpen: () => boolean): AudioWiring {
   installAudioUnlock(doc);
   doc.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest(PRESSABLE)) uiSound('tap'); }, true);
   // Modal dialogs (offers, questions, boards) open and close through their `open` attribute, whoever calls showModal (#2299).
@@ -36,7 +36,7 @@ export function wireAudio(doc: Document, session: Session): AudioWiring {
   const music = createMusicPlayer({ fetchBytes: fetchTrack }), ambience = createAmbience({ fetchBytes: fetchRecording });
   // A hidden tab draws no frame, so the crowd stops here and not in `frame`.
   // The context first: on return the players can start again only once it is no longer paused (#3170).
-  const followTab = (): void => { setAudioHidden(doc.hidden); music.setHidden(doc.hidden); ambience.setHidden(doc.hidden); if (doc.hidden) crowd.stop(); };
+  const followTab = (): void => { setAudioHidden(doc.hidden, onlineOpen); music.setHidden(doc.hidden); ambience.setHidden(doc.hidden); if (doc.hidden) crowd.stop(); };
   doc.addEventListener('visibilitychange', followTab);
   followTab();
   const watchCrowd = createCrowdWatch(session, crowd), watchAmbience = backgroundsWanted() ? createAmbienceWatch(session, ambience) : null;
