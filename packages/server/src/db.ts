@@ -85,3 +85,11 @@ export async function startMarkSince(client: Pick<pg.ClientBase, 'query'>): Prom
   if (!r.rows[0]) throw new Error('migration 055_ticket_start_mark.sql is not applied');
   return Number(r.rows[0].at);
 }
+
+/**
+ * Proves that the database takes writes (#3155) and leaves no row. The UPDATE matches nothing, yet a read-only
+ * database refuses it; the transaction id makes the commit write to disk. Both statements run as one transaction.
+ */
+export async function probeWrite(pool: Pick<pg.Pool, 'query'>): Promise<void> {
+  await pool.query('UPDATE schema_migrations SET name = name WHERE false; SELECT pg_current_xact_id()');
+}

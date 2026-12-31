@@ -5,7 +5,7 @@ export const frMenu = {
   "menu.back": "← Retour",
   "menu.player": "Joueur",
   "menu.chip.taken": " (prise par l’autre joueur)",
-  "menu.twoPlayerLock": "Le 1 contre 1 demande une tablette, un clavier ou une manette",
+  "menu.twoPlayerLock": "À deux, il faut une tablette, un clavier ou une manette",
   "menu.diff.0": "Facile",
   "menu.diff.1": "Moyen",
   "menu.diff.2": "Difficile",

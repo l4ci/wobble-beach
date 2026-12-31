@@ -33,6 +33,7 @@ test('2372 Friends invites a friend and its X returns home; "My profile" has no 
   await page.locator('#me-back').click();
   const friends = page.locator('#m-friends1');
   if (info.project.use.hasTouch) await friends.tap(); else await friends.click();
+  await page.locator('#fr-tab-invite').click();
   await expect(page.locator('#fr-invite')).toBeVisible();
   await expect(page.locator('#fr-invite')).toContainText('ABCD2345');
   await expect(page).toHaveURL(/#\/friends$/);

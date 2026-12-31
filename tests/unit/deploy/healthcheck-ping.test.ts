@@ -21,11 +21,20 @@ case "$url" in
 esac
 `;
 
+// Fake df: the host's real disk must not decide these tests.
+const FAKE_DF = `#!/bin/sh
+[ "$2" != /missing ] || exit 1
+use="\${FAKE_DF_USE:-10}"
+[ "$2" != /data ] || use="\${FAKE_DATA_USE:-10}"
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/x 100 1 99 %s%% %s\\n' "$use" "$2"
+`;
+
 function run(env: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'hc-'));
   const curl = join(dir, 'curl');
   writeFileSync(curl, FAKE);
   chmodSync(curl, 0o755);
+  writeFileSync(join(dir, 'df'), FAKE_DF, { mode: 0o755 });
   const log = join(dir, 'log');
   writeFileSync(log, '');
   const r = spawnSync('/bin/sh', [SCRIPT], {
@@ -63,6 +72,22 @@ describe('deploy/healthcheck-ping.sh', () => {
   it('sends /fail for the API when cloud is locked', () => {
     const r = run({ HEALTHCHECK_API_PING_URL: API, FAKE_API_BODY: '{"status":"ok","database":true,"cloud":false}' });
     expect(r.pings).toEqual([`url = "${API}/fail"`]);
+  });
+
+  it.each([
+    ['a disk at the limit', { FAKE_DF_USE: '90' }, 'disk FAIL /'],
+    ['a full disk among several paths', { HEALTHCHECK_DISK_PATHS: '/ /data', FAKE_DATA_USE: '100' }, 'disk FAIL /data'],
+    ['a path df cannot read', { HEALTHCHECK_DISK_PATHS: '/missing' }, 'disk FAIL /missing'],
+    ['a limit that is no number', { HEALTHCHECK_DISK_MAX_PERCENT: '90%' }, 'disk FAIL /'],
+    ['a database that takes no writes', { FAKE_API_BODY: '{"status":"ok","database":true,"cloud":true,"dbWrite":false}' }, 'database-write FAIL'],
+  ])('sends /fail for the API only, for %s', (_name, env: Record<string, string>, line) => {
+    const r = run({ HEALTHCHECK_API_PING_URL: API, HEALTHCHECK_WEB_PING_URL: WEB, FAKE_API_BODY: OK_API, FAKE_WEB_BODY: OK_WEB, ...env });
+    expect(r).toMatchObject({ status: 0, pings: [`url = "${API}/fail"`, `url = "${WEB}"`], lines: [line, 'api FAIL', 'web ok'] });
+  });
+
+  it('takes the disk limit from the environment', () => {
+    const r = run({ HEALTHCHECK_API_PING_URL: API, FAKE_API_BODY: OK_API, FAKE_DF_USE: '93', HEALTHCHECK_DISK_MAX_PERCENT: '95' });
+    expect(r.lines).toEqual(['api ok']);
   });
 
   it('sends /fail for the web check when the body is not the game page', () => {

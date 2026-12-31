@@ -78,6 +78,8 @@ export interface QuestActivation {
   inFlightInstanceIds?: readonly string[];
   /** The event at `now` (`questEventAt`). A new weekly board drawn with it is catalogue version 2; without it, version 1 as before. */
   event?: QuestEventDescriptor | null;
+  /** The boards follow this device's clock alone (a guest): a later key than today's came from a wrong clock, so today's is drawn. */
+  ownClock?: boolean;
 }
 
 export interface QuestLoadout {

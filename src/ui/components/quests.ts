@@ -6,7 +6,6 @@ import { questGoalKey } from '../text-keys';
 import { esc } from '../dom';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
 import { questClaimable, questEnded, questEndsAt } from '../../profile/quest-catalogue';
-import { mountRichHelpTip } from './help-tip';
 import { QUEST_CHECK, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
 import { questHelpHtml, questParamName } from './quest-help';
 import { GOLD_COIN } from './gold-chip';
@@ -46,6 +45,8 @@ function tickCountdown(root: HTMLElement, ctx: QuestPorts): void {
 function tickEnds(root: HTMLElement, ctx: QuestPorts): void {
   tickTexts(root, ctx, '[data-quest-ends]', 'questEnds', (_el, time) => t('quests.eventEnds', { time }), () => 'daily');
 }
+/** Drawn only here: the mark that says a row has help, decoration like the icon. */
+const INFO = '<svg class="quest-info" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8"/><path d="M10 9.2v4.6M10 6.2v.1"/></svg>';
 function goal(q: QuestInstance): string {
   return t(questGoalKey(q.typeId), { name: questParamName(q) });
 }
@@ -58,7 +59,7 @@ function questPhase(q: QuestInstance, pending: readonly string[], at = Date.now(
 }
 /** The claim button of a finished quest (#1408): the achievement claim look (coin and amount); the aria-label names goal and gold. */
 function claimButton(q: QuestInstance, label: string, offline = false): string {
-  return `<button type="button" class="ach-claim quest-claim" data-quest-claim="${esc(q.id)}"${offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('quests.claimAria', { n: q.gold, name: label }) + (offline ? `. ${t('screens.shop.needsConnection')}` : ''))}">${GOLD_COIN}<span aria-hidden="true">${q.gold}</span></button>`;
+  return `<button type="button" class="ach-claim quest-claim" data-quest-claim="${esc(q.id)}"${offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('quests.claimAria', { n: q.gold, name: label }) + (offline ? `. ${t('screens.shop.needsConnection')}` : ''))}"><span class="quest-claim-word" aria-hidden="true">${esc(t('screens.common.noticeClaim'))}</span>${GOLD_COIN}<span aria-hidden="true">${q.gold}</span></button>`;
 }
 /** The deadline line of an event quest that stops paying before its period resets; empty for every other row. */
 function eventEnds(q: QuestInstance, phase: string, clock?: QuestRowClock): string {
@@ -66,13 +67,24 @@ function eventEnds(q: QuestInstance, phase: string, clock?: QuestRowClock): stri
   return end !== null && ['open', 'in-progress', 'claimable'].includes(phase) && clock && end < clock.reset ? `<p class="quest-event-ends" data-quest-ends="${end}"></p>` : '';
 }
 const endedText = (): string => esc(t('quests.ended'));
-/** One line: icon, name, progress as numbers and a thin bar, gold, with the help button after the name. Icon, coin and check are decoration; status and amount are text for screen readers. */
+/**
+ * One row (#3179): icon, name with the help mark, progress as numbers and a bar, gold on the right. A button under the content
+ * opens the help inside the row; the claim button lies above it. Icon, coin and check are decoration; status and amount are
+ * text for screen readers. A finished, saving or ended row is lower and quiet, without a bar.
+ */
 export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock', offline = false, clock?: QuestRowClock): string {
   const phase = questPhase(q, pending, clock?.now);
   const label = goal(q);
-  const status = phase === 'credited' ? t('quests.credited', { n: q.gold }) : phase === 'complete-pending' ? t('quests.pending') : '';
   const gold = t('quests.gold', { n: q.gold });
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line"><div class="quest-main">${questIcon(q.typeId)}<span class="quest-title"><strong class="quest-name" data-fit data-fit-min="12" title="${esc(label)}">${esc(label)}</strong><span class="quest-help" data-quest-help data-label="${esc(t('quests.help.label', { name: label }))}"><template>${questHelpHtml(q)}</template></span></span><span class="quest-prog">${phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : ''}<span class="quest-count">${q.progress} / ${q.target}</span><span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>${status ? `<span class="sr-only quest-status">${esc(status)}</span>` : ''}</span>${phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${phase === 'ended' ? endedText() : `${GOLD_COIN}<span class="quest-amount" aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span>`}</b>`}</div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}${eventEnds(q, phase, clock)}</li>`;
+  const quiet = phase === 'credited' || phase === 'complete-pending' || phase === 'ended';
+  const mark = phase === 'credited' ? QUEST_CHECK : phase === 'complete-pending' ? questSavingMark(savingMark) : questIcon(q.typeId);
+  const bar = quiet ? '' : `<span class="quest-progress" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${q.target}" aria-valuenow="${q.progress}"><span style="width:${100 * q.progress / q.target}%"></span></span>`;
+  const status = phase === 'credited' ? `<span class="sr-only quest-status">${esc(t('quests.credited', { n: q.gold }))}</span>`
+    : phase === 'complete-pending' ? `<span class="quest-note quest-status">${esc(t('quests.pending'))}</span>`
+    : phase === 'claimable' && offline ? `<span class="quest-note" aria-hidden="true">${esc(t('screens.shop.needsConnection'))}</span>` : '';
+  const end = phase === 'claimable' ? claimButton(q, label, offline) : `<b class="quest-gold">${phase === 'ended' ? endedText() : `${GOLD_COIN}<span class="quest-amount" aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span>`}</b>`;
+  const more = `quest-more-${esc(q.id)}`;
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line${q.target > 99 ? ' wide-count' : ''}"><div class="quest-main"><button type="button" class="quest-hit" data-quest-toggle="${esc(q.id)}" aria-expanded="false" aria-controls="${more}" aria-label="${esc(t('quests.help.label', { name: label }))}"></button><span class="quest-dot">${mark}</span><div class="quest-body"><span class="quest-title"><strong class="quest-name" title="${esc(label)}">${esc(label)}</strong>${INFO}</span><span class="quest-count">${q.progress} / ${q.target}</span>${bar}${status}${eventEnds(q, phase, clock)}</div>${end}</div><div class="quest-more" id="${more}" hidden>${questHelpHtml(q)}</div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
 function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean): string {
   if (!id) return `<p data-quest-state="no-profile">${esc(t('quests.noProfile'))}</p>`;
@@ -87,35 +99,43 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, offline = ctx.cloud?.economy?.mode?.(id) === 'offline';
   const clock: QuestRowClock = { now: now(ctx), reset: calendarAt(now(ctx), state.zone)[period === 'daily' ? 'nextDaily' : 'nextWeekly'] };
-  return `${error}<ul class="quest-list quest-lines menu-card" data-quest-period="${period}">${state[period].quests.map(q => questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock)).join('')}</ul><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
+  return `${error}<ul class="quest-list quest-lines menu-card" data-pad-rows data-quest-period="${period}">${state[period].quests.map(q => questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock)).join('')}</ul><footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }
-// The help tips mount after the template, so compare the source markup rather than innerHTML.
+// An open help changes the DOM only, so compare the source markup rather than innerHTML.
 const markup = new WeakMap<HTMLElement, string>();
+/** The one row whose help is open, per list. */
+const opened = new WeakMap<HTMLElement, string>();
+/** Shows the help of the open row and closes every other one. */
+function showHelp(root: HTMLElement): void {
+  for (const button of root.querySelectorAll<HTMLElement>('[data-quest-toggle]')) {
+    const open = button.dataset.questToggle === opened.get(root);
+    button.setAttribute('aria-expanded', String(open));
+    const panel = button.closest('[data-quest-row]')?.querySelector<HTMLElement>('.quest-more');
+    if (panel) panel.hidden = !open;
+  }
+}
 /** Keep identical nodes for WebKit's pending clicks, and restore live focus after changed data. */
 function paint(root: HTMLElement, html: string): void {
-  const changed = markup.get(root) !== html;
+  if (markup.get(root) === html) return;
   const active = document.activeElement as HTMLElement | null;
   // A pressed claim button leaves with its row: focus moves to the next claim button, else the close button.
-  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : active.dataset.questClaim ? '[data-quest-claim]' : null : null;
-  if (changed) {
-    root.innerHTML = html;
-    markup.set(root, html);
-  }
-  if (changed) {
-    // The help text sits in a template so the row markup stays one comparable string; the tip is the shared help tip.
-    for (const host of root.querySelectorAll<HTMLElement>('[data-quest-help]')) {
-      const html = host.querySelector('template')?.innerHTML ?? '';
-      host.replaceChildren();
-      mountRichHelpTip(host, { label: host.dataset.label ?? '', html });
-    }
-  }
+  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : active.dataset.questClaim ? '[data-quest-claim]' : active.dataset.questToggle ? `[data-quest-toggle="${active.dataset.questToggle}"]` : null : null;
+  root.innerHTML = html;
+  markup.set(root, html);
+  showHelp(root);
   // The close button belongs to the quest card around the list (the screen), not to the list root.
-  if (changed && selector) (root.querySelector<HTMLElement>(selector) ?? root.closest('.cv')?.querySelector<HTMLElement>('#quest-close'))?.focus();
+  if (selector) (root.querySelector<HTMLElement>(selector) ?? root.closest('.cv')?.querySelector<HTMLElement>('#quest-close'))?.focus();
 }
 function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null): void {
   root.addEventListener('click', event => {
-    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-retry],[data-quest-claim]');
+    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-retry],[data-quest-claim],[data-quest-toggle]');
     if (!control || !root.contains(control)) return;
+    const row = control.dataset.questToggle;
+    if (row) {
+      if (opened.get(root) === row) opened.delete(root); else opened.set(root, row);
+      showHelp(root);
+      return;
+    }
     const id = selected();
     if (!id) return;
     const instanceId = control.dataset.questClaim;
@@ -145,5 +165,7 @@ export function mountQuestList(root: HTMLElement, ctx: QuestPorts, options: List
   // Quest cards are persistent or removed with their parent; stop once the root left the document.
   const timer = setInterval(() => { if (root.isConnected === false) clearInterval(timer); else if (!root.hidden) { tickCountdown(root, ctx); tickEnds(root, ctx); } }, 10000);
   bind(root, ctx, options.profileId);
-  return { render, setPeriod(value: Period): void { period = value; } };
+  /** A new opening of the owner starts with every help closed. */
+  function closeHelp(): void { opened.delete(root); showHelp(root); }
+  return { render, closeHelp, setPeriod(value: Period): void { period = value; } };
 }

@@ -100,7 +100,7 @@ interface AccountInputs {
     adminScreen: { render(): void };
     leaderboardScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     rankedChoice: { el: Pick<HTMLElement, 'hidden'>; render(): void };
-    friendsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void; open(tab?: 'friends'): void };
+    friendsScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void; open(tab?: 'invite'): void };
     playerScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     replays: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     saveConflict: { open(): void; close(): void; render(): void; isOpen(): boolean };
@@ -278,7 +278,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const referralUi = createReferralUi({
     referrals, shown, now: () => Date.now(),
     changed: () => { if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render(); },
-    reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.friendsScreen.open('friends'); }, shown)),
+    reward: unseen => toast(referralRewardToast(unseen, () => { if (inIdleMenu()) h.profileScreens.friendsScreen.open('invite'); }, shown)),
   });
   // Every reaction to a real identity change, in the one order bindIdentityConsumers documents.
   bindIdentityConsumers(identity, {

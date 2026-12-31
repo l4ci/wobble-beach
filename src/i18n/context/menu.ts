@@ -14,7 +14,7 @@ export const ctxMenu = {
   'menu.back': 'Back button in the top corner of menu and setup screens; returns to the previous screen. Keep the arrow. Keep under 14 characters.',
   'menu.player': 'Generic word "Player", used as a column header and as a default name for a human participant. Keep under 12 characters.',
   'menu.chip.taken': 'Suffix appended to a colour chip label (tooltip / screen-reader name) when the other player already uses that colour. Starts with a space on purpose; keep it and the parentheses. Keep under 40 characters.',
-  'menu.twoPlayerLock': 'Tooltip on the locked 1v1 tile when the device is a phone without keyboard or controller. One short sentence, keep under 70 characters.',
+  'menu.twoPlayerLock': 'Tooltip on the locked 1v1 and tournament tiles (both need two players on one device) when the device is a phone without keyboard or controller. One short sentence, keep under 70 characters.',
 
   // bot levels
   'menu.diff.0': 'Bot difficulty button, easiest level of three (Leicht/Mittel/Schwer). Keep under 12 characters.',

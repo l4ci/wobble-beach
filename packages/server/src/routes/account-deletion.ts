@@ -6,6 +6,7 @@ import { DeletionPendingError, fileDeletionJournal, type DeletionHooks } from '.
 import { CloudUnavailableError } from '../store';
 import { cookieSecret } from '../http/auth';
 import { requestedMailLang } from '../mailer';
+import { describeMailError } from '../error-log';
 export interface AccountDeletionDeps extends DeletionHooks { journalPath:string; /** Pauses before each cleanup attempt after an interrupted deletion; empty: locked until restart. */ retryDelaysMs?:readonly number[] }
 export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'deletion'|'hashSecret'|'newSecret','deletions'>,interrupted:(cause:unknown)=>void,deleted:(accountId:string)=>void=()=>{}):void {
  const proofOf=async(req:FastifyRequest):Promise<AccountProof>=>{
@@ -27,7 +28,7 @@ export function accountDeletionRoutes(app:FastifyInstance,deps:DepsOf<'auth'|'de
   // The language the game showed when the player asked; legacy clients send none and get the fallback language.
   const lang=requestedMailLang(body.lang);
   try{await deps.auth.mailer.sendLogin(email,`${policy.origin}/#account-delete-token=${encodeURIComponent(token)}`,'delete',undefined,lang);}
-  catch{return reply.code(503).send({error:'account-unavailable'});}
+  catch(e){console.error(`mail send failed (account-deletion): ${describeMailError(e)}`);return reply.code(503).send({error:'account-unavailable'});}
   return reply.code(202).send({status:'sent'});
  });
  app.post(ROUTES.accountDelete.path,{config:{rateLimit:false,surface:'deletion' as const}},async(req,reply)=>{

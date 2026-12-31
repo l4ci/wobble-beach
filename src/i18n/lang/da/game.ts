@@ -37,7 +37,7 @@ export const daGame = {
   'reaction.sad': 'Ked af det',
   'reaction.wave': 'Vinker',
   'reaction.target': 'Plet',
-  'hud.mouseLocked': "Mus fanget: bevæg = løb, klik = hop · Esc frigiver musen",
+  'hud.mouseLocked': "Mus i spillet: bevæg = løb, klik = hop · Esc slipper den",
   'toast.cloudFailing': "Cloud-backup er ikke mulig lige nu, gemt lokalt",
   'toast.saveFailed': "Kunne ikke gemme",
   'toast.resultNotSaved': "Resultatet blev ikke gemt",

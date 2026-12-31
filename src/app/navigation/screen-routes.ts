@@ -72,8 +72,8 @@ interface RouteDeps {
   player: { current(): string | null; open(publicId: string): void };
   /** My profile with the statistics (#2325 T4, #3076). */
   ownProfile: Pick<OwnProfileHandle, 'open' | 'from'>;
-  /** The friends list (#2326); a signed-out player gets the pitch (#2542). `friends` opens it on that tab, where the invites are. */
-  friends: { open(tab?: 'friends'): void };
+  /** The friends list (#2326); a signed-out player gets the pitch (#2542). `invite` opens it on the Invite tab. */
+  friends: { open(tab?: 'invite'): void };
   signedIn(): boolean;
   accountEnabled(): boolean;
   /** The server has Ranked Classic and Turbo (#2926). */
@@ -234,7 +234,7 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === screenPath('m-friends') || path === FORMER_INVITE_PATH) {
       // A first load waits for the session (#2521). A signed-out player gets the pitch (#2542); a build without accounts keeps the notice.
-      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'friends' : undefined); } else unavailable();
+      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'invite' : undefined); } else unavailable();
       return;
     }
     if (path === screenPath('m-admin')) {
@@ -243,7 +243,8 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === screenPath('tour')) {
       if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); render('tour'); }
-      else { d.selectMode('tournament'); d.notice(t('screens.navigation.sessionExpired')); }
+      else if (!d.selectMode('tournament')) show('m-sub');   // refused: its reason is shown (#3164)
+      else d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
     const match = /^\/match\/(bot|bots|local|tournament|online)(\/pause)?$/.exec(path);
@@ -254,7 +255,8 @@ export function createScreenRoutes(d: RouteDeps) {
         if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-me') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
         else d.menu.closeMenu();
       } else if (mode === 'bot' && d.openMatchHeld()) show('m-step1');
-      else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
+      else if (!d.selectMode(mode)) show('m-sub');
+      else d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
     // Unknown address: the 404 screen with its way home instead of silently staying on the current screen.

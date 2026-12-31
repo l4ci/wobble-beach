@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { twoPlayerLock, PHONE_SHORT_SIDE } from '../../../src/ui/device-lock';
 
-const HINT = '1 gegen 1 braucht ein Tablet, eine Tastatur oder einen Controller';
+const HINT = 'Zu zweit braucht es ein Tablet, eine Tastatur oder einen Controller';
 
 describe('twoPlayerLock (#79)', () => {
   it('smartphone (coarse only, short side < threshold): locked with a hint', () => {

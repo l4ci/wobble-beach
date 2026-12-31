@@ -6,7 +6,7 @@ export const plMenu = {
   'menu.back': "← Wróć",
   'menu.player': "Gracz",
   'menu.chip.taken': " (używane przez drugiego gracza)",
-  'menu.twoPlayerLock': "1 na 1 wymaga tabletu, klawiatury lub kontrolera",
+  'menu.twoPlayerLock': "Gra we dwoje wymaga tabletu, klawiatury lub kontrolera",
 
   // bot levels
   'menu.diff.0': "Łatwy",
