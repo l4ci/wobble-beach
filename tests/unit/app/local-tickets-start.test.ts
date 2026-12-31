@@ -8,6 +8,7 @@ import { failure, marks } from './ticket-reply';
 import { selectCareer } from '../../../src/game/career';
 import { CAREER_OPPONENTS } from '../../../src/data/career';
 import { createAppState, type Session } from '../../../src/game/state';
+import { selectTeam } from '../../../src/game/team-match';
 import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { newPlayerStats } from '../../../src/tournament/model';
@@ -321,4 +322,26 @@ describe('a match start and its ticket, from a session (#1540)', () => {
     }
   });
 
+});
+
+// The server knows no ticket for two against two, and the match counts nowhere. A signed-in player must not be refused for it.
+describe('a local match of two against two needs no ticket', () => {
+  it.each([
+    ['one person and three bots', [false, true, true, true], 'solo'],
+    ['two persons and two bots', [false, false, true, true], 'local'],
+  ] as const)('%s: starts at once and asks for nothing', (_name, bots, from) => {
+    const r = rig(), s = session();
+    selectTeam(s, [...bots], 2, { from });
+    for (const live of [true, false]) expect(r.tickets.start(s, seat, () => live)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+    expect(r.asked).toEqual([]);
+  });
+  it('starts while the request of an earlier match is still open', async () => {
+    const r = rig(), s = session();
+    expect(r.tickets.start(s, seat, () => true).kind).toBe('wait');
+    await tick();
+    expect(r.asked).toHaveLength(1);
+    selectTeam(s, [false, true, true, true], 2, { from: 'solo' });
+    expect(r.tickets.start(s, seat, () => true)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+    expect(r.asked).toHaveLength(1);
+  });
 });
