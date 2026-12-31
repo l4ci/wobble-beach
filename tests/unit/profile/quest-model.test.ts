@@ -24,6 +24,13 @@ it('freezes assignments and the first zone on refresh and backward clock changes
   expect(second.zone).toBe(input.zone);
   expect(activateQuests(undefined, input).state).toEqual(first);
 });
+it('draws for today when a device with its own clock held a later day or week (#3165)', () => {
+  const ahead = activateQuests(undefined, { ...input, now: input.now + 30 * 86400000 }).state;
+  const state = activateQuests(ahead, { ...input, ownClock: true }).state;
+  const today = activateQuests(undefined, input).state;
+  expect(state.daily).toEqual(today.daily);
+  expect(state.weekly).toEqual(today.weekly);
+});
 it('keeps full weekly targets and gold in a late week and never rerolls on equipment changes', () => {
   const sun = { ...input, now: Date.parse('2026-11-15T12:00:00Z') };
   const first = activateQuests(undefined, sun).state;

@@ -28,6 +28,8 @@ export const plAccount = {
   "account.status.code-expired.hint": "Kod wygasł, został już użyty lub pochodzi z innej przeglądarki. Poproś o nową wiadomość.",
   "account.status.save-choice-pending": "Wybierz zapis przed wylogowaniem",
   "account.status.save-choice-pending.hint": "Dokończ wybór zapisu, a potem wyloguj się ponownie.",
+  "account.status.unsent-changes": "Ostatnia zmiana niezapisana",
+  "account.status.unsent-changes.hint": "Wyloguj się jeszcze raz, żeby wyjść bez niej.",
   "account.status.error": "Nie udało się",
   "account.status.error.hint": "Spróbuj ponownie lub poproś o nowy link.",
   "account.status.email": "Sprawdź swój adres e-mail",

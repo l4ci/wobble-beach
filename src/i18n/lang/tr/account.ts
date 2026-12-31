@@ -29,6 +29,8 @@ export const trAccount = {
   "account.status.code-expired.hint": "Kodun süresi dolmuş, daha önce kullanılmış ya da başka bir tarayıcıya ait. Yeni bir e-posta iste.",
   "account.status.save-choice-pending": "Önce kaydını seç",
   "account.status.save-choice-pending.hint": "Kayıt seçimini tamamla, sonra çıkış yap.",
+  "account.status.unsent-changes": "Son değişiklik kaydedilmedi",
+  "account.status.unsent-changes.hint": "Onsuz çıkmak için tekrar çıkış yap.",
   "account.status.error": "Olmadı",
   "account.status.error.hint": "Tekrar dene ya da yeni bir bağlantı iste.",
   "account.status.email": "E-posta adresini kontrol et",

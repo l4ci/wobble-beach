@@ -62,6 +62,16 @@ async function signIn(r: Rig) {
   await r.service.confirm(); await r.settle();
 }
 
+/** One local change that has not reached the account yet. */
+async function rename(r: Rig) {
+  const repo = r.c.cloud.repo;
+  repo.acknowledgeHydration(repo.scope, repo.epoch);
+  const profiles = await repo.loadProfiles();
+  profiles.profiles[0]!.name = 'Renamed';
+  await repo.saveProfiles(profiles.profiles, profiles.activeId);
+  expect(repo.state()?.dirty).toBe(true);
+}
+
 describe('account identity lifecycle', () => {
   it('sign-in, sign-out and an account switch reach every consumer in the one documented order', async () => {
     const r = await rig();
@@ -188,6 +198,32 @@ describe('account identity lifecycle', () => {
     expect(r.c.cloud.repo.root().selection).toBeDefined();
     r.take(); return r;
   }
+
+  it('3165 a change just before signing out is sent first', async () => {
+    const r = await rig();
+    await signIn(r);
+    await rename(r);
+    r.s.log.length = 0;
+    await r.service.logout(); await r.settle();
+    const sent = r.s.log.map(q => `${q.method} ${q.path}`);
+    expect(sent.indexOf('PUT /v4/account/saves')).toBeGreaterThanOrEqual(0);
+    expect(sent.indexOf('PUT /v4/account/saves')).toBeLessThan(sent.indexOf('POST /account/logout'));
+    expect(r.service.view.status).toBe('signed-out');
+  });
+
+  it('3165 a change that cannot be sent warns once; a second sign-out goes through', async () => {
+    const r = await rig();
+    await signIn(r);
+    await rename(r);
+    r.s.onPut(() => { throw new Error('send refused'); }); r.take();
+    await r.service.logout(); await r.settle();
+    expect(r.service.view.status).toBe('unsent-changes');
+    expect(r.take()).not.toContain('POST /account/logout');
+    expect(r.c.cloud.repo.scope).toBe('a');
+    await r.service.logout(); await r.settle();
+    expect(r.service.view.status).toBe('signed-out');
+    expect(r.c.cloud.repo.scope).toBeNull();
+  });
 
   it('936 real logout refuses a pending save choice before revoking the server session; resolving then allows logout', async () => {
     const r = await pendingChoice(), session = r.service.view.session, staged = r.c.cloud.repo.root().selection;

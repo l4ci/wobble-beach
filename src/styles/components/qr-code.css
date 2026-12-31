@@ -4,3 +4,6 @@
 .qr[hidden]{display:none}
 .qr svg{display:block;box-sizing:content-box;width:calc(var(--qr-n) * var(--qr-px));max-width:calc(100% - 6px);height:auto;aspect-ratio:1;background:#fff;border:3px solid var(--ink);border-radius:12px}
 @media (max-height:500px){.qr{--qr-px:3px}}
+/* The popup behind a "QR code" button (components/qr-popup.ts): its screen scrolls, so it is fixed to the viewport. */
+.modal-pop.qr-pop{position:fixed}
+.qr-pop .board-body{display:grid;justify-items:center}

@@ -1,32 +1,40 @@
 import { expect, test, type Page } from '@playwright/test';
+import { LANGS } from '../../src/i18n';
 import { openVerifiedFrame } from './verified-frame';
 
 /**
- * #2524: with no friends, the Friends tab shows "Invite friends" (the profile's component) under its empty line. It fits a phone
- * and a desktop card, and keyboard and pad focus reach Copy link after the search field above the list (#3067).
+ * #2524, #3180: the Invite tab of the Friends screen; an empty friends list has a button to it. It fits a phone and a desktop card,
+ * and keyboard and pad reach its controls.
  */
 const LAYOUTS = [{ name: 'phone', width: 360, height: 740 }, { name: 'desktop', width: 1280, height: 800 }] as const;
 
 for (const layout of LAYOUTS) {
-  test(`2524 empty Friends tab: the invite fits the card (${layout.name})`, async ({ page }) => {
+  test(`2524 3180 the Invite tab fits the card (${layout.name})`, async ({ page }) => {
     await page.setViewportSize({ width: layout.width, height: layout.height });
-    await openVerifiedFrame(page, 'friends', 'friends-empty-invite');
+    await openVerifiedFrame(page, 'friends', 'invite-phone');
     const fits = await page.locator('#fr-invite').evaluate(pane => {
       const card = document.getElementById('m-friends')!.getBoundingClientRect();
-      return [...pane.querySelectorAll<HTMLElement>('#fr-ref-intro, #fr-ref-link-value, #fr-ref-copy, #fr-ref-share')].map(el => {
+      return [...pane.querySelectorAll<HTMLElement>('#fr-ref-intro, #fr-ref-copy, #fr-ref-qr-open')].map(el => {
         const box = el.getBoundingClientRect();
         return { id: el.id, inside: box.width > 0 && box.left >= card.left && box.right <= card.right, clipped: el.scrollWidth > el.clientWidth };
       });
     });
-    expect(fits.map(f => f.id)).toEqual(['fr-ref-intro', 'fr-ref-link-value', 'fr-ref-copy', 'fr-ref-share']);
+    expect(fits.map(f => f.id)).toEqual(['fr-ref-intro', 'fr-ref-copy', 'fr-ref-qr-open']);
     for (const f of fits) expect(f, `${f.id} inside the card, not clipped`).toEqual({ id: f.id, inside: true, clipped: false });
   });
 }
 
-test('2524 empty Friends tab: Tab from the Friends tab goes to the search field, then Copy link, then Share', async ({ page }) => {
+test('3180 the empty list button opens the Invite tab and focuses it', async ({ page }) => {
   await openVerifiedFrame(page, 'friends', 'friends-empty-invite');
-  await page.locator('#fr-tab-friends').focus();
-  for (const next of ['#fr-search-text', '#fr-ref-copy', '#fr-ref-share']) {
+  await page.locator('#fr-invite-open').click();
+  await expect(page.locator('#fr-tab-invite')).toBeFocused();
+  await expect(page.locator('#fr-invite')).toBeVisible();
+});
+
+test('3180 Tab from the Invite tab goes to the link, Copy and the QR code button', async ({ page }) => {
+  await openVerifiedFrame(page, 'friends', 'invite-phone');
+  await page.locator('#fr-tab-invite').focus();
+  for (const next of ['#fr-ref-url-box', '#fr-ref-copy', '#fr-ref-qr-open']) {
     await page.keyboard.press('Tab');
     await expect(page.locator(next)).toBeFocused();
   }
@@ -42,34 +50,43 @@ const pad = (page: Page, action: string) => page.evaluate(async act => {
 /** The focused control's id; a player's row, which opens the profile, by its place in the list. */
 const focused = (page: Page) => page.evaluate(() => { const el = document.activeElement!; return el.id || `row ${[...document.querySelectorAll('#fr-list .fr-row')].findIndex(row => row.contains(el)) + 1}`; });
 
-test('2524 empty Friends tab: pad down from the Friends tab goes to the search field, then Copy link', async ({ page }) => {
-  await openVerifiedFrame(page, 'friends', 'friends-empty-invite');
-  await page.locator('#fr-tab-friends').focus();
+test('3180 pad down from the Invite tab goes to the link field', async ({ page }) => {
+  await openVerifiedFrame(page, 'friends', 'invite-phone');
+  await page.locator('#fr-tab-invite').focus();
   await pad(page, 'down');
-  await expect(page.locator('#fr-search-text')).toBeFocused();
-  await pad(page, 'down');
-  await expect(page.locator('#fr-ref-copy')).toBeFocused();
+  await expect(page.locator('#fr-ref-url-box')).toBeFocused();
   // The catalog state presses the same way through the game's navigation and checks the focus (`focused: true`).
   await openVerifiedFrame(page, 'friends', 'invite-pad-focus');
-  await expect(page.locator('#fr-ref-copy')).toBeFocused();
+  await expect(page.locator('#fr-ref-url-box')).toBeFocused();
 });
 
 // Each player found is a stop, then the one action on them; the first is a friend already and has none.
 const FOUND = ['row 1', 'row 2', 'fr-find-MalikPublicId000000001', 'row 3', 'fr-find-MalikPublicId000000008', 'row 4', 'fr-find-MalouPublicId000000009', 'row 5', 'fr-find-MaltePublicId000000010'] as const;
-// While the field has text, the answer stands in the place of the friends list and the invitation stays under it (#3067).
-for (const [state, between] of [['search-short', []], ['search-loading', []], ['search-none', []], ['search-limited', []], ['search-offline', ['fr-search-retry']], ['search-results', FOUND]] as const)
-  test(`3067 the invitation stays in reach by Tab and pad during a search (${state})`, async ({ page }) => {
+// While the field has text, the answer stands in the place of the friends list (#3067); the invite is on its own tab (#3180).
+for (const [state, between] of [['search-offline', ['fr-search-retry']], ['search-results', FOUND]] as const)
+  test(`3067 the search answer stays in reach by Tab and pad (${state})`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openVerifiedFrame(page, 'friends', state);
+    await expect(page.locator('#fr-invite')).toBeHidden();
     const field = page.locator('#fr-search-text');
     await field.focus();
     const order: string[] = [];
-    while (order.at(-1) !== 'fr-ref-share' && order.length < 20) { await page.keyboard.press('Tab'); order.push(await focused(page)); }
-    expect(order).toEqual(['fr-search-clear', ...between, 'fr-ref-copy', 'fr-ref-share']);
+    for (let i = 0; i <= between.length; i++) { await page.keyboard.press('Tab'); order.push(await focused(page)); }
+    expect(order).toEqual(['fr-search-clear', ...between]);
 
     await field.focus();
-    const down: string[] = [];
-    while (down.at(-1) !== 'fr-ref-copy' && down.length < 12) { await pad(page, 'down'); down.push(await focused(page)); }
     const rows = ['row 1', 'row 2', 'row 3', 'row 4', 'row 5'];   // the buttons are to the right of their rows
-    expect(down).toEqual([...state === 'search-results' ? rows : between, 'fr-ref-copy']);
+    const expected = state === 'search-results' ? rows : between;
+    const down: string[] = [];
+    for (let i = 0; i < expected.length; i++) { await pad(page, 'down'); down.push(await focused(page)); }
+    expect(down).toEqual(expected);
   });
+
+for (const locale of LANGS) {
+  test(`3180 the three tab names show in full at 390 px (${locale})`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openVerifiedFrame(page, 'friends', 'invite-phone', 'noon', { locale });
+    const tabs = await page.locator('#fr-tabs [role=tab]').evaluateAll(els => els.map(el => ({ id: el.id, cut: el.scrollWidth > el.clientWidth })));
+    expect(tabs).toEqual(['friends', 'requests', 'invite'].map(id => ({ id: `fr-tab-${id}`, cut: false })));
+  });
+}

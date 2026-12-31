@@ -139,6 +139,8 @@ export const ctxLateScreens = {
   'screens.ownProfile.visibility': "Button after that line; opens the Account panel at the choice who sees the profile. Max ~14 characters.",
   'screens.friends.tabs': "Accessible name (screen reader) of the tab row Friends / Requests on the friends screen. Max ~24 characters.",
   'screens.friends.tabFriends': "Tab on the friends screen that lists the player's friends. One word, max ~14 characters.",
+  'screens.friends.tabInvite': "Tab on the friends screen with the invite link and the invited players. One word, max ~10 characters.",
+  'screens.friends.inviteAction': "Button under the empty friends list that opens the Invite tab. Keep under 24 characters.",
   'screens.friends.requests': "Tab on the friends screen with open friend requests (received and sent). One word, max ~14 characters.",
   'screens.friends.requestsCount': "The Requests tab while {n} received requests wait for an answer. Keep the tab word of screens.friends.requests. Max ~18 characters.",
   'screens.friends.loading': "Status line while the friends list loads. Max ~40 characters.",
