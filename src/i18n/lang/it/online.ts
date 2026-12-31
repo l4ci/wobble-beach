@@ -67,6 +67,7 @@ export const itOnline = {
   'online.err.no-direct': 'Connessione diretta impossibile',
   'online.err.version': 'Versione diversa – ricarica la pagina',
   'online.err.closed': 'L’avversario ha chiuso la connessione',
+  'online.err.replaced': "Questa stanza è aperta in un’altra finestra",
   'online.err.room-expired': 'Stanza scaduta – creane una nuova',
   'online.err.queue-full': 'Troppa gente ora – riprova più tardi',
   'online.err.nobody': 'Al momento non c’è nessuno',

@@ -110,10 +110,10 @@ export function createPushFlow(d: PushFlowDeps): PushFlow {
     if (!stored) return;
     if (hosted === stored.code) { if (!mine) { mine = true; renew(stored); } return; }
     if (!mine) return;
-    // Another page took the room over: it is theirs now.
-    if (phase === 'replaced') { mine = false; return; }
     if (phase === 'idle' || phase === 'found') { forget(); return; }
     if (phase !== 'failed') return;
+    // Another page took the room over: it is theirs now, and so is the stored room.
+    if (error === 'replaced') { mine = false; return; }
     if (error && GONE.has(error)) { forget(); if (tapped) d.roomGone(); return; }
     if (!retried && d.visible() && d.idle()) { retried = true; goBack('lost'); }
   }

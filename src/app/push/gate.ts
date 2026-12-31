@@ -3,7 +3,7 @@ import type { AlertsUi, AlertsView } from '../../ui/contracts/alerts';
 import type { PushService } from './service';
 
 /** The push service as the first load knows it: its code comes with the first signed-in start or the first Alerts tab. */
-export interface PushGate extends AlertsUi, Pick<PushService, 'hosting' | 'offer' | 'offered' | 'serverSends' | 'answer' | 'withdraw' | 'signOut'> {
+export interface PushGate extends AlertsUi, Pick<PushService, 'hosting' | 'offer' | 'offered' | 'answer' | 'withdraw' | 'signOut'> {
   /** The player changed (sign-in, sign-out, another account). */
   identity(): void;
   /** The messages are written in the language of the game. */
@@ -40,7 +40,6 @@ export function createPushGate(d: { load(): Promise<PushService>; signedIn(): bo
     hosting: seat => start().then(s => s.hosting(seat)).catch(() => false),
     offer: async reason => { if (d.signedIn()) await start().then(s => s.offer(reason)).catch(() => {}); },
     offered: () => service?.offered() ?? null,
-    serverSends: () => service?.serverSends() ?? false,
     answer: yes => { service?.answer(yes); },
     withdraw: reason => { service?.withdraw(reason); },
   };

@@ -112,7 +112,6 @@ export function wire(core: AppCore): Wired {
     visible: () => !document.hidden && !invites.offer(), inMatch: () => inMatch(core.host.app), now: () => Date.now(),
     send: message => account.presence.sendChallenge(message),
     // With messages (#3210) a friend whose game is closed can be invited too; the server says no when it cannot reach them.
-    reachesAway: () => account.push?.serverSends() ?? false,
     poll: account.friends.poll,
     changed: () => {
       const closing = challenges.view().state === 'idle';
@@ -189,8 +188,6 @@ export function wire(core: AppCore): Wired {
     input.settingsUi.showSettings();
     lazy.when('m-settings', () => { profileScreens.settingsScreen.openTab('alerts'); });
   };
-  // Offline friends get their Challenge button once the server is known to send messages.
-  account.push?.subscribe(() => { if (profileScreensSlot.bound && !profileScreensSlot.ref.friendsScreen.el.hidden) profileScreensSlot.ref.friendsScreen.render(); });
   push = account.push ? buildPush({
     push: account.push, tap: account.pushTap, kv: localStorageKv(),
     account: () => account.identity.view.session?.accountId ?? null,

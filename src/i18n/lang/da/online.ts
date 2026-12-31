@@ -68,6 +68,7 @@ export const daOnline = {
   'online.err.no-direct': "Direkte forbindelse er ikke mulig",
   'online.err.version': "Anden version – genindlæs siden",
   'online.err.closed': "Modstanderen afbrød forbindelsen",
+  'online.err.replaced': "Rummet er åbent i et andet vindue",
   'online.err.room-expired': "Rummet er udløbet – opret et nyt",
   'online.err.queue-full': "Der er for travlt lige nu – prøv igen senere",
   'online.err.nobody': "Der er ingen her lige nu",

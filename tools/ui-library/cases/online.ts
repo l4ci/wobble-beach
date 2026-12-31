@@ -26,7 +26,7 @@ const menuRoot = (): HTMLElement => document.getElementById('menu')!;
 const NOTE = 'View fixture: the real screen reads a controlled OnlineView; transport actions are captured as events. This is not a signaling or lockstep test.';
 const CODE = ROOM_CODE_ALPHABET.slice(0, ROOM_CODE_LENGTH);
 // `signin` stays last: the failures case ends on it, and t4.spec.ts presses its sign-in button.
-const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'ranked-turbo', 'unreachable', 'signin'];
+const FAILURES: readonly OnlineFailure[] = ['not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'ranked-turbo', 'unreachable', 'signin', 'replaced'];
 const obligations = ['Real WebRTC pairing, reconnect and server queue behavior are covered by the net tests, not by these views.'];
 /** The host's rules of a found match in these views: Turbo, Best of 3 (two pills, as in the mockup). */
 const FOUND_RULES = { rules: { mode: 'online', turbo: true, setsMode: 3, custom: { ...CUSTOM_DEFAULT } } };

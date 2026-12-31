@@ -104,7 +104,7 @@ export function friendsTabs(view: FriendsView, invite = false): TabSpec[] {
  * empty friends list has a button to the Invite tab where the invite is offered (`canInvite`). A player with an action in flight has its buttons disabled.
  * The Invite tab has no list here: its content is the pane of `mountReferralTab`.
  */
-export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge' | 'away'>, canWatch = false, canInvite = false): string {
+export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>, canWatch = false, canInvite = false): string {
   const status = (key: TextKey) => `<p class="fr-status" role="status" aria-live="polite">${esc(t(key))}</p>`;
   // Signed out (#2542): what friends give and the one way in. The screen shows it only once the session read has answered.
   if (view.status === 'off') return emptyState({ icon: 'achievement:people', text: t('screens.friends.signin'), textClass: 'fr-status', live: true, className: 'fr-pitch',
@@ -127,7 +127,7 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
     return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
       ? actButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger-fill') + actButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
       : (canWatch && state === 'match' && view.watch?.[p.publicId] ? mainButton('watch', p.publicId, 'screens.friends.watch')
-        : challenges && (state !== 'offline' || challenges.away?.()) ? mainButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId)) : '')
+        : challenges && (state !== 'offline' || p.offlineInvite) ? mainButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId)) : '')
         + dotsButton(p.publicId, busy(p.publicId)), state)))).join('');
   }
   if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + empty('mark:person', 'screens.friends.requestsEmpty');

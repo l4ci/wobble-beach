@@ -285,13 +285,14 @@ describe('3210 invites to a friend whose game is closed', () => {
   function away(reaches = true) {
     let now = 100;
     const view: FriendsView = { status: 'ready', reply: null, pending: [], presence: {} };
-    const reply = rig().view.reply;
+    const base = rig().view.reply!;
+    const reply = { ...base, friends: base.friends.map(f => ({ ...f, offlineInvite: reaches })) };
     const sent: ChallengeClientMsg[] = [], poll = vi.fn();
-    const service = createChallenges({ friends: () => view, signedIn: () => true, visible: () => true, inMatch: () => false, now: () => now, send: m => { sent.push(m); return true; }, changed: () => {}, start: () => {}, reachesAway: () => reaches, poll });
+    const service = createChallenges({ friends: () => view, signedIn: () => true, visible: () => true, inMatch: () => false, now: () => now, send: m => { sent.push(m); return true; }, changed: () => {}, start: () => {}, poll });
     service.connected(true);
     return { service, sent, poll, load: () => Object.assign(view, { reply }), advance: (ms: number) => { now += ms; service.update(); } };
   }
-  it('can invite an offline friend only when the server sends messages', () => {
+  it('can invite an offline friend only when the server says an invite reaches them', () => {
     const on = away(), off = away(false);
     on.load(); off.load();
     expect(on.service.canChallenge(ID)).toBe(true);

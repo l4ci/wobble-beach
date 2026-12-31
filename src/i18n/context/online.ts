@@ -67,6 +67,7 @@ export const ctxOnline = {
   'online.err.no-direct': 'Error message: no direct peer connection could be set up (firewall/NAT). Keep under 50 characters.',
   'online.err.version': 'Error message: the opponent runs a different game version; reload the page. Keep under 50 characters.',
   'online.err.closed': 'Error message: the opponent closed the connection. Keep under 50 characters.',
+  'online.err.replaced': 'Error message: a newer window took over the room of this one. Keep under 50 characters.',
   'online.err.room-expired': 'Error message: the room timed out; asks the player to create a new one. Keep under 60 characters.',
   'online.err.queue-full': 'Error message: matchmaking is overloaded; try again later. Keep under 60 characters.',
   'online.err.nobody': 'Error message: no opponent is searching right now. Keep under 40 characters.',

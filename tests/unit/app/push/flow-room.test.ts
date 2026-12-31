@@ -88,7 +88,7 @@ describe('the waiting room of a host who can be told (#3210)', () => {
   it('a replaced page stops, does not return and keeps the stored room', async () => {
     const t = page();
     await t.host();
-    t.at.room = null; t.at.phase = 'replaced'; t.flow.step(); t.flow.shown(); t.flow.step();
+    t.at.room = null; t.at.phase = 'failed'; t.at.error = 'replaced'; t.flow.step(); t.flow.shown(); t.flow.step();
     t.at.phase = 'idle'; t.flow.step();
     expect(t.calls.resumeRoom).not.toHaveBeenCalled();
     expect(kept(t.store)).not.toBeNull();

@@ -13,8 +13,6 @@ export interface ChallengeDeps {
   send(message: ChallengeClientMsg): boolean;
   changed(): void;
   start(room: ChallengeRoom): void;
-  /** The server can send a message to a friend whose game is closed (#3210). */
-  reachesAway?(): boolean;
   /** Reads the friends list, for an offer that came before it. */
   poll?(): void;
 }
@@ -40,11 +38,10 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     return ready && d.signedIn() && d.visible() && !d.inMatch()
       && (own ? own.state === 'online' && own.showStatus : friends.reply?.showStatus !== false);
   };
-  const away = (): boolean => d.reachesAway?.() === true;
   /** Online, or offline and reachable by a message. */
   const invitable = (who: string): boolean => {
     const state = d.friends().presence?.[who] ?? 'offline';
-    return state === 'online' || (state === 'offline' && away());
+    return state === 'online' || (state === 'offline' && d.friends().reply?.friends.find(f => f.publicId === who)?.offlineInvite === true);
   };
   const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && invitable(who);
   function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
@@ -65,7 +62,6 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   const svc: ChallengeService = {
     view: () => view,
     canChallenge,
-    away,
     send(who) {
       if (!canChallenge(who)) return;
       publicId = who; id = null;

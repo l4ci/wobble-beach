@@ -1,3 +1,4 @@
+import { SIGNAL_REPLACED } from '@wobble/shared/protocol';
 import { createSignalSession, type SignalSession } from './signal-session';
 import type { Signaling } from '../../net/signaling';
 import type { Spectators } from '@wobble/shared/protocol';
@@ -19,6 +20,8 @@ export interface SignalLifecyclePorts {
   peerAsks?(): void;
   /** The socket in use ended by itself, not through `close()`. */
   socketLost?(): void;
+  /** A newer connection took this page's seat (#3210). */
+  replaced?(): void;
 }
 
 export interface SignalLifecycle {
@@ -70,7 +73,10 @@ export function createSignalLifecycle(ports: SignalLifecyclePorts): SignalLifecy
       s.onMessage(m => { if (signal.current() === s && (m.t === 'room' || m.t === 'joined')) watch.takes = m.spectators; });
     }
     s.onMessage(m => { if (signal.current() === s && m.t === 'signal' && m.data.kind === 'ready') ports.peerAsks?.(); });
-    s.onClose(() => { if (signal.current() === s && !closing) ports.socketLost?.(); });
+    s.onClose(code => {
+      if (signal.current() !== s || closing) return;
+      if (code === SIGNAL_REPLACED) ports.replaced?.(); else ports.socketLost?.();
+    });
     flagTimer ??= setInterval(announce, MATCH_FLAG_POLL_MS);
     return s;
   }

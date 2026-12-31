@@ -282,6 +282,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     setLink: up => match.setLink(up),
     peerAsks: () => prepareLink(attempts.current()),
     socketLost: () => checkPath(attempts.current()),
+    replaced: () => { seatTaken(); },
   });
   const openSignal = () => {
     const sig = signalLife.open();
@@ -363,6 +364,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.conn.apply({ type: 'reset' });
     quick.clearAlternatives();
     quick.stopSearch();
+  }
+  /** Another window holds this seat now (#3210): this one stops waiting and never asks for the seat again. */
+  function seatTaken(): void {
+    signal.forgetSeat();
+    if (returning || isLive(o.phase) || (c.phase !== 'waiting' && c.phase !== 'connecting' && c.phase !== 'found')) return;
+    lastStart = null;
+    stopSearchTicker(); quick.clearWatchdog(); quick.stopSearch();
+    attempts.supersede();   // the connect that now ends has nothing to say
+    match.conn.apply({ type: 'failed', error: 'replaced' });
   }
   function fail(g: OnlineAttempt, e: unknown): void {
     if (!g.isCurrent()) return;

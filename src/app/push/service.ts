@@ -33,8 +33,6 @@ export interface PushService extends AlertsUi {
   hosting(seat: string): Promise<boolean>;
   offer(reason: PushOfferView['reason']): Promise<void>;
   offered(): PushOfferView | null;
-  /** The server has keys: a friend whose game is closed may be reached. */
-  serverSends(): boolean;
   answer(yes: boolean): void;
   /** The moment of the offer is over. */
   withdraw(reason: PushOfferView['reason']): void;
@@ -201,7 +199,6 @@ export function createPushService(d: PushServiceDeps): PushService {
       show({ reason, stage: 'ask' });
     },
     offered: () => offer,
-    serverSends: () => !!key,
     answer(yes) {
       const current = offer;
       if (current?.stage !== 'ask' || (yes && busy)) return;

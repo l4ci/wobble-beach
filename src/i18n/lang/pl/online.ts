@@ -72,6 +72,7 @@ export const plOnline = {
   'online.err.no-direct': "Połączenie bezpośrednie jest niemożliwe",
   'online.err.version': "Inna wersja – odśwież stronę",
   'online.err.closed': "Rywal zakończył połączenie",
+  'online.err.replaced': "Ten pokój jest otwarty w innym oknie",
   'online.err.room-expired': "Pokój wygasł – utwórz nowy",
   'online.err.queue-full': "Teraz jest tłoczno – spróbuj później",
   'online.err.nobody': "Teraz nikogo tu nie ma",

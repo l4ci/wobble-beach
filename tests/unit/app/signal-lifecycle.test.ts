@@ -119,3 +119,16 @@ describe('signal lifecycle', () => {
     expect(sockets[2]!.sent).toEqual([]);
   });
 });
+
+describe('3210 a seat taken by a newer connection', () => {
+  it('is told apart from a lost socket', () => {
+    const sockets: FakeSignaling[] = [], socketLost = vi.fn(), replaced = vi.fn();
+    const life = createSignalLifecycle({ connect: () => { const s = fakeSignaling(); sockets.push(s); return s; }, isHost: () => true, running: () => false, socketLost, replaced });
+    life.open(); sockets[0]!.end(4409);
+    expect(replaced).toHaveBeenCalledTimes(1);
+    expect(socketLost).not.toHaveBeenCalled();
+    life.open(); sockets[1]!.end(1006);
+    expect(socketLost).toHaveBeenCalledTimes(1);
+    life.close();
+  });
+});

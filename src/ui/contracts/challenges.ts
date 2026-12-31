@@ -10,8 +10,6 @@ export interface ChallengeView {
 export interface ChallengesUi {
   view(): ChallengeView;
   canChallenge(publicId: string): boolean;
-  /** A friend whose game is closed can be invited too: the server sends them a message (#3210). */
-  away?(): boolean;
   /** Opens a fresh Standard draft; only confirm spends a send. */
   send(publicId: string): void;
   confirm(rules: RuleInputs): void;
