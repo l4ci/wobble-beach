@@ -207,7 +207,7 @@ describe('3080 Again: the last played mode in one tap', () => {
   it.each([null, 'event'] as const)('is not there after %s', mode => {
     expect(played(mode).button.hidden).toBe(true);
   });
-  it.each([['bot', 'Gegen Bot'], ['2p', '2 Spieler'], ['bots', 'Bot vs Bot'], ['online', 'Online'], ['tournament', 'Turnier'], ['career', 'Karriere']] as const)('names %s and repeats it', (mode, name) => {
+  it.each([['bot', 'Gegen Bot'], ['2p', '1 gegen 1'], ['bots', 'Bot vs Bot'], ['online', 'Online'], ['tournament', 'Turnier'], ['career', 'Karriere']] as const)('names %s and repeats it', (mode, name) => {
     const m = played(mode);
     expect(m.button.hidden).toBe(false);
     expect(m.d.get('m-again-text').textContent).toBe(`Nochmal: ${name}`);

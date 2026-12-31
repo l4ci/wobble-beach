@@ -51,7 +51,7 @@ export function mountWeekendMedal(container: HTMLElement, popupHost: HTMLElement
     const pop = document.createElement('div');
     pop.className = 'modal-pop weekend-pop'; pop.id = popId; pop.hidden = true;
     pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-labelledby', `${popId}-title`);
-    pop.innerHTML = `<section class="board narrow"><div class="ptitle"><h1 id="${popId}-title" data-fit data-fit-words></h1></div>
+    pop.innerHTML = `<section class="board narrow"><div class="ptitle"><h1 id="${popId}-title" data-fit></h1></div>
       <div class="board-body"><div class="wk-tiles"><p>${STAR}<b data-weekend-xp></b></p><p>${COIN}<b data-weekend-gold></b></p></div>
       <p data-weekend-rule></p><p class="wk-left">${timeLeftHtml('data-weekend-countdown')}</p></div>
       ${closeButton(`${popId}-close`, 'screens.common.close')}</section>`;

@@ -5,6 +5,8 @@ import type { EventPlaylist, RankedMode, WeeklyEventDescriptor } from '@wobble/s
 export interface OnlineActions {
   /** Opens a room with these rules; the code arrives in `query.online.conn.code`. */
   host(rules: RuleInputs, playlist?: EventPlaylist): void;
+  /** Opens a room for two against two (#3000); bots take the places without a person. */
+  hostTeam(): void;
   /** `viaLink`: the code came from a room link (`?room=CODE`), which the host's invite achievement counts; typing a code does not. */
   join(code: string, viaLink?: boolean): void;
   /** Claims a friend challenge's private seat; acceptance already authorizes starting the unranked match. */

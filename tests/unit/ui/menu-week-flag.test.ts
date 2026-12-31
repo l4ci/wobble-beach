@@ -21,7 +21,9 @@ function menu(state: { seasons: SeasonId[]; remaining?: number; ends?: (id: Seas
     router: { show: vi.fn(), onShown() {} }, session: { profile: state.profile === undefined ? { id: 'p' } : state.profile, stats: {} }, actions: { openWardrobe },
     query: { features, itemSeasons: () => state.seasons, itemSeasonRemaining: (id: SeasonId) => state.ends ? state.ends(id) : state.remaining },
   });
-  return { d, features, openWardrobe, handle: mountMainMenu(d.root, ctx), tick: () => ticks.forEach(run => run()) };
+  const handle = mountMainMenu(d.root, ctx);
+  handle.el.hidden = false; d.root.hidden = false;   // the router shows the screen
+  return { d, features, openWardrobe, handle, tick: () => ticks.forEach(run => run()) };
 }
 
 describe('menu flag of a theme week (#2950)', () => {
@@ -54,6 +56,20 @@ describe('menu flag of a theme week (#2950)', () => {
     expect(d.get('m-week').hidden).toBe(false); expect(d.get('m-week-end').textContent).toBe('bis Sonntag');
     state.remaining = 24 * HOUR; tick(); expect(d.get('m-week-end').textContent).toBe('letzter Tag');
     state.seasons.pop(); tick(); expect(d.get('m-week').hidden).toBe(true);
+  });
+  it('does nothing behind a match and is current one second after the menu comes back (#3160)', () => {
+    const seasons = vi.fn(() => ['weekFairy'] as SeasonId[]), state = { get seasons() { return seasons(); }, remaining: 80 * HOUR }, { d, tick } = menu(state);
+    d.root.classList.add('hidden'); state.remaining = 24 * HOUR; seasons.mockClear(); tick();
+    expect(seasons).not.toHaveBeenCalled(); expect(d.get('m-week-end').textContent).toBe('bis Sonntag');
+    d.root.classList.remove('hidden'); tick(); expect(d.get('m-week-end').textContent).toBe('letzter Tag');
+  });
+  it('writes nothing while nothing changes: each write wakes the observers that fit the labels (#3160)', () => {
+    const { d, tick } = menu({ seasons: ['weekFairy'], remaining: 80 * HOUR }), writes = vi.fn();
+    for (const [id, key] of [['m-week', 'hidden'], ['m-week-name', 'textContent'], ['m-week-end', 'textContent']] as const) {
+      const el = d.get(id) as unknown as Record<string, unknown>; let value = el[key];
+      Object.defineProperty(el, key, { get: () => value, set: next => { writes(id); value = next; } });
+    }
+    tick(); expect(writes).not.toHaveBeenCalled();
   });
   it('gets the focus back when the player returns from the wardrobe', () => {
     const { d } = menu({ seasons: ['weekFairy'], remaining: 80 * HOUR });

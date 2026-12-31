@@ -41,7 +41,7 @@ Quests retain their profile timezone. `eventRulePredicates` supplies deviations 
 
 ## Two against two between two devices (#3000)
 
-Two people play in a room with a code, bots take the other two places. There is no quick match, ranking or tournament. No menu leads there yet: in a test build (`pnpm build:test`) or the dev server the address `#/play/2v2/room` opens a room, and the other device joins with its link or code.
+Two people play in a room with a code, bots take the other two places. There is no quick match, ranking or tournament. The 2v2 tile in the Online tab of the play panel opens a room, and the other device joins with its link or code.
 
 - Rules: `RuleInputs.team.online` holds the places of host and guest (`seats`) and the level of the bots. `parseRules` (`src/net/hello-fields.ts`) takes one set of rules only: this build's team version, the standard moves, one set, no Custom rules. Anything else is refused, never played as one against one. Another build is refused before that.
 - Line-up: after `welcome` and before `start` either side may send `lineup`. From the guest it is a wish for its own place; from the host it is the line-up that holds. A taken place is not given away. The match starts with the last line-up of the host.

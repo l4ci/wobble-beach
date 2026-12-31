@@ -44,7 +44,7 @@ export function boardHtml(o: BoardOptions): string {
   return `${o.modal ? `<dialog id="${o.id}" class="board-host" ${labelled}>` : `<div id="${o.id}" class="board-host" hidden>`}
     <section class="board${o.size ? ` ${o.size}` : ''}"${o.modal ? '' : ` role="dialog" ${labelled}`}>
       ${o.figures ? '<div class="board-figures" aria-hidden="true"><canvas class="board-figure"></canvas><canvas class="board-figure"></canvas></div>' : ''}
-      <div class="ptitle"><h1 id="${titleId}" data-i18n="${o.titleKey}" data-fit data-fit-words></h1></div>
+      <div class="ptitle"><h1 id="${titleId}" data-i18n="${o.titleKey}" data-fit></h1></div>
       ${o.footStart === undefined ? '' : `<div class="actions board-foot-start">${o.footStart}</div>`}
       <div class="board-body">${o.body}</div>
       ${o.close ? closeButton(o.close.id, o.close.labelKey) : ''}

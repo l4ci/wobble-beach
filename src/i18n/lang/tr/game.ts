@@ -4,8 +4,8 @@ import type { Msg } from '../../types';
 export const trGame = {
   "hud.point.ground.named": "Top {name} tarafında",
   "hud.point.ground.you": "Top senin tarafında",
-  "hud.point.touches.named": "{name} topa çok fazla vurdu",
-  "hud.point.touches.you": "Topa çok fazla vurdun",
+  "hud.point.touches.named": "{name}: çok fazla vuruş (en çok {n})",
+  "hud.point.touches.you": "Sen: çok fazla vuruş (en çok {n})",
   "hud.setWin": "{name}\n{n}. SETİ KAZANDI",
   "hud.gameWin": "{name}\nKAZANDI!",
   "hud.serve": "HADİ BAKALIM!",

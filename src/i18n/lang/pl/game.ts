@@ -4,8 +4,8 @@ import type { Msg } from '../../types';
 export const plGame = {
   'hud.point.ground.named': "Piłka spada po stronie gracza {name}",
   'hud.point.ground.you': "Piłka spada po twojej stronie",
-  'hud.point.touches.named': "{name}: za dużo odbić piłki",
-  'hud.point.touches.you': "Przekraczasz limit odbić piłki",
+  'hud.point.touches.named': "{name}: za dużo odbić (maks. {n})",
+  'hud.point.touches.you': "Ty: za dużo odbić (maks. {n})",
   'hud.setWin': "{name}\nWYGRYWA SET {n}",
   'hud.gameWin': "{name}\nWYGRYWA!",
   'hud.serve': "ZACZYNAMY!",

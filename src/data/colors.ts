@@ -95,7 +95,7 @@ export const PATTERN_IDS = [
   'frostedice',
   'shorebreak',
   'koi',
-  'unicorn',
+  'unicorn', 'meadow',
 ] as const;
 export type PatternId = typeof PATTERN_IDS[number];
 
@@ -156,6 +156,7 @@ export const PALETTES: Record<ColorName, Palette> = {
   Brandung: { base: '#2fd1d9', line: '#093779', shade: '#1562ce', patch: '#ffffff', gloss: true, pattern: 'shorebreak' },
   Koi: { base: '#fff6db', line: '#4f2640', shade: '#ffdfb8', patch: '#ffffff', gloss: true, pattern: 'koi' },
   Einhorn: { base: '#fff5fa', line: '#b5427f', shade: '#f6dbe9', patch: '#ffffff', gloss: true, pattern: 'unicorn' },
+  Blumenwiese: { base: '#86d153', line: '#2f6e22', shade: '#6cb83c', patch: '#efffd9', gloss: true, pattern: 'meadow' },
 };
 
 /** [fill colour, light colour] per colour in `COLOR_NAMES` order; derived from `PALETTES` (`base`, `patch`). */

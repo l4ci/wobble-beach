@@ -37,4 +37,5 @@ export const esData = {
   'color.Brandung': 'Rompiente',
   'color.Koi': 'Estanque de kois',
   'color.Einhorn': 'Unicornio',
+  'color.Blumenwiese': 'Prado de flores',
 } as const satisfies Record<keyof typeof deData, Msg>;

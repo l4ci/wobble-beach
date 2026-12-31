@@ -70,8 +70,32 @@
     #ctrlhint.fixedctl:not(.pad):not(.tilt):not(.dev-kb) .hintbox{bottom:var(--touch-bottom);flex-direction:column-reverse}
     #ctrlhint.fixedctl:not(.pad):not(.tilt):not(.dev-kb) #hintL{left:var(--touch-left)}
     #ctrlhint.fixedctl:not(.pad):not(.tilt):not(.dev-kb) #hintR{right:var(--touch-right)}
-    #ctrlhint.fixedctl.tj-stick:not(.pad):not(.tilt):not(.dev-kb) #hintR{display:none}
+    /* With the stick jump a tap does nothing, so there is no jump picture. */
+    #ctrlhint.tj-stick:not(.pad):not(.tilt):not(.dev-kb) #hintR{display:none}
     #ctrlhint.fixedctl.tj-stick .ghostknob{animation-name:knob-up}
+  }
+  /* The boxes stay apart on a phone (#3158). Touch pictures of a narrow phone go to the anchors of the real controls: 174px and
+     94px (with their rings) leave 4px between them at 320px, so the plates of a first match grow outwards only. */
+  @media (pointer:coarse) and (max-width:400px){
+    #ctrlhint.held:not(.pad):not(.tilt):not(.dev-kb) #hintL{left:calc(var(--touch-left) - 14px);padding-right:0}
+    #ctrlhint.held:not(.pad):not(.tilt):not(.dev-kb) #hintR{right:calc(var(--touch-right) - 14px);padding-left:0}
+  }
+  @media (pointer:coarse) and (max-width:359px){
+    #ctrlhint:not(.held):not(.pad):not(.tilt):not(.dev-kb) #hintL{left:var(--touch-left)}
+    #ctrlhint:not(.held):not(.pad):not(.tilt):not(.dev-kb) #hintR{right:var(--touch-right)}
+  }
+  /* The round stick of the stick jump fills a low screen: less air around it keeps its captions on the screen. */
+  @media (pointer:coarse) and (max-height:380px){#ctrlhint.tj-stick:not(.pad):not(.tilt):not(.dev-kb) .hintbox{bottom:var(--touch-bottom);gap:4px;padding-block:4px}}
+  /* Keys, pad and tilt have boxes as wide as their words. On an upright phone they stand in a row under the court, or below each
+     other where the row has no room; the larger ones of a first match also share a row on a phone held sideways. */
+  @media (pointer:coarse) and (max-width:480px){
+    #ctrlhint:is(.dev-kb,.pad,.tilt):not(.two){display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px 16px;box-sizing:border-box;padding:var(--hint-top) 8px 0}
+    #ctrlhint:is(.dev-kb,.pad,.tilt):not(.two) .hintbox{position:static;transform:none}
+  }
+  @media (pointer:coarse) and (max-width:359px){#ctrlhint.held:is(.dev-kb,.pad,.tilt) .hintbox{padding:4px 8px;gap:4px}}
+  @media (pointer:coarse) and (min-width:481px) and (max-width:960px) and (max-height:480px){
+    #ctrlhint.held:is(.dev-kb,.pad,.tilt):not(.two){display:flex;align-items:flex-end;gap:16px;bottom:auto;height:var(--hint-top);padding-left:6%}
+    #ctrlhint.held:is(.dev-kb,.pad,.tilt):not(.two) .hintbox{position:static;transform:none}
   }
   @keyframes knob-up{0%,50%,100%{left:50%;top:50%}25%{left:calc(50% - 40px);top:50%}75%{left:50%;top:calc(50% - 40px)}}
   #ctrlhint.pad .tjs{display:none!important}
@@ -99,6 +123,9 @@
   #help .touch{display:none}
   @media (pointer:coarse){#help .kb{display:none}#help .touch{display:inline}}
   #gameover:not([hidden]) ~ #help{visibility:hidden}
+  /* One help at a time on a phone (#3158): the control hint, then the rotate hint, then the help line. */
+  @media (pointer:coarse){#ctrlhint.on ~ #help{visibility:hidden}}
+  #ctrlhint.on.dev-touch ~ #help,body:has(> #rotate-hint:not([hidden])) #help{visibility:hidden}
   /* Tilt controls (#132) */
   .tiltonly{display:none}
   #ctrlhint.tilt .touchonly,#ctrlhint.tilt .kbonly,#ctrlhint.tilt .padonly,#ctrlhint.tilt .tjs{display:none!important}

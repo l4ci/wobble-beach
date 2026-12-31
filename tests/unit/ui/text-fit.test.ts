@@ -1,34 +1,32 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fitText } from '../../../src/ui/components/text-fit';
+import { afterEach, expect, it, vi } from 'vitest';
+import { fitText, installTextFit } from '../../../src/ui/components/text-fit';
 
-/** A label clamped to two lines, whose longest word is `word` px wide at 24px font size in a 180px box. */
-function clamped(word: number, words = true) {
+afterEach(() => vi.unstubAllGlobals());
+
+it('measures no label while the menu is hidden and fits all of them when it comes back (#3160)', () => {
+  let mutated = () => {}, frame = () => {}, hidden = false;
+  class Observer { constructor(run: () => void) { mutated = run; } observe() {} disconnect() {} }
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal('MutationObserver', Observer);
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => { frame = run; return 1; });
+  vi.stubGlobal('document', { fonts: { addEventListener() {} } });
+  const labels = vi.fn(() => []);
+  installTextFit({ classList: { contains: (name: string) => name === 'hidden' && hidden }, querySelectorAll: labels } as unknown as HTMLElement);
+  const change = () => { labels.mockClear(); frame = () => {}; mutated(); frame(); return labels.mock.calls.length; };
+  expect(change()).toBe(1);
+  hidden = true; expect(change()).toBe(0);
+  hidden = false; expect(change()).toBe(1);
+});
+
+it.each([[270, 16], [120, 24]])('sizes a clamped label so that its longest word of %i px fits (#3159)', (word, expected) => {
   let size = 24;
-  const el = {
-    dataset: { fit: '', ...(words && { fitWords: '' }) }, clientWidth: 180, clientHeight: 60, scrollHeight: 60,
+  const label = {
+    dataset: { fit: '' }, clientWidth: 180, clientHeight: 60, scrollHeight: 60,
     get scrollWidth() { return Math.max(180, Math.ceil(word * size / 24)); },
     style: { removeProperty: () => { size = 24; }, setProperty: (_: string, value: string) => { size = parseFloat(value); } },
   };
   vi.stubGlobal('getComputedStyle', () => ({ width: '180px', fontSize: `${size}px`, webkitLineClamp: '2' }));
   vi.stubGlobal('document', { documentElement: {} });
-  return { el: el as unknown as HTMLElement, size: () => size };
-}
-
-describe('a clamped label', () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it('shrinks until a word wider than its box fits (#3159)', () => {
-    const label = clamped(270);
-    fitText(label.el);
-    expect(label.size()).toBe(16);
-  });
-  it('leaves a wide word alone without the opt-in: the tile names break it instead', () => {
-    const label = clamped(270, false);
-    fitText(label.el);
-    expect(label.size()).toBe(24);
-  });
-  it('keeps its size when every word fits', () => {
-    const label = clamped(120);
-    fitText(label.el);
-    expect(label.size()).toBe(24);
-  });
+  fitText(label as unknown as HTMLElement);
+  expect(size).toBe(expected);
 });
