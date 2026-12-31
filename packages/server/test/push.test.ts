@@ -1,7 +1,7 @@
 import { defaultPushSettings, type PushPayload, type PushSettings } from '@wobble/shared';
 import { COMPLETE_LANGS } from '@wobble/shared/languages';
 import { describe, expect, it, vi } from 'vitest';
-import { createPush, isQuiet, payloadOf, secondsToQuiet, PUSH_HOST_MS, PUSH_INVITE_PAUSE_MS, PUSH_INVITES_PER_HOUR, PUSH_PARALLEL, PUSH_QUEUE_MAX, type PushNote } from '../src/push';
+import { createPush, isQuiet, payloadOf, secondsToQuiet, PUSH_HOST_MS, PUSH_INVITE_PAUSE_MS, PUSH_INVITES_PER_HOUR, PUSH_INVITES_PER_PAIR_HOUR, PUSH_READY_PER_ROOM, PUSH_READY_WAIT_MS, PUSH_PARALLEL, PUSH_QUEUE_MAX, type PushNote } from '../src/push';
 import { PUSH_COPY } from '../src/push-copy';
 import { memoryPushStore } from '../src/push-store';
 import type { PushResult, PushSendOptions, PushTarget } from '../src/web-push';
@@ -67,7 +67,7 @@ describe('3210 push rules', () => {
     expect(await w.notify(invite)).toBe(true);
   });
 
-  it('tells a friend request once a day per sender, and a room once', async () => {
+  it('tells a friend request once a day per sender, and nobody for an unknown or old room', async () => {
     const w = world(); await w.device('phone', { quiet: false });
     expect(await w.notify(request, 'mia')).toBe(true);
     expect(await w.notify(request, 'mia')).toBe(false);
@@ -75,11 +75,9 @@ describe('3210 push rules', () => {
     w.clock.t += 86_400_000;
     expect(await w.notify(request, 'mia')).toBe(true);
     w.push.hosting('seat', 'ann');
-    expect(await w.push.guestJoined('seat', 'ABCD')).toBe(true);
-    expect(await w.push.guestJoined('seat', 'ABCD')).toBe(false);
-    expect(await w.push.guestJoined('another', 'EFGH')).toBe(false);
+    expect(await w.push.guestJoined('another')).toBe(0);
     w.clock.t += PUSH_HOST_MS;
-    expect(await w.push.guestJoined('seat', 'EFGH')).toBe(false);
+    expect(await w.push.guestJoined('seat')).toBe(0);
   });
 
   it('invites by message once per pair in three minutes, and so often per receiver and hour', async () => {
@@ -94,6 +92,41 @@ describe('3210 push rules', () => {
     expect(await w.notify(turn)).toBe(true);
     w.clock.t += 3_600_000;
     expect(await w.notify(invite, 'one-more')).toBe(true);
+  });
+
+  it('lets one sender use three of the places of a receiver in an hour', async () => {
+    const w = world(); await w.device('phone');
+    for (let i = 0; i < PUSH_INVITES_PER_PAIR_HOUR; i++) { expect(await w.notify(invite, 'mia')).toBe(true); w.clock.t += PUSH_INVITE_PAUSE_MS; }
+    expect(await w.notify(invite, 'mia')).toBe(false);
+    expect(await w.notify(invite, 'tom')).toBe(true);
+    w.clock.t += 3_600_000;
+    expect(await w.notify(invite, 'mia')).toBe(true);
+  });
+
+  it('tells a room host once per wait, gives the time that is left and stops after three messages', async () => {
+    const w = world(); await w.device('phone', { quiet: false });
+    w.push.hosting('seat', 'ann');
+    expect(await w.push.guestJoined('seat')).toBe(PUSH_READY_WAIT_MS);
+    w.clock.t += 60_000;
+    w.push.hosting('seat', 'ann');
+    expect(await w.push.guestJoined('seat')).toBe(PUSH_READY_WAIT_MS - 60_000);
+    expect(w.sent).toHaveLength(1);
+    for (let i = 1; i < PUSH_READY_PER_ROOM; i++) {
+      w.clock.t += PUSH_READY_WAIT_MS;
+      w.push.hosting('seat', 'ann');
+      expect(await w.push.guestJoined('seat')).toBe(PUSH_READY_WAIT_MS);
+    }
+    w.clock.t += PUSH_READY_WAIT_MS;
+    w.push.hosting('seat', 'ann');
+    expect(await w.push.guestJoined('seat')).toBe(0);
+    expect(w.sent).toHaveLength(PUSH_READY_PER_ROOM);
+  });
+
+  it('tells no wait when no message was accepted', async () => {
+    const w = world('failed'); await w.device('phone', { quiet: false });
+    w.push.hosting('seat', 'ann');
+    expect(await w.push.guestJoined('seat')).toBe(0);
+    expect(await w.push.guestJoined('unknown')).toBe(0);
   });
 
   it('ends the life of a friend message at the quiet hours and of an invite with the invite', async () => {

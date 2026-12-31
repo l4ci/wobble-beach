@@ -61,6 +61,14 @@ export function pushStoreContract(name: string, make: () => Promise<{ store: Pus
       expect((await store.list(a)).map(r => r.sessionHash)).toEqual(['new']);
       expect((await store.list(b)).map(r => r.sessionHash)).toEqual(['other']);
     });
+    it('deletes for a named session only while the row still has it', async () => {
+      const { store, accounts: [a] } = await make();
+      await store.save(a, 'new', sub(1), 1);
+      await store.remove(a, sub(1).endpoint, 'old');
+      expect(await store.list(a)).toHaveLength(1);
+      await store.remove(a, sub(1).endpoint, 'new');
+      expect(await store.list(a)).toEqual([]);
+    });
     it('notes when a message reached the device', async () => {
       const { store, accounts: [a] } = await make();
       await store.save(a, 's', sub(1), 10);

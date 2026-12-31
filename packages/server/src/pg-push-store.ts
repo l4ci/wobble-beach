@@ -38,7 +38,7 @@ export function pgPushStore(pool: pg.Pool): PushStore {
       return read(row).settings;
     },
     async list(accountId) { return (await pool.query<Row>('SELECT * FROM push_subscriptions WHERE account_id = $1', [accountId])).rows.map(read); },
-    remove: (accountId, endpoint) => run('DELETE FROM push_subscriptions WHERE account_id = $1 AND endpoint = $2', [accountId, endpoint]),
+    remove: (accountId, endpoint, sessionHash) => run('DELETE FROM push_subscriptions WHERE account_id = $1 AND endpoint = $2 AND ($3::text IS NULL OR session_hash = $3)', [accountId, endpoint, sessionHash ?? null]),
     async replaceSession(from, accountId, to) {
       await run('UPDATE push_subscriptions SET session_hash = $3 WHERE session_hash = $1 AND account_id = $2', [from, accountId, to]);
       await run('DELETE FROM push_subscriptions WHERE session_hash = $1 AND account_id <> $2', [from, accountId]);

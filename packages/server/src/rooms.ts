@@ -44,7 +44,7 @@ export interface RoomCard { name: string; lang: SignalLang }
 
 type EventError = 'event-expired' | 'event-unavailable';
 export type CreateResult = ({ code: string; seat: string } & EventSignalMetadata) | { error: 'bad-request' | EventError };
-export type JoinResult = ({ role: SignalRole; seat: string; peer: boolean; /** The host is away: how long the guest waits (#3210). */ wait?: number; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
+export type JoinResult = ({ role: SignalRole; seat: string; peer: boolean; /** The host is away: how long a returning guest still waits (#3210). */ wait?: number; /** A new guest in a room whose host is away: ask for a message, then `awaitHost`. */ hostAway?: true; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
 
 export type QuickResult = ({ code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'bad-request' | 'queue-full' | EventError };
 
@@ -60,6 +60,8 @@ export interface Rooms {
    * waits `HOST_AWAY_MS` for that host after the connection broke. One such room per `owner`, `KEPT_ROOMS_MAX` in total.
    */
   keepForHost(seat: string, owner: string): void;
+  /** The new guest of a room that waits for its host waits `ms` for them; false when the room no longer waits. */
+  awaitHost(member: Member, ms: number): boolean;
   /** The token of the host's seat in the room `code` (#3210): whoever opened it proves it with this. */
   hostSeat(code: string): string | undefined;
   /** One account may hold only one room whose initial challenge seats are not both claimed yet. */
@@ -129,8 +131,8 @@ export interface Rooms {
   readonly size: number;
 }
 
-/** How long a waiting room stays for a host who can be told by message, and how long a guest waits there for them. */
-export const HOST_AWAY_MS = 10 * 60_000, HOST_WAIT_MS = 180_000;
+/** How long a waiting room stays for a host who can be told by message, and how long a new guest is kept while the message is sent. */
+export const HOST_AWAY_MS = 10 * 60_000, HOST_ASK_MS = 10_000;
 /** Rooms kept for such a host at once. Without this bound a room would outlive its socket as often as one is opened. */
 export const KEPT_ROOMS_MAX = 500;
 
@@ -262,6 +264,12 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       return false;
     },
     hostSeat: code => rooms.get(code.toUpperCase())?.seats.host,
+    awaitHost(member, ms) {
+      const code = roomOf.get(member), room = code === undefined ? undefined : rooms.get(code);
+      if (!room?.away || room.guest !== member) return false;
+      room.away.guestUntil = now() + ms;
+      return true;
+    },
     keepForHost(seat, owner) {
       for (const [code, room] of rooms) {
         if (!room.host || !sameToken(seat, room.seats.host)) continue;
@@ -320,16 +328,18 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         const host = seat !== undefined && sameToken(seat, room.seats.host);
         const role: SignalRole = host ? 'host' : 'guest';
         if (room[role]) return { error: 'full' };
+        const back = !host && seat !== undefined && sameToken(seat, room.seats.guest);
         if (host) delete room.away;
-        else if (seat === undefined || !sameToken(seat, room.seats.guest)) {
+        else if (!back) {
           room.seats.guest = randomUUID();
           if (room.spectators) delete room.spectators.guest;
           if (room.turnUsers) delete room.turnUsers.guest;
-          room.away.guestUntil = now() + HOST_WAIT_MS;
+          room.away.guestUntil = now() + HOST_ASK_MS;
         }
         room.reserved = undefined;
         const { waiting, ice } = enter(code, room, role, member, turnUser);
-        return { role, seat: room.seats[role], peer: waiting !== null, ...(host ? {} : { wait: HOST_WAIT_MS }), ...(ice ? { ice } : {}) };
+        const left = back ? Math.max(0, (room.away?.guestUntil ?? 0) - now()) : 0;
+        return { role, seat: room.seats[role], peer: waiting !== null, ...(left ? { wait: left } : {}), ...(!host && !back ? { hostAway: true as const } : {}), ...(ice ? { ice } : {}) };
       }
       if (room.challenge) {
         let role: SignalRole | undefined;

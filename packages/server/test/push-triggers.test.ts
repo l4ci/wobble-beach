@@ -4,7 +4,8 @@ import type { AppDeps } from '../src/app';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
 import { memoryWorld } from '../src/memory-world';
 import { createPresence, type PresenceConnection } from '../src/presence';
-import { createRooms, HOST_AWAY_MS, HOST_WAIT_MS, KEPT_ROOMS_MAX, type Member } from '../src/rooms';
+import { PUSH_READY_WAIT_MS } from '../src/push';
+import { createRooms, HOST_AWAY_MS, HOST_ASK_MS, KEPT_ROOMS_MAX, type Member } from '../src/rooms';
 import { createTournamentRooms, type TourConn } from '../src/tournament-rooms';
 import { createVapidKeys } from '../src/web-push';
 import { authDeps, login, type Account } from './match-http';
@@ -20,11 +21,11 @@ const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const close of closers.splice(0)) await close(); });
 
 /** `ann` and `ben`, signed in and published, over the real routes; the sender of pushes is a list. */
-async function world({ keys = true }: { keys?: boolean } = {}) {
+async function world({ keys = true, result = 'ok' }: { keys?: boolean; result?: 'ok' | 'failed' } = {}) {
   const clock = { t: Date.UTC(2026, 5, 15, 12) };
   const { store, auth: authStore } = memoryWorld(() => clock.t), auth = authDeps(authStore, () => clock.t);
   const sent: { to: string; payload: PushPayload }[] = [];
-  const app = await testApp({ store, ...auth.deps, now: () => clock.t, push: keys ? { keys: createVapidKeys(), send: (target, payload) => { sent.push({ to: target.endpoint, payload: JSON.parse(payload) as PushPayload }); return Promise.resolve('ok'); } } : {} } as AppDeps);
+  const app = await testApp({ store, ...auth.deps, now: () => clock.t, push: keys ? { keys: createVapidKeys(), send: (target, payload) => { sent.push({ to: target.endpoint, payload: JSON.parse(payload) as PushPayload }); return Promise.resolve(result); } } : {} } as AppDeps);
   await app.ready();
   closers.push(() => app.close());
   const who: Record<string, Account> = {}, ids: Record<string, string> = {}, accounts: Record<string, string> = {};
@@ -78,6 +79,14 @@ describe('3210 push and sessions', () => {
     await w.signInAgain('ann', 'ben');
     expect(await w.store.push.list(w.accounts.ann!)).toEqual([]);
     expect(await w.store.push.list(w.accounts.ben!)).toEqual([]);
+  });
+
+  it('deletes the rows on a sign-out with an expired session and answers as before', async () => {
+    const w = await world();
+    await w.subscribe('ann');
+    w.clock.t += 400 * 86_400_000;
+    expect((await w.call('POST', ROUTES.accountLogout.path, 'ann')).statusCode).toBe(401);
+    expect(await w.store.push.list(w.accounts.ann!)).toEqual([]);
   });
 
   it('has deleted the rows when the sign-out answers, and a save beside it keeps none', async () => {
@@ -246,24 +255,49 @@ describe('3210 triggers', () => {
     expect((await w.call('POST', ROUTES.pushHosting.path, 'ann', { seat })).statusCode).toBe(204);
     host.ws.terminate();
     await pause();
-    // A guest who names a seat comes back: no message.
-    const back = await socket();
-    back.send({ t: 'join', code, seat: 'earlier-seat' });
-    await until(() => !!back.find('joined'));
-    expect(back.find('joined')).toMatchObject({ role: 'guest', peer: false, wait: HOST_WAIT_MS });
-    await w.app.push.idle();
-    expect(w.sent).toEqual([]);
-    back.send({ t: 'leave' });
-    await pause();
     const guest = await socket();
     guest.send({ t: 'join', code });
-    await until(() => w.sent.length === 1);
-    expect(w.sent[0]!.payload.type).toBe('ready');
+    await until(() => !!guest.find('joined'));
+    const first = guest.find('joined') as { seat: string };
+    expect(first).toMatchObject({ role: 'guest', peer: false, wait: PUSH_READY_WAIT_MS });
+    expect(w.sent.map(m => m.payload.type)).toEqual(['ready']);
+    // A guest who names the seat comes back: no message, and only the time that is left.
+    guest.ws.terminate();
+    await pause();
+    w.clock.t += 60_000;
+    const back = await socket();
+    back.send({ t: 'join', code, seat: first.seat });
+    await until(() => !!back.find('joined'));
+    expect(back.find('joined')).toMatchObject({ role: 'guest', wait: PUSH_READY_WAIT_MS - 60_000 });
+    await w.app.push.idle();
+    expect(w.sent).toHaveLength(1);
     const again = await socket();
     again.send({ t: 'join', code, seat });
     await until(() => !!again.find('joined'));
     expect(again.find('joined')).toMatchObject({ role: 'host', peer: true });
-    await until(() => !!guest.find('peer-joined'));
+    await until(() => !!back.find('peer-joined'));
+  });
+
+  it('turns a new guest away as before when no message goes out', async () => {
+    const w = await world({ result: 'failed' });
+    await w.subscribe('ann', { settings: { ...defaultSettings, quiet: false } });
+    const socket = async () => {
+      const ws = await w.app.injectWS('/signal'), inbox: Record<string, unknown>[] = [];
+      ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as Record<string, unknown>); });
+      return { ws, inbox, send: (m: object) => ws.send(JSON.stringify(m)), find: (t: string) => inbox.find(m => m.t === t) };
+    };
+    const host = await socket();
+    host.send({ t: 'create' });
+    await until(() => !!host.find('room'));
+    const { code, seat } = host.find('room') as { code: string; seat: string };
+    await w.call('POST', ROUTES.pushHosting.path, 'ann', { seat });
+    host.ws.terminate();
+    await pause();
+    const guest = await socket();
+    guest.send({ t: 'join', code });
+    await until(() => !!guest.find('error'));
+    expect(guest.find('error')).toMatchObject({ code: 'not-found' });
+    expect(guest.find('joined')).toBeUndefined();
   });
 });
 
@@ -336,13 +370,13 @@ class Page implements TourConn {
 }
 
 /** A tournament of `ann` (account), `ben` (account) and two guests; `away` accounts get a message. */
-function tournament(away: string[]) {
+function tournament(away: string[], send?: (account: string, kind: 'start' | 'turn') => Promise<boolean>) {
   const clock = { t: 1_000 };
   const told: string[] = [];
   const rooms = createTournamentRooms({
     now: () => clock.t, randomInt: () => 0, verify: () => Promise.resolve(null),
     reserve: () => ({ code: 'ABCD', hostSeat: 'h'.repeat(22), guestSeat: 'g'.repeat(22) }),
-    message: (account, kind) => { told.push(`${account} ${kind}`); return Promise.resolve(away.includes(account)); },
+    message: (account, kind) => { told.push(`${account} ${kind}`); return send?.(account, kind) ?? Promise.resolve(away.includes(account)); },
   });
   const look = (name: string) => ({ name, country: 'DE', color: 'orange', ball: 'ball:logo', skin: { id: 'classic', parts: [] } });
   const who = (account: string | null, name: string) => ({ account, device: name, address: name });
@@ -396,6 +430,21 @@ describe('3210 tournament', () => {
     t.rooms.receive(t.pages.ann, { t: 'ready', match: 0 });
     // A player in a running match gets no tree, only the pairing.
     expect(t.pages.ann.got.at(-1)).toMatchObject({ t: 'pair', match: 0 });
+  });
+
+  it('holds the match while the message is on its way, for a player who is long gone', async () => {
+    for (const [accepted, after] of [[true, 'ready'], [false, 'done']] as const) {
+      let answer: ((sent: boolean) => void) | undefined;
+      const t = tournament([], (account, kind) => account === 'ben' && kind === 'start' ? new Promise<boolean>(done => { answer = done; }) : Promise.resolve(false));
+      t.rooms.lost(t.pages.ben);
+      t.clock.t += TOUR_RETURN_MS * 2;
+      t.rooms.receive(t.pages.ann, { t: 'start' });
+      await t.pass(2_000);
+      expect(t.mine(1).st).toBe('ready');
+      answer!(accepted);
+      await t.pass(2_000);
+      expect(t.mine(1).st).toBe(after);
+    }
   });
 
   it('keeps the usual times for a player who got no message', async () => {
@@ -471,16 +520,31 @@ describe('3210 rooms that wait for their host', () => {
     expect(rooms.size).toBe(0);
   });
 
-  it('lets a guest wait three minutes and stays for the host', () => {
+  it('keeps a new guest for the time that is set and gives a returning one what is left', () => {
     const { clock, rooms, open, member } = setup();
     const kept = open('ann'), guest = member();
     rooms.leave(kept.host, true);
-    expect(rooms.join(kept.code, guest)).toMatchObject({ role: 'guest', peer: false, wait: HOST_WAIT_MS });
-    clock.t = HOST_WAIT_MS - 1; rooms.sweep();
-    expect(guest.got).toEqual([]);
-    clock.t = HOST_WAIT_MS; rooms.sweep();
-    expect(guest.got).toEqual(['peer-left']);
+    const joined = rooms.join(kept.code, guest) as { seat: string };
+    expect(joined).toMatchObject({ role: 'guest', peer: false, hostAway: true });
+    expect(rooms.awaitHost(guest, 180_000)).toBe(true);
+    clock.t = 60_000;
+    rooms.leave(guest, true);
+    const back = member();
+    expect(rooms.join(kept.code, back, joined.seat)).toMatchObject({ role: 'guest', wait: 120_000 });
+    clock.t = 179_999; rooms.sweep();
+    expect(back.got).toEqual([]);
+    clock.t = 180_000; rooms.sweep();
+    expect(back.got).toEqual(['peer-left']);
     expect(rooms.join(kept.code, member(), kept.seat)).toMatchObject({ role: 'host', seat: kept.seat, peer: false });
+  });
+
+  it('keeps a new guest only shortly while the message is not sent', () => {
+    const { clock, rooms, open, member } = setup();
+    const kept = open('ann'), guest = member();
+    rooms.leave(kept.host, true);
+    rooms.join(kept.code, guest);
+    clock.t = HOST_ASK_MS; rooms.sweep();
+    expect(guest.got).toEqual(['peer-left']);
   });
 
   it('keeps one room per owner and a bounded number in total', () => {

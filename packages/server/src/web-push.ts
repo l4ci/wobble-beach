@@ -1,3 +1,4 @@
+import { PUSH_ENDPOINT_MAX } from '@wobble/shared';
 import { createCipheriv, createECDH, createPrivateKey, hkdfSync, randomBytes, sign, type ECDH } from 'node:crypto';
 
 /** Web Push on `node:crypto`: VAPID (RFC 8292) and the aes128gcm encryption of RFC 8291. */
@@ -29,7 +30,8 @@ export function normalizeEndpoint(endpoint: string): string | null {
   if (/[\u0000-\u0020\u007f-\u009f]/.test(endpoint) || !allowedEndpoint(endpoint)) return null;
   const url = new URL(endpoint);
   url.hash = '';
-  return url.href;
+  // Encoding can lengthen the address past what is stored.
+  return url.href.length > PUSH_ENDPOINT_MAX ? null : url.href;
 }
 
 const b64 = (b: Buffer): string => b.toString('base64url');

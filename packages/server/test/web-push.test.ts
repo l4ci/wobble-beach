@@ -1,3 +1,4 @@
+import { PUSH_ENDPOINT_MAX } from '@wobble/shared';
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -45,6 +46,14 @@ describe('3210 web push', () => {
   it('stores the address normalised and without fragment, and refuses control characters and spaces', () => {
     expect(normalizeEndpoint('https://FCM.googleapis.com:443/a/../b?x=1#frag')).toBe('https://fcm.googleapis.com/b?x=1');
     for (const bad of ['https://fcm.googleapis.com/a\nb', 'https://fcm.googleapis.com/a\tb', 'https://fcm.googleapis.com/a b', 'https://fcm.googleapis.com/a\u0000', 'https://fcm.googleapis.com/a\u007f', ' https://fcm.googleapis.com/a', 'https://evil.example/x']) expect(normalizeEndpoint(bad), JSON.stringify(bad)).toBeNull();
+  });
+
+  it('measures the length of the address after normalising it', () => {
+    const start = 'https://fcm.googleapis.com/';
+    const long = start + '\u00e4'.repeat(PUSH_ENDPOINT_MAX - start.length);
+    expect(long.length).toBeLessThanOrEqual(PUSH_ENDPOINT_MAX);
+    expect(normalizeEndpoint(long)).toBeNull();
+    expect(normalizeEndpoint(start + 'a'.repeat(PUSH_ENDPOINT_MAX - start.length))).not.toBeNull();
   });
 
   it('accepts the keys a browser makes and no others', () => {

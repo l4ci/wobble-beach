@@ -15,7 +15,8 @@ export interface PushStore {
    */
   save(accountId: string, sessionHash: string, write: PushSubscriptionWrite, now: number): Promise<PushSettings | 'no-account'>;
   list(accountId: string): Promise<PushRow[]>;
-  remove(accountId: string, endpoint: string): Promise<void>;
+  /** `sessionHash`: only while the row still belongs to that session. */
+  remove(accountId: string, endpoint: string, sessionHash?: string): Promise<void>;
   /** A sign-in replaced `from`: its rows of the same account move to `to`, those of another account are deleted. */
   replaceSession(from: string, accountId: string, to: string): Promise<void>;
   /** The session signed out. */
@@ -48,7 +49,7 @@ export function memoryPushStore(accountExists: (accountId: string) => boolean = 
       return Promise.resolve(structuredClone(row.settings));
     },
     list: accountId => Promise.resolve(of(accountId).map(copy)),
-    remove: (accountId, endpoint) => removeIf(r => r.accountId === accountId && r.endpoint === endpoint),
+    remove: (accountId, endpoint, sessionHash) => removeIf(r => r.accountId === accountId && r.endpoint === endpoint && (sessionHash === undefined || r.sessionHash === sessionHash)),
     replaceSession(from, accountId, to) {
       for (const r of rows.values()) if (r.sessionHash === from && r.accountId === accountId) r.sessionHash = to;
       return removeIf(r => r.sessionHash === from && r.accountId !== accountId);
