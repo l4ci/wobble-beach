@@ -668,3 +668,24 @@ The shared rule `issuedBeforeOpening` uses strictly `issuedAt < openedAt`; witho
 The client keeps the response per account and profile in device storage (`bv.economy.v1`, never synced). `live: false` or a `404` without a route clears the account's cache; `404 unknown-profile` clears only that profile's entry. An account left with no profile entry counts as an answer only in the page load that read it, or for 10 minutes after it was stored (`offAt`, `OFF_TRUST_MS`, #2531). Older, a signed-in device waits for a read again as on its first boot: it pays and claims nothing locally, shows the offline indicator once a read got no answer (429, 5xx, network), and reads again with the offline back-off, which a 429 or 5xx does not reset. Only with an entry does it show the server's gold and XP and stop writing the profile's gold, XP and inventory itself; guests, signed-out players and `live: false` play as before. A result whose log could not be uploaded waits in device storage (`bv.results.v1`) under the account that held the seat at match start, and is retried until the ticket expires; meanwhile the gold chip shows the estimated amount as pending. The queue holds at most 20 results per account and 2 000 000 characters; expired entries of other accounts are dropped, and when space runs short, other accounts' entries go first (the one expiring first goes first). A result that still does not fit or cannot be stored is sent directly once. If that fails, or the server rejects a result or it expires, a notice reports it, but only for a live-run profile; with the switch off the client paid the gold itself and nothing shows.
 
 A local ticket with two live-run profiles takes one queue slot and stores the input log once. Both profiles keep their own pending gold, also after a reload; after a confirmed booking both economy views are reread. Deleting a profile drops only its pending amount and feedback; the other keeps the retry, and the ticket goes only when no profile remains. Older entries with a single profile stay readable. New entries also store the profile ID and estimate of the first remaining profile in the old format, so older builds can still send the log after a rollback.
+
+## Queries that grow with all players (#3171)
+
+Measured on PostgreSQL 16 (2 CPUs, 2 GB) with generated data, `EXPLAIN (ANALYZE, BUFFERS)`, median of warm runs, in ms. The rows for changed queries are the median of five rounds on a busy machine. The sizes are assumptions, not live counts: "today" is 500 accounts, 500 devices and 5,000 match tickets; "100 times" is 50,000 accounts, 50,000 devices (the `MAX_DEVICES` default), 500,000 tickets, 300,000 rating changes, 500,000 visits and 2,000,000 visit events. The limits used are about 100 ms for a request and 1 s for a daily job.
+
+| Query | Today | 100 times before | 100 times after |
+|---|---|---|---|
+| Admin overview: devices, documents, storage | 10 | 1183 | 1025 |
+| Admin: visit statistics | 5 | 648 | 224 |
+| Admin: bot matches per day | 4 | 305 | 132 |
+| Leaderboard list, Classic (cached 30 s) | 1 | 229 | 62 |
+| Leaderboard list, Turbo (cached 30 s) | 1 | 184 | 36 |
+| Friend name search | 1 | 71 | unchanged |
+| Playtest totals and per set | 1 | 60 to 77 | unchanged |
+| Admin account totals, growth and first page | under 1 | under 10 | unchanged |
+| Public profile, own leaderboard row | under 1 | under 1 | unchanged |
+| Cleanup jobs with nothing to delete, visit roll-up sums | under 1 | under 5 | unchanged |
+| Cleanup: one day of visits and their events | 3 | 735 | unchanged |
+| Cleanup: 500 unused guest devices | under 10 (3 devices) | 636 | unchanged |
+
+The three administrator reads stay over 100 ms at 100 times; no migration is made for them at this size. Next step when the admin overview takes over 1 s: keep the document count of each account save as a stored value, so that the read no longer parses the saves. Next step when the visit statistics take over 500 ms: a partial index on `visit_events(at)` for match starts.
