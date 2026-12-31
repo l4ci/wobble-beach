@@ -94,7 +94,7 @@ describe('legal pages', () => {
     const board = section(7), online = section(6), replays = section(8), deleted = section(12);
     if (lang === 'de') {
       expect(board).toMatch(/öffentliches Profil/);
-      for (const shown of ['Level', 'Wertung', 'Rang', 'Partien', 'Siegquote', 'Siegesserie', 'Online-Siege', 'Schmetterbälle', 'Spielzeit', 'Aussehen']) expect(board).toContain(shown);
+      for (const shown of ['Stufe', 'Wertung', 'Rang', 'Partien', 'Siegquote', 'Siegesserie', 'Online-Siege', 'Schmetterbälle', 'Spielzeit', 'Aussehen']) expect(board).toContain(shown);
       expect(board).toMatch(/„Privat“[\s\S]*wie eine unbekannte Adresse/);
       expect(online).toContain('öffentliche ID');
       expect(replays).toContain('öffentliche ID');
