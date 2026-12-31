@@ -6,7 +6,7 @@ export const enMenu = {
   'menu.back': '← Back',
   'menu.player': 'Player',
   'menu.chip.taken': ' (taken by the other player)',
-  'menu.twoPlayerLock': "1v1 needs a tablet, a keyboard or a controller",
+  'menu.twoPlayerLock': "Two players need a tablet, a keyboard or a controller",
 
   // bot levels
   'menu.diff.0': 'Easy',

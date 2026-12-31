@@ -14,14 +14,14 @@ afterEach(async () => { for (const close of closers.splice(0)) await close(); })
 
 interface Session { cookie: string; csrfToken: string }
 async function fixture(overrides: Record<string, string> = {}) {
-  let time = 1000, code = 100_000, failMail = false;
+  let time = 1000, code = 100_000, failMail: Error | false = false;
   const links: string[] = [], codes: { email: string; code: string; lang?: string }[] = [];
   const { store, auth: authStore } = memoryWorld();
   const app = await testApp({ store, hashSecret: hash, newSecret: () => randomBytes(32).toString('base64url'), now: () => time, auth: {
     store: authStore, policy: loadAuthPolicy({ AUTH_REQUESTS_PER_ADDRESS: '20', AUTH_REQUESTS_PER_IP: '30', ...overrides }), newCode: () => String(code++),
     mailer: {
-      async sendLogin(_email, link) { links.push(link); },
-      async sendSignOutCode(email, sent, lang) { if (failMail) throw new Error('smtp'); codes.push({ email, code: sent, ...(lang ? { lang } : {}) }); },
+      async sendLogin(_email, link) { if (failMail) throw failMail; links.push(link); },
+      async sendSignOutCode(email, sent, lang) { if (failMail) throw failMail; codes.push({ email, code: sent, ...(lang ? { lang } : {}) }); },
     },
   } });
   closers.push(() => app.close());
@@ -36,7 +36,7 @@ async function fixture(overrides: Record<string, string> = {}) {
   const ask = (s: Session, payload: unknown = { lang: 'de' }, headers = {}) => post(ROUTES.accountLogoutOthersCode.path, s, payload, headers);
   const confirm = (s: Session, sent: unknown, headers = {}) => post(ROUTES.accountLogoutOthers.path, s, { code: sent, confirm: true }, headers);
   const alive = async (s: Session) => (await app.inject({ url: ROUTES.accountSession.path, headers: { cookie: s.cookie } })).statusCode === 200;
-  return { app, authStore, codes, signIn, post, ask, confirm, alive, advance: (ms: number) => { time += ms; }, failMail: (on: boolean) => { failMail = on; } };
+  return { app, authStore, codes, signIn, post, ask, confirm, alive, advance: (ms: number) => { time += ms; }, failMail: (on: boolean | Error) => { failMail = on === true ? new Error('smtp') : on; } };
 }
 
 describe('2649 sign out other devices', () => {
@@ -153,5 +153,22 @@ describe('2649 sign out other devices', () => {
     const here = await f.signIn(), other = await f.signIn();
     expect((await f.post(ROUTES.accountLogout.path, here)).statusCode).toBe(204);
     expect([await f.alive(here), await f.alive(other)]).toEqual([false, true]);
+  });
+});
+
+describe('3155 a mail that does not go out leaves a log line', () => {
+  it('names the reason for the sign-in mail and the sign-out code, never the address or the code', async () => {
+    const f = await fixture();
+    const here = await f.signIn();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    f.failMail(Object.assign(new Error('550 <player@example.com> unknown'), { code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO' }));
+    const sent = await f.app.inject({ method: 'POST', url: ROUTES.accountLogin.path, headers: { origin }, payload: { email: 'player@example.com' } });
+    expect(sent.statusCode).toBe(503);
+    expect((await f.ask(here)).statusCode).toBe(503);
+    expect(log.mock.calls).toEqual([
+      ['mail send failed (sign-in): Error [EENVELOPE] smtp=550 command=RCPT TO'],
+      ['mail send failed (sign-out-others): Error [EENVELOPE] smtp=550 command=RCPT TO'],
+    ]);
+    log.mockRestore();
   });
 });

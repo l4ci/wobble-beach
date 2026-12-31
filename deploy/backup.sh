@@ -55,7 +55,18 @@ phase='lock'
 exec 9>"$backup_dir/.backup.lock"
 flock -n 9
 partial=""
-cleanup() { [ -z "$partial" ] || rm -f -- "$partial"; }
+# Curl-config delimiters are rejected rather than interpreted. The URL goes to curl on stdin, not in argv.
+ping_url="$(env_value BACKUP_DEADMAN_URL '')"
+valid_ping_url() { [[ "$ping_url" = https://* && "$ping_url" != *[\"\\$'\r\n']* ]]; }
+send_ping() { printf 'url = "%s"\n' "$1" | curl -fsS -m 30 -o /dev/null -K - >/dev/null 2>&1; }
+# Every failed run from here on reports itself (#3155). A run that never gets here is caught by the missing success ping.
+cleanup() {
+  local code=$?
+  [ -z "$partial" ] || rm -f -- "$partial"
+  if [ "$code" != 0 ] && valid_ping_url; then
+    send_ping "${ping_url%/}/fail" || printf 'backup.sh: failure ping not sent\n' >&2
+  fi
+}
 trap cleanup EXIT
 trap 'on_error 129' HUP
 trap 'on_error 130' INT
@@ -171,10 +182,11 @@ rm -f -- "$partial"
 partial=""
 
 phase='success ping'
-ping_url="$(env_value BACKUP_DEADMAN_URL '')"
 if [ -n "$ping_url" ]; then
-  # Pass the URL on stdin, not in argv. Reject curl-config delimiters rather than interpret them.
-  [[ "$ping_url" = https://* && "$ping_url" != *[\"\\$'\r\n']* ]] || die 'invalid dead-man URL'
-  printf 'url = "%s"\n' "$ping_url" | curl -fsS -m 30 -o /dev/null -K - >/dev/null 2>&1
+  valid_ping_url || die 'invalid dead-man URL'
+  # `||`: a failure inside a function does not reach the ERR trap.
+  send_ping "$ping_url" || on_error "$?"
+else
+  printf 'backup.sh: no BACKUP_DEADMAN_URL, so a missing or failed backup raises no alarm\n' >&2
 fi
 printf 'backup.sh: complete\n'

@@ -1,12 +1,15 @@
 // Run by `pnpm test:deploy` (gate step `deploy`, also part of `pnpm test:suites`); needs Caddy or Docker.
 // Exercises actual built bytes through the repository's production Caddyfile.
+// The bytes are served as in the image: a copy of the build with the .br files of scripts/precompress.mjs (#3169).
 // Preview upstream is a routing probe; server/test/preview.test.ts tests real preview HTML.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 import { LANGS } from '../../packages/shared/src/languages.ts';
 
@@ -21,6 +24,16 @@ const metaValue = (lang, key) => {
 // while that worker ran its own server Caddy could not bind, so the requests below reached the worker's server (#1793).
 const freePort = () => new Promise(done => { const probe = createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => done(port)); }); });
 const port = process.env.PORT ? Number(process.env.PORT) : await freePort();
+/** One GET without automatic unpacking: the headers and the bytes as sent. */
+const wireGet = (to, path, headers) => new Promise((done, fail) => {
+  const req = httpRequest({ host: '127.0.0.1', port: to, path, headers }, res => {
+    const chunks = [];
+    res.on('data', chunk => chunks.push(chunk));
+    res.on('end', () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+  });
+  req.on('error', fail);
+  req.end();
+});
 /** One GET with the path bytes exactly as given (fetch would normalise `\` and `//`), no redirect following. */
 const rawGet = (to, path) => new Promise((done, fail) => {
   const req = httpRequest({ host: '127.0.0.1', port: to, path }, res => { res.resume(); res.on('end', () => done({ status: res.statusCode, location: res.headers.location })); });
@@ -30,12 +43,17 @@ const rawGet = (to, path) => new Promise((done, fail) => {
 assert(Number.isInteger(port) && port > 0, 'Set PORT to an allocated worker port');
 // CADDYFILE lets the mutation check (caddyfile-mutation.mjs) run the same assertions against a damaged copy.
 const caddyfile = resolve(process.env.CADDYFILE ?? 'deploy/Caddyfile');
-const root = resolve(process.env.LANGUAGE_DIST ?? 'dist');
-assert(existsSync(`${root}/en/index.html`), 'Run pnpm build first');
+const dist = resolve(process.env.LANGUAGE_DIST ?? 'dist');
+assert(existsSync(`${dist}/en/index.html`), 'Run pnpm build first');
 const native = spawnSync('caddy', ['version'], { stdio: 'ignore' }).status === 0;
 if (!native && spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0) {
   throw new Error('Caddy runtime unavailable. Install caddy or start Docker, then run PORT=20200 SIGNAL_PORT=20201 node tests/deploy/language-entries.mjs after pnpm build.');
 }
+// The image packs after `pnpm build` (deploy/Dockerfile.web); the build under test stays as it is.
+const root = mkdtempSync(join(tmpdir(), 'wobble-deploy-'));
+cpSync(dist, root, { recursive: true });
+const packed = spawnSync(process.execPath, ['scripts/precompress.mjs', root], { encoding: 'utf8' });
+assert.equal(packed.status, 0, packed.stderr);
 let forwarded, forwardedFor;
 const api = createServer((req, res) => {
   forwarded = req.url;
@@ -215,6 +233,50 @@ try {
     assert.equal(/<link rel="canonical" href="([^"]+)">/.exec(head)?.[1], loc, `${loc} canonical`);
     assert.deepEqual([...head.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(m => `${m[1]} ${m[2]}`).sort(), alternates, `${loc} alternates`);
   }
+  // #3169: a browser that accepts Brotli gets the .br file of the build, every other one what it got before.
+  const assetNames = readdirSync(`${root}/assets`);
+  const firstOf = ext => `/assets/${assetNames.find(name => name.endsWith(ext) && existsSync(`${root}/assets/${name}.br`))}`;
+  const immutable = 'public, max-age=31536000, immutable';
+  const daily = 'public, max-age=86400, must-revalidate';
+  for (const [path, file, cache, status = 200] of [
+    ['/', 'index.html', 'no-cache'], ['/de/', 'de/index.html', 'no-cache'], ['/impressum/', 'impressum/index.html', 'no-cache'],
+    [firstOf('.js'), firstOf('.js'), immutable], [firstOf('.css'), firstOf('.css'), immutable],
+    ['/sitemap.xml', 'sitemap.xml', daily], ['/unknown', '404.html', 'no-cache', 404],
+  ]) {
+    const source = readFileSync(join(root, file));
+    const etags = new Set();
+    for (const [accept, encoding, unpack] of [
+      ['gzip, deflate, br, zstd', 'br', brotliDecompressSync],
+      ['gzip, deflate', 'gzip', gunzipSync],
+      ['', undefined, body => body],
+    ]) {
+      const label = `${path} with Accept-Encoding "${accept}"`;
+      const res = await wireGet(port, path, accept ? { 'Accept-Encoding': accept } : {});
+      assert.equal(res.status, status, label);
+      // The 404 page was never packed on the fly; only its .br file is new.
+      const expected = status === 404 && encoding === 'gzip' ? undefined : encoding;
+      assert.equal(res.headers['content-encoding'], expected, label);
+      assert.deepEqual(expected ? unpack(res.body) : res.body, source, `${label}: the bytes are the built file`);
+      if (expected === 'br') assert.deepEqual(res.body, readFileSync(join(root, `${file}.br`)), `${label}: sent from the .br file`);
+      assert.match(res.headers.vary ?? '', /Accept-Encoding/, label);
+      assert.equal(res.headers['cache-control'], cache, label);
+      assert.match(res.headers['content-type'], file.endsWith('.js') ? /javascript/ : file.endsWith('.css') ? /css/ : file.endsWith('.xml') ? /xml/ : /text\/html/, label);
+      etags.add(res.headers.etag);
+      if (status === 200) {
+        const again = await wireGet(port, path, { 'If-None-Match': res.headers.etag, ...(accept ? { 'Accept-Encoding': accept } : {}) });
+        assert.equal(again.status, 304, `${label}: revalidation`);
+      }
+    }
+    // The 404 page has two forms only: from the .br file, or as built.
+    assert.equal(etags.size, status === 404 ? 2 : 3, `${path}: each encoding has its own ETag`);
+  }
+  // Fonts and images are packed formats: no .br file, sent as they are.
+  const font = assetNames.find(name => name.endsWith('.woff2'));
+  const woff = await wireGet(port, `/assets/${font}`, { 'Accept-Encoding': 'br' });
+  assert.equal(woff.headers['content-encoding'], undefined, `/assets/${font} is not packed`);
+  const image = await wireGet(port, '/og-image.png', { 'Accept-Encoding': 'br' });
+  assert.equal(image.headers['content-encoding'], undefined, '/og-image.png is not packed');
+  assert(!assetNames.some(name => /\.(woff2|png|webp|ogg|mp3)\.br$/.test(name)), 'no .br file next to fonts, images or audio');
   // The static page in a real browser with scripts: language by path prefix, and the 0 spins on click.
   const live = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
   const nf = await live.newPage();
@@ -234,4 +296,5 @@ try {
   caddy?.kill('SIGTERM');
   if (dockerStarted) spawnSync('docker', ['stop', name], { stdio: 'ignore' });
   await new Promise(resolve => api.close(resolve));
+  rmSync(root, { recursive: true, force: true });
 }

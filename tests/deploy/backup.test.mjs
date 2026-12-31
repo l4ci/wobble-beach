@@ -75,12 +75,17 @@ for (const line of lines) {
 }
 `);
   fake('find', 'if [ "${FAIL_RETENTION:-0}" = 1 ]; then exit 1; fi; exec /usr/bin/find "$@"');
-  fake('curl', 'cat >/dev/null; exit "${FAIL_PING:-0}"');
+  const pings = join(root, 'pings'); writeFileSync(pings, '');
+  fake('curl', 'cat >> "$BACKUP_FIXTURE_ROOT/pings"; exit "${FAIL_PING:-0}"');
   const config = join(root, 'backup.env');
   const values = { BACKUP_DIR: backups, BACKUP_AGE_RECIPIENT: 'age-public-placeholder', BACKUP_TARGET: 'backup@nas.example:/backups/', BACKUP_SSH_KEY: '/etc/backup/key', BACKUP_KNOWN_HOSTS: '/etc/backup/known_hosts', BACKUP_DEADMAN_URL: 'https://ping.example/secret', ...overrides };
   writeFileSync(config, Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n'), { mode: 0o600 });
-  return { backups, remote, config, log, run(extra = {}) { return spawnSync('bash', [resolve(process.env.BACKUP_TEST_SCRIPT ?? 'deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, BACKUP_FIXTURE_ROOT: root, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, files() { return readdirSync(backups).filter(n => n !== '.backup.lock').sort(); } };
+  return { backups, remote, config, log, run(extra = {}) { return spawnSync('bash', [resolve(process.env.BACKUP_TEST_SCRIPT ?? 'deploy/backup.sh')], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BACKUP_CONFIG_FILE: config, BACKUP_FIXTURE_ROOT: root, CALL_LOG: log, ...extra } }); }, calls() { return readFileSync(log, 'utf8'); }, pings() { return readFileSync(pings, 'utf8').split('\n').filter(Boolean); }, files() { return readdirSync(backups).filter(n => n !== '.backup.lock').sort(); } };
 }
+
+const PING = 'url = "https://ping.example/secret"';
+// A failed run sends the fail ping and never the success ping.
+function reportsFailure(f) { assert.deepEqual(f.pings(), ['url = "https://ping.example/secret/fail"']); }
 
 function privateOutput(result) {
   assert.doesNotMatch(result.stdout + result.stderr, /nas\.example|age-public-placeholder|ping\.example|\/etc\/backup/);
@@ -110,7 +115,7 @@ test('good run: two SFTP partial uploads and two renames, separate journal and s
   assert.match(f.calls(), /-i \/etc\/backup\/key/);
   assert.match(f.calls(), /GlobalKnownHostsFile=\/dev\/null/);
   assert.doesNotMatch(f.calls(), /rsync|^ssh$/m);
-  assert.match(f.calls(), /curl/);
+  assert.deepEqual(f.pings(), [PING]);
   assert.doesNotMatch(f.calls(), /compose.*config|journal-init/);
   privateOutput(r);
 });
@@ -118,13 +123,13 @@ test('good run: two SFTP partial uploads and two renames, separate journal and s
 test('failed dump removes partial output and never uploads or pings', t => {
   const f = fixture(t); const r = f.run({ FAIL_DUMP: '1' });
   assert.notEqual(r.status, 0); assert.deepEqual(f.files(), []);
-  assert.doesNotMatch(f.calls(), /age|sftp|curl/); privateOutput(r);
+  assert.doesNotMatch(f.calls(), /age|sftp/); reportsFailure(f); privateOutput(r);
 });
 
 test('failed journal copy keeps the completed dump, removes partial and never uploads', t => {
   const f = fixture(t); assert.notEqual(f.run({ FAIL_JOURNAL: '1' }).status, 0);
   assert.equal(f.files().length, 1); assert.match(f.files()[0], /\.dump$/);
-  assert.doesNotMatch(f.calls(), /age|sftp|curl/);
+  assert.doesNotMatch(f.calls(), /age|sftp/); reportsFailure(f);
 });
 
 for (const [variable, phase] of [['FAIL_UPLOAD', 'push upload'], ['FAIL_RENAME', 'push rename']]) {
@@ -134,7 +139,7 @@ for (const [variable, phase] of [['FAIL_UPLOAD', 'push upload'], ['FAIL_RENAME',
     assert.match(r.stderr, new RegExp(`${phase} failed`));
     assert.equal(readdirSync(f.remote).filter(n => n.endsWith('.age')).length, 0);
     assert.equal(readdirSync(f.remote).filter(n => n.endsWith('.partial')).length, 1);
-    assert.match(f.calls(), /sftp/); assert.doesNotMatch(f.calls(), /curl/); privateOutput(r);
+    assert.match(f.calls(), /sftp/); reportsFailure(f); privateOutput(r);
   });
 }
 
@@ -188,19 +193,19 @@ for (const variable of ['FAIL_REMOTE_LIST', 'FAIL_REMOTE_REMOVE']) {
     assert.match(r.stderr, /remote retention (list|remove) failed/);
     assert.equal(f.files().length, 4);
     assert.equal(readdirSync(f.remote).filter(n => !n.includes('20200101')).length, 2);
-    assert.doesNotMatch(f.calls(), /curl/); privateOutput(r);
+    reportsFailure(f); privateOutput(r);
   });
 }
 
 test('missing recipient refuses push but keeps plaintext local copies', t => {
   const f = fixture(t, { BACKUP_AGE_RECIPIENT: '' }); const r = f.run();
   assert.notEqual(r.status, 0); assert.equal(f.files().length, 2);
-  assert.doesNotMatch(f.calls(), /age|sftp|curl/); privateOutput(r);
+  assert.doesNotMatch(f.calls(), /age|sftp/); reportsFailure(f); privateOutput(r);
 });
 
 test('failed encryption leaves plaintext, no partial cipher or push', t => {
   const f = fixture(t); assert.notEqual(f.run({ FAIL_AGE: '1' }).status, 0);
-  assert.equal(f.files().length, 2); assert.doesNotMatch(f.calls(), /sftp|curl/);
+  assert.equal(f.files().length, 2); assert.doesNotMatch(f.calls(), /sftp/); reportsFailure(f);
 });
 
 test('retention defaults to 14 days, only removes owned old names and preserves protected files', t => {
@@ -242,7 +247,7 @@ test('dead-man is optional and a failed ping fails the run', t => {
 
 test('retention failure must not signal a complete run', t => {
   const f = fixture(t); assert.notEqual(f.run({ FAIL_RETENTION: '1' }).status, 0);
-  assert.doesNotMatch(f.calls(), /curl/);
+  reportsFailure(f);
 });
 
 test('unit templates schedule a persistent daily root job and example holds key names only', () => {
@@ -323,7 +328,7 @@ for (const [key, value] of [
 ]) {
   test(`unsafe transfer config is rejected before sftp: ${key}=${value}`, t => {
     const f = fixture(t, { [key]: value }); const r = f.run();
-    assert.notEqual(r.status, 0); assert.doesNotMatch(f.calls(), /sftp|curl/);
+    assert.notEqual(r.status, 0); assert.doesNotMatch(f.calls(), /sftp/); reportsFailure(f);
     assert.equal(f.files().length, 4, 'completed local copies survive validation failure');
     privateOutput(r);
   });
@@ -356,7 +361,7 @@ test('TERM removes this run partial and reports its interrupted step', t => {
   assert.equal(interrupted.status, 143);
   assert.match(interrupted.stderr, /dump failed \(exit 143\)/);
   assert.deepEqual(f.files(), []);
-  assert.doesNotMatch(f.calls(), /age|sftp|curl/);
+  assert.doesNotMatch(f.calls(), /age|sftp/); reportsFailure(f);
 });
 
 test('busy lock preserves partials belonging to the active run and reports the lock exit code', t => {
@@ -365,5 +370,22 @@ test('busy lock preserves partials belonging to the active run and reports the l
   const r = f.run({ LOCK_BUSY: '75' }); assert.equal(r.status, 75);
   assert.match(r.stderr, /lock failed \(exit 75\)/);
   assert.deepEqual(f.files(), [partial]);
-  assert.doesNotMatch(f.calls(), /docker|age|sftp|curl/);
+  assert.doesNotMatch(f.calls(), /docker|age|sftp/); assert.deepEqual(f.pings(), []); // the other run reports itself
+});
+
+test('a failed run without a dead-man URL or with an unsafe one pings nothing', t => {
+  for (const BACKUP_DEADMAN_URL of ['', 'http://ping.example/secret']) {
+    const f = fixture(t, { BACKUP_DEADMAN_URL });
+    assert.notEqual(f.run({ FAIL_DUMP: '1' }).status, 0); assert.doesNotMatch(f.calls(), /curl/);
+  }
+});
+
+test('a failure ping that does not arrive keeps the exit code of the failed step', t => {
+  const f = fixture(t); const r = f.run({ FAIL_JOURNAL: '17', FAIL_PING: '22' });
+  assert.equal(r.status, 17); assert.match(r.stderr, /failure ping not sent/); reportsFailure(f); privateOutput(r);
+});
+
+test('a run without a dead-man URL says that no alarm exists', t => {
+  const r = fixture(t, { BACKUP_DEADMAN_URL: '' }).run();
+  assert.equal(r.status, 0); assert.match(r.stderr, /no BACKUP_DEADMAN_URL/);
 });

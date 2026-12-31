@@ -5,30 +5,69 @@
 // nobody ran before merge. The rules below find those files; the small merge tier (rota `test.small`) runs them in full.
 
 import { posix } from 'node:path';
+import { RULES } from './gate-lib.mjs';
 
 /** The suites with spec files, in run order (the gate step names of scripts/gate-lib.mjs). */
-export const SUITES = ['visual', 'engines', 'ui-library', 'accounts'];
+export const SUITES = ['visual', 'engines', 'ui-library', 'accounts', 'assets', 'deploy'];
 
 /** Where a suite's spec files live. */
-export const SUITE_DIRS = { visual: 'tests/visual', engines: 'tests/engines', 'ui-library': 'tests/ui-library', accounts: 'tests/accounts' };
+export const SUITE_DIRS = { visual: 'tests/visual', engines: 'tests/engines', 'ui-library': 'tests/ui-library', accounts: 'tests/accounts', assets: 'tests/assets', deploy: 'tests/deploy' };
+
+/** Suites that always run whole: their package script names its own files. The selection lists the folder. */
+export const WHOLE_SUITES = ['assets', 'deploy'];
 
 /** A token that occurs in more than this many spec files is no signal (a common word or class) and selects nothing. */
 export const COMMON_TOKEN_SPECS = 8;
 /** Shortest token that can select a spec. */
 export const MIN_TOKEN_LENGTH = 4;
-/** Most spec files the token rule selects (the other rules are never capped). */
-export const TOKEN_RULE_CAP = 15;
 /** Most tokens printed per spec as the reason. */
 export const REASON_TOKENS = 3;
 
+const specsIn = (suite, ...names) => names.map(n => `tests/${suite}/${n}.spec.ts`);
+const ACCOUNTS = specsIn('accounts', 'accounts');
+/** Engine specs that drive the built app online. The manual measurements are left out: they never run here. */
+const ONLINE_ENGINES = specsIn('engines', 'online-app', 'online-in-step', 'online-return', 'online-tournament', 'team-room', 'webrtc', 'playtest-online',
+  'weekly-event-online-app', 'live-watch-app');
+const SAVE_VISUAL = specsIn('visual', 'visit-storage', 'guest-two-tabs', 'save-conflict', 'legacy-profiles', 'profile-deletion');
+const SYNC_VISUAL = specsIn('visual', 'account-nudge', 'account-pill', 'account-tag', 'guest-two-tabs', 'save-conflict', 'visit-storage', 'profile-deletion', 'profile-menu');
+const ONLINE_VISUAL = specsIn('visual', 'online-room-settings', 'open-match', 'live-watch', 'ranked-choice');
+const matching = (...patterns) => p => patterns.some(re => re.test(p));
+
 /**
- * Path rules: a changed file that matches selects the spec files of one suite. One table, so more can be added.
+ * Path rules: a changed file that matches selects spec files. One table, so more can be added.
  *   test     path of a changed file
- *   suite    the suite whose spec files are all selected
+ *   suite    every spec file of this suite is selected, or
+ *   specs    the listed spec files (a test checks that each one exists)
+ * Changes to logic name nothing a spec reads, so the source folders are mapped to their specs here.
  */
 export const PATH_RULES = [
   // The match loop runs in the engine harness (tests/engines drives src/game through the real loop).
   { name: 'game-loop', test: p => p.startsWith('src/game/'), suite: 'engines' },
+  { name: 'saving', test: matching(/^src\/storage\//, /^src\/app\/persistence\.ts$/), specs: [...SAVE_VISUAL, ...ACCOUNTS] },
+  {
+    name: 'sync',
+    test: matching(/^src\/storage\/(sync|tab-|account-)/, /^src\/app\/(account-|cloud|identity|persistence|save-conflict|server-economy|economy-|result-queue|unsent-result|match-upload|replay-cloud)/,
+      /^src\/ui\/(screens\/account|components\/(save-conflict|sole-profile-save|account-line|login-code))/),
+    specs: [...SYNC_VISUAL, ...ACCOUNTS],
+  },
+  {
+    name: 'online',
+    test: matching(/^src\/net\//, /^src\/config\/net\.ts$/,
+      /^src\/app\/(online|live-watch|watched-match|ticket-issuer|local-tickets|tournament-invites|presence|friends|challenges|ranked-mode|room-url|match-upload)/,
+      /^src\/ui\/(screens\/(online-|team-room|watch-|ranked-choice)|components\/(online-|live-count|friend-challenge))/),
+    specs: [...ONLINE_VISUAL, ...ONLINE_ENGINES, ...ACCOUNTS],
+  },
+  { name: 'server', test: matching(/^packages\/(server|shared)\/(src|migrations)\//), specs: [...ONLINE_ENGINES, ...ACCOUNTS] },
+  // The wire contract and the shared text are bundled into the client too.
+  { name: 'shared', test: matching(/^packages\/shared\/src\//), specs: ONLINE_VISUAL },
+  {
+    name: 'part-images',
+    test: matching(/^src\/render\/(skins\/|ball|blob|menu-ball)/, /^src\/data\/(items|colors|balls)\.ts$/, /^src\/ui\/components\/logo\.ts$/, /^docs\/item-images\//,
+      /^tests\/assets\//, /^scripts\/(asset-|check-body-parts|check-head-shapes|item-image-paths)/),
+    suite: 'assets',
+  },
+  // The Caddyfile, the deploy scripts and the language entries: the gate's own rule.
+  { name: 'deploy', test: RULES.find(r => r.name === 'deploy').test, suite: 'deploy' },
 ];
 
 /**
@@ -167,24 +206,70 @@ export function specsImporting(changed, specs, helpers) {
   return specs.map(s => s.path).filter(p => reached.has(p) && !changed.includes(p));
 }
 
+const LITERAL_HOLE = '\0';
+/**
+ * The repo paths a test module names in its strings (imports, `import()`, `readFileSync`, dev-server URLs), as patterns:
+ * `${...}` stands for any text. `/x` is the repo root (the dev server serves it), `./x` is relative to the module.
+ */
+export function loadedPaths({ path, text }) {
+  const out = [];
+  for (const line of text.split('\n')) {
+    if (/^\s*(\/\/|\/\*|\*)/.test(line)) continue;
+    for (const literal of stringLiterals(line)) {
+      let value = literal.replace(/\$\{[^}]*\}/g, LITERAL_HOLE).replace(/[?#].*$/, '');
+      value = value.startsWith(`${LITERAL_HOLE}/`) ? value.slice(2) : value;
+      if (/\s/.test(value) || !/[./]/.test(value)) continue;
+      if (value.startsWith('.')) value = posix.join(posix.dirname(path), value);
+      value = value.replace(/^\//, '');
+      // A pattern that starts with a hole, or a bare top folder, would match nearly any file.
+      if (!/^[\w@-][\w.@-]*/.test(value) || /^[\w.-]+\/?$/.test(value) && !/\.\w+$/.test(value)) continue;
+      out.push(new RegExp(`^${value.split(LITERAL_HOLE).map(escape).join('.*')}${value.endsWith('/') ? '' : '$'}`));
+    }
+  }
+  return out;
+}
+
+/** The names a test can load `file` by: the path, without extension, its folder when it is an index, and the URL of a public file. */
+const loadNames = file => [file, file.replace(/\.[cm]?[jt]s$/, ''), file.replace(/\/index\.[cm]?[jt]s$/, ''), file.replace(/^public\//, '')];
+
+/** Spec paths that load one of the removed files by path, directly or through a helper, as `Map(spec -> removed files)`. */
+export function specsLoading(removed, specs, helpers) {
+  const found = new Map();
+  if (removed.length === 0) return found;
+  const add = (spec, file) => found.set(spec, [...new Set([...(found.get(spec) ?? []), file])]);
+  const known = new Set(specs.map(s => s.path));
+  for (const module of [...specs, ...helpers]) {
+    const patterns = loadedPaths(module);
+    for (const file of removed) {
+      if (!patterns.some(re => loadNames(file).some(name => re.test(name)))) continue;
+      if (known.has(module.path)) add(module.path, file);
+      else for (const spec of specsImporting([module.path], specs, helpers)) add(spec, file);
+    }
+  }
+  return found;
+}
+
 /**
  * The spec files a change makes stale.
  *   changed  repo-relative changed paths
+ *   removed  those of `changed` that no longer exist (deleted, or the old name of a rename)
  *   diff     `git diff --no-renames <base> -- <changed>` text
  *   specs    every spec file as `{ path, text }`
  *   helpers  the other modules under tests/, same shape: the specs reach a changed helper through them
  *   env      environment of the run, decides which MANUAL_SPECS are off
- * Returns `{ selected: [{ path, suite, reasons: [{ rule, tokens }] }], manual: [{ path, env }], dropped }`, in suite then path order.
+ * Returns `{ selected: [{ path, suite, reasons: [{ rule, tokens }] }], manual: [{ path, env }], excluded: [{ path, tokens }], common }`,
+ * in suite then path order. A suite of WHOLE_SUITES appears as its folder.
  * `manual`: files a rule picked that cannot run because their variable is unset; they are not in `selected`.
- * Rule a: a changed spec file. Rule b: PATH_RULES. Rule c: tokens of the diff, with the common cut (COMMON_TOKEN_SPECS),
- * the never-by-token files (NEVER_BY_TOKEN) and the cap (TOKEN_RULE_CAP, most token hits first).
- * Rule g: a changed module under tests/ selects the specs that import it. Only rule c is capped.
+ * `excluded`: files that name a changed token but are never selected by one (NEVER_BY_TOKEN).
+ * `common`: tokens that more than COMMON_TOKEN_SPECS files name; they select nothing.
+ * Rule a: a changed spec file. Rule b: PATH_RULES. Rule g: a changed module under tests/ selects the specs that import it.
+ * Rule r: a removed file selects the specs that load it by path. Rule c: tokens of the diff. No rule is capped.
  */
-export function selectSpecs({ changed, diff, specs, helpers = [], env = {} }) {
+export function selectSpecs({ changed, removed = [], diff, specs, helpers = [], env = {} }) {
   const known = new Map(specs.map(s => [s.path, s]));
   const picked = new Map();
   const add = (path, reason) => {
-    const entry = picked.get(path) ?? { path, suite: suiteOf(path), reasons: [] };
+    const entry = picked.get(path) ?? { path, suite: suiteOf(path.endsWith('/') ? `${path}x` : path), reasons: [] };
     entry.reasons.push(reason);
     picked.set(path, entry);
   };
@@ -193,30 +278,33 @@ export function selectSpecs({ changed, diff, specs, helpers = [], env = {} }) {
   // b
   for (const rule of PATH_RULES) {
     if (!changed.some(rule.test)) continue;
-    for (const s of specs) if (suiteOf(s.path) === rule.suite) add(s.path, { rule: rule.name, tokens: [] });
+    const reason = { rule: rule.name, tokens: [] };
+    if (WHOLE_SUITES.includes(rule.suite)) add(`${SUITE_DIRS[rule.suite]}/`, reason);
+    else for (const s of specs) if (rule.specs ? rule.specs.includes(s.path) : suiteOf(s.path) === rule.suite) add(s.path, reason);
   }
   // g
   for (const path of specsImporting(changed.filter(p => p.startsWith('tests/')), specs, helpers)) add(path, { rule: 'changed helper', tokens: [] });
+  // r
+  for (const [path, files] of specsLoading(removed, specs, helpers)) add(path, { rule: 'loads removed file', tokens: files });
   // c
-  const hits = new Map();
+  const hits = new Map(), common = [];
   for (const token of tokensOf(diff)) {
     const pattern = boundary(token);
     const naming = specs.filter(s => names(s.text, token, pattern));
+    if (naming.length > COMMON_TOKEN_SPECS) common.push(token);
     if (naming.length === 0 || naming.length > COMMON_TOKEN_SPECS) continue;
-    for (const s of naming) {
-      if (NEVER_BY_TOKEN.includes(s.path)) continue;
-      hits.set(s.path, [...(hits.get(s.path) ?? []), token]);
-    }
+    for (const s of naming) hits.set(s.path, [...(hits.get(s.path) ?? []), token]);
   }
-  const viaToken = [...hits.entries()].filter(([path]) => !picked.has(path));
-  const ranked = viaToken.sort((x, y) => y[1].length - x[1].length || (x[0] < y[0] ? -1 : 1));
-  for (const [path, tokens] of ranked.slice(0, TOKEN_RULE_CAP)) add(path, { rule: 'token', tokens });
-  // A spec that another rule picked also shows the tokens that name it.
-  for (const [path, tokens] of hits) if (picked.has(path) && !picked.get(path).reasons.some(r => r.rule === 'token')) add(path, { rule: 'token', tokens });
+  const excluded = [];
+  for (const [path, tokens] of hits) {
+    if (NEVER_BY_TOKEN.includes(path) && !picked.has(path)) excluded.push({ path, tokens });
+    // A spec that another rule picked also shows the tokens that name it.
+    else add(path, { rule: 'token', tokens });
+  }
   const manual = manualOff(env).filter(m => picked.delete(m.path));
   const order = path => SUITES.indexOf(suiteOf(path)) * 1e6;
   const selected = [...picked.values()].sort((x, y) => order(x.path) - order(y.path) || (x.path < y.path ? -1 : 1));
-  return { selected, manual, dropped: Math.max(0, ranked.length - TOKEN_RULE_CAP) };
+  return { selected, manual, excluded, common };
 }
 
 /** Selected paths grouped by suite, in SUITES order, suites without a file left out. */
@@ -235,6 +323,15 @@ export function reasonLines(selected) {
 
 /** One line per manual spec that was picked but stays out of the run. */
 export const manualLines = manual => manual.map(({ path, env }) => `${path}: NOT RUN, manual measurement (set ${env}=1 to run it)`);
+
+/** What the token rule left out, so that nothing is left out without a word. */
+export function leftOutLines({ excluded, common }) {
+  const list = tokens => `${tokens.slice(0, REASON_TOKENS).map(t => JSON.stringify(t)).join(', ')}${tokens.length > REASON_TOKENS ? ` and ${tokens.length - REASON_TOKENS} more` : ''}`;
+  return [
+    ...excluded.map(({ path, tokens }) => `${path}: NOT RUN, names ${list(tokens)}; the pixel catalogue runs only in the full gate`),
+    ...(common.length ? [`${common.length} changed word(s) select nothing, more than ${COMMON_TOKEN_SPECS} spec files name each: ${list(common)}`] : []),
+  ];
+}
 
 /** `'file with space'` for a shell. */
 export const shellQuote = s => `'${s.replace(/'/g, `'\\''`)}'`;

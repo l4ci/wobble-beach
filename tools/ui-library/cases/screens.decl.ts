@@ -54,7 +54,7 @@ export const caseDecls = [
   kase('online-card-unreachable', 'unreachable', 'retried'),
   kase('online-card-offline', 'offline'),
   kase('online-card-search-running', 'search-running'),
-  kase('mode-select-two-player-locked', '2p-locked', '2v2'),
+  kase('mode-select-two-player-locked', '2p-locked', 'tournament-locked', '2v2'),
   kase('setup-bot', 'bot', 'profile-slot', 'guest-slot', 'regular-rules', 'setup-flow', 'close-x'),
   kase('setup-bots', 'bots', 'custom-on'),
   kase('setup-local-two', 'local-two', 'slots', 'input-free', 'input-dropdown', 'input-open'),
@@ -125,7 +125,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-account-nudge', 'nudge', ['account-nudge-shown', 'account-nudge-dismissed', 'account-nudge-suppressed'], ['home-account-signed-out', 'home-purist']),
   // The PLAY panel (#3084): one case per tab; the Online tab is the `online-card` group below.
   at(`${U}mode-select.ts`, 'screen:m-sub', 'PLAY panel', ['tab-solo', 'tab-two', 'tab-playtest', 'default'], ['mode-select', 'mode-select-two', 'mode-select-playtest', 'online-card']),
-  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'locked', 'tab-playtest', 'playtest-unreachable'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked', 'mode-select-match-running', 'mode-select-playtest', 'mode-select-playtest-unreachable']),
+  at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'tournament-locked', 'locked', 'tab-playtest', 'playtest-unreachable'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked', 'mode-select-match-running', 'mode-select-playtest', 'mode-select-playtest-unreachable']),
   at(`${U}mode-select.ts`, 'control:button#play-pt-', 'tile of the running playtest', ['tab-playtest', 'phone', 'landscape', 'playtest-unreachable'], ['mode-select-playtest', 'mode-select-playtest-unreachable']),
   at(`${U}mode-select.ts`, 'control:button.modebtn@2', 'tile of two against two, in the tabs Solo and Local', ['2v2'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked']),
   at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['run', 'purist', 'locked'], ['mode-select', 'mode-select-purist', 'mode-select-match-running']),
