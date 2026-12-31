@@ -449,5 +449,3 @@ test('front display of the iPhone Duo: the bottom rows of the home screen are ce
   await navigateCase(page, 'home-profile', { frame: true, query: 'verify=off' });
   await expect.poll(() => page.locator('#m-playbig').evaluate(el => { const r = el.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2); })).toBeLessThanOrEqual(1);
 });
-  expect(Math.abs(await middle('#m-playbig') - 233)).toBeLessThanOrEqual(1);
-});
