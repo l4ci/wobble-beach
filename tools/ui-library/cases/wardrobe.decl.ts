@@ -54,7 +54,7 @@ export const caseDecls = [
   kase('wardrobe-title-row-many', 'title-row-gold-many', 'title-row-many-filter-closed', 'title-row-many-filter-open'),
   kase('wardrobe-rarity-help', 'sheet-rarity-help', 'header-opens-legend', 'rarity-pebble', 'rarity-shell', 'rarity-starfish', 'rarity-pearl'),
   kase('wardrobe-sheet', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked'),
-  kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-390x844-inset', 'size-844x390-inset', 'size-768x1024', 'size-1280x800'),
+  kase('wardrobe-sizes', 'size-386x534', 'size-382x678-inset', 'size-466x678-inset', 'size-320x568', 'size-390x844', 'size-844x390', 'size-390x844-inset', 'size-844x390-inset', 'size-768x1024', 'size-1280x800'),
   kase('wardrobe-upright', 'row-worn', 'row-chosen', 'row-cut-off', 'row-tablet', 'row-seasons', 'sheet-raised', 'sheet-lowered', 'list-returns'),
   kase('wardrobe-side', 'column-worn', 'column-chosen', 'column-bar', 'column-tablet', 'column-seasons', 'column-cut-off', 'column-phone-bar', 'column-small-phone'),
   kase('wardrobe-foot-line', ...['worn', 'owned', 'lock-price', 'level-lock', 'purchase'].flatMap(kind => [`${kind}-386x534`, `${kind}-382x678`])),

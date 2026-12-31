@@ -441,3 +441,13 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-custom.png`) });
   });
 }
+
+// #3235: the front display of the iPhone Duo has its bar at the top right only; the bottom rows stand in the middle of the screen.
+test('front display of the iPhone Duo: the bottom rows of the home screen are centred', async ({ page }) => {
+  await page.setViewportSize({ width: 466, height: 678 });
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 84, bottom: 34, left: 0 } });
+  await navigateCase(page, 'home-profile', { frame: true, query: 'verify=off' });
+  await expect.poll(() => page.locator('#m-playbig').evaluate(el => { const r = el.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - innerWidth / 2); })).toBeLessThanOrEqual(1);
+});
+  expect(Math.abs(await middle('#m-playbig') - 233)).toBeLessThanOrEqual(1);
+});

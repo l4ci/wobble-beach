@@ -170,7 +170,7 @@ for (const size of SIZES) {
 // #2933: the sheet reaches the screen edge on a phone with a home bar; the room for the bar is inside it.
 for (const { state, width, height, bottom, side } of [
   { state: 'size-390x844-inset', width: 390, height: 844, bottom: 34, side: 0 }, { state: 'size-844x390-inset', width: 844, height: 390, bottom: 21, side: 59 },
-  { state: 'size-382x678-inset', width: 382, height: 678, bottom: 34, side: 0 },
+  { state: 'size-382x678-inset', width: 382, height: 678, bottom: 34, side: 0 }, { state: 'size-466x678-inset', width: 466, height: 678, bottom: 34, side: 0 },
 ]) {
   test(`${state}: the sheet touches the screen edges, its controls and last items clear the device insets`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -200,6 +200,25 @@ for (const { state, width, height, bottom, side } of [
     expect(last.hit, 'the last item takes a tap').toBe(true);
   });
 }
+
+// #3235: the iPhone Duo's bar covers the top right 84 x 166 px, but the phone reports a right safe area over the full height.
+test('front display of the iPhone Duo: the sheet uses the full width, and pulled up no control lies under the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 466, height: 678 });
+  await openVerifiedFrame(page, 'wardrobe-sizes', 'size-466x678-inset');
+  const strip = () => page.locator('#inv-grid .inv-tile').evaluateAll(tiles => innerWidth - Math.max(...tiles.map(tile => tile.getBoundingClientRect().right)));
+  const underBar = () => page.locator('#m-inventory button, .cardwrap .pclose, #m-inventory .gold-chip').evaluateAll(els => els.filter(el => {
+    const nav = el.closest('.cat-nav')?.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return r.width > 0 && r.top < 166 && Math.min(r.right, nav?.right ?? Infinity) > innerWidth - 84;
+  }).map(el => el.id || el.className));
+  expect(await strip(), 'no empty strip beside the items').toBeLessThan(40);
+  expect(await underBar()).toEqual([]);
+  await pickTab(page, 'ball');
+  await page.locator('#inv-pull').click();
+  await expect.poll(() => page.locator('.cardwrap').evaluate(el => el.getAnimations().length)).toBe(0);
+  expect((await box(page, '.cardwrap')).y, 'the list is pulled up beside the bar').toBeLessThan(166);
+  expect(await strip(), 'no empty strip when pulled up').toBeLessThan(40);
+  expect(await underBar()).toEqual([]);
+});
 
 // #1683 (replaces the one-height rule of #1556): one footer height across wardrobe category and showcase tabs; since the PR #1745 review the
 // caption (name, rarity, price) stands above the buttons for every content type, so the bar has one height with and without colours.

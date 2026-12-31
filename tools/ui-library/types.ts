@@ -47,7 +47,7 @@ export interface LibraryCase {
   obligations?: readonly string[];
   mount(context: FixtureContext): Promise<void>;
 }
-export interface StateViewport { width: number; height: number; insetBottom?: number; insetSides?: number }
+export interface StateViewport { width: number; height: number; insetBottom?: number; insetSides?: number; insetRight?: number }
 export type FrameMessage =
   | { channel: 'wb-ui-library'; generation: string; type: 'rendered'; facts: string; accessibility: string[]; verification: StateVerification[]; height: number }
   | { channel: 'wb-ui-library'; generation: string; type: 'event'; event: FixtureEvent }

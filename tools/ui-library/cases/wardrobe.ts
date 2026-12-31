@@ -266,7 +266,7 @@ const wardrobeLive = (id: string, state: string, title: string, what: string, la
 });
 /** Target sizes of the wardrobe (#1556): the iPhone Duo front display in a browser tab and from the home screen (34 px bottom inset), a narrow and a tall phone, phone landscape, both with the insets of an iPhone (#2933), tablet and desktop. */
 const WARDROBE_SIZES = {
-  'size-386x534': { width: 386, height: 534 }, 'size-382x678-inset': { width: 382, height: 678, insetBottom: 34 },
+  'size-386x534': { width: 386, height: 534 }, 'size-382x678-inset': { width: 382, height: 678, insetBottom: 34 }, 'size-466x678-inset': { width: 466, height: 678, insetBottom: 34, insetRight: 84 },
   'size-320x568': { width: 320, height: 568 }, 'size-390x844': { width: 390, height: 844 }, 'size-844x390': { width: 844, height: 390 },
   'size-390x844-inset': { width: 390, height: 844, insetBottom: 34 }, 'size-844x390-inset': { width: 844, height: 390, insetBottom: 21, insetSides: 59 },
   'size-768x1024': { width: 768, height: 1024 }, 'size-1280x800': { width: 1280, height: 800 },
