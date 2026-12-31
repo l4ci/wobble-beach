@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testApp } from './test-app';
 import { memoryConnectOutcomeStore, type ConnectOutcomeStore } from '../src/connect-outcome-store';
 import { CONNECT_SUCCESS_PATHS, connectTimeBucket } from '@wobble/shared/protocol';
+type Outcomes = Pick<ConnectOutcomeStore, 'record' | 'read'>;
 const NOW = Date.UTC(2026, 11, 17, 12);
 const failure = { reason: 'ice-failed', role: 'guest', elapsedMs: 15000, ice: ['checking', 'failed'], gathering: ['gathering', 'complete'],
   local: ['mdns', 'srflx'], remote: ['host'], build: '012345abcdef', browser: 'firefox' };
 const success = { path: 'srflx', elapsedMs: 2500 };
-const make = (store: ConnectOutcomeStore = memoryConnectOutcomeStore(), extra: Record<string, unknown> = {}) =>
+const make = (store: Outcomes = memoryConnectOutcomeStore(), extra: Record<string, unknown> = {}) =>
   testApp({ hashSecret: s => s, newSecret: () => 'secret', now: () => NOW, connectOutcomes: { store }, ...extra });
 const post = (a: Awaited<ReturnType<typeof make>>, url: string, payload: unknown, remoteAddress = '192.0.2.1', headers: Record<string, string> = {}) =>
   a.inject({ method: 'POST', url, payload: JSON.stringify(payload), remoteAddress, headers: { 'content-type': 'application/json', ...headers } });
@@ -50,7 +51,7 @@ describe('2581 connect-failure counts', () => {
   it('answers 204, writes the line and never throws when the store fails', async () => {
     const log = vi.spyOn(console, 'info').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const store: ConnectOutcomeStore = { record: () => Promise.reject(new Error('db down')), read: async () => [] };
+    const store: Outcomes = { record: () => Promise.reject(new Error('db down')), read: async () => [] };
     const a = await make(store);
     try {
       expect((await post(a, '/connect-failures', failure)).statusCode).toBe(204);

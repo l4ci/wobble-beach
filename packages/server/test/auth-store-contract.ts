@@ -7,6 +7,19 @@ import type { AccountDeletionStore } from '../src/deletion-store';
 export function authStoreContract(name:string,make:(draw?:TagDraw)=>Promise<AuthStore>,deletions:(store:AuthStore)=>AccountDeletionStore):void {
  contractSuite(`223 ${name} auth store parity`,()=>{
   const s=(hash:string,now=100):SessionInput=>({hash,now,csrfHash:'csrfhash',idleMs:100,absoluteMs:250,requestHash:'r'});
+  it('purges expired links and sessions without a new sign-in (#3157)',async()=>{
+   const store=await make();
+   await store.issue({hash:'used',email:'used@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
+   await store.issue({hash:'open',email:'open@example.com',accountId:null,expiresAt:200,requestHash:'r'},100);
+   expect(await store.redeem('used',s('session'))).not.toBeNull();
+   await store.purgeExpired(150);
+   expect(await store.hasGrant('open',100)).toBe(true);
+   expect(await store.session('session',150,100)).not.toBeNull();
+   await store.purgeExpired(1000);
+   // Asked with an earlier time than the purge, so only the purge can have removed them.
+   expect(await store.hasGrant('open',100)).toBe(false);
+   expect(await store.session('session',160,100)).toBeNull();
+  });
   it('ensures one immutable number for activated accounts across parallel loads and later sign-ins',async()=>{
    const store=await make();
    expect(await store.ensureTag('00000000-0000-4000-8000-000000000000')).toBeNull();

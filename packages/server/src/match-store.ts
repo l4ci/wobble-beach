@@ -13,6 +13,7 @@ import type { ProgressCreditor, TicketGap } from './achievement-progress';
 import { logRatingSkip, type RatingBooker } from './rating';
 import type { EndingCounter } from './ending-counts';
 import type { QuestCreditor } from './quest-ledger';
+import { budgetProfiles, budgetSince, inBudget, playMs, type BookedMatch } from './offline-budget';
 import { inRunOrder, needsRunPlace, runAdmission, runTicketsOf, type RunRow } from './run-order';
 import { ticketClosing } from './ticket-closing';
 import { isConnectionFault, isLockConflict } from './store-faults';
@@ -154,7 +155,7 @@ export interface CommitInput {
   endings: EndingLimits;
 }
 export type CommitResult =
-  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'digest' | 'receipt-lost' | /** A run match whose match before is undecided (#3118): the log comes again later. */ 'waits' }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'digest' | 'receipt-lost' | /** The log comes again later: a run match whose match before is undecided (#3118), or a profile's offline budget is used up (#3168). */ 'waits' }
   | { kind: 'void'; reason: MatchVoidReason }
   | { kind: 'verify'; ticket: StoredTicket }
   | { kind: 'verdict'; verdict: MatchVerdict };
@@ -729,6 +730,11 @@ export function memoryMatchStore(
     const patch = versionStep(t, now, serverVersion);
     if (patch) write(t, patch, now, lim);
   };
+  /** The booked offline matches of (account, profile) that started at `since` or later, on either seat (#3168). */
+  const bookedOf = (accountId: string, profileId: string, since: number): BookedMatch[] => [...tickets.values()].flatMap(u =>
+    u.mode !== 'online' && u.status === 'settled' && u.result && u.startedAt !== null && u.startedAt >= since
+      && ((u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
+      ? [{ startedAt: u.startedAt, ms: playMs(u.result.ticks, u.rules) }] : []);
   const issueIn = (accountId: string, t: NewTicket, maxOpen: number, guest?: IssueGuest): IssueResult => {
     const collection = collectionOf(accountId), bracket = t.bracketId ? brackets?.get(t.bracketId) : undefined;
     let open = 0;
@@ -848,7 +854,9 @@ export function memoryMatchStore(
         if (!t || seat === null) return { kind: 'not-found' };
         version(t, input.now, input.serverVersion, input.endings);
         const plain = commitStep(t, seat, input);
-        const step = needsRunPlace(t, plain) ? inRunOrder(plain, t, runsOf(t.accountId, t.profileId, t.id), seat, input) : plain;
+        const placed = needsRunPlace(t, plain) ? inRunOrder(plain, t, runsOf(t.accountId, t.profileId, t.id), seat, input) : plain;
+        const since = budgetSince(t.startedAt ?? t.issuedAt, input.now, input.endings);
+        const step = inBudget(placed, t, budgetProfiles(t, placed).map(p => bookedOf(proof.accountId, p, since)), input.now, input.endings);
         if (step.result.kind === 'verify') return { kind: 'verify', ticket: copyTicket(t) };
         if (step.act === 'write') write(t, step.patch, input.now, input.endings, idleOf(input));
         return step.result;
