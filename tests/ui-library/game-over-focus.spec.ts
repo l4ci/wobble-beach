@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
 import type {} from '../../tools/ui-library/cases/chrome';

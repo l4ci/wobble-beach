@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { clickHomeEntry, dismissFullscreenOffer, settleHome } from './menu-entry';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { menuFactor, expectPx } from './menu-scale';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';

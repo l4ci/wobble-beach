@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { boot, bootAdmin, settle } from './panel-boot';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 

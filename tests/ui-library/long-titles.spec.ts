@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openCase } from './open-case';
 
 // #3159: on the narrowest phone a board title is never cut and the switch knob covers no letter, in every language.

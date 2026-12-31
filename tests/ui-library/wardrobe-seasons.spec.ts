@@ -1,5 +1,5 @@
 import { openCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 
 const ITEMS = ['ball', 'color', 'hair', 'head-top', 'eyes', 'eye-line', 'mouth', 'neck', 'body'];
 

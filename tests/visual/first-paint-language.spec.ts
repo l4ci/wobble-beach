@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { LANGS } from '../../src/i18n/registry';
 import { de } from '../../src/i18n/lang/de';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { expectBooted } from './wait-for-state';
 import { onboard } from '../support/onboarding';
 

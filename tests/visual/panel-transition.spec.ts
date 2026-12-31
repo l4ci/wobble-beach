@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { boot as bootGame, fireFallback, holdFallback, holdResizeObservers, releaseResizeObservers, settle } from './panel-boot';
 import { PANEL_CLOSE_FALLBACK_MS } from '../../src/ui/panel-close';

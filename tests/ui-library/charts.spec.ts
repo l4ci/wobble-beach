@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { LINE_STATES, PIE_STATES } from '../../tools/ui-library/cases/charts.decl';
 

@@ -1,5 +1,5 @@
 import type {} from '../../tools/ui-library/match-viewers-fixture';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 test('spectators for the players: every declared state is executable', async ({ page }) => {

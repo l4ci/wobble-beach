@@ -1,6 +1,6 @@
 import { showTile } from '../support/play-panel';
 import { openCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { NEWS, neighbours } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
 import { HOME_NEWS_UNREAD } from '../../tools/ui-library/news-contract';

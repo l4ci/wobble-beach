@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 
 // Chromium only: a layout fact.
 test('why a friend cannot be invited shows without scrolling on every screen size', async ({ page }) => {

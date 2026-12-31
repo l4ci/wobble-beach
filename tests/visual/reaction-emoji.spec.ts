@@ -1,5 +1,5 @@
 import { clickTile } from '../support/play-panel';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { openPlay } from './menu-entry';

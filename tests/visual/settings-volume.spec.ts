@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
 
 // Phone landscape: the effects volume row must not collide with its neighbours (#844).

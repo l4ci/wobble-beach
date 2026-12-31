@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // #3181: a tab change keeps the tab bar in view with the start of the new content under it. WebKit drops the scroll position of a card

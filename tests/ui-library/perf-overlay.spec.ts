@@ -1,6 +1,6 @@
 import type {} from '../../tools/ui-library/perf-fixture';
 import type { PerfView } from '../../src/ui/screens/perf-overlay';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 const OVERLAY = ['good-same-network', 'direct', 'medium-internet', 'poor-relay', 'unknown', 'measuring', 'waiting', 'frames-only', 'low-frame-rate'];

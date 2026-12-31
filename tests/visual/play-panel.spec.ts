@@ -1,7 +1,7 @@
 import { EVENT_CONTROL, clickTile, showTile } from '../support/play-panel';
 import { focusMark } from '../support/focus-mark';
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { allowLocalModes, openPlay, settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';

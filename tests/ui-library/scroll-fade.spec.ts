@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Locator, type Page } from '../support/test';
 
 // Scroll fade (#1113): the panel body, the wardrobe grid and the category row fade where content continues
 // (docs/design/2026-11-15-overlay-game-feel.html and overlay-screens.html). The fade is drawn with overlays, so it

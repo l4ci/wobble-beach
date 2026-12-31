@@ -1,8 +1,8 @@
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { expectBooted } from './wait-for-state';
 
 // Regression for #55: on a small viewport the card overlays must stay fully reachable,

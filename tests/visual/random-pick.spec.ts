@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { GROUND } from '../../src/config/constants';
 import { HOME_BLOB_X } from '../../src/game/camera';
 import { homeLayout } from './home-scene';

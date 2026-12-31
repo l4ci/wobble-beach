@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
 import { QUEST_READY_NOTICE, QUEST_READY_TEXTS, SCENARIOS, finishAnimations } from './scenarios';

@@ -1,6 +1,6 @@
 import { EVENT_CONTROL } from '../support/play-panel';
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { decodeSettings, defaultSettings } from '../../src/storage/settings-codec';

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 /** #2987: a friend's main action with a coloured icon and its text, three dots, and the small menu behind the dots. */

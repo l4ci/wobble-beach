@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { reachGameOver } from './scenarios';

@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
 import { settleHome } from './menu-entry';

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { REACTION_IDS } from '../../src/config/reactions';
 import { openCase } from './open-case';
 

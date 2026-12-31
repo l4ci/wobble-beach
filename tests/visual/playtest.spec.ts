@@ -1,5 +1,5 @@
 import { clickTile } from '../support/play-panel';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { installMenuPad } from '../support/menu-pad';
 import { stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';

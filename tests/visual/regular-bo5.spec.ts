@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import type { QuestState } from '../../src/config/quests';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { join } from 'node:path';
 import { playwrightPorts } from '../support/playwright-ports';

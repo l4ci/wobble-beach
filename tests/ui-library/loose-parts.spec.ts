@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openCase } from './open-case';
 
 test('the scarf tail and the animal limbs swing with each movement and the swung states differ from rest (#2302, #2997)', async ({ page }) => {

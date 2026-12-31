@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { expectPx, menuScale } from './scale';
 import { BALL_ITEMS } from '../../src/data/balls';
 import { COLOR_NAMES, colorLabel } from '../../src/data/colors';

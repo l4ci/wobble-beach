@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openCase } from './open-case';
 
 test('ball impact specimens use canonical renderer for each contact and recovery', async ({ page }) => {

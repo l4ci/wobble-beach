@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { NEWS_UNREAD, PRESETS, PRESET_NEWS_READ, presetNewsRead } from './presets';
 import { NEWS, newestFirst, unreadCount, type NewsEntry } from '../../src/data/news';
 import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';

@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 
 test.use({ viewport: { width: 390, height: 600 } });

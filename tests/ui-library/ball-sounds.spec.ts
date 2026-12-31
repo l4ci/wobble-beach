@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 type Measure = typeof import('./measure-ball-sounds');
 declare global { interface Window { ballSounds: Pick<Measure, 'loudness' | 'highestPeak'> } }

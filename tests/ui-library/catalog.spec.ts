@@ -1,6 +1,6 @@
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { da } from '../../src/i18n/lang/da';
 import { de } from '../../src/i18n/lang/de';
 import { en } from '../../src/i18n/lang/en';

@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 
 // Imprint and privacy (#1378): the legal text stays readable at 320px (the cases' states are verified by declared-states.spec.ts).
 

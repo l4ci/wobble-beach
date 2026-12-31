@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // #1667 T2: the tournament setup's Custom rules popup (AC-1, AC-2, AC-9, AC-11). The `rules-custom` state turns Custom on

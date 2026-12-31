@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 // Chromium only: keys, focus and Back on the production dialog, with a clock the test holds.
 interface Rig { now: number; answers: string[]; back(): boolean; layers(): number }

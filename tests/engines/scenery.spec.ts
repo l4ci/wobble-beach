@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { sceneryChecksum, type SceneryEnv } from '../../src/fx/scenery-plan';
-import { collectErrors } from '../visual/errors';
+import { collectErrors } from '../support/page-errors';
 
 const HARNESS = '/tests/visual/__out__/engines/index.html';
 const hex = (n: number) => `0x${n.toString(16).padStart(8, '0')}`;

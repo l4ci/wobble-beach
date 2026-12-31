@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { kontoDocs, PRESETS } from './presets';
 import { settleHome } from './menu-entry';
 import { sessionJson, stubApi } from '../support/cloud-api';

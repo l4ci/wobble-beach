@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { uiScale } from '../../src/config/ui-scale';
 import { COMPLETE_LANGS } from '../../src/i18n/registry';

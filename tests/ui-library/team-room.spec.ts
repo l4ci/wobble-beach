@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { LANGS } from '../../src/i18n';
 import { openCase } from './open-case';
 

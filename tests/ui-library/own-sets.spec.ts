@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openCase } from './open-case';
 
 /** The five own-set slots share one row (#2687): on the narrowest phones a longer slot name would wrap or break inside the word. */

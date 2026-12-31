@@ -1,5 +1,5 @@
 import { clickTile } from '../support/play-panel';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { RUN_BONUSES, RUN_BONUS_IDS } from '../../src/config/run-bonuses';
 import { BOT_FACTOR } from '../../src/data/economy';
 import { KEYS } from '../../src/storage/keys';

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // #1825: the native dialog module's mechanics on a bare board. The fullscreen, referral and navigation-leave specs cover

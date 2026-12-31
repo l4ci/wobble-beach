@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { MATCH_CHECKPOINT_STRIDE } from '../../packages/shared/src/protocol/match';
 import { matchChain } from '../../packages/server/src/match-digest';
-import { collectErrors } from '../visual/errors';
+import { collectErrors } from '../support/page-errors';
 import { rallyLog } from './golden-logs';
 import { delayedLog, signedZeros } from './rally';
 

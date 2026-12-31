@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // #1784 F2: while a web face still loads (`font-display: swap`), the stack's metric-matched "… Fallback" face draws the

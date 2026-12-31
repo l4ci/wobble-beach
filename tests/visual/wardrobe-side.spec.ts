@@ -1,5 +1,5 @@
 // The wardrobe on a screen wider than high (#2934): one category column in the panel, equal gutters, and a choice that is never covered.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
 import { PRESETS, unlockedWardrobe } from './presets';

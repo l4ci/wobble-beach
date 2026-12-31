@@ -1,4 +1,4 @@
-import { expect, test, type FrameLocator, type Page, type Request, type Response } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page, type Request, type Response } from '../support/test';
 import type { FrameMessage } from '../../tools/ui-library/types';
 
 export interface OpenCaseOptions {

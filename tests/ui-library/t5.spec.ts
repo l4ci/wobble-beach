@@ -1,5 +1,5 @@
 import { openCase } from './open-case';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { DAYTIME_IDS, FACE_KINDS, HOLIDAY_IDS } from './t5-contract';
 import { loadCaseCatalog } from '../../tools/ui-library/case-declarations';

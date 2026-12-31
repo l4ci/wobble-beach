@@ -1,6 +1,6 @@
 import { clickTile } from '../support/play-panel';
 import { memoryWorld } from '../../packages/server/src/memory-world';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from '../support/test';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';

@@ -1,6 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import { LANGS } from '../../src/i18n/registry';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { collectPageErrors } from '../support/page-errors';
 
 /** The ids of the other controls that a control's box touches. */

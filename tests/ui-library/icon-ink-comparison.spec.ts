@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 
 const surfaces = ['selected-chip', 'control-hint', 'night-panel'];
 const treatments = ['a', 'b', 'c'];

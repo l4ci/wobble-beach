@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { DEFAULT_BALL } from '../../src/data/balls';
 import { editProfiles } from './seed-save';

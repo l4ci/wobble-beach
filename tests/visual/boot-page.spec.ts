@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { bootPage, seedPage } from './boot-page';
 
 test.beforeEach(async ({ page }) => {

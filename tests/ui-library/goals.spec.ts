@@ -1,5 +1,5 @@
 import { openCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { LANGS } from '../../src/i18n';
 
 // #3085: Goals with its three tabs, and the two names in the bottom bar.
