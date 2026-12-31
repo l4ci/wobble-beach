@@ -5,7 +5,7 @@ export const esMenu = {
   'menu.back': '← Volver',
   'menu.player': 'Jugador',
   'menu.chip.taken': ' (lo usa el otro jugador)',
-  'menu.twoPlayerLock': "Para 1 contra 1 necesitas una tableta, un teclado o un mando",
+  'menu.twoPlayerLock': "Para dos jugadores necesitas una tableta, un teclado o un mando",
   'menu.diff.0': 'Fácil',
   'menu.diff.1': 'Medio',
   'menu.diff.2': 'Difícil',

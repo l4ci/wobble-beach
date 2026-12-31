@@ -26,6 +26,16 @@ export async function openPlay(page: Page): Promise<void> {
   await expect(page.locator('#m-sub')).toBeVisible();
 }
 
+/**
+ * 1v1 and the local tournament are locked on phone viewports without a second input device (#79, #3164): a mobile test
+ * that plays them acts like a tablet with a mouse attached (only `any-hover` is reported, `hasFine` stays as at load; the
+ * lock reads live). Call it after each load and before the play screen opens.
+ */
+export const allowLocalModes = (page: Page): Promise<void> => page.evaluate(() => {
+  const mm = window.matchMedia.bind(window);
+  window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
+});
+
 /** Opens the setup of a mode through the play screen, the one way there from the home screen (#3080). */
 export async function openSetup(page: Page, mode: 'bot' | '2p' | 'bots' = 'bot'): Promise<void> {
   await openPlay(page);

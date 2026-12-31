@@ -5,7 +5,7 @@ export const deMenu = {
   'menu.back': '← Zurück',
   'menu.player': 'Spieler',
   'menu.chip.taken': ' (vom anderen Spieler belegt)',
-  'menu.twoPlayerLock': "1 gegen 1 braucht ein Tablet, eine Tastatur oder einen Controller",
+  'menu.twoPlayerLock': "Zu zweit braucht es ein Tablet, eine Tastatur oder einen Controller",
 
   // bot levels
   'menu.diff.0': 'Leicht',
