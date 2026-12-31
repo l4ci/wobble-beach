@@ -275,6 +275,9 @@
   /* The X stays below the language list, which grows with the menu's zoom. */
   #menu:has(#m-onboard:not([hidden])){--panel-top:calc(max(68px,72px / var(--ui-scale,1)) + var(--safe-area-top))}
   @media (max-height:500px){#menu:has(#m-onboard:not([hidden])){--panel-top:calc(68px + var(--safe-area-top))}}
+  /* The keyboard leaves little room (#3234): the language list goes, and the card takes its place. */
+  .keyboard-open #menu:has(#m-onboard:not([hidden])){--panel-top:calc(24px + var(--safe-area-top))}
+  .keyboard-open .ob-language{display:none}
   #menu:has(#m-onboard:not([hidden])) .cardwrap{animation:panel-fade var(--motion-panel) ease backwards}
   .ob-language{position:fixed;top:max(12px,var(--safe-area-top));right:max(12px,var(--safe-area-right));z-index:4;display:flex;align-items:center;gap:6px}
   .ob-language > span{display:flex;width:28px;height:28px}

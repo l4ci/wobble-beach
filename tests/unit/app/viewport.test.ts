@@ -13,7 +13,7 @@ function setup(visual = true, unitWidth = 100) {
   const classes = new Set<string>();
   const classList = { toggle(name: string, enabled: boolean) { if (enabled) classes.add(name); else classes.delete(name); } };
   const probe = { style: {}, innerHTML: '', remove: vi.fn(), querySelector: () => ({ getBoundingClientRect: () => ({ width: unitWidth }) }) };
-  vi.stubGlobal('document', { body: { style, classList, append: vi.fn() }, createElement: () => probe });
+  vi.stubGlobal('document', { activeElement: null as unknown, body: { style, classList, append: vi.fn() }, createElement: () => probe });
   vi.stubGlobal('visualViewport', visual ? viewport : null);
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 2);
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.set(++frameId, cb); return frameId; });
@@ -131,5 +131,24 @@ describe('app visual viewport coordination (#294)', () => {
     t.viewport.dispatchEvent(new Event('resize'));
     t.win.dispatchEvent(new Event('pageshow'));
     expect(t.frames.size).toBe(0);
+  });
+
+  it('marks an open keyboard, and brings the focused field into view once per change (#3234)', () => {
+    const t = setup();
+    const form = { scrollIntoView: vi.fn() };
+    const field = { matches: () => true, closest: () => form, scrollIntoView: vi.fn() };
+    const focus = (el: unknown) => { (document as unknown as { activeElement: unknown }).activeElement = el; };
+    t.viewport.height = 300; t.viewport.dispatchEvent(new Event('resize')); t.flush();
+    expect(t.classes.has('keyboard-open'), 'also without a focused field').toBe(true);
+    focus(field); t.win.dispatchEvent(new Event('focusin')); t.flush();
+    expect(form.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+    t.viewport.dispatchEvent(new Event('scroll')); t.flush();
+    expect(field.scrollIntoView, 'the player scrolls freely').toHaveBeenCalledTimes(1);
+    t.viewport.height = 560; t.viewport.dispatchEvent(new Event('resize')); t.flush();
+    expect(t.classes.has('keyboard-open'), 'browser bars are no keyboard').toBe(false);
+    Object.assign(t.viewport, { height: 300, scale: 2 }); t.viewport.dispatchEvent(new Event('resize')); t.flush();
+    expect(t.classes.has('keyboard-open'), 'a pinch zoom is no keyboard').toBe(false);
+    t.detach();
   });
 });
