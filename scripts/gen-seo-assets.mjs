@@ -39,12 +39,16 @@ ${extraCss}</style></head><body>${body}</body></html>`;
 
 // App icon: drawn at 512 px, scaled losslessly to 180 px. Square and borderless,
 // because iOS masks the corners itself (otherwise the mask clips an outline).
-const appIcon = (px) => page(`<div class="ic"><div class="sun"></div><div class="shadow"></div>
+// Maskable (Android): the same background to the edges, sun and logo inside the central circle of 80 %.
+const appIcon = (px, maskable = false) => page(`<div class="ic${maskable ? ' mask' : ''}"><div class="sun"></div><div class="shadow"></div>
   <div class="logo tight" style="font-size:172px;transform:translate(4px,30px) rotate(-5deg);margin-top:-36px">${logoWord('W●B', 'w1')}</div></div>`, `
 .ic{width:512px;height:512px;position:relative;overflow:hidden;display:grid;place-items:center;background:linear-gradient(${SKY} 0 64%,${SAND} 64%);transform:scale(${px / 512});transform-origin:0 0}
 .ic .sun{position:absolute;right:58px;top:50px;width:70px;height:70px;border-radius:50%;background:#ffe866;box-shadow:0 0 0 12px rgba(255,232,102,.35)}
 .ic .shadow{position:absolute;left:50%;top:76%;width:300px;height:44px;margin-left:-150px;border-radius:50%;background:rgba(120,80,30,.28)}
-.logo.tight .w>*{margin:0 -.045em}`);
+.logo.tight .w>*{margin:0 -.045em}
+.ic.mask .sun{right:116px;top:104px}
+.ic.mask .logo{scale:.82}
+.ic.mask .shadow{width:240px;margin-left:-120px;top:72%}`);
 
 // OG image: the previous beach scene without the old lettering, with the menu logo on top.
 const FIGURES = [{ x: 300, y: 500, scale: 2.4 }, { x: 900, y: 500, scale: 2.4 }];
@@ -94,6 +98,9 @@ async function shot(html, w, h, out, opts = {}) {
 const svgPage = (px) => `<html><body style="margin:0;background:transparent">${favicon.replace('<svg ', `<svg width="${px}" height="${px}" `)}</body></html>`;
 await shot(svgPage(32), 32, 32, 'public/favicon-32.png');
 await shot(appIcon(180), 180, 180, 'public/apple-touch-icon.png');
+await shot(appIcon(192), 192, 192, 'public/icon-192.png');
+await shot(appIcon(512), 512, 512, 'public/icon-512.png');
+await shot(appIcon(512, true), 512, 512, 'public/icon-maskable-512.png');
 await shot(og, 1200, 630, 'public/og-image.png', { figures: true });
 await shot(readme, 1000, 500, 'docs/brand/logo.png', { scale: 2, fit: '.pad' });
 await browser.close();
