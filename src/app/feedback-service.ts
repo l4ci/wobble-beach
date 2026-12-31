@@ -1,4 +1,4 @@
-import { FEEDBACK_TEXT_MAX, isFeedbackReply, isFeedbackState, replaceControlChars, REPLAY_BODY_BYTES, FEEDBACK_ROUTES, type FeedbackMessage, type FeedbackTech } from '@wobble/shared/protocol';
+import { FEEDBACK_TEXT_MAX, isFeedbackReply, isFeedbackState, replaceControlChars, cutText, REPLAY_BODY_BYTES, FEEDBACK_ROUTES, type FeedbackMessage, type FeedbackTech } from '@wobble/shared/protocol';
 import type { FeedbackAccount, FeedbackDraft, FeedbackOutcome, FeedbackUi } from '../ui/contracts/feedback';
 import type { ReplayDoc } from '../storage/replay-codec';
 import type { AccountRequests } from './account-request';
@@ -46,7 +46,7 @@ export const deviceKind = (browser: string, shortSide: number): FeedbackTech['de
 // eslint-disable-next-line no-control-regex
 // Lone surrogates go first: a control character between two halves of a pair must not join them.
 const strip = (text: string): string => replaceControlChars(text.replace(/\p{Surrogate}/gu, ''), '');
-const clean = (text: string): string => strip(strip(text.replace(/\r\n?/g, '\n').replace(/\t/g, ' ')).trim().slice(0, FEEDBACK_TEXT_MAX));   // the cut can split a pair
+const clean = (text: string): string => cutText(strip(text.replace(/\r\n?/g, '\n').replace(/\t/g, ' ')).trim(), FEEDBACK_TEXT_MAX);
 
 /** Whether the server takes messages; null without an answer, which says nothing. */
 export async function feedbackOpen(d: Pick<FeedbackDeps, 'origin' | 'fetch'>): Promise<boolean | null> {

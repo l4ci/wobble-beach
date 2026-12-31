@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasControlChar, isFeedbackText, replaceControlChars } from '@wobble/shared/protocol';
+import { cutText, hasControlChar, isFeedbackText, replaceControlChars } from '@wobble/shared/protocol';
 
 /** The rule as `feedback.ts`, `playtest.ts`, `feedback-service.ts` and `playtest-votes.ts` each wrote it before #3167. */
 const OLD = /[\u0000-\u0009\u000b-\u001f\u007f]/;
@@ -25,5 +25,18 @@ describe('3167 the shared free-text check', () => {
 
   it('answers the same on every call', () => {
     expect([hasControlChar('a\tb'), hasControlChar('a\tb'), hasControlChar('\t')]).toEqual([true, true, true]);
+  });
+});
+
+describe('3206 the cut of a text at the server limit', () => {
+  const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}', flag = '\u{1F1E9}\u{1F1EA}', thumb = '\u{1F44D}\u{1F3FD}';
+
+  it.each([['emoji', '\u{1F3D0}'], ['family', family], ['flag', flag], ['skin tone', thumb]])('keeps a %s whole or takes all of it out', (_, emoji) => {
+    for (let max = 1; max < 1 + emoji.length; max++) expect(cutText(`a${emoji}b`, max), String(max)).toBe('a');
+    expect(cutText(`a${emoji}b`, 1 + emoji.length)).toBe(`a${emoji}`);
+  });
+  it('takes half a pair out of a short text too and keeps nothing of a character longer than the limit', () => {
+    expect(cutText('a\ud83cb', 9)).toBe('ab');
+    expect(cutText(family, 4)).toBe('');
   });
 });
