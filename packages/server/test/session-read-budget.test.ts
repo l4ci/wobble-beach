@@ -23,8 +23,8 @@ async function fixture(env: Record<string, string> = {}) {
 
 // Concrete HTTP routes, including aliases and HEAD: a family name or GET method alone is insufficient to classify a read.
 const reads: ['GET' | 'HEAD' | 'POST', string][] = [
-  ['GET', '/account'], ['HEAD', '/account'], ['GET', '/v4/account/saves'], ['GET', '/v3/account/saves'],
-  ['GET', '/v4/account/saves/poll'], ['GET', '/v3/account/saves/poll'], ['GET', '/account/economy/profile'],
+  ['GET', '/account'], ['HEAD', '/account'], ['GET', '/v4/account/saves'],
+  ['GET', '/v4/account/saves/poll'], ['GET', '/account/economy/profile'],
   ['GET', '/account/achievements/profile'], ['GET', '/account/friends'], ['GET', '/account/board-entry'],
   ['GET', '/account/rating'], ['GET', '/leaderboard'], ['GET', '/profiles/aaaaaaaaaaaaaaaaaaaaaa'],
   ['GET', '/v4/account/referrals'], ['GET', '/account/replays'], ['GET', '/account/replays/replayid'],

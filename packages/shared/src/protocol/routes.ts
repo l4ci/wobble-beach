@@ -5,7 +5,7 @@ import {
   isAccountConfirmRequest, isAccountDeleteLinkRequest, isAccountDeleteRequest, isAccountLoginCodeRequest, isAccountLoginRequest, isAccountSave,
   isAccountLogoutOthersCodeRequest, isAccountLogoutOthersRequest, isAccountSaveCandidates, isAccountSavePoll, isAccountSaveWriteRequest, isAccountSelectionRequest, isSentReply, isSessionReply,
 } from './account';
-import { isBoardEntry, isBoardEntryWrite, isBoardHiddenWrite, isBoardVisibilityWrite } from './board';
+import { isBoardEntry, isBoardEntryWrite, isBoardVisibilityWrite } from './board';
 import { isAccountRating } from './rating';
 import { isReferralInvitationReply, isReferralPendingRequest, isReferralsReply } from './referral';
 import { isLeaderboardReply } from './leaderboard';
@@ -24,17 +24,11 @@ import { isDeviceReply, isPullReply, isPushReply, isPushRequest } from './sync';
 
 /**
  * Path prefix of the cloud save routes (guest sync and account saves). `/v4` (#1347 T2): its replies say whether the server
- * owns the economy (`economy`), and while it does the server stores its own values of the protected fields. The server also
- * serves the previous prefix unchanged until the economy is live, then answers it 426 like the older ones.
+ * owns the economy (`economy`), and while it does the server stores its own values of the protected fields. The server answers
+ * the older prefixes 426.
  */
 export const SAVE_ROUTE_PREFIX = '/v4';
-export const PREVIOUS_SAVE_ROUTE_PREFIX = '/v3';
 const SAVES = `${SAVE_ROUTE_PREFIX}/account/saves`;
-const PREVIOUS_SAVES = `${PREVIOUS_SAVE_ROUTE_PREFIX}/account/saves`;
-/** The same save route under the previous prefix (`/v3`); the server registers both. */
-export const previousSavePath = (path: string): string => PREVIOUS_SAVE_ROUTE_PREFIX + path.slice(SAVE_ROUTE_PREFIX.length);
-/** A save route of the previous prefix, matched or not (`/v3/sync`, `/v3/account/saves` and below). */
-export const isPreviousSavePath = (path: string): boolean => path === `${PREVIOUS_SAVE_ROUTE_PREFIX}/sync` || path === PREVIOUS_SAVES || path.startsWith(`${PREVIOUS_SAVES}/`);
 
 /**
  * One entry per endpoint: method, path and the guards of the request body (`req`) and reply (`res`; absent where the
@@ -82,8 +76,6 @@ export const ROUTES = {
   boardEntryWrite: { method: 'PUT', path: '/account/board-entry', req: isBoardEntryWrite, res: isBoardEntry },
   /** Sets only the server-owned visibility (#2325 T3, Public or Private); the same value on every device of the account. */
   boardEntryVisibility: { method: 'PUT', path: '/account/board-entry/visibility', req: isBoardVisibilityWrite, res: isBoardEntry },
-  /** The visibility as clients from before #2325 T3 set it (`hidden: true` is private); goes in a later release. */
-  boardEntryHidden: { method: 'PUT', path: '/account/board-entry/hidden', req: isBoardHiddenWrite, res: isBoardEntry },
   /** The signed-in account's Elo rating from verified ranked results (#1331): `{ rating, games, provisional }`, or `{ rating: null }` before its first rated game. */
   accountRating: { method: 'GET', path: '/account/rating', res: isAccountRating },
   /** Invite friends (#1703): a guest device keeps the code of an invite link (device key only). 204; 409 `not-a-guest` for a linked device. */
@@ -194,7 +186,7 @@ const CLOUD_EXACT: ReadonlySet<string> = new Set([
   ROUTES.adminConnections.path, ROUTES.adminPlaytest.path, ROUTES.adminPlaytestNumbers.path, ROUTES.referralPending.path, ROUTES.accountReferrals.path, ROUTES.accountReferralsSeen.path,
 ]);
 /** Paths that fail closed (503) until the cloud is ready: the device, save (both prefixes), account, admin, share, leaderboard, referral and profile routes. */
-export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || isPreviousSavePath(path) || path.startsWith('/account/') || path.startsWith('/admin/feedback/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);
+export const isCloudPath = (path: string): boolean => CLOUD_EXACT.has(path) || path.startsWith(`${SAVES}/`) || path.startsWith('/account/') || path.startsWith('/admin/feedback/') || path.startsWith(INVITATIONS) || path.startsWith(PROFILES);
 
 type Guarded<K extends keyof typeof ROUTES, F extends 'req' | 'res'> = (typeof ROUTES)[K] extends { [P in F]: (v: unknown) => v is infer T } ? T : never;
 /** Request body / reply type of a route, as its guard narrows it. */

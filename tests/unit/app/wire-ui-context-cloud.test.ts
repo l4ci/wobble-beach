@@ -53,6 +53,14 @@ describe('2227 the UI context holds the account-bound ports as one cloud object'
     for (const name of ['account', 'admin', 'board', 'leaderboard', 'publicProfiles', 'friends', 'friendOffer', 'referrals', 'rating', 'economy']) expect(uiCtx).not.toHaveProperty(name);
   });
 
+  it('3167 the screens get the leaderboard service itself', async () => {
+    vi.stubGlobal('document', { hidden: false, addEventListener() {}, getElementById: () => ({}) });
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} }));
+    const { buildUiContext } = await import('../../../src/app/wire/ui-context');
+    const h = inputs(null);
+    expect(buildUiContext(h).uiCtx.cloud!.leaderboard).toBe(h.account.leaderboard);
+  });
+
   it('tells the screen when the service dropped a sign-in mail (#2780)', async () => {
     const uiCtx = await build(null, { requestLink: async () => false });
     expect(await uiCtx.cloud!.account.actions.requestLink('player@example.com')).toBe(false);

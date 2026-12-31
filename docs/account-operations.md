@@ -25,9 +25,9 @@ The pending choice is an optional extra field in version 1 of the local account 
 Since #1655 the API request log (format in `docs/deploy.md`) has two fields: `session`, 10 hex digits of an HMAC-SHA256 of the session, and `build`, the client's build ID. Requests without a signed-in session have no `session`; a missing or invalid header means no `build`. The HMAC key is new on each API process start and never stored, so equal values mean the same session only within one container run; after a restart or re-creation the value changes. Compare counts only within one run. The value reveals neither session nor account.
 
 ```sh
-# Save polls (current and previous prefix, /v4 and /v3) per session and build in the chosen time window; counts, session and build only.
+# Save polls per session and build in the chosen time window; counts, session and build only.
 docker compose -f /srv/wobble-beach/repo/deploy/docker-compose.yml logs --no-log-prefix --since 2026-12-01T20:00:00Z --until 2026-12-01T20:01:00Z api \
-  | grep '"event":"request"' | grep -E '"route":"/v[34]/account/saves/poll"' \
+  | grep '"event":"request"' | grep -E '"route":"/v4/account/saves/poll"' \
   | jq -r '[.session // "-", .build // "-"] | join(" ")' | sort | uniq -c | sort -rn | head
 ```
 

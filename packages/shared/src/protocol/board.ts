@@ -62,7 +62,7 @@ export const isBoardVisibility: Check<BoardVisibility> = (v): v is BoardVisibili
  * `countryChangeAt`: while a country change is locked, the time (epoch ms) from which the next one is accepted; null while a change is possible now (#1699).
  * `look` (#2325 T2): the look as stored, without the items the profile does not own; null without one. Optional on the wire, so
  * a reply from a server before it still reads.
- * `visibility` (#2325 T3) is the owner's choice; `hidden` mirrors it (`private`) for clients from before T3 and goes in a later release.
+ * `visibility` (#2325 T3) is the owner's choice; `hidden` mirrors it (`private`): clients still require the field in a reply.
  * Optional on the wire, so a reply from a server before T3 still reads: `visibilityOf` falls back to `hidden`.
  */
 export interface BoardEntry { profileId: string | null; name: string | null; country: string | null; chosen: boolean; hidden: boolean; visibility?: BoardVisibility; countryChangeAt: number | null; look?: ProfileLook | null;
@@ -78,6 +78,3 @@ export const isBoardCountryLocked: Check<BoardCountryLocked> = obj<BoardCountryL
 /** Body of `PUT /account/board-entry/visibility`. */
 export interface BoardVisibilityWrite { visibility: BoardVisibility }
 export const isBoardVisibilityWrite: Check<BoardVisibilityWrite> = exact<BoardVisibilityWrite>({ visibility: isBoardVisibility });
-/** Body of `PUT /account/board-entry/hidden`, the visibility of clients from before #2325 T3 (`true` is private); goes in a later release. */
-export interface BoardHiddenWrite { hidden: boolean }
-export const isBoardHiddenWrite: Check<BoardHiddenWrite> = exact<BoardHiddenWrite>({ hidden: bool });
