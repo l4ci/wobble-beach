@@ -3,9 +3,9 @@ import { expect, test, type Page } from '../support/test';
 import { PRESETS, PRESET_NEWS_READ } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
-import { newestFirst } from '../../src/data/news';
+import { NEWS, newestFirst, unreadCount } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
-import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
+import { NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 import { settleHome } from './menu-entry';
 
 const BUILD = '/dist/index.html?wbdebug=1';
@@ -14,7 +14,8 @@ const POSTS = newestFirst(NEWS_POSTS);   // newest first
 const NEWEST_POST = POSTS[0], OLDEST_POST = POSTS[POSTS.length - 1], MIDDLE_POST = POSTS[Math.floor(POSTS.length / 2)];
 const ENTRY = OLDEST_POST.id, MIDDLE = MIDDLE_POST.id;
 const NEWEST_HEADLINE = NEWEST_POST.en.headline, ENTRY_HEADLINE = OLDEST_POST.en.headline;
-const UNREAD = Number(HOME_NEWS_UNREAD);   // guests count the posts of the last 7 days, measured from the pinned clock
+// Guests count the posts of the last 7 days, measured from the pinned clock, minus those the preset stores as read.
+const UNREAD = unreadCount(NEWS, PRESET_NEWS_READ, NEWS_CLOCK);
 
 /** True when the element's box does not touch the brand's glyphs (logo words and tagline text); the brand's own blocks are wider than their ink. */
 async function brandClear(page: Page, selector: string): Promise<boolean> {

@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { NEWS_UNREAD, PRESETS, PRESET_NEWS_READ, presetNewsRead } from './presets';
 import { NEWS, newestFirst, unreadCount, type NewsEntry } from '../../src/data/news';
-import { HOME_NEWS_UNREAD, NEWS_CLOCK } from '../../tools/ui-library/news-contract';
+import { NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 import { expectBooted } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
 import { settleHome } from './menu-entry';
@@ -83,7 +83,7 @@ test('unopened posts seen on the home stop counting on a later visit @desktop', 
 for (const [name, visit] of [['first sign-in', {}], ['guest', null]] as const) {
   test(`${name} keeps the guest news window @desktop @mobile`, async ({ page }) => {
     await boot(page, async () => visit);
-    await expectCount(page, Number(HOME_NEWS_UNREAD));
+    await expectCount(page, unreadCount(NEWS, PRESET_NEWS_READ, NEWS_CLOCK));
     await page.clock.setFixedTime(new Date(NEWS_CLOCK + 7 * 86_400_000));
     await page.reload();
     await expectBooted(page);
