@@ -1,4 +1,5 @@
 import { ROUTES, decodeChallengeRules, encodeChallengeRules, readTourRooms, type TourRoomRow } from '@wobble/shared/protocol';
+import { onlineViewOpen } from '../online-open';
 import { countedOnlineResult } from '../../config/online-result';
 import { inMatch } from '../../game/in-match';
 import { onlineMatchLog, onlineSeed } from '../../game/online-log';
@@ -48,7 +49,7 @@ export function cupPlay(app: AppState): CupPlay {
     const sum = reason === 'over' ? (onlineMatchLog(app)?.end.checksum ?? 0) >>> 0 : 0;
     return { ...now, phase: 'ended', result: stays === null ? { end: 'none', winner: null, sum: 0 } : { end: reason === 'over' ? 'over' : 'left', winner: stays, sum } };
   }
-  if (o.phase !== 'idle' || ['waiting', 'connecting', 'found'].includes(o.conn.phase)) return { ...now, phase: 'busy', seed: onlineSeed(app) };
+  if (onlineViewOpen(o)) return { ...now, phase: 'busy', seed: onlineSeed(app) };
   return { ...now, phase: o.conn.phase === 'failed' ? 'failed' : 'idle' };
 }
 export function cupLog(app: AppState): CupLog | null {

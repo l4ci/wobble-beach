@@ -62,12 +62,12 @@ describe('showIdentity: false (local, one guest)', () => {
 
 describe('accessibleParticipantLabel', () => {
   it('spells out country and level without emoji', () => {
-    expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, on)).toBe('Volker, Land: Deutschland, Stufe 4');
+    expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, on)).toBe('Volker, Land: Deutschland, Level 4');
     setLang('en');
     expect(accessibleParticipantLabel({ kind: 'human', name: 'Volker', country: 'DE', level: 4 }, on)).toBe('Volker, country: Germany, level 4');
   });
   it('unknown values and Purist', () => {
-    expect(accessibleParticipantLabel({ kind: 'human', name: 'G', country: null, level: null }, on)).toBe('G, Land unbekannt, Stufe nicht verfügbar');
+    expect(accessibleParticipantLabel({ kind: 'human', name: 'G', country: null, level: null }, on)).toBe('G, Land unbekannt, Level nicht verfügbar');
     expect(accessibleParticipantLabel({ kind: 'human', name: 'G', country: 'DE', level: 4 }, purist)).toBe('G, Land: Deutschland');
   });
   it('bot', () => {

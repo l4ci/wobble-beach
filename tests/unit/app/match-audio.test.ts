@@ -144,7 +144,7 @@ describe('a hidden tab (#2878)', () => {
   it('stops the crowd when the tab is hidden, not when it comes back', () => {
     vi.stubGlobal('MutationObserver', class { observe(): void {} });
     const doc = Object.assign(new EventTarget(), { hidden: false, documentElement: {} }), stop = vi.spyOn(matchCrowd, 'stop');
-    wireAudio(doc as unknown as Document, setup().S);
+    wireAudio(doc as unknown as Document, setup().S, () => false);
     doc.dispatchEvent(new Event('visibilitychange')); expect(stop).not.toHaveBeenCalled();
     doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
     doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); expect(stop).toHaveBeenCalledOnce();
@@ -160,7 +160,7 @@ describe('a hidden tab (#2878)', () => {
     S.arena = 'cove';
     unlockAudio();
     const loops = () => FakeAudioContext.made.flatMap(c => c.sources).filter(s => s.loop), playing = () => loops().filter(s => s.stopAt === null).length;
-    const wiring = wireAudio(doc as unknown as Document, S);
+    const wiring = wireAudio(doc as unknown as Document, S, () => false);
     wiring.frame(); await vi.waitFor(() => expect(playing()).toBe(1));
     doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); expect(playing()).toBe(0);
     doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); expect(playing()).toBe(1); expect(loops()).toHaveLength(2);

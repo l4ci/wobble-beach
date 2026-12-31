@@ -200,7 +200,7 @@ export const ctxScreens = {
   // ----- game end -----
   'screens.go.plan': 'Button on the game-over screen that returns to the tournament schedule (fixture list). Max ~18 characters.',
   'screens.go.new': 'Button on the game-over screen that starts a new tournament round. Max ~16 characters.',
-  'screens.go.exit': 'Button on the game-over screen that leaves to the main menu. Informal loan word; max ~10 characters.',
+  'screens.go.exit': 'Button on the game-over screen that leaves to the main menu. Same word as the other Leave buttons; max ~10 characters.',
   'screens.go.winner': 'Ribbon title of the result board after a local match, one line. {name} is the winner (player, profile or bot name). Max ~24 characters plus the name.',
   'screens.go.givenUp': 'Ribbon title of the result board after the player gave up a bot match or a career match (no winner is named). Max ~20 characters.',
   'screens.go.endedEarly': 'Ribbon title of the result board after a two-player match on one device was given up: nobody wins. Max ~28 characters.',

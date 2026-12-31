@@ -3,7 +3,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { openPlay } from './menu-entry';
+import { allowLocalModes, openPlay } from './menu-entry';
 
 // Regression for #358: the tournament end statistics must stay inside the viewport on phones.
 async function finishedTournament(page: Page, lang: 'de' | 'en'): Promise<void> {
@@ -13,6 +13,7 @@ async function finishedTournament(page: Page, lang: 'de' | 'en'): Promise<void> 
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
+  await allowLocalModes(page);
   await openPlay(page); await finishAnimations(page);
   await clickTile(page, '.modebtn[data-mode="tournament"]'); await finishAnimations(page);
   await page.click('#t-start'); await page.evaluate(() => window.__tick(10)); await finishAnimations(page);

@@ -514,9 +514,9 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }, { last: 'quick' }),
   },
   {
-    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · 1v1 locked', group: 'Screens', description: `A phone without a gamepad locks 1v1 (aria-disabled + .locked, dimmed, reason as title). 2v2 stays open: one person plays it with three bots. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · 1v1 and tournament locked', group: 'Screens', description: `A phone without a gamepad locks 1v1 and the tournament, which need two people (aria-disabled + .locked, dimmed, the same reason as title). 2v2 stays open: one person plays it with three bots. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',
-    expectations: [{ state: '2p-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: '2v2', selector: '#mg-local > #mode-team:not(.locked):not([aria-disabled="true"])', role: 'button' }],
+    expectations: [{ state: '2p-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'tournament-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="tournament"].locked[aria-disabled="true"]' }, { state: '2v2', selector: '#mg-local > #mode-team:not(.locked):not([aria-disabled="true"])', role: 'button' }],
     mount: fixture => mountModes(fixture, { phone: true }, { last: '2p' }),
   },
 ];

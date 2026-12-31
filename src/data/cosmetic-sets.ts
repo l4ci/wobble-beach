@@ -126,6 +126,7 @@ export const COSMETIC_SETS: readonly CosmeticSet[] = [
   { id: 'pyjamaparty', category: 'style', items: ['nightcap', 'sleepmask', 'pyjamas'] },
   { id: 'beekeeper', category: 'jobs', items: ['beekeeperhat', 'beekeepersuit'] },
   { id: 'butterfly', category: 'style', items: ['tuliphat', 'dandelion', 'butterflywings', 'color:Blumenwiese', 'ball:blossom'] },
+  { id: 'beachholiday', category: 'beach', items: ['parasolhat', 'mirrorshades', 'melontrunks', 'color:Eistrio', 'ball:palm'] },
 ];
 
 /** A set costs the sum of its missing parts minus this share, rounded down to whole gold. */
