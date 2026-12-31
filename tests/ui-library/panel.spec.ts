@@ -261,9 +261,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
       }
       expect(boxes.length).toBeGreaterThan(0);
       await test.info().attach('safe-area-bounds', { body: JSON.stringify({ id, viewport, insets, boxes }), contentType: 'application/json' });
+      // #3235: only the iPhone Duo has a right inset in an upright window. Its bar ends at 166 px; the wardrobe and the bottom rows of the home use the width below it.
+      const fullWidthBelowBar = viewport.width < viewport.height && ['home-pad-navigation', 'wardrobe-sheet'].includes(id);
       for (const b of boxes) {
         expect.soft(b.left, `${b.id} left`).toBeGreaterThanOrEqual(insets.left);
-        expect.soft(b.right, `${b.id} right`).toBeLessThanOrEqual(viewport.width - insets.right);
+        expect.soft(b.right, `${b.id} right`).toBeLessThanOrEqual(viewport.width - (fullWidthBelowBar && b.top >= 166 ? 0 : insets.right));
         expect.soft(b.top, `${b.id} top`).toBeGreaterThanOrEqual(insets.top);
         expect.soft(b.bottom, `${b.id} bottom`).toBeLessThanOrEqual(viewport.height - insets.bottom);
         if (b.interactive) expect.soft(b.hit, `${b.id} receives a tap`).toBe(true);
