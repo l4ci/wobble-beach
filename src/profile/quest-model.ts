@@ -110,14 +110,15 @@ export function activateQuests(previous: QuestState | undefined, input: QuestAct
   const archived = (previous?.archived ?? []).filter(p => p.quests.some(q => retained.has(q.id)));
   let daily = previous?.daily;
   let weekly = previous?.weekly;
-  if (!daily || daily.key < calendar.day) {
+  const stale = (key: string, today: string) => key < today || (!!input.ownClock && key > today);
+  if (!daily || stale(daily.key, calendar.day)) {
     if (daily?.quests.some(q => retained.has(q.id))) archived.push(daily);
     daily = period('daily', calendar.day, input, calendar.remainingDates);
   }
-  // An empty weekly list (a dropped old week) is redrawn under its stored key; the key never moves backward.
-  if (!weekly || weekly.key < calendar.week || !weekly.quests.length) {
+  // An empty weekly list (a dropped old week) is redrawn under its stored key; only `ownClock` moves a key backward.
+  if (!weekly || stale(weekly.key, calendar.week) || !weekly.quests.length) {
     if (weekly?.quests.some(q => retained.has(q.id))) archived.push(weekly);
-    weekly = period('weekly', weekly && weekly.key > calendar.week ? weekly.key : calendar.week, input, calendar.remainingDates, daily, calendar.nextWeekly);
+    weekly = period('weekly', weekly && !stale(weekly.key, calendar.week) ? weekly.key : calendar.week, input, calendar.remainingDates, daily, calendar.nextWeekly);
   }
   const state: QuestState = {
     schemaVersion: 1,

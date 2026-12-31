@@ -6,7 +6,8 @@ import { themeWeekOf } from '../../data/theme-weeks';
 import { BALL_STYLES, ballThumb } from '../../render/ball-styles';
 import { mountWeekendBonus } from '../components/weekend-bonus';
 import { closePopups } from '../components/modal-popup';
-import { goalClaims, goalClaimSum } from '../components/goal-claims';
+import { goalsMark } from '../components/goal-claims';
+import { QUEST_CHECK, questSavingMark } from '../components/quest-icons';
 import type { EconomyPorts } from '../contracts/economy';
 import { againMode, firstMatchDue, type AgainMode } from '../../profile/play-history';
 import { careerEntry, startNextCareer, type CareerPorts } from './career-model';
@@ -124,7 +125,7 @@ const HTML = `<div id="m-brand" hidden>
       </div>
       <button class="home-go" id="m-playbig" type="button" aria-expanded="false" aria-controls="m-sub"><span class="nav-label" data-fit data-i18n="menu.main.play"></span></button>
       <div class="home-nav-side">
-      <button id="m-quests" type="button" hidden>${NAV_ICONS.quests}<span class="nav-label" data-fit data-i18n="quests.title"></span><span id="m-quests-badge" class="gold" hidden aria-hidden="true"></span></button>
+      <button id="m-quests" type="button" hidden>${NAV_ICONS.quests}<span class="nav-label" data-fit data-i18n="quests.title"></span><span id="m-quests-badge" hidden aria-hidden="true"></span></button>
       <button id="m-board1" type="button" hidden>${NAV_ICONS.ranking}<span class="nav-label" data-fit data-i18n="menu.main.ranking"></span></button>
       </div>
     </nav>
@@ -161,7 +162,7 @@ export interface MainMenuPorts {
     friends: Pick<FriendsUi, 'incoming' | 'poll' | 'online'>;
     economy?: EconomyPorts;
   } | null;
-  /** Same server reward tiers as the achievements screen; an unknown read hides the badge. */
+  /** Same server reward tiers as the achievements screen; an unknown read counts no gold. */
   achievementRewards?: UiContext['achievementRewards'];
   router: Pick<ScreenRouter, 'show' | 'onShown'>;
   actions: Pick<UiActions, 'playAgain' | 'showSettings' | 'secret' | 'openInventory' | 'openWardrobe' | 'openNews' | 'openReplays' | 'openLeaderboard' | 'openFriends' | 'openNewProfile' | 'saveSettings' | 'showOwnProfile' | 'showQuests'>;
@@ -191,7 +192,7 @@ export interface MainMenuHandle extends ScreenHandle {
 /** Main menu (free over the scene). The profile pill is refreshed by app.js (updateProfileButton). */
 export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHandle {
   const el = insertScreen(root, MAIN_MENU_DEF.id, HTML);
-  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist);
+  const weekend = mountWeekendBonus(el.querySelector<HTMLElement>('.home-quick')!, el, () => ctx.weeklyEvent?.now() ?? Date.now(), () => ctx.session.purist, () => visible());
   const openMatch = ctx.openMatch ? mountOpenMatchNotice(el, ctx.openMatch) : null;
   const offer = ctx.fullscreen ? mountFullscreenOffer(document.body, ctx.fullscreen) : null;
   const invitation = ctx.referralOffer ? mountReferralOffer(document.body, ctx.referralOffer) : null;
@@ -218,16 +219,21 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     visibility.observe(root, { attributes: true, attributeFilter: ['hidden', 'class'] });
     new MutationObserver(syncOffer).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   }
-  /** The Goals entry (#3085): the gold badge counts the quests and achievements with gold to collect. Redraws reuse the achievement tiers; account and economy events invalidate them. */
+  let goalsMarkHtml = '';
+  /** The Goals entry with its one mark (#3176). Redraws reuse the achievement tiers; account and economy events invalidate them. */
   function renderGoals(refresh = true): void {
     const entry = $('m-quests'), badge = $('m-quests-badge'), profile = ctx.session.profile, on = ctx.query.features.quests;
     entry.hidden = !on;
     if (refresh && profile && on && ctx.query.features.progression) ctx.achievementRewards?.load(profile.id);
-    const n = on ? goalClaimSum(goalClaims(ctx, profile)) : 0;
-    badge.hidden = n === 0;
-    if (badge.textContent !== String(n)) badge.textContent = String(n);
-    if (n > 0) entry.setAttribute('aria-label', `${t('quests.title')} · ${t('quests.claimCount', { n })}`);
-    else entry.removeAttribute('aria-label');
+    const mark = on ? goalsMark(ctx, profile) : null;
+    badge.hidden = !mark;
+    if (!mark) { entry.removeAttribute('aria-label'); return; }
+    const [html, text] = mark.kind === 'gold' ? [GOLD_COIN, t('quests.claimCount', { n: mark.n })]
+      : mark.kind === 'open' ? [String(mark.n), t('quests.openCount', { n: mark.n })]
+      : mark.kind === 'saving' ? [questSavingMark(), t('quests.pending')] : [QUEST_CHECK, t('quests.allDone')];
+    badge.className = mark.kind;
+    if (goalsMarkHtml !== html) badge.innerHTML = goalsMarkHtml = html;
+    entry.setAttribute('aria-label', `${t('quests.title')} · ${text}`);
   }
   ctx.achievementRewards?.subscribe(() => renderGoals(false));
   $('m-quests').addEventListener('click', () => ctx.actions.showQuests('menu', $('m-quests')));
@@ -382,7 +388,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   const again = (): AgainMode | null => againMode(ctx.session, { career: !!ctx.career && ctx.query.features.career, twoPlayers: !twoPlayerLock(ctx.deviceEnv()).locked });
   function renderAgain(): void {
     const button = $('m-again'), mode = again();
-    if (!mode && document.activeElement === button) $('m-playbig').focus();   // a controller that goes takes 2 Players with it
+    if (!mode && document.activeElement === button) $('m-playbig').focus();   // a controller that goes takes 1v1 with it
     button.hidden = !mode;
     if (!mode) return;
     const text = $('m-again-text'), name = t('menu.main.again', { mode: t(AGAIN_NAMES[mode]) }), closed = openMatchReason(ctx.openMatch);   // a match in progress (#2407)
@@ -405,11 +411,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   /** The flag of a theme week (#2950) or a holiday (#3142): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
   function renderWeek(): void {
     const flag = $('m-week'), season = shownSeason(), key = season && FLAG_NAMES[season], ball = season && weekBall(season);
-    flag.hidden = !key || !ball;
+    const off = !key || !ball;
+    if (flag.hidden !== off) flag.hidden = off;   // as in `renderSign`: a write wakes the observers
     if (!season || !key || !ball) return;
     if (flag.dataset.week !== season) { $<HTMLImageElement>('m-week-ball').src = ballThumb(BALL_STYLES[ball.id], 128); flag.dataset.week = season; }
     const name = t(key), end = seasonEnd(season);
-    $('m-week-name').textContent = name; $('m-week-end').textContent = end;
+    setText('m-week-name', name); setText('m-week-end', end);
     flag.setAttribute('aria-label', `${name.replaceAll('\u00ad', '')}, ${end}, ${t('menu.main.wardrobe')}`);   // small screens show only the ball
   }
   /** Name and remaining time of this week's event; hidden when the app gives no clock (library fixtures without it). */
@@ -566,7 +573,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   }
   const doc = el.ownerDocument;
   // An open menu gets no render at midnight: the flag comes, says "last day" and goes by itself. The signpost follows the clock and the light.
-  doc?.defaultView?.setInterval(() => { if (el.isConnected) { renderWeek(); refreshMinute(); if (visible()) renderSign(); } }, 1000);
+  // A hidden menu, for example behind a match, does nothing (#3160).
+  doc?.defaultView?.setInterval(() => { if (el.isConnected && visible()) { renderWeek(); refreshMinute(); renderSign(); } }, 1000);
   if (events) doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') { minute = -1; refreshMinute(); } });
   const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent };
   return handle;

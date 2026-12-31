@@ -182,6 +182,8 @@ async function profile(page: Page, name: string, played = false): Promise<void> 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.identities'))).toContain(name);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
   if (played) {
+    // The app stores the first statistics just after the profile list; written before them, the game below would be overwritten.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.stats.' + localStorage.getItem('bv.activeProfile')))).not.toBeNull();
     await page.evaluate(() => {
       const key = 'bv.stats.' + localStorage.getItem('bv.activeProfile');
       localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) ?? '{}'), games: 1, losses: 1 }));
@@ -1546,11 +1548,11 @@ test('3085 Ranking stands beside Goals in the bottom bar, opens the board, and B
     await page.locator('#lb-back').click();
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
     await expect(icon).toBeFocused();
-    // The Online tab has no leaderboard link any more; the third tile is Invite a friend, the fourth the tournament.
+    // The Online tab has no leaderboard link any more; its tiles are the quick match, ranked, Invite a friend, 2v2 (#3000) and the tournament.
     await page.evaluate(() => { location.hash = '#/play'; });   // a new player's first PLAY starts the first career match instead
     await expect(page.locator('#m-sub')).toBeVisible();
     await expect(page.locator('#oc-leaderboard')).toHaveCount(0);
-    await expect(page.locator('#mg-online .modebtn:not([hidden])')).toHaveCount(4);
+    await expect(page.locator('#mg-online .modebtn:not([hidden])')).toHaveCount(5);
   } finally { await ctx.close(); }
 });
 

@@ -85,10 +85,10 @@ const SIGN_CASES: readonly (readonly [string, string, string, ScreenOptions, str
 const homeCases: LibraryCase[] = [
   // #1406: the Goals entry counts the achievements with gold to claim; the fixture profile has 16 open, the default one none.
   {
-    ...home('home-ach-claims', 'Home · achievement rewards to claim', 'The badge and accessible name count claimable rows. Server rewards cap the count; unknown or unpaid tiers hide it.',
+    ...home('home-ach-claims', 'Home · achievement rewards to claim', 'Goals shows a coin (#3176) and its accessible name counts the claimable rows. Server rewards cap the count; with unknown or unpaid tiers there is no coin.',
       { profile: true, openClaims: true }, [
-        { state: 'claims-open', selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '16' },
-        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-quests[aria-label] #m-quests-badge:not([hidden])', text: '1' },
+        { state: 'claims-open', selector: '#m-quests[aria-label*="16"] #m-quests-badge.gold:not([hidden]) .gold-icon' },
+        { state: 'claims-server', act: () => showHomeRewards({ tiers: { wins: 1 }, payableTiers: { wins: 4 } }), selector: '#m-quests[aria-label*="1"]:not([aria-label*="16"]) #m-quests-badge.gold:not([hidden]) .gold-icon' },
         // Unknown comes last: its failed-read cooldown must not mask a later fixture reply.
         ...['claims-unpaid', 'claims-pending'].map(state => ({ state, act: () => showHomeRewards(state === 'claims-pending' ? null : { tiers: {}, payableTiers: {} }), selector: '#m-quests:not([aria-label])', absent: '#m-quests-badge:not([hidden])' })),
       ]),
@@ -290,6 +290,7 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, { la
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
   model.ctx.career = careerPorts(fixture);
   model.ctx.bonusRun = bonusRunPorts(fixture);
+  model.ctx.actions.openTeam = from => fixture.emit({ name: 'team.open', value: from });
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
   if (playtest) {   // its card opens from the fourth tile: emitted
@@ -317,17 +318,20 @@ const modeCases: LibraryCase[] = [
       { state: 'career', selector: '#mg-solo > .modebtn[data-mode="bot"] + #mode-career.on[aria-current="true"]:not([hidden]) > .mode-tag', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
       { state: 'run', selector: '#mode-career + #mode-run:not([hidden]) > .mode-name', text: () => t('menu.mode.run') },
-      { state: 'bots', selector: '#mode-run + .modebtn[data-mode="bots"]:last-child', role: 'button', text: () => t('menu.mode.bots') },
+      { state: '2v2', selector: '#mode-run + #mode-team-solo.modebtn > .mode-scene[data-ready]' },
+      { state: '2v2', selector: '#mode-team-solo', role: 'button', text: () => t('menu.mode.2v2') },
+      { state: 'bots', selector: '#mode-team-solo + .modebtn[data-mode="bots"]:last-child', role: 'button', text: () => t('menu.mode.bots') },
     ],
     mount: fixture => mountModes(fixture, {}),
   },
   {
-    ...decl('mode-select-two'), title: 'PLAY panel · Two players', group: 'Screens', description: `The third tab has two tiles in the middle and the height of the others. The tournament was played last and is yellow. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-two'), title: 'PLAY panel · Local', group: 'Screens', description: `The third tab names where you play, its tiles how many play: 1v1, 2v2 and the tournament, with the height of the other tabs. The tournament was played last and is yellow. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory over the real home screen.',
     expectations: [
       { state: 'tab-two', selector: tabOpen('two', 'mg-local', ''), absent: '#mg-online:not([hidden]), #mg-solo:not([hidden])' },
-      { state: 'tab-two', selector: '#play-tab-two[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.groupTwo') },
+      { state: 'tab-two', selector: '#play-tab-two[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.groupLocal') },
       { state: '2p', selector: '#mg-local > .modebtn[data-mode="2p"]:first-child:not(.on)', role: 'button', text: () => t('menu.mode.2p') },
+      { state: '2v2', selector: '#mg-local > .modebtn[data-mode="2p"] + #mode-team.modebtn:not(.on)', role: 'button', text: () => t('menu.mode.2v2') },
       { state: 'tournament', selector: '#mg-local > .modebtn[data-mode="tournament"].on:last-child', role: 'button', text: () => t('menu.mode.tour') },
     ],
     mount: fixture => mountModes(fixture, {}, { last: 'tournament' }),
@@ -407,7 +411,8 @@ const modeCases: LibraryCase[] = [
       { state: 'default', selector: '#mg-online #oc-quick.modebtn:enabled', role: 'button', text: () => t('menu.online.quick') },
       { state: 'default', selector: '#mg-online #oc-ranked.modebtn:enabled', role: 'button', text: () => t('menu.online.ranked') },
       { state: 'default', selector: '#mg-online #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
-      { state: 'default', selector: '#oc-quick.modebtn + #oc-ranked.modebtn + #oc-friend.modebtn + #oc-cup.modebtn > .mode-scene[aria-hidden="true"][data-ready]' },
+      { state: 'default', selector: '#oc-quick.modebtn + #oc-ranked.modebtn + #oc-friend.modebtn + #oc-team.modebtn + #oc-cup.modebtn > .mode-scene[aria-hidden="true"][data-ready]' },
+      { state: 'default', selector: '#mg-online #oc-team:enabled', role: 'button', text: () => t('menu.mode.2v2') },
       { state: 'default', selector: '#mg-online #oc-cup:enabled', role: 'button', text: () => t('cup.title') },
       // Without a place Ranked shows only its name; the leaderboard link is gone from the card.
       { state: 'default', selector: '#oc-ranked #oc-ranked-place[hidden]', absent: '#mg-online #oc-leaderboard, #mg-online .oc-link, #oc-ranked-place:not([hidden])' },
@@ -476,6 +481,7 @@ const modeCases: LibraryCase[] = [
       { state: 'unreachable', selector: '#mg-online #oc-quick:disabled', role: 'button' },
       { state: 'unreachable', selector: '#mg-online #oc-ranked:disabled', role: 'button' },
       { state: 'unreachable', selector: '#mg-online #oc-friend:disabled', role: 'button' },
+      { state: 'unreachable', selector: '#mg-online #oc-team:disabled', role: 'button' },
       { state: 'unreachable', selector: '#mg-online #oc-cup:disabled', role: 'button' },
       { state: 'unreachable', selector: '#mg-online #oc-status:not([hidden])', text: () => t('menu.online.unreachable') },
       { state: 'unreachable', selector: '#mg-online #oc-retry:enabled:not([hidden])', role: 'button', text: () => t('menu.online.retry') },
@@ -502,14 +508,15 @@ const modeCases: LibraryCase[] = [
       { state: 'search-running', selector: '#mg-online #oc-quick:disabled', role: 'button', absent: '#mg-online #oc-status:not([hidden]), #mg-online #oc-retry:not([hidden])' },
       { state: 'search-running', selector: '#mg-online #oc-ranked:disabled', role: 'button' },
       { state: 'search-running', selector: '#mg-online #oc-friend:disabled', role: 'button' },
+      { state: 'search-running', selector: '#mg-online #oc-team:disabled', role: 'button' },
       { state: 'search-running', selector: '#mg-online #oc-cup:disabled', role: 'button' },
     ],
     mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }, { last: 'quick' }),
   },
   {
-    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · 2p locked', group: 'Screens', description: `Phone-like device locks the local two-player tile (aria-disabled + .locked, dimmed, reason as title). ${FIXTURE_NOTE}`,
+    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · 1v1 and tournament locked', group: 'Screens', description: `A phone without a gamepad locks 1v1 and the tournament, which need two people (aria-disabled + .locked, dimmed, the same reason as title). 2v2 stays open: one person plays it with three bots. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',
-    expectations: [{ state: '2p-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }],
+    expectations: [{ state: '2p-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'tournament-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="tournament"].locked[aria-disabled="true"]' }, { state: '2v2', selector: '#mg-local > #mode-team:not(.locked):not([aria-disabled="true"])', role: 'button' }],
     mount: fixture => mountModes(fixture, { phone: true }, { last: '2p' }),
   },
 ];

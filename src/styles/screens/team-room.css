@@ -1,0 +1,37 @@
+/* #3000: the room of two against two on the status board. Loaded with src/ui/screens/team-room.ts; the board itself is in online.css. */
+#menu:has(#m-online-status.team:not([hidden])) .cardwrap{width:min(760px,100%)}
+#m-online-status.team > #os-team{align-self:stretch}
+.tr-foot{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
+.tr-foot .tm-note{flex:0 1 auto;text-align:center}
+#tr-qr-open{display:none}
+/* Code and link stand beside the QR code: the court needs the height. */
+@media (min-width:640px){
+  .team .tm-court{height:216px}
+  .team .tm-lead{margin-bottom:6px}
+  .team .qr{--qr-px:2.75px}
+  .team:has(> .osroom > .oscode:not([hidden])) .tm-court{height:188px}
+  .team .osroom:has(> .qr:not([hidden])){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'code qr' 'url qr';align-items:center;column-gap:var(--space-3)}
+  .team .osroom > .oscode{grid-area:code}.team .osroom > .osurl{grid-area:url;justify-self:stretch}.team .osroom > .qr{grid-area:qr}
+}
+/* A phone held sideways: one line for code, link and buttons; the QR code opens from its button. */
+@media (max-height:500px) and (min-width:640px){
+  .team #os-qr{display:none}
+  #tr-qr-open{display:inline-flex}
+  .team .osroom:has(> .qr:not([hidden])),.team .osroom{grid-template-columns:auto minmax(0,1fr);grid-template-areas:'code url';align-items:center;column-gap:var(--space-2)}
+  .team .oscode{font-size:26px;padding:3px 10px}
+  .team .osdetail,.team .tm-lead{display:none}
+  .team .tm-court{height:138px}
+  .team:has(> .osroom > .oscode:not([hidden])) .tm-court{height:116px}
+  .team .tm-net{margin-bottom:46px}
+  .team .tm-place{padding:4px 5px 5px}
+  /* The level of the bots and the button share the last line, so the bar does not cover the level. */
+  #m-online-status.team:has(> #os-team:not([hidden])){flex-flow:row wrap;justify-content:center;row-gap:6px;padding-bottom:10px}
+  #m-online-status.team > :not([hidden],#os-team,#os-actions,.pclose){flex:1 0 100%}
+  #m-online-status.team > #os-team{display:contents}
+  .team .tm-court,.tr-foot{order:2}
+  .team .tm-court{flex:1 0 100%;box-sizing:border-box}
+  .team .ostitle{font-size:19px}
+  .tr-foot{flex:1 1 0;min-width:0;flex-wrap:nowrap;margin:0}
+  .tr-foot .tm-note{flex:1 1 0;text-align:left}
+  #m-online-status.team > #os-actions{position:static;flex:0 0 auto;margin:0;padding:0;border:0;background:none}
+}

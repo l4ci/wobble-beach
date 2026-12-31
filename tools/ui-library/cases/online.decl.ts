@@ -50,6 +50,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}online-status.ts`, 'ui-module', 'online status module', ['idle', 'event-search', 'event-no-opponent', 'event-found', 'private-waiting', 'private-connecting', 'private-found', 'private-found-guest'], ['online-status-phases', 'online-event-status', 'online-status-views']),
   at(`${U}online-quick-bar.ts`, 'ui-module', 'background search module', ['searching', 'found', 'event-background', 'event-accept'], ['online-quick-bar', 'online-quick-bar-home', 'online-quick-bar-game-over', 'online-quick-bar-card', 'online-event-bar']),
   at(`${U}online-end.ts`, 'ui-module', 'online end module', ['rematch-available', 'event-rematch', 'event-new-week'], ['online-end', 'online-event-end', 'online-event-end-expired']),
+  at('src/ui/screens/defs.ts', 'screen:online-end', 'online end screen', ['rematch-available'], ['online-end']),
   ...([['online-lobby', 'online-lobby', 'default'], ['online-pause', 'online-pause-remote', 'menu']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   ...([['rating-change', 'rating-change', 'gain'], ['spectator-choice', 'online-lobby-spectators', 'spectators-friends'], ['rule-pills', 'rule-pills', 'turbo']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at(L, 'screen:m-online', 'online lobby', ['default', 'custom-rules'], ['online-lobby']),

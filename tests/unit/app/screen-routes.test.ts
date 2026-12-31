@@ -166,6 +166,14 @@ it('opens the tournament of a link by its token, and keeps the room in its own a
   f.routes.apply(at('/t/no room'), 'initial'); expect(f.visibleScreen()).toBe('m-notfound');
 });
 
+it.each(['/tournament', '/match/tournament', '/match/local'])('%s without its match opens the play screen when the device refuses the mode (#3164)', path => {
+  const f = routeFixture(), selectMode = vi.fn(() => false);
+  const routes = createScreenRoutes({ session: f.app.session, router: { visible: () => null, show: vi.fn() }, menu: f.menu, leave: { route: () => false }, screenHandles: new Map(), homeTitle: vi.fn(), replayScreen: vi.fn(), whenMounted: vi.fn(), entryIdentity: () => undefined, selectMode, notice: f.notice } as unknown as Parameters<typeof createScreenRoutes>[0]);
+  routes.apply(at(path), 'initial');
+  expect(selectMode).toHaveBeenCalledOnce();
+  expect(f.notice).not.toHaveBeenCalled();
+});
+
 it('opens the running matches, and the watched one only while there is one (#2895)', () => {
   const f = routeFixture();
   f.routes.apply(at('/watch'), 'initial'); expect(f.visibleScreen()).toBe('m-replays');
@@ -317,10 +325,10 @@ describe('account, invite and new profile routes (#2888)', () => {
     expect(f.visibleScreen()).toBe('m-step1');
     expect(f.notice).toHaveBeenCalledOnce();
   });
-  it('opens /profile/invite of an old link on the Friends tab and reports the address of Friends (#1703)', () => {
+  it('opens /profile/invite of an old link on the Invite tab and reports the address of Friends (#1703)', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile/invite'), 'initial');
-    expect(f.friends.open).toHaveBeenCalledExactlyOnceWith('friends');
+    expect(f.friends.open).toHaveBeenCalledExactlyOnceWith('invite');
     expect(f.visibleScreen()).toBe('m-friends');
     expect(f.routes.route()).toBe('/friends');
     expect(f.notice).not.toHaveBeenCalled();

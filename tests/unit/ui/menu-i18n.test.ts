@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { setLang } from '../../../src/i18n';
+import { setLang, t } from '../../../src/i18n';
 import { controlHelpText } from '../../../src/ui/mode-defaults';
 import { inventoryTile } from '../../../src/ui/screens/main-menu';
 import { pauseMainLabel } from '../../../src/ui/screens/pause';
@@ -32,7 +32,13 @@ describe('menu texts follow the language', () => {
     expect(pauseMainLabel('play', 'bot')).toBe('Give up');
     expect(pauseMainLabel('over', 'bot')).toBe('Leave');
     expect(inventoryTile(null).title).toBe('Wardrobe: create a profile first');
-    expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('2 players needs a tablet, a keyboard or a controller');
+    expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason).toBe('Two players need a tablet, a keyboard or a controller');
+  });
+  it('names the ways to play on one device by where and how many (#3000)', () => {
+    const names = () => [t('menu.mode.groupLocal'), t('menu.mode.2p'), t('menu.mode.2pSub'), t('menu.mode.2v2'), t('menu.mode.2v2Sub')];
+    expect(names()).toEqual(['Lokal', '1 gegen 1', 'Zwei Spieler, ein Gerät', '2 gegen 2', 'Freunde und Bots, ein Gerät']);
+    setLang('en');
+    expect(names()).toEqual(['Local', '1v1', 'Two players, one device', '2v2', 'Friends and bots, one device']);
   });
   it('control help and device names', () => {
     const base = { mode: 'bot', two: false, touchJump: 'tap', devices: ['auto', null] as ['auto', null], tiltDenied: false, bindings: DEFAULT_BINDINGS };

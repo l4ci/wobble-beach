@@ -124,6 +124,13 @@ describe('handleSimEvents', () => {
       }
       expect(asked).toEqual([1, 0]);
     });
+    it('3158 names the active limit of the side that played too often', () => {
+      const { hud, sinks } = setup('2p', () => 0, null);
+      handleSimEvents([{ ...point, winner: 0 }], { ...sinks, maxTouches: side => side === 1 ? 2 : 5 });
+      expect(hud.reason).toContain('2');
+      handleSimEvents([{ ...point, winner: 1 }], { ...sinks, maxTouches: side => side === 1 ? 2 : 5 });
+      expect(hud.reason).toContain('5');
+    });
     it.each(['online', 'bot', '2p'] as const)('%s: a touch limit other than 3 leaves out the texts that name it, with one draw per callout', async mode => {
       const texts = (own: 0 | 1 | null, winner: 0 | 1, limit: number): (string | undefined)[] => [...new Set(Array.from({ length: 40 }, (_, i) => {
         const rand = vi.fn(() => i / 40), { hud, sinks } = setup(mode, rand, own);

@@ -50,6 +50,7 @@ interface RouteDeps {
   /** Runs `run` once the screen is mounted: at once, or when a screen fetched on first open has arrived (#1878). */
   whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
+  /** Opens a room of two against two (#3000); test builds only, no menu leads there yet. */
   openQuests(from: QuestsFrom, tab?: GoalsTab): void;
   /** Restore the quest entry after history leaves the card; leave() clears its saved opener. */
   focusQuests(from: QuestsFrom): void;
@@ -71,8 +72,8 @@ interface RouteDeps {
   player: { current(): string | null; open(publicId: string): void };
   /** My profile with the statistics (#2325 T4, #3076). */
   ownProfile: Pick<OwnProfileHandle, 'open' | 'from'>;
-  /** The friends list (#2326); a signed-out player gets the pitch (#2542). `friends` opens it on that tab, where the invites are. */
-  friends: { open(tab?: 'friends'): void };
+  /** The friends list (#2326); a signed-out player gets the pitch (#2542). `invite` opens it on the Invite tab. */
+  friends: { open(tab?: 'invite'): void };
   signedIn(): boolean;
   accountEnabled(): boolean;
   /** The server has Ranked Classic and Turbo (#2926). */
@@ -154,8 +155,7 @@ export function createScreenRoutes(d: RouteDeps) {
     // Classic or Turbo (#2926): a server without both modes has nothing to choose, so its address leads to the play screen.
     if (path === screenPath('m-ranked')) { show(d.rankedModes() ? 'm-ranked' : 'm-sub'); return; }
     if (path === screenPath('m-playtest')) { show('m-playtest'); return; }
-    // Two against two (#3000): in test builds only until it is finished.
-    if (path === screenPath('m-team')) { show(__WB_DEBUG_HOOK__ || import.meta.env.DEV ? 'm-team' : 'm-sub'); return; }
+    if (path === screenPath('m-team')) { show('m-team'); return; }
     if (path === screenPath('m-bonus-run')) { show('m-bonus-run'); return; }
     if (path.startsWith('/play/')) {
       const mode = routeMode(path.slice(6));
@@ -234,7 +234,7 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === screenPath('m-friends') || path === FORMER_INVITE_PATH) {
       // A first load waits for the session (#2521). A signed-out player gets the pitch (#2542); a build without accounts keeps the notice.
-      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'friends' : undefined); } else unavailable();
+      if (d.signedIn() || d.accountEnabled()) { d.menu.showContainer(); d.friends.open(path === FORMER_INVITE_PATH ? 'invite' : undefined); } else unavailable();
       return;
     }
     if (path === screenPath('m-admin')) {
@@ -243,7 +243,8 @@ export function createScreenRoutes(d: RouteDeps) {
     }
     if (path === screenPath('tour')) {
       if (s.mode === 'tournament' && s.match.phase === 'tourney') { d.menu.closeMenu(); d.router.show('tour'); render('tour'); }
-      else { d.selectMode('tournament'); d.notice(t('screens.navigation.sessionExpired')); }
+      else if (!d.selectMode('tournament')) show('m-sub');   // refused: its reason is shown (#3164)
+      else d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
     const match = /^\/match\/(bot|bots|local|tournament|online)(\/pause)?$/.exec(path);
@@ -254,7 +255,8 @@ export function createScreenRoutes(d: RouteDeps) {
         if (match[2] || paused()) { d.pause(); d.menu.openMenu('pause'); if (previous === 'm-me') d.focusPauseStats(); if (previous === 'm-quests-screen') d.focusQuests('pause'); }
         else d.menu.closeMenu();
       } else if (mode === 'bot' && d.openMatchHeld()) show('m-step1');
-      else { d.selectMode(mode); d.notice(t('screens.navigation.sessionExpired')); }
+      else if (!d.selectMode(mode)) show('m-sub');
+      else d.notice(t('screens.navigation.sessionExpired'));
       return;
     }
     // Unknown address: the 404 screen with its way home instead of silently staying on the current screen.

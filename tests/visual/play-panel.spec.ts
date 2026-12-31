@@ -2,7 +2,7 @@ import { EVENT_CONTROL, clickTile, showTile } from '../support/play-panel';
 import { focusMark } from '../support/focus-mark';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
-import { openPlay, settleHome } from './menu-entry';
+import { allowLocalModes, openPlay, settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
@@ -123,6 +123,7 @@ for (const [name, opener, popup, now] of [
 test('#3084 AC-9: Back from a setup, a lobby and a search opens the panel on the same tab and mode @desktop @mobile', async ({ page }) => {
   await page.routeWebSocket(/.*/, () => {});   // the search stays open
   await boot(page);
+  await allowLocalModes(page);
   await openPlay(page);
   for (const [tile, screen, back, id] of [['.modebtn[data-mode="tournament"]', '#m-tour', '#t-back', 'two'], ['#oc-friend', '#m-online', '#ol-back', 'online'], ['.modebtn[data-mode="bots"]', '#m-step2', '#m-back', 'solo'], ['#mode-career', '#m-career', '#career-back', 'solo'], ['#oc-quick', '#m-online-status', '#os-back', 'online']] as const) {
     await clickTile(page, tile);
@@ -212,4 +213,41 @@ test('#3084 AC-13: Enter on PLAY puts the focus on the yellow tile with a visibl
   expect(await focusMark(bot)).toBeTruthy();
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(page.locator('#mode-career')).toBeFocused();
+});
+
+test('#3000: the 2v2 tile of the tab Local starts a match of one person and three bots, also on a phone, and the panel opens on it again @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await openPlay(page);
+  await clickTile(page, '#mode-team');
+  await expect(page.locator('#m-team')).toBeVisible();
+  await expect(page.locator('.tm-place.bot')).toHaveCount(3);
+  await page.locator('#tm-back').click();
+  await expect(tab(page, 'two')).toHaveAttribute('aria-selected', 'true');
+  await expect(chosen(page)).toHaveAttribute('id', 'mode-team');
+  await page.locator('#mode-team').click();
+  await page.locator('#tm-go').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).lastPlayTile)).toBe('2v2');
+});
+
+test('#3000: the 2v2 tile of the tab Solo opens on one person and three bots, whatever stood there before, and the panel opens on it again @desktop @mobile', async ({ page }) => {
+  await boot(page);
+  await openPlay(page);
+  await clickTile(page, '#mode-team');
+  if (await page.evaluate(() => matchMedia('(any-pointer: fine)').matches)) {
+    await page.locator('.tm-place.bot').first().click();   // a second person from an earlier line-up
+    await page.locator('#tm-opts .chip', { hasText: 'WASD' }).click();
+    await expect(page.locator('.tm-place.bot')).toHaveCount(2);
+  }
+  await page.locator('#tm-back').click();
+  await clickTile(page, '#mode-team-solo');
+  await expect(page.locator('.tm-place.me')).toHaveCount(1);
+  await expect(page.locator('.tm-place.bot')).toHaveCount(3);
+  await page.locator('#tm-go').click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).lastPlayTile)).toBe('2v2-solo');
+  await page.locator('#menubtn').click();
+  await page.locator('#p-main').click();
+  await expect(page.locator('#m-team')).toBeVisible();
+  await page.locator('#tm-back').click();
+  await expect(tab(page, 'solo')).toHaveAttribute('aria-selected', 'true');
+  await expect(chosen(page)).toHaveAttribute('id', 'mode-team-solo');
 });

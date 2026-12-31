@@ -5,13 +5,16 @@ import { visibleFeatures } from './features';
 type History = Pick<Settings, 'playCounts' | 'lastPlayedMode' | 'lastPlayTile'>;
 export type AgainMode = Exclude<PlayHistoryMode, 'event'>;
 
+/** The modes that two people play on one device: a phone without a second input device locks them (#79, #3164). */
+export const needsTwoPeople = (mode: string): boolean => mode === '2p' || mode === 'tournament';
+
 /**
  * The mode the home screen's Again button repeats (#3080): the last played one, or null when there is none, when it was the weekly event
  * (it has its own button) or when it cannot be played here (`career: false`: Purist or no career port; `twoPlayers: false`: a phone
  * without a second input device).
  */
 export function againMode({ lastPlayedMode: mode }: Pick<History, 'lastPlayedMode'>, { career = true, twoPlayers = true } = {}): AgainMode | null {
-  return !mode || mode === 'event' || (mode === 'career' && !career) || (mode === '2p' && !twoPlayers) ? null : mode;
+  return !mode || mode === 'event' || (mode === 'career' && !career) || (!twoPlayers && needsTwoPeople(mode)) ? null : mode;
 }
 
 /**

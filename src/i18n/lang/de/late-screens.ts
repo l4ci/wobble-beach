@@ -136,6 +136,8 @@ export const deLateScreens = {
   'screens.ownProfile.visibility': "Ändern",
   "screens.friends.tabs": "Freundesliste",
   "screens.friends.tabFriends": "Freunde",
+  "screens.friends.tabInvite": "Einladen",
+  "screens.friends.inviteAction": "Freunde einladen",
   "screens.friends.requests": "Anfragen",
   "screens.friends.requestsCount": "Anfragen ({n})",
   "screens.friends.loading": "Deine Freunde werden geladen …",

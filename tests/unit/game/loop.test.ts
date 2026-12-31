@@ -43,6 +43,12 @@ it('clamps a long stall to 100 ms of simulation', () => {
   expect(r.alpha).toBeLessThan(1);
 });
 
+it('3152 a frame never runs more than 20 ticks and carries no backlog into the next one', () => {
+  const r = advanceClock(0, 100, 0.001);
+  expect(r).toEqual({ ticks: 20, acc: 0, alpha: 0 });
+  expect(advanceClock(0, 100, DT / 1.5 / 1.1).ticks).toBeLessThan(20);   // the fastest match, watched while it catches up
+});
+
 it('startLoop hands draw the alpha, or exactly 1 when interpolate() is false (frozen test clock)', () => {
   const run = (interpolate: boolean) => {
     const frames: ((t: number) => void)[] = [];

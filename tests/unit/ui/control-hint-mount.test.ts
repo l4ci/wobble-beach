@@ -113,4 +113,30 @@ describe('control hint mount', () => {
     expect(hint.el.classList.contains('off')).toBe(false);
     vi.useRealTimers();
   });
+  it('reports that it shows until it has faded, so the other hints can wait (#3158)', () => {
+    fakeDom();
+    vi.useFakeTimers();
+    const hint = mountControlHint();
+    expect(hint.showing()).toBe(false);
+    hint.flash(true);
+    expect(hint.showing()).toBe(true);
+    vi.advanceTimersByTime(3000);
+    // Still fading: a hint at the same place would cover it.
+    expect(hint.el.classList.contains('off')).toBe(true);
+    expect(hint.showing()).toBe(true);
+    vi.advanceTimersByTime(400);
+    expect(hint.showing()).toBe(false);
+    let touched = false;
+    hint.flash(true, () => touched);
+    vi.advanceTimersByTime(60_000);
+    expect(hint.showing()).toBe(true);
+    touched = true;
+    vi.advanceTimersByTime(500);
+    expect(hint.showing()).toBe(false);
+    // Bot against bot shows no hint, so nothing waits, not even after a hint that was cut short.
+    hint.flash(true);
+    hint.flash(false);
+    expect(hint.showing()).toBe(false);
+    vi.useRealTimers();
+  });
 });

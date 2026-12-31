@@ -1,5 +1,5 @@
 import { EVENT_CONTROL, showTile } from '../support/play-panel';
-import { pickSetupInput } from './menu-entry';
+import { allowLocalModes, pickSetupInput } from './menu-entry';
 import { openReplayFixture, openReplayListFixture, finishedReplays } from './replay-viewer-helpers';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import type { Daytime } from '../../src/data/daytime';
@@ -196,15 +196,8 @@ const openModes = async (page: Page) => {
 };
 /** Presses a tile of the open panel after its tab. */
 const pressTile = async (page: Page, selector: string) => { await showTile(page, selector); await click(page, `#m-sub ${selector}`); };
-// 2 players is locked on phone viewports without a second input device (#79): the mobile scenarios
-// play the split screen like a tablet with a mouse attached (only `any-hover` is reported,
-// `hasFine` stays as at load; the lock reads live).
-const allowTwoPlayer = (page: Page) => page.evaluate(() => {
-  const mm = window.matchMedia.bind(window);
-  window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
-});
 const openSetup = async (page: Page, mode: string) => {
-  if (mode === '2p') await allowTwoPlayer(page);
+  if (mode === '2p' || mode === 'tournament') await allowLocalModes(page);
   await openModes(page);
   await pressTile(page, `.modebtn[data-mode="${mode}"]`);
   await settleScene(page);
@@ -315,23 +308,23 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
     await expect(page.locator('#save-conflict[open]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // the home camera's 350ms tween must be over, or the poles stand wherever the tween was caught
-    await expect(page.locator('#m-quests-badge')).toBeVisible();
-    await expect(page.locator('#m-quests-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
+    await expect(page.locator('#m-quests')).toHaveAttribute('aria-label', /2/);
   } },
   { name: 'save-conflict-economy-live', preset: 'playerConflict', api: 'conflict-live', run: async (page) => {
     await expect(page.locator('#save-conflict[open] .sc-note')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
-    await expect(page.locator('#m-quests-badge')).toBeVisible();
-    await expect(page.locator('#m-quests-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
+    await expect(page.locator('#m-quests')).toHaveAttribute('aria-label', /2/);
   } },
   { name: 'save-conflict-confirm', preset: 'playerConflict', api: 'conflict', run: async (page) => {
     await click(page, '#save-conflict [data-keep="other"]');
     await expect(page.locator('#save-conflict [data-act="confirm"]')).toBeVisible();
     await page.addStyleTag({ content: '#toast{visibility:hidden}' });
     await tick(page, 30);   // see save-conflict
-    await expect(page.locator('#m-quests-badge')).toBeVisible();
-    await expect(page.locator('#m-quests-badge')).toHaveText('2');
+    await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
+    await expect(page.locator('#m-quests')).toHaveAttribute('aria-label', /2/);
   } },
   { name: 'device', preset: 'player', api: 'device', run: openKonto(/noch nicht mit dem Konto verbunden/) },
   // The session ended earlier: every account call answers 401 and the line asks for a new login.
@@ -722,8 +715,7 @@ export const SCENARIOS: Scenario[] = [
       } });
     },
     run: async page => {
-      await expect(page.locator('#m-quests-badge')).toHaveText('1');
-      await expect(page.locator('#m-quests-badge')).toBeVisible();
+      await expect(page.locator('#m-quests-badge.gold')).toBeVisible();
       await expect(page.locator('#m-quests')).toHaveAccessibleName(/1/);
       await openStats(page, 'ach');
       const wins = page.locator('#pf-ach [data-ach="wins"]'), rally = page.locator('#pf-ach [data-ach="rally"]');

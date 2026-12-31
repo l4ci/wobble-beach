@@ -239,7 +239,7 @@ for (const [path, id] of [['/profile/account', 'm-account'], ['/profile/invite',
   });
 }
 
-test('a first load of the old invite address reads and shows the friends list @desktop @mobile', async ({ page }) => {
+test('a first load of the old invite address opens the Invite tab and reads the friends list @desktop @mobile', async ({ page }) => {
   // The read needs the device's own secret, so the device is linked.
   const saves = linkedSaves(twoKontoDocs);
   // The session answer is held back: Friends must not open, and read nothing, before the player is known.
@@ -259,6 +259,8 @@ test('a first load of the old invite address reads and shows the friends list @d
   expect(reads).toBe(0);
   release();
   await expect(page.locator('#m-friends')).toBeVisible();
+  await expect(page.locator('#fr-tab-invite')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('#fr-tab-friends').click();
   await expect(page.locator('#fr-list .fr-row')).toContainText('Ada');
   expect(reads).toBeGreaterThan(0);
 });

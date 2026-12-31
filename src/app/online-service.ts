@@ -8,6 +8,7 @@ import { CONNECT_TIMEOUT_MS, FRIENDS_CAN_WATCH, SIGNAL_PATH, type IceServer, typ
 import { getLang, t } from '../i18n';
 import { QUICK_RULES, searchRules, type RuleInputs, type TeamRules } from '../config/rules';
 import { isPlaytest, playtestRules } from '../game/playtest';
+import { teamRoomRules } from '../game/team-match';
 import type { OnlineRating, TurnRefusal } from '../config/online-view';
 import { BRACKET, BRACKET_UNPAID, RANKED, UNRATED, TEAM_ROOM } from '../config/match-policy';
 import { onlineTeam, type TeamPlace } from '../config/team';
@@ -258,7 +259,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** Who may watch the match of the current room, as this host chose it (#2895). */
   const chosen = () => attempts.current().run(r => r.spectators);
-  const lineUpChanged = (team: TeamRules): void => { match.lineUp(team); d.changed(); };
+  const lineUpChanged = (team: TeamRules): void => { if (teamRoom) teamRoom = { ...teamRoom, team }; match.lineUp(team); d.changed(); };
   /** The host's handshake of a first link or a rematch: the hello carries the ticket's seed and id, or a fresh seed without one. */
   const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
     hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, onTeam: lineUpChanged, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
@@ -730,6 +731,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
 
   const api: OnlineService = {
+    hostTeam: () => { api.host(teamRoomRules(S.level)); },
     currentEvent: async () => events.current(),
     eventNow: events.now,
     endPause() { match.endPause(); d.changed(); },
@@ -743,15 +745,16 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     retry() { lastStart?.(); },
     lineUp({ place, level }) {
       const now = o.rules.team?.online, hs = attempts.current().run(r => r.hs);
-      if (!now || isLive(o.phase)) return;
+      if (!now || o.phase !== 'idle') return;   // a rematch keeps the line-up
       if (c.role === 'guest') { if (place !== undefined && hs?.role === 'guest') hs.shake.choose(place); return; }
       if (hs?.role === 'host') { hs.shake.setTeam({ place, level }); return; }
-      if (!teamRoom || place === now.seats[1]) return;   // nobody is here yet: the hello carries the choice
-      teamRoom = { ...teamRoom, team: onlineTeam(teamRoom.team!.v, { seats: [place ?? now.seats[0], now.seats[1]], level: level ?? now.level }) };
-      lineUpChanged(teamRoom.team!);
+      if (!teamRoom) return;
+      // Nobody is here yet: the hello carries the choice, and the place that waits for the guest is free to swap.
+      const [mine, theirs] = now.seats, seat = place ?? mine;
+      lineUpChanged(onlineTeam(teamRoom.team!.v, { seats: [seat, seat === theirs ? mine : theirs], level: level ?? now.level }));
     },
     host(rules, playlist) {
-      lastStart = () => api.host(rules, playlist);
+      lastStart = () => api.host(teamRoom ?? rules, playlist);   // a team room opens again with the last line-up
       reset();
       playtest = rules.moves !== undefined && !rules.team;
       const g = attempts.current();

@@ -48,20 +48,34 @@ test('pause-over opens the pause only after its quest notice has slid in @deskto
   await expect(page.locator('body')).toHaveAttribute('data-notice-at-pause', '1 notice, 0 running');
 });
 
-test('a notice over the pause leaves its title, players and buttons free (#3078) @desktop', async ({ page }, info) => {
-  await openPauseOver(page, info.timeout);
-  await expect(page.locator('#toast .toast-item')).toBeVisible();
-  for (const [width, height] of [[1280, 800], [1920, 1080], [844, 390], [390, 844], [320, 568]] as const) {
+/** At each window size every notice stays in the window and covers neither the title, the players nor a button of the pause. */
+async function expectPauseFree(page: Page, sizes: readonly (readonly [number, number])[]): Promise<void> {
+  for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     // The page takes a new window size in a later frame.
     await expect.poll(() => page.evaluate(() => { window.__tick(1); return document.body.clientHeight; })).toBe(height);
     const covered = await page.evaluate(() => {
-      const a = document.querySelector('#toast .toast-item')!.getBoundingClientRect();
+      const notices = [...document.querySelectorAll('#toast .toast-item')].map(el => el.getBoundingClientRect());
       const parts = [...document.querySelectorAll('#m-pause .ptitle, #m-pause .board button, #m-pause .board-body > *, #menubtn')].filter(el => el.getClientRects().length);
-      const hidden = parts.filter(el => { const b = el.getBoundingClientRect(); return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; });
-      return { parts: parts.length, inWindow: a.top >= 0 && a.bottom <= innerHeight, hidden: hidden.map(el => `${el.id || el.className} ${Math.round(a.top)}-${Math.round(a.bottom)}`) };
+      const hidden = notices.flatMap(a => parts.filter(el => { const b = el.getBoundingClientRect(); return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; })
+        .map(el => `${el.id || el.className} ${Math.round(a.top)}-${Math.round(a.bottom)}`));
+      return { parts: parts.length, inWindow: notices.every(a => a.top >= 0 && a.bottom <= innerHeight), hidden };
     });
     expect(covered.parts, `${width}x${height}`).toBeGreaterThan(4);
     expect({ ...covered, parts: 0 }, `${width}x${height}`).toEqual({ parts: 0, inWindow: true, hidden: [] });
   }
+}
+
+test('a notice over the pause leaves its title, players and buttons free (#3078) @desktop', async ({ page }, info) => {
+  await openPauseOver(page, info.timeout);
+  await expect(page.locator('#toast .toast-item')).toBeVisible();
+  await expectPauseFree(page, [[1280, 800], [1920, 1080], [844, 390], [390, 844], [320, 568]]);
+});
+
+test('two notices over the pause leave it free on a large window (#3185) @desktop', async ({ page }, info) => {
+  await openPauseOver(page, info.timeout);
+  // A second notice of the same size: the stack grows as it does for two real ones.
+  await page.locator('#toast .toast-item').evaluate(el => el.after(el.cloneNode(true)));
+  await expect(page.locator('#toast .toast-item')).toHaveCount(2);
+  await expectPauseFree(page, [[800, 600], [1024, 768], [1280, 800], [1920, 1080], [2560, 1440]]);
 });

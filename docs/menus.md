@@ -26,7 +26,7 @@ Bot-versus-bot shows End game; matches with humans show Give up.
 
 ## Quests
 
-Home shows [daily/weekly quests](quests.md), progress and gold. The Goals button in the home bottom navigation opens the quests and the achievements. Its gold badge counts the quests and achievements with gold to collect; without any there is no badge. Ranking beside it opens the leaderboard when the account service is on. Pause's Goals entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
+Home shows [daily/weekly quests](quests.md), progress and gold. The Goals button in the home bottom navigation opens the quests and the achievements. Its mark is a gold coin while a quest or an achievement has gold to collect, otherwise a yellow number: the quests of today and this week that are not finished. Once all are finished and collected it is a green check, with a clock before it while the last reward is saved. It is never red. Ranking beside it opens the leaderboard when the account service is on. Pause's Goals entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
 
 [Quest rules](quests.md) define mode eligibility, Custom minimum length, completed-match progress, explicit reward claims, saving/failure states and Purist visibility. Rewards require claiming; Purist hides the interface while progress continues.
 
@@ -37,6 +37,8 @@ A random tagline beneath the logo stays throughout each page visit, across menus
 ## Settings
 
 The top-right gear opens Settings from home, the play panel, match/tournament setup, bracket and online room. Back/Escape restores that view, preserving drafts, room and tournament. During matches it first pauses normally; Back returns to Pause, and only Resume continues play. Online pause deadlines/budget continue through Settings. If the room starts meanwhile, the editor stays open and the new match pauses normally. On a match result the gear sits left of the menu button, which keeps its icon and its corner until the player leaves the result.
+
+The play panel has the tabs Online, Solo and Local (and Playtest while one runs). Solo holds Vs Bot, Career, Bonus Run, 2v2 (one person with three bots) and Bot vs Bot; Local holds 1v1, 2v2 and the tournament; Online holds Quick match, Ranked, Invite a friend, 2v2 (a room with a code) and the tournament between devices. A phone without a gamepad locks 1v1. Local 2v2 stays open there: one person plays with three bots, and a second person joins with a gamepad.
 
 Paused local two-player/tournament matches allow separate participant-input selection. Exclusively assigned devices are disabled; changes affect match seats, preserving saved profile preferences.
 

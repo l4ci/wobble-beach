@@ -1,23 +1,19 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 import { settleHome } from '../visual/menu-entry';
 
-test('quest help is the shared help tip: hover, tap, Enter and Escape; completed quests keep the button', async ({ page }) => {
+test('a tap on the row opens its help inside the row and a second one closes it, also with Enter; completed quests keep it', async ({ page }) => {
   await openQuest(page, 'quests-help-completed', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  const button = frame.locator('[data-quest-row] .helpbtn'), panel = frame.locator('[data-quest-row] .helppanel');
+  const button = frame.locator('[data-quest-row] .quest-hit'), panel = frame.locator('[data-quest-row] .quest-more');
   await expect(frame.locator('[data-quest-row]')).toHaveAttribute('data-quest-status', 'credited');
-  await expect(panel).toBeHidden();
-  await button.hover();
-  await expect(panel).toBeVisible();
-  await page.mouse.move(2, 2);
   await expect(panel).toBeHidden();
   await button.click();
   await page.mouse.move(2, 2);
   await expect(panel).toBeVisible();
-  await page.keyboard.press('Escape');
+  await button.click();
   await expect(panel).toBeHidden();
   await button.focus();
   await page.keyboard.press('Enter');
@@ -29,40 +25,40 @@ test('quest help is the shared help tip: hover, tap, Enter and Escape; completed
 test('quest help draws 20px crossed icons for the modes where the quest does not count', async ({ page }) => {
   await openQuest(page, 'quests-help-bot', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  await frame.locator('[data-quest-row] .helpbtn').click();
-  const icons = frame.locator('[data-quest-row] .helppanel .hp-list .mode-cross');
+  await frame.locator('[data-quest-row] .quest-hit').click();
+  const icons = frame.locator('[data-quest-row] .quest-more .hp-list .mode-cross');
   await expect(icons).toHaveCount(4);
   const box = await icons.first().boundingBox();
   expect(Math.round(box!.width)).toBe(20);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li')).toHaveText(['2 Spieler', 'Turnier', 'Online', 'Bot vs Bot']);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('15 Punkten pro Satz');
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li')).toHaveText(['1 gegen 1', 'Turnier', 'Online', 'Bot vs Bot']);
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).toContainText('15 Punkten pro Satz');
 });
 
 test('a standard quest names the mild Custom rules it accepts instead of crossing Custom rules (#1946)', async ({ page }) => {
   await openQuest(page, 'quests-help-standard', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  await frame.locator('[data-quest-row] .helpbtn').click();
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li[data-mode="custom"]')).toHaveCount(0);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('Mondsprung');
+  await frame.locator('[data-quest-row] .quest-hit').click();
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li[data-mode="custom"]')).toHaveCount(0);
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).toContainText('Mondsprung');
 });
 
 test('a points quest says Custom matches count and lists no Custom mode as crossed (#2587)', async ({ page }) => {
   await openQuest(page, 'quests-help-points', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  await frame.locator('[data-quest-row] .helpbtn').click();
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li[data-mode="custom"]')).toHaveCount(0);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('beliebigen Einstellungen');
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).not.toContainText('15 Punkten');
+  await frame.locator('[data-quest-row] .quest-hit').click();
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li[data-mode="custom"]')).toHaveCount(0);
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).toContainText('beliebigen Einstellungen');
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).not.toContainText('15 Punkten');
 });
 
 test('the help says how a Bonus Run counts: one win, one match, or not at all (#3099)', async ({ page }) => {
   for (const [kind, line, crossed] of [['standard', 'zählt als ein Sieg', 0], ['completed', 'zählt als ein Match', 0], ['custom', null, 1], ['points', null, 0]] as const) {
     await openQuest(page, `quests-help-${kind}`, '&verify=off');
     const panel = page.frameLocator('iframe[aria-label$="· closed"]').locator('[data-quest-row]').first();
-    await panel.locator('.helpbtn').click();
-    await expect(panel.locator('.helppanel .hp-list li[data-mode="run"]')).toHaveCount(crossed);
-    await expect(panel.locator('.helppanel .hp-run')).toHaveCount(line ? 1 : 0);
-    if (line) await expect(panel.locator('.helppanel .hp-run')).toContainText(line);
+    await panel.locator('.quest-hit').click();
+    await expect(panel.locator('.quest-more .hp-list li[data-mode="run"]')).toHaveCount(crossed);
+    await expect(panel.locator('.quest-more .hp-run')).toHaveCount(line ? 1 : 0);
+    if (line) await expect(panel.locator('.quest-more .hp-run')).toContainText(line);
   }
 });
 
@@ -183,11 +179,14 @@ test('quest matrix verifies both periods and all progress phases', async ({ page
     await expect(page.locator(`#expectations [data-state="${phase}"]`), id).toHaveAttribute('data-status', 'pass');
     await expect(frame.getByRole('tablist')).toHaveClass('tabrow');
     await expect(frame.getByRole('tabpanel').getByRole('list')).toHaveCount(1);
-    const progress = frame.getByRole('progressbar').first();
-    await expect(progress).toHaveAttribute('aria-valuemin', '0');
-    await expect(progress).toHaveAttribute('aria-valuemax', /\d+/);
-    await expect(progress).toHaveAttribute('aria-valuenow', /\d+/);
-    await expect(progress).toHaveAttribute('aria-label', /.+/);
+    if (phase === 'credited' || phase === 'complete-pending') await expect(frame.getByRole('progressbar')).toHaveCount(0);   // a quiet row has no bar (#3179)
+    else {
+      const progress = frame.getByRole('progressbar').first();
+      await expect(progress).toHaveAttribute('aria-valuemin', '0');
+      await expect(progress).toHaveAttribute('aria-valuemax', /\d+/);
+      await expect(progress).toHaveAttribute('aria-valuenow', /\d+/);
+      await expect(progress).toHaveAttribute('aria-label', /.+/);
+    }
     await expect(page.locator('#diagnostics')).toHaveText('');
     if (phase === 'open' && id.includes('daily')) {
       await frame.locator('#m-quests-screen').screenshot({ path: test.info().outputPath(`quests-${size}.png`) });
@@ -251,8 +250,8 @@ for (const locale of ['de', 'en']) {
       const geometry = await dialog.evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
       expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
       expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
-      await frame.locator('[data-quest-row]:nth-child(2) .helpbtn').click();
-      const panel = frame.locator('[data-quest-row]:nth-child(2) .helppanel');
+      await frame.locator('[data-quest-row]:nth-child(2) .quest-hit').click();
+      const panel = frame.locator('[data-quest-row]:nth-child(2) .quest-more');
       await expect(panel).toBeVisible();
       await expect(panel.locator('.hp-cust')).toContainText(locale === 'de' ? '15 Punkte' : '15 points');
       expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
@@ -367,11 +366,12 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
         quest: { x: quest.x, y: quest.y, width: quest.width, height: quest.height },
         gap: quest.left - go.right,
         viewportBottom: innerHeight, questBottom: quest.bottom,
-        badgeCount: badge && !badge.hidden ? Number(badge.textContent) : null,
+        badge: badge && !badge.hidden ? { width: badge.offsetWidth, height: badge.offsetHeight, kind: badge.className } : null,
       };
     });
     console.log('QUEST_ENTRY_METRIC', viewport, JSON.stringify(metrics));
-    await expect(frame.locator('#m-quests-badge')).toHaveText('2');
+    expect(metrics.badge).toMatchObject({ kind: 'gold' });
+    await expect(frame.locator('#m-quests-badge')).toHaveText('');
     await expect(frame.locator('#m-quests')).toHaveAccessibleName('Ziele · 2 Belohnungen abzuholen');
     expect(metrics.quest.width).toBeGreaterThanOrEqual(44);
     expect(metrics.quest.height).toBeGreaterThanOrEqual(44);
@@ -381,26 +381,42 @@ for (const viewport of ['320x568', '390x844', '844x400', '1280x800']) {
   });
 }
 
-test('the badge of Goals adds quests and achievements, in gold with readable numbers (#3085)', async ({ page }) => {
-  await openQuest(page, 'home-menu-badges');
-  for (const [state, text] of [['goals-both', '18'], ['goals-achievements', '16']] as const) {
-    await expect(page.locator(`#expectations li[data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-    const badge = page.frameLocator(`iframe[aria-label$="· ${state}"]`).locator('#m-quests-badge');
-    await expect(badge).toHaveText(text);
-    const paint = await badge.evaluate(el => {
-      const rgb = (c: string) => c.match(/\d+/g)!.slice(0, 3).map(Number);
-      const lum = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
-      const s = getComputedStyle(el), a = lum(rgb(s.backgroundColor)), b = lum(rgb(s.color));
-      return { bg: s.backgroundColor, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
-    });
-    expect(paint.bg).toBe('rgb(240, 160, 0)');
-    // The number on gold reads as well as body text (WCAG AA, 4.5:1).
-    expect(paint.contrast).toBeGreaterThanOrEqual(4.5);
-  }
+/** The look of the mark on Goals: its box, the box and fill of its drawing, and the contrast of its ink. */
+const goalsMark = (badge: Locator) => badge.evaluate((el: HTMLElement) => {
+  const rgb = (c: string) => c.match(/\d+/g)!.slice(0, 3).map(Number);
+  const lum = (c: number[]) => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  const ring = el.querySelector('.gold-icon circle'), box = el.getBoundingClientRect(), draw = (ring ?? el).getBoundingClientRect(), s = getComputedStyle(el);
+  const fill = ring ? getComputedStyle(ring).fill : s.backgroundColor, a = lum(rgb(fill)), b = lum(rgb(s.color));
+  // The box of the ring leaves out its stroke of 2 units, 1 on each side.
+  const scale = box.height / el.offsetHeight, stroke = ring ? 2 * 26.4 / 24 * scale : 0;
+  return { kind: el.className, text: el.textContent, width: el.offsetWidth, height: el.offsetHeight, drawn: (draw.width + stroke) / scale, fill, contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
 });
 
-test('the Goals entry has a badge only for gold to collect, and is away in Purist', async ({ page }) => {
-  for (const state of ['badge', 'no-profile', 'purist']) {
+for (const viewport of ['390x844', '1280x800']) {
+  test(`the mark on Goals: coin, yellow number, clock and check ${viewport} (#3176)`, async ({ page }) => {
+    const marks = [
+      ['claims', 'gold', '', 'rgb(240, 160, 0)', '2 rewards to claim'],
+      ['badge', 'open', '6', 'rgb(255, 210, 31)', '6 open quests'],
+      ['saving', 'saving', '', 'rgb(255, 210, 31)', 'Complete · saving'],
+      ['done', 'done', '', null, 'All quests done'],
+    ] as const;
+    for (const [state, kind, text, fill, name] of marks) {
+      const frame = await openQuest(page, `quests-home-${state}`, `&locale=en&viewport=${viewport}`);
+      await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
+      const look = await goalsMark(frame.locator('#m-quests-badge'));
+      console.log('GOALS_MARK', viewport, state, JSON.stringify(look));
+      expect(look).toMatchObject({ kind, text, width: 22, height: 22, ...(fill ? { fill } : {}) });
+      // Every mark fills the same 22 px, and its ink reads as well as body text (WCAG AA, 4.5:1). None is red.
+      expect(look.drawn).toBeCloseTo(22, 0);
+      expect(look.contrast).toBeGreaterThanOrEqual(4.5);
+      expect(look.fill).not.toBe('rgb(255, 75, 58)');
+      await expect(frame.locator('#m-quests')).toHaveAccessibleName(`Goals · ${name}`);
+    }
+  });
+}
+
+test('the Goals entry has no mark without a profile, and is away in Purist', async ({ page }) => {
+  for (const state of ['no-profile', 'purist']) {
     const frame = await openQuest(page, `quests-home-${state}`, '&viewport=390x844');
     await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
     await expect(frame.locator('#m-quests-badge')).toBeHidden();
@@ -420,7 +436,7 @@ for (const viewport of ['320x568', '390x844', '844x400']) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const frame = await openQuest(page, `quests-home-${state}`, `&viewport=${viewport}`);
       await expect(page.locator(`#expectations [data-state="${state}"]`)).toHaveAttribute('data-status', 'pass');
-      await expect(frame.locator('#m-quests-badge')).toHaveText('2');
+      await expect(frame.locator('#m-quests-badge.gold .gold-icon')).toBeVisible();
       const facts = await frame.locator('#m-quests').evaluate(el => {
         const button = el.getBoundingClientRect();
         const badge = document.getElementById('m-quests-badge')!.getBoundingClientRect();
@@ -506,8 +522,8 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
           text: el.textContent };
       });
       console.log('QUEST_COUNTDOWN_METRIC', locale, viewport, JSON.stringify(metrics));
-      // The computed size is in the menu's own lengths, so it is 13px at every menu factor (#2725).
-      expect(metrics.font).toBeCloseTo(13, 1);
+      // The computed size is in the menu's own lengths, so it is 14px at every menu factor (#2725); 14px since the calm list (#3179).
+      expect(metrics.font).toBeCloseTo(14, 1);
       expect(metrics.overflow).toBe(0);
       expect(metrics.fits).toBe(true);
       const units: Record<string, string> = { de: '6T 10Std 55Min', en: '6d 10h 55m', es: '6d 10h 55min', it: '6g 10h 55min', pl: '6d 10godz 55min', fr: '6j 10h 55min', tr: '6g 10sa 55dk', da: '6d 10t 55min' };
@@ -515,7 +531,7 @@ for (const locale of ['de', 'en', 'es', 'it', 'pl', 'fr', 'tr', 'da']) {
       await frame.locator('[data-tab="daily"]').click();
       await expect(reset).toHaveAttribute('data-quest-reset', 'daily');
       await expect(reset).not.toContainText(':');
-      expect(await reset.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(13, 1);
+      expect(await reset.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(14, 1);
     });
   }
 }

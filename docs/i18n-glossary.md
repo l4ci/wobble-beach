@@ -13,8 +13,9 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Game name | Wobble Beach | Wobble Beach | Never translated. |
 | Start button on the main menu | SPIELEN | PLAY | Verb, upper case. The same word starts every match; see "One word per concept". |
 | Solo mode group | Allein | Solo | Tab of the play panel. |
-| Local mode group | Zu zweit | Two players | Tab of the play panel. |
-| Two players on one device | 2 Spieler | 2 Players | Sub text: "On one device". |
+| Local mode group | Lokal | Local | Tab of the play panel. It names where you play; its tiles name how many play. |
+| One against one on one device | 1 gegen 1 | 1v1 | Tooltip: "Two players, one device". |
+| Two against two | 2 gegen 2 | 2v2 | Tiles in the tabs Solo, Local and Online. Tooltips: "You and three bots" in Solo, "Friends and bots, one device" in Local. |
 | Bot match | Gegen Bot | Vs Bot | Human against a computer player. |
 | Bot against bot | Bot vs Bot | Bot vs Bot | Watch only. |
 | Bot levels | Leicht · Mittel · Schwer | Easy · Medium · Hard | Level names, also used in quests. |

@@ -11,7 +11,6 @@ export const esQuestsLate = {
   'quests.unsupported': 'No se pueden cargar estas misiones. Tu progreso sigue a salvo.',
   'quests.error': 'Aún no se ha guardado. Tu progreso espera otro intento.',
   'quests.retry': 'Volver a guardar',
-  'quests.pending': 'Completada · guardando',
   'quests.credited': '+{n} de oro recibido',
   'quests.gold': '+{n} de oro',
   'quests.dailyReset': "Nuevas misiones diarias en {time}",

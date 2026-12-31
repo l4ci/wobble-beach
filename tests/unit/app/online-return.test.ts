@@ -440,7 +440,7 @@ it('there is one page certificate: the one a returned page adopts is the one its
   return expect(pageCertificate()).resolves.toBe(adopted);
 });
 
-it('an online match loads its own code and the way back together (#2964)', () => {
+it('an online match loads its own code, its end screen and the way back together (#2964)', () => {
   const wire = Object.values(import.meta.glob<string>('../../../src/app/wire/online.ts', { eager: true, query: '?raw', import: 'default' }))[0]!;
-  expect(/matchCode: \(\) => Promise\.all\(\[([^\]]+)\]\)/.exec(wire)?.[1]).toBe('onlineCode.load(), h.returns.load()');
+  expect(/matchCode: \(\) => Promise\.all\(\[([^\]]+)\]\)/.exec(wire)?.[1]).toBe('onlineCode.load(), h.matchScreens.onlineEnd.load(), h.returns.load()');
 });

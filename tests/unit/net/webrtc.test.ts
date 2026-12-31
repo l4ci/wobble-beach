@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NetMsg } from '../../../src/net/protocol';
-import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, ICE_WEAK_MS, type ConnectCommon, type ConnectOptions, type RejoinOptions } from '../../../src/net/webrtc';
+import { connectPeer, fingerprintOf, ICE_DISCONNECTED_GRACE_MS, ICE_WEAK_MS, PEER_BURST, PEER_RATE, type ConnectCommon, type ConnectOptions, type RejoinOptions } from '../../../src/net/webrtc';
 import { FakeDataChannel, fakeSignaling, FakePeerConnection, type ConnectOverrides, type FakeSignaling } from './fake-webrtc';
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -489,6 +489,23 @@ describe('PeerLink', () => {
     off();
     pc.channel!.receive('{"t":"ping","n":1}');
     expect(got).toEqual([{ t: 'ping', n: 1 }, { t: 'checksum', tick: 30, sum: 1, inputs: 2 }]);
+  });
+
+  it('clear order of pause messages: the link', async () => {
+    const { pc, link } = await connected();
+    let got = 0, closed = 0;
+    link.channel.onMessage(() => got++);
+    link.onClose(() => closed++);
+    const say = (count: number) => { for (let n = 0; n < count; n++) pc.channel!.receive('{"t":"pause-point","match":1}'); };
+    say(PEER_BURST);
+    for (let s = 0; s < 10; s++) { vi.advanceTimersByTime(1000); say(PEER_RATE); }
+    expect([got, closed]).toEqual([PEER_BURST + 10 * PEER_RATE, 0]);
+    vi.advanceTimersByTime(60_000);
+    say(PEER_BURST);
+    expect(closed).toBe(0);
+    got = 0;
+    say(2);
+    expect([got, closed, pc.closed]).toEqual([0, 1, true]);
   });
 
   it('closes the signaling once connected, calls onClose when the channel closes, and close() closes the PeerConnection', async () => {

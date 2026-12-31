@@ -127,11 +127,11 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
   const { menu } = h.menu;
   const { inputApi } = h;
   const { hud } = h.matchScreens;
-  /** Per tick (#2164): a match is on screen (no menu, replay, game-over board or tournament overview) on a portrait phone. */
+  /** Per tick (#2164): a match is on screen (no menu, replay, game-over board or tournament overview) on a portrait phone, and the control hint has gone (#3158). */
   const renderRotateHint = (): void => {
     // The debug harness keeps it off, like bot reactions, so the portrait mobile scenes stay fixed; the catalog case shows it.
     const inMatch = !h.match.debug.on && !S.replayPlayer && !menu.menuOpen() && matchLiveness(S).live;
-    h.matchScreens.rotateHint.update(inMatch, hud.size() === 'phone' && hud.portrait());
+    h.matchScreens.rotateHint.update(inMatch && !h.matchScreens.controlHint.showing(), hud.size() === 'phone' && hud.portrait());
   };
   return createFrame({
     scenery: { clouds: CLOUDS, glitter: GLITTER, sandTex },
@@ -152,7 +152,7 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
     screenCamera: h.routing.screenCamera,
     sceneryView: h.routing.sceneryView,
     homeView: () => { const { width, height } = h.routing.menuSceneLayout.home(); return { width, height, camera: h.routing.homeCamera.target() }; },
-    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, openMatch: h.match.deps.openMatch, renderGameOver: () => { h.matchScreens.gameOver.render(); renderRotateHint(); }, renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.matchScreens.matchViewers.render(matchViewers(app, h.online.online.service?.viewers())); h.settingsUi.update(); }, ctx: ctx(),
+    app, visibleScreen: () => menu.menuOpen() ? h.routing.router.visible() : null, input: inputApi, sinks: h.match.sinks, openMatch: h.match.deps.openMatch, renderGameOver: () => { h.matchScreens.gameOver.render(); renderRotateHint(); }, renderOnlineOverlays: () => { h.settingsUi.syncLifecycle(); menu.syncButton(); h.matchScreens.onlineEnd.handle.render(); h.matchScreens.onlinePause.render(); h.matchScreens.quickBar.render(); h.matchScreens.linkStatus.render(); h.matchScreens.matchViewers.render(matchViewers(app, h.online.online.service?.viewers())); h.settingsUi.update(); }, ctx: ctx(),
     // Per tick: update the tilt buttons and the hint variant (idempotent, writes only on change)
     syncTiltUi() {
       const wanted = inputApi.tilt.wanted();

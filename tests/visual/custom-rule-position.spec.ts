@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
-import { openPlay } from './menu-entry';
+import { allowLocalModes, openPlay } from './menu-entry';
 import { PRESETS } from './presets';
 import { installMenuPad } from '../support/menu-pad';
 
@@ -15,6 +15,7 @@ for (const [screen, chip, dropdown, scroller] of [
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedPage(page, { preset: PRESETS.playerGold });
     await page.goto('/dist/index.html');
+    await allowLocalModes(page);
     await openPlay(page);
     if (screen === 'online') {
       await clickTile(page, '#oc-friend');
@@ -140,6 +141,31 @@ test('the arena list with pictures works with keyboard and gamepad @desktop', as
   await expect(combo).toHaveAttribute('aria-expanded', 'false');
   await expect(combo).toHaveText(names[8]);
   await expect(page.locator('#m-step2')).toBeVisible();
+});
+
+test('a gamepad changes the rule tab and the bar stays in view (#3181) @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedPage(page, { preset: PRESETS.playerGold });
+  const pad = await installMenuPad(page);
+  await page.goto('/dist/index.html'); await openPlay(page);
+  await clickTile(page, '.modebtn[data-mode="bot"]');
+  await page.locator('#c-rules button').last().click();
+  const environment = page.locator('#tab-cu-environment');
+  const place = () => environment.evaluate(tab => {
+    const area = tab.closest('.cv')!.getBoundingClientRect(), bar = tab.closest('.tab-head')!.getBoundingClientRect(), panel = document.getElementById(tab.getAttribute('aria-controls')!)!.getBoundingClientRect();
+    return { bar: bar.top - area.top, gap: panel.top - bar.bottom };
+  });
+  await page.locator('#m-step2').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.locator('#tab-cu-basic').evaluate(el => { el.focus({ preventScroll: true }); });
+  await pad.tap(15); await expect(environment).toBeFocused();
+  const before = await place();
+  expect(before.bar, 'the bar sticks').toBeLessThanOrEqual(1);
+  await pad.tap(0);
+  await expect(environment).toHaveAttribute('aria-selected', 'true'); await expect(environment).toBeFocused();
+  const after = await place();
+  expect(Math.abs(after.bar - before.bar), JSON.stringify({ before, after })).toBeLessThanOrEqual(3);
+  expect(Math.abs(after.gap), JSON.stringify({ before, after })).toBeLessThanOrEqual(2);
 });
 
 test('the arena list with pictures works by touch @mobile', async ({ page }) => {

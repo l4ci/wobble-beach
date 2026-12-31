@@ -81,6 +81,7 @@ const ACCOUNT_STATUS: Record<Exclude<AccountView['status'], 'idle'>, KontoStatus
   error: st('error', 'error'),
   email: st('error', 'email'),
   'save-choice-pending': st('warn', 'save-choice-pending', { action: 'resolve' }),
+  'unsent-changes': st('warn', 'unsent-changes'),
   'invalid-link': st('error', 'invalid-link'),
   'wrong-browser': st('error', 'wrong-browser'),
   'wrong-code': st('error', 'wrong-code'),
@@ -128,7 +129,8 @@ export function kontoModel(view: AccountView, saves: AccountSaveView | undefined
   }
   if (view.status === 'invalid-link' || view.status === 'wrong-browser') return { ...base, form: 'resend', status: ACCOUNT_STATUS[view.status] };
   const status = view.status === 'save-choice-pending' && saves?.status === 'conflict'
-    ? ACCOUNT_STATUS['save-choice-pending'] : saveStatus(saves);
+    ? ACCOUNT_STATUS['save-choice-pending']
+    : view.status === 'unsent-changes' ? ACCOUNT_STATUS['unsent-changes'] : saveStatus(saves);
   return { ...base, form: 'hidden', status };
 }
 

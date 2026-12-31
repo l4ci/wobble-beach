@@ -19,6 +19,10 @@ Short matches: Custom below 15 points/set prorates participation and win bonuses
 
 Local two-player: a side with no input throughout the match earns no XP/gold; the other earns normally. Streaks never apply here.
 
+
+
+Two against two (2v2), local or online, pays no XP and no gold and does not count for quests.
+
 ## Weekend Bonus
 
 Matches starting Saturday 00:00 UTC through Monday 00:00 UTC pay 2 times match XP/gold, including streaks, after bot/streak factors. Account matches use server-ticket issuance time; without a ticket, use device UTC at start. The factor lasts through match end. Quest, achievement, level, invitation, career, first-win and tournament podium gold stay unchanged. Main/play menus show a small tilted "Weekend ×2" sticker. Tapping shows doubled rewards, Saturday/Sunday UTC and a live countdown (#1968). Results label the extra "Weekend Bonus". Purist hides these displays; payouts continue.

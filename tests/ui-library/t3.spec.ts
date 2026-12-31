@@ -153,7 +153,7 @@ test('PLAY panel: every tile is a native button and emits its mode, whatever its
     if (await frame.locator('#m-sub').isHidden()) await openCase(page, 'mode-select');
   }
   const locked = await openCase(page, 'mode-select-two-player-locked');
-  await expect(locked.locator('button.modebtn[data-mode="2p"]')).toHaveAttribute('aria-disabled', 'true');
+  for (const mode of ['2p', 'tournament']) await expect(locked.locator(`button.modebtn[data-mode="${mode}"]`)).toHaveAttribute('aria-disabled', 'true');
 });
 
 for (const viewport of ['844x390', '740x360', '640x360']) {
@@ -741,7 +741,8 @@ for (const state of ['claims-open', 'claims-server', 'claims-pending', 'claims-u
     const count = state === 'claims-open' ? 16 : state === 'claims-server' ? 1 : 0;
     if (count) {
       await expect(badge).toBeVisible();
-      await expect(badge).toHaveText(String(count));
+      await expect(badge.locator('.gold-icon')).toBeVisible();
+      await expect(badge).toHaveText('');
       await expect(entry).toHaveAccessibleName(`${t('quests.title')} · ${t('quests.claimCount', { n: count })}`);
     } else {
       await expect(badge).toBeHidden();

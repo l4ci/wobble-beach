@@ -18,7 +18,7 @@ export type TurnRefusal = 'address' | 'global';
 export type OnlineFailure = 'not-found' | 'full' | 'no-direct' | 'version' | 'closed' | 'room-expired' | 'queue-full' | 'nobody' | 'other' | 'event-expired' | 'event-unavailable' | 'signin' | 'ranked' | 'ranked-turbo' | 'unreachable';
 
 /** What a side shows the other (`Cosmetics` of net/protocol); the UI never imports net or game. */
-export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null }
+export interface OnlineLook { name: string; color: string; /** Display-only peer claim; `XX` = unknown. */ country: string; /** null = unknown. */ level: number | null; /** What the room of two against two draws (#3000). */ skin?: { id: string; parts?: string[] } }
 
 /** Live view of `game/state.ts` `OnlineState`: the way to the other side, the host's rules, both looks and the match end. */
 export interface OnlineAfkSide { readonly warning: boolean; readonly left: number }

@@ -108,14 +108,6 @@ function followPanel(host: HTMLElement): void {
   if (scroller) { sizes.observe(scroller); scroller.addEventListener('scroll', place, { passive: true }); }
 }
 
-/** A new tab starts at its top: rows that are already above the place where the bar sticks scroll back to just below it. */
-function startAtTop(host: HTMLElement, panel: HTMLElement): void {
-  const head = host.closest<HTMLElement>('.tab-head'), scroller = host.closest('.cv, .board-body');
-  if (!head || !scroller) return;
-  const bar = head.getBoundingClientRect().height, hidden = scroller.getBoundingClientRect().top + bar - panel.getBoundingClientRect().top;
-  if (hidden > 0) scroller.scrollTop -= hidden * head.offsetHeight / bar;
-}
-
 function renderTabs(prefix: string, rules: CustomRules): void {
   const host = $(`tabs-${prefix}`);
   const groups = Object.keys(GROUPS) as RuleTab[];
@@ -127,7 +119,7 @@ function renderTabs(prefix: string, rules: CustomRules): void {
   }
   const select = (group: RuleTab): void => {
     activeTabs.set(host, group);
-    tabRow(host, groups.map(id => ({ id, label: t(`menu.setup.tab.${id}`), elId: `tab-${prefix}${id}`, controls: `panel-${prefix}${id}` })), group, id => { select(id as RuleTab); startAtTop(host, $(`panel-${prefix}${id}`)); });
+    tabRow(host, groups.map(id => ({ id, label: t(`menu.setup.tab.${id}`), elId: `tab-${prefix}${id}`, controls: `panel-${prefix}${id}` })), group, id => select(id as RuleTab));
     host.setAttribute('aria-label', t('menu.setup.rules'));
     host.setAttribute('data-pad-tabs', '');
     if (group === 'environment') arenaPreview($(`pv-${prefix}arena`), rules.arena, rules.daytime);

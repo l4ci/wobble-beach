@@ -27,6 +27,7 @@ import type { Destinations } from '../navigation/destinations';
 import type { AppCore } from '../core';
 import type { WatchLook } from '@wobble/shared/protocol';
 import type { AccountGroup } from './account';
+import { loadTeamRoom } from '../../ui/screens/online-status';
 
 /** The way back into an online match whose page was closed (#2964). Its code loads with the match code, or at the start when a match is stored. */
 export interface ReturnLoader { at: AppReturns | null; load(): Promise<void>; stored(): string | null }
@@ -50,7 +51,7 @@ export interface OnlineInputs {
   match: Pick<MatchGroup, 'navigation' | 'debug' | 'deps' | 'seasonCalendar' | 'session' | 'lifecycle' | 'tickets'>;
   input: Pick<InputGroup, 'settingsUi' | 'inputApi'>;
   menu: Pick<MenuGroup, 'menu'>;
-  matchScreens: Pick<MatchScreens, 'showControlHint'>;
+  matchScreens: Pick<MatchScreens, 'showControlHint' | 'onlineEnd'>;
   menuScreens: Pick<MenuScreens, 'onlineStatus' | 'modeSelect' | 'mainMenu'>;
   profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice' | 'cupScreen' | 'bonusRunScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
@@ -84,8 +85,8 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
     leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
     app,
-    matchCode: () => Promise.all([onlineCode.load(), h.returns.load()]), returns: () => h.returns.at,
-    playtestCode: () => loadPlaytestCode(h.input.inputApi, S), teamCode: () => loadTeamCode(h.input.inputApi, S),
+    matchCode: () => Promise.all([onlineCode.load(), h.matchScreens.onlineEnd.load(), h.returns.load()]), returns: () => h.returns.at,
+    playtestCode: () => loadPlaytestCode(h.input.inputApi, S), teamCode: () => Promise.all([loadTeamCode(h.input.inputApi, S), loadTeamRoom()]),
     allowTurn: !debug.stunOnlyIce,
     rng: mathRng, seasons: h.match.seasonCalendar.local, now: () => performance.now(), wallNow: () => Date.now(),
     skinParts: pendingAllSkinParts,
@@ -151,5 +152,5 @@ function createOnlineActions(h: OnlineInputs & Pick<OnlineGroup, 'online' | 'eve
     set: r => onlineMatch(h.core.host.app).setReach(r),
     changed: () => { const modes = h.menuScreens.modeSelect; if (!modes.el.hidden) modes.render(); renderLeaderboard(h); },
   });
-  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), join: (c, v) => { const { dest } = h.destination; const viaLink = v || dest.view.offeredRoom === c; dest.dispatch({ kind: 'offer-dropped' }); svc().join(c, viaLink); }, challenge: room => svc().challenge(room), quick: (playlist, playtest) => svc().quick(playlist, playtest), ranked: mode => svc().ranked(mode), start: () => svc().start(), rematch: playlist => { h.match.session.noteOnlinePlaytest(false); svc().rematch(playlist); }, playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { h.match.session.noteOnlinePlaytest(true); svc().leave(); }, giveUp: () => svc().giveUp(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
+  return { retry: () => svc().retry(), retryReach: () => reach.retry(), endPause: () => svc().endPause(), host: (r, playlist) => svc().host(r, playlist), hostTeam: () => svc().hostTeam(), join: (c, v) => { const { dest } = h.destination; const viaLink = v || dest.view.offeredRoom === c; dest.dispatch({ kind: 'offer-dropped' }); svc().join(c, viaLink); }, challenge: room => svc().challenge(room), quick: (playlist, playtest) => svc().quick(playlist, playtest), ranked: mode => svc().ranked(mode), start: () => svc().start(), lineUp: change => svc().lineUp(change), rematch: playlist => { h.match.session.noteOnlinePlaytest(false); svc().rematch(playlist); }, playBotWhileWaiting: () => svc().playBotWhileWaiting(), leave: () => { h.match.session.noteOnlinePlaytest(true); svc().leave(); }, giveUp: () => svc().giveUp(), currentEvent: () => svc().currentEvent(), eventNow: h.eventNow };
 }

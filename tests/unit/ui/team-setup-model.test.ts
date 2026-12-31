@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assign, controlsFor, dropLostPads, join, lineUpOf, ownerOf, startLineUp, ON_SCREEN, type LineUp, type TeamControl } from '../../../src/ui/screens/team-setup-model';
+import { assign, controlsFor, dropLostPads, join, lineUpOf, ownerOf, startLineUp, type LineUp, type TeamControl } from '../../../src/ui/screens/team-setup-model';
+import { ON_SCREEN } from '../../../src/config/team';
 
 const DESK = controlsFor({ phone: false, tilt: false, pads: [0, 1] }), PHONE = controlsFor({ phone: true, tilt: true, pads: [0] });
 /** Who plays from left to right on the screen, as `person:control`. */

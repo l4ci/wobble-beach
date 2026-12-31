@@ -113,8 +113,9 @@ export function handleSimEvents(events: readonly SimEvent[], s: EffectSinks): vo
         showScoreFx(hud, idx);
         // Only the gift against a bot has its own texts: they name the bot.
         const lost = s.lost(idx), gift = s.mode() === 'bot' ? 'playerGift' : 'gift2p';
-        const list = greedy ? touchQuips(lost ? 'botGreedy' : gift, s.maxTouches?.((1 - idx) as Side) ?? DEFAULT_MAX_TOUCHES) : lost ? QUIPS.bot : QUIPS.player;
-        const callout = quip(list, s.rand), reason = pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf);
+        const limit = s.maxTouches?.((1 - idx) as Side) ?? DEFAULT_MAX_TOUCHES;
+        const list = greedy ? touchQuips(lost ? 'botGreedy' : gift, limit) : lost ? QUIPS.bot : QUIPS.player;
+        const callout = quip(list, s.rand), reason = pointReasonText(e.reason, 1 - idx, s.mode(), s.nameOf, limit);
         if (!e.ends && s.matchPoint?.()) {
           // #2685: both texts share the point pause, one after the other, and the court is free when the serve starts.
           const z = matchPointZoom(), before = POINT_PAUSE_TICKS - MATCH_POINT_TICKS;

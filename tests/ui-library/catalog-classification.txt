@@ -11,6 +11,7 @@ account-save-status composition
 account-session composition
 account-sign-out-others composition
 account-sign-out-refused composition
+account-sign-out-unsent composition
 account-status composition
 admin-accounts composition
 admin-bots composition
@@ -191,6 +192,7 @@ legal-links single-sheet-atom
 legal-page single-sheet-atom
 line-chart per-state-atom
 board-hosts per-state-atom
+match-hints composition
 match-viewers composition
 menu-brand per-state-atom
 menu-button per-state-atom
@@ -333,10 +335,12 @@ quests-help-standard per-state-atom
 quests-home composition
 quests-home-badge composition
 quests-home-claims composition
+quests-home-done composition
 quests-home-long-name composition
 quests-home-no-profile composition
 quests-home-nudge composition
 quests-home-purist composition
+quests-home-saving composition
 quests-icons per-state-atom
 quests-loading composition
 quests-no-profile composition
@@ -412,6 +416,7 @@ stats-purist composition
 stats-seasonal-wardrobe composition
 stats-stats composition
 tab-row per-state-atom
+team-room composition
 team-setup composition
 tilt-hud per-state-atom
 time-left per-state-atom

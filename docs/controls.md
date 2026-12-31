@@ -24,7 +24,7 @@ In single-player with "Stick up", the stick starts anywhere, including over fixe
 
 A three-second startup hint explains controls. In a new player's first match (the one the first PLAY after onboarding starts) it stays until that player's first ball touch, larger and on a dark plate; keyboard, pad and tilt hints sit on the player's own half. With fixed Touch, animations match stick/button positions and sizes, including auto-hide. "Stick up" shows only an upward-moving stick. Hints pass touches through; floating touch controls retain their previous hint placement. Keyboard, mouse, pad and tilt legends end above the wobbles' heads, so the faces stay free; in a window narrower than 4:3 they start under the court instead, on the free sand. Two people at one device get one legend per court half, each with the move and jump controls of the device on that side.
 
-The help line under the court names only the controls of the device each local player steers with (remapped keys and pad buttons included, touch after denied tilt); two players read `P1: … · P2: …`. Bot vs bot and the tournament overview name no device. Captions and the help line are white on an ink plate, so they read on bright and dark sand.
+The help line under the court names only the controls of the device each local player steers with (remapped keys and pad buttons included, touch after denied tilt); two players read `P1: … · P2: …`. Bot vs bot and the tournament overview name no device. Captions and the help line are white on an ink plate, so they read on bright and dark sand. On a phone only one help shows at a time: the start hint, then the hint to turn the phone, then the help line.
 
 ## Tilt controls
 
