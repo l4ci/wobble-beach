@@ -464,6 +464,7 @@ export const esLateScreens = {
   "alerts.test": "Enviar una prueba",
   "alerts.tested": "Prueba enviada. Mira la pantalla de bloqueo.",
   "alerts.failed": "No ha funcionado. Inténtalo de nuevo.",
+  "alerts.dropped": "Tu navegador ha cortado los avisos. Actívalos de nuevo.",
   "alerts.never": "Nunca durante un partido.",
   "alerts.offer.waiting": "¿Quieres saber cuándo se une tu amigo?",
   "alerts.offer.request": "¿Quieres saber cuándo responde?",

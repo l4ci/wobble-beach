@@ -464,6 +464,7 @@ export const trLateScreens = {
   "alerts.test": "Deneme gönder",
   "alerts.tested": "Deneme gönderildi. Kilit ekranına bak.",
   "alerts.failed": "Olmadı. Tekrar dene.",
+  "alerts.dropped": "Tarayıcın uyarıları sonlandırdı. Yeniden aç.",
   "alerts.never": "Maç sırasında asla.",
   "alerts.offer.waiting": "Arkadaşın katılınca haber almak ister misin?",
   "alerts.offer.request": "Yanıt gelince haber almak ister misin?",

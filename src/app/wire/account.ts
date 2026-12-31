@@ -139,7 +139,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     requests, language: getLang, token: accountLinks.login, deletionToken: accountLinks.deletion,
     cloud: accountCloud,
     onRegistered: () => h.visits.visits.registered(),
-    beforeSignOut: async () => { await push?.signOut(); },
+    accountEnded: () => { localStorageKv().remove(KEYS.pushRoom); void push?.signOut(); },
   });
   // Signed in as the identity, with the device secret of the account cloud.
   const credentials = { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null };

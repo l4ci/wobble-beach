@@ -459,6 +459,7 @@ export const deLateScreens = {
   "alerts.test": "Test senden",
   "alerts.tested": "Test gesendet. Schau auf den Sperrbildschirm.",
   "alerts.failed": "Das hat nicht geklappt. Versuch es noch einmal.",
+  "alerts.dropped": "Dein Browser hat die Hinweise beendet. Schalte sie wieder ein.",
   "alerts.never": "Nie während eines Matches.",
   "alerts.offer.waiting": "Willst du wissen, wann dein Freund beitritt?",
   "alerts.offer.request": "Willst du wissen, wann die Antwort kommt?",

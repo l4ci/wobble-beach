@@ -3,7 +3,7 @@ import { C, U, at } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 
 export const order = 123;
-const TAB_STATES = ['off', 'on', 'blocked', 'home-screen', 'home-screen-guest', 'in-app', 'unsupported', 'guest', 'unavailable', 'loading', 'tested', 'failed'];
+const TAB_STATES = ['off', 'on', 'blocked', 'home-screen', 'home-screen-guest', 'in-app', 'unsupported', 'guest', 'unavailable', 'loading', 'tested', 'failed', 'dropped'];
 const OFFER_STATES = ['waiting', 'request', 'done', 'later', 'refused', 'invite-over', 'room-gone'];
 export const caseDecls = [kase('settings-alerts', ...TAB_STATES), kase('push-offer', ...OFFER_STATES)];
 export const decl = caseDeclaration(caseDecls);
@@ -17,7 +17,7 @@ export const obligations: readonly Obligation[] = [
   at(F, 'control:button~alerts.signIn', 'sign-in button of a guest', ['guest', 'home-screen-guest'], ['settings-alerts']),
   at(F, 'control:button#al-test', 'sends a test message', ['on', 'tested'], ['settings-alerts']),
   ...(['loading', 'home-screen', 'in-app', 'unsupported', 'guest', 'unavailable', 'blocked', 'off', 'on'] as const).map(state => at(X, `state:AlertsState.${state}`, 'situation of the device', [state], ['settings-alerts'])),
-  ...(['tested', 'failed'] as const).map(note => at(X, `state:AlertsView.note.${note}`, 'note of the tab', [note], ['settings-alerts'])),
+  ...(['tested', 'failed', 'dropped'] as const).map(note => at(X, `state:AlertsView.note.${note}`, 'note of the tab', [note], ['settings-alerts'])),
   at(O, 'ui-module', 'offer of messages (#3210)', OFFER_STATES, ['push-offer']),
   at(O, 'control:button#po-yes', 'accepts the offer', ['waiting', 'request'], ['push-offer']),
   at(O, 'control:button#po-no', 'declines the offer', ['waiting', 'request'], ['push-offer']),

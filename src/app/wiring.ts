@@ -193,6 +193,8 @@ export function wire(core: AppCore): Wired {
   account.push?.subscribe(() => { if (profileScreensSlot.bound && !profileScreensSlot.ref.friendsScreen.el.hidden) profileScreensSlot.ref.friendsScreen.render(); });
   push = account.push ? buildPush({
     push: account.push, tap: account.pushTap, kv: localStorageKv(),
+    account: () => account.identity.view.session?.accountId ?? null,
+    atHome: () => [null, undefined, 'm-step1'].includes(routing.router.visible()),
     conn: () => onlineView(core.host.S).conn, rules: () => onlineView(core.host.S).rules,
     resumeRoom: room => { showHome(); online.onlineActions.resumeRoom(room); menuScreens.onlineStatus.open('lobby'); },
     ready: () => account.account.ready, signedIn: () => !!account.identity.view.session,

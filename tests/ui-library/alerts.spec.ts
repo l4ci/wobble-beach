@@ -31,7 +31,7 @@ for (const locale of COMPLETE_LANGS) {
   });
 }
 
-for (const state of ['off', 'on', 'blocked', 'home-screen', 'home-screen-guest', 'in-app', 'unsupported', 'guest', 'unavailable', 'loading', 'tested', 'failed']) {
+for (const state of ['off', 'on', 'blocked', 'home-screen', 'home-screen-guest', 'in-app', 'unsupported', 'guest', 'unavailable', 'loading', 'tested', 'failed', 'dropped']) {
   test(`3210 Alerts tab state ${state}`, async ({ page }) => {
     await openVerifiedFrame(page, 'settings-alerts', state);
   });

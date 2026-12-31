@@ -27,7 +27,7 @@ export interface PushServiceDeps {
 export interface PushService extends AlertsUi {
   /** On each signed-in start, and when the player or the language changes: stores this device again. */
   sync(): Promise<void>;
-  /** Ends the messages for this device, while the session still stands. */
+  /** Ends the subscription of this browser; the server removes its rows itself at sign-out. */
   signOut(): Promise<void>;
   /** This player opened the room with the seat `seat`. True: the server was told and keeps the room for them. */
   hosting(seat: string): Promise<boolean>;
@@ -38,6 +38,13 @@ export interface PushService extends AlertsUi {
   answer(yes: boolean): void;
   /** The moment of the offer is over. */
   withdraw(reason: PushOfferView['reason']): void;
+}
+
+/** Whether the browser made the subscription for this server key; unknown counts as yes. */
+function madeFor(sub: PushSubscription, key: string): boolean {
+  const used = sub.options?.applicationServerKey;
+  if (!used) return true;
+  return btoa(String.fromCharCode(...new Uint8Array(used))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === key.replace(/=+$/, '');
 }
 
 /** Messages to a closed game (#3210): the client side of `/account/push` and the browser's subscription. */
@@ -71,6 +78,29 @@ export function createPushService(d: PushServiceDeps): PushService {
     return true;
   }
 
+  /**
+   * The browser's subscription counts only when the server has this device for this account (`stored`): a player who never
+   * chose, or another account on this browser, gets no message.
+   */
+  async function adopt(mine: number, server: string, stored: PushSettings | undefined): Promise<void> {
+    const facts = d.device.facts();
+    if (!facts.push) return;
+    let sub = await d.device.current().catch(() => undefined);
+    if (mine !== epoch || sub === undefined || busy) return;   // `busy`: a switch is making one right now
+    if (!stored) { await sub?.unsubscribe().catch(() => {}); return; }
+    if (!sub) { if (stored.enabled && facts.permission !== 'denied') note = 'dropped'; return; }
+    if (facts.permission !== 'granted') return;
+    const renew = !madeFor(sub, server);
+    if (renew) {
+      await sub.unsubscribe().catch(() => {});
+      sub = await d.device.subscribe(server).catch(() => null);
+      if (mine !== epoch) return;
+      if (!sub) { if (stored.enabled) note = 'dropped'; return; }
+    }
+    // A new subscription is unknown to the server, so the choices go with it. A failed save keeps what the server answered.
+    if (!await write(sub, renew ? stored : undefined) && mine === epoch && !renew) subscription = sub;
+  }
+
   async function read(): Promise<void> {
     const mine = ++epoch;
     if (!d.signedIn()) { key = undefined; subscription = null; settings = defaultPushSettings(); offer = null; changed(); return; }
@@ -80,13 +110,8 @@ export function createPushService(d: PushServiceDeps): PushService {
     key = body?.on && body.key ? body.key : null;
     settings = body?.subscription ?? defaultPushSettings();
     subscription = null;
-    const facts = d.device.facts();
-    if (key && facts.push && facts.permission === 'granted') {
-      const sub = await d.device.current().catch(() => null);
-      if (mine !== epoch) return;
-      // A failed save keeps what the server answered for this session, if it had this device.
-      if (sub && !await write(sub) && body?.subscription) subscription = sub;
-    }
+    if (key) await adopt(mine, key, body?.subscription);
+    if (mine !== epoch) return;
     changed();
   }
   function sync(): Promise<void> {
@@ -154,11 +179,10 @@ export function createPushService(d: PushServiceDeps): PushService {
     },
     signIn: () => d.signIn(),
     async signOut() {
-      const sub = subscription ?? await d.device.current().catch(() => null);
-      epoch++; subscription = null; key = undefined; offer = null;
-      if (!sub) return;
-      await d.api.send(ROUTES.pushDelete, { body: { endpoint: sub.endpoint } }).catch(() => {});
-      await sub.unsubscribe().catch(() => {});
+      const held = subscription;
+      epoch++; subscription = null; key = undefined; offer = null; note = null;
+      const sub = held ?? await d.device.current().catch(() => null);
+      await sub?.unsubscribe().catch(() => {});
     },
     async hosting(seat) {
       try {

@@ -464,6 +464,7 @@ export const daLateScreens = {
   "alerts.test": "Send en test",
   "alerts.tested": "Testen er sendt. Se låseskærmen.",
   "alerts.failed": "Det virkede ikke. Prøv igen.",
+  "alerts.dropped": "Din browser har stoppet beskederne. Slå dem til igen.",
   "alerts.never": "Aldrig under en kamp.",
   "alerts.offer.waiting": "Vil du vide, hvornår din ven er med?",
   "alerts.offer.request": "Vil du vide, hvornår der kommer svar?",

@@ -464,6 +464,7 @@ export const frLateScreens = {
   "alerts.test": "Envoyer un test",
   "alerts.tested": "Test envoyé. Regarde l’écran verrouillé.",
   "alerts.failed": "Ça n’a pas marché. Réessaie.",
+  "alerts.dropped": "Ton navigateur a arrêté les alertes. Réactive-les.",
   "alerts.never": "Jamais pendant un match.",
   "alerts.offer.waiting": "Tu veux savoir quand ton ami arrive ?",
   "alerts.offer.request": "Tu veux savoir quand la réponse arrive ?",

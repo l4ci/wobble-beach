@@ -10,14 +10,21 @@ export interface PushDevice {
   timeZone(): string;
 }
 
+/** How long a new subscription waits for the service worker. */
+export const WORKER_READY_MS = 4_000;
+
 const supported = (): boolean => 'serviceWorker' in navigator && 'PushManager' in globalThis && 'Notification' in globalThis;
 
 export function browserPushDevice(): PushDevice {
-  /** Undefined without a registered worker (dev server, a refused registration): waiting for `ready` would never end. */
-  const manager = async (): Promise<PushManager | undefined> => {
-    if (!supported() || !await navigator.serviceWorker.getRegistration()) return undefined;
-    return (await navigator.serviceWorker.ready).pushManager;
-  };
+  /** Undefined without a registered worker (dev server, a refused registration). Never waits for an active worker. */
+  const registration = async (): Promise<ServiceWorkerRegistration | undefined> => supported() ? navigator.serviceWorker.getRegistration() : undefined;
+  /** For a new subscription the worker has to be active; `ready` may never answer. */
+  async function manager(): Promise<PushManager> {
+    if (!await registration()) throw new Error('no service worker');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('service worker not ready')), WORKER_READY_MS); });
+    try { return (await Promise.race([navigator.serviceWorker.ready, limit])).pushManager; } finally { clearTimeout(timer); }
+  }
   return {
     facts: () => ({
       ua: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints || 0,
@@ -25,10 +32,14 @@ export function browserPushDevice(): PushDevice {
       push: supported(), permission: supported() ? Notification.permission : 'default',
     }),
     ask: () => Notification.requestPermission(),
-    current: async () => await (await manager())?.getSubscription() ?? null,
+    async current() {
+      const found = await registration();
+      // Without a worker nothing is known, which is not the same as "no subscription".
+      if (!found) throw new Error('no service worker');
+      return found.pushManager.getSubscription();
+    },
     async subscribe(key) {
       const push = await manager();
-      if (!push) throw new Error('no service worker');
       const options = { userVisibleOnly: true, applicationServerKey: key };
       try { return await push.subscribe(options); } catch (error) {
         // A subscription made for another server key stands in the way.

@@ -58,8 +58,8 @@ interface AccountDeps {
   /** Refuse explicit logout before revoking the server session; server-ended sessions still notify onSignedOut. */
   canSignOut?(): boolean;
   onSignedOut?(): Promise<void>;
-  /** Runs before the server ends the session: what only a signed-in request can end (#3210). A failure does not stop the sign-out. */
-  beforeSignOut?(): Promise<void>;
+  /** The server ended the session on request (sign-out) or the account (deletion): what this device holds for it goes (#3210). Not awaited. */
+  accountEnded?(): void;
   /** Sends pending account changes before an explicit logout; null when none stay behind, else a mark of what stays. */
   unsentChange?(): Promise<number | null>;
   /** A successful first activation, consumed from a sign-in reply only; no identity data reaches this callback. */
@@ -147,7 +147,6 @@ export function createAccountService(d: AccountDeps): AccountService {
       if (kind === 'logout') {
         const left = await d.unsentChange?.() ?? null;
         if (left !== null && left !== warned) { warned = left; status = 'unsent-changes'; return; }
-        await d.beforeSignOut?.().catch(() => {});
       }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const device = d.deviceToken?.();
@@ -165,7 +164,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       const data: unknown = (res.ok || (res.status === 401 && kind === 'confirm')) && (kind === 'refresh' || kind === 'confirm' || kind === 'login' || kind === 'delete-link') ? bodyOf(reply) : null;
       if (res.status === 410) {
         const applied = await d.onCloudDeleted?.(device ?? null);
-        if (applied !== false) { session = null; status = 'cloud-deleted'; } else status = 'error';
+        if (applied !== false) { session = null; status = 'cloud-deleted'; d.accountEnded?.(); } else status = 'error';
         // Applied or not, a 410 is the server's answer: asking again gets 410 again.
         outcome = false;
         if (deleting) deletionStatus = 'error';
@@ -190,8 +189,8 @@ export function createAccountService(d: AccountDeps): AccountService {
       else if (kind === 'login' && res.status === 400 && (bodyOf(reply) as { error?: unknown } | null)?.error === 'email') status = 'email';
       else if (res.status === 503) { if (deleting) deletionStatus = 'unavailable'; else status = 'unavailable'; if (reads) outcome = true; }
       else if (!res.ok) throw new Error('request failed');
-      else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; outcome = false; }
-      else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; status = 'signed-out'; outcome = false; await d.onSignedOut?.(); }
+      else if (kind === 'delete') { if (res.status !== 204) throw new Error('bad reply'); session = null; token = null; deletionToken = null; deletionStatus = 'deleted'; outcome = false; d.accountEnded?.(); }
+      else if (kind === 'logout') { if (res.status !== 204) throw new Error('bad reply'); session = null; status = 'signed-out'; outcome = false; d.accountEnded?.(); await d.onSignedOut?.(); }
       else if (kind === 'login' || kind === 'delete-link') {
         if (res.status !== 202 || !(kind === 'login' ? ROUTES.accountLogin : ROUTES.accountDeleteLink).res(data)) throw new Error('bad reply');
         if (deleting) deletionStatus = 'sent'; else { status = 'sent'; mailTo = email; }

@@ -81,7 +81,7 @@ describe('push service', () => {
     expect(t.device.subscribe).not.toHaveBeenCalled();
   });
   it('sends a test to this device and tells the room seat', async () => {
-    const t = setup({ permission: 'granted', subscribed: true });
+    const t = setup({ permission: 'granted', subscribed: true, stored: defaultPushSettings() });
     await t.service.sync();
     t.service.test();
     await settle();
@@ -90,12 +90,34 @@ describe('push service', () => {
     expect(t.paths().slice(-2)).toEqual(['POST /account/push/test', 'POST /account/push/hosting']);
     expect(t.service.view().note).toBe('tested');
   });
-  it('sign-out deletes the device and ends the subscription', async () => {
+  it('sign-out ends the subscription of the browser; the server removes its rows itself', async () => {
+    const t = setup({ permission: 'granted', subscribed: true, stored: defaultPushSettings() });
+    await t.service.sync();
+    const before = t.paths().length;
+    await t.service.signOut();
+    expect(t.paths()).toHaveLength(before);
+    expect(t.sub.unsubscribe).toHaveBeenCalled();
+  });
+  it('a subscription the server does not have for this account is ended, not saved', async () => {
     const t = setup({ permission: 'granted', subscribed: true });
     await t.service.sync();
-    await t.service.signOut();
-    expect(t.paths().at(-1)).toBe('DELETE /account/push/subscription');
+    expect(t.paths()).toEqual(['GET /account/push']);
     expect(t.sub.unsubscribe).toHaveBeenCalled();
+    expect(t.service.view().state).toBe('off');
+  });
+  it('subscribes again with the stored choices when the server key changed', async () => {
+    const stored = { ...defaultPushSettings(), quiet: false };
+    const t = setup({ permission: 'granted', subscribed: true, stored });
+    Object.assign(t.sub, { options: { applicationServerKey: new Uint8Array([1, 2, 3]).buffer } });
+    await t.service.sync();
+    expect(t.sub.unsubscribe).toHaveBeenCalled();
+    expect(t.device.subscribe).toHaveBeenCalledWith('k');
+    expect((t.sent.at(-1)!.body as { settings: PushSettings }).settings).toEqual(stored);
+  });
+  it('says that the browser ended the messages', async () => {
+    const t = setup({ permission: 'granted', stored: defaultPushSettings() });
+    await t.service.sync();
+    expect(t.service.view()).toMatchObject({ state: 'off', note: 'dropped' });
   });
   it(`offers at most ${PUSH_OFFERS_MAX} times in total, and after a friend request once`, async () => {
     const t = setup();

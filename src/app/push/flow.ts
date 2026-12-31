@@ -12,12 +12,17 @@ export const INVITE_WATCH_MS = 30_000;
 /** How long the server keeps the waiting room of a host who can be told (#3210). */
 export const PUSH_ROOM_MS = 10 * 60_000;
 /** How often the time of the stored room is renewed while it waits. */
-const ROOM_SEEN_MS = 10_000;
-/** The answers that mean the room is gone; any other failure is tried again. */
-const GONE: ReadonlySet<string> = new Set(['not-found', 'room-expired', 'closed']);
+export const ROOM_BEAT_MS = 10_000;
+/** A page that renewed the room this recently still waits in it. Wide, because a hidden page runs its timers about once a minute. */
+export const BEAT_STALE_MS = 90_000;
+/** The server's answers that the room is gone; every other failure keeps it. */
+const GONE: ReadonlySet<string> = new Set(['not-found', 'room-expired']);
 
-/** The room a host returns to; `at`: when this page last saw it waiting. */
-export interface KeptRoom { code: string; seat: string; rules: RuleInputs; at: number }
+/**
+ * The room a host returns to. `at`: when it was last seen waiting. `beat`: the same, but 0 once that page was closed, so
+ * that another page can tell whether somebody still waits there.
+ */
+export interface KeptRoom { code: string; seat: string; rules: RuleInputs; account: string; at: number; beat: number }
 
 export interface PushFlowDeps {
   kv: Pick<KeyValueStore, 'get' | 'set' | 'remove'>;
@@ -27,6 +32,10 @@ export interface PushFlowDeps {
   visible(): boolean;
   resumeRoom(room: KeptRoom): void;
   roomGone(): void;
+  /** The signed-in account; null without a session. */
+  account(): string | null;
+  /** The player has not opened or touched anything yet. */
+  untouched(): boolean;
   push: Pick<PushGate, 'view' | 'subscribe' | 'hosting' | 'offer' | 'withdraw'>;
   /** The message that opened this page. */
   tap: PushTap | null;
@@ -57,6 +66,10 @@ export interface PushFlow {
   connected(ready: boolean): void;
   /** The page is in front again. */
   shown(): void;
+  /** Every `ROOM_BEAT_MS`, also while the page is hidden: says that this page still waits in the stored room. */
+  beat(): void;
+  /** The page is going away. */
+  left(): void;
   step(): void;
 }
 
@@ -67,37 +80,47 @@ export function createPushFlow(d: PushFlowDeps): PushFlow {
   let room: string | null = null, told: string | null = null;
 
   /** This page holds the stored room: it waits in it, or goes back to it. */
-  let mine = false, retried = false, booted = false;
+  let mine = false, retried = false, booted = false, tapped = false;
   const kept = (): KeptRoom | null => {
     try {
       const v = JSON.parse(d.kv.get(KEYS.pushRoom) ?? 'null') as Partial<KeptRoom> | null;
-      return v && typeof v.code === 'string' && typeof v.seat === 'string' && typeof v.at === 'number' && typeof v.rules?.custom === 'object' ? v as KeptRoom : null;
+      return v && typeof v.code === 'string' && typeof v.seat === 'string' && typeof v.at === 'number' && typeof v.account === 'string' && typeof v.rules?.custom === 'object' ? v as KeptRoom : null;
     } catch { return null; }
   };
   const keep = (next: KeptRoom): void => { try { d.kv.set(KEYS.pushRoom, JSON.stringify(next)); } catch { /* no storage: nothing to return to */ } };
   const forget = (): void => { mine = false; try { d.kv.remove(KEYS.pushRoom); } catch { /* as above */ } };
-  const gone = (): void => { forget(); d.roomGone(); };
-  /** True: there was a room to speak of. */
-  function goBack(): boolean {
-    const stored = kept();
-    if (!stored) return false;
-    if (d.now() - stored.at > PUSH_ROOM_MS) { gone(); return true; }
+  /** True: the tap or the start is answered. Only a tap is told that the room is gone. */
+  function goBack(why: 'tap' | 'start' | 'lost'): boolean {
+    const stored = kept(), me = d.account();
+    if (!stored || !me) return false;
+    if (stored.account !== me) { forget(); return false; }
+    if (d.now() - stored.at > PUSH_ROOM_MS) { forget(); if (why === 'tap') d.roomGone(); return why === 'tap'; }
+    // Another page waits there and keeps the room; a tap is the player's own wish to have it here.
+    if (why === 'start' && stored.beat > 0 && d.now() - stored.beat < BEAT_STALE_MS) return false;
     mine = true;
+    if (why !== 'lost') tapped = why === 'tap';
     d.resumeRoom(stored);
     return true;
   }
-  /** Follows the stored room: renews it while it waits, drops it once it is used or left, returns after a lost connection. */
+  const renew = (stored: KeptRoom): void => keep({ ...stored, at: d.now(), beat: d.now() });
+  /** Follows the stored room: drops it once it is used or left, returns after a lost connection. */
   function follow(hosted: string | null): void {
     const { phase, error } = d.conn();
     const stored = mine || hosted ? kept() : null;
     if (!stored) return;
-    if (hosted === stored.code) { mine = true; if (d.now() - stored.at >= ROOM_SEEN_MS) keep({ ...stored, at: d.now() }); return; }
+    if (hosted === stored.code) { if (!mine) { mine = true; renew(stored); } return; }
     if (!mine) return;
+    // Another page took the room over: it is theirs now.
+    if (phase === 'replaced') { mine = false; return; }
     if (phase === 'idle' || phase === 'found') { forget(); return; }
     if (phase !== 'failed') return;
-    if (error && GONE.has(error)) { d.roomGone(); forget(); return; }
-    if (!retried && d.visible() && d.idle()) { retried = true; goBack(); }
+    if (error && GONE.has(error)) { forget(); if (tapped) d.roomGone(); return; }
+    if (!retried && d.visible() && d.idle()) { retried = true; goBack('lost'); }
   }
+  const waiting = (): KeptRoom | null => {
+    const stored = mine ? kept() : null;
+    return stored && d.hostedRoom() === stored.code ? stored : null;
+  };
 
   /** The server learns the room once, as soon as this device takes messages. */
   function tell(): void {
@@ -108,7 +131,8 @@ export function createPushFlow(d: PushFlowDeps): PushFlow {
     void d.push.hosting(seat).then(ok => {
       if (!ok || room !== code) return;
       mine = true;
-      keep({ code, seat, rules: d.rules(), at: d.now() });
+      const account = d.account();
+      if (account) keep({ code, seat, rules: d.rules(), account, at: d.now(), beat: d.now() });
     });
   }
   d.push.subscribe(tell);
@@ -118,7 +142,7 @@ export function createPushFlow(d: PushFlowDeps): PushFlow {
       case 'friends': d.openFriends(); return;
       case 'tournament': d.openTournament(next.room); return;
       // The room of this player is already on screen, or the return to it is offered by the game itself.
-      case 'ready': if (!d.online() && !goBack()) d.openLobby(); return;
+      case 'ready': if (!d.online() && !goBack('tap')) d.openLobby(); return;
       case 'invite': d.loadFriends(); invite = { until: d.now() + INVITE_WATCH_MS, since: null };
     }
   }
@@ -137,13 +161,15 @@ export function createPushFlow(d: PushFlowDeps): PushFlow {
     },
     connected: ready => { connected = ready; },
     shown: () => { retried = false; },
+    beat: () => { const stored = waiting(); if (stored) renew(stored); },
+    left: () => { const stored = waiting(); if (stored) keep({ ...stored, at: d.now(), beat: 0 }); },
     step() {
       if (d.ready()) {
         const next = tap, first = !booted;
         tap = null; booted = true;
         if (next && d.idle()) open(next);
         // A start of the game without another wish goes back to the room that waits for this player.
-        else if (!next && first && d.idle() && !d.online()) goBack();
+        else if (!next && first && d.idle() && !d.online() && d.untouched()) goBack('start');
       }
       watch();
       const hosted = d.hostedRoom();

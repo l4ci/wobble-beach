@@ -1997,7 +1997,7 @@ test('3210 a host who closed the game comes back to the waiting room and meets t
     await expect(host.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
     const code = (await host.locator('#os-code').textContent())!;
     await expect.poll(() => host.evaluate(() => localStorage.getItem('bv.pushRoom.v1') ?? '')).toContain(code);
-    await host.close();
+    await host.close({ runBeforeUnload: true });
     await guest.locator('#ol-code').fill(code);
     await guest.locator('#ol-join').click();
     await expect(guest.locator('#os-title')).toHaveText('Waiting for the host');

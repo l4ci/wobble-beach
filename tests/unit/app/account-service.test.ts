@@ -455,3 +455,14 @@ describe('economy of a save reply (#1347)', () => {
     expect(guestImportNoteOf('live')).toBe(false);
   });
 });
+
+describe('3210 the messages end with the session', () => {
+  it('after the server ended it, never before or after a refused sign-out', async () => {
+    const accountEnded = vi.fn();
+    const { service } = make([reply(identity), reply({}, 500), reply(null, 204)], { accountEnded });
+    await service.refresh(); await service.logout();
+    expect(accountEnded).not.toHaveBeenCalled();
+    await service.logout();
+    expect(accountEnded).toHaveBeenCalledTimes(1);
+  });
+});

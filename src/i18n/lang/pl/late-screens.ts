@@ -464,6 +464,7 @@ export const plLateScreens = {
   "alerts.test": "Wyślij test",
   "alerts.tested": "Test wysłany. Sprawdź ekran blokady.",
   "alerts.failed": "Nie udało się. Spróbuj ponownie.",
+  "alerts.dropped": "Przeglądarka wyłączyła alerty. Włącz je ponownie.",
   "alerts.never": "Nigdy w trakcie meczu.",
   "alerts.offer.waiting": "Chcesz wiedzieć, kiedy dołączy znajomy?",
   "alerts.offer.request": "Chcesz wiedzieć, kiedy przyjdzie odpowiedź?",

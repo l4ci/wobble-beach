@@ -464,6 +464,7 @@ export const enLateScreens = {
   "alerts.test": "Send a test",
   "alerts.tested": "Test sent. See the lock screen.",
   "alerts.failed": "That did not work. Try again.",
+  "alerts.dropped": "Your browser ended the messages. Turn them on again.",
   "alerts.never": "Never during a match.",
   "alerts.offer.waiting": "Want to know when your friend joins?",
   "alerts.offer.request": "Want to know when they answer?",

@@ -81,7 +81,7 @@ export function mountSettingsAlerts(host: HTMLElement, ui: AlertsUi): SettingsAl
       for (const [type] of TYPES) toggleSwitch($(`c-al-${type}`), v.settings.types[type], value => ui.setType(type, value), { labelledBy: `l-al-${type}`, disabled: v.busy || !on });
       toggleSwitch($('c-al-quiet'), v.settings.quiet, value => ui.setQuiet(value), { labelledBy: 'l-al-quiet', disabled: v.busy || !on });
       $<HTMLButtonElement>('al-test').disabled = v.busy || !on;
-      const note = $('al-note'), key: TextKey | null = v.note === 'tested' ? 'alerts.tested' : v.note === 'failed' ? 'alerts.failed' : null;
+      const note = $('al-note'), key: TextKey | null = v.note === 'tested' ? 'alerts.tested' : v.note === 'failed' ? 'alerts.failed' : v.note === 'dropped' ? 'alerts.dropped' : null;
       note.hidden = !key;
       if (key) { note.setAttribute('data-i18n', key); applyI18n(host); } else note.textContent = '';
     },

@@ -468,6 +468,7 @@ export const ctxLateScreens = {
   "alerts.test": "Button that sends a test message to this device.",
   "alerts.tested": "Status after the test was sent.",
   "alerts.failed": "Status after a change or a test did not work.",
+  "alerts.dropped": "Line in the Alerts tab after the browser itself removed the subscription of this device.",
   "alerts.never": "Small note at the end of the Alerts tab.",
   "alerts.offer.waiting": "Heading of a card while the player waits in an open room.",
   "alerts.offer.request": "Heading of a card after a friend request.",

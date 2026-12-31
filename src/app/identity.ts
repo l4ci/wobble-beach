@@ -15,7 +15,7 @@ interface IdentityDeps {
   cloud: AccountCloud | null;
   language?(): Lang;
   onRegistered?(): void;
-  beforeSignOut?(): Promise<void>;
+  accountEnded?(): void;
 }
 export interface Identity extends AccountService {
   /** Fires only when the identity really changed, never while a request is in flight or failed. Reactions run in subscription order. */
@@ -36,7 +36,7 @@ export function createIdentity(d: IdentityDeps): Identity {
   const views = new Set<() => void>(), reactions = new Set<Reaction>();
   let key: string | undefined, settled: Promise<void> = Promise.resolve();
   const service = createAccountService({
-    requests: d.requests, language: d.language, token: d.token, deletionToken: d.deletionToken, onRegistered: d.onRegistered, beforeSignOut: d.beforeSignOut,
+    requests: d.requests, language: d.language, token: d.token, deletionToken: d.deletionToken, onRegistered: d.onRegistered, accountEnded: d.accountEnded,
     deviceToken: () => cloud?.deviceSecret() ?? null,
     wasSignedOut: () => { try { return !!cloud?.repo.cloudState().signedOut; } catch { return false; } },
     canSignOut: () => cloud?.canSignOut() ?? true,

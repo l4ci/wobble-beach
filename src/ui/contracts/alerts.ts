@@ -13,7 +13,7 @@ export interface AlertsView {
   /** iPhone or iPad: the mail link would open the browser, so sign-in takes the code. */
   codeHint: boolean;
   busy: boolean;
-  note: 'tested' | 'failed' | null;
+  note: 'tested' | 'failed' | 'dropped' | null;
 }
 
 export interface AlertsUi {

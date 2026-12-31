@@ -464,6 +464,7 @@ export const itLateScreens = {
   "alerts.test": "Invia una prova",
   "alerts.tested": "Prova inviata. Guarda la schermata di blocco.",
   "alerts.failed": "Non ha funzionato. Riprova.",
+  "alerts.dropped": "Il browser ha interrotto gli avvisi. Riattivali.",
   "alerts.never": "Mai durante una partita.",
   "alerts.offer.waiting": "Vuoi sapere quando entra il tuo amico?",
   "alerts.offer.request": "Vuoi sapere quando risponde?",
