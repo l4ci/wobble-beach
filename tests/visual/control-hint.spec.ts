@@ -168,6 +168,12 @@ test('hint flash lasts three seconds @mobile', async ({ page }) => {
   await expect(page.locator('#ctrlhint')).not.toHaveClass(/\boff\b/);
   await page.evaluate(() => window.__tick(2));
   await expect(page.locator('#ctrlhint')).toHaveClass(/\boff\b/);
+  // The ghosts keep moving through the fade and stop with it (#3160).
+  const running = () => page.locator('#ctrlhint').evaluate(el => el.getAnimations({ subtree: true }).filter(a => a instanceof CSSAnimation).length);
+  expect(await running()).toBeGreaterThan(0);
+  await page.evaluate(() => window.__tick(25));
+  await expect(page.locator('#ctrlhint')).toBeHidden();
+  expect(await running()).toBe(0);
 });
 
 /**

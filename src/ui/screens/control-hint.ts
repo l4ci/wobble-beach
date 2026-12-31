@@ -116,7 +116,7 @@ export interface ControlHintHandle {
   setTouchLayout(fixed: boolean): void;
 }
 
-/** Length of the opacity transition of `#ctrlhint` (touch.css). */
+/** Length of the opacity transition of `#ctrlhint` in `touch.css`. */
 const FADE_MS = 400;
 
 export function mountControlHint(): ControlHintHandle {
@@ -128,8 +128,9 @@ export function mountControlHint(): ControlHintHandle {
   /** One timer at a time: a new start drops the fade or the release check of the hint before it. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = (): void => { clearTimeout(timer); clearInterval(timer); timer = undefined; };
-  /** `on` outlasts `off` by the fade, so the hint that comes next does not lie over the fading boxes. */
-  const fade = (): void => { stop(); el.classList.add('off'); timer = setTimeout(() => el.classList.remove('on'), FADE_MS); };
+  /** Fades the hint out. `on` outlasts `off` by the fade, so the hint that comes next does not lie over the fading boxes (#3158);
+   *  without a box its ghosts stop moving (#3160). */
+  const fade = (): void => { stop(); el.classList.add('off'); timer = setTimeout(() => { el.classList.remove('on'); el.style.display = 'none'; }, FADE_MS); };
   return {
     el,
     setSelectedDevice(device, bindings) {

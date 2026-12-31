@@ -38,4 +38,5 @@ export const plData = {
   'color.Brandung': 'Przybój',
   'color.Koi': 'Staw z karpiami koi',
   'color.Einhorn': 'Jednorożec',
+  'color.Blumenwiese': 'Kwiecista łąka',
 } as const satisfies Record<keyof typeof deData, Msg>;
