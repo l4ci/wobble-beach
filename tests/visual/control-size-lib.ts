@@ -125,7 +125,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
     const ctlHeight = (el: Element): number => {
       const probe = document.createElement('div');
       probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:var(--ctl-h)';
-      el.parentElement!.append(probe);
+      el.append(probe);   // inside: a control may set the value on itself
       const h = probe.getBoundingClientRect().height;
       probe.remove();
       return h;
