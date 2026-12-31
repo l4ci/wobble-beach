@@ -14,8 +14,8 @@ export const daMenu = {
   'menu.diff.unavailable': "Sværhedsgrad ikke tilgængelig",
   'participant.level': "Lv {n}",
   'participant.level.unknown': "Lv —",
-  'participant.level.say': "niveau {n}",
-  'participant.level.say.unknown': "niveau ikke tilgængeligt",
+  'participant.level.say': "level {n}",
+  'participant.level.say.unknown': "level ikke tilgængeligt",
   'participant.country.say': "land: {country}",
   'participant.country.say.unknown': "land ukendt",
   // main menu

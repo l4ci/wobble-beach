@@ -30,7 +30,7 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Quest | Quest | Quest | Same word in both. Daily quests ("Today") and weekly quests ("This week"). |
 | Gold | Gold | Gold | The soft currency. Always lower case in running English ("{n} gold"). |
 | XP | XP | XP | Experience points. |
-| Level | Level | Level | Player level; short form "Lv" / "LV". |
+| Level | Level | Level | Player level; short form "Lv" / "LV". German never says "Stufe" for it. |
 | Wardrobe | Umkleide | Wardrobe | Where cosmetics are bought and put on the figure. |
 | Inventory | Umkleide | Wardrobe | Not a separate term: the owned-items screen is the Wardrobe. "Inventory" and "Inventar" no longer appear in the UI. |
 | Cosmetic | Kosmetik | Cosmetic | An item that changes looks only. |
@@ -58,7 +58,7 @@ Length limits that have not been measured in the real layout are advisory. They 
 | Speed modes | Langsam · Normal · Turbo · Hyper | Slow · Normal · Turbo · Hyper | Names stay in Latin script; add a local word only if natural. |
 | Gravity modes | Normal · Mond · Jupiter | Normal · Moon · Jupiter | |
 | Ball size modes | Normal · Riesig · Mini | Normal · Huge · Mini | |
-| House rules | Custom-Regeln | Custom rules | Player-made rule set. Quest goals say "Eigener Modus" / "Custom mode". |
+| House rules | Eigener Modus | Custom rules | Player-made rule set. German says "Eigener Modus", never "Custom-Regeln". English buttons and quest goals say "Custom" / "Custom mode". |
 | Reaction | Reaktion | Reaction | Emoji sent in an online match. |
 | Account | Konto | Account | Optional sign-in that syncs a profile. Say "sign in", never "log in". |
 | Code from the email | Code aus der Mail | Code from the mail | 6 digits, sent by email, valid in this browser only. |
@@ -82,6 +82,9 @@ Decided in #2308 (2026-12-17). Each row has one term per language. Use it on eve
 | Computer opponent | bot | Bot | bot | bot | bot | bot | bot | bot | Never "computer" in player-facing text. |
 | Ranked match | Ranked match | Ranked-Match | rangeret kamp | partido Ranked | match Ranked | partita Ranked | mecz rankingowy | dereceli maç | "duel" and its translations are gone. Sentences that name the contest use this term. The short mode name "Ranked" stays on the Online tile (no room for a second word, see online-tiles.spec.ts), on two more tight buttons (sign in for Ranked, Ranked again) and in the search status line. Danish "duel" still means a rally (see Danish). |
 | Wardrobe | Wardrobe | Umkleide | Garderobe | Vestuario | Vestiaire | Guardaroba | Szatnia | Gardırop | The tile, its tooltip, its lock text and the screen title all say Wardrobe. |
+| Player level | level | Level | level | nivel | niveau | livello | poziom | seviye | The level of a profile. "Stufe" (and Danish "niveau") stays where it means something else: a bot difficulty, an achievement tier, a career step, a zoom step. |
+| Ranking table | ranking | Rangliste | rangliste | ranking | classement | classifica | ranking | sıralama | The home tile, the screen title and every text about it. German never says "Bestenliste". The English legal text still says "leaderboard". |
+| Leave a match or a screen | Leave | Verlassen | Forlad | Salir | Quitter | Esci | Opuść | Çık | One word on every button that leaves, the game-over screen included. German and English never say "Exit". |
 
 ## Tone
 

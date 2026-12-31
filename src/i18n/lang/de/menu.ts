@@ -14,8 +14,8 @@ export const deMenu = {
   'menu.diff.unavailable': 'Schwierigkeit nicht verfügbar',
   'participant.level': 'Lv {n}',
   'participant.level.unknown': 'Lv —',
-  'participant.level.say': 'Stufe {n}',
-  'participant.level.say.unknown': 'Stufe nicht verfügbar',
+  'participant.level.say': 'Level {n}',
+  'participant.level.say.unknown': 'Level nicht verfügbar',
   'participant.country.say': 'Land: {country}',
   'participant.country.say.unknown': 'Land unbekannt',
 
