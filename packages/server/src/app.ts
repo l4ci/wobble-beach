@@ -1,4 +1,4 @@
-import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
+import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath } from '@wobble/shared';
 import { createPush, type Push } from './push';
 import { createWebPush, type SendPush, type VapidKeys } from './web-push';
 import { pushRoutes } from './routes/push';
@@ -64,6 +64,9 @@ import { feedbackRoutes } from './routes/feedback';
 import { adminFeedbackRoutes } from './routes/admin-feedback';
 import { memoryPlaytestStore, type PlaytestStore } from './playtest-store';
 
+/** The save routes of clients before `/v4` (unversioned, `/v2`, `/v3`), matched by no route: they are answered 426. */
+const RETIRED_SAVE_PATH = /^(?:\/v[23])?\/(?:sync$|account\/saves(?:\/|$))/;
+
 export interface AppDeps {
   store: DocStore;
   auth?: AuthDeps;
@@ -118,7 +121,7 @@ export interface AppDeps {
   };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous daily counts of connection outcomes (`POST /connect-failures`, `POST /connect-successes`, #2581). Absent: an in-memory store. `waitMs`: the longest a reply waits for the write (default 1 s). */
-  connectOutcomes?: { store: ConnectOutcomeStore; waitMs?: number };
+  connectOutcomes?: { store: Pick<ConnectOutcomeStore, 'record' | 'read'>; waitMs?: number };
   /** The playtest (#2982): `on` for all of it, `enabled` for the votes. Absent: an in-memory store, both on. */
   playtest?: { store: PlaytestStore; /** Finished playtest matches, for the admin screen. */ matches?: AdminPlaytestSource['matches']; /** The numbers of the moves (#3065); absent: in memory. */ sets?: PlaytestSetStore; /** The same matches per set of numbers. */ setMatches?: AdminPlaytestSource['setMatches']; on?: boolean; enabled?: boolean; /** Votes per address and minute; tests raise it to reach the hourly limits. */ perMinute?: number };
   /** Messages to a closed game (#3210). Without keys they are off. `send` is injected by tests. */
@@ -163,9 +166,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // request with no route (legacy save paths, 404) falls back to the decoded path.
     const path=req.routeOptions.url??decodedPath(req.url);
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
-    // The previous prefix (/v3) joins them only while the economy is live (#1347 T2): its clients would write protected fields.
-    if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')
-      ||(isPreviousSavePath(path)&&await economyLive(deps))) {
+    if(RETIRED_SAVE_PATH.test(path)) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
     if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path||path===FEEDBACK_ROUTES.feedback.path){
@@ -179,7 +180,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if(cloud&&req.headers.authorization)await deviceOf(req);
   });
-  // One shared budget per device for every route without its own config (GET and POST /v4/sync and /v3/sync): routes with a
+  // One shared budget per device for every route without its own config (GET and POST /v4/sync): routes with a
   // route-level rateLimit get a separate child store, which would double the budget. Callers without a valid
   // secret share their IP's bucket. POST /devices sets its own per-IP window.
   app.addHook('onResponse', async (req, reply) => {
@@ -251,9 +252,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   accountSavesRoutes(app, deps, deviceOf);
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;
-  // A sign-out also ends the messages for that device (#3210).
-  const forget = (done: Promise<void>): void => { void done.catch(() => { console.warn('push: sign-out cleanup failed'); }); };
-  accountsRoutes(app, deps, (accountId, kept) => { presence?.dropOtherSessions(accountId, kept); forget(deps.store.push.removeOtherSessions(accountId, kept)); }, session => { presence?.signedOut(session); forget(deps.store.push.removeBySession(session)); });
+  // A sign-out also ends the messages for that device (#3210), and a sign-in takes them from the session it replaces.
+  const forget = (done: Promise<void>): Promise<void> => done.catch(() => { console.warn('push: sign-out cleanup failed'); });
+  accountsRoutes(app, deps,
+    (accountId, kept) => { presence?.dropOtherSessions(accountId, kept); return forget(deps.store.push.removeOtherSessions(accountId, kept)); },
+    session => { presence?.signedOut(session); return forget(deps.store.push.removeBySession(session)); },
+    (prior, accountId, session) => forget(deps.store.push.replaceSession(prior, accountId, session)));
   accountDeletionRoutes(app,deps,cause=>recovery?.interrupted(cause),accountId=>presence?.drop(accountId));
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
@@ -279,7 +283,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   publicProfileRoutes(app, deps, board, deviceOf);
   presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS }, rooms, tours, watch, push);
   friendsRoutes(app, deps, deviceOf, presence, push);
-  pushRoutes(app, deps, deviceOf, push);
+  pushRoutes(app, deps, deviceOf, push, (seat, accountId) => { rooms.keepForHost(seat, accountId); });
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);
   achievementRoutes(app, deps, deviceOf);

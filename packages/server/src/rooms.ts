@@ -44,7 +44,7 @@ export interface RoomCard { name: string; lang: SignalLang }
 
 type EventError = 'event-expired' | 'event-unavailable';
 export type CreateResult = ({ code: string; seat: string } & EventSignalMetadata) | { error: 'bad-request' | EventError };
-export type JoinResult = ({ role: SignalRole; seat: string; peer: boolean; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
+export type JoinResult = ({ role: SignalRole; seat: string; peer: boolean; /** The host is away: how long the guest waits (#3210). */ wait?: number; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'not-found' | 'full' | 'bad-request' | EventError };
 
 export type QuickResult = ({ code: string; role: SignalRole; waiting: boolean; seat: string; ice?: IceServerEntry[] } & EventSignalMetadata) | { error: 'bad-request' | 'queue-full' | EventError };
 
@@ -55,6 +55,11 @@ export interface Rooms {
   /** Unlisted, unranked pair. Each initial secret claims its role once in either arrival order. */
   /** `tour`: the tournament (#2892) the pair plays in. */
   reserveChallenge(accounts: readonly [string, string], tour?: string): { code: string; hostSeat: string; guestSeat: string } | { error: 'bad-request' | 'busy' };
+  /**
+   * The host of the seat `seat` can be told by message that a guest came (#3210): an ordinary room opened with a code then
+   * waits `HOST_AWAY_MS` for that host after the connection broke. One such room per `owner`, `KEPT_ROOMS_MAX` in total.
+   */
+  keepForHost(seat: string, owner: string): void;
   /** The token of the host's seat in the room `code` (#3210): whoever opened it proves it with this. */
   hostSeat(code: string): string | undefined;
   /** One account may hold only one room whose initial challenge seats are not both claimed yet. */
@@ -124,7 +129,12 @@ export interface Rooms {
   readonly size: number;
 }
 
-interface Room { /** A room with the moves (#2982): nobody may watch it, because a viewer's game does not have them. */ playtest?: boolean; /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; tour?: string; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The key of the same build in the other mode. */ otherKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** When this ranked room was listed. */ listedAt?: number; /** Its host was told that somebody waits in the other mode. */ hinted?: boolean; /** What each side said about who may watch; the guest's word counts in a tournament only (`chooses`). */ spectators?: Partial<Record<SignalRole, Spectators>>; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
+/** How long a waiting room stays for a host who can be told by message, and how long a guest waits there for them. */
+export const HOST_AWAY_MS = 10 * 60_000, HOST_WAIT_MS = 180_000;
+/** Rooms kept for such a host at once. Without this bound a room would outlive its socket as often as one is opened. */
+export const KEPT_ROOMS_MAX = 500;
+
+interface Room { /** Whose host can be told by message (`keepForHost`). */ keep?: string; /** The host is away and the room waits: until when, and until when a guest there does. */ away?: { until: number; guestUntil?: number }; /** A room with the moves (#2982): nobody may watch it, because a viewer's game does not have them. */ playtest?: boolean; /** Made by quick match, ranked or the weekly event (`RoomView`). */ kind?: WatchKind; tour?: string; challenge?: { accounts: readonly [string, string]; until: number; initial: Partial<Record<SignalRole, string>> }; pairedAt?: number; handshake?: boolean; playlist?: WeeklyEventDescriptor; paired?: boolean; started?: boolean; turnUsers?: Partial<Record<SignalRole, string>>; card?: RoomCard; host: Member | null; guest: Member | null; lastActivity: number; /** Token of the seat each role holds or last held. */ seats: Record<SignalRole, string>; /** Set by the host: a match runs. Unset (an older client): hold seats always. */ match?: boolean; /** When its match started, both players present. */ matchAt?: number; /** A free seat kept for its last holder until `until`. */ reserved?: { role: SignalRole; until: number }; /** Build/playlist key this room is listed under in the quick queue. */ listed?: string; /** Ranked room (#1330): code `join` needs a held seat. */ ranked?: boolean; /** Build/mode key this ranked room is listed under while it waits. */ rankedKey?: string; /** The key of the same build in the other mode. */ otherKey?: string; /** The ranked mode it was paired for. */ mode?: RankedMode; /** When this ranked room was listed. */ listedAt?: number; /** Its host was told that somebody waits in the other mode. */ hinted?: boolean; /** What each side said about who may watch; the guest's word counts in a tournament only (`chooses`). */ spectators?: Partial<Record<SignalRole, Spectators>>; /** The account behind each seat of a ranked room. */ accounts?: Partial<Record<SignalRole, string>>; /** Who opened that listing. */ owner?: string }
 
 const MAX_CODE_TRIES = 64;
 /** So long a ranked player waits before the hint about the other mode. */
@@ -153,6 +163,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   /** Removes `code` from the rooms and from the challenge index. */
   function dropRoom(code: string, room: Room): void {
     rooms.delete(code);
+    if (room.keep !== undefined && kept.get(room.keep) === code) kept.delete(room.keep);
     credentials.drop(...seatKeys(room));
     onRoom?.(code, null);
     for (const account of room.challenge?.accounts ?? []) {
@@ -175,6 +186,8 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
   const rankedQueue = new Map<string, string>();
   /** Account -> code of the ranked room it waits in. */
   const rankedAccounts = new Map<string, string>();
+  /** Account -> the code of the one room that waits for it (`keepForHost`). */
+  const kept = new Map<string, string>();
   function delist(code: string, room: Room) {
     if (room.rankedKey !== undefined) {
       if (rankedQueue.get(room.rankedKey) === code) rankedQueue.delete(room.rankedKey);
@@ -249,6 +262,23 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       return false;
     },
     hostSeat: code => rooms.get(code.toUpperCase())?.seats.host,
+    keepForHost(seat, owner) {
+      for (const [code, room] of rooms) {
+        if (!room.host || !sameToken(seat, room.seats.host)) continue;
+        if (room.challenge || room.ranked || room.playlist || room.playtest || room.kind !== undefined || room.tour !== undefined) return;
+        const before = kept.get(owner);
+        if (before === undefined && kept.size >= KEPT_ROOMS_MAX) return;
+        const old = before === undefined || before === code ? undefined : rooms.get(before);
+        if (old) {
+          delete old.keep;
+          if (!old.host && !old.guest) { delist(before!, old); dropRoom(before!, old); }
+          else delete old.away;
+        }
+        kept.set(owner, code);
+        room.keep = owner;
+        return;
+      }
+    },
     reserveChallenge(accounts, tour) {
       self.sweep();
       if (accounts.some(account => self.hasChallengeReservation(account))) return { error: 'busy' };
@@ -285,6 +315,21 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         room[held] = null; room.handshake = false;
         const { waiting, ice } = enter(code, room, held, member, turnUser);
         return { role: held, seat: room.seats[held], peer: waiting !== null, ...metadata(room), ...(ice ? { ice } : {}) };
+      }
+      if (room.away) {
+        const host = seat !== undefined && sameToken(seat, room.seats.host);
+        const role: SignalRole = host ? 'host' : 'guest';
+        if (room[role]) return { error: 'full' };
+        if (host) delete room.away;
+        else if (seat === undefined || !sameToken(seat, room.seats.guest)) {
+          room.seats.guest = randomUUID();
+          if (room.spectators) delete room.spectators.guest;
+          if (room.turnUsers) delete room.turnUsers.guest;
+          room.away.guestUntil = now() + HOST_WAIT_MS;
+        }
+        room.reserved = undefined;
+        const { waiting, ice } = enter(code, room, role, member, turnUser);
+        return { role, seat: room.seats[role], peer: waiting !== null, ...(host ? {} : { wait: HOST_WAIT_MS }), ...(ice ? { ice } : {}) };
       }
       if (room.challenge) {
         let role: SignalRole | undefined;
@@ -423,7 +468,14 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       if (keepSeat) credentials.lost(!!(room.host ?? room.guest), MATCH_LONGEST_MS, ...seatKeys(room)); else credentials.leave(...seatKeys(room));
       room.pairedAt = undefined; room.handshake = false;
       const left = room.host ?? room.guest;
-      if (!left && !(room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length)) { delist(code, room); dropRoom(code, room); return; }
+      // A phone cuts the connection soon after the game is hidden: the waiting room of a host who can be told stays.
+      if (role === 'host') {
+        if (keepSeat && room.keep !== undefined && !left && room.match !== true) {
+          delist(code, room);   // as today without a host: nobody finds it in a list
+          room.away = { until: now() + HOST_AWAY_MS };
+        } else delete room.away;
+      }
+      if (!left && !room.away && !(room.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length)) { delist(code, room); dropRoom(code, room); return; }
       room.lastActivity = now();
       room.reserved = keepSeat && (room.match !== false || (room.playlist && room.paired)) ? { role, until: now() + reserveMs } : undefined;
       left?.send({ t: 'peer-left' });
@@ -436,6 +488,16 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       const expired: Member[] = [];
       const eventExpiredMembers: Member[] = [];
       for (const [code, room] of rooms) {
+        if (room.away) {
+          const guest = room.guest;
+          if (guest && now() >= (room.away.guestUntil ?? 0)) {
+            room.guest = null; roomOf.delete(guest); delete room.away.guestUntil;
+            guest.send({ t: 'peer-left' });
+            changed(code, room);
+          }
+          if (now() >= room.away.until && !room.guest) { delist(code, room); dropRoom(code, room); }
+          continue;
+        }
         const alone = room.host && room.guest ? null : room.host ?? room.guest;
         // After signaling, peers can stay linked over RTC while waiting to start or rematch.
         // Keep their signaling room for a later reconnect even when no match currently runs.

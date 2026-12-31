@@ -64,8 +64,8 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     if (!push || !to || to === from) return undefined;
     const name = (await store.hosts(to, [from])).get(from);
     if (!name?.friend) return undefined;
-    const send = await push.plan(to, { type: 'invite', name: name.name, path: '/#push=invite' });
-    return send ? { account: to, send } : undefined;
+    const send = await push.plan(to, { type: 'invite', name: name.name, path: '/#push=invite' }, from);
+    return send ? { account: to, send: () => { void send(); } } : undefined;
   };
   const sweeper = setInterval(() => { presence.sweep(); perConnection.prune(); }, PRESENCE_SWEEP_MS);
   sweeper.unref();
@@ -163,8 +163,8 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
       }
       else {
         const from = account;
-        const challenge = (away?: ChallengeAway): void => {
-          const check = presence.prepareChallenge(from, conn, msg, away);
+        const challenge = (away?: ChallengeAway, charged?: boolean): void => {
+          const check = presence.prepareChallenge(from, conn, msg, away, charged);
           if (!check) return;
           // Validate current friendship and visibility authoritatively. Completion rechecks the original socket,
           // challenge identity and deadline: a late read cannot revive a cancellation, disconnect or timeout.
@@ -174,7 +174,8 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
         };
         const target = msg.t === 'challenge-send' ? presence.accountOf(msg.publicId) : undefined;
         if (msg.t !== 'challenge-send' || !push?.enabled || (target && presence.watching(target))) challenge();
-        else void awayFriend(from, msg.publicId).then(challenge, () => { challenge(); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
+        // The invite limit comes before the reads for a friend who is away.
+        else if (presence.chargeInvite(from, conn)) void awayFriend(from, msg.publicId).then(away => { challenge(away, true); }, () => { challenge(undefined, true); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
       }
     }));
     socket.on('close', () => {

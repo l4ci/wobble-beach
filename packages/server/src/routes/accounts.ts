@@ -15,7 +15,8 @@ export interface AuthDeps { store: AuthStore; policy: AuthPolicy; mailer?: Maile
   newCode?: () => string }
 /** `p***@example.com`: enough for a recipient to recognise the address, not enough to harvest it. */
 function maskedEmail(email: string): string { const at = email.lastIndexOf('@'); return `${email.slice(0, 1)}***${email.slice(at)}`; }
-export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret' | 'newSecret'>, othersSignedOut: (accountId: string, keptSession: string) => void = () => {}, signedOut: (session: string) => void = () => {}): void {
+export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret' | 'newSecret'>, othersSignedOut: (accountId: string, keptSession: string) => void | Promise<void> = () => {}, signedOut: (session: string) => void | Promise<void> = () => {},
+  /** A sign-in replaced the session `prior`, live or not, by `session` of `accountId`. */ replaced: (prior: string, accountId: string, session: string) => Promise<void> = async () => {}): void {
   const auth = deps.auth; const policy = auth?.policy ?? loadAuthPolicy({}); const now = app.now;
   const hash = deps.hashSecret;
   /** The code is hashed together with this browser's binding secret, so a leaked table holds nothing to brute-force: 10^6 codes times a 256-bit secret. */
@@ -62,6 +63,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     if (prior) await app.accountGuard.chargePriorSession(req,prior);
     const secret=deps.newSecret(); const csrfToken=hash('csrf:'+secret);
     const account=await auth!.store.redeem(tokenHash,{hash:hash(secret),csrfHash:hash(csrfToken),now:now(),idleMs:policy.idleMs,absoluteMs:policy.absoluteMs,clock:now,retryMs:policy.confirmRetryMs,requestHash:hash(requestSecret)},prior?hash(prior):undefined);
+    if (account&&prior) await replaced(hash(prior),account.accountId,hash(secret));
     return account?{secret,body:{...account,csrfToken,...await visit(account.accountId),...await tag(account.accountId)}}:null;
   };
   app.post(ROUTES.accountConfirm.path, { config:{rateLimit:false} }, async (req,reply) => {
@@ -111,7 +113,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
   app.post(ROUTES.accountLogout.path, { config:{rateLimit:false} }, async(req,reply) => {
     await app.accountGuard.requireSession(req);
     const secret=cookieSecret(req)!;
-    await auth!.store.revoke(hash(secret)); signedOut(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
+    await auth!.store.revoke(hash(secret)); await signedOut(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
   });
   /** Hashed with the session's own secret and its own label: the code of another session or of a sign-in mail never matches. */
   const signOutCodeHash = (sessionSecret: string, code: string): string => hash(`sign-out-others:${sessionSecret}:${code}`);
@@ -140,7 +142,7 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     if (result==='unauthorized') return reply.code(401).send({error:'unauthorized'});
     if (result==='locked') return reply.code(429).send({error:'too-many-attempts'});
     if (result==='expired'||result==='wrong-code') return reply.code(403).send({error:result==='expired'?'code-expired':'wrong-code'});
-    if (result==='done') othersSignedOut(s.accountId,kept);
+    if (result==='done') await othersSignedOut(s.accountId,kept);
     return reply.code(204).send();
   });
 }

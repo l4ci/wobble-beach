@@ -146,8 +146,9 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         case 'join': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member, msg.seat, msg.turnUser);
-          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, peer: r.peer, ...(rooms.chooses(member) ? choice : {}), ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
-          if (!('error' in r)) told(r.role, msg.code.toUpperCase());
+          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, peer: r.peer, ...(r.wait ? { wait: r.wait } : {}), ...(rooms.chooses(member) ? choice : {}), ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
+          // A player who comes back sends the seat: that is no new guest.
+          if (!('error' in r) && msg.seat === undefined) told(r.role, msg.code.toUpperCase());
           break;
         }
         case 'quick': {

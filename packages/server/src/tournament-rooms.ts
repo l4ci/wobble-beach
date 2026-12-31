@@ -39,8 +39,8 @@ export interface TournamentRoomsOptions {
   verify(log: TourLog): Promise<0 | 1 | null>;
   /** Live watching of the matches (#2895), by the players of the same tournament; absent when it is off. */
   watch?: Pick<WatchHub, 'tourPass' | 'revoke' | 'tourMatches'>;
-  /** A message to a player's closed game (#3210); true when one was sent. `token`: the room. */
-  message?(account: string, kind: 'start' | 'turn', token: string): Promise<boolean>;
+  /** A message to a player's closed game (#3210); true when a push service accepted it. `token`: the room, `connected`: the player's page is here. */
+  message?(account: string, kind: 'start' | 'turn', token: string, connected: boolean): Promise<boolean>;
   /** Books the gold for first place; absent where the server books no gold. */
   prize?(claim: PrizeClaim): Promise<PrizeResult>;
 }
@@ -235,11 +235,12 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
     const account = p.who.account;
     if (!message || !account || p.out) return;
     const i = room.players.indexOf(p), waiting = [...room.duels].find(([m]) => m.a === i || m.b === i);
-    void message(account, kind, room.token).then(sent => {
+    void message(account, kind, room.token, p.conn !== null).then(sent => {
       if (!sent || !waiting) return;
       const [m, d] = waiting;
-      if (room.duels.get(m) !== d || d.st !== 'ready') return;
-      d.hold[m.a === i ? 0 : 1] = now() + TOUR_PUSH_WAIT_MS;
+      const side = m.a === i ? 0 : 1;
+      if (room.duels.get(m) !== d || d.st !== 'ready' || d.hold[side]) return;
+      d.hold[side] = now() + TOUR_PUSH_WAIT_MS;
       tell(room, bracketMsg(room));
     }).catch(() => { console.warn('push: tournament message failed'); });
   }
@@ -426,6 +427,8 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
         const m = tour.order[msg.match], d = m && room.duels.get(m), side = m ? sideOf(room, m, player) : null;
         if (!m || !d || d.st !== 'ready' || side === null || d.ready[side]) return;
         d.ready[side] = true;
+        // Somebody who was waited for is here: the other player gets a fresh time to press Ready.
+        if (d.hold[side]) d.until = Math.max(d.until, now() + TOUR_READY_MS + TOUR_NO_SHOW_MS);
         if (!begin(room, m, d)) show(room);
         return;
       }

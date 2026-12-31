@@ -8,6 +8,8 @@ export interface ConnectOutcomeStore {
   record(at: number, kind: ConnectOutcomeKind, key: string, bucket: string): Promise<void>;
   /** The rows of the last 30 UTC days (today and 29 before), ordered by day, kind, key, bucket. */
   read(now: number): Promise<ConnectOutcomeRow[]>;
+  /** Deletes the rows of days before the last 30, also when nothing is recorded any more. */
+  purge(now: number): Promise<void>;
 }
 const KEYS: Record<ConnectOutcomeKind, readonly string[]> = { failure: CONNECT_FAILURE_REASONS, success: CONNECT_SUCCESS_PATHS };
 /** The most rows one day can hold: the closed key sets times the time buckets. */
@@ -27,16 +29,30 @@ export function assertConnectOutcome(kind: string, key: string, bucket: string):
 }
 const byRow = (a: ConnectOutcomeRow, b: ConnectOutcomeRow): number => a.day.localeCompare(b.day) || a.kind.localeCompare(b.kind) || a.key.localeCompare(b.key) || a.bucket.localeCompare(b.bucket);
 
+export const CONNECT_OUTCOME_PURGE_INTERVAL_MS = 60 * 60 * 1000;
+/** Purges once now and then every hour: the privacy policy names the period, so it must not depend on new connections. Returns the stop function. */
+export function startConnectOutcomePurge(store: Pick<ConnectOutcomeStore, 'purge'>, now: () => number = Date.now, onError: (error: unknown) => void = console.error): () => void {
+  const run = (): void => { void store.purge(now()).catch(onError); };
+  run();
+  const timer = setInterval(run, CONNECT_OUTCOME_PURGE_INTERVAL_MS);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
 export function memoryConnectOutcomeStore(): ConnectOutcomeStore & { size(): number } {
   const rows = new Map<string, ConnectOutcomeRow>();
+  const prune = (at: number): void => {
+    const cutoff = connectOutcomeCutoffDay(at);
+    for (const [k, r] of rows) if (r.day < cutoff) rows.delete(k);
+  };
   return {
+    async purge(now) { prune(now); },
     async record(at, kind, key, bucket) {
       assertConnectOutcome(kind, key, bucket);
       const day = connectOutcomeDay(at), id = `${day}|${kind}|${key}|${bucket}`;
       const row = rows.get(id);
       if (row) row.count++; else rows.set(id, { day, kind, key, bucket: bucket as ConnectTimeBucket, count: 1 });
-      const cutoff = connectOutcomeCutoffDay(at);
-      for (const [k, r] of rows) if (r.day < cutoff) rows.delete(k);
+      prune(at);
     },
     async read(now) {
       const cutoff = connectOutcomeCutoffDay(now), last = dayOf(now);

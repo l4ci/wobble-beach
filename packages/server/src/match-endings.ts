@@ -1,5 +1,5 @@
 import { decideAfk, speedFactor, untouched, type AfkEvidence, type CanonicalOutcome, type Mark } from '@wobble/shared/match';
-import { MATCH_CHECKPOINT_STRIDE as STRIDE, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
+import { MATCH_CHECKPOINT_STRIDE as STRIDE, type MatchVoidReason, type VerifiedResult, MATCH_TICKET_TTL_MS } from '@wobble/shared';
 import { LINK_BYTES } from './match-digest';
 import type { StoredTicket } from './match-store';
 
@@ -85,10 +85,14 @@ export interface EndingLimits {
    */
   suspectMin: number;
   suspectShare: number;
+  /** The offline time budget of a profile (`offline-budget.ts`): how many devices it fits, and how far back its matches are read. */
+  profileDevices: number;
+  budgetLookbackMs: number;
 }
 export const DEFAULT_ENDINGS: EndingLimits = {
   objectionMs: 90_000, silenceMs: 90_000, pendingMaxMs: 30_000, decideMaxMs: 600_000, maxTailTicks: 240,
   afkMs: 30_000, afkSlackMs: 1_000, rateSlack: 1.05, allowanceTicks: 300, suspectMin: 8, suspectShare: 0.6,
+  profileDevices: 2, budgetLookbackMs: MATCH_TICKET_TTL_MS,
 };
 
 /** Ticks per second of the ticket's match: 60 × the rules' speed (turbo 1.25, custom 0.75 to 1.5). */

@@ -1,4 +1,4 @@
-import { PUSH_SWITCHES, defaultPushSettings, type PushSettings, type PushSubscriptionWrite } from '@wobble/shared';
+import { PUSH_DEFAULTS, PUSH_SWITCHES, defaultPushSettings, type PushSettings, type PushSubscriptionWrite } from '@wobble/shared';
 
 /** Devices one account may keep; a further one replaces the device unused the longest. */
 export const PUSH_SUBSCRIPTIONS_MAX = 10;
@@ -16,6 +16,8 @@ export interface PushStore {
   save(accountId: string, sessionHash: string, write: PushSubscriptionWrite, now: number): Promise<PushSettings | 'no-account'>;
   list(accountId: string): Promise<PushRow[]>;
   remove(accountId: string, endpoint: string): Promise<void>;
+  /** A sign-in replaced `from`: its rows of the same account move to `to`, those of another account are deleted. */
+  replaceSession(from: string, accountId: string, to: string): Promise<void>;
   /** The session signed out. */
   removeBySession(sessionHash: string): Promise<void>;
   /** Sign out other devices: every subscription of the account that another session saved. */
@@ -27,9 +29,9 @@ export interface PushStore {
   deleteAllForAccount(accountId: string): Promise<void>;
 }
 
-/** Stored switches as settings: an absent one is on. */
+/** Stored switches as settings: an absent one has the default of its type. */
 export const readSwitches = (stored: Readonly<Record<string, unknown>>): PushSettings['types'] =>
-  Object.fromEntries(PUSH_SWITCHES.map(k => [k, stored[k] !== false])) as PushSettings['types'];
+  Object.fromEntries(PUSH_SWITCHES.map(k => [k, typeof stored[k] === 'boolean' ? stored[k] : PUSH_DEFAULTS[k]])) as PushSettings['types'];
 
 export function memoryPushStore(accountExists: (accountId: string) => boolean = () => true): PushStore {
   const rows = new Map<string, PushRow>();
@@ -47,6 +49,10 @@ export function memoryPushStore(accountExists: (accountId: string) => boolean = 
     },
     list: accountId => Promise.resolve(of(accountId).map(copy)),
     remove: (accountId, endpoint) => removeIf(r => r.accountId === accountId && r.endpoint === endpoint),
+    replaceSession(from, accountId, to) {
+      for (const r of rows.values()) if (r.sessionHash === from && r.accountId === accountId) r.sessionHash = to;
+      return removeIf(r => r.sessionHash === from && r.accountId !== accountId);
+    },
     removeBySession: sessionHash => removeIf(r => r.sessionHash === sessionHash),
     removeOtherSessions: (accountId, keptSession) => removeIf(r => r.accountId === accountId && r.sessionHash !== keptSession),
     drop: endpoint => removeIf(r => r.endpoint === endpoint),

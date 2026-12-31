@@ -47,7 +47,9 @@ export interface PresenceOptions {
  */
 export interface Presence {
   /** Charge an attempt and capture an action for authoritative store validation; completion rechecks live state. */
-  prepareChallenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg, away?: ChallengeAway): ChallengeCheck | null;
+  prepareChallenge(accountId: string, conn: PresenceConnection, msg: ChallengeClientMsg, away?: ChallengeAway, charged?: boolean): ChallengeCheck | null;
+  /** Charges one invite against the limit of the account; false, and `conn` is told so, when it is used up. */
+  chargeInvite(accountId: string, conn: PresenceConnection): boolean;
   /** The account has the game open and visible: a hidden page closes its socket. */
   watching(accountId: string): boolean;
   /** The account is in a match. */
@@ -170,7 +172,8 @@ export function createPresence({ now, rooms, tours, matches = () => new Map(), g
   return {
     prepareTourInvite: (accountId, conn, msg) => invites.prepare(accountId, conn, msg),
     tourInvitesHeld: () => invites.held(),
-    prepareChallenge: (accountId, conn, msg, away) => challenges.prepare(accountId, conn, msg, away),
+    prepareChallenge: (accountId, conn, msg, away, charged) => challenges.prepare(accountId, conn, msg, away, charged),
+    chargeInvite: (accountId, conn) => challenges.charge(accountId, conn),
     watching: accountId => (entries.get(accountId)?.conns.size ?? 0) > 0,
     inMatch: accountId => { const e = entries.get(accountId); return !!e && raw(e) === 'match'; },
     accountOf: publicId => byPublic.get(publicId),

@@ -54,6 +54,13 @@ export function pushStoreContract(name: string, make: () => Promise<{ store: Pus
       await fill(); await store.deleteAllForAccount(a);
       expect(await left()).toEqual(['three']);
     });
+    it('moves the rows of a replaced session to the new one for its account and deletes those of another', async () => {
+      const { store, accounts: [a, b] } = await make();
+      await store.save(a, 'old', sub(1), 1); await store.save(b, 'old', sub(2), 1); await store.save(b, 'other', sub(3), 1);
+      await store.replaceSession('old', a, 'new');
+      expect((await store.list(a)).map(r => r.sessionHash)).toEqual(['new']);
+      expect((await store.list(b)).map(r => r.sessionHash)).toEqual(['other']);
+    });
     it('notes when a message reached the device', async () => {
       const { store, accounts: [a] } = await make();
       await store.save(a, 's', sub(1), 10);

@@ -1,7 +1,7 @@
 import { defaultPushSettings, type PushPayload, type PushSettings } from '@wobble/shared';
 import { COMPLETE_LANGS } from '@wobble/shared/languages';
 import { describe, expect, it, vi } from 'vitest';
-import { createPush, isQuiet, payloadOf, PUSH_HOST_MS, PUSH_PARALLEL, PUSH_QUEUE_MAX, type PushNote } from '../src/push';
+import { createPush, isQuiet, payloadOf, secondsToQuiet, PUSH_HOST_MS, PUSH_INVITE_PAUSE_MS, PUSH_INVITES_PER_HOUR, PUSH_PARALLEL, PUSH_QUEUE_MAX, type PushNote } from '../src/push';
 import { PUSH_COPY } from '../src/push-copy';
 import { memoryPushStore } from '../src/push-store';
 import type { PushResult, PushSendOptions, PushTarget } from '../src/web-push';
@@ -82,6 +82,49 @@ describe('3210 push rules', () => {
     expect(await w.push.guestJoined('seat', 'EFGH')).toBe(false);
   });
 
+  it('invites by message once per pair in three minutes, and so often per receiver and hour', async () => {
+    const w = world(); await w.device('phone');
+    expect(await w.notify(invite, 'mia')).toBe(true);
+    w.clock.t += PUSH_INVITE_PAUSE_MS - 1;
+    expect(await w.notify(invite, 'mia')).toBe(false);
+    w.clock.t += 1;
+    expect(await w.notify(invite, 'mia')).toBe(true);
+    for (let i = 2; i < PUSH_INVITES_PER_HOUR; i++) expect(await w.notify(invite, `friend-${i}`)).toBe(true);
+    expect(await w.notify(invite, 'one-more')).toBe(false);
+    expect(await w.notify(turn)).toBe(true);
+    w.clock.t += 3_600_000;
+    expect(await w.notify(invite, 'one-more')).toBe(true);
+  });
+
+  it('ends the life of a friend message at the quiet hours and of an invite with the invite', async () => {
+    const w = world(); await w.device('phone');
+    w.clock.t = Date.UTC(2026, 5, 15, 21, 30);
+    expect(secondsToQuiet('UTC', w.clock.t)).toBe(1800);
+    await w.notify(request, 'mia');
+    await w.device('phone', { quiet: false });
+    await w.notify(request, 'tom');
+    await w.notify(invite, 'mia');
+    expect(w.sent.map(s => s.options.ttl)).toEqual([1800, 86_400, 180]);
+    // A message that waited in the queue lives only for the rest of its time.
+    const send = (await w.push.plan('ann', invite, 'tom'))!;
+    const open: (() => void)[] = [];
+    const slow = world(() => new Promise<PushResult>(done => open.push(() => done('ok'))));
+    await slow.device('phone');
+    for (let i = 0; i < PUSH_PARALLEL; i++) void (await slow.push.plan('ann', turn))!();
+    void (await slow.push.plan('ann', invite, 'mia'))!();
+    slow.clock.t += 100_000;
+    while (open.length) { open.shift()!(); await new Promise(r => setImmediate(r)); }
+    expect(slow.sent.at(-1)!.options.ttl).toBe(80);
+    await send();
+  });
+
+  it('says whether a push service accepted the message', async () => {
+    for (const [result, accepted] of [['ok', true], ['failed', false], ['gone', false]] as const) {
+      const w = world(result); await w.device('phone');
+      expect(await w.notify(turn)).toBe(accepted);
+    }
+  });
+
   it('sends a test whatever the switches and the hour say', async () => {
     const w = world(); w.clock.t = NIGHT; w.state.watching = true;
     await w.device('phone', { enabled: false });
@@ -101,7 +144,7 @@ describe('3210 push rules', () => {
     const open: (() => void)[] = [];
     const w = world(() => new Promise<PushResult>(done => open.push(() => done('ok'))));
     await w.device('phone');
-    for (let i = 0; i < PUSH_QUEUE_MAX + PUSH_PARALLEL + 20; i++) await w.push.notify('ann', invite);
+    for (let i = 0; i < PUSH_QUEUE_MAX + PUSH_PARALLEL + 20; i++) void (await w.push.plan('ann', turn))!();
     expect(w.sent).toHaveLength(PUSH_PARALLEL);
     const drain = w.push.idle();
     while (open.length) { open.shift()!(); await new Promise(r => setImmediate(r)); }

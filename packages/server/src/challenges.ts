@@ -57,7 +57,9 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     for (const p of pending.values()) if ((p.from === id && p.to === target) || (p.from === target && p.to === id)) return 'pending';
     // The sender's own unclaimed room must not read as the friend being busy: `unavailable` is a reason every client version already shows neutrally.
     if (occupied.has(id) || rooms.hasChallengeReservation(id)) return 'unavailable';
-    const active = [...pending.values()].some(p => p.from === id || p.to === id || p.from === target || p.to === target);
+    // An invite that waits for a friend who has not arrived does not make that friend busy.
+    const holds = (p: Pending, who: string): boolean => p.from === who || (p.to === who && !(p.away && !p.receivers.length));
+    const active = [...pending.values()].some(p => holds(p, id) || holds(p, target));
     if (occupied.has(target) || active || declinedUntil.has(target) || declinedPairUntil.has(pairKey(id, target)) || rooms.hasChallengeReservation(target)) return 'busy';
     return undefined;
   };
@@ -91,7 +93,15 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     for (const c of p.receivers) if (c !== conn) c.send({ t: 'challenge-ended', id: p.id, reason: 'cancelled' });
     for (const other of pending.values()) if ([p.from, p.to].includes(other.from) || [p.from, p.to].includes(other.to)) finish(other, 'busy');
   };
-  const prepare = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg, away?: ChallengeAway): ChallengeCheck | null => {
+  const charge = (id: string, conn: PresenceConnection): boolean => {
+    const times = (sends.get(id) ?? []).filter(at => now() - at < 60_000);
+    times.push(now()); sends.set(id, times);
+    if (times.length <= CHALLENGE_SENDS_PER_MINUTE) return true;
+    times.shift();
+    conn.send({ t: 'challenge-error', reason: 'rate-limited' });
+    return false;
+  };
+  const prepare = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg, away?: ChallengeAway, charged = false): ChallengeCheck | null => {
     sweep();
     if (!peer(id)?.connections.includes(conn)) return null;
     if (msg.t === 'challenge-cancel') { deliver(id, conn, msg); return null; }
@@ -103,9 +113,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     let target: string | undefined;
     let expected: Pending | undefined;
     if (msg.t === 'challenge-send') {
-      const times = sends.get(id) ?? [];
-      times.push(now()); sends.set(id, times);
-      if (times.length > CHALLENGE_SENDS_PER_MINUTE) { times.shift(); conn.send({ t: 'challenge-error', reason: 'rate-limited' }); return null; }
+      if (!charged && !charge(id, conn)) return null;
       if (msg.rules !== undefined && !isChallengeRulesCode(msg.rules)) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
       msg = { ...msg };
       target = away?.account ?? account(msg.publicId);
@@ -137,7 +145,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     };
   };
   return {
-    sweep, prepare,
+    sweep, prepare, charge,
     pairPauses(): number { return declinedPairUntil.size; },
     message(id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void { prepare(id, conn, msg)?.complete(true); },
     enterMatch(id: string): void { occupied.delete(id); },

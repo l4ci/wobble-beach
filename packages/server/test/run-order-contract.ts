@@ -8,6 +8,7 @@ import { contractSuite } from './contract-guard';
 import type { accountHarness } from './account-saves-contract';
 import type { Outcome } from '../src/match-store';
 import { input, limits, ok, ticket, withProfile } from './ledger-contract';
+import { DEFAULT_ENDINGS } from '../src/match-endings';
 
 // The order of the matches in a Bonus Run (#3118): checked at issue and again at settlement. Runs on memory (run-order.test.ts) and
 // PostgreSQL (run-order.int.test.ts).
@@ -16,6 +17,8 @@ type How = 'won' | 'lost' | 'gaveUp';
 export type MakeRunStore = () => Promise<Harness>;
 
 const DAY = 24 * 60 * 60_000;
+/** The order of a run, not the time budget of a profile: these matches are all sent in one instant. */
+const NO_BUDGET = { ...DEFAULT_ENDINGS, profileDevices: 1e9 };
 /** The picks of the run of `seed` after `wins` wins, with the Second Chance taken as soon as it is offered. */
 function picksAfter(seed: number, wins: number): RunBonusId[] {
   const picks: RunBonusId[] = [];
@@ -42,7 +45,7 @@ export function runOrderContract(name: string, make: MakeRunStore): void {
         return { id, res };
       };
       const start = (id: string, at = 150) => m.markStarted(f.proof, f.device, id, at, ticket('x', 'bot', null).version);
-      const send = (id: string, how: How = 'won', now = 200) => m.commit(f.proof, f.device, id, input(++serial % 250, outcome(id, how), { now }));
+      const send = (id: string, how: How = 'won', now = 200) => m.commit(f.proof, f.device, id, input(++serial % 250, outcome(id, how), { now, endings: NO_BUDGET }));
       const play = async (step: number, how: How = 'won', over: Parameters<typeof issue>[1] = {}) => {
         const { id, res } = await issue(step, over);
         expect(res).toMatchObject({ kind: 'ok' });

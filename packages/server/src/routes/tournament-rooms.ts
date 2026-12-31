@@ -28,7 +28,11 @@ export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' |
   const l = { ...DEFAULTS, ...limits };
   const verifier = createVerifier(DEFAULT_MATCH_LIMITS, clock.now);
   const tours = createTournamentRooms({ now: clock.now, randomInt: max => randomInt(max), reserve: (players, tour) => rooms.reserveChallenge(players, tour), watch, verify: log => winnerOfLog(verifier, log),
-    ...(push?.enabled ? { message: (account, kind, token) => push.notify(account, { type: kind === 'start' ? 'tournament-start' : 'tournament-turn', path: `/#push=tournament&room=${token}` }) } : {}),
+    ...(push?.enabled ? { message: async (account, kind, token, connected) => {
+      // A player with a profile is seen by the presence connection; one without it only by this page's socket.
+      if (connected && !(await deps.store.friends.presence(account))) return false;
+      return push.notify(account, { type: kind === 'start' ? 'tournament-start' : 'tournament-turn', path: `/#push=tournament&room=${token}` });
+    } } : {}),
     ...(deps.matches?.enabled ? { prize: claim => bookOnlinePrize(deps.store, claim) } : {}) });
   const passes = new Map<string, TourWho & { until: number }>();
   const admission = createSignalAdmission({ signalSocketsTotal: l.total, signalSocketsPerIp: l.perIp }, null);

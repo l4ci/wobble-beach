@@ -17,6 +17,10 @@ import { CloudUnavailableError } from './store';
  */
 const SIGN_OUT_KEY='sign-out-others:',SIGN_OUT_DONE=`${SIGN_OUT_KEY}done`;
 export interface PgAuthStoreOptions { drawTag?:TagDraw; /** Runs inside the transaction; tests hold a real login/issuance commit. */ beforeCommit?:(operation:'issue'|'redeem'|'sign-out-others')=>Promise<void>; /** Longest wait for the deletion-journal lock before the request fails (503). */ lockTimeoutMs?:number }
+async function deleteExpired(c:pg.PoolClient,now:number):Promise<void> {
+ await c.query('DELETE FROM account_login_grants WHERE expires_at<=$1',[now]);await c.query('DELETE FROM account_sessions WHERE idle_at<=$1 OR absolute_at<=$1',[now]);await c.query('DELETE FROM account_deletion_grants WHERE expires_at<=$1',[now]);
+ await c.query('DELETE FROM accounts a WHERE NOT activated AND NOT EXISTS(SELECT 1 FROM account_login_grants g WHERE g.account_id=a.id)');
+}
 export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStore {
  const lockTimeoutMs=options.lockTimeoutMs??DEFAULT_POOL_CONFIG.lockTimeoutMs;
  /** Takes the deletion-journal lock, waiting at most `lockTimeoutMs` (this transaction only). */
@@ -57,11 +61,11 @@ export function pgAuthStore(pool:pg.Pool,options:PgAuthStoreOptions={}):AuthStor
    return r.rows.map(row=>({day:row.day,accounts:Number(row.accounts)}));
   },
   async accountByEmail(email){const r=await pool.query<{id:string;is_admin:boolean}>('SELECT id,is_admin FROM accounts WHERE email=$1 AND activated',[email]);const a=r.rows[0];return a?{accountId:a.id,isAdmin:a.is_admin,email}:null;},
+  async purgeExpired(now){await withTransaction(pool,async c=>{await journalLock(c);await deleteExpired(c,now);await c.query('DELETE FROM account_redeemed_grants WHERE expires_at<=$1',[now]);});},
   async issue(g,now){
    if(!g.requestHash)throw new Error('login grant needs a requestHash');
    await withTransaction(pool,async c=>{await journalLock(c);await c.query('SELECT pg_advisory_xact_lock(hashtext($1))',[g.email]);
-    await c.query('DELETE FROM account_login_grants WHERE expires_at<=$1',[now]);await c.query('DELETE FROM account_sessions WHERE idle_at<=$1 OR absolute_at<=$1',[now]);await c.query('DELETE FROM account_deletion_grants WHERE expires_at<=$1',[now]);
-    await c.query('DELETE FROM accounts a WHERE NOT activated AND NOT EXISTS(SELECT 1 FROM account_login_grants g WHERE g.account_id=a.id)');
+    await deleteExpired(c,now);
     let a=(await c.query<{id:string;auth_epoch:string}>('SELECT id,auth_epoch FROM accounts WHERE email=$1 FOR UPDATE',[g.email])).rows[0];
     if(a)await assertAccountNotFenced(c,a.id);if(g.accountId&&a?.id!==g.accountId)throw new CloudUnavailableError();
     if(!a)a=(await c.query<{id:string;auth_epoch:string}>('INSERT INTO accounts(email,activated,created_at) VALUES($1,false,NULL) RETURNING id,auth_epoch',[g.email])).rows[0]!;

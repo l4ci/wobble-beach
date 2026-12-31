@@ -23,6 +23,15 @@ export function allowedEndpoint(endpoint: string): boolean {
   return HOSTS.includes(url.hostname) || SUFFIXES.some(s => url.hostname.endsWith(s));
 }
 
+/** The address as it is stored and called: normalised, without a fragment. Null when it is not accepted. */
+export function normalizeEndpoint(endpoint: string): string | null {
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0020\u007f-\u009f]/.test(endpoint) || !allowedEndpoint(endpoint)) return null;
+  const url = new URL(endpoint);
+  url.hash = '';
+  return url.href;
+}
+
 const b64 = (b: Buffer): string => b.toString('base64url');
 const unb64 = (s: string): Buffer => Buffer.from(s, 'base64url');
 
