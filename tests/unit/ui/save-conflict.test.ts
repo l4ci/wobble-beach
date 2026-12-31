@@ -79,7 +79,7 @@ describe('save conflict popup', () => {
   it('mounts on the beach board as a native modal host: ribbon title, scrolling body, footer row (#1720)', () => {
     setup();
     expect(root.markup).toMatch(/^<dialog id="save-conflict" class="board-host" aria-labelledby="save-conflict-title">\s*<section class="board">/);
-    expect(root.markup).toContain('<h1 id="save-conflict-title" data-i18n="account.title">');
+    expect(root.markup).toContain('<h1 id="save-conflict-title" data-i18n="account.title" data-fit>');
     expect(root.markup).toContain('<div class="board-body">');
     expect(root.markup).toContain('<div class="actions board-foot">');
     expect(dialog.attrs['aria-describedby']).toBe('save-conflict-text');
