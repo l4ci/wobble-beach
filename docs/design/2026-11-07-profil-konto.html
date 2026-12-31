@@ -174,13 +174,13 @@ td code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
       </div>
       <!-- Angemeldet · synchron -->
       <div data-st="ready" class="hidden">
-        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@example.com</b></p><span class="btn">Abmelden</span></div>
         <div class="status"><span class="dot"></span><span class="t">Spielstand synchronisiert<small>Alle Profile dieses Geräts · zuletzt vor 2 Min.</small></span><button class="link">Backups anzeigen ›</button></div>
         <p class="p mute">Steuerung und Einstellungen bleiben auf jedem Gerät lokal.</p>
       </div>
       <!-- Angemeldet · wählen -->
       <div data-st="choose" class="hidden">
-        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@example.com</b></p><span class="btn">Abmelden</span></div>
         <div class="status"><span class="dot w"></span><span class="t">Welcher Spielstand soll gelten?<small>Der andere bleibt als Backup erhalten. Nichts wird zusammengerechnet.</small></span></div>
         <div class="cands">
           <div class="cand"><b>Dieses Gerät</b><small>2 Profile: Volker, Mia · 14 Spiele · Level 1</small><span class="btn">Diesen nehmen</span></div>
@@ -189,12 +189,12 @@ td code{font-size:12px;background:#f3f3f3;padding:1px 4px;border-radius:4px}
       </div>
       <!-- Angemeldet · neues Gerät -->
       <div data-st="device" class="hidden">
-        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@example.com</b></p><span class="btn">Abmelden</span></div>
         <div class="status"><span class="dot w"></span><span class="t">Dieses Gerät ist noch nicht mit dem Konto verbunden<small>Danach wählst du, welcher Spielstand gilt.</small></span><span class="btn primary">Gerät verbinden</span></div>
       </div>
       <!-- Angemeldet · pausiert -->
       <div data-st="paused" class="hidden">
-        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@volkerotto.net</b></p><span class="btn">Abmelden</span></div>
+        <div class="prow" style="justify-content:space-between"><p class="p" style="margin:0">Angemeldet als <b>hello@example.com</b></p><span class="btn">Abmelden</span></div>
         <div class="status"><span class="dot r"></span><span class="t">Synchronisation pausiert<small>Server nicht erreichbar. Du spielst lokal weiter, nichts geht verloren.</small></span><span class="btn">Erneut prüfen</span></div>
         <p class="p mute"><button class="link">Mit ursprünglichem Gaststand spielen</button> · nur sichtbar, wenn ein Gaststand gehalten wird.</p>
       </div>
@@ -360,7 +360,7 @@ const phones=[
   <div class="prow"><span class="btn" style="width:100%;justify-content:center">Anmeldelink senden</span></div>
   <p class="p mute">Ein Konto ist freiwillig. Es sichert Profile, Statistik und Erfolge und bringt sie auf andere Geräte.</p>
   <div class="actions"><div class="left"></div><span class="btn primary">Schließen</span></div>`,'konto'],
- ['Konto-Tab · angemeldet, Spielstand wählen',`<p class="p" style="word-break:break-all">Angemeldet als <b>hello@volkerotto.net</b></p>
+ ['Konto-Tab · angemeldet, Spielstand wählen',`<p class="p" style="word-break:break-all">Angemeldet als <b>hello@example.com</b></p>
   <div class="status"><span class="dot w"></span><span class="t">Welcher Spielstand soll gelten?<small>Der andere bleibt als Backup.</small></span></div>
   <div class="cands"><div class="cand"><b>Dieses Gerät</b><small>2 Profile · 14 Spiele · Level 1</small><span class="btn">Diesen nehmen</span></div><div class="cand"><b>Konto</b><small>1 Profil · 80 Spiele · Level 4</small><span class="btn primary">Diesen nehmen</span></div></div>
   <div class="actions"><div class="left"><button class="dz">Konto löschen</button><span class="btn" style="margin-top:4px">Abmelden</span></div><span class="btn primary">Schließen</span></div>`,'konto']
