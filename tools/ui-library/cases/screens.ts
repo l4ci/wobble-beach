@@ -298,6 +298,10 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, { la
     model.ctx.actions.openPlaytest = () => fixture.emit({ name: 'playtest.open' });
   }
   await mountPlayPanel(model.ctx, last);
+  // In the game a tile's setup card is mounted before the tile opens it; here an empty one stands in (#3162).
+  for (const id of ['m-step2', 'm-tour']) {
+    if (!document.getElementById(id)) document.getElementById('cardwrap')!.append(Object.assign(document.createElement('div'), { id, hidden: true }));
+  }
 }
 const modeSources = [src('mode-select.ts', 'mountModeSelect', '.modebtn'), { file: 'src/ui/device-lock.ts', symbol: 'twoPlayerLock' }];
 const careerEntrySources = [src('mode-select.ts', 'mountModeSelect', '#mode-career'), { file: 'src/ui/screens/career-model.ts', symbol: 'careerEntry' }];
