@@ -89,6 +89,8 @@ describe('feedback on the wire (#3096)', () => {
     expect(calls[0]!.body.text).toBe('ab\ncd e 🏐');
     await service.send(note({ text: `${'x'.repeat(999)}🏐` }));
     expect(calls[1]!.body.text).toBe('x'.repeat(999));
+    await service.send(note({ text: 'a\ud83c\u0001\udfd0b' }));   // the halves must not join into a pair
+    expect(calls[2]!.body.text).toBe('ab');
   });
 });
 

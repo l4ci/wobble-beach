@@ -14,7 +14,7 @@ it('223 missing deletion journal keeps cloud and auth closed while the process r
   };
   const app = await testApp(deps); apps.push(app);
   expect((await app.inject({ method: 'POST', url: '/devices' })).statusCode).toBe(503);
-  expect((await app.inject({ method: 'GET', url: '/v3/sync' })).statusCode).toBe(503);
+  expect((await app.inject({ method: 'GET', url: '/v4/sync' })).statusCode).toBe(503);
   expect((await app.inject({ method: 'GET', url: '/account' })).statusCode).toBe(503);
   expect((await app.inject({ method: 'GET', url: '/nope' })).statusCode).toBe(404);
 });
@@ -35,8 +35,8 @@ it('705 percent-encoded spellings of every cloud route stay closed while the clo
   }
 });
 
-it('1516 the current (/v4) and the previous (/v3) save prefixes both fail closed while the cloud is not ready', async () => {
-  const paths = ['/v3/sync', '/v4/sync', '/v3/account/saves', '/v4/account/saves', '/v3/account/saves/poll', '/v4/account/saves/poll', '/v3/account/saves/select', '/v4/account/saves/select'];
+it('1516 the /v4 save routes fail closed while the cloud is not ready', async () => {
+  const paths = ['/v4/sync', '/v4/account/saves', '/v4/account/saves/poll', '/v4/account/saves/select'];
   for (const path of paths) expect(isCloudPath(path), path).toBe(true);
   const app = await testApp({ hashSecret: secret => secret, newSecret: () => 'test-1516', cloudReady: () => false }); apps.push(app);
   for (const url of paths) expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(503);
@@ -46,7 +46,7 @@ it('1516 the current (/v4) and the previous (/v3) save prefixes both fail closed
 
 it('705 percent-encoded legacy save paths still answer 426', async () => {
   const app = await testApp({ hashSecret: secret => secret, newSecret: () => 'test-705' }); apps.push(app);
-  for (const url of ['/sync', '/v2/sync', '/account/saves', '/account/saves/x', '/v2/account/saves', '/v2/account/saves/x']) {
+  for (const url of ['/sync', '/v2/sync', '/v3/sync', '/account/saves', '/account/saves/x', '/v2/account/saves', '/v2/account/saves/x', '/v3/account/saves', '/v3/account/saves/x']) {
     for (const spelled of [url, encodeOne(url), encodeLetters(url)]) {
       expect((await app.inject({ method: 'GET', url: spelled })).statusCode, spelled).toBe(426);
     }
@@ -55,7 +55,7 @@ it('705 percent-encoded legacy save paths still answer 426', async () => {
 
 it('705 double encoding, %2F and malformed escapes never reach a handler while the cloud is not ready', async () => {
   const app = await testApp({ hashSecret: secret => secret, newSecret: () => 'test-705', cloudReady: () => false }); apps.push(app);
-  for (const url of ['/v3/%2573ync', '/v3%2Fsync', '/account%2Fsaves', '/v3/sync%zz', '/v3/%zzsync', '/account/%zz']) {
+  for (const url of ['/v4/%2573ync', '/v4%2Fsync', '/account%2Fsaves', '/v4/sync%zz', '/v4/%zzsync', '/account/%zz']) {
     const res = await app.inject({ method: 'GET', url });
     expect(res.statusCode, url).not.toBe(200);
   }
@@ -75,8 +75,8 @@ it('705 fragments and absolute-form targets stay closed on a real socket while t
   const app = await testApp({ hashSecret: secret => secret, newSecret: () => 'test-705', cloudReady: () => false }); apps.push(app);
   await app.listen({ port: 0, host: '127.0.0.1' });
   const port = (app.server.address() as net.AddressInfo).port;
-  for (const line of ['GET /v3/sync#x', 'POST /devices#', 'GET /account#a', 'POST /replays/share#', 'GET /admin/stats#',
-    'GET /v3/account/saves#', 'GET /v3/%73ync#%zz', 'GET http://x/v3/sync']) {
+  for (const line of ['GET /v4/sync#x', 'POST /devices#', 'GET /account#a', 'POST /replays/share#', 'GET /admin/stats#',
+    'GET /v4/account/saves#', 'GET /v4/%73ync#%zz', 'GET http://x/v4/sync']) {
     expect(await rawStatus(port, line), line).toBe(503);
   }
 });

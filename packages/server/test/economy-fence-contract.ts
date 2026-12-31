@@ -275,7 +275,7 @@ contractSuite(`1516 ${name} economy fence while live`, () => {
   });
 });
 
-contractSuite(`1516 ${name} not live: saves behave as /v3 does today`, () => {
+contractSuite(`1516 ${name} not live: saves are stored as sent`, () => {
   it('read and changed poll replies carry economy like write and select; an unchanged poll stays bare', async () => {
     const f = await fixture();
     for (const [live, economy] of [[false, 'shadow'], [true, 'live']] as const) {
@@ -300,11 +300,11 @@ contractSuite(`1516 ${name} not live: saves behave as /v3 does today`, () => {
   });
 
   for (const [name, live, epoch] of [['env unset', false, OPEN], ['env set, no open epoch', true, null]] as const) {
-    it(`${name}: /v3 and /v4 store protected fields as sent and reply economy shadow`, async () => {
+    it(`${name}: /v4 routes store protected fields as sent and reply economy shadow`, async () => {
       const f = await fixture(); await f.fundA(); const app = await f.appWith(live, epoch);
-      const sel = await select(app, f.headers, docs('A', { gold: 10, goldEarned: 10 }), 'local', 0, '/v3');
+      const sel = await select(app, f.headers, docs('A', { gold: 10, goldEarned: 10 }), 'local', 0, '/v4');
       expect(sel.statusCode).toBe(200); expect(sel.json()).toMatchObject({ revision: 1, economy: 'shadow' });
-      for (const [prefix, revision, gold] of [['/v3', 1, 20], ['/v4', 2, 30]] as const) {
+      for (const [prefix, revision, gold] of [['/v4', 1, 20], ['/v4', 2, 30]] as const) {
         const res = await write(app, f.headers, docs('A', { gold, goldEarned: 40 }), revision, prefix);
         expect(res.statusCode, prefix).toBe(200);
         const reply = res.json() as { collection: AccountCollection; economy: string };

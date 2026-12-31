@@ -1,4 +1,4 @@
-import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
+import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath } from '@wobble/shared';
 import { connectTimeBucket } from '@wobble/shared/protocol';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -60,6 +60,9 @@ import { playtestRoutes } from './routes/playtest';
 import { feedbackRoutes } from './routes/feedback';
 import { adminFeedbackRoutes } from './routes/admin-feedback';
 import { memoryPlaytestStore, type PlaytestStore } from './playtest-store';
+
+/** The save routes of clients before `/v4` (unversioned, `/v2`, `/v3`), matched by no route: they are answered 426. */
+const RETIRED_SAVE_PATH = /^(?:\/v[23])?\/(?:sync$|account\/saves(?:\/|$))/;
 
 export interface AppDeps {
   store: DocStore;
@@ -158,9 +161,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // request with no route (legacy save paths, 404) falls back to the decoded path.
     const path=req.routeOptions.url??decodedPath(req.url);
     // Reject obsolete save clients before readiness, authentication, body parsing or rate-limit lookups.
-    // The previous prefix (/v3) joins them only while the economy is live (#1347 T2): its clients would write protected fields.
-    if(path==='/sync'||path==='/v2/sync'||path==='/account/saves'||path.startsWith('/account/saves/')||path==='/v2/account/saves'||path.startsWith('/v2/account/saves/')
-      ||(isPreviousSavePath(path)&&await economyLive(deps))) {
+    if(RETIRED_SAVE_PATH.test(path)) {
       return reply.header('Cache-Control','no-store').code(426).send({error:'save-upgrade-required'});
     }
     if(path===ROUTES.connectFailure.path||path===ROUTES.connectSuccess.path||path===ROUTES.visit.path||path===ROUTES.playtest.path||path===ROUTES.playtestVote.path||path===FEEDBACK_ROUTES.feedback.path){
@@ -174,7 +175,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     if(cloud&&req.headers.authorization)await deviceOf(req);
   });
-  // One shared budget per device for every route without its own config (GET and POST /v4/sync and /v3/sync): routes with a
+  // One shared budget per device for every route without its own config (GET and POST /v4/sync): routes with a
   // route-level rateLimit get a separate child store, which would double the budget. Callers without a valid
   // secret share their IP's bucket. POST /devices sets its own per-IP window.
   app.addHook('onResponse', async (req, reply) => {
