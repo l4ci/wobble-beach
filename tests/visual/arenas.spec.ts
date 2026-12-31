@@ -1,8 +1,8 @@
 import { clickTile } from '../support/play-panel';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS, withDevice } from './presets';
 import { bootPage, seedPage } from './boot-page';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { openPlay } from './menu-entry';
 import { ARENAS } from '../../src/config/arenas';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';

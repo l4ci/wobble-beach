@@ -1,10 +1,10 @@
 import { seedPage } from './boot-page';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { encodeReplay, type ReplayDoc } from '../../src/storage/replay-codec';
 import { ReplayStore } from '../../src/storage/replay-store';
 import { PRESETS } from './presets';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { waitForBuildBoot } from './wait-for-state';
 import { openReplayListFixture } from './replay-viewer-helpers';
 

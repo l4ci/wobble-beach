@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { LANGS } from '../../src/i18n';
 import { openVerifiedFrame } from './verified-frame';
 import { openCase } from './open-case';

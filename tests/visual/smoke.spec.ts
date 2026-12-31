@@ -1,9 +1,9 @@
 import { clickTile } from '../support/play-panel';
 import { dismissDueFullscreenOffer } from '../support/first-match';
 import { bootPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { diffPng } from './compare';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { de } from '../../src/i18n/lang/de';
 import { en } from '../../src/i18n/lang/en';
 import { es } from '../../src/i18n/lang/es';

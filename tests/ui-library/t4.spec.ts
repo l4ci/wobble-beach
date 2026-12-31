@@ -1,6 +1,6 @@
 import { clickTile } from '../support/play-panel';
 import { openCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { de as deAccount } from '../../src/i18n/lang/de';
 import { en as enAccount } from '../../src/i18n/lang/en';

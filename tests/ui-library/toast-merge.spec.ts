@@ -1,5 +1,5 @@
 // Chromium checks retained native focus and merged actions; popup geometry and icon specs also cover WebKit.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
 

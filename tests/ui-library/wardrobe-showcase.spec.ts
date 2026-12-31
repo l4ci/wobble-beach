@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openCase } from './open-case';
 import { setSeason } from '../../src/profile/cosmetic-sets';
 import { COSMETIC_SETS, SET_CATEGORIES } from '../../src/data/cosmetic-sets';

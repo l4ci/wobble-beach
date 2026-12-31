@@ -1,5 +1,5 @@
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
-import { collectErrors } from '../visual/errors';
+import { collectErrors } from '../support/page-errors';
 import { isGuestAccountReply, stubApi } from '../support/cloud-api';
 import { onboardToHome } from '../support/onboarding';
 import { signalingUrl } from './signaling';

@@ -1,5 +1,5 @@
 import { bootPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { contrast, parseColor, type Rgb } from '../support/contrast';
 import { expectBooted } from './wait-for-state';

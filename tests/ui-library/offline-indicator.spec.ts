@@ -1,6 +1,6 @@
 import { openCase as navigateCase } from './open-case';
 import type {} from '../../tools/ui-library/offline-fixture';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 for (const where of ['home', 'match', 'result']) {

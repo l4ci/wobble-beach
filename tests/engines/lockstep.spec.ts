@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { replayMatch } from '../../src/sim/replay';
-import { collectErrors } from '../visual/errors';
+import { collectErrors } from '../support/page-errors';
 import { rallyLog } from './golden-logs';
 import { delayedLog } from './rally';
 

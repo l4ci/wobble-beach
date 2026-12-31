@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 
 // #1720: the save choice on the beach board. The ribbon cut "Anderen Spielstand löschen?" on a phone; the ribbon now says
 // "Konto" and the step title heads the body, where it wraps. Every language, both steps, phone to desktop.

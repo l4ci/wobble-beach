@@ -1,6 +1,6 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
 import { openPlay } from './menu-entry';

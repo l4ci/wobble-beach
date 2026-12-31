@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openCase } from './open-case';
 
 test('registry ball thumbnails match the game renderer at default and resized resolutions', async ({ page }) => {

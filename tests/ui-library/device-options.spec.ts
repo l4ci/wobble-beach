@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openCase } from './open-case';
 
 test('device-options: saved unavailable devices stay disabled in every picker', async ({ page }) => {

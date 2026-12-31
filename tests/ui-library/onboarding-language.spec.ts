@@ -1,5 +1,5 @@
 // Chromium checks native select geometry and translation; the game onboarding and touch-area specs also cover WebKit.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {

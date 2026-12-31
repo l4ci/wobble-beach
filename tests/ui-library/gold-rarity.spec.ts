@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '../support/test';
 
 // One gold display and the rarity legend in the overlay header (#1238).
 async function open(page: Page, id: string, viewport = '1280x800', locale = ''): Promise<FrameLocator> {

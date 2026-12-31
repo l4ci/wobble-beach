@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // #2312: the resend-ready state moves the frame clock past the cooldown only for its render; the page clock is the real one

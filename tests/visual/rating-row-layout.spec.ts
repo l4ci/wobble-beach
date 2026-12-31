@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { daGame } from '../../src/i18n/lang/da/game';
 import { deGame } from '../../src/i18n/lang/de/game';
 import { enGame } from '../../src/i18n/lang/en/game';

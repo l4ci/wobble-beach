@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import type { StateVerification } from '../../tools/ui-library/types';
 
 async function open(page: Page, id: string, state: string, locale = 'en', verify = true): Promise<void> {

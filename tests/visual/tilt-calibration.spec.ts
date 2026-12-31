@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { openPlay } from './menu-entry';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { onboard } from '../support/onboarding';
 
 const BUILD = '/dist/index.html';

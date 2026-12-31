@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { join } from 'node:path';
 import { playwrightPorts } from '../support/playwright-ports';

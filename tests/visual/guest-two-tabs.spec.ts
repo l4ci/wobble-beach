@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '../support/test';
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
 import { PRESETS } from './presets';

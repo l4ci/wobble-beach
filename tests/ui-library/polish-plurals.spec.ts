@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { openCase } from './open-case';
 
 for (const viewport of ['1280x800', '390x844']) {

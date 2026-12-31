@@ -1,5 +1,5 @@
 /** Home screen app (#3209): manifest, icons and the service worker without a fetch handler. */
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';

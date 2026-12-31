@@ -1,6 +1,6 @@
 import { clickTile, showTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { openReplayFixture } from './replay-viewer-helpers';
 import { replayFixture } from '../support/replay-fixture';

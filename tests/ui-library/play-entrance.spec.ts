@@ -1,6 +1,6 @@
 import { showTile } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 1600, height: 1600 });

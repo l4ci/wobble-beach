@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
 // #1763: the popup module's interface on a bare screen. The rules and weekly event specs cover what each screen adds.

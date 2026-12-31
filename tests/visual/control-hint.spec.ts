@@ -1,6 +1,6 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
 import { openPlay, pickSetupInput, settleHome } from './menu-entry';

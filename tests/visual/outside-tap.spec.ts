@@ -1,7 +1,7 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
-import { collectErrors } from './errors';
+import { collectErrors } from '../support/page-errors';
 import { expectBooted, waitForBuildBoot } from './wait-for-state';
 import { openReplayFixture } from './replay-viewer-helpers';
 import { settleHome } from './menu-entry';

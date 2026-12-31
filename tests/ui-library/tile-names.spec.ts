@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { LANGS } from '../../src/i18n';
 import { pickTab } from '../visual/wardrobe-tabs';
 

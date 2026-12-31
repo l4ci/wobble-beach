@@ -1,5 +1,5 @@
 import { clickTile } from '../support/play-panel';
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '../support/test';
 import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
 import { openPlay, settleHome } from './menu-entry';

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { SCENARIOS } from './scenarios';
 import { buildUrl, openScenario } from './scenario-page';
 

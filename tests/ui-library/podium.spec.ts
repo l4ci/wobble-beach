@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 // Chromium only: layout facts and computed animation styles.
 /** #2817: the wobbles on the tournament podium, one frame per declared state at the size of the device. */

@@ -4,7 +4,7 @@ import { setBreakProfile } from './set-break-profile';
 import { expect, test } from '@playwright/test';
 import { checksumMatch } from '../../src/sim/checksum';
 import { replayMatch } from '../../src/sim/replay';
-import { collectErrors } from '../visual/errors';
+import { collectErrors } from '../support/page-errors';
 import { MOVES } from '../../src/sim/moves';
 import { installMoves } from '../../src/sim/moves-port';
 import { botsLog, movesLog, rallyLog } from './golden-logs';

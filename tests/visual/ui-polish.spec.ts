@@ -1,5 +1,5 @@
 import { seedPage } from './boot-page';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { PNG } from 'pngjs';
 import { finishAnimations } from './scenarios';

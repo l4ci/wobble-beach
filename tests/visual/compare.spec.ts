@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { expectMatchesRef } from './compare';
 import { checkControlSizes } from './control-size-lib';
 import { SCENARIOS, finishAnimations, type Scenario } from './scenarios';

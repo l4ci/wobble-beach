@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { stubApi } from '../support/cloud-api';
 import { installMenuPad } from '../support/menu-pad';
 import { seedPage } from './boot-page';

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test';
 import { bootPage } from './boot-page';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { pickTab } from './wardrobe-tabs';

@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import type { StateVerification } from '../../tools/ui-library/types';
 
 // The binding editor in the library (#838): every state renders in both languages, never scrolls sideways on a

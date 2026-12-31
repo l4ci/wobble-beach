@@ -1,5 +1,5 @@
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type FrameLocator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Page } from '../support/test';
 
 // The one open and close transition for panels (#1116), read in the library frame (chromium only: Web Animations and computed styles).
 // tests/visual/panel-transition.spec.ts covers the same panel inside the real game (tap while opening, a card opened during a close,

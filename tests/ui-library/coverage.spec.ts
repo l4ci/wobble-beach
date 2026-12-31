@@ -1,5 +1,5 @@
 import { openCase } from './open-case';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 
 const num = async (page: Page, name: string) => Number(await page.locator('#coverage-summary').getAttribute(`data-${name}`));
 

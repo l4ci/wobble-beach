@@ -1,5 +1,5 @@
 import { clickTile } from '../support/play-panel';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '../support/test';
 import { expectBooted } from './wait-for-state';
 import { openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice } from './menu-entry';
 import { finishOnboarding, onboard } from '../support/onboarding';

@@ -1,6 +1,6 @@
 import { seedPage } from './boot-page';
 import { settleHome } from './menu-entry';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '../support/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { editProfiles } from './seed-save';

@@ -1,6 +1,6 @@
 import { EVENT_CONTROL } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
-import { expect, test, type FrameLocator, type Locator, type Page } from '@playwright/test';
+import { expect, test, type FrameLocator, type Locator, type Page } from '../support/test';
 import { INTERACTION_CONTROLS } from '../../tools/ui-library/cases/interaction.decl';
 
 async function open(page: Page, id: string, verify = 'off') {
