@@ -3,8 +3,8 @@ import type { Msg } from '../../types';
 export const deGame = {
   'hud.point.ground.named': 'Ball auf der Seite von {name}',
   'hud.point.ground.you': 'Ball auf deiner Seite',
-  'hud.point.touches.named': '{name} hat den Ball zu oft berührt',
-  'hud.point.touches.you': 'Du hast den Ball zu oft berührt',
+  'hud.point.touches.named': '{name}: zu viele Berührungen (max. {n})',
+  'hud.point.touches.you': 'Du: zu viele Berührungen (max. {n})',
   'hud.setWin': '{name}\nGEWINNT SATZ {n}',
   'hud.gameWin': '{name}\nGEWINNT!',
   'hud.serve': 'LOS GEHT\'S!',

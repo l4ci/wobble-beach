@@ -24,6 +24,7 @@ export const caseDecls = [
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'),
   kase('touch-sticks', 'sticks', 'jump-button'),
   kase('reaction-picker-touch', 'closed', 'open', 'locked'),
+  kase('match-hints', 'pictures', 'turn-phone', 'help-line'),
   kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'first-match', 'two-players', 'two-mixed', 'team-pair', 'team-four', 'off'),
   kase('navigation-leave', 'open', 'stay', 'leave', 'closed'),
   kase('menu-brand', 'home', 'behind-card', 'hidden'),
