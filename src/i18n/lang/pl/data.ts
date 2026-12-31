@@ -40,4 +40,5 @@ export const plData = {
   'color.Einhorn': 'Jednorożec',
   'color.Blumenwiese': 'Kwiecista łąka',
   'color.Eistrio': 'Lody trzy smaki',
+  'color.Herbstlaub': 'Spadające liście',
 } as const satisfies Record<keyof typeof deData, Msg>;
