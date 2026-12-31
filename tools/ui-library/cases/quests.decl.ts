@@ -1,4 +1,4 @@
-import { QUEST_HELP_KINDS, QUEST_ICON_NAMES, C, U, at, members, tip } from '../obligations.ts';
+import { QUEST_HELP_KINDS, QUEST_ICON_NAMES, C, U, at, members } from '../obligations.ts';
 import type { Obligation } from '../types.ts';
 import { caseDeclaration, kase } from '../case-declaration.ts';
 
@@ -39,7 +39,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}quests.ts`, 'state:QuestsFrom.menu', 'quest menu origin', ['open'], ['quests-daily-open-mobile']),
   at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
-  at(tip, 'control:create:button@mountRichHelpTip', 'quest help button', ['closed', 'open'], [...QUEST_HELP_CASES]),
+  at(`${C}quests.ts`, 'control:button.quest-hit', 'quest row that opens its help', ['closed', 'open'], [...QUEST_HELP_CASES]),
   at(`${C}quest-help.ts`, 'ui-module', 'quest help panel content', ['closed', 'open'], [...QUEST_HELP_CASES]),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'mark on Goals (#3176)', ['goals-coin', 'goals-number', 'goals-check', 'goals-saving'], ['home-menu-badges']),
   ...([['daily', 'today'], ['weekly', 'opens-on-gold'], ['ach', 'achievements']] as const).map(([tab, state]) => at(`${C}goal-claims.ts`, `registry:GOALS_TABS.${tab}`, 'tab of Goals', [state], ['goals-tabs'])),

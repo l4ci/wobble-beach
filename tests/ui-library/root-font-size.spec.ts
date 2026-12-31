@@ -86,10 +86,10 @@ test.describe('AC-2 data-fit floor', () => {
 
 test.describe('AC-3 list row heights', () => {
   for (const [viewport, property] of [['900x600', 'height'], ['320x568', 'minHeight']] as const) {
-    test(`quest rows take ${54 * SCALE}px (${property}) at a 130% root on ${viewport}`, async ({ page }) => {
+    test(`quest rows take ${76 * SCALE}px (${property}) at a 130% root on ${viewport}`, async ({ page }) => {
       const frame = await open(page, 'quests-daily-claimable-mobile', viewport, '130%');
       const value = await frame.locator('.quest-line .quest-main').first().evaluate((el, p) => parseFloat(getComputedStyle(el)[p]), property);
-      expect(value).toBeCloseTo(54 * SCALE, 1);
+      expect(value).toBeCloseTo(76 * SCALE, 1);
     });
   }
 });

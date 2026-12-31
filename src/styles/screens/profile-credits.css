@@ -42,6 +42,21 @@
   .menu-card > .achr{border:0;border-radius:0;box-shadow:0 -2px 0 var(--card-line);padding:10px 12px}
   @container (width < 17rem){.menu-card > .achr{gap:8px;padding-inline:8px}}   /* a 320px phone: no name breaks inside a word */
   .menu-card > .achr.locked{background:none}
+  /* The sizes of the quest rows (#3179): a gold to collect is yellow, a maxed row is quiet. */
+  .menu-card > .achr .pbar{height:14px;border-width:2.5px}
+  .menu-card > .achr b{font-size:1.0625rem}
+  .menu-card > .achr .ach-glyph{width:26px;height:26px}
+  .menu-card > .achr .mark{width:26px;height:26px}
+  .menu-card > .achr .ach-claim{--ctl-h:44px;border-width:3px;padding:0 13px 0 8px;gap:5px;font-size:1.1875rem}
+  .menu-card > .achr .ach-claim .gold-icon{width:26px;height:26px}
+  .menu-card > .achr.claimable{background:var(--wait-bg)}
+  .menu-card > .achr.is-max{background:var(--quiet-bg);align-items:center}
+  .menu-card > .achr.is-max :is(b,small){color:var(--quiet)}
+  .menu-card > .achr.is-max b{font-weight:600}
+  .menu-card > .achr.is-max .aic{border-color:#8f856f;background:#f8f0db}
+  .menu-card > .achr.is-max .ach-glyph{opacity:.7}
+  .menu-card > .achr.is-max .mark{border-color:#8f856f;background:#cfe6c9;color:#3c6148}
+  @container (width < 17rem){.menu-card > .achr .ach-claim{padding:0 8px 0 5px;gap:3px;font-size:1rem}.menu-card > .achr .ach-claim .gold-icon{width:22px;height:22px}}
   /* Claim button (#1406): takes the mark's place on a row with gold to claim; a compact 32px control (coin and amount) so a phone row keeps the title whole. */
   .achr.claimable{align-items:center}
   .ach-claim{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:var(--ctl-h);padding:0 10px 0 5px;border:var(--edge-w) solid var(--ink);border-radius:var(--radius-pill);background:var(--sun);color:var(--ink);font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .1s ease-out,box-shadow .1s ease-out}
