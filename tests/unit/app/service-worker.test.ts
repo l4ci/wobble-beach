@@ -52,7 +52,7 @@ describe('registerServiceWorker', () => {
 });
 
 describe('public/sw.js', () => {
-  it('handles only install and activate, takes over at once and keeps no files', () => {
+  it('takes over at once, handles messages and keeps no files', () => {
     const source = readFileSync('public/sw.js', 'utf8');
     const listeners = new Map<string, (event: { waitUntil(p: unknown): void }) => void>();
     const self = {
@@ -60,7 +60,7 @@ describe('public/sw.js', () => {
       skipWaiting: vi.fn(), clients: { claim: vi.fn() },
     };
     new Function('self', source)(self);
-    expect([...listeners.keys()]).toEqual(['install', 'activate']);   // no fetch handler: nothing old can be served
+    expect([...listeners.keys()]).toEqual(['install', 'activate', 'push', 'notificationclick']);   // no fetch handler: nothing old can be served
     listeners.get('install')!({ waitUntil: () => {} });
     listeners.get('activate')!({ waitUntil: () => {} });
     expect(self.skipWaiting).toHaveBeenCalledOnce();

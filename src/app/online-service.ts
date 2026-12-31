@@ -177,6 +177,8 @@ export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
   peerPublicId(): string | null;
   /** How many people watch the running match (#2895). */
   viewers(): number;
+  /** The seat token of the room this player is in; the server is told it for the message of a join (#3210). */
+  seatToken(): string | null;
   /** Takes up the match of a closed page (#2964). True once it runs here; false when the time is over or the player went on to something else. */
   comeBack(run: ReturnSearch): Promise<boolean>;
   /** Two against two (#3000): this player's own place, and from the host the level of the bots. A place the other player has is not given away. */
@@ -740,6 +742,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     look: () => lookOf(own()),
     comeBack,
     viewers: () => signal.viewers,
+    seatToken: () => signal.seat ?? null,
     linkPath: () => attempts.current().run(r => r.link?.path()) ?? null,
     silentMs: () => attempts.current().run(r => r.link?.silentMs()) ?? 0,
     retry() { lastStart?.(); },

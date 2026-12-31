@@ -1,7 +1,7 @@
 import { ROUTES } from '@wobble/shared/protocol';
 import { BUILD_ID } from '../../config/build';
 import type { UiContext } from '../../ui/context';
-import { getLang, t } from '../../i18n';
+import { getLang, loadLateTexts, t } from '../../i18n';
 import { createAccountNudge } from '../account-nudge';
 import { createAdminService } from '../admin-service';
 import { accountApiOrigin, takeAccountLinks } from '../account-service';
@@ -13,6 +13,8 @@ import { createLeaderboard, type LeaderboardService } from '../leaderboard';
 import { readPublicProfile } from '../public-profile';
 import { createFriends, type FriendsService } from '../friends';
 import { createPresence } from '../presence';
+import { createPushGate, type PushGate } from '../push/gate';
+import { takePushTap, type PushTap } from '../push/tap';
 import { connectPresence } from '../../net/presence';
 import { inMatch } from '../../game/in-match';
 import type { PublicProfilesUi } from '../../ui/contracts/public-profile';
@@ -82,11 +84,17 @@ export interface AccountGroup {
   referrals: Referrals;
   /** The invites on the Friends screen and the reward toast at a signed-in visit (#1703). */
   referralUi: ReferralUiService;
+  /** Messages to a closed game (#3210); null without an account API. */
+  push: PushGate | null;
+  /** The message that was tapped to open this page, taken from the address. */
+  pushTap: PushTap | null;
 }
 
 interface AccountInputs {
   /** Reset the app-owned challenge UI through the one ordered identity lifecycle. */
   resetChallenges?(): void;
+  /** Opens the settings on the Alerts tab (#3210). */
+  openAlerts(): void;
   core: AppCore;
   visits: Pick<VisitGroup, 'visits'>;
   menuScreens: { mainMenu: { el: Pick<HTMLElement, 'hidden'>; render(): void }; modeSelect: { el: Pick<HTMLElement, 'hidden'>; render(): void } };
@@ -94,7 +102,7 @@ interface AccountInputs {
     career: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     cupScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     profileScreen: { renderBoard(): void };
-    accountScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
+    accountScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void; show(): void };
     feedbackScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     ownProfileScreen: { readonly el: HTMLElement; render(): void };
     adminScreen: { render(): void };
@@ -122,6 +130,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   const { S, accountCloud, replayService, inIdleMenu } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const accountLinks = takeAccountLinks(location, history);
+  const pushTap = takePushTap(location, history);
   const account = { ready: false };
   // The one account request (#1435, #1505, #2207). Without an API origin there is no account API: the identity is unavailable
   // and every service gets no adapter, so nothing is sent.
@@ -130,10 +139,21 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     requests, language: getLang, token: accountLinks.login, deletionToken: accountLinks.deletion,
     cloud: accountCloud,
     onRegistered: () => h.visits.visits.registered(),
+    beforeSignOut: async () => { await push?.signOut(); },
   });
   // Signed in as the identity, with the device secret of the account cloud.
   const credentials = { identity: () => identity.view.session, deviceToken: () => accountCloud?.deviceSecret() ?? null };
   const api = requests?.(credentials) ?? null;
+  const signedIn = (): boolean => !!identity.view.session;
+  const push = api && createPushGate({
+    signedIn,
+    load: () => Promise.all([import('../push/service'), import('../push/device'), loadLateTexts()]).then(([m, device]) => m.createPushService({
+      api, signedIn, device: device.browserPushDevice(), lang: getLang, kv: localStorageKv(),
+      signIn: () => h.profileScreens.accountScreen.show(),
+      openTab: () => h.openAlerts(),
+      later: (fn, ms) => { setTimeout(fn, ms); },
+    })),
+  });
   // `?ref=` leaves the address before the navigation reads it. The code stays in memory until the guest accepts the offer
   // (#1806); only then is it kept locally until the guest device sends it.
   const referralIntake = createReferralIntake({ kv: localStorageKv(), key: KEYS.referral, api, now: () => Date.now() });
@@ -185,6 +205,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
   // when the list opens, on a home render (at most once a minute) and with every heartbeat.
   const friends = createFriends({
     api, signedIn: () => !!identity.view.session, now: () => Date.now(),
+    requested: () => { void push?.offer('request'); },
     changed: () => {
       h.menuScreens.mainMenu.render(); renderAccountScreen();
       if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render();
@@ -299,8 +320,9 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     // A sign-in drops an open offer: an account takes no invite code.
     referralOffer: who => { if (who) referralOffer.decline(); },
     referralUi: who => { referralUi.reset(); if (who) void referralUi.visit(); },
+    push: () => push?.identity(),
   });
-  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rankedMode, publicProfiles, friends, presence, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, resultRefused, achievementRewards, referralIntake, referralOffer, referrals, referralUi };
+  return { careerWon, accountLinks, identity, accountNudge, saveConflictGate, adminService, board, leaderboard, rankedMode, publicProfiles, friends, presence, rating, account, matchTickets, economy, economyVisited: () => economyVisited, resultQueue, resultRefused, achievementRewards, referralIntake, referralOffer, referrals, referralUi, push, pushTap };
 }
 
 /** Resolves the account once at startup; a held session-gated address (Admin, Friends) waits for it and resumes even when the read throws. */

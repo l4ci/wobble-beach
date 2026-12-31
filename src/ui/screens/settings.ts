@@ -32,6 +32,8 @@ import { toggleSwitch } from '../components/toggle-switch';
 import { closeButton, closeLabel } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
 import type { SettingsBindingsHandle } from './settings-bindings';
+import type { SettingsAlertsHandle } from './settings-alerts';
+import type { AlertsUi } from '../contracts/alerts';
 import { insertCard, setCardTitle, type LazyPart, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langLabel, t, type TextKey } from '../../i18n';
@@ -40,10 +42,11 @@ import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
 
-const TABS = ['general', 'input', 'display', 'sound'] as const;
-type SettingsTab = typeof TABS[number];
+/** `alerts` (#3210) is there only with an account server: without one no message can be sent. */
+const TABS = ['general', 'input', 'display', 'sound', 'alerts'] as const;
+export type SettingsTab = typeof TABS[number];
 const TAB_LABEL: Record<SettingsTab, TextKey> = {
-  general: 'screens.settings.general', input: 'screens.settings.device', display: 'screens.settings.display', sound: 'screens.settings.sound',
+  general: 'screens.settings.general', input: 'screens.settings.device', display: 'screens.settings.display', sound: 'screens.settings.sound', alerts: 'screens.settings.alerts',
 };
 
 const switchHost = (id: string): string => `<span class="swhost" id="${id}"></span>`;
@@ -101,11 +104,11 @@ const SOUND = settingCard(
   cardRow({ text: 'screens.settings.pointSound', nameId: 'l-point-sound', layout: 'wraps', control: '<span id="c-point-sound"></span>' }),
 );
 
-const PANEL: Record<SettingsTab, string> = { general: GENERAL, input: INPUT, display: DISPLAY, sound: SOUND };
+const PANEL: Record<SettingsTab, string> = { general: GENERAL, input: INPUT, display: DISPLAY, sound: SOUND, alerts: '<div id="settings-alerts"></div>' };
 
-const HTML = `<div id="m-settings" class="cv menu-style" hidden>
+const html = (tabs: readonly SettingsTab[]): string => `<div id="m-settings" class="cv menu-style" hidden>
       ${tabHead('settings-tabs')}
-      ${TABS.map(id => `<div class="sect" id="s-${id}" role="tabpanel" aria-labelledby="settings-tab-${id}"${id === 'general' ? '' : ' hidden'}>${PANEL[id]}</div>`).join('\n      ')}
+      ${tabs.map(id => `<div class="sect" id="s-${id}" role="tabpanel" aria-labelledby="settings-tab-${id}"${id === 'general' ? '' : ' hidden'}>${PANEL[id]}</div>`).join('\n      ')}
       ${closeButton('m-settings-back', 'screens.common.close')}
     </div>`;
 
@@ -116,6 +119,8 @@ export interface SettingsHandle extends ScreenHandle {
   target(): SettingsReturnTarget | null;
   retarget(from: SettingsReturnTarget): void;
   clear(): void;
+  /** Shows the named tab of the open card. */
+  openTab(tab: SettingsTab): void;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -126,7 +131,8 @@ export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'
   query: Pick<SessionQuery, 'features' | 'inputSelection' | 'matchOverview' | 'profileAt' | 'tiltDenied' | 'tiltReady' | 'twoHumans'>;
   session: SessionView;
   /** The admin entry lives here since the Lobby home (#1126); absent or not allowed hides it. */
-  cloud?: { admin: AdminUi } | null;
+  /** `alerts`: messages to a closed game (#3210); without an account server there is no Alerts tab. */
+  cloud?: { admin: AdminUi; alerts?: AlertsUi } | null;
   fullscreen?: FullscreenUi;
   perf?: PerfEntryUi;
   /** Optional safe language-selection port for catalogues that preview future choices. */
@@ -135,13 +141,16 @@ export interface SettingsPorts extends DevicePorts, Pick<UiContext, 'bindingPad'
 
 /** The Input tab's bindings panel, fetched when that tab first shows (#2089). */
 export type SettingsBindingsModule = Pick<typeof import('./settings-bindings'), 'mountSettingsBindings'>;
+/** The Alerts tab's panel, fetched when that tab first shows (#3210). */
+export type SettingsAlertsModule = Pick<typeof import('./settings-alerts'), 'mountSettingsAlerts'>;
 
 /**
  * `zoomBar` opens the zoom bar over the court (#1559); without it the zoom entry stays disabled.
  * `bindings` supplies the Input tab's key and pad bindings panel on that tab's first show; without it the panel stays empty.
  */
-export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: Pick<ZoomBarHandle, 'open'>, bindings?: LazyPart<SettingsBindingsModule>): SettingsHandle {
-  const el = insertCard(root, SETTINGS_DEF.id, HTML);
+export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: Pick<ZoomBarHandle, 'open'>, bindings?: LazyPart<SettingsBindingsModule>, alerts?: LazyPart<SettingsAlertsModule>): SettingsHandle {
+  const tabs: readonly SettingsTab[] = ctx.cloud?.alerts && alerts ? TABS : TABS.filter(id => id !== 'alerts');
+  const el = insertCard(root, SETTINGS_DEF.id, html(tabs));
   const s = ctx.session, a = ctx.actions;
   let settingsFrom: SettingsReturnTarget | null = null;
   let focusOrigin: HTMLElement | null = null;
@@ -224,6 +233,18 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     if (ready) editBindings(ready).render();
     else bindings.use(m => { if (tab === 'input' && bindingsOpen) { editBindings(m); renderSettingsKeepingPlace(); } });
   }
+  let alertsPanel: SettingsAlertsHandle | null = null;
+  /** The device's state is read once each time the Alerts tab comes up; later changes redraw it. */
+  let alertsRead = false;
+  function renderAlerts(): void {
+    if (tab !== 'alerts' || el.hidden || !ctx.cloud?.alerts || !alerts) { alertsRead = false; return; }
+    if (!alertsRead) { alertsRead = true; ctx.cloud?.alerts.load(); }
+    const draw = (m: SettingsAlertsModule): void => { (alertsPanel ??= m.mountSettingsAlerts($('settings-alerts'), ctx.cloud!.alerts!)).render(settingsFrom?.kind === 'screen'); };
+    const ready = alerts.ready();
+    if (ready) draw(ready);
+    else alerts.use(m => { if (tab === 'alerts') { draw(m); renderSettingsKeepingPlace(); } });
+  }
+  ctx.cloud?.alerts?.subscribe(() => { if (!el.hidden && tab === 'alerts') renderSettingsKeepingPlace(); });
   // Leaving Settings, however it happens (Close, Escape, another screen), ends a capture.
   new MutationObserver(() => { if (el.hidden) editor?.cancel(); }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
 
@@ -247,8 +268,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   }
   /** Shows the panel of the active tab and repaints the tab row; the controls keep their state across tab changes. */
   function renderTabs(): void {
-    tabRow($('settings-tabs'), TABS.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; editor?.cancel(); renderTabs(); renderBindings(); });
-    for (const id of TABS) $('s-' + id).hidden = id !== tab;
+    tabRow($('settings-tabs'), tabs.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; editor?.cancel(); renderTabs(); renderBindings(); renderAlerts(); });
+    for (const id of tabs) $('s-' + id).hidden = id !== tab;
   }
   function renderSettings(): void {
     renderBackLabel();
@@ -282,6 +303,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     renderReactionHint($('r-react-hint'), $('c-react-hint'), participants ? [] : inputsOnly(inputs), reactions, s.bindings);
     sensitivity.render(tiltSelected);
     renderBindings();
+    renderAlerts();
     renderPadClaim();
     $('settings-tilt-calibration').hidden = !ctx.hasTilt || !tiltSelected;
     calibrate.disabled = !ctx.query.tiltReady;
@@ -366,6 +388,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   function show(from: SettingsReturnTarget): void {
     settingsFrom = from;
     bindingsOpen = false; editor?.cancel();   // every opening starts with the panel closed, over a match too
+    alertsRead = false;
     tab = from.kind === 'pause' && ctx.query.twoHumans() ? 'input' : 'general';   // a paused two-human match opens on the per-player devices
     focusOrigin = document.activeElement as HTMLElement | null;
     ctx.router.show('m-settings'); renderSettingsKeepingPlace();
@@ -391,7 +414,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();
   }));
   $('settings-admin').addEventListener('click', () => { if (ctx.cloud?.admin.view.allowed) ctx.cloud?.admin.open(); });
-  return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show,
+  function openTab(next: SettingsTab): void {
+    if (el.hidden || !tabs.includes(next)) return;
+    tab = next; renderSettingsKeepingPlace(); $('settings-tab-' + tab).focus();
+  }
+  return { el, def: SETTINGS_DEF, render: renderSettingsKeepingPlace, show, openTab,
     target: () => settingsFrom,
     retarget: from => { settingsFrom = from; renderBackLabel(); },
     clear: () => { settingsFrom = null; focusOrigin = null; bindingsOpen = false; editor?.cancel(); renderBackLabel(); },

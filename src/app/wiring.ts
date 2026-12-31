@@ -34,6 +34,8 @@ import { mountFriendChallenge } from '../ui/components/friend-challenge';
 import type { mountTourOffer } from '../ui/components/tour-offer';
 import { loadLateTexts } from '../i18n';
 import { inMatch } from '../game/in-match';
+import { screenMeta } from '../config/screens';
+import { buildPush } from './wire/push';
 
 /** What the bootstrap needs from the built game. */
 export interface Wired {
@@ -86,9 +88,11 @@ export function wire(core: AppCore): Wired {
 
   const visits = buildVisits({ core });
   let resetChallengeIdentity: (() => void) | undefined;
+  let openAlerts: (() => void) | undefined;
   const account = buildAccount({
     core, visits, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
     resetChallenges: () => resetChallengeIdentity?.(),
+    openAlerts: () => openAlerts?.(),
   });
   const dest = createDestinations(account.accountLinks);
   const match = buildMatch({ core, visits, account, menu: menuSlot.ref, input: inputSlot.ref, online: onlineSlot.ref, screens: matchScreensSlot.ref, profileScreens: profileScreensSlot.ref, router: () => routing.router });
@@ -107,6 +111,9 @@ export function wire(core: AppCore): Wired {
     // One dialog at a time: an open invitation to a tournament is answered first.
     visible: () => !document.hidden && !invites.offer(), inMatch: () => inMatch(core.host.app), now: () => Date.now(),
     send: message => account.presence.sendChallenge(message),
+    // With messages (#3210) a friend whose game is closed can be invited too; the server says no when it cannot reach them.
+    reachesAway: () => account.push?.serverSends() ?? false,
+    poll: account.friends.poll,
     changed: () => {
       const closing = challenges.view().state === 'idle';
       // Capture the initiating row before its enabled state redraws; restore it after the closing redraw.
@@ -143,9 +150,10 @@ export function wire(core: AppCore): Wired {
         () => { offerDialog = undefined; invites.reset(); });
     },
   });
+  let push: ReturnType<typeof buildPush> | undefined;
   account.presence.subscribe({
     challenge: challenges.receive, invite: invites.receive, watchPass: live.identify,
-    connected: ready => { challenges.connected(ready); invites.connected(ready); },
+    connected: ready => { challenges.connected(ready); invites.connected(ready); push?.connected(ready); },
   });
   resetChallengeIdentity = () => { challenges.reset(); invites.reset(); };
   const perf = createPerfOverlay({
@@ -173,6 +181,32 @@ export function wire(core: AppCore): Wired {
     core, routing, account, match, menuScreens, profileScreens, matchScreens, input: inputSlot.ref,
   }));
   challengePrompt = mountFriendChallenge(document.getElementById('menu')!, challenges);
+  /** The way home first from a screen that the Settings cannot open over. */
+  const showHome = (): void => { menu.menu.showContainer(); routing.router.show('m-step1'); menuScreens.mainMenu.render(); };
+  openAlerts = () => {
+    const visible = routing.router.visible();
+    if (visible && visible !== 'm-settings' && !screenMeta(visible).toolbar) showHome();
+    input.settingsUi.showSettings();
+    lazy.when('m-settings', () => { profileScreens.settingsScreen.openTab('alerts'); });
+  };
+  // Offline friends get their Challenge button once the server is known to send messages.
+  account.push?.subscribe(() => { if (profileScreensSlot.bound && !profileScreensSlot.ref.friendsScreen.el.hidden) profileScreensSlot.ref.friendsScreen.render(); });
+  push = account.push ? buildPush({
+    push: account.push, tap: account.pushTap,
+    ready: () => account.account.ready, signedIn: () => !!account.identity.view.session,
+    idle: () => core.host.inIdleMenu() && !inMatch(core.host.app),
+    hostedRoom: () => {
+      const c = onlineView(core.host.S).conn;
+      return c.phase === 'waiting' && c.role === 'host' && !c.quick && !c.privateRoom && c.code ? c.code : null;
+    },
+    seat: () => online.online.service?.seatToken() ?? null,
+    online: () => !['idle', 'failed'].includes(onlineView(core.host.S).conn.phase),
+    friendsLoaded: () => !!account.friends.view().reply, loadFriends: () => { account.friends.poll(); },
+    invited: () => challenges.view().state !== 'idle',
+    openFriends: () => { menu.menu.showContainer(); profileScreens.friendsScreen.open('requests'); },
+    openLobby: () => { location.hash = '/play/online'; },
+    openTournament: room => { showHome(); cup.join(room); cup.open(); },
+  }) : undefined;
   const input = inputSlot.bind(buildInput({ core, online, match, menu, routing, menuScreens, profileScreens, matchScreens, userActed: () => { dest.dispatch({ kind: 'user-acted' }); } }));
   const h = {
     core, ...visits, ...account, dest, ...match, ...online, ...routing, ...context,
@@ -186,7 +220,7 @@ export function wire(core: AppCore): Wired {
     ...h.frame, menu: h.menu, tournamentSetup: h.tournamentSetup,
     step: () => {
       account.presence.match(inMatch(core.host.app)); challenges.update(); invites.update();
-      h.frame.step(); audio.frame(); cup.update();
+      h.frame.step(); audio.frame(); cup.update(); push?.step();
       account.presence.match(inMatch(core.host.app)); challenges.update(); invites.update();
     },
     openRoomLink: () => { h.navigation.start(); if (core.host.S.profile) { cup.resume(); if (h.returns.stored()) void h.returns.load(); } },

@@ -64,7 +64,7 @@ interface UiContextInputs {
   challenges?: ChallengesUi;
   core: AppCore;
   destination: { dest: Destinations };
-  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'referralUi' | 'referralOffer'>;
+  account: Pick<AccountGroup, 'accountNudge' | 'adminService' | 'identity' | 'account' | 'saveConflictGate' | 'board' | 'leaderboard' | 'publicProfiles' | 'friends' | 'rating' | 'economy' | 'achievementRewards' | 'push' | 'referralUi' | 'referralOffer'>;
   match: Pick<MatchGroup, 'session' | 'bonusRun' | 'deps' | 'matchDay' | 'matchAdmissionSlot' | 'openMatches'>;
   online: Pick<OnlineGroup, 'online' | 'onlineActions' | 'eventNow' | 'returns'>;
   routing: Pick<RoutingGroup, 'router' | 'home' | 'screenNav' | 'wardrobe' | 'setPurist' | 'replayViewer' | 'replayState'>;
@@ -120,6 +120,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       mode: () => h.account.leaderboard.mode(), selectMode: mode => h.account.leaderboard.selectMode(mode), lastMode: () => h.account.leaderboard.lastMode(),
     },
     publicProfiles: h.account.publicProfiles,
+    ...(h.account.push ? { alerts: h.account.push } : {}),
     friends: h.account.friends,
     // Add friend on the online end board (#2326): the opponent's public id the server confirmed for the match.
     friendOffer: { publicId: () => h.online.online.service?.peerPublicId() ?? null, send: id => h.account.friends.send(id) },

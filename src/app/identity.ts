@@ -15,6 +15,7 @@ interface IdentityDeps {
   cloud: AccountCloud | null;
   language?(): Lang;
   onRegistered?(): void;
+  beforeSignOut?(): Promise<void>;
 }
 export interface Identity extends AccountService {
   /** Fires only when the identity really changed, never while a request is in flight or failed. Reactions run in subscription order. */
@@ -35,7 +36,7 @@ export function createIdentity(d: IdentityDeps): Identity {
   const views = new Set<() => void>(), reactions = new Set<Reaction>();
   let key: string | undefined, settled: Promise<void> = Promise.resolve();
   const service = createAccountService({
-    requests: d.requests, language: d.language, token: d.token, deletionToken: d.deletionToken, onRegistered: d.onRegistered,
+    requests: d.requests, language: d.language, token: d.token, deletionToken: d.deletionToken, onRegistered: d.onRegistered, beforeSignOut: d.beforeSignOut,
     deviceToken: () => cloud?.deviceSecret() ?? null,
     wasSignedOut: () => { try { return !!cloud?.repo.cloudState().signedOut; } catch { return false; } },
     canSignOut: () => cloud?.canSignOut() ?? true,
@@ -82,6 +83,8 @@ export interface IdentityConsumers {
   economy?: Reaction;
   /** A sign-in drops an open invite offer; the invite list resets and reads again. */
   referralOffer: Reaction; referralUi: Reaction;
+  /** Messages to a closed game follow the signed-in player (#3210). */
+  push?: Reaction;
 }
 
 /**
@@ -92,5 +95,5 @@ export function bindIdentityConsumers(identity: Identity, c: IdentityConsumers):
   identity.onChange(c.profile);
   identity.onChange(c.admin);
   identity.onChange(c.menu);
-  for (const fn of [c.replays, c.cloud, c.board, c.leaderboard, c.friends, c.challenges, c.economy, c.referralOffer, c.referralUi]) if (fn) identity.subscribe(fn);
+  for (const fn of [c.replays, c.cloud, c.board, c.leaderboard, c.friends, c.challenges, c.economy, c.referralOffer, c.referralUi, c.push]) if (fn) identity.subscribe(fn);
 }

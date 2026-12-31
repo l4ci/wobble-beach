@@ -16,9 +16,9 @@ it.each([{ late: false }, { late: true }])('yields an invalidated profile to the
   for (const [id, host] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, host);
   let token: SettingsReturnTarget | null = { kind: 'screen', screen: 'm-step1', profileIdentity: {} };
   const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
-    target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
+    target: () => token, clear: () => { token = null; }, openTab() {}, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
   const there = { ...settings };
-  if (late) Object.assign(settings, { target: () => null, clear() {}, retarget() {} });
+  if (late) Object.assign(settings, { target: () => null, clear() {}, openTab() {}, retarget() {} });
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const openMenu = vi.fn(() => router.show('m-onboard'));
   const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
@@ -46,7 +46,7 @@ function playerBackFixture(token: SettingsReturnTarget | null) {
   const show = vi.fn();
   const querySelector = vi.fn(() => ({ focus }));
   const settings = { el: { querySelector } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render: vi.fn(),
-    target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show };
+    target: () => token, clear: () => { token = null; }, openTab() {}, retarget: (v: SettingsReturnTarget) => { token = v; }, show };
   const mainMenu = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render: vi.fn() };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const home = createHomeReturn({ router, render: () => {}, setTitle: t => { title.textContent = t; }, replay: () => {} });
@@ -92,7 +92,7 @@ it('marks the online pause card and measures the corner note so the card can end
   for (const id of ['m-settings', 'm-pause'] as const) router.register({ id, group: 'menu' }, { hidden: id !== 'm-pause' });
   const toggle = vi.fn(), setProperty = vi.fn();
   const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
-    target: () => null, clear() {}, retarget() {}, show() {} };
+    target: () => null, clear() {}, openTab() {}, retarget() {}, show() {} };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
@@ -122,7 +122,7 @@ it('Settings yields to the search in progress: the board opens as `resume`, so t
   for (const [id, host] of Object.entries(hosts)) router.register({ id: id as ScreenId, group: 'menu' }, host);
   let token: SettingsReturnTarget | null = { kind: 'screen', screen: 'm-step1', profileIdentity: {} };
   const settings = { el: {} as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
-    target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
+    target: () => token, clear: () => { token = null; }, openTab() {}, retarget: (v: SettingsReturnTarget) => { token = v; }, show() {} };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render: vi.fn() };
   const open = vi.fn();
   const ui = createSettingsUi({ app, router, home: { title() {} }, settings,
@@ -147,7 +147,7 @@ it('changes nothing before the Settings card is there, then opens it from the sa
   const show = vi.fn(), waiting: (() => void)[] = [];
   const screen = { el: {} as HTMLElement, def: { id: 'm-step1' as const, group: 'menu' as const }, render: vi.fn() };
   const ui = createSettingsUi({ app, router, home: { title() {} },
-    settings: { ...screen, target: () => null, clear() {}, retarget() {}, show }, whenSettings: then => { waiting.push(then); },
+    settings: { ...screen, target: () => null, clear() {}, openTab() {}, retarget() {}, show }, whenSettings: then => { waiting.push(then); },
     menu: { openMenu() {}, closeMenu() {}, showContainer() {}, menuOpen: () => true },
     menuEl: { classList: { contains: () => true } } as unknown as HTMLElement, menuButton: {} as HTMLElement, mainMenu: screen, onlineStatus: { open: vi.fn() }, screens: new Map(),
     tournament: { ...screen, host: tour, show() {} }, onlinePause: screen,

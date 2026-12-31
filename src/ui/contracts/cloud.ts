@@ -1,5 +1,6 @@
 import type { AccountUi } from './account';
 import type { AdminUi } from './admin';
+import type { AlertsUi } from './alerts';
 import type { BoardUi } from './board';
 import type { EconomyPorts } from './economy';
 import type { FriendsUi } from './friends';
@@ -21,6 +22,8 @@ export interface FriendOfferUi {
  */
 export interface CloudPorts {
   account: AccountUi;
+  /** Messages to a closed game (#3210); absent without an account server. */
+  alerts?: AlertsUi;
   /** The signed-in account's public leaderboard entry (settings controls). */
   board: BoardUi;
   /** The public leaderboard (leaderboard screen, rank in the profile header). */

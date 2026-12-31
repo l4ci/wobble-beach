@@ -58,6 +58,8 @@ interface AccountDeps {
   /** Refuse explicit logout before revoking the server session; server-ended sessions still notify onSignedOut. */
   canSignOut?(): boolean;
   onSignedOut?(): Promise<void>;
+  /** Runs before the server ends the session: what only a signed-in request can end (#3210). A failure does not stop the sign-out. */
+  beforeSignOut?(): Promise<void>;
   /** Sends pending account changes before an explicit logout; null when none stay behind, else a mark of what stays. */
   unsentChange?(): Promise<number | null>;
   /** A successful first activation, consumed from a sign-in reply only; no identity data reaches this callback. */
@@ -145,6 +147,7 @@ export function createAccountService(d: AccountDeps): AccountService {
       if (kind === 'logout') {
         const left = await d.unsentChange?.() ?? null;
         if (left !== null && left !== warned) { warned = left; status = 'unsent-changes'; return; }
+        await d.beforeSignOut?.().catch(() => {});
       }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const device = d.deviceToken?.();

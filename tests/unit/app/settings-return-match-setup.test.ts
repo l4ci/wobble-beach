@@ -72,7 +72,7 @@ function fixture() {
   for (const id of ['m-step1', 'm-step2', 'm-settings'] as const) router.register({ id, group: 'menu' }, { hidden: true });
   let token: SettingsReturnTarget | null = null;
   const settings = { el: { querySelector: () => null } as unknown as HTMLElement, def: { id: 'm-settings' as const, group: 'menu' as const }, render() {},
-    target: () => token, clear: () => { token = null; }, retarget: (v: SettingsReturnTarget) => { token = v; },
+    target: () => token, clear: () => { token = null; }, openTab() {}, retarget: (v: SettingsReturnTarget) => { token = v; },
     show: (v: SettingsReturnTarget) => { token = v; router.show('m-settings'); } };
   const screen = { el: {} as HTMLElement, def: { id: 'm-sub' as const, group: 'menu' as const }, render() {} };
   const ui = createSettingsUi({ app, router, home: { title() {} }, settings,

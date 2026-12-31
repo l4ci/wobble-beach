@@ -1,0 +1,24 @@
+/* The Alerts tab of the settings and the offer of messages (#3210). */
+.al-info{padding:12px;margin-bottom:12px}
+.al-info h3{margin:0 0 10px;font:600 1.0625rem/1.25 Fredoka,"Fredoka Fallback",sans-serif;text-wrap:balance}
+.al-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.al-steps li{display:flex;align-items:center;gap:10px;font-weight:600;line-height:1.25;text-align:left}
+.al-num{flex:none;display:grid;place-items:center;width:28px;height:28px;box-sizing:border-box;border:3px solid var(--ink);border-radius:50%;background:var(--sun);font-weight:700;font-size:.875rem}
+.al-step{flex:1;min-width:0}
+.al-ic{flex:none;width:36px;height:36px;box-sizing:border-box;border-radius:9px;border:2px solid var(--ink);background:#fff;padding:5px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.al-app{padding:0}
+.al-guest{display:grid;gap:8px;justify-items:center;text-align:center}
+.al-guest p{margin:0}
+.al-steps + .al-fine{margin-top:12px}
+.al-fine{margin:10px 0 0;font-size:var(--text-small);font-weight:500;line-height:1.35;color:var(--text-hint);text-align:center;text-wrap:pretty}
+.al-status{color:var(--ink);font-weight:700}
+.al-status:empty{margin:0}
+.al-line{margin:0;padding:12px;border:var(--edge-w) solid var(--edge);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink);font-weight:600;text-align:center}
+.al-gap{margin-top:16px}
+.al-center{display:flex;justify-content:center;margin-top:12px}
+/* The offer of messages: in the waiting room a part of the board, after a friend request a card above the menu. */
+.po-card{display:grid;gap:8px;justify-items:center;box-sizing:border-box;margin:10px 0;padding:12px;border:var(--edge-w) solid var(--edge);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink);text-align:center}
+.po-card h2{margin:0;font:600 1.0625rem/1.25 Fredoka,"Fredoka Fallback",sans-serif;text-wrap:balance}
+.po-card p{margin:0;font-weight:500;line-height:1.35}
+.po-card .po-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.po-card.po-float{position:fixed;z-index:30;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(360px,calc(100vw - 24px));margin:0;box-shadow:0 4px 0 var(--ink)}

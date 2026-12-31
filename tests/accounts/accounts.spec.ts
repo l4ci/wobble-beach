@@ -1953,3 +1953,22 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
     if (day === 'on the weekend') expect(levelUps).toBeGreaterThan(0);
   } finally { clearInterval(stirring); await a.close(); await b.close(); }
 });
+
+test('3210 a tapped message opens the friend requests, and the settings have the Alerts tab', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+  try {
+    const page = await context.newPage();
+    await profile(page, 'Tapper', true);
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'push-tap@example.test'));
+    await page.goto('/#push=friends');
+    await expect(page.locator('#m-friends')).toBeVisible();
+    await expect(page.locator('#fr-tab-requests')).toHaveAttribute('aria-selected', 'true');
+    await expect(page).not.toHaveURL(/push=/);
+    await page.goto('/');
+    await page.locator('#settings-button').click();
+    await page.locator('#settings-tab-alerts').click();
+    // This server has no push keys: the tab says so, or names what this browser cannot do.
+    await expect(page.locator('#al-line')).toBeVisible();
+  } finally { await context.close(); }
+});
