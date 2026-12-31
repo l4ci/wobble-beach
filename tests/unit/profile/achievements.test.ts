@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { ACH, ownedCounts } from '../../../src/data/achievements';
 import { cosmeticSetById } from '../../../src/data/cosmetic-sets';
 import { FREE_ITEMS } from '../../../src/data/items';
-import { t } from '../../../src/i18n';
 import { normProfile } from '../../../src/storage/profile-codec';
-import { achStatus, achTier, filterAchievements, mutateWithUnlocks, type AchievementMutation, type AchFilter } from '../../../src/profile/achievements';
+import { achClaimed, achOpenGold, achStatus, achTier, claimAchievement, filterAchievements, mutateWithUnlocks, type AchievementMutation, type AchFilter } from '../../../src/profile/achievements';
 import { buy, shopItems } from '../../../src/profile/shop';
 import { DEFAULT_BALL } from '../../../src/data/balls';
 import type { Profile } from '../../../src/config/types';
 import { newProfileStats } from '../../../src/profile/model';
+import { achievementRow } from '../../../src/ui/components/achievement-row';
 
 const def = (id: string) => ACH.find(a => a.id === id)!;
 const NONE = { wardrobe: 0, sets: 0 };
@@ -131,14 +131,55 @@ describe('filterAchievements', () => {
 });
 
 describe('sets achievement (#1282)', () => {
-  it('sets: going from 0 to 2 complete sets of 2 unlocks "1 set" and then "all sets"', () => {
+  const owning = (sets: number) => ({ wardrobe: 0, sets });
+  const claimedOld = (step: number) => ({ ...newProfileStats(), achClaims: { sets: step } });
+
+  it('sets: going from 0 to 50 complete sets unlocks all four steps at once', () => {
     const st = newProfileStats();
     let owned = NONE;
-    const { unlocks } = mutateWithUnlocks(context(st, { owned: () => owned }), () => { owned = { wardrobe: 0, sets: 2 }; });
-    const u = unlocks.filter(x => x.id === 'sets');
-    expect(u.map(x => [x.tier, x.title])).toEqual([[1, t('ach.sets.t0')], [2, t('ach.sets.t2')]]);
-    expect(achStatus(def('sets'), st, { wardrobe: 0, sets: 2 })).toBe('done');
-    expect(achStatus(def('sets'), st, { wardrobe: 0, sets: 1 })).toBe('progress');
+    const { unlocks } = mutateWithUnlocks(context(st, { owned: () => owned }), () => { owned = owning(50); });
+    expect(unlocks.filter(x => x.id === 'sets').map(x => [x.tier, x.title, x.gold]))
+      .toEqual([20, 50, 100, 200].map((gold, i) => [i + 1, def('sets').tiers[i]![1], gold]));
+    expect(claimAchievement(st, 'sets', owning(50))).toBe(370);
+    expect(achStatus(def('sets'), st, owning(50))).toBe('done');
+    expect(achStatus(def('sets'), st, owning(49))).toBe('progress');
+  });
+  it('sets: the old step at 2 sets, claimed, stays reached and claimed, and pays nothing again (#3166)', () => {
+    const st = claimedOld(2);
+    for (const sets of [2, 4, 5, 19]) {
+      expect(achTier(def('sets'), st, owning(sets)), `${sets} sets`).toBe(2);
+      expect(achOpenGold(def('sets'), st, owning(sets)), `${sets} sets`).toBe(0);
+    }
+    expect(achClaimed(def('sets'), st)).toBe(2);
+    expect(claimAchievement(st, 'sets', owning(5))).toBe(0);
+    expect(st.gold).toBe(newProfileStats().gold);
+    // The next steps pay as for everyone, each once.
+    expect(claimAchievement(st, 'sets', owning(20))).toBe(100);
+    expect(claimAchievement(st, 'sets', owning(50))).toBe(200);
+    expect(st.achClaims).toEqual({ sets: 4 });
+  });
+  it('sets: the claimed old step raises no unlock notice on the way to 5 sets', () => {
+    let owned = owning(4);
+    const { unlocks } = mutateWithUnlocks(context(claimedOld(2), { owned: () => owned }), () => { owned = owning(5); });
+    expect(unlocks.filter(x => x.id === 'sets')).toEqual([]);
+  });
+  it('sets: the old step 1, claimed, is today\'s step 1; step 2 is still open at 5 sets', () => {
+    const st = claimedOld(1);
+    expect(achOpenGold(def('sets'), st, owning(2))).toBe(0);
+    expect(claimAchievement(st, 'sets', owning(5))).toBe(50);
+  });
+  it('sets: a claim from another profile of the account does not lift a profile without 2 sets', () => {
+    expect(achTier(def('sets'), claimedOld(2), owning(0))).toBe(0);
+    expect(achTier(def('sets'), claimedOld(2), owning(1))).toBe(1);
+  });
+  it('sets: an unclaimed old step 2 waits for 5 sets', () => {
+    expect(achTier(def('sets'), newProfileStats(), owning(4))).toBe(1);
+    expect(achOpenGold(def('sets'), newProfileStats(), owning(4))).toBe(20);
+  });
+  it('sets: the row of a kept step shows an empty bar towards 20 sets, not a negative one', () => {
+    const row = achievementRow(def('sets'), claimedOld(2), owning(3));
+    expect(row).toContain('3 / 20');
+    expect(row).toContain('width:0%');
   });
   it('sets: a stored profile that already owns every Santa part counts one set on load, with no migration', () => {
     const stored = JSON.parse(JSON.stringify({ id: 'p1', name: 'Ann', inventory: [...FREE_ITEMS, ...cosmeticSetById('santa')!.items] })) as unknown;

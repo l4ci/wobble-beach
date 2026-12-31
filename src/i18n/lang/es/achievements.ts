@@ -23,7 +23,7 @@ export const esAchievements = {
   'ach.runwins.name': 'Victorias en la Carrera de bonus', 'ach.runwins.t0': 'Buen comienzo', 'ach.runwins.t1': 'Cazador de bonus', 'ach.runwins.t2': 'Corredor de fondo',
   'ach.goldearned.name': 'Oro ganado', 'ach.goldearned.t0': 'Calderilla', 'ach.goldearned.t1': 'Barón de la playa', 'ach.goldearned.t2': 'Magnate de la arena', 'ach.goldearned.t3': 'Tío Rico Arenoso',
   'ach.wardrobe.name': 'Cosméticos en propiedad', 'ach.wardrobe.t0': 'Mirando escaparates', 'ach.wardrobe.t1': 'A la moda', 'ach.wardrobe.t2': 'Vestidor de lujo', 'ach.wardrobe.t3': 'Coleccionista de moda',
-  'ach.sets.name': 'Conjuntos completos', 'ach.sets.t0': 'Bien conjuntado', 'ach.sets.t1': 'Coleccionista de conjuntos', 'ach.sets.t2': 'Colección completa',
+  'ach.sets.name': 'Conjuntos completos', 'ach.sets.t0': 'Bien conjuntado', 'ach.sets.t1': 'Coleccionista de conjuntos', 'ach.sets.t2': 'Gran colección', 'ach.sets.t3': 'Maestro de conjuntos',
   'ach.invites.name': 'Amigos que entraron con tu enlace', 'ach.invites.t0': 'Buen anfitrión',
   'ach.rematch.name': 'Revancha en línea jugada', 'ach.rematch.t0': '¡Otra, otra!',
   'ach.houserules.name': 'Victoria con reglas propias', 'ach.houserules.t0': 'Doblando las reglas',
