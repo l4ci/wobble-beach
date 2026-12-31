@@ -57,7 +57,8 @@ const it = base.extend<{ repo: ReturnType<typeof makeRepo> }>({
 });
 const machines = (history: { results: Record<string, { machine?: string }> }) => Object.fromEntries(Object.entries(history.results).filter(([name]) => name.endsWith('-away')).map(([name, r]) => [name, r.machine]));
 
-describe.concurrent('gate --remote', { timeout: 15_000 }, () => {
+// Each case starts the whole gate script as a process, some twice, beside the other test files: 15 s was too short on a busy machine.
+describe.concurrent('gate --remote', { timeout: 60_000 }, () => {
   it('is green when both machines ran their part, and names tree and machine', async ({ repo, expect }) => {
     const { code, out, history } = await repo.gate();
     expect(out).toContain('every test ran once: visual 2, engines 2, ui-library 2, accounts 1');
