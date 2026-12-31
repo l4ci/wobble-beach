@@ -57,8 +57,8 @@ All rows below used the strict 60/minute session bucket before the read bucket e
 | Cookie-authenticated route | Session bucket after | Additional budget |
 |---|---|---|
 | `GET /account` | read | — |
-| `GET /v4/account/saves`, `/v3/account/saves` | read | — |
-| `GET /v4/account/saves/poll`, `/v3/account/saves/poll` | read | — |
+| `GET /v4/account/saves` | read | — |
+| `GET /v4/account/saves/poll` | read | — |
 | `GET /account/economy/:profileId` | read | economy IP 30/min |
 | `GET /account/achievements/:profileId` | read | achievement IP 30/min |
 | `GET /account/friends` | read | `f:r` 60/min, 1200/hour |
@@ -74,9 +74,9 @@ All rows below used the strict 60/minute session bucket before the read bucket e
 | `POST /account/logout`, `/account/delete-link`, `/account/delete` | strict | deletion mail/confirm limits unchanged |
 | `POST /account/logout-others/code`, `/account/logout-others` | strict | the code request uses the mail limits, the confirmation the confirm IP budget (`AUTH_CONFIRM_PER_IP`) |
 | `POST /account/confirm`, `/account/login/code` with a live prior session | strict | prior-session rotation plus existing confirm/code budgets |
-| `POST /v4/account/saves/select`, `/v3/account/saves/select` | strict | — |
-| `PUT /v4/account/saves`, `/v3/account/saves` | strict | — |
-| `PUT /account/board-entry`, `/account/board-entry/visibility`, `/account/board-entry/hidden` | strict | — |
+| `POST /v4/account/saves/select` | strict | — |
+| `PUT /v4/account/saves` | strict | — |
+| `PUT /account/board-entry`, `/account/board-entry/visibility` | strict | — |
 | `POST /v4/account/referrals/seen` | strict | — |
 | `PUT /account/replays/:id`, `DELETE /account/replays/:id` | strict | — |
 | `POST /account/friends/requests`, `/account/friends/requests/:publicId/accept`, `/account/friends/requests/:publicId/decline` | strict | `f:c` 30/min, 300/hour |
@@ -92,7 +92,7 @@ All rows below used the strict 60/minute session bucket before the read bucket e
 | `POST /account/shop/purchases`, `/account/shop/set-purchases` | strict | `s:p` 30/min, 300/hour |
 | `POST /account/tournaments` | strict | `t:r` 30/min, 300/hour |
 | `POST /account/tournaments/brackets` | strict | `t:b` 10/min, 60/hour |
-| Other mutation routes carrying a cookie: `POST /devices`, `/v4/sync`, `/v3/sync`, `/replays/share`, `/visit`, `/connect-failures`, `/connect-successes`; `PUT /v4/referral/pending` | strict | their existing device/IP/share budgets remain |
+| Other mutation routes carrying a cookie: `POST /devices`, `/v4/sync`, `/replays/share`, `/visit`, `/connect-failures`, `/connect-successes`; `PUT /v4/referral/pending` | strict | their existing device/IP/share budgets remain |
 
 `POST /account/login` itself still uses only its existing mail budgets; confirmation/code with an invalid prior cookie keeps the existing failure-IP budget. Unauthenticated reads, guest limits and all other per-IP limits are unchanged. Any route absent from the explicit passive allowlist keeps the strict session bucket. Presence pass/socket budgets (#2327) are outside this change.
 
@@ -104,7 +104,7 @@ Accounts store the e-mail address, internal account ID, fixed random player numb
 
 ## One save per account
 
-An account has exactly one online save (`account_collections`, one row per account). There are no backups, snapshots or restore; restore is only possible from the operator's PostgreSQL backup (#771), outside this feature. The collection holds profiles, stats and streaks; input preferences and settings stay local per device and account. Routes: `GET /v4/account/saves`, `GET /v4/account/saves/poll`, `PUT /v4/account/saves` and `POST /v4/account/saves/select` (the same under `/v3`, see below). `/snapshots` and `/restore` no longer exist (`404`).
+An account has exactly one online save (`account_collections`, one row per account). There are no backups, snapshots or restore; restore is only possible from the operator's PostgreSQL backup (#771), outside this feature. The collection holds profiles, stats and streaks; input preferences and settings stay local per device and account. Routes: `GET /v4/account/saves`, `GET /v4/account/saves/poll`, `PUT /v4/account/saves` and `POST /v4/account/saves/select`. `/snapshots` and `/restore` no longer exist (`404`).
 
 The client compares the local save with the account save (`resolveSaves` in `src/storage/account-repository.ts`). Equal saves or an empty side it takes without asking. A side without progress also counts as empty (#2030): no games, gold, XP, claimed tiers or streak, and no items except free ones; name, color and look do not count. The side with progress wins; if neither has any, the device save stays. Every other difference opens a popup with exactly two saves: a device with progress signs in to an account with a save (this device / account), two devices both changed the save (this device / account), or a stale result from another tab (this device / other tab). The popup opens only in the menu, never in a match. While a conflict is open, sync writes nothing.
 
@@ -186,7 +186,7 @@ Both need the session, the page origin and the CSRF token. A refused code never 
 
 ## Save upgrade for ball skins
 
-Current builds back up profiles and purchases via `/api/v4/sync` and `/api/v4/account/saves` with the choice (`POST /api/v4/account/saves/select`). Routes under `/api/v3/...` answer the same while the server economy is not live; once it is live, they answer old clients like the older save routes (also `/api/v2/...`) with `426 save-upgrade-required`, before sign-in and device checks. An old client can still use its kept offline copy but no longer write to the current cloud. A new client tries no old fallback route on an older server; local changes stay pending.
+Current builds back up profiles and purchases via `/api/v4/sync` and `/api/v4/account/saves` with the choice (`POST /api/v4/account/saves/select`). The older save routes (`/api/sync`, `/api/account/saves`, also under `/api/v2/...` and `/api/v3/...`) answer `426 save-upgrade-required`, before sign-in and device checks. An old client can still use its kept offline copy but no longer write to the current cloud. A new client tries no old fallback route on an older server; local changes stay pending.
 
 A signed-in visible tab polls `GET /api/v4/account/saves/poll` every 15 seconds. The tab sends the revisions of its last full read (`account`, `device`, `linked`). If they match, the server answers `{"unchanged":true}` without collections; else it gives the same response as `GET /api/v4/account/saves`. So a change from another device shows after about 15 seconds at most. Reads take only shared row locks (`FOR SHARE`); writes and choice take `FOR NO KEY UPDATE`; account deletion takes `FOR UPDATE`. A background tab without a pending change does not poll; it polls once on becoming visible again. Failed polls wait longer each time, up to 5 minutes. When the browser is online again, that wait ends and the save is read at once; a wait the server asked for with `Retry-After` stays. A local change counts as on its way from the write until the push answers, so the check on the profile button goes for that time; a write that changes nothing keeps it.
 
@@ -231,7 +231,6 @@ Each account has at most one public leaderboard entry (table `board_entries`, mi
 | `GET /account/board-entry` | Session and device key | `{ profileId, name, country, chosen, hidden, visibility, countryChangeAt, look, publicId? }`; without an entry the first three are `null` and `publicId` is absent; `look` (#2325) is `null` until a publish carried one; `publicId` (#2365) is the entry's own public id, private entries included, so the owner's game can name it in replays |
 | `PUT /account/board-entry` | Session, device key, origin and CSRF | Body `{ profileId, name, country, chosen, look? }`; never writes the visibility, a `hidden` or `visibility` sent along is ignored; a blocked country change gets `409 { error: 'country-locked', countryChangeAt }`. `look` (#2325 T2): `{ skin, parts, color, ball }` of the board profile (head shape, at most 16 part item ids, colour name, ball id); the server keeps only what the profile owns (below). A body without `look` stores none |
 | `PUT /account/board-entry/visibility` | Session, device key, origin and CSRF | Body `{ visibility }`, `public`, `friends` (#2326) or `private` (#2325 T3); writes only the visibility |
-| `PUT /account/board-entry/hidden` | Session, device key, origin and CSRF | Clients from before #2325 T3: body `{ hidden }`, `true` sets `private`, `false` `public`; removed in a later release |
 
 Every `PUT` answers with the stored entry and its `publicId`, never with e-mail or account ID. Invalid bodies get `400 invalid-board-entry`; the stored entry then stays unchanged. Valid: a name of 1 to 18 UTF-16 units after trim and NFC, without control, line-separator and format characters (ZWJ and emoji tag characters are allowed); a country from `BOARD_COUNTRIES` (`@wobble/shared`, equal to the client country list codes, `XX` included); and a profile ID matching `^[A-Za-z0-9_-]{1,64}$`.
 

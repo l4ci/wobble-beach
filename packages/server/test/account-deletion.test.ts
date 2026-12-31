@@ -60,13 +60,13 @@ describe('223 deletion revokes all cloud copies',()=>{
    const replayCleanup=vi.spyOn(f.store.replays,'deleteAllForAccount');
    const matchCleanup=vi.spyOn(f.store.matches,'deleteAllForAccount');
    const ledgerCleanup=vi.spyOn(f.store.ledger,'deleteAllForAccount');
-   await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
+   await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v4/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
    await f.store.createDevice(hash('device-two'));const h2={...f.headers,authorization:'Bearer device-two'};
-   await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:h2,payload:{local:collection(3),accountRevision:1,deviceRevision:0,choice:'account'}});
+   await f.app.inject({method:'POST',url:'/v4/account/saves/select',headers:h2,payload:{local:collection(3),accountRevision:1,deviceRevision:0,choice:'account'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));
    await f.request();const unused=f.links.at(-1)!.link.split('=')[1]!.split('&')[0];const extra=await f.link();const d=await f.link();
    expect((await f.remove(d.token!)).statusCode).toBe(204);expect(replayCleanup).toHaveBeenCalledWith(f.a.accountId);expect(matchCleanup).toHaveBeenCalledWith(f.a.accountId);expect(ledgerCleanup).toHaveBeenCalledWith(f.a.accountId);
-   for(const authorization of ['Bearer device-one','Bearer device-two'])for(const [method,url,payload]of [['GET','/v3/sync',undefined],['POST','/v3/sync',{docs:collection(4)}],['GET','/v3/account/saves',undefined],['POST','/devices',undefined],['POST','/account/delete',{token:d.token,confirm:true}]] as const){
+   for(const authorization of ['Bearer device-one','Bearer device-two'])for(const [method,url,payload]of [['GET','/v4/sync',undefined],['POST','/v4/sync',{docs:collection(4)}],['GET','/v4/account/saves',undefined],['POST','/devices',undefined],['POST','/account/delete',{token:d.token,confirm:true}]] as const){
     const r=await f.app.inject({method,url,headers:{...f.headers,authorization},...(payload?{payload}:{})});expect(r.statusCode).toBe(410);expect(r.json()).toEqual({error:'cloud-deleted'});
    }
    expect((await f.confirm(unused!)).statusCode).toBe(401);expect((await f.confirm(extra.token!)).statusCode).toBe(401);
@@ -102,13 +102,13 @@ describe('223 deletion revokes all cloud copies',()=>{
  it('fences another live app after fsync/purge failure until startup replay; unrelated guests still work there',async()=>{
   const f=await fixture({beforePurge:async()=>{throw new Error('crash after durable append');}});let replica:Awaited<ReturnType<typeof buildApp>>|undefined;
   try{
-   await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
+   await f.store.upsert(f.device,collection(1));await f.app.inject({method:'POST',url:'/v4/account/saves/select',headers:f.headers,payload:{local:collection(2),accountRevision:0,deviceRevision:1,choice:'local'}});
    const other=await f.store.createDevice(hash('unrelated'));await f.store.upsert(other,collection(9));const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
    expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
-   replica=await testApp(f.deps);expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);
+   replica=await testApp(f.deps);expect((await replica.inject({url:'/v4/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(503);
    expect((await replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
-   expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer unrelated'}})).statusCode).toBe(200);
-   expect(await prepareCloud(f.store,f.path)).toBe(true);expect((await replica.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
+   expect((await replica.inject({url:'/v4/sync',headers:{authorization:'Bearer unrelated'}})).statusCode).toBe(200);
+   expect(await prepareCloud(f.store,f.path)).toBe(true);expect((await replica.inject({url:'/v4/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
   }finally{await replica?.close();await f.close();}
  });
  it('does not create a missing journal or report success; resumes the authorized fence only after explicit recovery',async()=>{
@@ -119,7 +119,7 @@ describe('223 deletion revokes all cloud copies',()=>{
  });
  it('replays idempotently after DB commit but before a successful response',async()=>{
   const f=await fixture({afterCommit:async()=>{throw new Error('lost response');}});try{
-   await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
+   await f.app.inject({method:'POST',url:'/v4/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
    const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);expect(await f.auth.accountByEmail('p@example.com')).toBeNull();
    expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await prepareCloud(f.store,f.path)).toBe(true);expect(await readDeletionJournal(f.path)).toHaveLength(1);await expect(f.store.deviceBySecretHash(hash('device-one'))).rejects.toThrow('cloud-deleted');
   }finally{await f.close();}
@@ -216,13 +216,13 @@ describe('3154 finish an interrupted deletion automatically',()=>{
   const real=f.store.deletions.reconcile.bind(f.store.deletions);let release!:()=>void;const gate=new Promise<void>(r=>{release=r;});
   const reconcile=vi.spyOn(f.store.deletions,'reconcile').mockImplementationOnce(fault).mockImplementationOnce(async journal=>{await gate;await real(journal);});
   try{
-   await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
+   await f.app.inject({method:'POST',url:'/v4/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
    const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
    await vi.waitFor(()=>{expect(reconcile).toHaveBeenCalledTimes(2);});
    expect(await cloud(f)).toBe(false);expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
    release();await vi.waitFor(async()=>{expect(await cloud(f)).toBe(true);});
    expect(await f.auth.accountByEmail('p@example.com')).toBeNull();expect(await readDeletionJournal(f.path)).toHaveLength(1);
-   expect((await f.app.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
+   expect((await f.app.inject({url:'/v4/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
    expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(201);
    expect(reconcile).toHaveBeenCalledTimes(2);expect(out.lines()).toContain('account deletion cleanup finished; cloud and accounts are open again');
   }finally{out.restore();await f.close();}

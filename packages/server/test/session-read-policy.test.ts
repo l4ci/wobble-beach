@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { FastifyInstance, FastifyServerOptions, HTTPMethods } from 'fastify';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { ROUTES, previousSavePath } from '@wobble/shared';
+import { ROUTES } from '@wobble/shared';
 import { memoryWorld } from '../src/memory-world';
 import { loadAuthPolicy } from '../src/auth-config';
 import { testApp, testHash } from './test-app';
@@ -31,8 +31,6 @@ const expectedPassive = [
   'GET /account/replays/:id',
   'GET /leaderboard',
   'GET /profiles/:publicId',
-  'GET /v3/account/saves',
-  'GET /v3/account/saves/poll',
   'GET /v4/account/referrals',
   'GET /v4/account/saves',
   'GET /v4/account/saves/poll',
@@ -52,7 +50,7 @@ function readPassivePolicy(): ReadonlySet<string> {
   const code = ts.transpileModule(statements.map(node => node.getText(source)).join('\n'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
   }).outputText;
-  return new Function('ROUTES', 'previousSavePath', `${code}\nreturn passiveRoutes;`)(ROUTES, previousSavePath) as ReadonlySet<string>;
+  return new Function('ROUTES', `${code}\nreturn passiveRoutes;`)(ROUTES) as ReadonlySet<string>;
 }
 const passiveRoutes = readPassivePolicy();
 const presenceWrites = ['POST /account/presence/pass', 'PUT /account/presence/settings'];
