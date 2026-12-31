@@ -13,7 +13,7 @@ export const caseDecls = [
   kase('online-lobby-spectators', 'spectators-friends', 'spectators-none', 'spectators-standard'),
   kase('online-status-spectators', 'guest-friends', 'guest-none', 'host-none'),
   kase('online-status-phases', 'idle', 'ranked-search', 'room-code', 'waiting', 'connecting', 'found', 'failed'),
-  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'ranked-turbo', 'unreachable', 'signin', 'replaced'),
+  kase('online-status-failures', 'not-found', 'full', 'no-direct', 'version', 'closed', 'room-expired', 'queue-full', 'nobody', 'other', 'event-expired', 'event-unavailable', 'ranked', 'ranked-turbo', 'unreachable', 'replaced', 'signin'),
   kase('online-status-ranked-mode', 'search-classic', 'search-turbo', 'turbo-unrated', 'classic-waits', 'turbo-waits', 'classic-waits-30', 'found-turbo'),
   kase('online-status-ranked', 'ranked-waiting', 'ranked-waiting-30', 'ranked-rated', 'ranked-unrated', 'ranked-rating-error'),
   kase('online-status-views', 'quick-searching', 'quick-alternatives', 'host-waiting', 'guest-connecting', 'guest-host-away', 'found-host', 'found-guest', 'private-waiting', 'private-connecting', 'private-found', 'private-found-guest'),

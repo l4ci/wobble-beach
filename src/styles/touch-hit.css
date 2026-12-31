@@ -11,10 +11,10 @@
 
 @media (pointer:coarse){
   .pclose > .x-label{pointer-events:auto}
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.ach-claim,:is(.menu-style,.board,.pm-board,#m-inventory) :is(.btn,.actions button,.item-bar-row button)){position:relative}
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.ach-claim,:is(.menu-style,.board,.pm-board,#m-inventory,.po-card) :is(.btn,.actions button,.item-bar-row button)){position:relative}
   /* The home's top row; `:where` keeps the weight of the list below. The gear only on the home: elsewhere other controls sit close. */
   :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button){position:relative}
-  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.ach-claim,:is(.menu-style,.board,.pm-board,#m-inventory) :is(.btn,.actions button,.item-bar-row button),.x-label,
+  :is(.helpbtn,.home-icon,.chip,.swt,.dd-btn,.news-step,.legal-links a,.tabrow [role=tab],.strip-opt,.ach-claim,:is(.menu-style,.board,.pm-board,#m-inventory,.po-card) :is(.btn,.actions button,.item-bar-row button),.x-label,
     :where(.home-top :is(.pfpill,.gold-chip),body:has(#menu:not(.hidden) #m-step1:not([hidden])) #settings-button))::before{
     /* Per axis: max(cap, min(44 px term, fill)). Unset half gap: the cap is out of reach and the fill is the border box, so the
        44 px term decides. Set: cap and fill both equal it. */

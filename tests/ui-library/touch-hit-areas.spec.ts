@@ -9,7 +9,7 @@ import { openCase } from './open-case';
  * never overlaps it. Hit areas are measured from geometry (border box plus the `::before` extender) and confirmed by
  * hit tests just inside each edge, so an ancestor clip that eats the extender fails too.
  */
-const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,:is(.menu-style,.board) :is(.btn,.actions button),.menu-style :is(select,input:is([type=range],[type=text],[type=email],:not([type]))),.item-bar-row button,#m-inventory .rarity-filter-trigger,.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button,.ach-claim';
+const LISTED = '.pclose,.helpbtn,.home-icon,.chip,.swt,.dd-btn,[role=tab],.legal-links a,.news-step,.strip-opt,:is(.menu-style,.board,.po-card) :is(.btn,.actions button),.menu-style :is(select,input:is([type=range],[type=text],[type=email],:not([type]))),.item-bar-row button,#m-inventory .rarity-filter-trigger,.home-top .pfpill,.home-top .gold-chip,body:has(#m-step1:not([hidden])) #settings-button,.ach-claim';
 /** Per test title: controls that reach the full 44 px height, not only a neighbour's edge. The home's top row (#3080), Credits,
     the gold to collect and the filter of the achievements (#3088). */
 const FULL_HEIGHT: Record<string, string[]> = {
@@ -19,6 +19,11 @@ const FULL_HEIGHT: Record<string, string[]> = {
   'wardrobe-variant-bar bar-open': ['#inv-no', '#inv-buy'],
   'wardrobe-preview-purchase affordable': ['#inv-no', '#inv-buy'],
   'goals-tabs #goals-tab-ach': ['.ach-claim', '#pf-achfilter'],
+  // The Alerts tab and the offer of messages (#3210).
+  'settings-alerts on': ['#al-test'],
+  'settings-alerts guest': ['#al-signin'],
+  'push-offer waiting': ['#po-no', '#po-yes'],
+  'push-offer request': ['#po-no', '#po-yes'],
 };
 // A case with a click opens that view first (onboarding: the profile and login views end the card with the legal links);
 // `wait` lets the screen's own refresh run first (the weekend popup rewrites its texts every second).
@@ -29,7 +34,8 @@ const CASES: Case[] = ['settings-default', ...['input', 'display', 'sound'].map(
   { id: 'settings-tilt-permission', click: '#settings-tab-input' },
   'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links', ...GOALS,
   'pause-actions', 'team-setup', 'team-room', 'replays-list', 'career-fresh', { id: 'wardrobe-variant-bar', state: 'bar-open' }, { id: 'wardrobe-preview-purchase', state: 'affordable' },   // screens and boards of #3078
-  'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 }];
+  'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 },
+  { id: 'settings-alerts', state: 'on' }, { id: 'settings-alerts', state: 'guest' }, { id: 'push-offer', state: 'waiting' }, { id: 'push-offer', state: 'request' }];
 // On the smallest phone the gold to collect stands on the second line of a quest, beside the bar.
 // The friends list and the cup room are measured where their content does not scroll by a few pixels.
 const VIEWPORTS = [{ width: 390, height: 844, cases: [...CASES, 'friends'] }, { width: 844, height: 390, cases: [...CASES, 'cup-room-host'] }, { width: 320, height: 568, cases: GOALS }];
