@@ -78,6 +78,12 @@ function pendingRewards() {
   return { promise, resolve };
 }
 async function settleRewards() { await Promise.resolve(); await Promise.resolve(); }
+/** The coin on Goals (#3176) has no number; the name of the button says how many rewards wait. */
+function expectClaims(m: ReturnType<typeof rewardMenu>, n: number) {
+  expect(m.d.get('m-quests-badge').hidden).toBe(false);
+  expect(m.d.get('m-quests-badge').className).toBe('gold');
+  expect(m.d.get('m-quests').attrs.get('aria-label')).toBe(`${t('quests.title')} · ${t('quests.claimCount', { n })}`);
+}
 function expectNoClaims(m: ReturnType<typeof rewardMenu>) {
   expect(m.d.get('m-quests-badge').hidden).toBe(true);
   expect(m.d.get('m-quests').attrs.has('aria-label')).toBe(false);
@@ -126,9 +132,7 @@ describe('1871 achievement badge with server rewards', () => {
     await settleRewards();
     const buttons = ACH.map(a => achievementRow(a, m.st, ownedCounts([]), { gold: true, claim: true, rewardTier: paidWins.tiers[a.id] ?? 0 })).join('').match(/data-claim=/g) ?? [];
     expect(buttons).toHaveLength(1);
-    expect(m.d.get('m-quests-badge').textContent).toBe('1');
-    expect(m.d.get('m-quests-badge').hidden).toBe(false);
-    expect(m.d.get('m-quests').attrs.get('aria-label')).toBe(`${t('quests.title')} · ${t('quests.claimCount', { n: 1 })}`);
+    expectClaims(m, 1);
   });
 
   it('shows no count while tiers are pending or the read fails', async () => {
@@ -143,8 +147,7 @@ describe('1871 achievement badge with server rewards', () => {
     const read = vi.fn<AchievementRewardSource['read']>().mockResolvedValueOnce(paidWins).mockImplementation(() => pending.promise);
     const m = rewardMenu(read);
     await settleRewards();
-    expect(m.d.get('m-quests-badge').textContent).toBe('1');
-    expect(m.d.get('m-quests-badge').hidden).toBe(false);
+    expectClaims(m, 1);
     // The production economy changed callback invalidates the owner, then renders Home.
     m.ctx.achievementRewards!.load('p', 'reset');
     m.handle.render();
@@ -153,9 +156,7 @@ describe('1871 achievement badge with server rewards', () => {
     expect(read).toHaveBeenCalledTimes(2);
     pending.resolve({ tiers: { games: 1, wins: 1 }, payableTiers: { games: 4, wins: 4 } });
     await settleRewards();
-    expect(m.d.get('m-quests-badge').hidden).toBe(false);
-    expect(m.d.get('m-quests-badge').textContent).toBe('2');
-    expect(m.d.get('m-quests').attrs.get('aria-label')).toContain(t('quests.claimCount', { n: 2 }));
+    expectClaims(m, 2);
     m.handle.render(); await settleRewards();
     expect(read).toHaveBeenCalledTimes(2);
   });
@@ -183,17 +184,16 @@ describe('1871 achievement badge with server rewards', () => {
     expectNoClaims(m);
     await vi.advanceTimersByTimeAsync(60_000);
     m.ctx.achievementRewards!.load('p', 'reset'); await settleRewards();
-    expect(m.d.get('m-quests-badge').textContent).toBe('1');
+    expectClaims(m, 1);
     rewards = { tiers: { games: 1, wins: 2 }, payableTiers: { games: 4, wins: 4 } };
     m.ctx.achievementRewards!.load('p', 'reset');
     m.handle.render(); await settleRewards();
-    expect(m.d.get('m-quests-badge').textContent).toBe('2');
+    expectClaims(m, 2);
   });
 
   it('keeps the existing local count and hides it for a guest without reading the server', () => {
     const read = vi.fn(async () => paidWins), m = rewardMenu(read, () => 'local');
-    expect(m.d.get('m-quests-badge').textContent).toBe('2');
-    expect(m.d.get('m-quests').attrs.get('aria-label')).toContain(t('quests.claimCount', { n: 2 }));
+    expectClaims(m, 2);
     m.ctx.session.profile = null; m.handle.render();
     expectNoClaims(m);
     expect(read).not.toHaveBeenCalled();
@@ -202,6 +202,6 @@ describe('1871 achievement badge with server rewards', () => {
   it('caps known server rewards offline too', async () => {
     const m = rewardMenu(async () => paidWins, () => 'offline');
     await settleRewards();
-    expect(m.d.get('m-quests-badge').textContent).toBe('1');
+    expectClaims(m, 1);
   });
 });

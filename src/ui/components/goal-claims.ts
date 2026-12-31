@@ -4,7 +4,7 @@ import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { QuestUi } from '../contracts/quests';
 import { ownedCounts } from '../../data/achievement-tiers';
 import { openClaimCount } from '../../profile/achievements';
-import { questClaimable } from '../../profile/quest-catalogue';
+import { questClaimable, questEnded } from '../../profile/quest-catalogue';
 import { serverClaimCount } from '../../profile/server-achievements';
 
 /** The tabs of Goals in their order (#3085). */
@@ -43,8 +43,23 @@ export function goalClaims(ctx: GoalClaimPorts, profile: Profile | null | undefi
   return { daily: questClaimCount(state, 'daily', at), weekly: questClaimCount(state, 'weekly', at), ach: pause ? 0 : achievementClaims(ctx, profile) };
 }
 
-/** The number on the Goals entry of the bottom bar. */
+/** Every entry of Goals with gold to collect. */
 export const goalClaimSum = (claims: GoalClaims): number => GOALS_TABS.reduce((sum, tab) => sum + claims[tab], 0);
+
+/** The mark on the Goals entry of the bottom bar (#3176), first match wins: gold to collect, open quests, a reward that still saves, all done. */
+export type GoalsMark = { kind: 'gold' | 'open'; n: number } | { kind: 'saving' | 'done' };
+/** Null: nothing to say, as without a profile or while the board loads. An event quest past its event is neither open nor in the way of the check (#1586). */
+export function goalsMark(ctx: GoalClaimPorts, profile: Profile | null | undefined): GoalsMark | null {
+  const claims = goalClaimSum(goalClaims(ctx, profile));
+  if (claims > 0) return { kind: 'gold', n: claims };
+  const view = profile ? ctx.quests?.view(profile.id) : undefined;
+  if (!view?.state) return null;
+  const at = ctx.now?.() ?? Date.now(), quests = [...view.state.daily.quests, ...view.state.weekly.quests];
+  const open = quests.filter(quest => quest.progress < quest.target && !questEnded(quest, at)).length;
+  if (open > 0) return { kind: 'open', n: open };
+  // Only a saved receipt counts as collected, so the check never comes before the save.
+  return { kind: quests.some(quest => quest.receipt && view.pendingReceiptIds.includes(quest.receipt)) ? 'saving' : 'done' };
+}
 
 /** The tab on which Goals opens: the first with gold to collect, else Today. */
 export const openingTab = (claims: GoalClaims): GoalsTab => GOALS_TABS.find(tab => claims[tab] > 0) ?? 'daily';

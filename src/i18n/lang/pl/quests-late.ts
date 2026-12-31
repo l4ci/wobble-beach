@@ -11,7 +11,6 @@ export const plQuestsLate = {
   "quests.unsupported": "Nie można wczytać tych zadań. Twój zapis pozostaje zachowany.",
   "quests.error": "Jeszcze nie zapisano. Twój postęp czeka na kolejną próbę.",
   "quests.retry": "Spróbuj zapisać ponownie",
-  "quests.pending": "Wykonane · zapisywanie",
   "quests.credited": "Dopisano złoto: +{n}",
   "quests.gold": "Złoto: +{n}",
   "quests.dailyReset": "Nowe zadania dzienne za {time}",
