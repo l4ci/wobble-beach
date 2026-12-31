@@ -102,7 +102,7 @@ This data is deleted with the account; the player number is kept without a link 
 
 To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter. The server deletes expired links, codes and sessions within about an hour. If you request a link for a new account and do not use it, it deletes your e-mail address in the same way.
 
-If you turn on notifications, we store with your account the address of your device at the push service, two keys, your choices, language, time zone, and when it was saved and last used. The message travels encrypted through the push service of your browser (Google, Mozilla, Apple or Microsoft). We delete this data when you sign out, delete your account, another account signs in on the device, or the address no longer works.
+If you turn on notifications, we store with your account the address of your device at the push service, two keys, your choices, language, time zone, and when it was saved and last used. For reminders we also store when your device last got one, and for which season, version or playtest. For the quest reminder we look at your quest progress. The message travels encrypted through the push service of your browser (Google, Mozilla, Apple or Microsoft). We delete this data when you sign out, delete your account, another account signs in on the device, or the address no longer works.
 
 Legal basis: Art. 6 (1) (b) GDPR (user agreement for the account).
 
