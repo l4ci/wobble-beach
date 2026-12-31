@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { MATCH_TICKET_TTL_MS, rankedRules, type MatchDeclared, type MatchTicket, type RankedMode } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { ticketOf, type MatchStore } from './match-store';
+import { errorKind } from './error-log';
 
 /** How long a pass lives: the client sends `ranked` right after it takes one. */
 export const RANKED_PASS_TTL_MS = 60_000;
@@ -88,11 +89,11 @@ export function createRanked({ now, store, newId, newSeed, serverVersion, maxOpe
         if (issued.kind !== 'ok') return failed(`issue ${issued.kind}`);
         return { tickets: [ticketOf(issued.ticket, 0), ticketOf(issued.ticket, 1)] };
       } catch (e) {
-        return failed(e instanceof Error ? `${e.name} ${(e as { code?: unknown }).code ?? ''}`.trim() : 'unknown');
+        return failed(errorKind(e));
       }
     },
     async void(ticketId) {
-      try { await store.voidOpen(ticketId, now()); } catch (e) { log(`ranked ticket void failed: ${e instanceof Error ? e.name : 'unknown'}`); }
+      try { await store.voidOpen(ticketId, now()); } catch (e) { log(`ranked ticket void failed: ${errorKind(e)}`); }
     },
   };
 }

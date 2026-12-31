@@ -246,3 +246,13 @@ describe('3154 finish an interrupted deletion automatically',()=>{
   }finally{out.restore();await f.close();}
  });
 });
+describe('3155 a deletion mail that does not go out',()=>{
+ it('leaves a log line with the reason and without the address',async()=>{
+  const f=await fixture();const log=vi.spyOn(console,'error').mockImplementation(()=>{});try{
+   f.deps.auth!.mailer!.sendLogin=async()=>{throw Object.assign(new Error('p@example.com refused'),{code:'ETIMEDOUT',command:'CONN'});};
+   const r=await f.app.inject({method:'POST',url:'/account/delete-link',headers:f.headers,payload:{}});
+   expect(r.statusCode).toBe(503);
+   expect(log.mock.calls).toEqual([['mail send failed (account-deletion): Error [ETIMEDOUT] command=CONN']]);
+  }finally{log.mockRestore();await f.close();}
+ });
+});

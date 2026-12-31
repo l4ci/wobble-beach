@@ -1,6 +1,6 @@
 import { memoryWorld } from '../src/memory-world';
 import type { WebSocket } from 'ws';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CANONICAL_VERSION, ONLINE_LEVEL } from '@wobble/shared/match';
 import { RANKED_RULES, ROUTES, parseClientMsg, parseServerMsg, type ServerMsg } from '@wobble/shared/protocol';
 import type { AppDeps } from '../src/app';
@@ -422,4 +422,15 @@ describe('ranked queue: a seat that leaves while the ticket is issued (#1363)', 
     expect(await other.next()).toMatchObject({ t: 'joined', role: 'guest' });
     expect(await waiter.next()).toMatchObject({ t: 'peer-joined' });
   });
+});
+
+it('3155 a failed ranked ticket reaches the log', async () => {
+  const r = await setup();
+  r.store.matches.issueRanked = async () => { throw Object.assign(new Error('secret detail'), { code: '53100' }); };
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const host = await queue(r, await r.account('full-a'));
+  await queue(r, await r.account('full-b'));
+  await vi.waitFor(() => expect(log).toHaveBeenCalledWith('ranked ticket failed: Error [53100]'));
+  host.ws.close();
+  log.mockRestore();
 });
