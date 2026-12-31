@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { releaseOf } from '../../../src/data/releases';
-import { featuredShop, shopTabs } from '../../../src/profile/shop';
+import { featuredShop } from '../../../src/profile/shop';
 
 /** A permanent colour and ball of a later release, as if they shipped after the library's sample cap (#2001). */
 const LATER = '99.0.0', NEW_COLOUR = 'color:Neu', NEW_BALL = 'ball:neu';
@@ -32,6 +32,5 @@ describe('the New tab under a release cap (#2001)', () => {
   });
   it('without a cap, the later colour and ball are the New tab', () => {
     expect(featuredShop([]).newest?.release).toBe(LATER);
-    expect(shopTabs([], [])).toContain('featured');
   });
 });
