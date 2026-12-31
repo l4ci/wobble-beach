@@ -56,23 +56,25 @@ No data protection officer is appointed, because there is no legal obligation to
 
 ## 2. Summary
 
-Wobble Beach works without an account. Even without an account the server keeps a copy of your profile, linked to a random device key (section 4). There is no advertising, no tracking, no analytics services and no embedded third-party content. Fonts are hosted on my server. I process personal data only as far as running the game requires.
+Wobble Beach works without an account. Even without an account the server keeps a copy of your profile, linked to a random device key (section 4). There is no advertising, no tracking across other websites, no third-party analytics services and no embedded third-party content. I count visits myself on my own server (section 3). Fonts are hosted on my server. I process personal data only as far as running the game requires.
 
 ## 3. Visiting the website (hosting and server logs)
 
 When you visit, your browser transmits technically necessary data: IP address, time, requested address, status code and information about the browser. The server needs this data to deliver the page, to fend off attacks and to limit abuse (request limits per IP address).
 
-The request log of the game API contains the route pattern, status code and duration, but no addresses and no credentials. The website writes no access log. The server uses the IP address only in memory, to limit requests. The application logs contain no addresses and are overwritten continuously.
+The request log of the game API contains the route pattern, status code, duration, the version of the game and, if you are signed in, a shortened ID of your session, but no addresses and no credentials. If an online connection fails, the log records the reason, the browser and technical details of the connection attempt, also without addresses. The website writes no access log. The server uses the IP address only in memory, to limit requests. In normal operation the application logs contain no addresses. Only if an error occurs can the web server record the IP address, the time and the requested address. All logs are overwritten continuously.
 
 Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is secure and stable operation.
+
+Visit count: to see how the game is used, my server counts the visits itself. When the page loads, the game creates a random number. It stays only in the memory of the page and is gone when you close or reload the page; the game uses neither cookies nor browser storage for it. With this number the server stores: the start and the last activity of the visit, the name of the website you came from (without the exact address, and only if your browser sends it), the path of the page you opened (without anything after “?” or “#”), which kind of match you start and finish, and whether an account is activated for the first time during this visit. It stores no IP address, browser, device or account with it. After 90 days the server deletes these entries. Only daily totals, for example the number of visits per referring website, stay with no expiry. Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve the game.
 
 Hosting: Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, Germany. Server location: Helsinki, Finland. A data processing agreement under Art. 28 GDPR is in place with Hetzner.
 
 ## 4. Storage in your browser
 
-The game keeps save state, profile, settings and replays in your browser storage (local storage). You can delete it at any time in your browser settings.
+The game keeps save state, profile, settings and replays in your browser storage (local storage). It also keeps other things there that it needs to work, for example the device key and, if you are signed in, a copy of your account data. Some things the browser keeps only while the tab is open (session storage). So that a running online match can be taken up again, it also stores a certificate (IndexedDB). You can delete all of this at any time in your browser settings.
 
-Even without an account the server keeps a copy of your profile (name, flag, inventory) and of your statistics and streaks. For this your device holds a random secret device key. The server stores only a hash value of it. No e-mail address is attached to the copy. It contains your real name only if you entered it as your profile name. It serves to restore your progress and to keep online matches fair. Legal basis: Art. 6 (1) (f) GDPR. If you clear your browser storage, the link to this copy is cut.
+Even without an account the server keeps a copy of your profile (name, flag, inventory) and of your statistics and streaks. For this your device holds a random secret device key. The server stores only a hash value of it. No e-mail address is attached to the copy. It contains your real name only if you entered it as your profile name. It serves to restore your progress and to keep online matches fair. The server also stores when the copy was created and when your device last contacted it. If the device belongs to no account and does not contact the server for 30 days, the server deletes the copy. Legal basis: Art. 6 (1) (f) GDPR. If you clear your browser storage, the link to this copy is cut.
 
 Invite links ("Invite friends"): if you open an invite link, the game uses the invite code to ask the server for the name of the person who invited you (the name of their leaderboard profile) and the amount of gold of the reward; the server does not store the code for this. The game then asks you whether you accept the invitation. Only if you accept does it keep the invite code with the time in your browser storage (local storage). If you decline, do not answer, are signed in, your device already belongs to an account or your device already holds an invite code, the game stores nothing and discards the code. After your yes, your device sends the code to the server as soon as it is online; the server keeps it with the copy of your device and uses it for at most 30 days, and the game deletes its local copy. If you open an account within that time, the server links your new account to the account that invited you and deletes the code from the device. In their list of invitations, the person who invited you sees the name of your leaderboard profile (without the player number), the day of the invitation, how many of your matches count towards the reward and whether the gold was paid. They do not see your e-mail address or your account ID. Anyone who opens your invite link sees the name of your leaderboard profile in that question, unless your profile is set to “Friends” or “Private” or your account is being deleted. The link serves to book the gold for the invitation to both accounts. If you delete your account, your name disappears from the inviting person's list; if they delete their account, the link is deleted.
 
@@ -88,9 +90,9 @@ An account is optional. If you create one, I store:
 - an internal account ID and the role of the account,
 - a randomly assigned player number that stays the same when you change your name,
 - metadata about sign-in links and sessions,
-- the time of your last use and of the visit before it,
+- the time of your registration, of your last use and of the visit before it,
 - the save state synced with the account and your collection,
-- per profile, the in-game currency on the server: balance, bookings, purchases with in-game currency and the state of your quests,
+- per profile, the in-game currency on the server: balance, bookings, purchases with in-game currency and the state of your quests and achievements,
 - your match results and your rating,
 - your invite code and, if you came through an invite link or invited others, the link between the accounts with the time of the invitation and of the payout (section 4),
 - your friendships and friend requests with their times (section 7),
@@ -98,7 +100,7 @@ An account is optional. If you create one, I store:
 
 This data is deleted with the account; the player number is kept without a link to the account (section 12).
 
-To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter.
+To sign in, I send you an e-mail with a link and a code. Both are valid for 15 minutes and only once. I use the e-mail address only for signing in and for messages about your account. There is no newsletter. The server deletes expired links, codes and sessions within about an hour. If you request a link for a new account and do not use it, it deletes your e-mail address in the same way.
 
 Legal basis: Art. 6 (1) (b) GDPR (user agreement for the account).
 
@@ -219,11 +221,17 @@ Legal basis: Art. 6 (1) (f) GDPR. My legitimate interest is to improve the game 
 ## 11. Retention
 
 - Account data: until you delete the account.
-- Sign-in links and expired sessions: cleaned up technically after they expire.
+- Copy of your profile without an account: until your device has not contacted the server for 30 days.
+- Sign-in links and codes (valid for 15 minutes) and sessions (at most 30 days, 7 days without use): the server deletes them within about an hour after they expire.
+- Visit count: 90 days; daily totals with no expiry.
+- Daily totals of connection results: 30 days.
+- Shared replays: 30 days.
+- Declined friend requests: 30 days.
 - Playtest ratings: 90 days after the last change.
 - Feedback and bug reports with their replays: 180 days; those sent with an account no longer than the account exists.
-- Server logs: there is no access log; the application logs contain no addresses and are overwritten continuously.
-- Backups: database backups made before updates are deleted after 14 days. The host keeps daily backups of the server for 7 days. The deletion log (section 12) makes sure that a restored backup does not bring a deleted account back.
+- Deletion log, hash values of revoked device keys and player numbers of deleted accounts: no expiry (section 12).
+- Server logs: there is no access log. The logs (section 3) are limited in size and overwritten continuously; they have no fixed period.
+- Backups: every day the server backs up the database and the deletion log. These backups are kept on the server and, encrypted, in a second storage place, and are deleted after 14 days. Before an update it also backs up the database. It keeps at most three of these backups and, at the next update, deletes all that are older than 14 days; without a new update a backup stays stored longer. The host keeps daily backups of the server for 7 days. The deletion log (section 12) makes sure that a restored backup does not bring a deleted account back.
 
 ## 12. Deleting your account
 
@@ -261,5 +269,5 @@ A fixed rule decides, without human review of the individual case, whether a ran
 
 ## 18. Changes
 
-I adapt this policy when the game or the law changes. The version on this page applies. As of: 30 December 2026.
+I adapt this policy when the game or the law changes. The version on this page applies. As of: 31 December 2026.
 `;

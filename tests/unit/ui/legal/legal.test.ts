@@ -77,6 +77,13 @@ describe('legal pages', () => {
     expect(html).toContain('href="/datenschutz/"');
   });
 
+  it.each([
+    ['de', ['Kopie deines Profils ohne Konto: bis sich dein Gerät 30 Tage', 'Besuchszählung: 90 Tage', 'Verbindungsergebnisse: 30 Tage']],
+    ['en', ['has not contacted the server for 30 days', 'Visit count: 90 days', 'connection results: 30 days']],
+  ] as const)('lists the periods of guest copy, visit count and connection results in %s (#3157)', (lang, lines) => {
+    for (const line of lines) expect(LEGAL_PAGES[lang].privacy.source).toContain(line);
+  });
+
   it.each(['de', 'en'] as const)('names the random player number and its unlinked retention in %s', lang => {
     const section = (number: number) => LEGAL_PAGES[lang].privacy.source.split(`## ${number}. `)[1].split('\n## ')[0];
     const stored = section(5), deleted = section(12);
@@ -94,7 +101,7 @@ describe('legal pages', () => {
     const board = section(7), online = section(6), replays = section(8), deleted = section(12);
     if (lang === 'de') {
       expect(board).toMatch(/öffentliches Profil/);
-      for (const shown of ['Stufe', 'Wertung', 'Rang', 'Partien', 'Siegquote', 'Siegesserie', 'Online-Siege', 'Schmetterbälle', 'Spielzeit', 'Aussehen']) expect(board).toContain(shown);
+      for (const shown of ['Level', 'Wertung', 'Rang', 'Partien', 'Siegquote', 'Siegesserie', 'Online-Siege', 'Schmetterbälle', 'Spielzeit', 'Aussehen']) expect(board).toContain(shown);
       expect(board).toMatch(/„Privat“[\s\S]*wie eine unbekannte Adresse/);
       expect(online).toContain('öffentliche ID');
       expect(replays).toContain('öffentliche ID');
