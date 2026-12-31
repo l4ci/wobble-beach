@@ -127,11 +127,11 @@ function createFrameLoop(h: InputInputs & Pick<InputGroup, 'inputApi' | 'setting
   const { menu } = h.menu;
   const { inputApi } = h;
   const { hud } = h.matchScreens;
-  /** Per tick (#2164): a match is on screen (no menu, replay, game-over board or tournament overview) on a portrait phone. */
+  /** Per tick (#2164): a match is on screen (no menu, replay, game-over board or tournament overview) on a portrait phone, and the control hint has gone (#3158). */
   const renderRotateHint = (): void => {
     // The debug harness keeps it off, like bot reactions, so the portrait mobile scenes stay fixed; the catalog case shows it.
     const inMatch = !h.match.debug.on && !S.replayPlayer && !menu.menuOpen() && matchLiveness(S).live;
-    h.matchScreens.rotateHint.update(inMatch, hud.size() === 'phone' && hud.portrait());
+    h.matchScreens.rotateHint.update(inMatch && !h.matchScreens.controlHint.showing(), hud.size() === 'phone' && hud.portrait());
   };
   return createFrame({
     scenery: { clouds: CLOUDS, glitter: GLITTER, sandTex },

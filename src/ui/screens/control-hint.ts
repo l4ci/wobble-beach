@@ -95,6 +95,8 @@ export interface ControlHintHandle {
    * match, #2160) it stays, larger and on the player's own half, until `release()` turns true (the first ball touch).
    */
   flash(visible: boolean, release?: () => boolean): void;
+  /** True from the start of a visible hint until it has faded: the other match hints wait that long (#3158). */
+  showing(): boolean;
   /** Shows the gamepad hint instead of the key/stick hint while a gamepad controls a side. */
   setGamepad(active: boolean): void;
   /** Tilt control (#132): "tilt"/"tap" instead of the ghost stick and jump arrow. */
@@ -114,6 +116,9 @@ export interface ControlHintHandle {
   setTouchLayout(fixed: boolean): void;
 }
 
+/** Length of the opacity transition of `#ctrlhint` (touch.css). */
+const FADE_MS = 400;
+
 export function mountControlHint(): ControlHintHandle {
   const el = insertBefore('help', 'ctrlhint', html(DEFAULT_BINDINGS));
   const kbBoxes = ['#hintL', '#hintR'].map(id => el.querySelector<HTMLElement>(`${id} .kbonly`)!);
@@ -123,6 +128,8 @@ export function mountControlHint(): ControlHintHandle {
   /** One timer at a time: a new start drops the fade or the release check of the hint before it. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = (): void => { clearTimeout(timer); clearInterval(timer); timer = undefined; };
+  /** `on` outlasts `off` by the fade, so the hint that comes next does not lie over the fading boxes. */
+  const fade = (): void => { stop(); el.classList.add('off'); timer = setTimeout(() => el.classList.remove('on'), FADE_MS); };
   return {
     el,
     setSelectedDevice(device, bindings) {
@@ -140,17 +147,18 @@ export function mountControlHint(): ControlHintHandle {
       applyI18n(el);
     },
     setCourtZoom(zoom) { el.style.setProperty('--court-zoom', String(zoom)); },
+    showing: () => el.classList.contains('on'),
     setGamepad(active) { el.classList.toggle('pad', active); },
     setTilt(active) { el.classList.toggle('tilt', active); },
     setTouchJump(mode) { el.classList.toggle('tj-stick', mode === 'stick'); },
     setTouchLayout(fixed) { el.classList.toggle('fixedctl', fixed); },
     flash(visible, release) {
       stop();
-      el.style.display = visible ? '' : 'none'; el.classList.remove('off');
+      el.style.display = visible ? '' : 'none'; el.classList.remove('off'); el.classList.toggle('on', visible);
       el.classList.toggle('held', visible && !!release);
       if (!visible) return;
-      if (!release) { timer = setTimeout(() => el.classList.add('off'), 3000); return; }
-      timer = setInterval(() => { if (release()) { stop(); el.classList.add('off'); } }, 100);
+      if (!release) { timer = setTimeout(fade, 3000); return; }
+      timer = setInterval(() => { if (release()) fade(); }, 100);
     },
   };
 }

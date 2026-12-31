@@ -190,6 +190,7 @@ legal-links single-sheet-atom
 legal-page single-sheet-atom
 line-chart per-state-atom
 board-hosts per-state-atom
+match-hints composition
 match-viewers composition
 menu-brand per-state-atom
 menu-button per-state-atom
