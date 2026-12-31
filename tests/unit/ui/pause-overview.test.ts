@@ -46,7 +46,7 @@ it('lists the three menu ways in the body, then the close X and the footer with 
 it('is a narrow board on the overlay host: own ribbon, the X, Give up red on the left of the primary Resume', () => {
   const f = fixture();
   expect(f.markup).toMatch(/^\s*<div id="m-pause" class="board-host" hidden>\s*<section class="board narrow" role="dialog" aria-labelledby="m-pause-title">/);
-  expect(f.markup).toContain('<h1 id="m-pause-title" data-i18n="menu.pause.title"></h1>');
+  expect(f.markup).toContain('<h1 id="m-pause-title" data-i18n="menu.pause.title" data-fit></h1>');
   expect(f.markup).toMatch(/<button id="p-close" class="pclose" type="button"><span class="x-label" data-i18n="menu.pause.resume"/);
   const footer = f.markup.slice(f.markup.indexOf('<div class="actions board-foot">'));
   expect(footer).toMatch(/<div class="left"><button[^>]*id="p-main"[^>]*class="danger"/);
