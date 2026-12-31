@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type pg from 'pg';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp, type AppDeps } from '../src/app';
 import { testApp } from './test-app';
 import { createPool, migrate } from '../src/db';
@@ -12,7 +12,8 @@ import { pgStore, type PgStoreOptions } from '../src/pg-store';
 import { pgAuthStore, type PgAuthStoreOptions } from '../src/pg-auth-store';
 import { loadAuthPolicy } from '../src/auth-config';
 import { initializeDeletionJournal, readDeletionJournal } from '../src/deletion-journal';
-import { fileDeletionJournal, type DeletionHooks } from '../src/deletion-store';
+import { DELETION_JOURNAL_LOCK, fileDeletionJournal } from '../src/deletion-store';
+import type { AccountDeletionDeps } from '../src/routes/account-deletion';
 import { prepareCloud } from '../src/cloud-startup';
 import { DEFAULT_ACCOUNT_SAVE_LIMITS as limits, type AccountProof } from '../src/account-save-store';
 import { collection } from './account-saves-contract';
@@ -27,7 +28,7 @@ afterEach(async()=>{await Promise.all(apps.splice(0).map(app=>app.close()));awai
 const databases:string[]=[];
 afterAll(async()=>{try{for(const name of databases.splice(0))await dropDatabase(pool,name);}finally{await pool.end();}},120000);
 const deferred=()=>{let resolve!:()=>void;const promise=new Promise<void>(r=>{resolve=r;});return {promise,resolve};};
-async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hooks?:DeletionHooks}={}){
+async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hooks?:Partial<AccountDeletionDeps>}={}){
  await pool.query('TRUNCATE accounts,devices,account_login_grants,pending_account_deletions,revoked_device_tokens CASCADE');
  const dir=await mkdtemp(join(tmpdir(),'wobble-pg-delete-w2-'));dirs.push(dir);const path=join(dir,'journal');await initializeDeletionJournal(path);
  const store=pgStore(pool,options.store);const auth=pgAuthStore(pool,options.auth);let now=1000;
@@ -65,9 +66,9 @@ async function fresh(options:{store?:PgStoreOptions;auth?:PgAuthStoreOptions;hoo
  const mails:string[]=[];
  const headers={origin,cookie:'wobble_session='+secret,'x-csrf-token':csrf,authorization:'Bearer device-one'};
  let primary=true;
- const makeApp=async(db=pool,hooks:DeletionHooks={})=>{
+ const makeApp=async(db=pool,hooks:Partial<AccountDeletionDeps>={})=>{
   const initial=primary&&db===pool;primary=false;
-  const deps:AppDeps={store:initial?store:pgStore(db),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...hooks},now:()=>now,auth:{store:initial?auth:pgAuthStore(db),policy:loadAuthPolicy({AUTH_REQUESTS_PER_IP:'100',AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_IP:'1000',AUTH_SESSION_PER_SESSION:'1000'}),mailer:{async sendSignOutCode(){},async sendLogin(_email,link){mails.push(link);}}}};
+  const deps:AppDeps={store:initial?store:pgStore(db),hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,retryDelaysMs:[],...hooks},now:()=>now,auth:{store:initial?auth:pgAuthStore(db),policy:loadAuthPolicy({AUTH_REQUESTS_PER_IP:'100',AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_SESSION_PER_IP:'1000',AUTH_SESSION_PER_SESSION:'1000'}),mailer:{async sendSignOutCode(){},async sendLogin(_email,link){mails.push(link);}}}};
   const app=await testApp(deps);apps.push(app);return app;
  };
  const app=await makeApp(pool,options.hooks);
@@ -116,6 +117,17 @@ describe('223 PostgreSQL deletion and replicas',()=>{
   expect((await f.remove()).statusCode).toBe(503);expect((await pool.query('SELECT * FROM docs ORDER BY device_id,key')).rows).toEqual(before);expect((await pool.query('SELECT id FROM accounts WHERE id=$1',[f.proof.accountId])).rowCount).toBe(1);
   const replica=await f.makeApp();expect((await replica.inject({method:'PUT',url:'/v3/account/saves',headers:f.headers,payload:{collection:collection(5),revision:3}})).statusCode).toBe(503);expect((await replica.inject({method:'POST',url:'/account/login',headers:{origin},payload:{email:'p@example.com'}})).statusCode).toBe(503);
   expect(await prepareCloud(pgStore(pool),f.path)).toBe(true);await assertPurged(pool,f.proof.accountId);
+ });
+ it('3154 finishes an interrupted deletion automatically',async()=>{
+  const f=await fresh({hooks:{retryDelaysMs:[50,200,1000],beforePurge:async()=>{
+   const cut=await pool.query("SELECT pg_terminate_backend(pid) FROM pg_locks WHERE locktype='advisory' AND granted AND objid=$1 AND database=(SELECT oid FROM pg_database WHERE datname=current_database())",[DELETION_JOURNAL_LOCK]);
+   expect(cut.rowCount).toBe(1);
+  }}});
+  expect((await f.remove()).statusCode).toBe(503);
+  await vi.waitFor(async()=>{expect((await f.app.inject({url:'/healthz'})).json()).toMatchObject({cloud:true});},{timeout:4000});
+  await assertPurged(pool,f.proof.accountId);expect(await readDeletionJournal(f.path)).toHaveLength(1);
+  expect((await f.app.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
+  expect((await f.app.inject({url:'/v3/sync',headers:{authorization:'Bearer unrelated'}})).statusCode).toBe(200);
  });
  it('replays safely after commit-before-response failure and keeps latest journal data outside DB state',async()=>{
   const f=await fresh({hooks:{afterCommit:async()=>{throw new Error('lost reply');}}});expect((await f.remove()).statusCode).toBe(503);await assertPurged(pool,f.proof.accountId);

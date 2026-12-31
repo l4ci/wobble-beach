@@ -32,26 +32,26 @@ describe('rankedStart: the one rule for whether a ranked search can start (card 
 
 describe('online card model', () => {
   it('signed in: Quick-Match, Ranked and Freund einladen, all enabled', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_IN))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: ON, friend: ON, cup: ON, rank: null, retry: OFF });
+    expect(onlineCardModel(online(), acct(SIGNED_IN))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: ON, friend: ON, team: ON, cup: ON, rank: null, retry: OFF });
   });
   it('signed out with accounts on: Ranked stays visible and turns into sign-in; Quick-Match stays open to guests', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_OUT))).toEqual({ state: 'signed-out', signIn: true, quick: ON, ranked: ON, friend: ON, cup: ON, rank: null, retry: OFF });
+    expect(onlineCardModel(online(), acct(SIGNED_OUT))).toEqual({ state: 'signed-out', signIn: true, quick: ON, ranked: ON, friend: ON, team: ON, cup: ON, rank: null, retry: OFF });
   });
   it.each([['no account service', null], ['accounts disabled', { enabled: false, session: null }]] as const)('accounts off (%s): no Ranked', (_name, account) => {
-    expect(onlineCardModel(online(), acct(account))).toEqual({ state: 'accounts-off', signIn: false, quick: ON, ranked: OFF, friend: ON, cup: ON, rank: null, retry: OFF });
+    expect(onlineCardModel(online(), acct(account))).toEqual({ state: 'accounts-off', signIn: false, quick: ON, ranked: OFF, friend: ON, team: ON, cup: ON, rank: null, retry: OFF });
   });
   it('account lookup not settled: Ranked waits, disabled, until it is known whether to search or to ask for sign-in', () => {
-    expect(onlineCardModel(online(), acct(SIGNED_OUT, false))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: DIMMED, friend: ON, cup: ON, rank: null, retry: OFF });
+    expect(onlineCardModel(online(), acct(SIGNED_OUT, false))).toEqual({ state: 'default', signIn: false, quick: ON, ranked: DIMMED, friend: ON, team: ON, cup: ON, rank: null, retry: OFF });
     expect(onlineCardModel(online(), acct(SIGNED_IN, false))).toMatchObject({ ranked: DIMMED });
   });
   it.each(['offline', 'unreachable'] as const)('%s: Quick-Match, Ranked and Freund einladen are disabled, Retry shows', reach => {
-    expect(onlineCardModel(online(reach), acct(SIGNED_IN))).toEqual({ state: reach, signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, cup: DIMMED, rank: null, retry: ON });
+    expect(onlineCardModel(online(reach), acct(SIGNED_IN))).toEqual({ state: reach, signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, team: DIMMED, cup: DIMMED, rank: null, retry: ON });
   });
   it('unreachable with accounts off: Ranked stays hidden', () => {
-    expect(onlineCardModel(online('unreachable'), acct(null))).toEqual({ state: 'unreachable', signIn: false, quick: DIMMED, ranked: OFF, friend: DIMMED, cup: DIMMED, rank: null, retry: ON });
+    expect(onlineCardModel(online('unreachable'), acct(null))).toEqual({ state: 'unreachable', signIn: false, quick: DIMMED, ranked: OFF, friend: DIMMED, team: DIMMED, cup: DIMMED, rank: null, retry: ON });
   });
   it.each(['waiting', 'connecting', 'found'])('a running search (%s) disables the three buttons: no second search', phase => {
-    expect(onlineCardModel(online('ok', phase), acct(SIGNED_IN))).toEqual({ state: 'search-running', signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, cup: DIMMED, rank: null, retry: OFF });
+    expect(onlineCardModel(online('ok', phase), acct(SIGNED_IN))).toEqual({ state: 'search-running', signIn: false, quick: DIMMED, ranked: DIMMED, friend: DIMMED, team: DIMMED, cup: DIMMED, rank: null, retry: OFF });
   });
   it('a failed search is over: the card is open again', () => {
     expect(onlineCardModel(online('ok', 'failed'), acct(SIGNED_IN)).state).toBe('default');
@@ -61,7 +61,7 @@ describe('online card model', () => {
 describe('online card: server unreachable (#1426 T3)', () => {
   it('unreachable: the three buttons are disabled and do nothing; the status line and Retry show', () => {
     const t = setup(SIGNED_IN, { reach: 'unreachable' });
-    for (const id of ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-cup']) expect(t.$(id).disabled, `#${id} disabled`).toBe(true);
+    for (const id of ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-team', 'oc-cup']) expect(t.$(id).disabled, `#${id} disabled`).toBe(true);
     expect(t.$('oc-status').hidden).toBe(false);
     expect(t.$('oc-status').textContent).toBe(t$('menu.online.unreachable'));
     expect(t.$('oc-retry').hidden).toBe(false);
@@ -183,7 +183,7 @@ describe('online card: Quick-Match and cancel (#1426)', () => {
 describe('Online search tiles (#1888)', () => {
   it('uses the mode tile structure, with different decorative pictures and a label below each (three tiles since #2588)', () => {
     const t = setup(SIGNED_OUT);
-    for (const id of ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-cup']) {
+    for (const id of ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-team', 'oc-cup']) {
       const tile = t.$(id);
       expect(tile.classList.contains('modebtn'), id).toBe(true);
       // Ranked also holds the place as its tag (#2588, #3084), hidden until a place is known.
@@ -191,7 +191,7 @@ describe('Online search tiles (#1888)', () => {
       expect(tile.children[0].getAttribute('aria-hidden')).toBe('true');
     }
     t.modes.render();
-    expect(new Set(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-cup'].map(id => t.$(id).querySelector('canvas')!.getAttribute('data-scene'))).size).toBe(4);
+    expect(new Set(['oc-quick', 'oc-ranked', 'oc-friend', 'oc-team', 'oc-cup'].map(id => t.$(id).querySelector('canvas')!.getAttribute('data-scene'))).size).toBe(5);
   });
   it('blocked Online tiles are skipped by initial keyboard focus: it lands on Try again', () => {
     const t = setup(SIGNED_IN, { reach: 'unreachable' });

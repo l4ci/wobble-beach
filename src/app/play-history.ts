@@ -7,6 +7,7 @@ import { onlineView } from '../game/online-match';
 import { botEvent } from '../game/weekly-event';
 import { isPlaytest } from '../game/playtest';
 import { offRecord, runMatch } from '../game/run-match';
+import { teamMatch } from '../game/team-match';
 import { recordPlay } from '../profile/play-history';
 import { careerMatch } from '../game/career';
 
@@ -18,9 +19,11 @@ function startedTile(session: Session, mode: PlayHistoryMode): PlayTile | null {
   return policy.bracket ? 'cup' : policy.rated ? 'ranked' : quick ? 'quick' : 'friend';
 }
 
-/** The tile of a match the history leaves out (#3084): the Bonus Run and a playtest have one, two against two has none. */
+/** The tile of a match the history leaves out (#3084): the Bonus Run, two against two (#3000) and a playtest. */
 function offRecordTile(session: Session): PlayTile | null {
   if (runMatch(session)) return 'run';
+  const team = teamMatch(session);
+  if (team) return session.mode === 'online' ? '2v2-room' : team.from === 'solo' ? '2v2-solo' : '2v2';
   if (!isPlaytest(session)) return null;
   return session.mode !== 'online' ? 'pt-bot' : onlineView(session).conn.quick ? 'pt-quick' : 'pt-friend';
 }

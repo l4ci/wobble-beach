@@ -17,7 +17,7 @@ const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function fixture(options:Partial<AccountDeletionDeps>={}){
  const dir=await mkdtemp(join(tmpdir(),'wobble-delete-w2-'));const path=join(dir,'journal');await initializeDeletionJournal(path);let now=1000;
  const links:{email:string;link:string;purpose?:string;lang?:string}[]=[];const { store, auth } = memoryWorld();
- const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,...options},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendSignOutCode(){},async sendLogin(email,link,purpose,_code,lang){links.push({email,link,purpose,lang});}}}};
+ const deps:AppDeps={store,hashSecret:hash,newSecret:()=>randomBytes(32).toString('hex'),deletion:{journalPath:path,retryDelaysMs:[],...options},now:()=>now,auth:{store:auth,policy:loadAuthPolicy({AUTH_REQUESTS_PER_ADDRESS:'20',AUTH_REQUESTS_PER_IP:'100',AUTH_CONFIRM_PER_IP:'100',AUTH_SESSION_PER_SESSION:'1000',AUTH_SESSION_PER_IP:'1000'}),mailer:{async sendSignOutCode(){},async sendLogin(email,link,purpose,_code,lang){links.push({email,link,purpose,lang});}}}};
  const app=await testApp(deps);
  let requested=''; // this browser's login-request cookie
  const request=async(email='p@example.com')=>{const r=await app.inject({method:'POST',url:'/account/login',headers:{origin,...(requested?{cookie:requested}:{})},payload:{email}});if(r.headers['set-cookie'])requested=String(r.headers['set-cookie']).split(';')[0]!;return r;};
@@ -178,7 +178,7 @@ describe('851 lock reasons are logged without personal data',()=>{
   try{
    const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
    const lines=log.mock.calls.map(c=>c.join(' '));
-   expect(lines).toContain('account deletion failed after its fence commit; cloud and accounts stay locked until restart: Error [ENOSPC]: no space left on device');
+   expect(lines).toContain('account deletion failed after its fence commit; cloud and accounts are locked: Error [ENOSPC]: no space left on device');
    const all=lines.join('\n');
    for(const secret of ['p@example.com',f.a.accountId,hash('device-one'),d.token])expect(all).not.toContain(secret);
    expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503); // still fail-closed
@@ -204,5 +204,45 @@ describe('851 lock reasons are logged without personal data',()=>{
  it('prepareCloud says so when no journal path is configured',async()=>{
   const lines:string[]=[];expect(await prepareCloud(memoryStore(),undefined,l=>lines.push(l))).toBe(false);
   expect(lines).toEqual(['cloud and accounts locked at start: DELETION_JOURNAL_PATH is not set']);
+ });
+});
+describe('3154 finish an interrupted deletion automatically',()=>{
+ const cloud=async(f:Awaited<ReturnType<typeof fixture>>)=>(await f.app.inject({method:'GET',url:'/healthz'})).json().cloud as boolean;
+ const fault=async()=>{throw new Error('connection lost');};
+ const quiet=()=>{const error=vi.spyOn(console,'error').mockImplementation(()=>undefined),log=vi.spyOn(console,'log').mockImplementation(()=>undefined);
+  return {lines:()=>[...error.mock.calls,...log.mock.calls].map(c=>c.join(' ')),restore:()=>{error.mockRestore();log.mockRestore();}};};
+ it('stays locked while the cleanup runs, then deletes the account and opens again after a short fault',async()=>{
+  const f=await fixture({beforePurge:fault,retryDelaysMs:[1,1,1]});const out=quiet();
+  const real=f.store.deletions.reconcile.bind(f.store.deletions);let release!:()=>void;const gate=new Promise<void>(r=>{release=r;});
+  const reconcile=vi.spyOn(f.store.deletions,'reconcile').mockImplementationOnce(fault).mockImplementationOnce(async journal=>{await gate;await real(journal);});
+  try{
+   await f.app.inject({method:'POST',url:'/v3/account/saves/select',headers:f.headers,payload:{local:collection(1),accountRevision:0,deviceRevision:0,choice:'local'}});
+   const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
+   await vi.waitFor(()=>{expect(reconcile).toHaveBeenCalledTimes(2);});
+   expect(await cloud(f)).toBe(false);expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
+   release();await vi.waitFor(async()=>{expect(await cloud(f)).toBe(true);});
+   expect(await f.auth.accountByEmail('p@example.com')).toBeNull();expect(await readDeletionJournal(f.path)).toHaveLength(1);
+   expect((await f.app.inject({url:'/v3/sync',headers:{authorization:'Bearer device-one'}})).statusCode).toBe(410);
+   expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(201);
+   expect(reconcile).toHaveBeenCalledTimes(2);expect(out.lines()).toContain('account deletion cleanup finished; cloud and accounts are open again');
+  }finally{out.restore();await f.close();}
+ });
+ it('stays locked after a lasting fault and logs it without personal data',async()=>{
+  const f=await fixture({beforePurge:fault,retryDelaysMs:[1,1]});const out=quiet();
+  const reconcile=vi.spyOn(f.store.deletions,'reconcile').mockImplementation(fault);
+  try{
+   const d=await f.link();expect((await f.remove(d.token!)).statusCode).toBe(503);
+   await vi.waitFor(()=>{expect(out.lines()).toContain('account deletion cleanup failed 2 of 2 times; cloud and accounts stay locked until restart: Error: connection lost');});
+   expect(reconcile).toHaveBeenCalledTimes(2);expect(await cloud(f)).toBe(false);expect((await f.app.inject({method:'POST',url:'/devices'})).statusCode).toBe(503);
+   for(const secret of ['p@example.com',f.a.accountId,hash('device-one'),d.token])expect(out.lines().join('\n')).not.toContain(secret);
+  }finally{out.restore();await f.close();}
+ });
+ it('never creates a missing journal and stays locked',async()=>{
+  const f=await fixture({retryDelaysMs:[1,1]});const out=quiet();
+  try{
+   const d=await f.link();await rm(f.path);expect((await f.remove(d.token!)).statusCode).toBe(503);
+   await vi.waitFor(()=>{expect(out.lines().some(l=>l.includes('stay locked until restart: Error [ENOENT]'))).toBe(true);});
+   await expect(stat(f.path)).rejects.toMatchObject({code:'ENOENT'});expect(await cloud(f)).toBe(false);
+  }finally{out.restore();await f.close();}
  });
 });

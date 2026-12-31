@@ -21,6 +21,8 @@ export interface OnlineCardModel {
   readonly quick: OnlineCardAction;
   readonly ranked: OnlineCardAction;
   readonly friend: OnlineCardAction;
+  /** Two against two in a room with a code (#3000): open to guests, like the friend's room. */
+  readonly team: OnlineCardAction;
   /** Tournament between devices (#2892): open to guests, like the friend's room. */
   readonly cup: OnlineCardAction;
   readonly retry: OnlineCardAction;
@@ -59,7 +61,7 @@ export function onlineCardModel(online: OnlineView, account: OnlineCardAccount |
   const act = blocked ? DISABLED : ENABLED;
   return {
     state: blocked ?? (off ? 'accounts-off' : signIn ? 'signed-out' : 'default'), signIn,
-    quick: act, ranked: off ? HIDDEN : ranked === 'wait' ? DISABLED : act, friend: act, cup: act,
+    quick: act, ranked: off ? HIDDEN : ranked === 'wait' ? DISABLED : act, friend: act, team: act, cup: act,
     retry: online.reach !== 'ok' ? ENABLED : HIDDEN,
     rank: ranked === 'search' || ranked === 'blocked' ? rank : null,
   };
@@ -83,6 +85,8 @@ export interface OnlineCardPorts {
   signIn(): void;
   /** Invite a friend: opens the lobby (room and code). */
   friend(): void;
+  /** 2v2: opens a room with a code. */
+  team(): void;
   /** Tournament: opens the room this player is in, else the form for a new one. */
   cup(): void;
   /** Try again: forgets the unreachable server and checks the browser again; the card renders after it. */
@@ -92,8 +96,9 @@ export interface OnlineCardPorts {
 export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
 
 const HTML = `<button type="button" class="modebtn" id="oc-quick">${modeScene('online')}<span class="mode-name" data-i18n="menu.online.quick" data-fit></span></button>
-  <button type="button" class="modebtn" id="oc-ranked">${modeScene('ranked')}<span class="mode-tag" id="oc-ranked-place" hidden></span><span class="mode-name" id="oc-ranked-name" data-fit></span></button>
+  <button type="button" class="modebtn" id="oc-ranked">${modeScene('ranked')}<span class="mode-tag" id="oc-ranked-place" data-fit hidden></span><span class="mode-name" id="oc-ranked-name" data-fit></span></button>
   <button type="button" class="modebtn" id="oc-friend">${modeScene('friend')}<span class="mode-name" data-i18n="menu.online.friend" data-fit></span></button>
+  <button type="button" class="modebtn" id="oc-team">${modeScene('2v2-room')}<span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span></button>
   <button type="button" class="modebtn" id="oc-cup">${modeScene('cup')}<span class="mode-name" data-i18n="cup.title" data-fit></span></button>
   <div class="oc-acts">
     <p class="oc-status" id="oc-status" role="status" hidden></p>
@@ -101,14 +106,14 @@ const HTML = `<button type="button" class="modebtn" id="oc-quick">${modeScene('o
   </div>`;
 
 /**
- * The Online tiles of the PLAY panel (`m-sub`, #3084): Quick-Match and Ranked start a search, Invite a friend opens the lobby, Tournament its
- * room. They go straight into the panel's tab; the reason of an unreachable server and Try again stand over the tiles, so the panel keeps its height.
+ * The Online tiles of the PLAY panel (`m-sub`, #3084): Quick-Match and Ranked start a search, Invite a friend opens the lobby, 2v2 a room with a
+ * code, Tournament its room. They go straight into the panel's tab; the reason of an unreachable server and Try again stand over the tiles, so the panel keeps its height.
  */
 export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts): OnlineCardHandle {
   const el = container;
   el.insertAdjacentHTML('beforeend', HTML);
   const button = (id: string) => el.querySelector<HTMLButtonElement>(`#${id}`)!;
-  const quick = button('oc-quick'), ranked = button('oc-ranked'), friend = button('oc-friend'), cup = button('oc-cup'), retry = button('oc-retry');
+  const quick = button('oc-quick'), ranked = button('oc-ranked'), friend = button('oc-friend'), team = button('oc-team'), cup = button('oc-cup'), retry = button('oc-retry');
   const status = el.querySelector<HTMLElement>('#oc-status')!;
   const rankedName = ranked.querySelector<HTMLElement>('.mode-name')!, rankedPlace = ranked.querySelector<HTMLElement>('.mode-tag')!;
   const model = (): OnlineCardModel => { const { online, account, rank } = ports.view(); return onlineCardModel(online, account, rank); };
@@ -116,12 +121,13 @@ export function mountOnlineCard(container: HTMLElement, ports: OnlineCardPorts):
   // The click reads the model again: a sign-in that finished since the last render must not open sign-in once more.
   ranked.addEventListener('click', () => { if (!ranked.disabled) { if (model().signIn) ports.signIn(); else ports.ranked(); } });
   friend.addEventListener('click', () => { if (!friend.disabled) ports.friend(); });
+  team.addEventListener('click', () => { if (!team.disabled) ports.team(); });
   cup.addEventListener('click', () => { if (!cup.disabled) ports.cup(); });
   // Retry hides itself: the focus moves to Quick-Match, or stays on Retry while the browser is still offline.
   retry.addEventListener('click', () => { ports.retry(); render(); if (!quick.disabled) quick.focus(); });
   function render(): void {
     const m = model();
-    for (const [b, action] of [[quick, m.quick], [ranked, m.ranked], [friend, m.friend], [cup, m.cup], [retry, m.retry]] as const) {
+    for (const [b, action] of [[quick, m.quick], [ranked, m.ranked], [friend, m.friend], [team, m.team], [cup, m.cup], [retry, m.retry]] as const) {
       b.hidden = !action.shown; b.disabled = action.disabled;
     }
     const line: TextKey | null = m.state === 'offline' ? 'menu.online.offline' : m.state === 'unreachable' ? 'menu.online.unreachable' : null;

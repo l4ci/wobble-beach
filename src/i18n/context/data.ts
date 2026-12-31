@@ -33,5 +33,6 @@ export const ctxData: Record<string, string> = {
   'color.Raureif': "Name of a patterned body skin in the wardrobe and shop: winter hoarfrost, pale ice with blue and white crystal facets and small sparkles. One to three words, max ~20 characters. The key (color.Raureif) is a stable save id, never translate it.",
   'color.Brandung': 'Body skin with a curling wave and white foam. Shore break is a wave breaking near the beach.',
   'color.Einhorn': 'Body skin with broad pink waves on white, made for the unicorn costume.',
+  'color.Blumenwiese': 'Body skin with white, pink and violet flowers on fresh green, sold in spring.',
   'color.Koi': 'Body skin with orange, black and gold koi carp markings on cream.',
 };

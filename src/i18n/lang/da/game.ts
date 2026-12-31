@@ -4,8 +4,8 @@ import type { Msg } from '../../types';
 export const daGame = {
   'hud.point.ground.named': "Bolden landede hos {name}",
   'hud.point.ground.you': "Bolden landede hos dig",
-  'hud.point.touches.named': "{name} rørte bolden for mange gange",
-  'hud.point.touches.you': "Du rørte bolden for mange gange",
+  'hud.point.touches.named': "{name}: for mange berøringer (maks. {n})",
+  'hud.point.touches.you': "Du: for mange berøringer (maks. {n})",
   'hud.setWin': "{name}\nVINDER SÆT {n}",
   'hud.gameWin': "{name}\nVINDER!",
   'hud.serve': "NU GÅR DET LOS!",

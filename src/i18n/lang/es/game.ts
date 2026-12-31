@@ -4,8 +4,8 @@ import type { Msg } from '../../types';
 export const esGame = {
   'hud.point.ground.named': 'Balón en el campo de {name}',
   'hud.point.ground.you': 'Balón en tu campo',
-  'hud.point.touches.named': '{name} ha tocado el balón demasiadas veces',
-  'hud.point.touches.you': 'Has tocado el balón demasiadas veces',
+  'hud.point.touches.named': '{name}: demasiados toques (máx. {n})',
+  'hud.point.touches.you': 'Tú: demasiados toques (máx. {n})',
   'hud.setWin': '{name}\nGANA EL SET {n}',
   'hud.gameWin': '{name}\n¡GANA!',
   'hud.serve': '¡VAMOS!',

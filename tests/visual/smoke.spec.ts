@@ -173,18 +173,24 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await expectIconTooltip(page, 'm-replays1', 'Zuschauen');
   await expect(page.locator('#m-news-icon')).toHaveAccessibleName(/^News/);   // the name adds the unread count, so the tooltip text differs from it
 
-  const names = async (labels: readonly string[]) => {
+  const names = async (labels: readonly (string | RegExp)[]) => {
     for (const [index, id] of ['settings-button', 'm-inv1', 'm-replays1', 'm-quests'].entries()) {
       const button = page.locator(`#${id}`);
       await expect(button).toHaveAccessibleName(labels[index]!);
       // Icon-only buttons carry the name as aria-label; bar entries take it from their visible label.
       if (['settings-button', 'm-replays1'].includes(id)) await expect(button).toHaveAttribute('aria-label', labels[index]!);
-      await expect(button.locator('svg')).toHaveAttribute('aria-hidden', 'true');
-      await expect(button.locator('svg')).toHaveAttribute('focusable', 'false');
+      // Goals carries a second icon, the gold coin, while a reward waits (#3176).
+      const svgs = await button.locator('svg').all();
+      expect(svgs.length).toBeGreaterThan(0);
+      for (const svg of svgs) {
+        await expect(svg).toHaveAttribute('aria-hidden', 'true');
+        await expect(svg).toHaveAttribute('focusable', 'false');
+      }
     }
     await expect(page.locator('#m-shop1')).toHaveCount(0);
   };
-  await names(['Einstellungen', 'Umkleide', 'Zuschauen', 'Ziele']);
+  // Goals names its open quests (#3176); their number follows the quest pool, not this test.
+  await names(['Einstellungen', 'Umkleide', 'Zuschauen', /^Ziele · \d+ offene Quests$/]);
   await page.click('#settings-button');
   await pickLang(page, 'English');
   await page.click('#m-settings-back');
@@ -193,12 +199,12 @@ test('home icon set inherits CSS color and keeps translated action names and sta
   await names(['Settings', 'Wardrobe', 'Watch', 'Goals · 1 reward to claim']);
   await expectIconTooltip(page, 'm-replays1', 'Watch');
 
-  // Exercise CSS inheritance on every painted dock and rail shape.
+  // Exercise CSS inheritance on every painted dock and rail shape; the gold coin on Goals keeps its own colours.
   const icons = home.locator('nav.home-nav button, .home-rail button');
   await icons.evaluateAll(buttons => {
     for (const button of buttons) (button as HTMLElement).style.color = 'rgb(189, 55, 71)';
   });
-  const shapes = await icons.locator('svg path, svg circle, svg rect').evaluateAll(elements => elements.map(element => {
+  const shapes = await icons.locator('svg:not(.gold-icon) :is(path, circle, rect)').evaluateAll(elements => elements.map(element => {
     const css = getComputedStyle(element);
     return { palette: element.classList.contains('ic-fill'), stroke: css.stroke, fill: css.fill };
   }));

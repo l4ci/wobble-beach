@@ -2,7 +2,6 @@ import type { Msg } from '../../types';
 
 /** Two against two (#3000): its own part, loaded with the set-up screen of a team match. */
 export const plTeam = {
-  'team.title': '2 na 2',
   'team.lead': 'Dotknij miejsca, aby je zmienić. Aby dołączyć, naciśnij skok na klawiaturze lub padzie.',
   'team.leadPhone': 'Dotknij miejsca, aby je zmienić.',
   'team.left': 'Lewa',

@@ -203,7 +203,7 @@ async function fakePads(page: Page, count: number): Promise<void> {
   }, count);
 }
 
-test('Again: 2 Players starts the match in one tap; with two controllers and no sides yet it opens the setup, which names the conflict @desktop', async ({ page }) => {
+test('Again: 1v1 starts the match in one tap; with two controllers and no sides yet it opens the setup, which names the conflict @desktop', async ({ page }) => {
   await lastMode(page, '2p', { devs: ['wasd', 'arrows'] });
   await page.locator('#m-again').click();
   await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
@@ -221,17 +221,17 @@ test('Again: 2 Players starts the match in one tap; with two controllers and no 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).playCounts['2p']), 'no match started').toBe(1);
 });
 
-test('Again: 2 Players on a phone comes and goes with a controller, and a refused tap says why @mobile', async ({ page }) => {
+test('Again: 1v1 on a phone comes and goes with a controller, and a refused tap says why @mobile', async ({ page }) => {
   await fakePads(page, 0);
   const pads = (n: number, event?: string) => page.evaluate(({ n, event }) => { window.againPads = n; if (event) dispatchEvent(new Event(event)); }, { n, event });
   await lastMode(page, '2p');
   const again = page.locator('#m-again');
   await expect(again).toBeHidden();
   await pads(1, 'gamepadconnected');
-  await expect(again).toHaveText('Nochmal: 2 Spieler');
+  await expect(again).toHaveText('Nochmal: 1 gegen 1');
   await pads(0);   // the controller is gone, the browser has not told yet
   await again.tap();
-  await expect(page.locator('#toast')).toContainText('2 Spieler braucht ein Tablet');
+  await expect(page.locator('#toast')).toContainText('1 gegen 1 braucht ein Tablet');
   await shown(page, '#m-step1');
   await again.focus();
   await pads(0, 'gamepaddisconnected');
