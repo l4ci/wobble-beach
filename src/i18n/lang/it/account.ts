@@ -27,6 +27,8 @@ export const itAccount = {
   'account.status.code-expired.hint': 'Il codice è scaduto, è già stato usato o appartiene a un altro browser. Richiedi una nuova email.',
   'account.status.save-choice-pending': 'Scegli prima il tuo salvataggio',
   'account.status.save-choice-pending.hint': 'Completa la scelta del salvataggio, poi esci dall’account.',
+  "account.status.unsent-changes": "Ultima modifica non salvata",
+  "account.status.unsent-changes.hint": "Esci di nuovo per andare via senza.",
   'account.status.error': 'Non ha funzionato',
   'account.status.error.hint': 'Riprova o richiedi un nuovo link.',
   "account.status.email": "Controlla il tuo indirizzo email",

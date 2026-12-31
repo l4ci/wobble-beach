@@ -1,5 +1,5 @@
 import { caseDeclaration, kase } from '../case-declaration.ts';
-import { COLORS, FREE_COLOR_NAMES, SLOTS, colorTierState, C, U, at, members } from '../obligations.ts';
+import { COLORS, FREE_COLOR_NAMES, SLOTS, colorTierState, C, U, at, members, tip } from '../obligations.ts';
 import { COSMETIC_SETS, SET_CATEGORIES } from '../../../src/data/cosmetic-sets.ts';
 import { OPEN_WEEKS } from '../../../src/data/theme-weeks.ts';
 import { QUARTER_IDS } from '../../../src/config/sky.ts';
@@ -114,6 +114,7 @@ export const obligations: readonly Obligation[] = [
   ...SET_CATEGORIES.map(id => at('src/data/cosmetic-sets.ts', `registry:SET_CATEGORIES.${id}`, 'set category heading', ['set-categories'], ['wardrobe-sets'])),
   ...members('src/data/items.ts', ['registry:ITEM_SLOT_ORDER.*', 'state:ItemSlot.*'], SLOTS, 'item category', 'wardrobe-categories'),
   // Prices are computed inside the central bands; the legend exercises every registry member.
+  at(tip, 'control:create:button@mountRichHelpTip', 'help button with panel content', ['sheet-rarity-help', 'header-opens-legend'], ['wardrobe-rarity-help']),
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITY_LEVEL.${rarity}`, 'rarity level switch defaults', ['all-unlocked', 'some-locked', 'level-requirement'], ['wardrobe-rarity-unlocked', 'wardrobe-rarity-locked'])),
   ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => at('src/data/rarity.ts', `registry:RARITIES.${rarity}`, 'rarity tier', [`rarity-${rarity}`], ['wardrobe-rarity-help'])),
   ...SLOTS.map(slot => {

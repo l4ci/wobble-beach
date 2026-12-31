@@ -44,13 +44,6 @@
   /* Dense layouts: half the gap between their controls. Rows (.row, 6 px apart) stack in settings and profile, and a control's
      place in its row follows its label's length, so every row control stops at the midpoint to the next row. */
   .row{--hit-half-y:3px}
-  /* A quest (#3088): the progress line below the name does not cover the help button's area. In a card too narrow for one line the gold
-     to collect stands 3 px below the help button: both areas end at the midpoint and reach their 44 px on the other side. */
-  .quest-line .helpbtn{z-index:1}
-  @container (width < 17rem){
-    .quest-line .helpbtn{--hit-top:-13.5px;--hit-bottom:-4.5px}
-    .quest-line .quest-claim{--hit-top:-4.5px;--hit-bottom:-5.5px}
-  }
   /* A card row (#3074) is higher than 44 px, so its controls need no limit. Wrapped buttons below a name are 8 px apart. */
   .row.card-row{--hit-half-y:initial}
   .card-row .chips{--hit-half-y:4px}

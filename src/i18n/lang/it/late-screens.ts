@@ -135,6 +135,8 @@ export const itLateScreens = {
   'screens.ownProfile.visibility': "Cambia",
   "screens.friends.tabs": "Elenco amici",
   "screens.friends.tabFriends": "Amici",
+  "screens.friends.tabInvite": "Invita",
+  "screens.friends.inviteAction": "Invita amici",
   "screens.friends.requests": "Richieste",
   "screens.friends.requestsCount": "Richieste ({n})",
   "screens.friends.loading": "Caricamento dei tuoi amici…",

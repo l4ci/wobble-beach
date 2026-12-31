@@ -156,3 +156,11 @@ describe('1485 server reward eligibility', () => {
     expect(html).not.toContain('data-claim=');
   });
 });
+
+describe('3179 achievement row: the quiet maxed row', () => {
+  it('marks a maxed row with nothing to collect, and no other', () => {
+    expect(achievementRow(ach('wins'), stats({ wins: 100000 }), owned, {})).toContain('class="achr is-max"');
+    expect(achievementRow(ach('wins'), stats({ wins: 100000 }), owned, ON)).toContain('class="achr claimable"');
+    expect(achievementRow(ach('wins'), stats({ wins: 20 }), owned, {})).not.toContain('is-max');
+  });
+});

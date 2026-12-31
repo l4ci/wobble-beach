@@ -29,6 +29,8 @@ export const daAccount = {
   'account.status.code-expired.hint': "Koden er udløbet, er allerede brugt eller hører til en anden browser. Bestil en ny mail.",
   'account.status.save-choice-pending': "Vælg først dit gemte spil",
   'account.status.save-choice-pending.hint': "Afslut valget af gemt spil, og log derefter ud.",
+  "account.status.unsent-changes": "Sidste ændring er ikke gemt",
+  "account.status.unsent-changes.hint": "Log ud igen for at gå uden den.",
   'account.status.error': "Det virkede ikke",
   'account.status.error.hint': "Prøv igen, eller bestil et nyt link.",
   "account.status.email": "Tjek din e-mailadresse",
