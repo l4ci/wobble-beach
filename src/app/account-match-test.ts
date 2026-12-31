@@ -32,6 +32,9 @@ export function createAccountMatchTest(core: AccountMatchCore, match: Pick<Match
       selectCareer(S, opponent);
       match.session.startMatch();
     },
+    /** For a match the game's own screens start (a Bonus Run): the harness's input frames drive it, as after `startCareer`. */
+    takeClock() { manual(true); },
+    /** A ticket is open and its match records inputs, so `playCareer` may play it, whatever started it. */
     careerReady() { return S.ticketLog !== null; },
     /** The rAF step runs again after `playCareer`, so the finished match gets its result board (#2788). */
     showResult() { manual(false); },
