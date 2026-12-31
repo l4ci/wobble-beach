@@ -7,6 +7,10 @@ import { toggleSwitch } from '../components/toggle-switch';
 import { applyI18n } from '../i18n-dom';
 import { $ } from '../dom';
 
+/** Beside the built scripts' folder. Not relative to the page: its address gains the language (`/en/`) after the start. */
+const SCRIPT = import.meta.url;
+const ICON = import.meta.env.DEV ? '/apple-touch-icon.png' : new URL('../apple-touch-icon.png', SCRIPT).href;
+
 /** The types of messages shown today, in the order of the tab; the reminders (#3211) come later. */
 const TYPES: readonly (readonly [PushSwitch, TextKey, TextKey])[] = [
   ['invite', 'alerts.invite', 'alerts.invite.note'],
@@ -21,7 +25,7 @@ const stroke = (paths: string): string => `<svg class="al-ic" viewBox="0 0 24 24
 const STEPS: readonly (readonly [string, TextKey])[] = [
   [stroke('<path d="M8 9H6v12h12V9h-2M12 15V3M8 7l4-4 4 4"/>'), 'alerts.steps.share'],
   [stroke('<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/>'), 'alerts.steps.add'],
-  [`<img class="al-ic al-app" src="${import.meta.env.BASE_URL}apple-touch-icon.png" alt="">`, 'alerts.steps.open'],
+  [`<img class="al-ic al-app" src="${ICON}" alt="">`, 'alerts.steps.open'],
 ];
 
 const line = (id: string, key: TextKey, cls = 'al-fine'): string => `<p class="${cls}" id="${id}" data-i18n="${key}" hidden></p>`;

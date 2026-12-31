@@ -500,7 +500,8 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         signalBuffer.push(msg);
         return;
       }
-      if ((msg.t === 'joined' || msg.t === 'peer-joined') && (!options.reserved || msg.t !== 'joined' || msg.peer !== false) && !msg.ice && allowTurn && turn && !pairingTurnRequested) {
+      // With the other seat empty the server refuses a `signal`: the request waits for `peer-joined` (also for a host who is away, #3210).
+      if ((msg.t === 'joined' || msg.t === 'peer-joined') && (msg.t !== 'joined' || msg.peer !== false || (!options.reserved && !msg.wait)) && !msg.ice && allowTurn && turn && !pairingTurnRequested) {
         if (!metadata(msg, true)) return;
         pairingTurnRequested = true;
         refreshPair = msg;
@@ -542,8 +543,10 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         }
         case 'peer-joined':
           if (!metadata(msg, true)) break;
+          const returned = hostAway && role === 'guest';
           hostWait(null);
           useIce(msg.ice);
+          if (returned) listen();   // again, with what the server named for this pairing
           if (!rejoin) { if (role === 'host') { markNegotiating(); startClock(); guard(offer()); } }
           else if (role === 'guest') sayReady();   // a new socket: whatever the host heard or offered before is gone
           break;

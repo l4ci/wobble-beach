@@ -35,4 +35,16 @@ describe('a host who is away', () => {
     expect(t.away).not.toHaveBeenCalled();
     expect(t.ended).toHaveBeenCalledTimes(1);
   });
+  it('sends no signal into the empty room, and asks for the relay once the host is there', async () => {
+    const sig = fakeSignaling();
+    void connectPeer({ signaling: sig, iceServers: [], timeoutMs: 15_000, keepSignaling: true, role: 'guest', code: 'ABCD', turn: {} }).catch(() => {});
+    sig.emit({ t: 'joined', code: 'ABCD', role: 'guest', peer: false, wait: 180_000 });
+    expect(sig.sent.filter(m => m.t === 'signal' || m.t === 'turn')).toEqual([]);
+    sig.emit({ t: 'peer-joined' });
+    expect(sig.sent.filter(m => m.t === 'signal' || m.t === 'turn').map(m => m.t)).toEqual(['signal', 'turn']);
+    const relay = [{ urls: 'turn:localhost:20101', username: `${Math.floor(Date.now() / 1000) + 3600}:id`, credential: 'x' }];
+    sig.emit({ t: 'turn', ice: relay, request: sig.sent.find(m => m.t === 'turn')!.request });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(FakePeerConnection.all.at(-1)?.config).toEqual({ iceServers: relay });
+  });
 });

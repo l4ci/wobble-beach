@@ -1974,12 +1974,13 @@ test('3210 a tapped message opens the friend requests, and the settings have the
     await page.goto('/');
     await page.locator('#settings-button').click();
     await page.locator('#settings-tab-alerts').click();
-    // The test browser may refuse notifications: the tab then says so instead of the switch.
-    await expect(page.locator('#al-main:visible, #al-blocked:visible')).toHaveCount(1);
+    // The main switch stands there in every case of a signed-in device; a refused permission adds its hint to the same card.
+    await expect(page.locator('#al-main')).toBeVisible();
   } finally { await context.close(); }
 });
 
 test('3210 a host who closed the game comes back to the waiting room and meets the guest', async ({ browser }) => {
+  test.setTimeout(150_000);
   const a = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } }), b = await browser.newContext({ locale: 'en-US' });
   try {
     // The test browser has no push service: a device that already takes messages stands in.
@@ -1994,6 +1995,16 @@ test('3210 a host who closed the game comes back to the waiting room and meets t
     await account(host);
     await confirmLink(host, await requestLink(host, 'away-host@example.test'));
     await closeProfile(host);
+    // A test build registers the service worker only when the address asks for it, and after the first boot with a profile.
+    await host.goto('/?wbsw=1');
+    await host.evaluate(async () => { await navigator.serviceWorker.ready; });
+    // A device takes messages only after the player's own switch.
+    await host.locator('#settings-button').click();
+    await host.locator('#settings-tab-alerts').click();
+    const main = host.locator('#c-al-main button');
+    await main.click();
+    await expect(main).toHaveAttribute('aria-checked', 'true');
+    await host.goto('/');
     await profile(guest, 'Patient Guest', true);
     for (const page of [host, guest]) { await openPlay(page); await clickTile(page, '#oc-friend'); await expect(page.locator('#m-online')).toBeVisible(); }
     await host.locator('#ol-create').click();

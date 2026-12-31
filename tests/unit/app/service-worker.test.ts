@@ -68,3 +68,22 @@ describe('public/sw.js', () => {
     expect(source.replace(/\/\/.*$/gm, '')).not.toMatch(/caches|fetch|importScripts/);
   });
 });
+
+describe('3210 the address the worker is registered from', () => {
+  it('is the one of the start, also after the language entered the address', async () => {
+    const link = { href: 'https://example.test/manifest.webmanifest' };
+    vi.stubGlobal('document', { querySelector: () => link });
+    vi.stubGlobal('location', { search: '' });
+    vi.stubGlobal('__WB_DEBUG_HOOK__', false);
+    vi.stubEnv('DEV', false);
+    const register = vi.fn(async (_url: URL) => {});
+    vi.stubGlobal('navigator', { serviceWorker: { register } });
+    vi.stubGlobal('requestIdleCallback', (run: () => void) => { run(); });
+    vi.resetModules();
+    const fresh = await import('../../../src/app/service-worker');
+    link.href = 'https://example.test/en/manifest.webmanifest';
+    fresh.registerServiceWorker();
+    expect(String(register.mock.calls[0]?.[0])).toBe('https://example.test/sw.js');
+    vi.unstubAllEnvs(); vi.unstubAllGlobals();
+  });
+});
