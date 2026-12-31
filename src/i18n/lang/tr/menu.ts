@@ -69,6 +69,7 @@ export const trMenu = {
   "menu.mode.2pSub": "İki oyuncu, tek cihaz",
   'menu.mode.2v2': "2’ye 2",
   'menu.mode.2v2Sub': "Arkadaşlar ve botlar, tek cihaz",
+  'menu.mode.2v2SoloSub': "Sen ve üç bot",
   "menu.mode.tour": "Turnuva",
   "menu.mode.tourSub": "Single / Double Elimination",
   "menu.online.title": "Online",

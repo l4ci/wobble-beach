@@ -37,7 +37,7 @@ export const caseDecls = [
   kase('home-account-signed-in', 'account-signed-in', 'leaderboard-icon'),
   kase('home-friends', 'friends-tile', 'friends-requests', 'friends-online'),
   kase('home-friends-signed-out', 'friends-tile-signed-out'),
-  kase('mode-select', 'tab-solo', 'bot', 'career', 'run', 'bots'),
+  kase('mode-select', 'tab-solo', 'bot', 'career', 'run', '2v2', 'bots'),
   kase('mode-select-two', 'tab-two', '2p', '2v2', 'tournament'),
   kase('mode-select-playtest', 'tab-playtest', 'phone', 'landscape'),
   kase('mode-select-playtest-unreachable', 'playtest-unreachable'),
@@ -127,7 +127,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}mode-select.ts`, 'screen:m-sub', 'PLAY panel', ['tab-solo', 'tab-two', 'tab-playtest', 'default'], ['mode-select', 'mode-select-two', 'mode-select-playtest', 'online-card']),
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', '2p-locked', 'tournament', 'locked', 'tab-playtest', 'playtest-unreachable'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked', 'mode-select-match-running', 'mode-select-playtest', 'mode-select-playtest-unreachable']),
   at(`${U}mode-select.ts`, 'control:button#play-pt-', 'tile of the running playtest', ['tab-playtest', 'phone', 'landscape', 'playtest-unreachable'], ['mode-select-playtest', 'mode-select-playtest-unreachable']),
-  at(`${U}mode-select.ts`, 'control:button#mode-team', 'tile of two against two on one device', ['2v2'], ['mode-select-two', 'mode-select-two-player-locked']),
+  at(`${U}mode-select.ts`, 'control:button.modebtn@2', 'tile of two against two, in the tabs Solo and Local', ['2v2'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked']),
   at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['run', 'purist', 'locked'], ['mode-select', 'mode-select-purist', 'mode-select-match-running']),
   // The career tile (#1725): the next opponent, the complete career, hidden in Purist.
   at(`${U}mode-select.ts`, 'control:button#mode-career', 'career entry', ['career', 'career-complete', 'purist', 'locked'], ['mode-select', 'mode-select-career-complete', 'mode-select-purist', 'mode-select-match-running']),

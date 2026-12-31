@@ -73,6 +73,7 @@ export const daMenu = {
   'menu.mode.2pSub': "To spillere, én enhed",
   'menu.mode.2v2': "2 mod 2",
   'menu.mode.2v2Sub': "Venner og bots, én enhed",
+  'menu.mode.2v2SoloSub': "Dig og tre bots",
   'menu.mode.tour': "Turnering",
   'menu.mode.tourSub': "Single / Double Elimination",
   'menu.online.title': 'Online',

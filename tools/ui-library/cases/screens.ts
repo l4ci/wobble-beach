@@ -290,7 +290,7 @@ async function mountModes(fixture: FixtureContext, options: ServiceOptions, { la
   // The career entry (#1725) opens the career screen: emitted. A step needs the fixture profile's stats.
   model.ctx.career = careerPorts(fixture);
   model.ctx.bonusRun = bonusRunPorts(fixture);
-  model.ctx.actions.openTeam = () => fixture.emit({ name: 'team.open' });
+  model.ctx.actions.openTeam = from => fixture.emit({ name: 'team.open', value: from });
   const p = model.ctx.session.profile;
   if (p && careerStep !== undefined) model.ctx.session.stats[p.id] = { ...model.ctx.session.stats[p.id]!, careerStep };
   if (playtest) {   // its card opens from the fourth tile: emitted
@@ -318,7 +318,9 @@ const modeCases: LibraryCase[] = [
       { state: 'career', selector: '#mg-solo > .modebtn[data-mode="bot"] + #mode-career.on[aria-current="true"]:not([hidden]) > .mode-tag', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
       { state: 'run', selector: '#mode-career + #mode-run:not([hidden]) > .mode-name', text: () => t('menu.mode.run') },
-      { state: 'bots', selector: '#mode-run + .modebtn[data-mode="bots"]:last-child', role: 'button', text: () => t('menu.mode.bots') },
+      { state: '2v2', selector: '#mode-run + #mode-team-solo.modebtn > .mode-scene[data-ready]' },
+      { state: '2v2', selector: '#mode-team-solo', role: 'button', text: () => t('menu.mode.2v2') },
+      { state: 'bots', selector: '#mode-team-solo + .modebtn[data-mode="bots"]:last-child', role: 'button', text: () => t('menu.mode.bots') },
     ],
     mount: fixture => mountModes(fixture, {}),
   },

@@ -20,7 +20,7 @@ import { loadSkinParts, resolveSkin } from './skins/registry';
  * A scene is `SCENE_WIDTH` x 100 units around x = 0 and the tile crops it with `object-fit: cover`: everything that tells the
  * mode apart stays within 100 units of the middle, the rest is beach that only a wide tile shows.
  */
-export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'run' | 'career' | '2p' | '2v2' | '2v2-room' | 'tournament' | 'crouch' | 'spike' | 'dive';
+export type ModeSceneId = 'online' | 'ranked' | 'turbo' | 'friend' | 'cup' | 'bot' | 'bots' | 'run' | 'career' | '2p' | '2v2' | '2v2-room' | '2v2-solo' | 'tournament' | 'crouch' | 'spike' | 'dive';
 
 /** What the career scene shows: the item that marks the next opponent, on a body of this fill. */
 export interface SceneLook { readonly item: string; readonly fill: string }
@@ -209,6 +209,7 @@ export const MODE_SCENES: Readonly<Record<ModeSceneId, Scene>> = {
     ball(c, 4, 19, 13);
   } },
   '2v2': { accent: 'local', paint: paintTeams },
+  '2v2-solo': { accent: 'solo', paint: paintTeams },
   '2v2-room': { accent: 'online', paint: paintTeams },
   tournament: { accent: 'local', paint: paintTournament },
   // The three playtest moves (#2982), in the poses the match draws.

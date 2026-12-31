@@ -119,7 +119,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   status.innerHTML = '<button id="os-back"></button>'; menu.append(status);
   menu.insertAdjacentHTML('beforeend', '<div id="m-online" hidden></div>');
   const router = new ScreenRouter();
-  const hostTeam = vi.fn(), quick = vi.fn(), ranked = vi.fn(), signIn = vi.fn(), refreshPlace = vi.fn(), openRankedChoice = vi.fn();
+  const openTeam = vi.fn((_from: 'solo' | 'local') => { router.show('m-team'); }), hostTeam = vi.fn(), quick = vi.fn(), ranked = vi.fn(), signIn = vi.fn(), refreshPlace = vi.fn(), openRankedChoice = vi.fn();
   const leaderboard = { reply: (opts.board ? { top: [], asOf: 0, regional: [], me: opts.board.me, activeDays: 30, ...(opts.board.modes ? { mode: 'classic', modes: opts.board.modes } : {}) } : null) as LeaderboardReply | null };
   /** The status board's open entry (tested on its own in online-status-entry.test.ts): here it only shows the board. */
   const open = vi.fn(() => { router.show('m-online-status'); });
@@ -143,7 +143,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
     session: { mode: 'bot', stats: {}, lastPlayedMode: null, ...(opts.last ? { lastPlayTile: opts.last } : {}), tour: { players: [] }, profile: { id: 'p1' } }, query: { online, ...(opts.career ? { features: { career: true } } : {}) }, router, deviceEnv,
     ...(opts.career ? { career: { open: openCareer }, bonusRun: { open: openRun } } : {}), home: { to: (id: ScreenId) => router.show(id) },
     ...(playtest ? { playtest: playtest as never } : {}),
-    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), openRankedChoice, openPlaytest, openTeam: () => { router.show('m-team'); }, online: { hostTeam, quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },
+    actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), openRankedChoice, openPlaytest, openTeam, online: { hostTeam, quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },
     screens: { matchSetup: { render: vi.fn(), prepare: vi.fn() }, onlineLobby: { render: vi.fn() }, tournamentSetup: { render: vi.fn(), profilePlayer: vi.fn(), addPlayer: vi.fn() }, onlineStatus: { render: vi.fn(), open }, ...(opts.whenTournament ? { whenTournament: opts.whenTournament } : {}), ...(opts.whenMatchSetup ? { whenMatchSetup: opts.whenMatchSetup } : {}) },
     ...(opts.weeklyEvent ? { weeklyEvent: { now: opts.eventNow ?? (() => Date.UTC(2026, 10, 12, 12)) } } : {}),
     cloud: account ? { account: { ready: opts.ready ?? true, view: account, open: signIn }, leaderboard: { view: () => ({ status: 'ready', reply: leaderboard.reply }), refreshPlace, lastMode: () => opts.lastMode ?? null }, board: { view: () => ({ status: 'ready', visibility: 'public', saving: false, countryChangeAt: null, boardProfileId: opts.board?.boardProfileId ?? 'p1' }) } } : null,
@@ -169,5 +169,5 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   /** The board answers with a new reply, as after a refresh; the app then renders the screen (`LeaderboardDeps.changed`). */
   const setBoard = (me: unknown): void => { leaderboard.reply = { top: [], asOf: 0, regional: [], me, activeDays: 30 } as LeaderboardReply; modes.render(); };
   const endPlaytest = (): void => { (ctx as { playtest?: unknown }).playtest = undefined; };
-  return { hostTeam, playtest, playtestCalls, openPlaytest, endPlaytest, openCareer, openRun, env, home, session: ctx.session, applyModeDefaults: ctx.actions.applyModeDefaults, tournament, doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, signIn, open, popTo, enter, setBoard, refreshPlace, openRankedChoice };
+  return { hostTeam, openTeam, playtest, playtestCalls, openPlaytest, endPlaytest, openCareer, openRun, env, home, session: ctx.session, applyModeDefaults: ctx.actions.applyModeDefaults, tournament, doc, $, modes, router, deviceEnv, keyboard, online, quick, ranked, retryReach, signIn, open, popTo, enter, setBoard, refreshPlace, openRankedChoice };
 }

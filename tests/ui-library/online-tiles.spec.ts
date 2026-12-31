@@ -77,6 +77,26 @@ for (const id of ['online-card', 'online-card-lookup', 'online-card-signed-out',
   });
 }
 
+for (const viewport of ['320x568', '390x844', '568x320', '844x390', '1280x800']) for (const locale of LANGS) {
+  test(`Solo tiles #3000: five of one size with whole names at ${viewport} (${locale})`, async ({ page }) => {
+    await navigateCase(page, 'mode-select', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
+    const frame = page.frameLocator('iframe[title="Production UI preview"]');
+    await frame.locator('#mode-team-solo').evaluate(async el => {
+      await el.ownerDocument.fonts.ready;
+      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+    });
+    await expect.poll(async () => frame.locator('#m-sub').evaluate(root => {
+      const tiles = [...root.querySelectorAll<HTMLElement>('#mg-solo > .modebtn')], card = root.querySelector('.play-board')!.getBoundingClientRect(), first = tiles[0]!.getBoundingClientRect();
+      const whole = (el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
+      return {
+        onScreen: card.top >= 0 && card.bottom <= innerHeight,
+        firstRow: tiles.filter(el => Math.abs(el.getBoundingClientRect().top - first.top) <= 1).length,
+        tiles: tiles.map(el => { const box = el.getBoundingClientRect(); return box.left >= card.left && box.right <= card.right && box.bottom <= card.bottom && Math.abs(box.width - first.width) <= 1 && [...el.querySelectorAll<HTMLElement>('.mode-name, .mode-tag')].every(whole); }),
+      };
+    })).toEqual({ onScreen: true, firstRow: narrow(viewport) && !landscape(viewport) ? 3 : 5, tiles: [true, true, true, true, true] });
+  });
+}
+
 for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (const viewport of ['320x568', '375x667', '390x844', '844x390', '1280x800']) {
   test(`Online tiles #1888: equal Solo tiles in ${id} at ${viewport}`, async ({ page }) => {
     await navigateCase(page, id, { query: `&viewport=${viewport}&verify=off` });
@@ -90,7 +110,7 @@ for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (con
       const tiles = [...solo.querySelectorAll('.modebtn:not([hidden])')].map(el => el.getBoundingClientRect()), first = tiles[0]!;
       return { count: tiles.length, sameSize: tiles.every(box => Math.abs(box.width - first.width) <= 1 && Math.abs(box.height - first.height) <= 1) };
     });
-    expect(facts).toEqual({ count: id === 'mode-select-purist' ? 3 : 4, sameSize: true });
+    expect(facts).toEqual({ count: id === 'mode-select-purist' ? 4 : 5, sameSize: true });
   });
 }
 

@@ -10,8 +10,8 @@
   /* The tiles of the open tab: every tab has the height of the fullest one, so the panel never moves. */
   .play-tiles{--accent:#1673c4;position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:var(--gap);height:calc(var(--rows) * var(--tile-h) + (var(--rows) - 1) * var(--gap))}
   .play-tiles[hidden]{display:none}
-  /* Online has five tiles: one row of five, or three over two on an upright phone. Without Ranked four are left. */
-  #mg-online:not(:has(>#oc-ranked[hidden])){--cols:5}
+  /* Online and Solo have five tiles: one row of five, or three over two on an upright phone. Without Ranked or Career four are left. */
+  :is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))){--cols:5}
   #mg-solo{--accent:#c94f14}
   #mg-local{--accent:#0b7f63}
   #mg-playtest{--accent:#c94f14}
@@ -31,7 +31,7 @@
   .mode-scene{position:static;flex:1 1 0;display:block;width:100%;min-height:0;object-fit:cover;touch-action:auto;pointer-events:none;border-bottom:2px solid var(--ink);background:var(--accent)}
   /* A name takes two lines at most; `data-fit` shrinks a longer translation, so it is never cut. */
   .modebtn .mode-name{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;box-sizing:border-box;max-width:100%;padding:7px 6px 5px;font:400 17px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-align:center;text-wrap:balance;pointer-events:none}
-  :is(#mode-team,#oc-team)>.mode-name{white-space:nowrap}
+  :is(#mode-team,#mode-team-solo,#oc-team)>.mode-name{white-space:nowrap}
   /* The one fact of a tile: the place on Ranked, the next opponent on Career. */
   .mode-tag{position:absolute;top:5px;right:5px;box-sizing:border-box;max-width:calc(100% - 10px);height:var(--badge-h);padding:0 8px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:#fff;font-weight:700;font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px);text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .mode-tag[hidden]{display:none}
@@ -44,10 +44,10 @@
 
   /* On a desktop the bar floats; the panel stands above it with the same gap as over the bar of a phone. */
   @media (min-width:901px) and (min-height:501px){.play-board{--bar-lift:max(24px,var(--safe-area-bottom))}}
-  /* An upright phone: two by two, Online three over two. */
+  /* An upright phone: two by two, five tiles three over two. */
   @media (max-width:600px) and (orientation:portrait){
     .play-board{--tile-h:92px;--rows:2;--cols:2;--gap:9px;--above-bar:24px;padding:10px 10px 14px}
-    #mg-online:not(:has(>#oc-ranked[hidden])){--cols:3}
+    :is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))){--cols:3}
   }
   /* Four tabs, while a playtest runs, stay in one row on the narrowest phones, so the panel keeps its height. */
   @media (max-width:389px){.play-board .tabrow:has(> :nth-child(4)){flex-wrap:nowrap}.play-board .tabrow:has(> :nth-child(4)) [role=tab]{padding-inline:4px;font-size:13px}}
@@ -59,5 +59,5 @@
     .modebtn .mode-name{font-size:15px;padding:6px 5px 4px}
   }
   /* Five tiles in the width of a phone: smaller names, all of one size. */
-  @media (max-width:900px){#mg-online:not(:has(>#oc-ranked[hidden])) .mode-name{padding-inline:2px;font-size:13px;letter-spacing:.2px}#oc-ranked>.mode-tag{right:2px;max-width:calc(100% - 4px);padding:0 4px}}
+  @media (max-width:900px){:is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))) .mode-name{padding-inline:2px;font-size:13px;letter-spacing:.2px}:is(#oc-ranked,#mode-career)>.mode-tag{right:2px;max-width:calc(100% - 4px);padding:0 4px}}
   @media (prefers-reduced-motion:reduce){.play-board{animation-name:panel-fade}.modebtn{transition:none}}

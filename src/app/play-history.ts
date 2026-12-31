@@ -22,7 +22,8 @@ function startedTile(session: Session, mode: PlayHistoryMode): PlayTile | null {
 /** The tile of a match the history leaves out (#3084): the Bonus Run, two against two (#3000) and a playtest. */
 function offRecordTile(session: Session): PlayTile | null {
   if (runMatch(session)) return 'run';
-  if (teamMatch(session)) return session.mode === 'online' ? '2v2-room' : '2v2';
+  const team = teamMatch(session);
+  if (team) return session.mode === 'online' ? '2v2-room' : team.from === 'solo' ? '2v2-solo' : '2v2';
   if (!isPlaytest(session)) return null;
   return session.mode !== 'online' ? 'pt-bot' : onlineView(session).conn.quick ? 'pt-quick' : 'pt-friend';
 }

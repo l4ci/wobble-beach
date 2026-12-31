@@ -78,6 +78,7 @@ export const enMenu = {
   'menu.mode.2pSub': "Two players, one device",
   'menu.mode.2v2': "2v2",
   'menu.mode.2v2Sub': "Friends and bots, one device",
+  'menu.mode.2v2SoloSub': "You and three bots",
   'menu.mode.tour': 'Tournament',
   'menu.mode.tourSub': 'Single / Double Elimination',
   'menu.online.title': 'Online',

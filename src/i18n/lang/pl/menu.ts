@@ -78,6 +78,7 @@ export const plMenu = {
   'menu.mode.2pSub': "Dwoje graczy, jedno urządzenie",
   'menu.mode.2v2': "2 na 2",
   'menu.mode.2v2Sub': "Znajomi i boty, jedno urządzenie",
+  'menu.mode.2v2SoloSub': "Ty i trzy boty",
   'menu.mode.tour': "Turniej",
   'menu.mode.tourSub': "Single / Double Elimination",
   'menu.online.title': 'Online',

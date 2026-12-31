@@ -69,6 +69,7 @@ export const itMenu = {
   'menu.mode.2pSub': "Due giocatori, un dispositivo",
   'menu.mode.2v2': "2 contro 2",
   'menu.mode.2v2Sub': "Amici e bot, un dispositivo",
+  'menu.mode.2v2SoloSub': "Tu e tre bot",
   'menu.mode.tour': 'Torneo',
   'menu.mode.tourSub': 'Single / Double Elimination',
   'menu.online.title': 'Online',
