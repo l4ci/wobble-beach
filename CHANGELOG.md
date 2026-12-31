@@ -1,5 +1,39 @@
 # Changelog
 
+## v0.41.0 — 2026-12-31
+
+Play two against two, see on the beach what is being celebrated, and wear new items through the year.
+
+## New
+
+- Two against two: four wobbles on one court. Play with three bots, on one device, or online with a friend. You find 2v2 under PLAY in Online, Solo and Local.
+- A flag on the home screen shows the current holiday or season and how many days are left. It starts with New Year.
+- Spring, summer and autumn join winter as seasons. Spring brings the new Butterfly set.
+- Six theme weeks a year with their own sets, from fairy tales and space to superheroes. The first one starts in April.
+- Goals shows how many quests are still open, a coin when a reward waits, and a green check when all quests are done.
+- Now and then the home screen asks for a rating. "Not now" closes it.
+
+## Improved
+
+- The profile of another player now looks like My profile.
+- The Seasons button in the wardrobe shows the ball of the current holiday.
+- On a phone, a match shows one hint at a time, and the message for too many touches names the limit.
+- The tab for playing on one device is now called Local.
+
+## Fixed
+
+- Progress as a guest is kept when the game is open in two tabs.
+- The tabs stay in view when you switch them.
+- Notices no longer cover the title of the pause menu.
+- On slow phones, the picture no longer stops when a large text appears in a match.
+- Pause messages in online matches come in the right order.
+- Security, performance and server optimisations.
+
+## Stats
+147 commits, 561 files changed, +6796 −1469 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.40.0...v0.41.0
+
 ## v0.40.0 — 2026-12-30
 
 A tidier home screen, all ways to play in one panel, and more reasons to go on a long Bonus Run.
