@@ -5,7 +5,9 @@ import { assertConnectOutcome, connectOutcomeCutoffDay, connectOutcomeDay, type 
 export const CONNECT_OUTCOME_PRUNE_EVERY_MS = 60 * 60 * 1000;
 export function pgConnectOutcomeStore(pool: pg.Pool): ConnectOutcomeStore {
   let prunedAt = -Infinity;
+  const purge = async (at: number): Promise<void> => { await pool.query('DELETE FROM connect_outcome_daily WHERE day < $1', [connectOutcomeCutoffDay(at)]); };
   return {
+    purge,
     async record(at, kind, key, bucket) {
       assertConnectOutcome(kind, key, bucket);
       // One atomic upsert: concurrent records of one key add up.
@@ -13,7 +15,7 @@ export function pgConnectOutcomeStore(pool: pg.Pool): ConnectOutcomeStore {
         ON CONFLICT(day,kind,key,bucket) DO UPDATE SET count=connect_outcome_daily.count+1`, [connectOutcomeDay(at), kind, key, bucket]);
       if (at - prunedAt >= CONNECT_OUTCOME_PRUNE_EVERY_MS) {
         prunedAt = at; // set first: a failing or slow sweep is not retried by every following write
-        await pool.query('DELETE FROM connect_outcome_daily WHERE day < $1', [connectOutcomeCutoffDay(at)]).catch(() => { prunedAt = -Infinity; });
+        await purge(at).catch(() => { prunedAt = -Infinity; });
       }
     },
     async read(now) {

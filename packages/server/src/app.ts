@@ -112,7 +112,7 @@ export interface AppDeps {
   };
   metrics?: { store: RoomMetricsStore; queueLimit?: number; flushEveryMs?: number; waitMs?: number };
   /** Anonymous daily counts of connection outcomes (`POST /connect-failures`, `POST /connect-successes`, #2581). Absent: an in-memory store. `waitMs`: the longest a reply waits for the write (default 1 s). */
-  connectOutcomes?: { store: ConnectOutcomeStore; waitMs?: number };
+  connectOutcomes?: { store: Pick<ConnectOutcomeStore, 'record' | 'read'>; waitMs?: number };
   /** The playtest (#2982): `on` for all of it, `enabled` for the votes. Absent: an in-memory store, both on. */
   playtest?: { store: PlaytestStore; /** Finished playtest matches, for the admin screen. */ matches?: AdminPlaytestSource['matches']; /** The numbers of the moves (#3065); absent: in memory. */ sets?: PlaytestSetStore; /** The same matches per set of numbers. */ setMatches?: AdminPlaytestSource['setMatches']; on?: boolean; enabled?: boolean; /** Votes per address and minute; tests raise it to reach the hourly limits. */ perMinute?: number };
   /** Feedback and bug reports (#3096). Absent: on. `perMinute`: messages per address; tests raise it to reach the hourly limits. */

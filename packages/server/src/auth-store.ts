@@ -61,6 +61,8 @@ export interface AuthStore {
  attemptCode(requestHash:string,now:number,maxAttempts:number):Promise<CodeAttempt>;
  /** A live grant exists for this token hash, whatever browser it is bound to; tells a wrong browser from an expired link. */
  hasGrant(hash:string,now:number):Promise<boolean>;
+ /** Deletes expired links, codes and sessions and the accounts that were never activated and have no open link. */
+ purgeExpired(now:number):Promise<void>;
  /** Checks expiry and optionally extends the idle deadline. Passive heartbeats pass `refreshIdle=false`. */
  session(hash:string,now:number,idleMs:number,clock?:()=>number,refreshIdle?:boolean):Promise<AuthSession|null>;
  revoke(hash:string):Promise<void>;
@@ -82,6 +84,15 @@ export interface MemoryAuthState {
  numberOf(accountId:string):number|null;
 }
 /** An auth-only store. Paired auth/document callers use `memoryWorld()` instead. */
+export const AUTH_PURGE_INTERVAL_MS = 60 * 60 * 1000;
+/** Purges once now and then every hour: without it, expired sign-in data waits for the next sign-in of anybody. Returns the stop function. */
+export function startAuthPurge(store:Pick<AuthStore,'purgeExpired'>,now:()=>number=Date.now,onError:(error:unknown)=>void=console.error):()=>void {
+ const run=():void=>{void store.purgeExpired(now()).catch(onError);};
+ run();
+ const timer=setInterval(run,AUTH_PURGE_INTERVAL_MS);
+ timer.unref();
+ return ()=>clearInterval(timer);
+}
 export function memoryAuthStore(deviceCount:(accountId:string)=>number=()=>0,drawTag?:TagDraw):AuthStore {
  return memoryAuthState(deviceCount,drawTag).auth;
 }
@@ -153,6 +164,7 @@ export function memoryAuthState(deviceCount:(accountId:string)=>number,drawTag?:
    grants.set(g.hash,{...g,accountId:a.accountId,authEpoch:epochs.get(a.accountId)??0,codeAttempts:0});
   },
   async hasGrant(hash,now){if(pending)await pending;cleanup(now);return grants.has(hash);},
+  async purgeExpired(now){if(pending)await pending;cleanup(now);},
   async attemptCode(requestHash,now,maxAttempts){
    if(pending)await pending;cleanup(now);
    // Synchronous from lookup to increment: no other call can interleave, so the limit cannot be overrun.
