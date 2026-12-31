@@ -1362,9 +1362,7 @@ describe('migration 061 (feedback and bug reports, #3096)', () => {
     await migrate(pool, await dirWith(files.filter(f => f < '061')));
     const columns = async () => (await pool.query("SELECT table_name,column_name,data_type,is_nullable,column_default FROM information_schema.columns WHERE table_schema=current_schema() AND table_name NOT IN ('feedback_messages','push_subscriptions') ORDER BY 1,2")).rows;
     const a = (await one(pool, "INSERT INTO accounts(email) VALUES('a@example.com') RETURNING id")).id as string, before = await columns();
-    // Up to 062 only: 063 adds a column to a table this test compares.
-    const later = files.filter(f => f < '063');
-    expect(await migrate(pool, await dirWith(later))).toEqual(later.filter(f => f >= '061'));
+    expect(await migrate(pool)).toEqual(files.filter(f => f >= '061'));
     expect(files).toContain('061_feedback_messages.sql');
     expect(await columns()).toEqual(before);
     expect(await one(pool, 'SELECT count(*)::int AS n FROM feedback_messages')).toEqual({ n: 0 });
@@ -1372,25 +1370,6 @@ describe('migration 061 (feedback and bug reports, #3096)', () => {
     await add(a); await add(null);
     await pool.query('DELETE FROM accounts WHERE id=$1', [a]);
     expect((await pool.query('SELECT account_id FROM feedback_messages')).rows).toEqual([{ account_id: null }]);
-    expect(await migrate(pool, await dirWith(later))).toEqual([]);
-  });
-});
-
-describe('migration 063 (admin read costs, #3171)', () => {
-  it('counts the documents of stored and later account saves, and a write without the column still works', async () => {
-    const files = await realFiles(), pool = await schemas.fresh();
-    await migrate(pool, await dirWith(files.filter(f => f < '063')));
-    const account = async (email: string) => (await one(pool, 'INSERT INTO accounts(email) VALUES($1) RETURNING id', [email])).id as string;
-    const a = await account('a@example.com'), b = await account('b@example.com');
-    // What a previous server writes: no document_count. A null body and a missing body are both not a document.
-    const write = (id: string, body: string) => pool.query('INSERT INTO account_collections(account_id,body) VALUES($1,$2) ON CONFLICT(account_id) DO UPDATE SET body=excluded.body', [id, body]);
-    await write(a, '[{"key":"a","body":{"cur":1}},{"key":"b","body":null},{"key":"c"}]');
-    expect(await migrate(pool)).toEqual(files.filter(f => f >= '063'));
-    const count = async (id: string) => (await one(pool, 'SELECT document_count AS n FROM account_collections WHERE account_id=$1', [id])).n;
-    expect(await count(a)).toBe(1);
-    await write(a, '[{"key":"a","body":1},{"key":"b","body":2}]');
-    await write(b, '[]');
-    expect([await count(a), await count(b)]).toEqual([2, 0]);
-    expect(await one(pool, "SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname=current_schema() AND indexname='visit_events_match_start'")).toEqual({ n: 1 });
+    expect(await migrate(pool)).toEqual([]);
   });
 });

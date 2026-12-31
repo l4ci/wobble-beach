@@ -671,15 +671,15 @@ A local ticket with two live-run profiles takes one queue slot and stores the in
 
 ## Queries that grow with all players (#3171)
 
-Measured on PostgreSQL 16 (2 CPUs, 2 GB) with generated data, `EXPLAIN (ANALYZE, BUFFERS)`, median of three warm runs, in ms. The sizes are assumptions, not live counts: "today" is 500 accounts, 500 devices and 5,000 match tickets; "100 times" is 50,000 accounts, 50,000 devices (the `MAX_DEVICES` default), 500,000 tickets, 300,000 rating changes, 500,000 visits and 2,000,000 visit events. The limits used are about 100 ms for a request and 1 s for a daily job.
+Measured on PostgreSQL 16 (2 CPUs, 2 GB) with generated data, `EXPLAIN (ANALYZE, BUFFERS)`, median of warm runs, in ms. The rows for changed queries are the median of five rounds on a busy machine. The sizes are assumptions, not live counts: "today" is 500 accounts, 500 devices and 5,000 match tickets; "100 times" is 50,000 accounts, 50,000 devices (the `MAX_DEVICES` default), 500,000 tickets, 300,000 rating changes, 500,000 visits and 2,000,000 visit events. The limits used are about 100 ms for a request and 1 s for a daily job.
 
-| Query | Today | 100 times | 100 times, after |
+| Query | Today | 100 times before | 100 times after |
 |---|---|---|---|
-| Admin overview: devices, documents, storage | 8 | 1062 | 86 |
-| Admin: visit statistics | 5 | 727 | 125 |
-| Admin: bot matches per day | 4 | 290 | 109 |
-| Leaderboard list, Classic (cached 30 s) | 1 | 221 | 56 |
-| Leaderboard list, Turbo (cached 30 s) | 1 | 175 | 32 |
+| Admin overview: devices, documents, storage | 10 | 1183 | 1025 |
+| Admin: visit statistics | 5 | 648 | 224 |
+| Admin: bot matches per day | 4 | 305 | 132 |
+| Leaderboard list, Classic (cached 30 s) | 1 | 229 | 62 |
+| Leaderboard list, Turbo (cached 30 s) | 1 | 184 | 36 |
 | Friend name search | 1 | 71 | unchanged |
 | Playtest totals and per set | 1 | 60 to 77 | unchanged |
 | Admin account totals, growth and first page | under 1 | under 10 | unchanged |
@@ -688,4 +688,4 @@ Measured on PostgreSQL 16 (2 CPUs, 2 GB) with generated data, `EXPLAIN (ANALYZE,
 | Cleanup: one day of visits and their events | 3 | 735 | unchanged |
 | Cleanup: 500 unused guest devices | under 10 (3 devices) | 636 | unchanged |
 
-The visit statistics and the bot matches stay slightly over 100 ms at 100 times. Both are read only by an administrator. Migration `063_admin_read_costs.sql` adds the generated column `account_collections.document_count` and a partial index on `visit_events`.
+The three administrator reads stay over 100 ms at 100 times; no migration is made for them at this size. Next step when the admin overview takes over 1 s: keep the document count of each account save as a stored value, so that the read no longer parses the saves. Next step when the visit statistics take over 500 ms: a partial index on `visit_events(at)` for match starts.
