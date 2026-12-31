@@ -1,0 +1,11 @@
+{
+  "headline": "Version 0.42.1: sign-in on the phone and 2v2 with bots",
+  "extract": "Sign in more easily on a phone, and play 2v2 with bots when you are signed in.",
+  "body": [
+    "## Fixed",
+    "",
+    "- On a phone, the code field stays visible when the keyboard is open",
+    "- The wardrobe uses the full width of the front display on the iPhone Duo",
+    "- 2v2 with bots starts again when you are signed in"
+  ]
+}

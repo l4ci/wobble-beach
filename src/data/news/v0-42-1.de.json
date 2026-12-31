@@ -1,0 +1,11 @@
+{
+  "headline": "Version 0.42.1: Anmelden am Handy und 2v2 mit Bots",
+  "extract": "Melde dich am Handy leichter an und spiel 2v2 mit Bots, auch wenn du angemeldet bist.",
+  "body": [
+    "## Behoben",
+    "",
+    "- Auf dem Handy bleibt das Feld für den Code sichtbar, wenn die Tastatur offen ist",
+    "- Die Umkleide nutzt auf dem vorderen Display des iPhone Duo die ganze Breite",
+    "- 2v2 mit Bots startet wieder, wenn du angemeldet bist"
+  ]
+}

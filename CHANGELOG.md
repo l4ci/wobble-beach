@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.42.1 — 2026-12-31
+
+Sign in more easily on a phone, and play 2v2 with bots when you are signed in.
+
+## Fixed
+
+- On a phone, the code field stays visible when the keyboard is open.
+- The wardrobe uses the full width of the front display on the iPhone Duo.
+- 2v2 with bots starts again when you are signed in.
+
+## Stats
+10 commits, 19 files changed, +217 −27 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.42.0...v0.42.1
+
 ## v0.42.0 — 2026-12-31
 
 Get a message when a friend invites you, put the game on your home screen, and collect new items for summer and autumn.
