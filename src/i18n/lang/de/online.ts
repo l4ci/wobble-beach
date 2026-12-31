@@ -43,6 +43,8 @@ export const deOnline = {
   'online.turn.unavailable': 'Relay belegt. Direkte Verbindung wird versucht.',
   'online.turn.limited': 'Kein Relay für dein Netz frei. Direkte Verbindung wird versucht.',
   'online.status.connecting': 'Verbinde …',
+  'online.status.hostTold': "Warten auf den Host",
+  'online.status.hostToldDetail': "Der Host bekam eine Nachricht.",
   'online.status.room': 'Raum {code}',
   'online.status.found': 'Match gefunden',
   'online.status.waitStart': 'Warte auf den Start durch {name}',

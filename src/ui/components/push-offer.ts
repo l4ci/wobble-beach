@@ -15,6 +15,8 @@ export interface PushOfferHosts {
 
 /** A tapped invite that is no longer there. */
 export const sayInviteOver = (): void => { toast(t('alerts.inviteOver')); };
+/** The room a returning host waited in (#3210). */
+export const sayRoomGone = (): void => { toast(t('alerts.roomGone')); };
 
 /** The offer of messages (#3210): one card, asked while waiting for a friend or after a friend request. Null takes it away. */
 export function mountPushOffer(hosts: PushOfferHosts, answer: (yes: boolean) => void): { render(view: PushOfferView | null): void } {

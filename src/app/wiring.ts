@@ -192,7 +192,9 @@ export function wire(core: AppCore): Wired {
   // Offline friends get their Challenge button once the server is known to send messages.
   account.push?.subscribe(() => { if (profileScreensSlot.bound && !profileScreensSlot.ref.friendsScreen.el.hidden) profileScreensSlot.ref.friendsScreen.render(); });
   push = account.push ? buildPush({
-    push: account.push, tap: account.pushTap,
+    push: account.push, tap: account.pushTap, kv: localStorageKv(),
+    conn: () => onlineView(core.host.S).conn, rules: () => onlineView(core.host.S).rules,
+    resumeRoom: room => { showHome(); online.onlineActions.resumeRoom(room); menuScreens.onlineStatus.open('lobby'); },
     ready: () => account.account.ready, signedIn: () => !!account.identity.view.session,
     idle: () => core.host.inIdleMenu() && !inMatch(core.host.app),
     hostedRoom: () => {

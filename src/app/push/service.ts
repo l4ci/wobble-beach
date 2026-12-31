@@ -29,8 +29,8 @@ export interface PushService extends AlertsUi {
   sync(): Promise<void>;
   /** Ends the messages for this device, while the session still stands. */
   signOut(): Promise<void>;
-  /** This player opened the room with the seat `seat`. */
-  hosting(seat: string): void;
+  /** This player opened the room with the seat `seat`. True: the server was told and keeps the room for them. */
+  hosting(seat: string): Promise<boolean>;
   offer(reason: PushOfferView['reason']): Promise<void>;
   offered(): PushOfferView | null;
   /** The server has keys: a friend whose game is closed may be reached. */
@@ -160,11 +160,12 @@ export function createPushService(d: PushServiceDeps): PushService {
       await d.api.send(ROUTES.pushDelete, { body: { endpoint: sub.endpoint } }).catch(() => {});
       await sub.unsubscribe().catch(() => {});
     },
-    hosting(seat) {
-      void (async () => {
+    async hosting(seat) {
+      try {
         await running;
-        if (subscription && settings.enabled && settings.types.ready) await d.api.send(ROUTES.pushHosting, { body: { seat } });
-      })().catch(() => {});
+        if (!subscription || !settings.enabled || !settings.types.ready) return false;
+        return (await d.api.send(ROUTES.pushHosting, { body: { seat } })).kind === 'ok';
+      } catch { return false; }
     },
     async offer(reason) {
       if (offer || !d.signedIn()) return;

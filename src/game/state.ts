@@ -78,6 +78,8 @@ export interface OnlineConn {
   rankedMode: RankedMode | null;
   /** This search waits, and the server says that somebody waits in the other ranked mode (#2926). */
   otherWaits: boolean;
+  /** A guest whose host is away and was sent a message (#3210). */
+  hostAway: boolean;
   /** The monotonic `now()` a rated search began at; 0 otherwise. */
   searchSince: number;
 }
@@ -209,7 +211,7 @@ export function freshOnlineConnection(): OnlineConnectionFields {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
     reach: 'ok', playlist: null, side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()], prevMode: 'bot',
-    conn: { phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0 },
+    conn: { phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0, hostAway: false },
   };
 }
 

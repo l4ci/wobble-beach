@@ -42,6 +42,8 @@ export const daOnline = {
   'online.turn.unavailable': "Relay er optaget. Prøver direkte forbindelse.",
   'online.turn.limited': "Ingen relay ledig til dit netværk. Prøver direkte forbindelse.",
   'online.status.connecting': "Forbinder …",
+  'online.status.hostTold': "Venter på værten",
+  'online.status.hostToldDetail': "Værten har fået besked.",
   'online.status.room': "Rum {code}",
   'online.status.found': "Kamp fundet",
   'online.status.waitStart': "Venter på, at {name} starter",

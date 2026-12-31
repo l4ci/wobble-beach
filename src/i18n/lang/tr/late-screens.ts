@@ -474,4 +474,5 @@ export const trLateScreens = {
   "alerts.offer.later": "Tamam. Belki başka zaman.",
   "alerts.offer.refused": "Tamam. Daha sonra ayarlardan izin verebilirsin.",
   "alerts.inviteOver": "Bu davetin süresi doldu.",
+  "alerts.roomGone": "Odan kapandı.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

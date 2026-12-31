@@ -474,4 +474,5 @@ export const esLateScreens = {
   "alerts.offer.later": "Vale. Quizá en otro momento.",
   "alerts.offer.refused": "Vale. Puedes permitirlo más tarde en los ajustes.",
   "alerts.inviteOver": "Esta invitación ha terminado.",
+  "alerts.roomGone": "Tu sala está cerrada.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

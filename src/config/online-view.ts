@@ -100,6 +100,7 @@ export interface OnlineView {
     /** Somebody waits in the other ranked mode, and it is this player's turn to hear it (#2926). */
     readonly otherWaits?: boolean;
     readonly searchSince: number;
+    readonly hostAway?: boolean;
   };
 }
 

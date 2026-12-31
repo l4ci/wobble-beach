@@ -37,7 +37,7 @@ export function createPushGate(d: { load(): Promise<PushService>; signedIn(): bo
     test: () => { service?.test(); },
     signIn: () => use(s => { s.signIn(); }),
     signOut: () => start().then(s => s.signOut()).catch(() => {}),
-    hosting: seat => use(s => { s.hosting(seat); }),
+    hosting: seat => start().then(s => s.hosting(seat)).catch(() => false),
     offer: async reason => { if (d.signedIn()) await start().then(s => s.offer(reason)).catch(() => {}); },
     offered: () => service?.offered() ?? null,
     serverSends: () => service?.serverSends() ?? false,

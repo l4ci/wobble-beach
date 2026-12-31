@@ -59,12 +59,12 @@ const tabCase: LibraryCase = {
 
 const OFFERS: Record<string, PushOfferView | null> = {
   waiting: { reason: 'waiting', stage: 'ask' }, request: { reason: 'request', stage: 'ask' },
-  done: { reason: 'waiting', stage: 'done' }, later: { reason: 'waiting', stage: 'later' }, refused: { reason: 'waiting', stage: 'refused' }, 'invite-over': null,
+  done: { reason: 'waiting', stage: 'done' }, later: { reason: 'waiting', stage: 'later' }, refused: { reason: 'waiting', stage: 'refused' }, 'invite-over': null, 'room-gone': null,
 };
 let offer: (state: string) => void;
 const offerCase: LibraryCase = {
   ...decl('push-offer'), title: 'Offer of messages', group: 'Screens',
-  description: 'The production offer card (#3210): in the waiting room, floating after a friend request, its answers, and the notice for a tapped invite that is over.',
+  description: 'The production offer card (#3210): in the waiting room, floating after a friend request, its answers, and the notices for an invite that is over and a room that is gone.',
   sources: [{ file: 'src/ui/components/push-offer.ts', symbol: 'mountPushOffer / sayInviteOver', selector: '#push-offer / #toast' }],
   owners: ['push-offer'],
   capabilities: 'Fixture answers; no permission or server.',
@@ -73,14 +73,15 @@ const offerCase: LibraryCase = {
     { state: 'request', selector: '#push-offer.po-float #po-yes', role: 'button', act: () => offer('request') },
     ...(['done', 'later', 'refused'] as const).map(state => ({ state, selector: `#push-offer #po-title[data-i18n="alerts.offer.${state}"]`, act: () => offer(state) })),
     { state: 'invite-over', selector: '#toast.show .toast-item', text: () => t('alerts.inviteOver'), act: () => offer('invite-over') },
+    { state: 'room-gone', selector: '#toast.show .toast-item', text: () => t('alerts.roomGone'), act: () => offer('room-gone') },
   ],
   async mount(fixture) {
-    const { mountPushOffer, sayInviteOver } = await import('../../../src/ui/components/push-offer');
+    const { mountPushOffer, sayInviteOver, sayRoomGone } = await import('../../../src/ui/components/push-offer');
     const root = specimen(fixture.card, 'mountPushOffer()');
     const room = document.createElement('div');
     root.append(room);
     const card = mountPushOffer({ waiting: room, floating: document.getElementById('menu')! }, yes => fixture.emit({ name: 'push.offer', value: yes }));
-    offer = state => { card.render(OFFERS[state] ?? null); if (state === 'invite-over') sayInviteOver(); };
+    offer = state => { card.render(OFFERS[state] ?? null); if (state === 'invite-over') sayInviteOver(); if (state === 'room-gone') sayRoomGone(); };
     offer('waiting');
   },
 };

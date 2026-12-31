@@ -41,6 +41,8 @@ export const ctxOnline = {
   'online.turn.unavailable': 'Detail line/toast: the relay (TURN) server is full, so the game tries a direct peer connection. The technical term Relay may stay; do not name STUN. Keep under 71 characters.',
   'online.turn.limited': 'Detail line/toast: the relay has no place for this network (one internet address, maybe several players), because its two places are in use or it asked too often, so the game tries a direct peer connection. Name no cause and never say that the relay is full; do not name STUN. Keep under 71 characters.',
   'online.status.connecting': 'Status line while the two browsers set up their connection. Trailing ellipsis stays. Keep under 20 characters.',
+  'online.status.hostTold': 'Status line for a guest whose host is away and was sent a message. Keep under 24 characters.',
+  'online.status.hostToldDetail': 'Second line under it: the host was told that somebody waits.',
   'online.status.room': 'Status line showing the room. {code} is the short room code, keep as is. Keep under 20 characters.',
   'online.status.found': 'Status line when matchmaking found an opponent. Keep under 24 characters.',
   'online.status.waitStart': 'Status line for the guest: the host must start the match. {name} is the host\'s player/cosmetic name. Keep under 40 characters.',

@@ -44,6 +44,8 @@ export const enOnline = {
   'online.turn.unavailable': 'Relay full. Trying a direct connection.',
   'online.turn.limited': 'No relay free for your network. Trying a direct connection.',
   'online.status.connecting': 'Connecting …',
+  'online.status.hostTold': "Waiting for the host",
+  'online.status.hostToldDetail': "We sent the host a message.",
   'online.status.room': 'Room {code}',
   'online.status.found': 'Match found',
   'online.status.waitStart': 'Waiting for {name} to start',

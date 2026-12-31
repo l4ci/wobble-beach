@@ -213,5 +213,5 @@ export const daScreens = {
   "screens.challenge.busy": "{name} er optaget lige nu.",
   "screens.challenge.cancelled": "Udfordring annulleret.",
   "screens.challenge.rateLimited": "For mange udfordringer. Prøv igen om et minut.",
-  "screens.challenge.unavailable": "Denne udfordring er ikke længere tilgængelig.",
+  "screens.challenge.unavailable": "Udfordringen er ikke mulig lige nu.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

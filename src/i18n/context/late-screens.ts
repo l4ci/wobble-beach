@@ -478,4 +478,5 @@ export const ctxLateScreens = {
   "alerts.offer.later": "Answer on the offer card after the player tapped Not now. Two short friendly phrases, max ~45 characters.",
   "alerts.offer.refused": "Answer after the system question was refused.",
   "alerts.inviteOver": "Toast after a tap on a message about an invite that has ended.",
+  "alerts.roomGone": "Toast when the room a player waited in before closing the game no longer exists.",
 } satisfies Record<keyof typeof deLateScreens, string>;

@@ -144,6 +144,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
       }
       return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null, canShare: !!conn.code, showLink: !!conn.code };
     case 'connecting':
+      if (conn.hostAway) return { ...base, busy: true, title: t('online.status.hostTold'), detail: t('online.status.hostToldDetail') };
       return { ...base, busy: true, title: t('online.status.connecting'), detail: host || conn.quick || conn.privateRoom ? '' : t('online.status.room', { code: conn.code }) };
     case 'found':
       return {

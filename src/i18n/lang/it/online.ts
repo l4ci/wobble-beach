@@ -41,6 +41,8 @@ export const itOnline = {
   'online.turn.unavailable': 'Relay occupato. Provo una connessione diretta.',
   'online.turn.limited': 'Nessun relay libero per la tua rete. Provo una connessione diretta.',
   'online.status.connecting': 'Connessione …',
+  'online.status.hostTold': "In attesa dell’host",
+  'online.status.hostToldDetail': "Abbiamo avvisato l’host.",
   'online.status.room': 'Stanza {code}',
   'online.status.found': 'Partita trovata',
   'online.status.waitStart': 'Aspetto che {name} inizi',

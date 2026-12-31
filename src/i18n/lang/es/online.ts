@@ -42,6 +42,8 @@ export const esOnline = {
   'online.turn.unavailable': 'Relay ocupado. Intentando conexión directa.',
   'online.turn.limited': 'No hay relay libre para tu red. Intentando conexión directa.',
   'online.status.connecting': 'Conectando …',
+  'online.status.hostTold': "Esperando al anfitrión",
+  'online.status.hostToldDetail': "Hemos avisado al anfitrión.",
   'online.status.room': 'Sala {code}',
   'online.status.found': 'Partido encontrado',
   'online.status.waitStart': 'Esperando a que {name} empiece',

@@ -7,12 +7,13 @@ function setup(over: Partial<PushFlowDeps> = {}) {
   const push = {
     view: () => ({ state: at.state }) as ReturnType<PushFlowDeps['push']['view']>,
     subscribe: (fn: () => void) => { subscribers.push(fn); return () => {}; },
-    hosting: vi.fn(), offer: vi.fn(async () => {}), withdraw: vi.fn(),
+    hosting: vi.fn(async () => true), offer: vi.fn(async () => {}), withdraw: vi.fn(),
   };
   const calls = { openFriends: vi.fn(), openLobby: vi.fn(), openTournament: vi.fn(), inviteOver: vi.fn(), loadFriends: vi.fn() };
   const flow = createPushFlow({
     push, tap: null, now: () => at.now, ready: () => true, signedIn: () => true, idle: () => true, hostedRoom: () => at.room, seat: () => 'seat',
-    online: () => false, friendsLoaded: () => true, invited: () => false, ...calls, ...over,
+    online: () => false, kv: { get: () => null, set: () => {}, remove: () => {} }, conn: () => ({ phase: 'idle', error: null }),
+    rules: () => ({}) as never, visible: () => true, resumeRoom: () => {}, roomGone: () => {}, friendsLoaded: () => true, invited: () => false, ...calls, ...over,
   });
   return { flow, push, calls, at, changed: () => { for (const fn of subscribers) fn(); } };
 }

@@ -152,6 +152,6 @@ describe('OnlineMatch.conn', () => {
     conn.subscribe(() => { changes++; expect(c.phase).toBe('idle'); expect(c.error).toBeNull(); });
     conn.apply({ type: 'reset' });
     expect(changes).toBe(1);
-    expect(c).toEqual({ phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0 });
+    expect(c).toEqual({ phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0, hostAway: false });
   });
 });

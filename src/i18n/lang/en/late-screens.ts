@@ -474,4 +474,5 @@ export const enLateScreens = {
   "alerts.offer.later": "OK. Maybe another time.",
   "alerts.offer.refused": "OK. You can allow it later in your settings.",
   "alerts.inviteOver": "This invite is over.",
+  "alerts.roomGone": "Your room is closed.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

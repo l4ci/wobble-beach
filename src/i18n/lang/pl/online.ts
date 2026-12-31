@@ -44,6 +44,8 @@ export const plOnline = {
   'online.turn.unavailable': "Serwer pośredniczący jest pełny. Próbujemy połączyć bezpośrednio.",
   'online.turn.limited': "Brak wolnego relay dla twojej sieci. Próbujemy połączyć bezpośrednio.",
   'online.status.connecting': "Łączenie …",
+  'online.status.hostTold': "Czekamy na gospodarza",
+  'online.status.hostToldDetail': "Gospodarz dostał wiadomość.",
   'online.status.room': "Pokój {code}",
   'online.status.found': "Znaleziono mecz",
   'online.status.waitStart': "Oczekiwanie, aż {name} rozpocznie",

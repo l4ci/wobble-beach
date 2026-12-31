@@ -11,6 +11,7 @@ export type OnlineConnEvent =
   | { type: 'hosting'; privateRoom?: boolean; policy?: MatchPolicy }
   | { type: 'joining'; code: string; privateRoom?: boolean; policy?: MatchPolicy }
   | { type: 'roomCode'; code: string }
+  | { type: 'hostAway'; on: boolean }
   | { type: 'quick'; policy?: MatchPolicy; since?: number; rankedMode?: RankedMode | null }
   | { type: 'rankedMode'; mode: RankedMode | null }
   | { type: 'otherWaits'; on: boolean }
@@ -43,6 +44,7 @@ const transitions: Record<OnlineConnEvent['type'], Transition> = {
   roomCode: { from: ['waiting'], accepts: c => c.role === 'host' && !c.quick },
   connecting: { from: ['waiting'], accepts: c => c.role === 'host' },
   found: { from: ['connecting'] },
+  hostAway: { from: ['connecting'] },
   turnUnavailable: { from: ['waiting', 'connecting', 'found'] },
   pairType: { from: ['connecting', 'found'] },
   failed: { from: ['idle', 'waiting', 'connecting', 'found'] }, // includes admission failures before a search opens a socket
@@ -76,6 +78,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
         case 'otherWaits': c.otherWaits = e.on; break;
         case 'seated': c.otherWaits = false; c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
         case 'roomCode': c.code = e.code; break;
+        case 'hostAway': c.hostAway = e.on; break;
         case 'connecting': c.otherWaits = false; c.phase = 'connecting'; break;
         case 'found': c.phase = 'found'; if (e.policy) c.policy = e.policy; break;
         case 'turnUnavailable': c.turnUnavailable = e.reason; break;

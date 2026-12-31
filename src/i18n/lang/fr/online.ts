@@ -42,6 +42,8 @@ export const frOnline = {
   "online.turn.unavailable": "Relais plein. Tentative de connexion directe.",
   "online.turn.limited": "Aucun relais libre pour ton réseau. Tentative de connexion directe.",
   "online.status.connecting": "Connexion …",
+  'online.status.hostTold': "En attente de l’hôte",
+  'online.status.hostToldDetail': "L’hôte a reçu un message.",
   "online.status.room": "Salon {code}",
   "online.status.found": "Match trouvé",
   "online.status.waitStart": "En attendant que {name} lance le match",

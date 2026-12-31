@@ -7,6 +7,7 @@ import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { buildApp } from '../../packages/server/src/app';
 import { testApp } from '../../packages/server/test/test-app';
+import { createVapidKeys } from '../../packages/server/src/web-push';
 import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
@@ -76,6 +77,8 @@ test.beforeEach(async () => {
   guestStore = store;
   api = await testApp({
     ...deletion,
+    // 3210 needs a server that sends messages; the send itself goes nowhere.
+    ...(test.info().title.startsWith('3210') ? { push: { keys: createVapidKeys(), send: async () => 'ok' as const } } : {}),
     // This spec exercises real ticket admission, upload and re-simulation in shadow economy.
     ...(test.info().title === '1725 career step syncs to a second device' || test.info().title.startsWith('2529') || test.info().title.startsWith('2788') || test.info().title.startsWith('2328 chosen-rule friend challenge') || test.info().title.startsWith('2886') || test.info().title.startsWith('2895') ? { matches: { enabled: true, newSeed: () => 11 } } : {}),
     requestLog: line => {
@@ -1968,7 +1971,39 @@ test('3210 a tapped message opens the friend requests, and the settings have the
     await page.goto('/');
     await page.locator('#settings-button').click();
     await page.locator('#settings-tab-alerts').click();
-    // This server has no push keys: the tab says so, or names what this browser cannot do.
-    await expect(page.locator('#al-line')).toBeVisible();
+    // The test browser may refuse notifications: the tab then says so instead of the switch.
+    await expect(page.locator('#al-main:visible, #al-blocked:visible')).toHaveCount(1);
   } finally { await context.close(); }
+});
+
+test('3210 a host who closed the game comes back to the waiting room and meets the guest', async ({ browser }) => {
+  const a = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } }), b = await browser.newContext({ locale: 'en-US' });
+  try {
+    // The test browser has no push service: a device that already takes messages stands in.
+    await a.addInitScript(keys => {
+      const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/returning-host', toJSON: () => ({ keys }), unsubscribe: async () => true };
+      Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+      PushManager.prototype.getSubscription = async () => subscription as unknown as PushSubscription;
+      PushManager.prototype.subscribe = async () => subscription as unknown as PushSubscription;
+    }, { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' });
+    const host = await a.newPage(), guest = await b.newPage();
+    await profile(host, 'Away Host', true);
+    await account(host);
+    await confirmLink(host, await requestLink(host, 'away-host@example.test'));
+    await closeProfile(host);
+    await profile(guest, 'Patient Guest', true);
+    for (const page of [host, guest]) { await openPlay(page); await clickTile(page, '#oc-friend'); await expect(page.locator('#m-online')).toBeVisible(); }
+    await host.locator('#ol-create').click();
+    await expect(host.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
+    const code = (await host.locator('#os-code').textContent())!;
+    await expect.poll(() => host.evaluate(() => localStorage.getItem('bv.pushRoom.v1') ?? '')).toContain(code);
+    await host.close();
+    await guest.locator('#ol-code').fill(code);
+    await guest.locator('#ol-join').click();
+    await expect(guest.locator('#os-title')).toHaveText('Waiting for the host');
+    const back = await a.newPage();
+    await back.goto('/');
+    await expect(back.locator('#os-start')).toBeVisible({ timeout: 30_000 });
+    await expect(guest.locator('#os-title')).not.toHaveText('Waiting for the host');
+  } finally { await Promise.all([a.close(), b.close()]); }
 });

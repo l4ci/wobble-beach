@@ -474,4 +474,5 @@ export const itLateScreens = {
   "alerts.offer.later": "OK. Magari un’altra volta.",
   "alerts.offer.refused": "OK. Puoi consentirlo più tardi nelle impostazioni.",
   "alerts.inviteOver": "Questo invito è scaduto.",
+  "alerts.roomGone": "La tua stanza è chiusa.",
 } as const satisfies Record<keyof typeof deLateScreens, Msg>;

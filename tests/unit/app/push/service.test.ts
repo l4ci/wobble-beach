@@ -85,7 +85,7 @@ describe('push service', () => {
     await t.service.sync();
     t.service.test();
     await settle();
-    t.service.hosting('seat-1');
+    void t.service.hosting('seat-1');
     await settle();
     expect(t.paths().slice(-2)).toEqual(['POST /account/push/test', 'POST /account/push/hosting']);
     expect(t.service.view().note).toBe('tested');

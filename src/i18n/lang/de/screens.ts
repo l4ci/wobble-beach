@@ -230,5 +230,5 @@ export const deScreens = {
   "screens.challenge.busy": "{name} ist gerade beschäftigt.",
   "screens.challenge.cancelled": "Herausforderung abgebrochen.",
   "screens.challenge.rateLimited": "Zu viele Herausforderungen. Versuche es in einer Minute erneut.",
-  "screens.challenge.unavailable": "Diese Herausforderung ist nicht mehr verfügbar.",
+  "screens.challenge.unavailable": "Diese Herausforderung geht gerade nicht.",
 } as const satisfies Record<string, Msg>;

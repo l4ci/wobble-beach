@@ -164,6 +164,8 @@ const MOVES_LOAD_MS = 10_000;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
+  /** Back into the waiting room this player opened before the game was closed (#3210). */
+  resumeRoom(room: { code: string; seat: string; rules: RuleInputs }): void;
   challenge(room: { code: string; seat: string; role: 'host' | 'guest'; rules?: RuleInputs; bracket?: 'paid' | 'unpaid' }): void;
   /** How this player looks to others: the look a tournament between devices shows (#2892). */
   look(): WatchLook;
@@ -570,6 +572,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           if (c.quick && c.policy.rated) { stopSearchTicker(); match.conn.apply({ type: 'connecting' }); }
         });
       },
+      onHostAway: on => g.run(() => { match.conn.apply({ type: 'hostAway', on }); }),
       turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
     };
   }
@@ -771,6 +774,20 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
         d.changed();
         runHost(g, r).catch(e => fail(g, e));
       });
+    },
+    resumeRoom({ code, seat, rules: stored }) {
+      lastStart = () => api.host(stored);
+      reset();
+      playtest = false;
+      const g = attempts.current(), rules: RuleInputs = { ...stored, mode: 'online', custom: { ...stored.custom } };
+      if (rules.team) teamRoom = rules;
+      match.conn.apply({ type: 'hosting', ...(rules.team ? { policy: TEAM_ROOM } : {}) });
+      match.conn.apply({ type: 'roomCode', code });
+      if (FRIENDS_CAN_WATCH) g.run(a => { a.spectators = teamRoom ? 'none' : d.spectators?.(); });
+      match.preview({ rules, cosmetics: [own(), own()], playlist: null, ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
+      d.changed();
+      void connect({ role: 'host' }, HOST_WAIT_MS, g, { code, seat }).then(l => hostLink(g, l, rules)).catch(e => fail(g, e));
+      announceMatch();
     },
     challenge(reserved) {
       const accepted = reserved.rules ?? QUICK_RULES;

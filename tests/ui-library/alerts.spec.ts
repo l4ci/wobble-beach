@@ -36,7 +36,7 @@ for (const state of ['off', 'on', 'blocked', 'home-screen', 'home-screen-guest',
     await openVerifiedFrame(page, 'settings-alerts', state);
   });
 }
-for (const state of ['waiting', 'request', 'done', 'later', 'refused', 'invite-over']) {
+for (const state of ['waiting', 'request', 'done', 'later', 'refused', 'invite-over', 'room-gone']) {
   test(`3210 offer state ${state}`, async ({ page }) => {
     await openVerifiedFrame(page, 'push-offer', state);
   });

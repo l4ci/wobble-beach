@@ -469,4 +469,5 @@ export const deLateScreens = {
   "alerts.offer.later": "OK. Vielleicht ein andermal.",
   "alerts.offer.refused": "OK. Du kannst es später in den Einstellungen erlauben.",
   "alerts.inviteOver": "Diese Einladung ist abgelaufen.",
+  "alerts.roomGone": "Dein Raum ist geschlossen.",
 } as const satisfies Record<string, Msg>;
