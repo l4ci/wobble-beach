@@ -2,7 +2,7 @@ import { effectiveBotLevel } from '../game/weekly-event';
 import { effSets } from '../config/rules';
 import { careerIndex } from '../data/career';
 import { careerMatch } from '../game/career';
-import { offRecord } from '../game/run-match';
+import { offRecord } from '../game/match-counts';
 import { BALL_EQUIPMENT_VERSION, DEFAULT_BALL, ballById } from '../data/balls';
 import { FREE_COLORS, fallbackColor } from '../data/colors';
 import { ownedColors } from '../profile/colors';

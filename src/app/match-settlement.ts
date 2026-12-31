@@ -1,6 +1,6 @@
 import { ruleInputs } from '../game/session';
 import { trialMatch } from '../game/playtest';
-import { offRecord } from '../game/run-match';
+import { offRecord } from '../game/match-counts';
 import { isLive, onlineProfileAt, onlineView, quitDeparture } from '../game/online-match';
 import { newProfileStats } from '../profile/model';
 import { hasAfkReceipt } from '../profile/stats';

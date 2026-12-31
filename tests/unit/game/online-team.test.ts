@@ -8,7 +8,7 @@ import { createFxState } from '../../../src/fx/state';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
 import { onlineMatchLog, replayFromOnlineLog } from '../../../src/game/online-log';
 import { onlineMatch, quitDeparture } from '../../../src/game/online-match';
-import { offRecord } from '../../../src/game/run-match';
+import { offRecord } from '../../../src/game/match-counts';
 import { isPlaytest } from '../../../src/game/playtest';
 import { deviceLost, gameOver, nameOf, tickGame, type TickDeps } from '../../../src/game/session';
 import { createAppState, type AppState } from '../../../src/game/state';

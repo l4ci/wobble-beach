@@ -5,7 +5,7 @@ import { snapshotOpenMatch } from '../../../src/game/open-match';
 import { gameOver, giveUp, newGame, pauseGame, tickGame, toMainMenu } from '../../../src/game/session';
 import { reactionsAvailable } from '../../../src/game/reaction-actions';
 import { createAppState } from '../../../src/game/state';
-import { offRecord } from '../../../src/game/run-match';
+import { offRecord } from '../../../src/game/match-counts';
 import { selectTeam, teamMatch } from '../../../src/game/team-match';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { MOVES_STANDARD } from '../../../src/config/moves';
