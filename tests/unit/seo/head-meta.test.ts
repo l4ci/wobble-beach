@@ -49,6 +49,21 @@ function expectSocialAndStructuredData(html: string, lang: string, copy: Copy, u
 }
 
 describe('public/ assets', () => {
+  it('has a home screen manifest with relative addresses and icons of the stated size (#3209)', () => {
+    const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as {
+      name: string; short_name: string; start_url: string; scope: string; display: string; orientation?: string;
+      icons: { src: string; sizes: string; purpose?: string }[];
+    };
+    expect(manifest).toMatchObject({ name: 'Wobble Beach', short_name: 'Wobble Beach', start_url: './', scope: './', display: 'standalone' });
+    expect(manifest.orientation).toBeUndefined();
+    expect(manifest.icons.map(i => `${i.sizes} ${i.purpose ?? 'any'}`)).toEqual(['192x192 any', '512x512 any', '512x512 maskable']);
+    for (const icon of manifest.icons) {
+      const [w, h] = icon.sizes.split('x').map(Number);
+      expect(pngSize(`public/${icon.src}`)).toEqual({ w, h });
+    }
+    expect(readFileSync('index.html', 'utf8')).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+  });
+
   it('ships the icons and the OG image with the right sizes', () => {
     expect(existsSync('public/favicon.svg')).toBe(true);
     expect(pngSize('public/favicon-32.png')).toEqual({ w: 32, h: 32 });

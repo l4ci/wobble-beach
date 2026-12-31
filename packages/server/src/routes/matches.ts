@@ -16,6 +16,7 @@ import type { PlaytestSetStore } from '../playtest-sets';
 import { createRanked, type Ranked } from '../ranked';
 import { commandAdmission } from '../http/command-admission';
 import { careerRules } from '../career';
+import { errorKind } from '../error-log';
 
 type MatchErrorDescriptor = (typeof MATCH_ERROR_CODES)[keyof typeof MATCH_ERROR_CODES];
 function sendMatchError(reply: FastifyReply, descriptor: MatchErrorDescriptor, details?: { expected?: string; reason?: string }) {
@@ -58,7 +59,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
       if (sweeping) return;
       sweeping = true;
       store.settleDue(now(), 100, serverVersion, endings, now)
-        .catch((e: unknown) => { app.log.error({ err: { name: e instanceof Error ? e.name : 'unknown' } }, 'match sweep failed'); })
+        .catch((e: unknown) => { console.error(`match sweep failed: ${errorKind(e)}`); }) // not `app.log`: Fastify's logger is off (#3155)
         .finally(() => { sweeping = false; });
     }, sweepMs);
     timer.unref();
@@ -122,7 +123,7 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
     }
   });
 
-  const ranked = createRanked({ now, store, newId, newSeed, serverVersion, maxOpen: limits.maxOpenTickets, log: line => { app.log.warn(line); } });
+  const ranked = createRanked({ now, store, newId, newSeed, serverVersion, maxOpen: limits.maxOpenTickets, log: line => { console.error(line); } });
   // The pass is how an account tells the signal socket (which carries none) who it is: single use, 60 s, one live per account.
   app.post(ROUTES.matchRankedPass.path, small, async (req, reply) => {
     const { proof, device } = await admit(req, reply, issueJoinBudget);

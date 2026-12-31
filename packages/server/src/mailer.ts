@@ -63,7 +63,7 @@ export function smtpMailer(config: SmtpConfig): Mailer & { verify(): Promise<voi
     connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000, logger: false, debug: false });
   const send = async (mail: { to: string; subject: string; html: string; text: string }): Promise<void> => {
     const info = await transport.sendMail({ from: config.from, ...mail });
-    if (info.rejected?.length || !info.accepted?.length) throw new Error('SMTP recipient rejected');
+    if (info.rejected?.length || !info.accepted?.length) throw Object.assign(new Error('SMTP recipient rejected'), { code: 'ERECIPIENT' });
   };
   return {
     async verify() { await transport.verify(); },

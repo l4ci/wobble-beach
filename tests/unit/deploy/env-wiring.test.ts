@@ -29,6 +29,8 @@ const NON_COMPOSE_ENV: Readonly<Record<string, string>> = {
   DEFAULT_POOL_CONFIG: 'a code constant named in prose, not a variable',
   HEALTHCHECK_API_PING_URL: 'read by deploy/healthcheck-ping.sh through the systemd EnvironmentFile',
   HEALTHCHECK_WEB_PING_URL: 'read by deploy/healthcheck-ping.sh through the systemd EnvironmentFile',
+  HEALTHCHECK_DISK_PATHS: 'read by deploy/healthcheck-ping.sh through the systemd EnvironmentFile',
+  HEALTHCHECK_DISK_MAX_PERCENT: 'read by deploy/healthcheck-ping.sh through the systemd EnvironmentFile',
 };
 
 function serverSourceFiles(): string[] {

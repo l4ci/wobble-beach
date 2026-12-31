@@ -14,6 +14,8 @@ ENV VITE_API_ORIGIN=$VITE_API_ORIGIN
 # BUILD_ID_FILE: vite.config.ts writes the client's build ID here (deploy/deploy.sh reads it from the image).
 ENV BUILD_ID_FILE=/app/build-id
 RUN pnpm build
+# Brotli files next to the text files; the Caddyfile serves them (#3169).
+RUN node scripts/precompress.mjs dist
 
 FROM caddy:2-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
 COPY deploy/Caddyfile /etc/caddy/Caddyfile

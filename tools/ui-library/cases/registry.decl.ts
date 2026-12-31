@@ -31,6 +31,7 @@ export const obligations: readonly Obligation[] = [
   ...members('src/data/achievements.ts', ['registry:ACH.*'], ACHIEVEMENTS, 'achievement', 'registry-achievements'),
   // The text-free tier table under ACH (#1409, shared with the server): same ids, same case.
   ...members('src/data/achievement-tiers.ts', ['registry:ACH_TIERS.*'], ACHIEVEMENTS, 'achievement tier', 'registry-achievements'),
+  at('src/data/achievement-tiers.ts', 'registry:SETS_STEPS.*computed', 'steps of the complete sets', ['sets'], ['registry-achievements']),
   ...members('src/profile/input-selection.ts', ['registry:INPUT_ORDER.*'], DEVICES, 'input device', 'registry-devices'),
   // ITEMS/FREE_ITEMS are literal heads plus flatMap/spread producers: literals map by id, producers by the runtime-enumerated list.
   // One record per cosmetic (#1431): each maps to the registry states of the items it stands for, so a new record needs no line here.

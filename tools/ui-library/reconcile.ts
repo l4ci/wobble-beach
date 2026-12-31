@@ -41,6 +41,22 @@ export function evaluateCoverage(input: CoverageInput): CoverageReport {
 /** The classification ledger, one `<id> <class>` line per case; `#` lines are comments. */
 export const LEDGER_PATH = 'tests/ui-library/catalog-classification.txt';
 
+/** The only Screens cases shown alone on white: the logo, two overlays drawn over the court (#2164) and the static legal page. */
+export const SCREEN_ATOMS: readonly string[] = ['legal-page', 'menu-brand', 'rotate-hint', 'tilt-hud'];
+
+/** The presentation rule: Foundations, Controls, Feedback and Assets cases are atoms; screens are compositions but for SCREEN_ATOMS. */
+export function presentationGaps(cases: readonly Pick<LibraryCase, 'id' | 'group' | 'presentation'>[]): Gap[] {
+  const gap = (key: string, detail: string): Gap => ({ kind: 'presentation', key, detail });
+  return cases.flatMap(({ id, group, presentation }) => {
+    const atom = presentation === 'atom';
+    if (['Foundations', 'Controls', 'Feedback', 'Assets'].includes(group) && !atom) return [gap(id, `is in ${group}: set presentation: 'atom'`)];
+    if (group === 'Screens' && atom !== SCREEN_ATOMS.includes(id)) {
+      return [gap(id, atom ? 'is a screen: remove presentation: \'atom\', or add it to SCREEN_ATOMS with a reason' : 'is in SCREEN_ATOMS but is not an atom')];
+    }
+    return [];
+  });
+}
+
 /** A case's ledger class, a function of `presentation` and `atomLayout` (docs/ui-library.md). */
 export function catalogClass(item: Pick<LibraryCase, 'presentation' | 'atomLayout'>): string {
   return item.presentation !== 'atom' ? 'composition' : item.atomLayout === 'single-sheet' ? 'single-sheet-atom' : 'per-state-atom';
