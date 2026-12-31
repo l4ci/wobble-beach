@@ -35,7 +35,7 @@ Preset setup lives in `boot-page.ts`. Use `bootPage(page, { preset, clock, pins 
 
 | Project | Browser | Viewport | Scenarios |
 | --- | --- | --- | --- |
-| `desktop` | Chromium | 1280x800 | `@desktop` |
+| `desktop` | Chromium | 1280x800 | `@desktop`, and every title without a mark |
 | `mobile` | Chromium, Pixel 5 | 393x727 | `@mobile` |
 | `webkit` | WebKit (Playwright), `Desktop Safari` | 1280x800 | `@desktop` |
 | `webkit-mobile` | WebKit, `iPhone 13` | 390x664 | `@mobile` |

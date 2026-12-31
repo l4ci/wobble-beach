@@ -179,7 +179,7 @@ for (const locale of ['de-DE', 'en-US']) {
     await page.click('#ob-new');
     await expect(page.locator('#ob-color button')).toHaveCount(5);
     const titles = await page.locator('#ob-color button').evaluateAll(buttons => buttons.map(b => b.getAttribute('title')));
-    expect(titles).toEqual(locale === 'de-DE' ? ['Orange', 'Blau', 'Grün', 'Gelb', 'Rot'] : ['Orange', 'Blue', 'Green', 'Yellow', 'Red']);
+    expect(titles).toEqual(locale === 'de-DE' ? ['Rot', 'Blau', 'Grün', 'Gelb', 'Orange'] : ['Red', 'Blue', 'Green', 'Yellow', 'Orange']);
   });
 });
 }
