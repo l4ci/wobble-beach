@@ -38,6 +38,8 @@ export interface QuestServiceDeps {
    * first read pends, offline before any read) or the server has drawn none.
    */
   server?(profileId: string): QuestState | null | undefined;
+  /** The page plays the guest save: no other device and no server writes these boards, so this device's clock decides alone (#3165). */
+  guest?(): boolean;
   /**
    * The clock passed a daily or weekly reset while the active profile stayed open (#1549 review): the server's next period is
    * drawn and read through it (the visit). Not called at start or on activation, which tell the economy themselves.
@@ -201,7 +203,8 @@ export function createQuestService(deps: QuestServiceDeps) {
       inventory: deps.inventory(entry.id),
       intentional,
       inFlightInstanceIds: [...entry.retained].flatMap(p => p.capture?.instanceIds ?? []),
-      event: questEventAt(now)
+      event: questEventAt(now),
+      ownClock: deps.guest?.() === true
     }, CLAIM);
   }
   function scheduleRetry(entry: Entry): void {

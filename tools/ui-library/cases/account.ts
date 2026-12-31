@@ -128,6 +128,11 @@ const accountCases: LibraryCase[] = [
       { state: 'save-choice-pending', selector: '#account-status small', text: key('account.status.save-choice-pending.hint') },
       { state: 'save-choice-pending', selector: '#account-status [data-action="resolve"]:not(:disabled)', text: key('account.action.resolve'), absent: '#account-status [data-action="refresh"]' },
     ]),
+  account('account-sign-out-unsent', 'Account · a change still waits before signing out', 'The first sign-out stops with a warning when the latest change could not be sent; a second one goes through.',
+    { account: 'signed-in', accountView: { status: 'unsent-changes' }, saves: { status: 'error' } }, [
+      { state: 'unsent-changes', selector: '#account-status', text: key('account.status.unsent-changes') },
+      { state: 'unsent-changes', selector: '#account-status small', text: key('account.status.unsent-changes.hint') },
+    ]),
   account('account-code', 'Account · sign-in code field', 'The code from the mail: the field shows while a mail is on its way and after a wrong code, locks while busy, and is gone once the code is locked or expired (the form then asks for a new mail).', { account: 'signed-out' },
      [
       { state: 'code-field', selector: '#account-code-form:not([hidden]) #account-code', also: '#account-code-send', act: setView({ status: 'sent', busy: false }) },

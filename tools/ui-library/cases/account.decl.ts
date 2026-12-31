@@ -8,6 +8,7 @@ export const order = 13;
 export const caseDecls = [
   kase('account-status', 'idle', 'signed-out', 'sent', 'email', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'),
   kase('account-sign-out-refused', 'save-choice-pending'),
+  kase('account-sign-out-unsent', 'unsent-changes'),
   kase('account-code', 'code-field', 'code-wrong', 'code-locked', 'code-busy'),
   kase('account-session', 'anonymous', 'player', 'tagged', 'tagged-chosen', 'admin', 'disabled', 'invalid-link-form'),
   kase('account-form', 'send', 'resend', 'hidden'),
@@ -102,6 +103,7 @@ export const obligations: readonly Obligation[] = [
   at(M, 'control:button#admin-accounts-next', 'next account page', ['ready', 'last-page', 'loading', 'denied', 'rate-limited'], ['admin-accounts']),
   ...same(XA, 'AccountView.status', ['idle', 'signed-out', 'sent', 'email', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'], 'account status', 'account-status'),
   ...same(XA, 'AccountView.status', ['save-choice-pending'], 'logout refusal', 'account-sign-out-refused'),
+  ...same(XA, 'AccountView.status', ['unsent-changes'], 'logout warning', 'account-sign-out-unsent'),
   ...same(XA, 'AccountView.deletionStatus', ['idle', 'sent', 'error', 'unavailable', 'rate-limited', 'deleted'], 'deletion status', 'account-deletion-status'),
   at(XA, 'state:AccountSaveCandidate.source.local', 'save source', ['selection'], ['save-conflict']),
   at(XA, 'state:AccountSaveCandidate.source.account', 'save source', ['selection'], ['save-conflict']),

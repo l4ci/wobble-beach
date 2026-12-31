@@ -135,6 +135,8 @@ export const trLateScreens = {
   'screens.ownProfile.visibility': "Değiştir",
   "screens.friends.tabs": "Arkadaş listesi",
   "screens.friends.tabFriends": "Arkadaşlar",
+  "screens.friends.tabInvite": "Davet",
+  "screens.friends.inviteAction": "Arkadaş davet et",
   "screens.friends.requests": "İstekler",
   "screens.friends.requestsCount": "İstekler ({n})",
   "screens.friends.loading": "Arkadaşların yükleniyor…",

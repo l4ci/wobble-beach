@@ -58,6 +58,8 @@ interface AccountDeps {
   /** Refuse explicit logout before revoking the server session; server-ended sessions still notify onSignedOut. */
   canSignOut?(): boolean;
   onSignedOut?(): Promise<void>;
+  /** Sends pending account changes before an explicit logout; null when none stay behind, else a mark of what stays. */
+  unsentChange?(): Promise<number | null>;
   /** A successful first activation, consumed from a sign-in reply only; no identity data reaches this callback. */
   onRegistered?(): void;
   changed(): void;
@@ -127,6 +129,8 @@ export function createAccountService(d: AccountDeps): AccountService {
     get pendingConfirmation() { return !!token; }, get pendingAccount() { return token ? pendingAccount : undefined; }, get status() { return status; }, get busy() { return busy; },
     get retryAfterMs() { return retryAfterMs; }, get mailTo() { return mailOpen() ? mailTo : undefined; },
   };
+  /** The unsent change the player was warned about: a second logout with the same one goes through. */
+  let warned: number | null = null;
   async function run(kind: 'refresh' | 'login' | 'confirm' | 'logout' | 'delete-link' | 'delete', email?: string): Promise<void> {
     if (busy || api === null || (kind === 'confirm' && !token) || ((kind === 'logout' || kind === 'delete-link' || kind === 'delete') && !session) || (kind === 'delete' && !deletionToken)) return;
     if (kind === 'login') { deletionToken = null; deletionStatus = 'idle'; }
@@ -138,6 +142,10 @@ export function createAccountService(d: AccountDeps): AccountService {
     busy = true; retryAfterMs = undefined; if (deleting) deletionStatus = 'idle'; else if (kind !== 'refresh' || (status !== 'invalid-link' && status !== 'wrong-browser' && status !== 'signed-out' && !mailOpen())) status = 'idle'; d.changed();
     try {
       if (kind === 'logout' && d.canSignOut?.() === false) { status = 'save-choice-pending'; return; }
+      if (kind === 'logout') {
+        const left = await d.unsentChange?.() ?? null;
+        if (left !== null && left !== warned) { warned = left; status = 'unsent-changes'; return; }
+      }
       if (kind === 'delete' && !(await d.beforeDelete?.())) throw new Error('cloud pause not durable');
       const device = d.deviceToken?.();
       // The session's CSRF token goes with logout and deletion; the device secret with a refresh that confirms no link, and

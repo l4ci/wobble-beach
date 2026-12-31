@@ -29,6 +29,8 @@ export const frAccount = {
   "account.status.code-expired.hint": "Ce code a expiré, a déjà servi ou vient d’un autre navigateur. Demande un nouvel e-mail.",
   "account.status.save-choice-pending": "Choisis d’abord ta sauvegarde",
   "account.status.save-choice-pending.hint": "Termine le choix de sauvegarde, puis déconnecte-toi.",
+  "account.status.unsent-changes": "Dernier changement non envoyé",
+  "account.status.unsent-changes.hint": "Déconnecte-toi encore pour partir sans lui.",
   "account.status.error": "Ça n’a pas fonctionné",
   "account.status.error.hint": "Réessaie ou demande un nouveau lien.",
   "account.status.email": "Vérifie ton adresse e-mail",

@@ -135,6 +135,8 @@ export const daLateScreens = {
   'screens.ownProfile.visibility': "Skift",
   "screens.friends.tabs": "Venneliste",
   "screens.friends.tabFriends": "Venner",
+  "screens.friends.tabInvite": "Inviter",
+  "screens.friends.inviteAction": "Inviter venner",
   "screens.friends.requests": "Anmodninger",
   "screens.friends.requestsCount": "Anmodninger ({n})",
   "screens.friends.loading": "Henter dine venner …",
