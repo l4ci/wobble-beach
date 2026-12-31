@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LANGS } from '@wobble/shared/languages';
+import { LANGS } from '../../packages/shared/src/languages';
 import { openVerifiedFrame } from './verified-frame';
 
 // #3158: no help text of a match covers another one on a phone, in any language.
