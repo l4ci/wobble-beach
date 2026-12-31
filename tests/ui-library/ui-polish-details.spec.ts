@@ -48,6 +48,13 @@ test('quest coins stand at one x whatever the gold amount', async ({ page }) => 
   expect(await page.locator('.quest-line .quest-gold').first().evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
 });
 
+test('the check and the clock outside the quest rows are line drawings, not filled shapes', async ({ page }) => {
+  for (const [id, state, selector] of [['quests-home-done', 'done', '#m-quests-badge .quest-check'], ['quests-home-saving', 'saving', '#m-quests-badge .quest-saving'], ['home-event', 'event-chip', '#m-event .quest-saving']] as const) {
+    await openVerifiedFrame(page, id, state);
+    expect(await page.locator(selector).evaluate(el => [getComputedStyle(el).fill, getComputedStyle(el).stroke === 'none']), id).toEqual(['none', false]);
+  }
+});
+
 test('changing numbers use tabular digits', async ({ page }) => {
   await openVerifiedFrame(page, 'settings-zoom', 'entry');
   expect(await page.locator('#settings-zoom-value').evaluate(el => getComputedStyle(el).fontVariantNumeric)).toBe('tabular-nums');
