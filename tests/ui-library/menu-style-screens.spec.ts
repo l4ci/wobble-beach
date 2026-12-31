@@ -110,10 +110,11 @@ for (const [id, state, hosts] of [['online-lobby-spectators', 'spectators-friend
   });
 }
 
+// The sizes differ on purpose (#3224): a quest has room for a large reward, an achievement line carries a small one.
 test('quests and achievements show the same coin, first and then the number', async ({ page }) => {
   const reward = (host: string) => page.locator(host).first().evaluate(el => {
     const coin = el.querySelector('svg')!, amount = el.querySelector('[aria-hidden=true]:not(svg)')!, r = coin.getBoundingClientRect();
-    return { drawing: coin.innerHTML, size: getComputedStyle(coin).width, color: getComputedStyle(coin).color, first: r.right <= amount.getBoundingClientRect().left + 0.5, amount: /^\+\d+$/.test(amount.textContent!) };
+    return { drawing: coin.innerHTML, color: getComputedStyle(coin).color, first: r.right <= amount.getBoundingClientRect().left + 0.5, amount: /^\+\d+$/.test(amount.textContent!) };
   });
   await open(page, 'goals-tabs', 'today');
   const quest = await reward('.quest-gold');

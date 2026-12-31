@@ -8,6 +8,9 @@
 #m-quests-badge .gold-icon{flex:none;width:26.4px;height:26.4px}
 #m-quests-badge .gold-icon circle{fill:#f0a000}
 #m-quests-badge.done{background:var(--ok-fill)}
+/* The check and the saving clock are line drawings wherever they stand: the Goals badge, the quest rows and the time left on the home screen. */
+:is(.quest-check,.quest-saving){fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.quest-check{stroke-width:3.4}
 #m-quests-badge :is(.quest-check,.quest-saving){position:static;width:14px;height:14px;padding:0;border:0;border-radius:0;background:none}
 /* Gold to collect (#1680): the ink number reads at 7.1:1. */
 .tab-badge{background:#f0a000;color:var(--ink)}
@@ -57,6 +60,8 @@
 .quest-main>:is(.quest-gold,.quest-claim){width:166px}
 .quest-gold{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:700 1.4375rem/1 Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;color:var(--gold-text);white-space:nowrap}
 .quest-gold .gold-icon{flex:none;width:30px;height:30px;color:var(--ink)}
+/* One width for every amount up to +150, so the coins of a list stand in one column (#3224). */
+.quest-amount{min-width:2.4em}
 .quest-main>.quest-claim{justify-content:center;gap:6px;--ctl-h:48px;padding:0 6px;border-width:3px;font-size:1.1875rem;box-shadow:0 4px 0 var(--ink)}
 .quest-main .quest-claim .gold-icon{width:26px;height:26px}
 .quest-main>.quest-claim:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
