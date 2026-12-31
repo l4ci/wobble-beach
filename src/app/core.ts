@@ -34,7 +34,7 @@ export function createCore(host: Host): AppCore {
   const boardHook: AppCore['boardHook'] = { run: null };
   let queue: Pick<ResultQueue, 'dropProfile'> | null = null;
   const deleted: ((profileId: string) => void)[] = [];
-  const quests = createQuests({ S: host.S, repo: host.repo, reportSave: persistence.reportSave, visited: id => economy.port.activated(id), server: id => economy.port.quests(id) });
+  const quests = createQuests({ S: host.S, repo: host.repo, reportSave: persistence.reportSave, visited: id => economy.port.activated(id), server: id => economy.port.quests(id), guest: () => host.accountCloud?.repo.playsGuest() ?? true });
   const economy = createEconomyPort({
     stats: p => statsIn(host.S.stats, p.id), saveProfile: () => { persistence.saveProfile(); boardHook.run?.(); }, saveStats: id => persistence.saveStatsOf(id),
     claimQuest: (id, instanceId, opts) => quests.claimQuest(id, instanceId, opts),

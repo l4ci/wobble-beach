@@ -29,6 +29,8 @@ export const esAccount = {
   'account.status.code-expired.hint': 'El código ha caducado, ya se ha usado o es de otro navegador. Solicita otro correo.',
   'account.status.save-choice-pending': 'Elige primero tu progreso',
   'account.status.save-choice-pending.hint': 'Termina de elegir el progreso que conservarás y luego cierra sesión.',
+  "account.status.unsent-changes": "Último cambio sin guardar",
+  "account.status.unsent-changes.hint": "Cierra sesión otra vez para salir sin él.",
   'account.status.error': 'No ha funcionado',
   'account.status.error.hint': 'Inténtalo de nuevo o solicita otro enlace.',
   "account.status.email": "Comprueba tu dirección de correo",

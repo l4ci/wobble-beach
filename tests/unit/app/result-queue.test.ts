@@ -244,6 +244,22 @@ function localQueue(over: { now?: () => number; kv?: KeyValueStore; submit?: () 
 }
 
 describe('one queued local ticket owns its participants', () => {
+  it('logs an error while sending and still tries again (#3165)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const kv = memory(), timers: Array<() => void> = [], booked: string[] = [], boom = new Error('boom');
+    const submit = vi.fn(async (): Promise<Reply<MatchVerdict>> => ACCEPTED).mockRejectedValueOnce(boom);
+    const queue = createResultQueue({ kv, client: { submit, status: async () => failure(503, 'busy') }, account: () => 'a', now: () => 0,
+      schedule: (_ms, run) => { timers.push(run); }, onBooked: id => booked.push(id), onNotBooked: () => undefined, careerWon: () => undefined });
+    queue.enqueue(localEntry);
+    await queue.drain();
+    expect(warn).toHaveBeenCalledWith('Sending match results failed', boom);
+    expect(timers).toHaveLength(1);
+    timers[0]!();
+    await queue.drain();
+    expect(booked).toEqual(['p1', 'p2']);
+    warn.mockRestore();
+  });
+
   it.each(['queued', 'pending'] as const)('drains an old-format %s entry with its pending estimate and booking effect', async state => {
     const kv = memory();
     kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{
