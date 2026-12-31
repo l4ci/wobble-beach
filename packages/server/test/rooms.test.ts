@@ -417,11 +417,11 @@ describe('rooms: seats', () => {
     expect(rooms.join(code, member(), guestSeat)).toMatchObject({ role: 'guest', seat: guestSeat, peer: true });
   });
 
-  it('gives an occupied seat back only in a room with both players', () => {
+  it('gives the holder of an occupied seat that seat, also in a room with one player (#3210)', () => {
     const { rooms } = seats();
     const host = member(), created = rooms.create(host), code = codeOf(created);
-    expect(rooms.join(code, member(), seatOf(created as { seat: string }))).toMatchObject({ role: 'guest' });
-    expect(rooms.has(host)).toBe(true);
+    expect(rooms.join(code, member(), seatOf(created as { seat: string }))).toMatchObject({ role: 'host', peer: false });
+    expect(rooms.has(host)).toBe(false);
   });
 
   it('ignores a seat token for a seat that is not reserved: a first join works as before', () => {

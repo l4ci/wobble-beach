@@ -61,6 +61,23 @@ export function pushStoreContract(name: string, make: () => Promise<{ store: Pus
       expect((await store.list(a)).map(r => r.sessionHash)).toEqual(['new']);
       expect((await store.list(b)).map(r => r.sessionHash)).toEqual(['other']);
     });
+    it('deletes for a named session only while the row still has it', async () => {
+      const { store, accounts: [a] } = await make();
+      await store.save(a, 'new', sub(1), 1);
+      await store.remove(a, sub(1).endpoint, 'old');
+      expect(await store.list(a)).toHaveLength(1);
+      await store.remove(a, sub(1).endpoint, 'new');
+      expect(await store.list(a)).toEqual([]);
+    });
+    it('names those accounts that have a device for invites', async () => {
+      const { store, accounts: [a, b] } = await make();
+      const off = { enabled: true, types: { invite: false, ready: true, friend: true, tournament: true }, quiet: true };
+      await store.save(a, 's', sub(1), 1); await store.save(b, 't', { ...sub(2), settings: off }, 1);
+      expect([...await store.invitable([a, b])]).toEqual([a]);
+      await store.save(a, 's', { ...sub(1), settings: { ...off, types: { ...off.types, invite: true }, enabled: false } }, 2);
+      expect([...await store.invitable([a, b])]).toEqual([]);
+      expect([...await store.invitable([])]).toEqual([]);
+    });
     it('notes when a message reached the device', async () => {
       const { store, accounts: [a] } = await make();
       await store.save(a, 's', sub(1), 10);

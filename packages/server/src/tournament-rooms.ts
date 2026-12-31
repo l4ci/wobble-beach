@@ -111,6 +111,9 @@ function mayJoin(room: Room, who: TourWho): TourEnd | null {
 }
 
 /** Rooms and brackets of online tournaments (#2892), in memory. Every decision is the server's; the matches run between the two devices. */
+/** The longest a match is held for a message that is not answered yet: the send timeout and the way to it. */
+export const TOUR_PUSH_SENDING_MS = 10_000;
+
 export function createTournamentRooms({ now, randomInt, reserve, verify, watch, prize, message }: TournamentRoomsOptions): TournamentRooms {
   const rooms = new Map<string, Room>();
   const seats = new Map<TourConn, { room: Room; player: Player }>();
@@ -235,14 +238,17 @@ export function createTournamentRooms({ now, randomInt, reserve, verify, watch, 
     const account = p.who.account;
     if (!message || !account || p.out) return;
     const i = room.players.indexOf(p), waiting = [...room.duels].find(([m]) => m.a === i || m.b === i);
-    void message(account, kind, room.token, p.conn !== null).then(sent => {
-      if (!sent || !waiting) return;
-      const [m, d] = waiting;
-      const side = m.a === i ? 0 : 1;
-      if (room.duels.get(m) !== d || d.st !== 'ready' || d.hold[side]) return;
-      d.hold[side] = now() + TOUR_PUSH_WAIT_MS;
+    // The match is held while the message is on its way: the player must not lose before the push service has answered.
+    const side = waiting?.[0].a === i ? 0 : 1, held = waiting && !waiting[1].hold[side] ? waiting : undefined;
+    if (held) held[1].hold[side] = now() + TOUR_PUSH_SENDING_MS;
+    const answered = (sent: boolean): void => {
+      if (!held) return;
+      const [m, d] = held;
+      if (room.duels.get(m) !== d || d.st !== 'ready') return;
+      d.hold[side] = sent ? now() + TOUR_PUSH_WAIT_MS : 0;
       tell(room, bracketMsg(room));
-    }).catch(() => { console.warn('push: tournament message failed'); });
+    };
+    void message(account, kind, room.token, p.conn !== null).then(answered, () => { answered(false); console.warn('push: tournament message failed'); });
   }
   /** Follows every result: new pairs get their time to be ready, whoever gave up loses at once. `start`: the first call of a tournament. */
   function advance(room: Room, start = false): void {

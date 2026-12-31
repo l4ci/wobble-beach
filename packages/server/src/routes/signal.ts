@@ -1,4 +1,4 @@
-import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
+import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, SIGNAL_REPLACED, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, type Limits, type TurnConfig } from '../config';
 import { clientKey, signalSocketKey } from '../client-ip';
@@ -19,8 +19,11 @@ const HINT_EVERY_MS = 1000;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[]; /** False: no playtest search and no playtest room (#2982). */ playtest?: boolean; align?: boolean; stunUrls?: readonly string[]; relayMonths?: RelayMonthStore }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub, /** A guest joined the room `code` (#3210). */ guestJoined?: (hostSeat: string, code: string) => void): Rooms {
-  const told = (role: string, code: string): void => { const seat = role === 'guest' ? rooms.hostSeat(code) : undefined; if (seat) guestJoined?.(seat, code); };
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[]; /** False: no playtest search and no playtest room (#2982). */ playtest?: boolean; align?: boolean; stunUrls?: readonly string[]; relayMonths?: RelayMonthStore }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub, /** A new guest joined a room (#3210): resolves how long to wait for a host who was sent a message, else 0. */ guestJoined?: (hostSeat: string) => Promise<number>): Rooms {
+  const told = (role: string, code: string): Promise<number> => {
+    const seat = role === 'guest' ? rooms.hostSeat(code) : undefined;
+    return (seat && guestJoined ? guestJoined(seat) : Promise.resolve(0)).catch(() => { console.warn('push: room message failed'); return 0; });
+  };
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
@@ -118,7 +121,12 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     const release = reservations.get(req)!;
     reservations.delete(req);
     const closed = admission.upgraded();
-    const member: Member = { address: ipKey, send: msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES) };
+    const write: Member['send'] = msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES);
+    // What comes while a reply waits (`hold`) is sent after it (`resume`).
+    let held: Parameters<Member['send']>[0][] | null = null;
+    const member: Member = { address: ipKey, send: msg => { if (held) held.push(msg); else write(msg); }, replaced: () => socket.close(SIGNAL_REPLACED, 'replaced') };
+    const hold = (): void => { held ??= []; };
+    const resume = (reply: () => void): void => { const queued = held ?? []; held = null; reply(); queued.forEach(write); };
     const live: Live = { socket, alive: true, lastMessage: clock.now() };
     sockets.set(member, live);
     if (clock.stunUrls?.length) member.send({ t: 'stun', urls: [...clock.stunUrls] });   // before any pairing: a client needs it for its first connection
@@ -146,9 +154,21 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
         case 'join': {
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member, msg.seat, msg.turnUser);
-          if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, peer: r.peer, ...(r.wait ? { wait: r.wait } : {}), ...(rooms.chooses(member) ? choice : {}), ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
+          if ('error' in r) { fail(r.error); break; }
+          const code = msg.code.toUpperCase();
+          const joined = (wait: number | undefined): void => member.send({ t: 'joined', code, role: r.role, seat: r.seat, peer: r.peer, ...(wait ? { wait } : {}), ...(rooms.chooses(member) ? choice : {}), ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
           // A player who comes back sends the seat: that is no new guest.
-          if (!('error' in r) && msg.seat === undefined) told(r.role, msg.code.toUpperCase());
+          const asked = msg.seat === undefined ? told(r.role, code) : undefined;
+          if (!r.hostAway) { joined(r.wait); break; }
+          // The reply says how long to wait, so it follows the message; what the room sends meanwhile follows the reply.
+          hold();
+          void (asked ?? Promise.resolve(0)).then(wait => {
+            const stays = rooms.awaitHost(member, wait);
+            resume(() => {
+              if (stays && !wait) { rooms.leave(member); fail('not-found'); }
+              else joined(wait);
+            });
+          }).catch((e: unknown) => { socketFailed('signal', socket, e); });
           break;
         }
         case 'quick': {
@@ -157,7 +177,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           const r = rooms.quick(member, msg.build, ipKey, msg.turnUser, msg.playlist, msg.playtest);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
-          else { member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) }); told(r.role, r.code); }
+          else { member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) }); void told(r.role, r.code); }
           break;
         }
         case 'ranked': {

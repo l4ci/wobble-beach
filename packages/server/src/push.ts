@@ -11,15 +11,17 @@ export const PUSH_HOSTS_MAX = 5_000, PUSH_HOST_MS = 60 * 60_000;
 /** Remembered "already told" keys. */
 const TOLD_MAX = 20_000;
 export const PUSH_QUIET_FROM = 22, PUSH_QUIET_TO = 8;
-/** Invites: one message per sender and receiver within this time, and so many per receiver and hour over all senders. */
-export const PUSH_INVITE_PAUSE_MS = 180_000, PUSH_INVITES_PER_HOUR = 10;
+/** Invites: one message per sender and receiver within this time, so many per pair and hour, and so many per receiver and hour over all senders. */
+export const PUSH_INVITE_PAUSE_MS = 180_000, PUSH_INVITES_PER_PAIR_HOUR = 3, PUSH_INVITES_PER_HOUR = 10;
+/** "Your game is ready": how long a guest waits after a message, and how many messages one room sends. */
+export const PUSH_READY_WAIT_MS = 180_000, PUSH_READY_PER_ROOM = 3;
 
 interface Kind extends PushSendOptions { switch: PushSwitch | null; /** The same sender or room is told once within this time. */ once: number }
 const DAY = 86_400;
 /** Per type: its switch, how long it is worth delivering, and its limit. */
 const KINDS: Record<PushType, Kind> = {
   invite: { switch: 'invite', ttl: 180, urgent: true, once: PUSH_INVITE_PAUSE_MS },
-  ready: { switch: 'ready', ttl: 180, urgent: true, once: PUSH_HOST_MS },
+  ready: { switch: 'ready', ttl: 180, urgent: true, once: 0 },
   'friend-request': { switch: 'friend', ttl: DAY, urgent: false, once: DAY * 1000 },
   'friend-accepted': { switch: 'friend', ttl: DAY, urgent: false, once: DAY * 1000 },
   'tournament-start': { switch: 'tournament', ttl: 180, urgent: true, once: 0 },
@@ -48,8 +50,11 @@ export interface Push {
   test(row: PushRow): void;
   /** `accountId` opened the room whose host seat is `seat`. */
   hosting(seat: string, accountId: string): void;
-  /** A guest joined the room `code` with the host seat `seat`. */
-  guestJoined(seat: string, code: string): Promise<boolean>;
+  /**
+   * A new guest joined the room with the host seat `seat`: a message goes to the host, unless one went out in the last
+   * `PUSH_READY_WAIT_MS`. Resolves how long the guest waits for the host; 0 when no message is on its way.
+   */
+  guestJoined(seat: string): Promise<number>;
   /** Waits until the queue is empty (tests and shutdown). */
   idle(): Promise<void>;
 }
@@ -85,7 +90,7 @@ export interface PushOptions {
 
 export function createPush({ store, now, presence, web }: PushOptions): Push {
   const told = new Map<string, number>();
-  const hosts = new Map<string, { account: string; until: number }>();
+  const hosts = new Map<string, { account: string; until: number; sent: number; waitUntil: number; sending?: Promise<void> }>();
   const queue: (() => Promise<void>)[] = [];
   let running = 0, waiting: (() => void)[] = [];
   /** Oldest first out, so neither table grows without a bound. */
@@ -119,17 +124,18 @@ export function createPush({ store, now, presence, web }: PushOptions): Push {
     });
     pump();
   });
-  /** When each receiver was invited by message within the last hour. */
+  /** When invite messages went out in the last hour, by receiver and by `receiver sender`. */
   const invited = new Map<string, number[]>();
-  const invitesOf = (accountId: string): number[] => (invited.get(accountId) ?? []).filter(at => now() - at < 3_600_000);
-  const paused = (accountId: string, note: PushNote, key: string | null): boolean =>
-    (!!key && (told.get(key) ?? 0) > now()) || (note.type === 'invite' && invitesOf(accountId).length >= PUSH_INVITES_PER_HOUR);
+  const invitesOf = (key: string): number[] => (invited.get(key) ?? []).filter(at => now() - at < 3_600_000);
+  const paused = (accountId: string, note: PushNote, key: string | null, from?: string): boolean =>
+    (!!key && (told.get(key) ?? 0) > now()) || (note.type === 'invite'
+      && (invitesOf(accountId).length >= PUSH_INVITES_PER_HOUR || invitesOf(`${accountId} ${from}`).length >= PUSH_INVITES_PER_PAIR_HOUR));
   const plan: Push['plan'] = async (accountId, note, from) => {
     const kind = KINDS[note.type];
     const open = (): boolean => presence.watching(accountId) || presence.inMatch(accountId);
     if (!web || open()) return null;
     const key = kind.once && from !== undefined ? `${accountId} ${note.type} ${from}` : null;
-    if (paused(accountId, note, key)) return null;
+    if (paused(accountId, note, key, from)) return null;
     let rows: PushRow[];
     try { rows = await store.list(accountId); } catch { console.warn(JSON.stringify({ event: 'push-plan-failed' })); return null; }
     // A tournament that the player is in is the one exception to the quiet hours.
@@ -138,9 +144,9 @@ export function createPush({ store, now, presence, web }: PushOptions): Push {
     if (!wanted.length || open()) return null;
     return async () => {
       // Checked again: another message may have gone out since the plan.
-      if (paused(accountId, note, key)) return false;
+      if (paused(accountId, note, key, from)) return false;
       if (key) remember(told, key, now() + kind.once, TOLD_MAX);
-      if (note.type === 'invite') remember(invited, accountId, [...invitesOf(accountId), now()], TOLD_MAX);
+      if (note.type === 'invite') for (const k of [accountId, `${accountId} ${from}`]) remember(invited, k, [...invitesOf(k), now()], TOLD_MAX);
       return (await Promise.all(wanted.map(row => enqueue(row, note)))).some(Boolean);
     };
   };
@@ -151,10 +157,21 @@ export function createPush({ store, now, presence, web }: PushOptions): Push {
     plan,
     notify,
     test: row => { void enqueue(row, { type: 'test', path: '/' }); },
-    hosting(seat, accountId) { if (web) remember(hosts, seat, { account: accountId, until: now() + PUSH_HOST_MS }, PUSH_HOSTS_MAX); },
-    async guestJoined(seat, code) {
+    hosting(seat, accountId) {
+      if (!web) return;
+      const known = hosts.get(seat);
+      remember(hosts, seat, { sent: 0, waitUntil: 0, ...(known?.account === accountId ? known : {}), account: accountId, until: now() + PUSH_HOST_MS }, PUSH_HOSTS_MAX);
+    },
+    async guestJoined(seat) {
       const host = hosts.get(seat);
-      return !!host && host.until > now() && notify(host.account, { type: 'ready', path: '/#push=ready' }, code);
+      if (!host || host.until <= now()) return 0;
+      if (host.waitUntil <= now() && host.sent < PUSH_READY_PER_ROOM) {
+        host.sending ??= notify(host.account, { type: 'ready', path: '/#push=ready' }).then(accepted => {
+          if (accepted) { host.sent++; host.waitUntil = now() + PUSH_READY_WAIT_MS; }
+        }).finally(() => { delete host.sending; });
+        await host.sending;
+      }
+      return Math.max(0, host.waitUntil - now());
     },
     idle: () => new Promise<void>(done => { if (!running && !queue.length) done(); else waiting.push(done); }),
   };

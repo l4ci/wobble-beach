@@ -36,7 +36,7 @@ const wire = (r: FriendsReply): FriendsReply => {
  * path reads as no request (404 `no-request`) without a store call. The search (#3067) answers an empty list for every text that
  * finds nobody, and its text reaches no log (`quietErrors`).
  */
-export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence, push?: Pick<Push, 'enabled' | 'plan'>): void {
+export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends' | 'push'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence, push?: Pick<Push, 'enabled' | 'plan'>): void {
   const store = deps.store.friends;
   /**
    * Over the presence socket (#2327, AC-6): the other player hears `event` and reads its list again; after a friendship began or
@@ -69,7 +69,12 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
 
   app.get(ROUTES.friendsRead.path, options, async (req, reply) => {
     const { proof } = await admit(req, reply, read);
-    return wire(await store.list(proof.accountId));
+    const list = wire(await store.list(proof.accountId));
+    if (!push?.enabled || !list.friends.length) return list;
+    const ids = await store.friendPublicIds(proof.accountId);
+    const reachable = await deps.store.push.invitable([...ids.keys()]);
+    const invitable = new Set([...reachable].map(id => ids.get(id)));
+    return { ...list, friends: list.friends.map(f => ({ ...f, offlineInvite: invitable.has(f.publicId) })) };
   });
   app.post(ROUTES.friendSearch.path, { ...options, config: { ...options.config, quietErrors: true } }, async (req, reply) => {
     const { proof } = await admit(req, reply, search);

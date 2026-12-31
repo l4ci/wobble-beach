@@ -44,7 +44,7 @@ export function pushRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecr
     const saved = await store.save(proof.accountId, proof.sessionHash, { ...body, endpoint }, app.now());
     // A sign-out ends the session first and then deletes the rows: a save that ran beside it takes its row back.
     if (saved !== 'no-account' && deps.auth && !(await deps.auth.store.session(proof.sessionHash, app.now(), idleMs, app.now, false))) {
-      await store.remove(proof.accountId, endpoint);
+      await store.remove(proof.accountId, endpoint, proof.sessionHash);
       return reply.code(401).send({ error: 'unauthorized' });
     }
     return saved === 'no-account' ? reply.code(401).send({ error: 'unauthorized' }) : saved;

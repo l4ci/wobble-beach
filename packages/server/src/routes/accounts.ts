@@ -110,7 +110,13 @@ export function accountsRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     await auth!.store.touch(s.accountId,now());
     return reply.code(204).send();
   });
-  app.post(ROUTES.accountLogout.path, { config:{rateLimit:false} }, async(req,reply) => {
+  /** A sign-out with a session that has expired is refused, and still ends what belongs to that session. */
+  const cleanExpired = async (req: FastifyRequest, _reply: unknown, refused: Error): Promise<void> => {
+    const old=cookieSecret(req);
+    if (!old||(refused as {status?:number}).status!==401||req.headers['x-csrf-token']!==hash('csrf:'+old)) return;
+    app.accountGuard.requireOrigin(req); await signedOut(hash(old));
+  };
+  app.post(ROUTES.accountLogout.path, { config:{rateLimit:false}, onError:cleanExpired }, async(req,reply) => {
     await app.accountGuard.requireSession(req);
     const secret=cookieSecret(req)!;
     await auth!.store.revoke(hash(secret)); await signedOut(hash(secret)); return reply.header('Set-Cookie',cookie('',0)).code(204).send();
