@@ -5,7 +5,7 @@ export const trMenu = {
   "menu.back": "← Geri",
   "menu.player": "Oyuncu",
   "menu.chip.taken": " (diğer oyuncuda)",
-  "menu.twoPlayerLock": "1’e 1 için tablet, klavye ya da kumanda gerekir",
+  "menu.twoPlayerLock": "İki kişi için tablet, klavye ya da kumanda gerekir",
   "menu.diff.0": "Kolay",
   "menu.diff.1": "Orta",
   "menu.diff.2": "Zor",

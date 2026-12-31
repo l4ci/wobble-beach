@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, decodeSettings, encodeSettings } from '../../../src/storage/settings-codec';
-import { againMode, firstMatchDue, recordPlay } from '../../../src/profile/play-history';
+import { againMode, firstMatchDue, needsTwoPeople, recordPlay } from '../../../src/profile/play-history';
 
 const history = (lastPlayedMode: ReturnType<typeof defaultSettings>['lastPlayedMode'], playCounts = {}) => ({ ...defaultSettings(), lastPlayedMode, playCounts: { ...defaultSettings().playCounts, ...playCounts } });
 
@@ -16,6 +16,10 @@ describe('again: the mode the home screen repeats (#3080)', () => {
     expect(againMode(history('2p', { '2p': 1, bot: 9 }), { twoPlayers: false })).toBeNull();
     expect(againMode(history('career', { career: 1, bot: 9 }), { career: false })).toBeNull();
     expect(againMode(history('bot', { bot: 1 }), { career: false, twoPlayers: false })).toBe('bot');
+    expect(againMode(history('tournament', { tournament: 1, bot: 9 }), { twoPlayers: false })).toBeNull();
+  });
+  it('locks exactly the modes that two people play on one device (#3164)', () => {
+    expect(['2p', 'tournament', 'bot', 'bots', 'online', 'career'].filter(needsTwoPeople)).toEqual(['2p', 'tournament']);
   });
   it('is none after the weekly event, which has its own button', () => {
     expect(againMode(history('event', { event: 1, tournament: 6 }))).toBeNull();

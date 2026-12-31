@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { allowLocalModes, openPlay } from './menu-entry';
 import { stubApi } from '../support/cloud-api';
 
 async function boot(page: Page, preset: keyof typeof PRESETS = 'player') {
@@ -23,6 +23,7 @@ async function settingsRoundTrip(page: Page, source: string) {
 
 test('settings return preserves Play, unfinished setup and tournament bracket @desktop @mobile', async ({ page }) => {
   await boot(page, 'tournament');
+  await allowLocalModes(page);
   await settingsRoundTrip(page, '#m-step1');
   await openPlay(page); await finishAnimations(page);
   await settingsRoundTrip(page, '#m-sub');
@@ -99,7 +100,7 @@ test('account link arriving while Settings is open from the main menu returns to
 test.describe('tournament setup ribbon returns', () => {
   test.use({ locale: 'de-DE' });
   for (const back of ['button', 'Escape'] as const) test(`tournament setup restores its ribbon after Settings, language and profile by ${back} @desktop @mobile`, async ({ page }) => {
-    await boot(page, 'tournament'); await openPlay(page);
+    await boot(page, 'tournament'); await allowLocalModes(page); await openPlay(page);
     await clickTile(page, '.modebtn[data-mode="tournament"]'); await finishAnimations(page);
     // The tournament fixture starts with four guests; attach the host to exercise the real Edit route.
     await page.locator('#t-players > .slot').first().getByRole('button', { name: 'Volker', exact: true }).click();

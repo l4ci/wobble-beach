@@ -9,7 +9,7 @@ import { en } from '../../src/i18n/lang/en';
 import { es } from '../../src/i18n/lang/es';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';
-import { dismissFullscreenOffer, openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice, settleHome } from './menu-entry';
+import { allowLocalModes, dismissFullscreenOffer, openPlay, pickSetupInput, readSetupInputChoice, setupInputChoice, settleHome } from './menu-entry';
 import { finishOnboarding, onboard, submitOnboarding } from '../support/onboarding';
 
 // Smoke flow on the production build with the real clock (no determinism script).
@@ -656,6 +656,7 @@ for (const available of [true, false]) {
     await page.click('#settings-tab-input');
     await check('8');
     await page.click('#m-settings-back');
+    await allowLocalModes(page);
     await openPlay(page);
     await clickTile(page, '.modebtn[data-mode="tournament"]');
     await expect(tiltSlider(page)).toHaveCount(0);

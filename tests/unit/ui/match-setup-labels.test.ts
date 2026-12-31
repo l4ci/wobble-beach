@@ -37,7 +37,7 @@ describe('match setup: header with participant labels', () => {
     expect(html).toMatch(/<span class="pname"><span class="inline-icon flag-icon" data-icon="flag:AT">[^]*?<\/span><b>Anna<\/b><\/span><small>Lv 5<\/small>/);
     expect(html).toMatch(/<span class="pname"><span class="inline-icon" data-icon="achievement:robot">[^]*?<\/span><b>Bob<\/b><\/span><small>Schwer<\/small>/);
     expect(html).not.toMatch(/[\u{1F1E6}-\u{1F1FF}\u{1F916}]/u);
-    expect(html).toContain('aria-label="Anna, Land: Österreich, Stufe 5"');
+    expect(html).toContain('aria-label="Anna, Land: Österreich, Level 5"');
   });
   it('shows the level of the server XP while the economy is live (#1983)', () => {
     const html = (mounted(false, 'start', [], false, 99).get('m-vs') as unknown as { html: string }).html;
@@ -46,7 +46,7 @@ describe('match setup: header with participant labels', () => {
   it('purist hides the level in text and spoken label; the flag stays', () => {
     const html = header(true);
     expect(html).toMatch(/data-icon="flag:AT"[^]*Anna/);
-    expect(html).not.toMatch(/Lv|Stufe/);
+    expect(html).not.toMatch(/Lv|Level/);
   });
 });
 

@@ -6,7 +6,7 @@ export const daMenu = {
   'menu.back': "← Tilbage",
   'menu.player': "Spiller",
   'menu.chip.taken': " (optaget af den anden spiller)",
-  'menu.twoPlayerLock': "1 mod 1 kræver en tablet, et tastatur eller en controller",
+  'menu.twoPlayerLock': "To spillere kræver en tablet, et tastatur eller en controller",
   // bot levels
   'menu.diff.0': "Let",
   'menu.diff.1': "Mellem",
@@ -14,8 +14,8 @@ export const daMenu = {
   'menu.diff.unavailable': "Sværhedsgrad ikke tilgængelig",
   'participant.level': "Lv {n}",
   'participant.level.unknown': "Lv —",
-  'participant.level.say': "niveau {n}",
-  'participant.level.say.unknown': "niveau ikke tilgængeligt",
+  'participant.level.say': "level {n}",
+  'participant.level.say.unknown': "level ikke tilgængeligt",
   'participant.country.say': "land: {country}",
   'participant.country.say.unknown': "land ukendt",
   // main menu
