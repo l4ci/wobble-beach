@@ -198,6 +198,18 @@ try {
     assert.equal(await page.locator('h1').textContent(), title);
     assert.equal(await page.locator('script').count(), 0, `${path} needs no script`);
   }
+  // Home screen app (#3209): worker and manifest are revalidated, the icons live like the other fixed names.
+  for (const [path, type] of [['/sw.js', /javascript/], ['/manifest.webmanifest', /^application\/manifest\+json/]]) {
+    const res = await fetch(`${origin}${path}`);
+    assert.equal(res.status, 200, `${path} is served`);
+    assert.match(res.headers.get('content-type'), type);
+    assert.equal(res.headers.get('cache-control'), 'no-cache');
+  }
+  for (const path of ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png']) {
+    const res = await fetch(`${origin}${path}`);
+    assert.equal(res.headers.get('content-type'), 'image/png', `${path} is served`);
+    assert.equal(res.headers.get('cache-control'), 'public, max-age=86400, must-revalidate');
+  }
   // robots.txt and sitemap.xml (#2129): served as files with the static cache header, not as the 404 page.
   const robots = await fetch(`${origin}/robots.txt`);
   assert.equal(robots.status, 200, '/robots.txt is served');

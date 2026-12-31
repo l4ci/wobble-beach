@@ -70,8 +70,14 @@
 	@legal path /impressum/ /datenschutz/ /imprint/ /privacy/ /impressum/index.html /datenschutz/index.html /imprint/index.html /privacy/index.html
 	header @legal Cache-Control "no-cache"
 
+	# Home screen app (#3209): the service worker and the manifest are revalidated, so a change applies at the next start.
+	@app path /sw.js /manifest.webmanifest
+	header @app Cache-Control "no-cache"
+	# Not every image knows the .webmanifest type.
+	header /manifest.webmanifest Content-Type application/manifest+json
+
 	# robots.txt and sitemap.xml (#2129) like the other fixed names: one day, then revalidated.
-	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png /robots.txt /sitemap.xml
+	@static path /og-image.png /favicon.svg /favicon-32.png /apple-touch-icon.png /icon-192.png /icon-512.png /icon-maskable-512.png /robots.txt /sitemap.xml
 	header @static Cache-Control "public, max-age=86400, must-revalidate"
 
 	# The image holds a .br file next to each text file (scripts/precompress.mjs); other browsers are packed by `encode`.
