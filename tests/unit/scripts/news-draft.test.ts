@@ -116,9 +116,9 @@ describe('draftEntry edge cases', () => {
     expect(e.en.body).toBe(`## Fixed\n\n- ${EN_GENERIC}`);
     expect(e.en.extract).toBe(EN_GENERIC);
   });
-  it('keeps German history headings in the public sections', () => {
+  it('keeps German history headings in the public sections, and adds no generic line without internal work', () => {
     const e = draftEntry(parseNewestSection('## v1.0.0 — 2026-01-01\n\nHi.\n\n### Neu\n\n- Hut.\n\n### Verbessert\n\n- Ball.\n'));
-    expect(e.en.body).toBe(`## New\n\n- Hut\n\n## Improved\n\n- Ball\n\n## Fixed\n\n- ${EN_GENERIC}`);
+    expect(e.en.body).toBe(`## New\n\n- Hut\n\n## Improved\n\n- Ball`);
   });
 });
 

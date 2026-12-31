@@ -80,12 +80,13 @@ function trimExtract(intro, lang, max = 140) {
 }
 
 export function draftEntry(parsed) {
-  const { version, date, intro, sections } = parsed;
+  const { version, date, intro, sections, internal } = parsed;
   const headline = (lang) => `Version ${version}: ${SUMMARY_PLACEHOLDER[lang]}`;
   const body = (lang) => {
-    // collapseInternal filters and shortens each section; the generic line is always the last Fixed bullet.
-    const kept = Object.fromEntries(SECTION_NAMES.map((n) => [n, collapseInternal(sections[n], lang).filter((i) => i !== GENERIC[lang])]));
-    kept.Fixed.push(GENERIC[lang]);
+    // collapseInternal filters and shortens each section. The generic line is the last Fixed bullet, and only when the release has such work.
+    const collapsed = SECTION_NAMES.map((n) => [n, collapseInternal(sections[n], lang)]);
+    const kept = Object.fromEntries(collapsed.map(([n, items]) => [n, items.filter((i) => i !== GENERIC[lang])]));
+    if (internal.length || collapsed.some(([, items]) => items.includes(GENERIC[lang]))) kept.Fixed.push(GENERIC[lang]);
     return SECTION_NAMES.filter((n) => kept[n].length)
       .map((n) => `## ${HEADINGS[lang][n]}\n\n${kept[n].map((i) => `- ${i}`).join('\n')}`).join('\n\n');
   };
