@@ -172,6 +172,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       origin = last = opener; from = nextFrom; selectedId = profiles()[0]?.id ?? null;
       ctx.router.show(QUESTS_DEF.id);
       achievementsOpened = false;
+      list.closeHelp();
       tab = nextTab ?? openingTab(goalClaims(ctx, selected(), from === 'pause'));
       render();
       const initial = el.querySelector<HTMLElement>('#quest-profile')

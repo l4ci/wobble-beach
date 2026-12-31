@@ -11,56 +11,52 @@ import { itemLabel } from '../../src/ui/item-label';
 import { questGoalKey } from '../../src/ui/text-keys';
 
 // Kept apart from quests.spec.ts: this file measures the layout of the library cases at phone and desktop width, quests.spec.ts drives the quest behaviour.
-// #3085: desktop shows each quest as one 54px row of the card; at 700px and below the progress moves under the name.
+// #3179: each quest is a row of the card with the bar under the name and the gold on the right; a narrow card takes smaller sizes.
 async function open(page: Page, id: string, viewport: string, locale?: Lang) {
   await navigateCase(page, id, { query: `&verify=on&viewport=${viewport}${locale ? `&locale=${locale}` : ''}` });
   await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
   return page.frameLocator('iframe[title="Production UI preview"]');
 }
 
-type Facts = { need: number; have: number; lines: number; font: number; line: number; spread: number; outside: boolean; clipped: boolean; ellipsis: string; text: string; hidden: string | null; under: boolean; barLeft: number; nameLeft: number; countRight: number; progRight: number };
+type Facts = { lines: number; line: number; quiet: boolean; outside: boolean; clipped: boolean; text: string; hidden: string | null; barUnder: boolean; goldRight: boolean };
 const measure = (frame: ReturnType<Page['frameLocator']>): Promise<Facts[]> => frame.locator('.quest-line').evaluateAll(rows => rows.map(row => {
-  const q = <T extends HTMLElement>(s: string) => row.querySelector<T>(s)!, main = q('.quest-main'), name = q('.quest-name'), prog = q('.quest-prog'), bar = q('.quest-progress'), count = q('.quest-count');
-  const box = main.getBoundingClientRect(), n = name.getBoundingClientRect(), p = prog.getBoundingClientRect();
-  // Icon, name, gold and help always share the first line; on desktop the progress block does too.
-  const first = [...main.children].filter(c => c !== prog).map(c => c.getBoundingClientRect());
+  const q = <T extends Element>(s: string) => row.querySelector<T>(s)!, main = q<HTMLElement>('.quest-main'), name = q<HTMLElement>('.quest-name'), bar = row.querySelector('.quest-progress');
+  const box = main.getBoundingClientRect(), n = name.getBoundingClientRect(), end = q('.quest-gold, .quest-claim').getBoundingClientRect();
   const z = Number.parseFloat(getComputedStyle(row.closest('#menu')!).zoom) || 1;   // rects are in window pixels, computed lengths in the menu's own (#2584)
-  const centres = [...first, ...(p.top < n.bottom - 1 ? [p] : [])].map(r => r.top + r.height / 2);
   return {
-    need: name.scrollWidth, have: name.clientWidth, lines: Math.round(n.height / (parseFloat(getComputedStyle(name).lineHeight) * z)), font: parseFloat(getComputedStyle(name).fontSize), line: row.getBoundingClientRect().height, spread: Math.max(...centres) - Math.min(...centres),
-    outside: [...main.children].some(c => { const r = c.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1; }),
-    clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight, ellipsis: getComputedStyle(name).textOverflow, text: name.textContent ?? '', hidden: q('.quest-ico').getAttribute('aria-hidden'),
-    under: p.top >= n.bottom - 1, barLeft: bar.getBoundingClientRect().left, nameLeft: n.left, countRight: count.getBoundingClientRect().right, progRight: p.right,
+    lines: Math.round(n.height / (parseFloat(getComputedStyle(name).lineHeight) * z)), line: row.getBoundingClientRect().height,
+    quiet: ['credited', 'complete-pending', 'ended'].includes((row as HTMLElement).dataset.questStatus!),
+    outside: [...main.querySelectorAll('.quest-dot, .quest-name, .quest-progress, .quest-gold, .quest-claim')].some(c => { const r = c.getBoundingClientRect(); return r.right > box.right + 1 || r.left < box.left - 1; }),
+    clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight, text: name.textContent ?? '', hidden: q('.quest-dot svg').closest('[aria-hidden]')?.getAttribute('aria-hidden') ?? null,
+    barUnder: !bar || bar.getBoundingClientRect().top >= n.bottom - 1, goldRight: end.left >= n.right - 1,
   };
 }));
 
 for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
-  test(`desktop: every quest is one row: ${id}`, async ({ page }) => {
+  test(`desktop: bar under the name, gold on the right: ${id}`, async ({ page }) => {
     const frame = await open(page, id, '1280x800');
     const facts = await measure(frame), k = await menuScale(frame);
     expect(facts.length).toBeGreaterThan(0);
     for (const f of facts) {
-      // The row of the menu style, times the menu factor (#2725).
-      expectPx(f.line, 54, k, f.text);
-      // Sub-pixel layout can move a centre by up to 1px; more means a part has left the line.
-      expect(f.spread).toBeLessThanOrEqual(1);
-      expect(f.under, 'progress stays on the line').toBe(false);
+      // The row sizes of the calm list (#3179), times the menu factor (#2725); a finished row is lower.
+      if (f.lines === 1) expectPx(f.line, f.quiet ? 54 : 76, k, f.text);
+      expect(f.barUnder, f.text).toBe(true);
+      expect(f.goldRight, f.text).toBe(true);
       expect(f.outside).toBe(false);
       expect(f.hidden).toBe('true');
     }
   });
 }
-
 // #2725: the quest screen has no desktop sizes of its own; like every menu screen it takes the menu factor (#2584).
 // Font sizes are read in window pixels: a computed size is in the menu's own lengths, so it is multiplied by the menu zoom.
 type Scale = { width: number; name: number; count: number; bar: number; gold: number; help: number; tab: number; reset: number };
 const scaleOf = (frame: ReturnType<Page['frameLocator']>): Promise<Scale> => frame.locator('#m-quests-screen').evaluate(card => {
   const z = Number.parseFloat(getComputedStyle(card.closest('#menu')!).zoom) || 1;
   const font = (s: string) => parseFloat(getComputedStyle(card.querySelector(s)!).fontSize) * z, height = (s: string) => card.querySelector(s)!.getBoundingClientRect().height;
-  return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, tab: font('[role=tab]'), name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-help .helpbtn'), reset: font('.quest-reset') };
+  return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, tab: font('[role=tab]'), name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-info'), reset: font('.quest-reset') };
 });
-// The sizes at factor 1: name 16px, numbers 13px, bar 6px, gold 13px, help button 32px, tabs 15px, reset line 13px, card 720px.
-const BASE = { name: 16, count: 13, bar: 6, gold: 13, help: 32, tab: 15, reset: 13, width: 720 } as const;
+// The sizes at factor 1: name 17px, numbers 18px, bar 14px, gold 23px, help mark 18px, tabs 15px, reset line 14px, card 720px.
+const BASE = { name: 17, count: 18, bar: 14, gold: 23, help: 18, tab: 15, reset: 14, width: 720 } as const;
 test('desktop: the quest screen takes the menu factor and matches the achievements tab', async ({ page }) => {
   await page.setViewportSize({ width: 2700, height: 1600 });
   for (const [viewport, factor] of [['1280x800', 1.2], ['1920x1080', 1.48], ['2560x1440', 1.8]] as const) {
@@ -100,21 +96,21 @@ test('desktop: the refusal of a claim scales with the lines', async ({ page }) =
     const offline = await open(page, 'quests-claim-offline', viewport);
     await expect(page.locator('#viewport')).toHaveValue(viewport);
     const claim = offline.locator('#m-quests-screen button.ach-claim:disabled').first();
-    expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(40 * unit, 1);
-    expect(await claim.evaluate(el => parseFloat(getComputedStyle(el).fontSize) * (Number.parseFloat(getComputedStyle(el.closest('#menu')!).zoom) || 1)), `offline claim text at ${viewport}`).toBeCloseTo(15 * unit, 1);
+    expect(await claim.evaluate(el => el.getBoundingClientRect().height), `offline claim at ${viewport}`).toBeCloseTo(48 * unit, 1);
+    expect(await claim.evaluate(el => parseFloat(getComputedStyle(el).fontSize) * (Number.parseFloat(getComputedStyle(el.closest('#menu')!).zoom) || 1)), `offline claim text at ${viewport}`).toBeCloseTo(19 * unit, 1);
   }
 });
 test('small desktop 900x600 keeps today\'s sizes', async ({ page }) => {
   const at = await scaleOf(await open(page, 'quests-daily-in-progress-mobile', '900x600'));
   for (const key of Object.keys(BASE) as (keyof typeof BASE)[]) expect(at[key], key).toBeCloseTo(BASE[key], 1);
 });
-test('the deadline of an event quest is 12px times the menu factor, smaller than the quest name', async ({ page }) => {
+test('the deadline of an event quest is 13px times the menu factor, smaller than the quest name', async ({ page }) => {
   await page.setViewportSize({ width: 2100, height: 1300 });
   for (const [viewport, factor] of [['390x844', 1], ['900x600', 1], ['1920x1080', 1.48]] as const) {
     const frame = await open(page, 'quests-event-open', viewport);
     const size = (selector: string) => frame.locator(`#m-quests-screen ${selector}`).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     const deadline = await size('.quest-event-ends');
-    expect(deadline * await menuScale(frame), viewport).toBeCloseTo(12 * factor, 1);
+    expect(deadline * await menuScale(frame), viewport).toBeCloseTo(13 * factor, 1);
     expect(deadline, `${viewport}: smaller than the quest name`).toBeLessThan(await size('.quest-name'));
   }
 });
@@ -129,12 +125,9 @@ for (const viewport of ['1280x800', '2560x1440']) {
         await expect(page.locator('#viewport'), 'the catalog took the viewport').toHaveValue(viewport);
         for (const f of await measure(frame)) {
           expect(f.outside, `${locale} ${id}: ${f.text}`).toBe(false);
-          expect(f.spread, `${locale} ${id}: ${f.text} stays on its line`).toBeLessThanOrEqual(1);
-          expect(f.under, `${locale} ${id}: progress stays on the line`).toBe(false);
-          // A name stays on one line above 700px: a long one shrinks to 12px and only then ends in the ellipsis (#1377; only phones wrap it).
-          expect(f.lines, `${locale} ${id}: ${f.text}`).toBe(1);
-          if (id === 'quests-normal-names') expect(f.clipped, `${locale}: ${f.text} is cut at ${f.font}px`).toBe(false);
-          else if (f.clipped) expect(f.font, `${locale} ${id}: ${f.text} cut before it shrank`).toBe(12);
+          expect(f.barUnder, `${locale} ${id}: ${f.text}`).toBe(true);
+          expect(f.clipped, `${locale} ${id}: ${f.text} is cut`).toBe(false);
+          expect(f.lines, `${locale} ${id}: ${f.text}`).toBeLessThanOrEqual(2);
         }
         const tabs = await frame.locator('#m-quests-screen #goals-tabs [role=tab]').evaluateAll(els => els.map(el => {
           const range = document.createRange(); range.selectNodeContents(el);
@@ -150,17 +143,14 @@ for (const viewport of ['1280x800', '2560x1440']) {
 
 for (const viewport of ['390x844', '320x568']) {
   for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-weekly-credited-mobile', 'quests-custom-long']) {
-    test(`phone ${viewport}: progress sits under the name: ${id}`, async ({ page }) => {
+    test(`phone ${viewport}: the bar sits under the name: ${id}`, async ({ page }) => {
       const facts = await measure(await open(page, id, viewport));
       expect(facts.length).toBeGreaterThan(0);
       for (const f of facts) {
-        expect(f.under, `${f.text}: progress is the second line`).toBe(true);
-        expect(Math.abs(f.barLeft - f.nameLeft) <= 1 || f.barLeft > f.nameLeft, 'the bar starts at the name, not under the icon').toBe(true);
-        expect(f.countRight, 'numbers end at the right end of the bar').toBeCloseTo(f.progRight, 0);
-        if (viewport === '390x844') expect(f.spread).toBeLessThanOrEqual(1);   // at 320px the gold stands beside the progress (#3085)
+        expect(f.barUnder, f.text).toBe(true);
         expect(f.outside).toBe(false);
+        expect(f.clipped, f.text).toBe(false);
         expect(f.hidden).toBe('true');
-        expect(f.ellipsis).toBe('ellipsis');
       }
     });
   }
@@ -168,32 +158,20 @@ for (const viewport of ['390x844', '320x568']) {
     const frame = await open(page, 'quests-normal-names', viewport);
     const facts = await measure(frame);
     expect(facts.map(f => f.text)).toEqual(['Punkte erzielen', 'Mit Taucherbrille mit Schnorchel spielen', 'Schmetterbälle schlagen']);
-    // #1377 (maintainer decision, replacing #1128's one-line rule on phones): a long name wraps to two lines and shrinks to 12px
-    // before an ellipsis cuts it. "Punkte erzielen" is the control that stays one line at full size.
     expect(facts[0]!.lines, 'Punkte erzielen stays one line').toBe(1);
-    expect(facts[0]!.font, 'Punkte erzielen keeps its size').toBe(15);
-    expect(facts[1]!.lines, `${facts[1]!.text} wraps`).toBe(2);
     for (const f of facts) {
-      expect(f.lines, f.text).toBeLessThanOrEqual(2);
-      expect(f.font, f.text).toBeGreaterThanOrEqual(12);
       expect(f.outside, f.text).toBe(false);
-      // At 390px every name fits; at 320px a name may end in the ellipsis, but only once it is down to 12px.
-      if (viewport === '390x844') expect(f.clipped, `${f.text}: cut at ${f.font}px`).toBe(false);
-      else if (f.clipped) expect(f.font, `${f.text}: cut before it shrank to 12px`).toBe(12);
+      expect(f.clipped, f.text).toBe(false);   // a long name wraps and is never cut (#3179)
     }
-    // A cut name stays complete for assistive technology: the text node and the title both hold it.
-    const titles = await frame.locator('.quest-name').evaluateAll(els => els.map(el => [el.textContent, el.getAttribute('title')]));
-    for (const [text, title] of titles) expect(title).toBe(text);
   });
 }
 
-test('phone 320x568: a long Custom-rules name wraps to two lines and stays complete in the DOM', async ({ page }) => {
+test('phone 320x568: a long Custom-rules name wraps and is never cut', async ({ page }) => {
   const facts = await measure(await open(page, 'quests-custom-long', '320x568'));
-  expect(facts.some(f => f.lines === 2)).toBe(true);
+  expect(facts.some(f => f.lines >= 2)).toBe(true);
   for (const f of facts) {
     expect(f.text.length).toBeGreaterThan(0);
-    expect(f.lines, f.text).toBeLessThanOrEqual(2);
-    if (f.clipped) expect(f.font, `${f.text}: cut before it shrank to 12px`).toBe(12);
+    expect(f.clipped, f.text).toBe(false);
   }
 });
 
@@ -207,9 +185,9 @@ async function questNames(lang: Lang): Promise<string[]> {
   return QUEST_CATALOGUE.flatMap(d => (names[d.id] ?? ['']).map(name => t(questGoalKey(d.id), { name })));
 }
 
-// #1377: the widest name of every language fits the 390px phone row in at most two lines at 12px or more, with no ellipsis.
+// #1377, #3179: the widest name of every language wraps in the 390px phone row and is never cut.
 for (const lang of LANGS) {
-  test(`phone 390x844: the widest quest name fits its row (${lang})`, async ({ page }) => {
+  test(`phone 390x844: the widest quest name is whole in its row (${lang})`, async ({ page }) => {
     const names = await questNames(lang);
     expect(names.length).toBeGreaterThan(100);
     const frame = await open(page, 'quests-normal-names', '390x844', lang);
@@ -217,7 +195,6 @@ for (const lang of LANGS) {
       // Measure every candidate at the stylesheet size in an unconstrained copy, then show the widest in the real row.
       const probe = name.cloneNode() as HTMLElement;
       probe.style.cssText = 'position:absolute;visibility:hidden;display:block;width:max-content;max-width:none;white-space:nowrap';
-      probe.removeAttribute('data-fit');
       name.parentElement!.append(probe);
       const widths = list.map(text => { probe.textContent = text; return { text, width: probe.getBoundingClientRect().width }; });
       probe.remove();
@@ -225,10 +202,9 @@ for (const lang of LANGS) {
       name.textContent = widest.text;
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
       const css = getComputedStyle(name);
-      return { text: widest.text, natural: Math.round(widest.width), cut: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight, lines: Math.round(name.getBoundingClientRect().height / parseFloat(css.lineHeight)), font: parseFloat(css.fontSize) };
+      return { text: widest.text, natural: Math.round(widest.width), cut: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight, lines: Math.round(name.getBoundingClientRect().height / (parseFloat(css.lineHeight) * (Number.parseFloat(getComputedStyle(name.closest('#menu')!).zoom) || 1))) };
     }, names);
-    expect(fit.cut, `${fit.text} (${fit.natural}px at 15px) is cut at ${fit.font}px`).toBe(false);
-    expect(fit.lines, fit.text).toBeLessThanOrEqual(2);
-    expect(fit.font, fit.text).toBeGreaterThanOrEqual(12);
+    expect(fit.cut, `${fit.text} (${fit.natural}px) is cut`).toBe(false);
+    expect(fit.lines, fit.text).toBeLessThanOrEqual(3);
   });
 }

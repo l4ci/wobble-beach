@@ -4,20 +4,16 @@ import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 import { settleHome } from '../visual/menu-entry';
 
-test('quest help is the shared help tip: hover, tap, Enter and Escape; completed quests keep the button', async ({ page }) => {
+test('a tap on the row opens its help inside the row and a second one closes it, also with Enter; completed quests keep it', async ({ page }) => {
   await openQuest(page, 'quests-help-completed', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  const button = frame.locator('[data-quest-row] .helpbtn'), panel = frame.locator('[data-quest-row] .helppanel');
+  const button = frame.locator('[data-quest-row] .quest-hit'), panel = frame.locator('[data-quest-row] .quest-more');
   await expect(frame.locator('[data-quest-row]')).toHaveAttribute('data-quest-status', 'credited');
-  await expect(panel).toBeHidden();
-  await button.hover();
-  await expect(panel).toBeVisible();
-  await page.mouse.move(2, 2);
   await expect(panel).toBeHidden();
   await button.click();
   await page.mouse.move(2, 2);
   await expect(panel).toBeVisible();
-  await page.keyboard.press('Escape');
+  await button.click();
   await expect(panel).toBeHidden();
   await button.focus();
   await page.keyboard.press('Enter');
@@ -29,40 +25,40 @@ test('quest help is the shared help tip: hover, tap, Enter and Escape; completed
 test('quest help draws 20px crossed icons for the modes where the quest does not count', async ({ page }) => {
   await openQuest(page, 'quests-help-bot', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  await frame.locator('[data-quest-row] .helpbtn').click();
-  const icons = frame.locator('[data-quest-row] .helppanel .hp-list .mode-cross');
+  await frame.locator('[data-quest-row] .quest-hit').click();
+  const icons = frame.locator('[data-quest-row] .quest-more .hp-list .mode-cross');
   await expect(icons).toHaveCount(4);
   const box = await icons.first().boundingBox();
   expect(Math.round(box!.width)).toBe(20);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li')).toHaveText(['2 Spieler', 'Turnier', 'Online', 'Bot vs Bot']);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('15 Punkten pro Satz');
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li')).toHaveText(['2 Spieler', 'Turnier', 'Online', 'Bot vs Bot']);
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).toContainText('15 Punkten pro Satz');
 });
 
 test('a standard quest names the mild Custom rules it accepts instead of crossing Custom rules (#1946)', async ({ page }) => {
   await openQuest(page, 'quests-help-standard', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  await frame.locator('[data-quest-row] .helpbtn').click();
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li[data-mode="custom"]')).toHaveCount(0);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('Mondsprung');
+  await frame.locator('[data-quest-row] .quest-hit').click();
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li[data-mode="custom"]')).toHaveCount(0);
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).toContainText('Mondsprung');
 });
 
 test('a points quest says Custom matches count and lists no Custom mode as crossed (#2587)', async ({ page }) => {
   await openQuest(page, 'quests-help-points', '&verify=off');
   const frame = page.frameLocator('iframe[aria-label$="· closed"]');
-  await frame.locator('[data-quest-row] .helpbtn').click();
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-list li[data-mode="custom"]')).toHaveCount(0);
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).toContainText('beliebigen Einstellungen');
-  await expect(frame.locator('[data-quest-row] .helppanel .hp-cust')).not.toContainText('15 Punkten');
+  await frame.locator('[data-quest-row] .quest-hit').click();
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-list li[data-mode="custom"]')).toHaveCount(0);
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).toContainText('beliebigen Einstellungen');
+  await expect(frame.locator('[data-quest-row] .quest-more .hp-cust')).not.toContainText('15 Punkten');
 });
 
 test('the help says how a Bonus Run counts: one win, one match, or not at all (#3099)', async ({ page }) => {
   for (const [kind, line, crossed] of [['standard', 'zählt als ein Sieg', 0], ['completed', 'zählt als ein Match', 0], ['custom', null, 1], ['points', null, 0]] as const) {
     await openQuest(page, `quests-help-${kind}`, '&verify=off');
     const panel = page.frameLocator('iframe[aria-label$="· closed"]').locator('[data-quest-row]').first();
-    await panel.locator('.helpbtn').click();
-    await expect(panel.locator('.helppanel .hp-list li[data-mode="run"]')).toHaveCount(crossed);
-    await expect(panel.locator('.helppanel .hp-run')).toHaveCount(line ? 1 : 0);
-    if (line) await expect(panel.locator('.helppanel .hp-run')).toContainText(line);
+    await panel.locator('.quest-hit').click();
+    await expect(panel.locator('.quest-more .hp-list li[data-mode="run"]')).toHaveCount(crossed);
+    await expect(panel.locator('.quest-more .hp-run')).toHaveCount(line ? 1 : 0);
+    if (line) await expect(panel.locator('.quest-more .hp-run')).toContainText(line);
   }
 });
 
@@ -183,11 +179,14 @@ test('quest matrix verifies both periods and all progress phases', async ({ page
     await expect(page.locator(`#expectations [data-state="${phase}"]`), id).toHaveAttribute('data-status', 'pass');
     await expect(frame.getByRole('tablist')).toHaveClass('tabrow');
     await expect(frame.getByRole('tabpanel').getByRole('list')).toHaveCount(1);
-    const progress = frame.getByRole('progressbar').first();
-    await expect(progress).toHaveAttribute('aria-valuemin', '0');
-    await expect(progress).toHaveAttribute('aria-valuemax', /\d+/);
-    await expect(progress).toHaveAttribute('aria-valuenow', /\d+/);
-    await expect(progress).toHaveAttribute('aria-label', /.+/);
+    if (phase === 'credited' || phase === 'complete-pending') await expect(frame.getByRole('progressbar')).toHaveCount(0);   // a quiet row has no bar (#3179)
+    else {
+      const progress = frame.getByRole('progressbar').first();
+      await expect(progress).toHaveAttribute('aria-valuemin', '0');
+      await expect(progress).toHaveAttribute('aria-valuemax', /\d+/);
+      await expect(progress).toHaveAttribute('aria-valuenow', /\d+/);
+      await expect(progress).toHaveAttribute('aria-label', /.+/);
+    }
     await expect(page.locator('#diagnostics')).toHaveText('');
     if (phase === 'open' && id.includes('daily')) {
       await frame.locator('#m-quests-screen').screenshot({ path: test.info().outputPath(`quests-${size}.png`) });
@@ -251,8 +250,8 @@ for (const locale of ['de', 'en']) {
       const geometry = await dialog.evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
       expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
       expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
-      await frame.locator('[data-quest-row]:nth-child(2) .helpbtn').click();
-      const panel = frame.locator('[data-quest-row]:nth-child(2) .helppanel');
+      await frame.locator('[data-quest-row]:nth-child(2) .quest-hit').click();
+      const panel = frame.locator('[data-quest-row]:nth-child(2) .quest-more');
       await expect(panel).toBeVisible();
       await expect(panel.locator('.hp-cust')).toContainText(locale === 'de' ? '15 Punkte' : '15 points');
       expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
