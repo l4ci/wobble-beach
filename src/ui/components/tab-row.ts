@@ -1,8 +1,9 @@
 import { uiSound } from '../../audio/ui-sounds';
+import { menuZoom } from '../zoom';
 
 export interface TabSpec { id: string; label: string; controls?: string; elId?: string }
 
-interface TabState { tabs: readonly TabSpec[]; onSelect: (id: string) => void; sig: string; buttons: HTMLElement[]; active: string }
+interface TabState { row: HTMLElement; tabs: readonly TabSpec[]; onSelect: (id: string) => void; sig: string; buttons: HTMLElement[]; active: string }
 const states = new WeakMap<HTMLElement, TabState>();
 
 const signature = (tabs: readonly TabSpec[]): string => tabs.map(x => [x.id, x.label, x.controls ?? '', x.elId ?? ''].join('\u0001')).join('\u0002');
@@ -18,7 +19,7 @@ export function tabRow(el: HTMLElement, tabs: readonly TabSpec[], active: string
   let state = states.get(el);
   if (state && state.sig === sig) { state.tabs = tabs; state.onSelect = onSelect; }
   else {
-    state = { tabs, onSelect, sig, buttons: [], active };
+    state = { row: el, tabs, onSelect, sig, buttons: [], active };
     states.set(el, state);
     el.className = 'tabrow';
     el.setAttribute('role', 'tablist');
@@ -51,14 +52,37 @@ function paint(state: TabState, active: string): void {
   });
 }
 
-function select(state: TabState, id: string, focus = false): void {
-  // A tab change sounds by click and by arrow key alike (#2299); pressing the open tab again is only a press.
-  if (id !== state.active) {
-    uiSound('tab');
-    const panel = state.buttons[0]?.closest('.tab-head')?.parentElement;   // a fixed bar can be used from any scroll position; the new tab starts at its top
-    if (panel) panel.scrollTop = 0;
+/**
+ * Shows another tab through `change` and keeps the bar where it stands on the screen (#3181). WebKit drops the scroll position of a card
+ * that is as tall as its content whenever that height changes, so the position is set again. A bar that sticks can be used from any
+ * scroll position: the area scrolls back to where the bar just begins to stick, and the new tab starts at its top. The arrow keys also
+ * work on a bar that is scrolled out of view: it comes back to the nearest edge.
+ */
+function holdBar(row: HTMLElement, change: () => void): void {
+  const area = row.closest<HTMLElement>('.cv, .board-body');
+  if (!area) { change(); return; }
+  const bar = row.closest<HTMLElement>('.tab-head') ?? row, zoom = menuZoom(area), top = (): number => bar.getBoundingClientRect().top;
+  const view = area.getBoundingClientRect(), before = Math.max(view.top, Math.min(top(), view.bottom - bar.getBoundingClientRect().height));
+  change();
+  area.scrollTop += (top() - before) / zoom;
+  for (let pass = 0; pass < 2; pass++) {   // twice: the end of its section can push a stuck bar up, and then the first pass stops short
+    const stuck = top();
+    bar.style.position = 'static';   // its place in the content
+    const above = stuck - top();
+    bar.style.position = '';
+    if (above > 0) area.scrollTop -= above / zoom;
   }
-  paint(state, id);
-  if (focus) state.buttons[state.tabs.findIndex(x => x.id === id)]?.focus();
-  state.onSelect(id);
+}
+
+function select(state: TabState, id: string, focus = false): void {
+  const change = (): void => {
+    paint(state, id);
+    // The panel keeps space for a bar that sticks (`scroll-padding-top`), so a plain focus would scroll although the tab is in view.
+    if (focus) state.buttons[state.tabs.findIndex(x => x.id === id)]?.focus({ preventScroll: true });
+    state.onSelect(id);
+  };
+  // A tab change sounds by click and by arrow key alike (#2299); pressing the open tab again is only a press.
+  if (id === state.active) { change(); return; }
+  uiSound('tab');
+  holdBar(state.row, change);
 }
