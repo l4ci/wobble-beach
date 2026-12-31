@@ -291,5 +291,43 @@ it('a correction is blended for the two teammates as well, and all four stay in 
   const v = it.view(m, 0);
   expect(v.blobs).toHaveLength(4);
   expect(v.blobs[2]!.x).toBeCloseTo(206); expect(v.blobs[3]!.x).toBe(500);
-  expect(it.view(m, 0.999).blobs[2]!.x).toBeCloseTo(200 + 6 * 2 / 3, 1);
+  expect(it.view(m, 0.999).blobs[2]!.x).toBeCloseTo(200 + 6 * 5 / 6, 1);
+});
+
+/** One tick of four wobbles in which a late input moves place 0 by `error` against the prediction. */
+function correctedTick(error: number, places = 4) {
+  const m = matchAt(10, 100), it = createInterpolator(), still = { vx: 0, vy: 0 };
+  if (places === 4) m.blobs = [m.blobs[0], m.blobs[1], { ...structuredClone(m.blobs[0]), ...still, x: 200 }, { ...structuredClone(m.blobs[1]), ...still, x: 500 }];
+  it.beginTick(m, 0);
+  m.blobs[0].x += error;
+  const previous = { ...snapshotPositions(m), frame: 10 };
+  m.frame = 11; m.trail.push({ x: 100, y: 100 });
+  it.endTick(m, 1, previous);
+  return { m, it };
+}
+
+it('four wobbles: a late input of the teammate moves two of them far, and the drawing takes six ticks to follow (#3000)', () => {
+  const { m, it } = correctedTick(65), drawn = [it.view(m, 0).blobs[0].x];
+  for (let n = 0; n < 6; n++) {
+    drawn.push(it.view(m, 0.9999).blobs[0].x);
+    it.beginTick(m, 1); m.frame++; m.trail.push({ x: 100, y: 100 }); it.endTick(m, 1);
+  }
+  expect(drawn[0]).toBeCloseTo(50); expect(drawn.at(-1)).toBeCloseTo(115, 1);
+  for (let n = 1; n < drawn.length; n++) expect(drawn[n]! - drawn[n - 1]!).toBeCloseTo(65 / 6, 1);
+});
+
+it('two wobbles keep their limit: an error of 65 px is drawn at once (#3000)', () => {
+  const { m, it } = correctedTick(65, 2);
+  expect(it.view(m, 0)).toBe(m);
+});
+
+it('four wobbles: the confirmed match may stand in for the preview without a jump, two wobbles as before (#3000)', () => {
+  for (const places of [4, 2]) {
+    const { m, it } = correctedTick(24, places), confirmed = structuredClone(m);
+    it.beginTick(m, 1);
+    confirmed.frame = 12; confirmed.trail.push({ x: 100, y: 100 });
+    it.endTick(confirmed, 1, { ...snapshotPositions(m), frame: 11 });
+    if (places === 4) expect(it.view(confirmed, 0).blobs[0].x).toBeCloseTo(50 + 24 / 6);
+    else expect(it.view(confirmed, 0)).toBe(confirmed);
+  }
 });

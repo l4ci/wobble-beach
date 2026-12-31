@@ -23,6 +23,6 @@ export default defineConfig({
     { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--mute-audio', ...LINUX_FONT_ARGS] } } },
     // Icon artwork and image decoding are checked in both engines; the sheet must stay portable.
     // The fade is drawn with overlays so it renders the same in WebKit (a mask clips the close X there).
-    { name: 'webkit', testMatch: ['presentation.spec.ts', 'perf-overlay.spec.ts', 'ball-thumbnails.spec.ts', 'achievement-lines.spec.ts', 'touch-hit-areas.spec.ts', 'menu-sizes.spec.ts', 'feedback-form.spec.ts', 'press-feedback.spec.ts', 'icon-cosmetics-popups.spec.ts', 'icon-ink-comparison.spec.ts', 'icon-adapters.spec.ts', 'icon-set.spec.ts', 'scroll-fade.spec.ts', 'dropdown.spec.ts', 'rating-row-narrow.spec.ts', 'player-layout.spec.ts', 'save-conflict.spec.ts', 'font-fallback.spec.ts', 'dialog-font.spec.ts', 'ball-sounds.spec.ts'], use: { browserName: 'webkit' } },
+    { name: 'webkit', testMatch: ['presentation.spec.ts', 'perf-overlay.spec.ts', 'ball-thumbnails.spec.ts', 'achievement-lines.spec.ts', 'touch-hit-areas.spec.ts', 'menu-sizes.spec.ts', 'team-room.spec.ts', 'feedback-form.spec.ts', 'press-feedback.spec.ts', 'icon-cosmetics-popups.spec.ts', 'icon-ink-comparison.spec.ts', 'icon-adapters.spec.ts', 'icon-set.spec.ts', 'scroll-fade.spec.ts', 'dropdown.spec.ts', 'rating-row-narrow.spec.ts', 'player-layout.spec.ts', 'save-conflict.spec.ts', 'font-fallback.spec.ts', 'dialog-font.spec.ts', 'ball-sounds.spec.ts'], use: { browserName: 'webkit' } },
   ],
 });

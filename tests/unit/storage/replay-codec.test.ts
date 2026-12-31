@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MOVES_STANDARD } from '../../../src/config/moves';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
-import { CUSTOM_DEFAULT } from '../../../src/config/rules';
+import { DIFF } from '../../../src/config/difficulty';
+import { CUSTOM_CHOICES, CUSTOM_DEFAULT, effBallR } from '../../../src/config/rules';
+import { CUSTOM_KEYS } from '@wobble/shared/protocol';
 import type { InputLog } from '../../../src/sim/replay';
 import type { ReplayMeta } from '../../../src/storage/replay-codec';
 
@@ -53,6 +55,23 @@ describe('replay codec', () => {
     const doc = JSON.parse(JSON.stringify(codec.encodeReplay!(log, replayMeta())));
     expect(codec.validateReplayDoc!(doc)).toBe(true);
     expect(codec.decodeReplay!(doc).rules.custom.gravity).toBe(0.55);
+  });
+  it('3152 accepts every rule value the game offers or once offered, and refuses all others', () => {
+    const doc = codec.encodeReplay!(replayLog(), replayMeta());
+    const valid = (rules: object) => codec.validateReplayDoc!({ ...doc, rules: { ...doc.rules, ...rules } });
+    const custom = (k: string, v: unknown) => valid({ custom: { ...CUSTOM_DEFAULT, on: true, [k]: v } });
+    for (const k of CUSTOM_KEYS) {
+      for (const v of CUSTOM_CHOICES[k]) expect(custom(k, v), `${k} ${v}`).toBe(true);
+      for (const v of [1000, 0.001, -1, 0.123]) expect(custom(k, v), `${k} ${v}`).toBe(false);
+    }
+    expect(custom('gravity', 0.55)).toBe(true);
+    for (const ball of CUSTOM_CHOICES.ball) expect(valid({ ballR: effBallR({ ...doc.rules, custom: { ...CUSTOM_DEFAULT, on: true, ball } }) }), `ball ${ball}`).toBe(true);
+    expect(valid({ ballR: effBallR({ ...doc.rules, run: { v: 1, step: 3, picks: ['ball', 'ball'] } }) })).toBe(true);
+    for (const ballR of [0.001, 10, 60, 1000]) expect(valid({ ballR }), `ballR ${ballR}`).toBe(false);
+    for (const maxTouches of CUSTOM_CHOICES.touches) expect(valid({ maxTouches })).toBe(true);
+    for (const maxTouches of [4, 1000]) expect(valid({ maxTouches }), `touches ${maxTouches}`).toBe(false);
+    for (const level of DIFF.keys()) expect(valid({ level })).toBe(true);
+    for (const level of [DIFF.length, 1000]) expect(valid({ level }), `level ${level}`).toBe(false);
   });
   it('1864 rejects arrays in enum fields even when their string coercion names a valid value', () => {
     const doc = codec.encodeReplay!(replayLog(), replayMeta());

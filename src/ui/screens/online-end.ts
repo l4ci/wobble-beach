@@ -1,4 +1,4 @@
-import { screenDef } from './defs';
+import { ONLINE_END_DEF } from './defs';
 import { sameEventPlaylist, weeklyEventAt, type FriendRelation, type FriendsReply, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../../config/weekly-event';
 import type { OnlineView } from '../../config/online-view';
@@ -307,7 +307,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   });
   leave.addEventListener('click', () => { ctx.actions.online.leave(); ctx.actions.exitToMenu(); });
   return {
-    el, def: screenDef('online-end'),
+    el, def: ONLINE_END_DEF,
     /** Per frame: visibility from mode and match phase; the text nodes only change when the text does. */
     render,
   };

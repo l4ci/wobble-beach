@@ -1,6 +1,6 @@
 import type { TeamRules } from '../../config/rules';
 import { defaultSkinRef } from '../../config/skin';
-import type { TeamControl, TeamSeats } from '../../config/team';
+import { ON_SCREEN, type TeamControl, type TeamSeats } from '../../config/team';
 import { fallbackColor } from '../../data/colors';
 import { botLook, PLACE_COLORS, type TeamLook, type TeamLooks } from '../../profile/team-look';
 import type { Place } from '../../sim/types';
@@ -10,9 +10,6 @@ export type { TeamControl } from '../../config/team';
 export interface Seat { readonly person: number; readonly control: TeamControl }
 /** Who plays each place of the simulation; null = a bot. */
 export type LineUp = readonly [Seat | null, Seat | null, Seat | null, Seat | null];
-
-/** The places from left to right: the back ones at the walls, the front ones at the net, where the bots wait too. */
-export const ON_SCREEN: readonly Place[] = [0, 2, 3, 1];
 
 export function controlsFor(env: { phone: boolean; tilt: boolean; /** Slots of the connected gamepads. */ pads: readonly number[] }): TeamControl[] {
   const pads = ([1, 2, 3, 4] as const).filter(n => env.pads.includes(n - 1)).map(n => `pad${n}` as const);

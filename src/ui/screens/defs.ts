@@ -46,6 +46,7 @@ export const RANKED_DEF: ScreenDef = screenDef('m-ranked');
 export const PLAYTEST_DEF: ScreenDef = screenDef('m-playtest');
 export const TEAM_DEF: ScreenDef = screenDef('m-team');
 export const BONUS_RUN_DEF: ScreenDef = screenDef('m-bonus-run');
+export const ONLINE_END_DEF: ScreenDef = screenDef('online-end');
 export const CUP_DEF: ScreenDef = screenDef('m-cup');
 export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
 export const FEEDBACK_DEF: ScreenDef = screenDef('m-feedback');

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { ReplayService } from '../../../src/app/replay-service';
 import { ReplayCloud } from '../../../src/app/replay-cloud';
 import { ReplayStore } from '../../../src/storage/replay-store';
@@ -41,8 +41,13 @@ it('2976 opens no match of a Bonus Run, not even a sound one', async () => {
   expect(await f.service.openShared('secret')).toBe('gone');
   expect(f.service.verify(run)).toBe('invalid');
 });
-it.each(['unknown', 'checksum', 'invalid'] as const)('returns gone for %s shares', async kind => {
-  const f = setup(kind === 'checksum' ? { ...doc, finalChecksum: doc.finalChecksum ^ 1 } : kind === 'invalid' ? {} : null, kind === 'unknown' ? 404 : 200);
+it('3152 leaves the check of the final state to the viewer, which plays the match once', async () => {
+  const f = setup({ ...doc, finalChecksum: (doc.finalChecksum ^ 1) >>> 0 }), verify = vi.spyOn(f.service, 'verify');
+  expect(await f.service.openShared('secret')).not.toBe('gone');
+  expect(verify).not.toHaveBeenCalled();
+});
+it.each(['unknown', 'speed', 'invalid'] as const)('returns gone for %s shares', async kind => {
+  const f = setup(kind === 'speed' ? { ...doc, rules: { ...doc.rules, custom: { ...doc.rules.custom, on: true, speed: 9 } } } : kind === 'invalid' ? {} : null, kind === 'unknown' ? 404 : 200);
   expect(await f.service.openShared('secret')).toBe('gone');
 });
 

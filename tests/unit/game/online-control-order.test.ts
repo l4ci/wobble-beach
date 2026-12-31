@@ -9,7 +9,11 @@ import type { Side } from '../../../src/sim/types';
  * `online-match.ts` (send, changed, ended, reconnected) never reads the control from inside a callback, and the
  * channel is asynchronous, so this order is what the match can see.
  */
-interface Rig { log: string[]; ctl: [PauseControl, PauseControl]; clock: { ms: number }; point: [boolean, boolean]; pump(): void; deliverOne(to: Side): void }
+interface Rig { log: string[]; ctl: [PauseControl, PauseControl]; clock: { ms: number }; point: [boolean, boolean]; pump(): void; deliverOne(to: Side): void;
+  /** Turns round what is under way to both sides. */
+  reverse(): void;
+  /** Delivers everything and ticks, a few times over. */
+  settle(): void }
 function rig(): Rig {
   const log: string[] = [], clock = { ms: 0 }, point: [boolean, boolean] = [false, false];
   const queues: [PauseWire[], PauseWire[]] = [[], []];
@@ -25,7 +29,9 @@ function rig(): Rig {
   }) as [PauseControl, PauseControl];
   const deliverOne = (to: Side): void => { const m = queues[to].shift(); if (m) ctl[to].receive(m); };
   const pump = (): void => { for (let i = 0; i < 50 && (queues[0].length || queues[1].length); i++) { deliverOne(0); deliverOne(1); } };
-  return { log, ctl, clock, point, pump, deliverOne };
+  const reverse = (): void => { for (const q of queues) q.reverse(); };
+  const settle = (): void => { for (let i = 0; i < 5; i++) { while (queues[0].length || queues[1].length) { deliverOne(0); deliverOne(1); } for (const c of ctl) c.tick(); } };
+  return { log, ctl, clock, point, pump, deliverOne, reverse, settle };
 }
 
 describe('pause control: callback order', () => {
@@ -94,6 +100,33 @@ describe('pause control: callback order', () => {
     r.clock.ms = 9_000;
     expect(r.ctl[0].accounts[0]).toMatchObject({ used: 4_000, elapsed: 0 });
   });
+});
+
+describe('clear order of pause messages: both sides', () => {
+  for (const side of [0, 1] as const) {
+    const name = side === 0 ? 'host' : 'guest';
+    it(`many changes of the ${name} arrive late and in reverse, and the match goes on`, () => {
+      const r = rig();
+      for (let n = 0; n < 101; n++) r.ctl[side].change(n % 2 ? null : 'menu');
+      r.reverse();
+      r.settle();
+      expect(r.ctl.map(c => c.accounts[side]!.reason)).toEqual(['menu', 'menu']);
+      r.ctl[side].change(null);
+      r.settle();
+      expect(r.ctl.map(c => c.playing)).toEqual([true, true]);
+    });
+    it(`the ${name} pauses without a link: after it is back both sides know it, and a resume lets the match go on`, () => {
+      const r = rig();
+      for (const c of r.ctl) c.disconnect();
+      for (let n = 0; n < 101; n++) r.ctl[side].change(n % 2 ? null : 'menu');
+      for (const c of r.ctl) c.reconnect();
+      r.settle();
+      expect(r.ctl.map(c => c.accounts[side]!.reason)).toEqual(['menu', 'menu']);
+      r.ctl[side].change(null);
+      r.settle();
+      expect(r.ctl.map(c => c.playing)).toEqual([true, true]);
+    });
+  }
 });
 
 describe('pause control: re-entry from a callback', () => {

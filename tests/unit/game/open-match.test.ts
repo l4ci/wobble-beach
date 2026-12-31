@@ -25,7 +25,7 @@ const GRANT = { id: 'ticket-1', seed: 424242, initialFrame: 5, weekendFactor: 1 
 function rig(opts: { points?: number; sets?: 1 | 3 } = {}) {
   const rng = seededRng(31), app = createAppState({ createFxState, rng }), s = app.session;
   s.streaks[1] = { cur: 0, best: 0 }; s.mode = 'bot'; s.turbo = false; s.level = 1; s.setsMode = opts.sets ?? 1;
-  s.custom.on = true; s.custom.points = opts.points ?? 3; s.custom.deuce = false; s.custom.sets = opts.sets ?? 1;
+  s.custom.on = true; s.custom.points = opts.points ?? 5; s.custom.deuce = false; s.custom.sets = opts.sets ?? 1;
   const docs: ReplayDoc[] = [], ends: MatchTicketEnd[] = [], writes: OpenMatchSnapshot[] = [];
   let cleared = 0, settled = 0, given = 0, menus: string[] = [];
   const deps: SessionDeps = {
@@ -95,15 +95,15 @@ describe('an open bot match (#2407)', () => {
   });
 
   it('continues a match with several sets across a set break', async () => {
-    const whole = rig({ points: 2, sets: 3 });
+    const whole = rig({ points: 5, sets: 3 });
     newGame(whole.app, whole.deps); whole.toEnd();
-    const broken = rig({ points: 2, sets: 3 });
+    const broken = rig({ points: 5, sets: 3 });
     newGame(broken.app, broken.deps);
     let cut = 0;
     while (broken.app.session.match.phase !== 'setend' && broken.app.session.match.phase !== 'over' && cut++ < 100_000) broken.tick();
     expect(broken.app.session.match.phase).toBe('setend');
     pauseGame(broken.app, broken.deps);
-    const { to } = await continued(broken, { points: 2, sets: 3 });
+    const { to } = await continued(broken, { points: 5, sets: 3 });
     expect(to.app.session.pausedFrom).toBe('setend');
     resumeGame(to.app, to.deps); to.toEnd();
     expect(checksumMatch(to.app.session.match)).toBe(checksumMatch(whole.app.session.match));
@@ -113,8 +113,8 @@ describe('an open bot match (#2407)', () => {
   it('plays by the stored rules, not by the settings of the reloaded page', async () => {
     const a = rig({ points: 5 });
     newGame(a.app, a.deps); a.tick(200); pauseGame(a.app, a.deps);
-    const { to, last } = await continued(a, { points: 11, sets: 3 });
-    expect(to.app.session.custom.points).toBe(11);
+    const { to, last } = await continued(a, { points: 10, sets: 3 });
+    expect(to.app.session.custom.points).toBe(10);
     expect(to.app.session.resumedRules?.custom.points).toBe(5);
     expect(snapshotOpenMatch(to.app)!.replay.rules).toEqual(last.replay.rules);
     resumeGame(to.app, to.deps); to.toEnd();
@@ -122,7 +122,7 @@ describe('an open bot match (#2407)', () => {
     // the next match plays by the live settings again
     newGame(to.app, to.deps);
     expect(to.app.session.resumedRules).toBeNull();
-    expect(to.writes[to.writes.length - 1]!.replay.rules.custom.points).toBe(11);
+    expect(to.writes[to.writes.length - 1]!.replay.rules.custom.points).toBe(10);
   });
 
   it('keeps the match at a point end and at a pause, and clears it at the end, a give-up or a leave', () => {
@@ -229,7 +229,7 @@ describe('an open bot match (#2407)', () => {
   });
 
   it('plays in chunks and hands the event loop back after each one', async () => {
-    const a = rig({ points: 99, sets: 3 });
+    const a = rig({ points: 25, sets: 3 });
     newGame(a.app, a.deps); a.tick(2 * REBUILD_CHUNK + 500); pauseGame(a.app, a.deps);
     const doc = a.writes[a.writes.length - 1]!.replay, reported: number[] = [];
     expect(doc.length).toBeGreaterThan(2 * REBUILD_CHUNK);
@@ -242,7 +242,7 @@ describe('an open bot match (#2407)', () => {
   });
 
   it('continues in the same arena and light, also in the sets after the break (arenas)', async () => {
-    const setup = () => { const r = rig({ points: 2, sets: 3 }); r.app.session.custom.arena = 4; r.app.session.custom.daytime = 0; return r; };
+    const setup = () => { const r = rig({ points: 5, sets: 3 }); r.app.session.custom.arena = 4; r.app.session.custom.daytime = 0; return r; };
     const whole = setup();
     newGame(whole.app, whole.deps); whole.toEnd();
     const broken = setup();
@@ -250,7 +250,7 @@ describe('an open bot match (#2407)', () => {
     for (let i = 0; i < 100_000 && broken.app.session.match.phase !== 'setend'; i++) broken.tick();
     expect(broken.app.session.match.phase).toBe('setend');
     pauseGame(broken.app, broken.deps);
-    const { to } = await continued(broken, { points: 2, sets: 3 });
+    const { to } = await continued(broken, { points: 5, sets: 3 });
     const a = broken.app.session, b = to.app.session;
     expect(a.arena).toBe('snow');
     expect(b.arena).toBe(a.arena);

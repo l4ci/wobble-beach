@@ -1,9 +1,11 @@
 import { W } from '../config/constants';
-import type { TeamRules } from '../config/rules';
-import type { TeamPlace, TeamSeats } from '../config/team';
+import { MOVES_STANDARD } from '../config/moves';
+import { CUSTOM_DEFAULT, type RuleInputs, type TeamRules } from '../config/rules';
+import { onlineTeam, type TeamPlace, type TeamSeats } from '../config/team';
 import { TEAM_W } from '../config/tower';
 import { COLORS, type ColorName } from '../data/colors';
 import { botLook, type TeamLook, type TeamLooks } from '../profile/team-look';
+import { TEAM_VERSION } from '../sim/tower-port';
 import type { ReplayDoc, ReplayMate } from '../storage/replay-codec';
 import type { MatchVariant, Session } from './state';
 
@@ -12,6 +14,11 @@ export function selectTeam(session: Session, bots: TeamRules['bots'], level: num
   session.mode = bots.every(Boolean) ? 'bots' : bots.filter(b => !b).length > 1 ? '2p' : 'bot';
   session.matchVariant = { kind: 'team', bots, level, ...players };   // replaces a career match or a weekly event
 }
+
+/** The rules of a room for two against two between two devices (#3000): the host at the net on the left, the guest behind them. */
+export const teamRoomRules = (level: number): RuleInputs => ({
+  mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(TEAM_VERSION, { seats: [2, 0], level }),
+});
 
 export type TeamMatch = Extract<MatchVariant, { kind: 'team' }>;
 /** The line-up while a team match is selected, or runs between two devices; else null. */

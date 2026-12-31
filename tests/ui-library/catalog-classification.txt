@@ -333,10 +333,12 @@ quests-help-standard per-state-atom
 quests-home composition
 quests-home-badge composition
 quests-home-claims composition
+quests-home-done composition
 quests-home-long-name composition
 quests-home-no-profile composition
 quests-home-nudge composition
 quests-home-purist composition
+quests-home-saving composition
 quests-icons per-state-atom
 quests-loading composition
 quests-no-profile composition
@@ -412,6 +414,7 @@ stats-purist composition
 stats-seasonal-wardrobe composition
 stats-stats composition
 tab-row per-state-atom
+team-room composition
 team-setup composition
 tilt-hud per-state-atom
 time-left per-state-atom

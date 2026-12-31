@@ -11,7 +11,6 @@ export const enQuestsLate = {
   "quests.unsupported": "These quests cannot be loaded. Your save is preserved.",
   "quests.error": "Not saved yet. Your progress is waiting for another attempt.",
   "quests.retry": "Try saving again",
-  "quests.pending": "Complete · saving",
   "quests.credited": "+{n} gold credited",
   "quests.gold": "+{n} gold",
   "quests.dailyReset": "New daily quests in {time}",
