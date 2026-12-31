@@ -3,7 +3,8 @@ import { openCase } from './open-case';
 
 // #3159: on the narrowest phone a board title is never cut and the switch knob covers no letter, in every language.
 const LOCALES = ['en', 'de', 'fr', 'es', 'it', 'pl', 'tr', 'da'];
-const open = (page: Page, id: string, state: string, locale: string) => openCase(page, id, { frame: true, query: `state=${state}&locale=${locale}&verify=off` });
+/** Without `verify=off`: the frame then plays the state, which gives the winner its long name. */
+const open = (page: Page, id: string, state: string, locale: string) => openCase(page, id, { frame: true, query: `state=${state}&locale=${locale}` });
 
 for (const locale of LOCALES) {
   for (const [id, state, title] of [['fullscreen-offer', 'shown', '#fullscreen-offer-title'], ['game-over-figures', 'long-names', '#gameover-title']] as const) {
@@ -11,6 +12,11 @@ for (const locale of LOCALES) {
       await page.setViewportSize({ width: 320, height: 568 });
       await open(page, id, state, locale);
       await expect.poll(() => page.locator(title).evaluate(h => h.scrollWidth <= h.clientWidth && h.scrollHeight <= h.clientHeight)).toBe(true);
+      if (id === 'game-over-figures') {
+        await expect(page.locator(title)).toContainText('Maximiliane-Sophie');
+        // Two lines grow upwards: the ribbon reaches no deeper into the card than one line does (22px and its shadow).
+        expect(await page.locator(title).evaluate(h => h.getBoundingClientRect().bottom - h.closest('.board')!.getBoundingClientRect().top)).toBeLessThanOrEqual(26);
+      }
     });
   }
   for (const state of ['off', 'on']) {
