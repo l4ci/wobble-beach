@@ -1,7 +1,7 @@
 import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '@playwright/test';
-import { openPlay } from './menu-entry';
+import { allowLocalModes, openPlay } from './menu-entry';
 import { PRESETS } from './presets';
 import { installMenuPad } from '../support/menu-pad';
 
@@ -15,6 +15,7 @@ for (const [screen, chip, dropdown, scroller] of [
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedPage(page, { preset: PRESETS.playerGold });
     await page.goto('/dist/index.html');
+    await allowLocalModes(page);
     await openPlay(page);
     if (screen === 'online') {
       await clickTile(page, '#oc-friend');

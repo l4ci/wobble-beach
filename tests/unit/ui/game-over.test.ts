@@ -6,13 +6,13 @@ import { levelSegments } from '../../../src/profile/economy';
 import { pauseMainLabel } from '../../../src/ui/screens/pause';
 
 describe('gameOverButtons', () => {
-  it.each(['bot', '2p'] as const)('%s: "Neue Runde" + "Exit"', mode => {
+  it.each(['bot', '2p'] as const)('%s: "Neue Runde" + "Verlassen"', mode => {
     expect(gameOverButtons(mode)).toEqual([
       { id: 'go-new', label: 'Neue Runde', primary: true },
-      { id: 'go-exit', label: 'Exit', primary: false },
+      { id: 'go-exit', label: 'Verlassen', primary: false },
     ]);
   });
-  it('tournament: only "Zum Spielplan", no Exit', () => {
+  it('tournament: only "Zum Spielplan", no Verlassen', () => {
     expect(gameOverButtons('tournament')).toEqual([{ id: 'go-plan', label: 'Zum Spielplan', primary: true }]);
   });
 });

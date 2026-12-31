@@ -36,7 +36,7 @@ export const itGame = {
   'reaction.sad': 'Triste',
   'reaction.wave': 'Saluto',
   'reaction.target': 'Centro',
-  'hud.mouseLocked': 'Mouse catturato: muovi = corri, clic = salta · Esc libera il mouse',
+  'hud.mouseLocked': 'Mouse in gioco: muovi = corri, clic = salta · Esc lo libera',
   'toast.cloudFailing': 'Backup cloud non disponibile, salvato in locale',
   'toast.saveFailed': 'Salvataggio non riuscito',
   'toast.resultNotSaved': 'Risultato non salvato',

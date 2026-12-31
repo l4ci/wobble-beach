@@ -34,5 +34,6 @@ export const ctxData: Record<string, string> = {
   'color.Brandung': 'Body skin with a curling wave and white foam. Shore break is a wave breaking near the beach.',
   'color.Einhorn': 'Body skin with broad pink waves on white, made for the unicorn costume.',
   'color.Blumenwiese': 'Body skin with white, pink and violet flowers on fresh green, sold in spring.',
+  'color.Eistrio': 'Body skin like ice cream with three flavours (strawberry, vanilla, chocolate) and sprinkles, sold in summer.',
   'color.Koi': 'Body skin with orange, black and gold koi carp markings on cream.',
 };

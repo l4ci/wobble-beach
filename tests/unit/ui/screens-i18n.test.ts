@@ -57,7 +57,7 @@ describe('wardrobe purchase and game-over texts follow the language', () => {
     expect(shopButton({ kind: 'short', missing: 60 })).toEqual({ label: '60 more gold', disabled: true });
     expect(shopButton({ kind: 'buyable' }).label).toBe('Buy');
     expect(gameOverButtons('tournament').map(b => b.label)).toEqual(['To the bracket']);
-    expect(gameOverButtons('bot').map(b => b.label)).toEqual(['New round', 'Exit']);
+    expect(gameOverButtons('bot').map(b => b.label)).toEqual(['New round', 'Leave']);
   });
   it('device chips follow the language', () => {
     const ctx = { hasFine: true, hasCoarse: false, hasTilt: false };

@@ -37,7 +37,7 @@ export const enGame = {
   'reaction.sad': 'Sad',
   'reaction.wave': 'Wave',
   'reaction.target': 'Bullseye',
-  'hud.mouseLocked': 'Mouse captured: move = run, click = jump · Esc releases the mouse',
+  'hud.mouseLocked': 'Mouse is in the game: move = run, click = jump · Esc lets it go',
   'toast.cloudFailing': 'Cloud backup unavailable, saved locally',
   'toast.saveFailed': 'Saving failed',
   'toast.resultNotSaved': 'Result not saved',

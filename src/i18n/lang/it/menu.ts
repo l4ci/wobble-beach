@@ -5,7 +5,7 @@ export const itMenu = {
   'menu.back': '← Indietro',
   'menu.player': 'Giocatore',
   'menu.chip.taken': ' (occupato dall’altro giocatore)',
-  'menu.twoPlayerLock': "Per l'1 contro 1 serve un tablet, una tastiera o un controller",
+  'menu.twoPlayerLock': "In due serve un tablet, una tastiera o un controller",
   'menu.diff.0': 'Facile',
   'menu.diff.1': 'Medio',
   'menu.diff.2': 'Difficile',

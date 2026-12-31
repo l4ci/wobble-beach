@@ -74,6 +74,38 @@ function newAudioContext(): AudioContext {
 }
 
 export const gestureSeen = (): boolean => gesture;
+
+/** A hidden tab keeps the context this long (#3170): a quick tab switch changes nothing, and fades and short tails end first. */
+export const SUSPEND_AFTER_HIDDEN_MS = 2000;
+let suspendTimer: ReturnType<typeof setTimeout> | null = null;
+/** True while a hidden tab holds the context suspended. Nothing is scheduled then: it would all play at once on return. */
+let parked = false;
+const suspend = (ac: AudioContext): void => { void ac.suspend().catch(() => {}); };
+/** A refused resume leaves the context as it is; the next gesture tries again (`installAudioUnlock`). */
+const resume = (ac: AudioContext): void => { void ac.resume().then(() => { if (parked) suspend(ac); }).catch(() => {}); };
+
+/**
+ * The tab is hidden or shown again: suspends shortly after hiding, resumes on return an unlocked context without a new
+ * gesture. `keepOn` is asked once, when the delay ends: true leaves the engine on until the next hide.
+ */
+export function setAudioHidden(hidden: boolean, keepOn: () => boolean = () => false): void {
+  if (suspendTimer !== null) clearTimeout(suspendTimer);
+  suspendTimer = null;
+  if (hidden) {
+    suspendTimer = setTimeout(() => {
+      suspendTimer = null;
+      if (keepOn()) return;
+      parked = true;
+      if (actx) suspend(actx);
+    }, SUSPEND_AFTER_HIDDEN_MS);
+    return;
+  }
+  // `state` changes after `suspend()` settles, so a return right after the pause may still read 'running'.
+  const was = parked;
+  parked = false;
+  if (actx && gesture && (was || actx.state !== 'running')) resume(actx);
+}
+
 /**
  * Called from inside a gesture (#2304): creates or resumes the context. Also while muted, so unmuting later needs no
  * second gesture. Starts no sound: `resume()` inside the gesture unlocks current browsers, iOS Safari included, and a silent
@@ -83,9 +115,10 @@ export function unlockAudio(): boolean {
   const first = !gesture;
   gesture = true;
   try {
+    if (parked) return false;   // a click made by code in a hidden tab
     actx = actx || newAudioContext();
     if (actx.state === 'running') return true;
-    void actx.resume().catch(() => {});
+    resume(actx);
     return false;
   } catch (e) { return false; } finally { if (first) for (const fn of listeners) fn(); }
 }
@@ -104,8 +137,8 @@ export function beep(freq: number, dur = 0.06, type: OscillatorType = 'square', 
 }
 
 export function audioCtx(): AudioContext | null {
-  if (audio.muted) return null;
-  try { actx = actx || newAudioContext(); if (actx.state === 'suspended') void actx.resume().catch(() => {}); return actx; } catch (e) { return null; }
+  if (audio.muted || parked) return null;
+  try { actx = actx || newAudioContext(); if (actx.state === 'suspended') resume(actx); return actx; } catch (e) { return null; }
 }
 let noiseBuf: AudioBuffer | null = null;
 export function noiseBurst(ac: AudioContext, t0: number, dur: number, freq: number, q: number, vol: number): void {
