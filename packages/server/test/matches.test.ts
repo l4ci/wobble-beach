@@ -1366,3 +1366,24 @@ describe('match routes: no secret in a response or a log line', () => {
     for (const s of ['boom', t.id, sub.body.slice(0, 40), 'at ']) expect(lines[0]!.includes(s), s).toBe(false);
   });
 });
+
+describe('match results: the offline time budget of a profile (#3168)', () => {
+  it('answers 503 verifier-busy over the budget, then books the same log sent again', async () => {
+    const r = await setup(), a = await r.account('budget'), fx = fixtureOf('bot-hard-win');
+    await r.addProfile(a, 'p1');
+    r.setSeed(fx.seed);
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const id = ((await r.post(a, TICKETS, { ...request(fx), profileId: 'p1' })).json() as { id: string }).id;
+      expect((await r.post(a, startUrl(id), {})).statusCode).toBe(200);
+      ids.push(id);
+    }
+    r.advance(matchMs(fx));
+    const send = (id: string) => r.post(a, resultUrl(id), submissionOf(fx));
+    for (const id of ids.slice(0, 2)) expect((await send(id)).json()).toMatchObject({ status: 'accepted' });
+    const held = await send(ids[2]!);
+    expect([held.statusCode, held.json()]).toEqual([503, { error: 'verifier-busy' }]);
+    r.advance(matchMs(fx));
+    expect((await send(ids[2]!)).json()).toMatchObject({ status: 'accepted' });
+  });
+});

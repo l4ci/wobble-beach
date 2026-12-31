@@ -260,6 +260,22 @@ describe('one queued local ticket owns its participants', () => {
     warn.mockRestore();
   });
 
+  it('sends a result again that the server holds back as busy, and reports nothing to the player', async () => {
+    const kv = memory();
+    kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{
+      accountId: 'a', ticketId: 'local', profileId: 'p1', estimate: { gold: 30, xp: 20 },
+      submission: { length: 1, body: 'AAAA', checksum: 1 }, expiresAt: 1000, state: 'queued',
+    }] }));
+    let busy = true;
+    const q = localQueue({ kv, submit: async () => busy ? failure(503, 'verifier-busy') : ACCEPTED });
+    await q.queue.drain();
+    expect([q.queue.pending('p1'), q.booked, q.notBooked]).toEqual([30, [], []]);
+    busy = false;
+    await q.queue.drain();
+    expect([q.queue.pending('p1'), q.booked, q.notBooked]).toEqual([0, ['p1'], []]);
+    expect(q.submit).toHaveBeenCalledTimes(2);
+  });
+
   it.each(['queued', 'pending'] as const)('drains an old-format %s entry with its pending estimate and booking effect', async state => {
     const kv = memory();
     kv.set(KEYS.results, JSON.stringify({ version: 1, entries: [{
