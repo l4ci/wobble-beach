@@ -1,0 +1,30 @@
+{
+  "headline": "Version 0.41.0: Zwei gegen zwei",
+  "extract": "Spiel zwei gegen zwei, sieh am Strand, was gerade gefeiert wird, und trag das ganze Jahr über neue Sachen.",
+  "body": [
+    "## Neu",
+    "",
+    "- Zwei gegen zwei: vier Wobbles auf einem Feld. Spiel mit drei Bots, an einem Gerät oder online mit einem Freund. 2v2 findest du unter SPIELEN in Online, Allein und Lokal",
+    "- Eine Fahne auf dem Startbildschirm zeigt, welches Fest oder welche Saison gerade läuft und wie viele Tage noch bleiben. Los geht es mit Neujahr",
+    "- Frühling, Sommer und Herbst sind jetzt Saisons wie der Winter. Der Frühling bringt das neue Set Schmetterling mit",
+    "- Sechs Themenwochen im Jahr mit eigenen Sets, von Märchen und Weltraum bis zu Superhelden. Die erste beginnt im April",
+    "- Ziele zeigt, wie viele Quests noch offen sind, eine Münze, wenn eine Belohnung wartet, und einen grünen Haken, wenn alle Quests geschafft sind",
+    "- Ab und zu fragt der Startbildschirm nach einer Bewertung. „Jetzt nicht“ schließt sie",
+    "",
+    "## Verbessert",
+    "",
+    "- Das Profil anderer Spieler sieht jetzt aus wie Mein Profil",
+    "- Der Knopf Saisons in der Umkleide zeigt den Ball des aktuellen Fests",
+    "- Am Handy zeigt ein Match immer nur einen Hinweis auf einmal, und die Meldung bei zu vielen Berührungen nennt die Grenze",
+    "- Der Tab für Spiele an einem Gerät heißt jetzt Lokal",
+    "",
+    "## Behoben",
+    "",
+    "- Dein Fortschritt als Gast bleibt erhalten, wenn das Spiel in zwei Tabs offen ist",
+    "- Die Tabs bleiben im Bild, wenn du zwischen ihnen wechselst",
+    "- Meldungen verdecken den Titel des Pausenmenüs nicht mehr",
+    "- Auf langsamen Handys stockt das Bild nicht mehr, wenn im Match ein großer Text erscheint",
+    "- Pausen-Meldungen in Online-Matches kommen in der richtigen Reihenfolge",
+    "- Sicherheit, Performance und Server-Optimierungen."
+  ]
+}
