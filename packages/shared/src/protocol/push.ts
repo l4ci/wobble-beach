@@ -10,7 +10,9 @@ export interface PushPayload { type: PushType; title: string; body: string; url:
 
 /** `enabled` is the main switch of the device; off keeps the other choices. `quiet`: no message from 22:00 to 8:00. */
 export interface PushSettings { enabled: boolean; types: Record<PushSwitch, boolean>; quiet: boolean }
-export const defaultPushSettings = (): PushSettings => ({ enabled: true, types: { invite: true, ready: true, friend: true, tournament: true }, quiet: true });
+/** Whether a switch is on before the player chose, per type; a later type may start off (#3211). */
+export const PUSH_DEFAULTS: Record<PushSwitch, boolean> = { invite: true, ready: true, friend: true, tournament: true };
+export const defaultPushSettings = (): PushSettings => ({ enabled: true, types: { ...PUSH_DEFAULTS }, quiet: true });
 export const isPushSettings: Check<PushSettings> = exact<PushSettings>({
   enabled: bool,
   types: exact<Record<PushSwitch, boolean>>({ invite: bool, ready: bool, friend: bool, tournament: bool }),

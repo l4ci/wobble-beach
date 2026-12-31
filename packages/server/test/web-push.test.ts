@@ -3,7 +3,7 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadPushKeys } from '../src/config';
-import { allowedEndpoint, createVapidKeys, createWebPush, encryptPush, validPushKeys, validVapidKeys, vapidHeader } from '../src/web-push';
+import { allowedEndpoint, normalizeEndpoint, createVapidKeys, createWebPush, encryptPush, validPushKeys, validVapidKeys, vapidHeader } from '../src/web-push';
 
 const unb64 = (s: string) => Buffer.from(s, 'base64url');
 
@@ -40,6 +40,11 @@ describe('3210 web push', () => {
     for (const ok of ['https://fcm.googleapis.com/fcm/send/x', 'https://android.googleapis.com/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-par02p.notify.windows.com/w/?token=x', 'https://fcm.googleapis.com:443/x']) expect(allowedEndpoint(ok), ok).toBe(true);
     for (const bad of ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com:8443/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://evilfcm.googleapis.com/x', 'https://push.apple.com/x', 'https://evil-push.apple.com/x',
       'https://a:b@fcm.googleapis.com/x', 'https://fcm.googleapis.com@evil.example/x', 'https://127.0.0.1/x', 'https://[::1]/x', 'https://fcm.googleapis.com./x', 'not a url', '']) expect(allowedEndpoint(bad), bad).toBe(false);
+  });
+
+  it('stores the address normalised and without fragment, and refuses control characters and spaces', () => {
+    expect(normalizeEndpoint('https://FCM.googleapis.com:443/a/../b?x=1#frag')).toBe('https://fcm.googleapis.com/b?x=1');
+    for (const bad of ['https://fcm.googleapis.com/a\nb', 'https://fcm.googleapis.com/a\tb', 'https://fcm.googleapis.com/a b', 'https://fcm.googleapis.com/a\u0000', 'https://fcm.googleapis.com/a\u007f', ' https://fcm.googleapis.com/a', 'https://evil.example/x']) expect(normalizeEndpoint(bad), JSON.stringify(bad)).toBeNull();
   });
 
   it('accepts the keys a browser makes and no others', () => {

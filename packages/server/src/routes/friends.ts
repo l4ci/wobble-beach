@@ -36,7 +36,7 @@ const wire = (r: FriendsReply): FriendsReply => {
  * path reads as no request (404 `no-request`) without a store call. The search (#3067) answers an empty list for every text that
  * finds nobody, and its text reaches no log (`quietErrors`).
  */
-export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence, push?: Pick<Push, 'enabled' | 'notify'>): void {
+export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence, push?: Pick<Push, 'enabled' | 'plan'>): void {
   const store = deps.store.friends;
   /**
    * Over the presence socket (#2327, AC-6): the other player hears `event` and reads its list again; after a friendship began or
@@ -54,7 +54,8 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
     try {
       const to = await store.accountByPublicId(publicId);
       const name = to ? (await store.hosts(to, [actor])).get(actor)?.name : undefined;
-      if (to && name) await push.notify(to, { type, name, path: '/#push=friends' }, actor);
+      // The reply does not wait for the push service.
+      if (to && name) void (await push.plan(to, { type, name, path: '/#push=friends' }, actor))?.();
     } catch { console.warn('push: friend message failed'); }
   };
   const admit = commandAdmission(app, deps, deviceOf);

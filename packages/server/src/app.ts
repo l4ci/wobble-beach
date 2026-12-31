@@ -252,9 +252,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   accountSavesRoutes(app, deps, deviceOf);
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;
-  // A sign-out also ends the messages for that device (#3210).
-  const forget = (done: Promise<void>): void => { void done.catch(() => { console.warn('push: sign-out cleanup failed'); }); };
-  accountsRoutes(app, deps, (accountId, kept) => { presence?.dropOtherSessions(accountId, kept); forget(deps.store.push.removeOtherSessions(accountId, kept)); }, session => { presence?.signedOut(session); forget(deps.store.push.removeBySession(session)); });
+  // A sign-out also ends the messages for that device (#3210), and a sign-in takes them from the session it replaces.
+  const forget = (done: Promise<void>): Promise<void> => done.catch(() => { console.warn('push: sign-out cleanup failed'); });
+  accountsRoutes(app, deps,
+    (accountId, kept) => { presence?.dropOtherSessions(accountId, kept); return forget(deps.store.push.removeOtherSessions(accountId, kept)); },
+    session => { presence?.signedOut(session); return forget(deps.store.push.removeBySession(session)); },
+    (prior, accountId, session) => forget(deps.store.push.replaceSession(prior, accountId, session)));
   accountDeletionRoutes(app,deps,cause=>recovery?.interrupted(cause),accountId=>presence?.drop(accountId));
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
@@ -280,7 +283,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   publicProfileRoutes(app, deps, board, deviceOf);
   presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS }, rooms, tours, watch, push);
   friendsRoutes(app, deps, deviceOf, presence, push);
-  pushRoutes(app, deps, deviceOf, push);
+  pushRoutes(app, deps, deviceOf, push, (seat, accountId) => { rooms.keepForHost(seat, accountId); });
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);
   achievementRoutes(app, deps, deviceOf);
