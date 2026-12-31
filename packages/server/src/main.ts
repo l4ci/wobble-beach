@@ -46,7 +46,7 @@ const mailer = smtpConfig ? smtpMailer(smtpConfig) : undefined;
 const matches = loadMatchConfig(process.env);
 const store=pgStore(pool,{referral:loadReferralConfig(process.env)},matches);
 const journalPath=process.env.DELETION_JOURNAL_PATH;
-let cloudReady=await prepareCloud(store,journalPath);
+const cloudReady=await prepareCloud(store,journalPath);
 if(!cloudReady)console.error('Cloud and accounts remain unavailable until deletion journal recovery succeeds. Signaling is available.');
 // The economy cutover (#1347 T1): with ECONOMY_LIVE=1 and no epoch, each synced profile opens once, before any route serves. A
 // failure is logged and the API starts closed (live: false). There is no rollback (#2156): with ECONOMY_LIVE unset and an epoch
@@ -62,7 +62,7 @@ const app = await buildApp({
   ...(process.env.APP_VERSION?{version:process.env.APP_VERSION}:{}),
   ping:async()=>{await pool.query('SELECT 1');},
   requestLog:line=>console.info(line),
-  ...(journalPath?{deletion:{journalPath,onUncertain:()=>{cloudReady=false;}}}:{}),
+  ...(journalPath?{deletion:{journalPath}}:{}),
   auth: { store: pgAuthStore(pool, { lockTimeoutMs: poolConfig.lockTimeoutMs }), policy: loadAuthPolicy(process.env), mailer },
   store,
   metrics: { store: pgRoomMetricsStore(pool) },
