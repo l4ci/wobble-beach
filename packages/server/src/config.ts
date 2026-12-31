@@ -1,3 +1,4 @@
+import { validVapidKeys, type VapidKeys } from './web-push';
 import { envInt, envInts } from './env-int';
 
 /** Server limits. Defaults per the #10 plan; every value is overridable via env. */
@@ -330,4 +331,12 @@ export const DEFAULT_REFERRAL_CONFIG: ReferralConfig = { gold: 200, games: 3, tt
 const REFERRAL_ENV_NAMES: Record<keyof ReferralConfig, string> = { gold: 'REFERRAL_GOLD', games: 'REFERRAL_GAMES', ttlDays: 'REFERRAL_TTL_DAYS' };
 export function loadReferralConfig(env: Readonly<Record<string, string | undefined>>): ReferralConfig {
   return envInts(env, REFERRAL_ENV_NAMES, DEFAULT_REFERRAL_CONFIG, () => ({ min: 1, max: Number.MAX_SAFE_INTEGER }));
+}
+
+/** Web Push keys (#3210). Both empty: no messages. One alone, or two that are not one pair, stops the start. */
+export function loadPushKeys(env: Readonly<Record<string, string | undefined>>): VapidKeys | undefined {
+  const publicKey = env.PUSH_VAPID_PUBLIC_KEY?.trim() ?? '', privateKey = env.PUSH_VAPID_PRIVATE_KEY?.trim() ?? '';
+  if (!publicKey && !privateKey) return undefined;
+  if (!validVapidKeys({ publicKey, privateKey })) throw new Error('PUSH_VAPID_PUBLIC_KEY and PUSH_VAPID_PRIVATE_KEY must be one key pair (pnpm -F @wobble/server push:keys)');
+  return { publicKey, privateKey };
 }

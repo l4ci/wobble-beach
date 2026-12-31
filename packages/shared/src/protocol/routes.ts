@@ -12,6 +12,7 @@ import { isLeaderboardReply } from './leaderboard';
 import { isMatchPublicIdCheck, isMatchPublicIdVerdict, isPublicProfile } from './profile';
 import { isFriendRequestReply, isFriendRequestWrite, isFriendSearchReply, isFriendSearchRequest, isFriendSettingsWrite, isFriendsReply } from './friends';
 import { isPresencePass, isPresenceSettingsWrite } from './presence';
+import { isPushEndpoint, isPushHosting, isPushSettings, isPushState, isPushSubscriptionWrite } from './push';
 import { isReplayListReply, isShareReply } from './replay';
 import { isMatchCheckpoint, isMatchJoinRequest, isMatchRankedPass, isMatchRankedPassRequest, isMatchStartReply, isMatchSubmission, isMatchTicket, isMatchTicketRequest, isMatchTicketStatus, isMatchVerdict, isQuestVisitRequest } from './match';
 import { isAchievementClaimReply, isAchievementClaimRequest, isQuestClaimReply, isQuestClaimRequest, isShopPurchaseReply, isShopPurchaseRequest, isShopSetPurchaseReply, isShopSetPurchaseRequest } from './shop';
@@ -160,6 +161,15 @@ export const ROUTES = {
   presencePass: { method: 'POST', path: '/account/presence/pass', res: isPresencePass },
   /** Sets 'Show my status to friends' (#2327); off reads as offline to every friend. 204. */
   presenceSettings: { method: 'PUT', path: '/account/presence/settings', req: isPresenceSettingsWrite },
+  /** Messages to a closed game (#3210): whether the server sends them, its public key and the choices of this device. */
+  pushState: { method: 'GET', path: '/account/push', res: isPushState },
+  /** Saves or updates this device's subscription; answers the stored choices. 503 `push-off` without keys, 400 `invalid-subscription`. */
+  pushSave: { method: 'PUT', path: '/account/push/subscription', req: isPushSubscriptionWrite, res: isPushSettings },
+  pushDelete: { method: 'DELETE', path: '/account/push/subscription', req: isPushEndpoint },
+  /** A test message to this device; 204, 404 `not-found` for a subscription the account does not have. */
+  pushTest: { method: 'POST', path: '/account/push/test', req: isPushEndpoint },
+  /** The player opened a room: a guest who joins it is told to them. 204. */
+  pushHosting: { method: 'POST', path: '/account/push/hosting', req: isPushHosting },
   /** The running matches anybody may watch (#2895), for one simulation version (`?sim=`); 404 while the server has live watching off. Public: not a cloud path. */
   watchMatches: { method: 'GET', path: '/watch/matches' },
   /** A single-use pass for the tournament socket (#2892, `/tournament`), for an account or a guest device; the socket redeems it with its first message. 201. Public: not a cloud path. */

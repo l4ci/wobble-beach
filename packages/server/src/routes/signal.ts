@@ -19,7 +19,8 @@ const HINT_EVERY_MS = 1000;
  * `GET /signal` (WebSocket): rooms by 4-character code, and a pass-through of `signal` messages between the two
  * members. Takes no device token; connections are limited per IP.
  */
-export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[]; /** False: no playtest search and no playtest room (#2982). */ playtest?: boolean; align?: boolean; stunUrls?: readonly string[]; relayMonths?: RelayMonthStore }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub): Rooms {
+export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(): number; idleMs: number; pingMs: number; buildIds?: readonly string[]; /** False: no playtest search and no playtest room (#2982). */ playtest?: boolean; align?: boolean; stunUrls?: readonly string[]; relayMonths?: RelayMonthStore }, observe: (kind: 'code' | 'quick') => void = () => {}, turn?: TurnConfig, ranked?: Ranked, watch?: WatchHub, /** A guest joined the room `code` (#3210). */ guestJoined?: (hostSeat: string, code: string) => void): Rooms {
+  const told = (role: string, code: string): void => { const seat = role === 'guest' ? rooms.hostSeat(code) : undefined; if (seat) guestJoined?.(seat, code); };
   /** `alive`: heard from since the last ping. `lastMessage`: when the client last sent anything. */
   interface Live { socket: { close(code: number, reason: string): void; terminate(): void; ping(): void }; alive: boolean; lastMessage: number }
   const sockets = new Map<Member, Live>();
@@ -146,6 +147,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           if (!joins.take(id, 0) || !joinsPerIp.take(ipKey, 0)) { socket.close(1008, 'rate-limited'); return; }
           const r = rooms.join(msg.code.toUpperCase(), member, msg.seat, msg.turnUser);
           if ('error' in r) fail(r.error); else member.send({ t: 'joined', code: msg.code.toUpperCase(), role: r.role, seat: r.seat, peer: r.peer, ...(rooms.chooses(member) ? choice : {}), ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
+          if (!('error' in r)) told(r.role, msg.code.toUpperCase());
           break;
         }
         case 'quick': {
@@ -154,7 +156,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
           const r = rooms.quick(member, msg.build, ipKey, msg.turnUser, msg.playlist, msg.playtest);
           if ('error' in r) fail(r.error);
           else if (r.waiting) { observe('quick'); member.send({ t: 'room', code: r.code, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}) }); }
-          else member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) });
+          else { member.send({ t: 'joined', code: r.code, role: r.role, seat: r.seat, ...(r.playlist ? { playlist: r.playlist, serverTime: r.serverTime } : {}), ...(r.ice ? { ice: r.ice } : {}) }); told(r.role, r.code); }
           break;
         }
         case 'ranked': {

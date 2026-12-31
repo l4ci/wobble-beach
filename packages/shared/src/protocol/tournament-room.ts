@@ -17,6 +17,8 @@ export const TOUR_MIN_PLAYERS = 3;
 export const TOUR_READY_MS = 30_000, TOUR_NO_SHOW_MS = 60_000;
 /** How long a player whose connection broke may take to come back before the opponent advances. */
 export const TOUR_RETURN_MS = 60_000;
+/** A tournament waits this long, from the message, for a player who is away and was sent one (#3210). */
+export const TOUR_PUSH_WAIT_MS = 180_000;
 export const TOUR_CODE_LENGTH = 6;
 /** Longest piece of an input log in one message, and the most pieces of one log. */
 export const TOUR_LOG_PART = 16_384, TOUR_LOG_PARTS = 64;

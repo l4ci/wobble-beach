@@ -5,7 +5,7 @@ import { startDeclinePurge } from './friend-decline-purge';
 import { MOVES_STANDARD } from '@wobble/shared/match';
 import { buildApp } from './app';
 import { parseTrustProxy } from './client-ip';
-import { loadClockAlign, loadFeedback, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytest, loadPlaytestVotes, loadPoolConfig, loadPort, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
+import { loadClockAlign, loadFeedback, loadLeaderboardConfig, loadLimits, loadLiveWatch, loadMatchConfig, loadPlaytest, loadPlaytestVotes, loadPoolConfig, loadPort, loadPushKeys, loadRankedTurbo, loadReferralConfig, loadSignalBuildIds, loadStunUrls, loadTurnConfig } from './config';
 import { loadAccountSaveLimits } from './account-save-store';
 import { createPool, migrate, MigrationError, probeWrite } from './db';
 import { describeError } from './error-log';
@@ -81,6 +81,7 @@ const app = await buildApp({
   rankedTurbo: loadRankedTurbo(process.env),
   accountLimits: loadAccountSaveLimits(process.env),
   matches: { enabled: matches.enabled },
+  push: { keys: loadPushKeys(process.env) },
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   watch: { enabled: loadLiveWatch(process.env) },
   clockAlign: loadClockAlign(process.env),

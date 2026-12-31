@@ -107,6 +107,8 @@ export async function seedEconomyRows(db: pg.Pool, accountId: string, bystanderI
   await db.query("INSERT INTO feedback_messages(id,kind,rating,body,at) VALUES(gen_random_uuid(),'feedback',5,'',now())");
   const [lo, hi] = [accountId, bystanderId].sort();
   await db.query('INSERT INTO pair_endings(account_lo,account_hi,endings,diverged,interrupted,unconfirmed,one_receipt,departure,ranked_results,suspect_lo,suspect_hi,updated_at) VALUES($1,$2,1,0,0,0,0,0,1,0,0,2)', [lo, hi]);
+  // Push subscriptions (062, #3210): one device of each side.
+  for (const id of [accountId, bystanderId]) await db.query("INSERT INTO push_subscriptions(endpoint,account_id,session_hash,p256dh,auth,time_zone,lang,created_at,used_at) VALUES($1,$2,'s','k','a','UTC','en',1,1)", [`https://fcm.googleapis.com/fcm/send/${prefix}-${id}`, id]);
   // Friends (052, #2326): the pair's friendship, the account's open request to the bystander and the bystander's request the account
   // declined, so both sides of a pair and both columns of a request hold a row of the account.
   await db.query('INSERT INTO friendships(account_lo,account_hi,created_at) VALUES($1,$2,2)', [lo, hi]);

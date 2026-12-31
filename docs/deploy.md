@@ -582,6 +582,19 @@ pnpm build && PORT=20200 pnpm test:deploy
 
 `pnpm test:deploy` also runs `tests/deploy/edge-redirects.mjs`: it validates the edge snippet with `caddy validate` inside a stand-in for the shared host Caddyfile (free ports, Caddy's local CA, temp storage), starts it and checks that `www.wobble-beach.gg` answers one `301` to `https://wobble-beach.gg{uri}` on HTTP and HTTPS, and that the retired `wobble-beach.fun` names get no such redirect. It also runs `tests/deploy/caddyfile-mutation.mjs`: it removes the last registry language from the `@index`, then from the `@preview` path list of a Caddyfile copy, and expects the smoke to fail each time. The checkout path may hold a space (`root * "{$WEB_ROOT:/srv}"`). Languages come from `packages/shared/src/languages.ts`, so a new public language needs no test edit. The preview upstream takes any free port (no `SIGNAL_PORT` needed). The smoke runs an isolated native Caddy, or a disposable `caddy:2-alpine` container, against the actual `deploy/Caddyfile` and `dist/`, checks redirects, localized HTML in a JavaScript-disabled browser, asset status/MIME, caching and language-aware crawler rewrites, and removes its container/process on exit. Its preview upstream is only a routing probe; `pnpm -F @wobble/server test test/preview.test.ts` checks the API's real preview HTML and path validation. `LANGUAGE_DIST=dist-cloud` selects the cloud build. Optional `WEB_ROOT` and `API_UPSTREAM` Caddy environment variables support this local smoke; production defaults remain `/srv` and `api:3000`.
 
+## Push keys
+
+Messages to a closed game (Web Push) need one VAPID key pair in `deploy/.env`: `PUSH_VAPID_PUBLIC_KEY` and `PUSH_VAPID_PRIVATE_KEY`. Without them the feature is off and the game says so. One key alone, or two that do not belong together, stops the API at the start.
+
+Make the pair once, on the server, in the `deploy` directory. The command writes both lines into `.env` and prints only the public key, so the private key reaches no terminal and no log. It refuses to replace a pair.
+
+```
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD/.env:/tmp/push.env" api node dist/push-keys.mjs /tmp/push.env
+docker compose up -d api
+```
+
+Keep the pair: the browsers tie each subscription to the public key, so a new pair ends all of them. The server sends messages to the push services of Google, Mozilla, Apple and Microsoft only; the API container needs outgoing HTTPS to them.
+
 ## Cloudflare relay (#3004)
 
 `TURN_PROVIDER` in `deploy/.env` selects the server that finds direct connections (STUN) and relays the other matches (TURN). `cloudflare` is Cloudflare; `own` or empty is our coturn ([TURN relay](#turn-relay)). Any other value stops the API at the start. Coturn must keep running with its settings (`TURN_URLS`, `TURN_SECRET`) in place while Cloudflare is in use: it [takes over](#our-own-relay-takes-over) when Cloudflare's relay is not available, and it is the way back.

@@ -11,6 +11,7 @@ import { createSignalAdmission } from '../signal-admission';
 import { createBudget, sendBounded } from '../signal-budget';
 import { guarded } from '../socket-guard';
 import { winnerOfLog } from '../tournament-log';
+import type { Push } from '../push';
 import { createTournamentRooms, type TourConn, type TournamentRooms, type TourWho } from '../tournament-rooms';
 import type { WatchHub } from '../watch';
 
@@ -23,10 +24,11 @@ const PASS_MS = 60_000, PASSES_MAX = 5_000, /** Unused passes one address may ho
  * Tournaments between devices (#2892): `POST /tournament/pass` names the account or guest device over HTTP and answers a single-use pass;
  * the socket `GET /tournament` redeems it with its first message, so no secret goes into a URL.
  */
-export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'matches', 'friends' | 'matches' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}, watch?: WatchHub): Pick<TournamentRooms, 'invitable' | 'seated'> {
+export function tournamentRoomRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'matches', 'friends' | 'matches' | 'tournaments'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Pick<Rooms, 'reserveChallenge'>, limits: Partial<TourSocketLimits> = {}, watch?: WatchHub, push?: Pick<Push, 'enabled' | 'notify'>): Pick<TournamentRooms, 'invitable' | 'seated'> {
   const l = { ...DEFAULTS, ...limits };
   const verifier = createVerifier(DEFAULT_MATCH_LIMITS, clock.now);
   const tours = createTournamentRooms({ now: clock.now, randomInt: max => randomInt(max), reserve: (players, tour) => rooms.reserveChallenge(players, tour), watch, verify: log => winnerOfLog(verifier, log),
+    ...(push?.enabled ? { message: (account, kind, token) => push.notify(account, { type: kind === 'start' ? 'tournament-start' : 'tournament-turn', path: `/#push=tournament&room=${token}` }) } : {}),
     ...(deps.matches?.enabled ? { prize: claim => bookOnlinePrize(deps.store, claim) } : {}) });
   const passes = new Map<string, TourWho & { until: number }>();
   const admission = createSignalAdmission({ signalSocketsTotal: l.total, signalSocketsPerIp: l.perIp }, null);

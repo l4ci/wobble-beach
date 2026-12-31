@@ -7,6 +7,8 @@ import type { TournamentRooms } from '../tournament-rooms';
 import type { WatchHub } from '../watch';
 import { clientKey } from '../client-ip';
 import { commandAdmission, type CommandBudget } from '../http/command-admission';
+import type { Push } from '../push';
+import type { ChallengeAway } from '../challenges';
 import { createPresence, createPresencePasses, type Presence, type PresenceConnection } from '../presence';
 import { createBudget, sendBounded } from '../signal-budget';
 import { guarded, socketFailed } from '../socket-guard';
@@ -39,7 +41,7 @@ export interface PresenceRoutes extends Presence {
  * states and reports its own match starts and ends. `PUT /account/presence/settings` is the 'Show my status to friends' switch.
  * The registry lives in memory (one server process); a restart shows everyone offline until the clients reconnect.
  */
-export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, tours: Pick<TournamentRooms, 'invitable' | 'seated'>, watch?: Pick<WatchHub, 'claim' | 'showStatus' | 'setFriends' | 'pass' | 'retire' | 'signOut' | 'matches'>): PresenceRoutes {
+export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, clock: { now(): number; pingMs: number }, rooms: Rooms, tours: Pick<TournamentRooms, 'invitable' | 'seated'>, watch?: Pick<WatchHub, 'claim' | 'showStatus' | 'setFriends' | 'pass' | 'retire' | 'signOut' | 'matches'>, push?: Pick<Push, 'enabled' | 'plan'>): PresenceRoutes {
   const store = deps.store.friends;
   const presence = createPresence({ now: clock.now, rooms, tours, matches: watch?.matches });
   const passes = createPresencePasses({ now: clock.now, newToken: () => randomBytes(16).toString('base64url') });
@@ -56,6 +58,15 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
   interface Live { socket: { terminate(): void; ping(): void; close(code: number, reason: string): void }; alive: boolean; heard: number; dead: boolean;
     /** Whose pass the socket redeemed; null before `hello`. */ owner: { accountId: string; session: string } | null; /** That session signed out. */ over?: true }
   const sockets = new Set<Live>();
+  /** The message for a friend whose game is not open (#3210); undefined when that friend gets none. */
+  const awayFriend = async (from: string, publicId: string): Promise<ChallengeAway | undefined> => {
+    const to = await store.accountByPublicId(publicId);
+    if (!push || !to || to === from) return undefined;
+    const name = (await store.hosts(to, [from])).get(from);
+    if (!name?.friend) return undefined;
+    const send = await push.plan(to, { type: 'invite', name: name.name, path: '/#push=invite' });
+    return send ? { account: to, send } : undefined;
+  };
   const sweeper = setInterval(() => { presence.sweep(); perConnection.prune(); }, PRESENCE_SWEEP_MS);
   sweeper.unref();
   const pinger = setInterval(() => {
@@ -151,13 +162,19 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
         }, () => { check.complete(false, false); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
       }
       else {
-        const check = presence.prepareChallenge(account, conn, msg);
-        if (!check) return;
-        // Validate current friendship and visibility authoritatively. Completion rechecks the original socket,
-        // challenge identity and deadline: a late read cannot revive a cancellation, disconnect or timeout.
-        void Promise.all(check.accounts.map(id => store.presence(id))).then(([a, b]) => {
-          check.complete(Boolean(a?.showStatus && b?.showStatus && a.friends.includes(check.accounts[1]) && b.friends.includes(check.accounts[0])));
-        }, () => { check.complete(false); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
+        const from = account;
+        const challenge = (away?: ChallengeAway): void => {
+          const check = presence.prepareChallenge(from, conn, msg, away);
+          if (!check) return;
+          // Validate current friendship and visibility authoritatively. Completion rechecks the original socket,
+          // challenge identity and deadline: a late read cannot revive a cancellation, disconnect or timeout.
+          void Promise.all(check.accounts.map(id => store.presence(id))).then(([a, b]) => {
+            check.complete(Boolean(a?.showStatus && b?.showStatus && a.friends.includes(check.accounts[1]) && b.friends.includes(check.accounts[0])));
+          }, () => { check.complete(false); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
+        };
+        const target = msg.t === 'challenge-send' ? presence.accountOf(msg.publicId) : undefined;
+        if (msg.t !== 'challenge-send' || !push?.enabled || (target && presence.watching(target))) challenge();
+        else void awayFriend(from, msg.publicId).then(challenge, () => { challenge(); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
       }
     }));
     socket.on('close', () => {

@@ -55,6 +55,8 @@ export interface Rooms {
   /** Unlisted, unranked pair. Each initial secret claims its role once in either arrival order. */
   /** `tour`: the tournament (#2892) the pair plays in. */
   reserveChallenge(accounts: readonly [string, string], tour?: string): { code: string; hostSeat: string; guestSeat: string } | { error: 'bad-request' | 'busy' };
+  /** The token of the host's seat in the room `code` (#3210): whoever opened it proves it with this. */
+  hostSeat(code: string): string | undefined;
   /** One account may hold only one room whose initial challenge seats are not both claimed yet. */
   hasChallengeReservation(account: string): boolean;
   /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
@@ -246,6 +248,7 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       }
       return false;
     },
+    hostSeat: code => rooms.get(code.toUpperCase())?.seats.host,
     reserveChallenge(accounts, tour) {
       self.sweep();
       if (accounts.some(account => self.hasChallengeReservation(account))) return { error: 'busy' };

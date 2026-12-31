@@ -1,0 +1,78 @@
+import type { PushType } from '@wobble/shared';
+import type { Lang } from '@wobble/shared/languages';
+
+/** The texts of the messages (#3210): short, with the glossary's words (docs/i18n-glossary.md). `{name}` is the other player. */
+export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, body: string]>> = {
+  de: {
+    invite: ['Match mit Freunden', '{name} fordert dich heraus.'],
+    ready: ['Dein Match ist bereit', 'Jemand ist deinem Raum beigetreten.'],
+    'friend-request': ['Freundschaftsanfrage', '{name} möchte mit dir befreundet sein.'],
+    'friend-accepted': ['Neuer Freund', '{name} hat deine Anfrage angenommen.'],
+    'tournament-start': ['Dein Turnier beginnt', 'Öffne das Spiel.'],
+    'tournament-turn': ['Du bist dran', 'Dein Match im Turnier wartet.'],
+    test: ['Wobble Beach', 'Die Mitteilungen funktionieren.'],
+  },
+  en: {
+    invite: ['Friend challenge', '{name} challenges you.'],
+    ready: ['Your game is ready', 'Someone joined your room.'],
+    'friend-request': ['Friend request', '{name} wants to be your friend.'],
+    'friend-accepted': ['New friend', '{name} accepted your request.'],
+    'tournament-start': ['Your tournament starts', 'Open the game.'],
+    'tournament-turn': ['It is your turn', 'Your tournament match is waiting.'],
+    test: ['Wobble Beach', 'Notifications work.'],
+  },
+  es: {
+    invite: ['Desafío entre amigos', '{name} te desafía.'],
+    ready: ['Tu partido está listo', 'Alguien ha entrado en tu sala.'],
+    'friend-request': ['Solicitud de amistad', '{name} quiere ser tu amigo.'],
+    'friend-accepted': ['Nuevo amigo', '{name} ha aceptado tu solicitud.'],
+    'tournament-start': ['Empieza tu torneo', 'Abre el juego.'],
+    'tournament-turn': ['Te toca', 'Tu partido del torneo te espera.'],
+    test: ['Wobble Beach', 'Las notificaciones funcionan.'],
+  },
+  it: {
+    invite: ['Sfida tra amici', '{name} ti sfida.'],
+    ready: ['La tua partita è pronta', 'Qualcuno è entrato nella tua stanza.'],
+    'friend-request': ['Richiesta di amicizia', '{name} vuole fare amicizia con te.'],
+    'friend-accepted': ['Nuovo amico', '{name} ha accettato la tua richiesta.'],
+    'tournament-start': ['Inizia il tuo torneo', 'Apri il gioco.'],
+    'tournament-turn': ['Tocca a te', 'La tua partita del torneo ti aspetta.'],
+    test: ['Wobble Beach', 'Le notifiche funzionano.'],
+  },
+  pl: {
+    invite: ['Wyzwanie', '{name} wyzywa cię na mecz.'],
+    ready: ['Twój mecz jest gotowy', 'Ktoś dołączył do twojego pokoju.'],
+    'friend-request': ['Zaproszenie do znajomych', '{name} chce dodać cię do znajomych.'],
+    'friend-accepted': ['Nowy znajomy', '{name} przyjmuje twoje zaproszenie.'],
+    'tournament-start': ['Twój turniej się zaczyna', 'Otwórz grę.'],
+    'tournament-turn': ['Twoja kolej', 'Twój mecz w turnieju czeka.'],
+    test: ['Wobble Beach', 'Powiadomienia działają.'],
+  },
+  fr: {
+    invite: ['Défi entre amis', '{name} te lance un défi.'],
+    ready: ['Ton match est prêt', 'Quelqu’un a rejoint ton salon.'],
+    'friend-request': ['Demande d’ami', '{name} veut être ton ami.'],
+    'friend-accepted': ['Nouvel ami', '{name} a accepté ta demande.'],
+    'tournament-start': ['Ton tournoi commence', 'Ouvre le jeu.'],
+    'tournament-turn': ['À toi de jouer', 'Ton match de tournoi t’attend.'],
+    test: ['Wobble Beach', 'Les notifications fonctionnent.'],
+  },
+  tr: {
+    invite: ['Arkadaş mücadelesi', '{name} sana meydan okuyor.'],
+    ready: ['Maçın hazır', 'Odana biri katıldı.'],
+    'friend-request': ['Arkadaşlık isteği', '{name} arkadaşın olmak istiyor.'],
+    'friend-accepted': ['Yeni arkadaş', '{name} isteğini kabul etti.'],
+    'tournament-start': ['Turnuvan başlıyor', 'Oyunu aç.'],
+    'tournament-turn': ['Sıra sende', 'Turnuva maçın seni bekliyor.'],
+    test: ['Wobble Beach', 'Bildirimler çalışıyor.'],
+  },
+  da: {
+    invite: ['Venneudfordring', '{name} udfordrer dig.'],
+    ready: ['Din kamp er klar', 'Nogen er kommet ind i dit rum.'],
+    'friend-request': ['Venneanmodning', '{name} vil være venner med dig.'],
+    'friend-accepted': ['Ny ven', '{name} har accepteret din anmodning.'],
+    'tournament-start': ['Din turnering starter', 'Åbn spillet.'],
+    'tournament-turn': ['Det er din tur', 'Din kamp i turneringen venter.'],
+    test: ['Wobble Beach', 'Notifikationer virker.'],
+  },
+};

@@ -11,6 +11,7 @@ export * from './leaderboard';
 export * from './profile';
 export * from './friends';
 export * from './presence';
+export * from './push';
 export * from './match';
 export * from './shop';
 export * from './economy';

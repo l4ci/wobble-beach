@@ -1,4 +1,7 @@
 import { PRESENCE_PING_MS, FEEDBACK_ROUTES, ROUTES, isCloudPath, isPreviousSavePath } from '@wobble/shared';
+import { createPush, type Push } from './push';
+import { createWebPush, type SendPush, type VapidKeys } from './web-push';
+import { pushRoutes } from './routes/push';
 import { connectTimeBucket } from '@wobble/shared/protocol';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -118,6 +121,8 @@ export interface AppDeps {
   connectOutcomes?: { store: ConnectOutcomeStore; waitMs?: number };
   /** The playtest (#2982): `on` for all of it, `enabled` for the votes. Absent: an in-memory store, both on. */
   playtest?: { store: PlaytestStore; /** Finished playtest matches, for the admin screen. */ matches?: AdminPlaytestSource['matches']; /** The numbers of the moves (#3065); absent: in memory. */ sets?: PlaytestSetStore; /** The same matches per set of numbers. */ setMatches?: AdminPlaytestSource['setMatches']; on?: boolean; enabled?: boolean; /** Votes per address and minute; tests raise it to reach the hourly limits. */ perMinute?: number };
+  /** Messages to a closed game (#3210). Without keys they are off. `send` is injected by tests. */
+  push?: { keys?: VapidKeys; send?: SendPush };
   /** Feedback and bug reports (#3096). Absent: on. `perMinute`: messages per address; tests raise it to reach the hourly limits. */
   feedback?: { on?: boolean; perMinute?: number };
   /** Anonymous visits and funnel events (`POST /visit`). Absent: an in-memory store. */
@@ -134,7 +139,7 @@ function decodedPath(url: string): string {
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
-declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number; } }
+declare module 'fastify' { interface FastifyInstance { /** The server clock, resolved once in `buildApp`. */ now: () => number; /** Messages to a closed game (#3210); a test waits for its queue. */ push: Push; } }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (deps.matches && 'economyLive' in deps.matches) throw new Error('buildApp: economyLive comes from the store match config, not AppDeps.matches');
@@ -246,7 +251,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   accountSavesRoutes(app, deps, deviceOf);
   // Presence is built later (it needs the friends store's routes in place); a deletion drops the account from it (#2327), a sign-out of other devices their sockets (#2649).
   let presence: PresenceRoutes | undefined;
-  accountsRoutes(app, deps, (accountId, kept) => presence?.dropOtherSessions(accountId, kept), session => presence?.signedOut(session));
+  // A sign-out also ends the messages for that device (#3210).
+  const forget = (done: Promise<void>): void => { void done.catch(() => { console.warn('push: sign-out cleanup failed'); }); };
+  accountsRoutes(app, deps, (accountId, kept) => { presence?.dropOtherSessions(accountId, kept); forget(deps.store.push.removeOtherSessions(accountId, kept)); }, session => { presence?.signedOut(session); forget(deps.store.push.removeBySession(session)); });
   accountDeletionRoutes(app,deps,cause=>recovery?.interrupted(cause),accountId=>presence?.drop(accountId));
   devicesRoutes(app, deps, limits);
   syncRoutes(app, deps, limits, deviceOf);
@@ -254,16 +261,25 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const ranked = matchesRoutes(app, deps, deviceOf, playtestSets);
   const watch = deps.watch?.enabled === false ? undefined : watchRoutes(app, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, account => deps.store.friends.presence(account), deps.watch);
   const relayMonths = deps.relayMonths ?? memoryRelayMonthStore();
-  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, playtest: deps.playtest?.on, align: deps.clockAlign, stunUrls: deps.stunUrls, relayMonths }, metrics.observe, deps.turn, ranked, watch);
-  const tours = tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms, watch);
+  // Presence is built below; the push service asks it only when a message is due.
+  const pushKeys = deps.push?.keys, policyOrigin = (deps.auth?.policy ?? loadAuthPolicy({})).origin;
+  const push = createPush({
+    store: deps.store.push, now,
+    presence: { watching: id => presence?.watching(id) ?? false, inMatch: id => presence?.inMatch(id) ?? false },
+    ...(pushKeys ? { web: { publicKey: pushKeys.publicKey, send: deps.push?.send ?? createWebPush({ vapid: pushKeys, subject: policyOrigin, now }) } } : {}),
+  });
+  app.decorate('push', push);
+  const rooms = signalRoutes(app, limits, { now, idleMs: deps.signal?.idleMs ?? SIGNAL_IDLE_MS, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS, buildIds: deps.signal?.buildIds, playtest: deps.playtest?.on, align: deps.clockAlign, stunUrls: deps.stunUrls, relayMonths }, metrics.observe, deps.turn, ranked, watch, (seat, code) => { void push.guestJoined(seat, code).catch(() => { console.warn('push: room message failed'); }); });
+  const tours = tournamentRoomRoutes(app, deps, deviceOf, { now, pingMs: deps.signal?.pingMs ?? SIGNAL_PING_MS }, rooms, deps.tournamentRooms, watch, push);
   replaysRoutes(app, deps, deviceOf, limits);
   boardEntryRoutes(app, deps, deviceOf);
   referralRoutes(app, deps, deviceOf);
   ratingRoutes(app, deps, deviceOf);
   const board = leaderboardRoutes(app, deps, deviceOf);
   publicProfileRoutes(app, deps, board, deviceOf);
-  presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS }, rooms, tours, watch);
-  friendsRoutes(app, deps, deviceOf, presence);
+  presence = presenceRoutes(app, deps, deviceOf, { now, pingMs: deps.presence?.pingMs ?? PRESENCE_PING_MS }, rooms, tours, watch, push);
+  friendsRoutes(app, deps, deviceOf, presence, push);
+  pushRoutes(app, deps, deviceOf, push);
   shopRoutes(app, deps, deviceOf);
   economyRoutes(app, deps, deviceOf);
   achievementRoutes(app, deps, deviceOf);

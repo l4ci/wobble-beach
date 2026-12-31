@@ -103,6 +103,9 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
       DELETION_JOURNAL_PATH: /var/lib/wobble-deletions/journal.jsonl
+      # Messages to a closed game (#3210, docs/deploy.md, "Push keys"). Both empty = off. The private key is a secret.
+      PUSH_VAPID_PUBLIC_KEY: ${PUSH_VAPID_PUBLIC_KEY:-}
+      PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
       # Optional Postgres pool limits (empty = default, see docs/deploy.md, "Postgres pool").
       PG_POOL_MAX: ${PG_POOL_MAX:-}
       PG_CONNECT_TIMEOUT_MS: ${PG_CONNECT_TIMEOUT_MS:-}

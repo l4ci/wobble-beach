@@ -7,6 +7,7 @@ import { friendNumberBudget } from '../http/friend-number-budget';
 import { holdsPlayerNumber } from '../friend-search';
 import { copyLook } from '../look';
 import type { Presence } from '../presence';
+import type { Push } from '../push';
 
 /** Per-account budgets of the friends routes (#2326): commands (send, answer, remove, switch) and list reads, in buckets of their own. */
 export const FRIEND_COMMANDS_PER_MINUTE = 30, FRIEND_COMMANDS_PER_HOUR = 300;
@@ -35,7 +36,7 @@ const wire = (r: FriendsReply): FriendsReply => {
  * path reads as no request (404 `no-request`) without a store call. The search (#3067) answers an empty list for every text that
  * finds nobody, and its text reaches no log (`quietErrors`).
  */
-export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence): void {
+export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', 'accounts' | 'friends'>, deviceOf: (req: FastifyRequest) => Promise<string | null>, presence?: Presence, push?: Pick<Push, 'enabled' | 'notify'>): void {
   const store = deps.store.friends;
   /**
    * Over the presence socket (#2327, AC-6): the other player hears `event` and reads its list again; after a friendship began or
@@ -46,6 +47,15 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
     // The friendships themselves, read without the entry filter: an actor without a live entry still ends the pair for both sides.
     if (befriended) presence.setFriends(actor, await store.friendIds(actor));
     presence.notify(publicId, event);
+  };
+  /** A message to a closed game (#3210): `type` from `actor` to the player with `publicId`. A failure never fails the request. */
+  const message = async (actor: string, publicId: string, type: 'friend-request' | 'friend-accepted'): Promise<void> => {
+    if (!push?.enabled) return;
+    try {
+      const to = await store.accountByPublicId(publicId);
+      const name = to ? (await store.hosts(to, [actor])).get(actor)?.name : undefined;
+      if (to && name) await push.notify(to, { type, name, path: '/#push=friends' }, actor);
+    } catch { console.warn('push: friend message failed'); }
   };
   const admit = commandAdmission(app, deps, deviceOf);
   const command: CommandBudget = { family: 'f:c', perMinute: FRIEND_COMMANDS_PER_MINUTE, perHour: FRIEND_COMMANDS_PER_HOUR };
@@ -73,6 +83,7 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
     const result = await store.send(proof.accountId, req.body.publicId, app.now());
     if (result !== 'sent' && result !== 'accepted') return refuse(reply, result);
     await tell(proof.accountId, req.body.publicId, result === 'sent' ? 'request' : 'friends-changed', result === 'accepted');
+    await message(proof.accountId, req.body.publicId, result === 'sent' ? 'friend-request' : 'friend-accepted');
     return { result } satisfies FriendRequestReply;
   });
   /** A route on the pair (actor, `:publicId`). */
@@ -80,14 +91,15 @@ export function friendsRoutes(app: FastifyInstance, deps: DepsOf<'hashSecret', '
    * A route on the pair (actor, `:publicId`); a done command tells the other player (`befriended`: the friendship began or ended),
    * except a decline (`silent`): the requester is no friend and must not learn that the receiver is active.
    */
-  const onPair = (action: (accountId: string, publicId: string) => Promise<'ok' | FriendError>, befriended: boolean, silent = false) => async (req: FastifyRequest<{ Params: { publicId: string } }>, reply: FastifyReply) => {
+  const onPair = (action: (accountId: string, publicId: string) => Promise<'ok' | FriendError>, befriended: boolean, silent = false, type?: 'friend-accepted') => async (req: FastifyRequest<{ Params: { publicId: string } }>, reply: FastifyReply) => {
     const { proof } = await admit(req, reply, command);
     if (!isPublicId(req.params.publicId)) return refuse(reply, 'no-request');
     const result = await action(proof.accountId, req.params.publicId);
     if (result === 'ok' && !silent) await tell(proof.accountId, req.params.publicId, 'friends-changed', befriended);
+    if (result === 'ok' && type) await message(proof.accountId, req.params.publicId, type);
     return done(reply, result);
   };
-  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestAccept.path, options, onPair((a, p) => store.accept(a, p, app.now()), true));
+  app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestAccept.path, options, onPair((a, p) => store.accept(a, p, app.now()), true, false, 'friend-accepted'));
   app.post<{ Params: { publicId: string } }>(ROUTES.friendRequestDecline.path, options, onPair((a, p) => store.decline(a, p, app.now()), false, true));
   app.delete<{ Params: { publicId: string } }>(ROUTES.friendRequestWithdraw.path, options, onPair((a, p) => store.withdraw(a, p), false));
   app.delete<{ Params: { publicId: string } }>(ROUTES.friendRemove.path, options, onPair((a, p) => store.remove(a, p), true));

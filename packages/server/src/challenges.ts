@@ -1,4 +1,4 @@
-import { CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, isChallengeRulesCode, isStandardChallengeRulesCode, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
+import { CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, isChallengeRulesCode, isStandardChallengeRulesCode, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
 import type { PresenceConnection } from './presence';
 import type { Rooms } from './rooms';
 
@@ -15,11 +15,14 @@ export interface ChallengesOptions {
   rooms: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
   peer(account: string): ChallengePeer | undefined;
   account(publicId: string): string | undefined;
-  eligible(a: string, b: string): Reason | undefined;
+  /** `away`: `b` was sent a message and need not be connected. */
+  eligible(a: string, b: string, away?: boolean): Reason | undefined;
 }
+/** A friend whose game is not open: `send` sends the message once the invite stands (#3210). */
+export interface ChallengeAway { account: string; send(): void }
 export interface ChallengeCheck { readonly accounts: readonly [string, string]; complete(allowed: boolean): void }
 
-interface Pending { id: string; from: string; to: string; sender: PresenceConnection; receivers: readonly PresenceConnection[]; expiresAt: number; rules?: string; answering?: PresenceConnection }
+interface Pending { id: string; from: string; to: string; sender: PresenceConnection; receivers: PresenceConnection[]; expiresAt: number; rules?: string; answering?: PresenceConnection; /** The receiver was sent a message: the invite waits for them. */ away?: true }
 
 /** Clock-injected synchronous challenge transitions; socket/account lifecycle belongs to presence. */
 export function createChallenges({ now, newId, rooms, peer, account, eligible }: ChallengesOptions) {
@@ -48,8 +51,9 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
       if (live.length) sends.set(id, live); else sends.delete(id);
     }
   };
-  const refusal = (id: string, target: string): 'unavailable' | 'pending' | 'busy' | undefined => {
-    if (eligible(id, target)) return 'unavailable';
+  const offer = (p: Pending, c: PresenceConnection): void => c.send({ t: 'challenge-offer', id: p.id, publicId: peer(p.from)!.publicId, expiresAt: p.expiresAt, serverTime: now(), ...(p.rules === undefined || isStandardChallengeRulesCode(p.rules) ? {} : { rules: p.rules }) });
+  const refusal = (id: string, target: string, away?: boolean): 'unavailable' | 'pending' | 'busy' | undefined => {
+    if (eligible(id, target, away)) return 'unavailable';
     for (const p of pending.values()) if ((p.from === id && p.to === target) || (p.from === target && p.to === id)) return 'pending';
     // The sender's own unclaimed room must not read as the friend being busy: `unavailable` is a reason every client version already shows neutrally.
     if (occupied.has(id) || rooms.hasChallengeReservation(id)) return 'unavailable';
@@ -57,24 +61,25 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     if (occupied.has(target) || active || declinedUntil.has(target) || declinedPairUntil.has(pairKey(id, target)) || rooms.hasChallengeReservation(target)) return 'busy';
     return undefined;
   };
-  const deliver = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): void => {
+  const deliver = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg, away?: ChallengeAway): void => {
     sweep();
     if (!peer(id)?.connections.includes(conn)) return;
     if (msg.t === 'challenge-send') {
-      const target = account(msg.publicId);
-      const reason = !target || target === id ? 'unavailable' : refusal(id, target);
+      const target = away?.account ?? account(msg.publicId);
+      const reason = !target || target === id ? 'unavailable' : refusal(id, target, !!away);
       if (reason || !target) { conn.send({ t: 'challenge-error', reason: reason ?? 'unavailable' }); return; }
-      const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)!.connections], expiresAt: now() + CHALLENGE_TIMEOUT_MS, ...(msg.rules === undefined ? {} : { rules: msg.rules }) };
+      const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)?.connections ?? []], expiresAt: now() + (away ? CHALLENGE_AWAY_TIMEOUT_MS : CHALLENGE_TIMEOUT_MS), ...(msg.rules === undefined ? {} : { rules: msg.rules }), ...(away ? { away: true as const } : {}) };
       pending.set(p.id, p);
       conn.send({ t: 'challenge-pending', id: p.id, publicId: msg.publicId, expiresAt: p.expiresAt, serverTime: now() });
-      for (const c of p.receivers) c.send({ t: 'challenge-offer', id: p.id, publicId: peer(id)!.publicId, expiresAt: p.expiresAt, serverTime: now(), ...(p.rules === undefined || isStandardChallengeRulesCode(p.rules) ? {} : { rules: p.rules }) });
+      for (const c of p.receivers) offer(p, c);
+      away?.send();
       return;
     }
     const p = pending.get(msg.id);
     if (!p) return;
     if (msg.t === 'challenge-cancel') { if (p.from === id && p.sender === conn) finish(p, 'cancelled'); return; }
     if (p.to !== id || !p.receivers.includes(conn)) return;
-    const reason = occupied.has(p.from) || occupied.has(p.to) || rooms.hasChallengeReservation(p.from) || rooms.hasChallengeReservation(p.to) ? 'busy' : eligible(p.from, p.to);
+    const reason = occupied.has(p.from) || occupied.has(p.to) || rooms.hasChallengeReservation(p.from) || rooms.hasChallengeReservation(p.to) ? 'busy' : eligible(p.from, p.to, p.away);
     if (reason) { finish(p, reason); return; }
     if (!msg.accept) { declinedUntil.set(p.to, now() + CHALLENGE_DECLINE_COOLDOWN_MS); declinedPairUntil.set(pairKey(p.from, p.to), now() + CHALLENGE_DECLINE_PAIR_COOLDOWN_MS); finish(p, 'declined'); return; }
     const room = rooms.reserveChallenge([p.from, p.to]);
@@ -86,7 +91,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     for (const c of p.receivers) if (c !== conn) c.send({ t: 'challenge-ended', id: p.id, reason: 'cancelled' });
     for (const other of pending.values()) if ([p.from, p.to].includes(other.from) || [p.from, p.to].includes(other.to)) finish(other, 'busy');
   };
-  const prepare = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg): ChallengeCheck | null => {
+  const prepare = (id: string, conn: PresenceConnection, msg: ChallengeClientMsg, away?: ChallengeAway): ChallengeCheck | null => {
     sweep();
     if (!peer(id)?.connections.includes(conn)) return null;
     if (msg.t === 'challenge-cancel') { deliver(id, conn, msg); return null; }
@@ -103,9 +108,9 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
       if (times.length > CHALLENGE_SENDS_PER_MINUTE) { times.shift(); conn.send({ t: 'challenge-error', reason: 'rate-limited' }); return null; }
       if (msg.rules !== undefined && !isChallengeRulesCode(msg.rules)) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
       msg = { ...msg };
-      target = account(msg.publicId);
+      target = away?.account ?? account(msg.publicId);
       if (!target || target === id) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
-      const reason = refusal(id, target);
+      const reason = refusal(id, target, !!away);
       if (reason) { conn.send({ t: 'challenge-error', reason }); return null; }
     } else {
       expected = pending.get(msg.id);
@@ -127,7 +132,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
           else if (expected) finish(expected, 'unavailable');
           return;
         }
-        deliver(id, conn, msg);
+        deliver(id, conn, msg, away);
       },
     };
   };
@@ -139,9 +144,20 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     invalidate(id: string, reason: Reason, conn?: PresenceConnection): void {
       for (const p of pending.values()) {
         if (p.from !== id && p.to !== id) continue;
+        // A receiver who was sent a message may lose a socket (the phone puts the game away): the invite goes on waiting.
+        if (conn && p.away && p.to === id && reason === 'offline') {
+          p.receivers = p.receivers.filter(c => c !== conn);
+          if (p.answering === conn) delete p.answering;
+          continue;
+        }
         if (!conn || p.sender === conn || p.receivers.includes(conn)) finish(p, reason);
       }
     },
-    recheck(): void { for (const p of pending.values()) { const reason = eligible(p.from, p.to); if (reason) finish(p, reason); } },
+    recheck(): void { for (const p of pending.values()) { const reason = eligible(p.from, p.to, p.away); if (reason) finish(p, reason); } },
+    /** A socket of `id` opened: an invite that waits for this player is offered on it. */
+    arrived(id: string, conn: PresenceConnection): void {
+      sweep();
+      for (const p of pending.values()) if (p.away && p.to === id && !p.receivers.includes(conn)) { p.receivers.push(conn); offer(p, conn); }
+    },
   };
 }

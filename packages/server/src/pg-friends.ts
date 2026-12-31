@@ -200,6 +200,11 @@ export function pgFriendsStore(pool: pg.Pool): FriendsStore {
       return e ? { publicId: e.public_id, friends: friends.rows.map(r => r.other), showStatus: e.show_status } : null;
     },
     async friendIds(accountId) { return (await pool.query<{ other: string }>(FRIEND_IDS, [accountId])).rows.map(r => r.other); },
+    async accountByPublicId(publicId) {
+      const r = await pool.query<{ account_id: string }>(`SELECT b.account_id FROM board_entries b
+        WHERE b.public_id = $1 AND b.name IS NOT NULL AND ${liveAccount('b.account_id')}`, [publicId]);
+      return r.rows[0]?.account_id ?? null;
+    },
     async hosts(viewer, accounts) {
       if (!accounts.length) return new Map<string, RoomHost>();
       const { rows } = await pool.query<{ account_id: string; name: string; country: string; show_status: boolean; friend: boolean }>(HOSTS, [viewer, accounts]);

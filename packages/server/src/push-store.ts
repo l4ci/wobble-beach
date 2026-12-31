@@ -1,0 +1,56 @@
+import { PUSH_SWITCHES, defaultPushSettings, type PushSettings, type PushSubscriptionWrite } from '@wobble/shared';
+
+/** Devices one account may keep; a further one replaces the device unused the longest. */
+export const PUSH_SUBSCRIPTIONS_MAX = 10;
+
+export interface PushRow {
+  accountId: string; sessionHash: string; endpoint: string; p256dh: string; auth: string;
+  lang: string; timeZone: string; settings: PushSettings; createdAt: number; usedAt: number;
+}
+
+export interface PushStore {
+  /**
+   * Saves or updates the subscription at `write.endpoint`. Without `write.settings` the choices of the same account stay; a new
+   * device, or one that another account held, starts with the defaults. `no-account`: the account is gone.
+   */
+  save(accountId: string, sessionHash: string, write: PushSubscriptionWrite, now: number): Promise<PushSettings | 'no-account'>;
+  list(accountId: string): Promise<PushRow[]>;
+  remove(accountId: string, endpoint: string): Promise<void>;
+  /** The session signed out. */
+  removeBySession(sessionHash: string): Promise<void>;
+  /** Sign out other devices: every subscription of the account that another session saved. */
+  removeOtherSessions(accountId: string, keptSession: string): Promise<void>;
+  /** The push service says that the address does not work any more. */
+  drop(endpoint: string): Promise<void>;
+  /** A message reached the push service. */
+  touch(endpoint: string, now: number): Promise<void>;
+  deleteAllForAccount(accountId: string): Promise<void>;
+}
+
+/** Stored switches as settings: an absent one is on. */
+export const readSwitches = (stored: Readonly<Record<string, unknown>>): PushSettings['types'] =>
+  Object.fromEntries(PUSH_SWITCHES.map(k => [k, stored[k] !== false])) as PushSettings['types'];
+
+export function memoryPushStore(accountExists: (accountId: string) => boolean = () => true): PushStore {
+  const rows = new Map<string, PushRow>();
+  const of = (accountId: string): PushRow[] => [...rows.values()].filter(r => r.accountId === accountId);
+  const removeIf = (match: (r: PushRow) => boolean): Promise<void> => { for (const r of [...rows.values()]) if (match(r)) rows.delete(r.endpoint); return Promise.resolve(); };
+  const copy = (r: PushRow): PushRow => structuredClone(r);
+  return {
+    save(accountId, sessionHash, { endpoint, p256dh, auth, lang, timeZone, settings }, now) {
+      if (!accountExists(accountId)) return Promise.resolve('no-account');
+      const old = rows.get(endpoint), mine = old?.accountId === accountId ? old : undefined;
+      const row: PushRow = { accountId, sessionHash, endpoint, p256dh, auth, lang, timeZone, settings: structuredClone(settings ?? mine?.settings ?? defaultPushSettings()), createdAt: mine?.createdAt ?? now, usedAt: now };
+      rows.set(endpoint, row);
+      for (const extra of of(accountId).filter(r => r !== row).sort((a, b) => b.usedAt - a.usedAt).slice(PUSH_SUBSCRIPTIONS_MAX - 1)) rows.delete(extra.endpoint);
+      return Promise.resolve(structuredClone(row.settings));
+    },
+    list: accountId => Promise.resolve(of(accountId).map(copy)),
+    remove: (accountId, endpoint) => removeIf(r => r.accountId === accountId && r.endpoint === endpoint),
+    removeBySession: sessionHash => removeIf(r => r.sessionHash === sessionHash),
+    removeOtherSessions: (accountId, keptSession) => removeIf(r => r.accountId === accountId && r.sessionHash !== keptSession),
+    drop: endpoint => removeIf(r => r.endpoint === endpoint),
+    touch(endpoint, now) { const r = rows.get(endpoint); if (r) r.usedAt = now; return Promise.resolve(); },
+    deleteAllForAccount: accountId => removeIf(r => r.accountId === accountId),
+  };
+}
