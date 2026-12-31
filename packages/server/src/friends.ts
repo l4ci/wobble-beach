@@ -39,6 +39,8 @@ export interface FriendsStore {
   friendIds(accountId: string): Promise<string[]>;
   /** The account behind a public id, for a message to it (#3210); null without a published, live entry. */
   accountByPublicId(publicId: string): Promise<string | null>;
+  /** The public ids of the accepted friends with a published, live entry, by account: one read for the whole list. */
+  friendPublicIds(accountId: string): Promise<Map<string, string>>;
   /**
    * Of `accounts` those with a published, live entry (#2892): name and flag of the entry, the status switch, and whether each is a friend of
    * `viewer` now (null: a guest, who has none).
@@ -206,6 +208,10 @@ export function memoryFriendsStore(source: MemoryFriendsSource): FriendsStore & 
     async accountByPublicId(publicId) {
       for (const [accountId, , , id] of source.entries()) if (id === publicId) return published(accountId) ? accountId : null;
       return null;
+    },
+    async friendPublicIds(accountId) {
+      const friends = new Set(friendsOf(accountId));
+      return new Map([...source.entries()].filter(([id]) => friends.has(id) && published(id)).map(([id, , , publicId]) => [id, publicId]));
     },
     async hosts(viewer, accounts) {
       return new Map(accounts.filter(published).map((id): [string, RoomHost] => {

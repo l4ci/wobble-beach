@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { defaultPushSettings } from '@wobble/shared';
+import { PUSH_DEFAULTS, defaultPushSettings } from '@wobble/shared';
 import { PUSH_SUBSCRIPTIONS_MAX, readSwitches, type PushRow, type PushStore } from './push-store';
 
 interface Row { account_id: string; session_hash: string; endpoint: string; p256dh: string; auth: string; enabled: boolean; types: Record<string, unknown>; quiet: boolean; time_zone: string; lang: string; created_at: string; used_at: string }
@@ -42,6 +42,12 @@ export function pgPushStore(pool: pg.Pool): PushStore {
     async replaceSession(from, accountId, to) {
       await run('UPDATE push_subscriptions SET session_hash = $3 WHERE session_hash = $1 AND account_id = $2', [from, accountId, to]);
       await run('DELETE FROM push_subscriptions WHERE session_hash = $1 AND account_id <> $2', [from, accountId]);
+    },
+    async invitable(accounts) {
+      if (!accounts.length) return new Set<string>();
+      const found = await pool.query<{ account_id: string }>(
+        `SELECT DISTINCT account_id FROM push_subscriptions WHERE account_id = ANY($1::uuid[]) AND enabled AND coalesce((types->>'invite')::boolean, $2)`, [accounts, PUSH_DEFAULTS.invite]);
+      return new Set(found.rows.map(r => r.account_id));
     },
     removeBySession: sessionHash => run('DELETE FROM push_subscriptions WHERE session_hash = $1', [sessionHash]),
     removeOtherSessions: (accountId, keptSession) => run('DELETE FROM push_subscriptions WHERE account_id = $1 AND session_hash <> $2', [accountId, keptSession]),

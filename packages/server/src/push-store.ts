@@ -19,6 +19,8 @@ export interface PushStore {
   remove(accountId: string, endpoint: string, sessionHash?: string): Promise<void>;
   /** A sign-in replaced `from`: its rows of the same account move to `to`, those of another account are deleted. */
   replaceSession(from: string, accountId: string, to: string): Promise<void>;
+  /** Of `accounts` those with a device that takes messages and has the type 'invite' on; one read for all of them. */
+  invitable(accounts: readonly string[]): Promise<Set<string>>;
   /** The session signed out. */
   removeBySession(sessionHash: string): Promise<void>;
   /** Sign out other devices: every subscription of the account that another session saved. */
@@ -53,6 +55,10 @@ export function memoryPushStore(accountExists: (accountId: string) => boolean = 
     replaceSession(from, accountId, to) {
       for (const r of rows.values()) if (r.sessionHash === from && r.accountId === accountId) r.sessionHash = to;
       return removeIf(r => r.sessionHash === from && r.accountId !== accountId);
+    },
+    invitable(accounts) {
+      const wanted = new Set(accounts);
+      return Promise.resolve(new Set([...rows.values()].filter(r => wanted.has(r.accountId) && r.settings.enabled && r.settings.types.invite).map(r => r.accountId)));
     },
     removeBySession: sessionHash => removeIf(r => r.sessionHash === sessionHash),
     removeOtherSessions: (accountId, keptSession) => removeIf(r => r.accountId === accountId && r.sessionHash !== keptSession),

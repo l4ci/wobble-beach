@@ -1,4 +1,4 @@
-import { CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, CUSTOM_DEFAULT, ROUTES, TOUR_NO_SHOW_MS, TOUR_PUSH_WAIT_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, routePath, type PresenceServerMsg, type PushPayload, type TourServerMsg } from '@wobble/shared';
+import { CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_SENDS_PER_MINUTE, SIGNAL_REPLACED, type FriendsReply, CHALLENGE_TIMEOUT_MS, CUSTOM_DEFAULT, ROUTES, TOUR_NO_SHOW_MS, TOUR_PUSH_WAIT_MS, TOUR_READY_MS, TOUR_RETURN_MS, encodeChallengeRules, routePath, type PresenceServerMsg, type PushPayload, type TourServerMsg } from '@wobble/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AppDeps } from '../src/app';
 import type { BoardEntryStore, MemoryBoardEntries } from '../src/board-entry-store';
@@ -103,6 +103,30 @@ describe('3210 push and sessions', () => {
     expect((await w.subscribe('ann')).statusCode).toBe(401);
     expect(logout).toBe(204);
     expect(await w.store.push.list(w.accounts.ann!)).toEqual([]);
+  });
+});
+
+describe('3210 the friends list', () => {
+  const friendsOf = async (w: Awaited<ReturnType<typeof world>>) => (await w.call('GET', ROUTES.friendsRead.path, 'ann')).json<FriendsReply>().friends;
+
+  it('says per friend whether an invite reaches them offline, without regard to the hour', async () => {
+    const w = await world();
+    await w.befriend();
+    expect((await friendsOf(w))[0]).toMatchObject({ offlineInvite: false });
+    await w.subscribe('ben', { timeZone: 'Pacific/Auckland' });
+    let reads = 0;
+    const read = w.store.push.invitable.bind(w.store.push);
+    w.store.push.invitable = ids => { reads++; return read(ids); };
+    expect((await friendsOf(w))[0]).toMatchObject({ offlineInvite: true });
+    expect(reads).toBe(1);
+    await w.subscribe('ben', { settings: { ...defaultSettings, types: { ...defaultSettings.types, invite: false } } });
+    expect((await friendsOf(w))[0]).toMatchObject({ offlineInvite: false });
+  });
+
+  it('says nothing on a server without keys', async () => {
+    const w = await world({ keys: false });
+    await w.befriend();
+    expect((await friendsOf(w))[0]).not.toHaveProperty('offlineInvite');
   });
 });
 
@@ -487,6 +511,55 @@ describe('3210 a player with an open game at a tournament', () => {
 
   it('gets no message without a published profile', async () => { expect(await tour(false)).toEqual([]); });
   it('is seen by the presence connection with one', async () => { expect(await tour(true)).toEqual(['tournament-start']); });
+});
+
+describe('3210 a seat taken by a newer connection', () => {
+  const setup = () => {
+    const rooms = createRooms({ now: () => 0, idleMs: 300_000 });
+    const member = () => { const state = { got: [] as string[], out: 0 }; return { ...state, state, send: (m: { t: string }) => { state.got.push(m.t); }, replaced: () => { state.out++; } }; };
+    const host = member(), room = rooms.create(host) as { code: string; seat: string };
+    return { rooms, member, host, ...room };
+  };
+
+  it('gives the host seat the host place while the first socket is open, and leaves the guest place free', () => {
+    const { rooms, member, host, code, seat } = setup();
+    const second = member();
+    expect(rooms.join(code, second, seat)).toMatchObject({ role: 'host', seat, peer: false });
+    expect(host.state.out).toBe(1);
+    expect(rooms.join(code, member())).toMatchObject({ role: 'guest', peer: true });
+    expect(second.state.got).toEqual(['peer-joined']);
+    rooms.leave(host);
+    expect(rooms.hostSeat(code)).toBe(seat);
+    expect(rooms.codeOf(second)).toBe(code);
+  });
+
+  it('does the same for the guest seat', () => {
+    const { rooms, member, code } = setup();
+    const guest = member(), joined = rooms.join(code, guest) as { seat: string };
+    const second = member();
+    expect(rooms.join(code, second, joined.seat)).toMatchObject({ role: 'guest', seat: joined.seat, peer: true });
+    expect(guest.state.out).toBe(1);
+    expect(rooms.codeOf(guest)).toBeUndefined();
+  });
+
+  it('closes the earlier socket with its own code', async () => {
+    const w = await world();
+    const socket = async () => {
+      const ws = await w.app.injectWS('/signal'), inbox: Record<string, unknown>[] = [], closed: number[] = [];
+      ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as Record<string, unknown>); });
+      ws.on('close', c => { closed.push(c); });
+      return { closed, send: (m: object) => ws.send(JSON.stringify(m)), find: (t: string) => inbox.find(m => m.t === t) };
+    };
+    const first = await socket();
+    first.send({ t: 'create' });
+    await until(() => !!first.find('room'));
+    const { code, seat } = first.find('room') as { code: string; seat: string };
+    const second = await socket();
+    second.send({ t: 'join', code, seat });
+    await until(() => first.closed.length > 0);
+    expect(first.closed).toEqual([SIGNAL_REPLACED]);
+    expect(second.find('joined')).toMatchObject({ role: 'host' });
+  });
 });
 
 describe('3210 rooms that wait for their host', () => {

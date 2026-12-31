@@ -7,7 +7,7 @@ import type { RelayMonthStore } from './relay-month-store';
 import { createRelayOccupancy, fetchMetrics } from './turn-occupancy';
 
 /** One end of a connection, as the rooms see it. */
-export interface Member { send(msg: ServerMsg): void; readonly address?: string }
+export interface Member { send(msg: ServerMsg): void; /** Another connection took this member's seat. */ replaced?(): void; readonly address?: string }
 
 export interface RoomsOptions {
   now(): number;
@@ -315,14 +315,17 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
       self.sweep();
       const room = rooms.get(code);
       if (!room) return { error: 'not-found' };
-      // A player on a new socket whose old one died without a close: the server would hold the dead one for up to two pings (20 s) and answer `full`.
-      // Only for a room with both players.
-      const held = seat === undefined || !room.paired ? undefined : (['host', 'guest'] as const).find(role => room[role] && sameToken(seat, room.seats[role]));
+      // Whoever holds a seat's token takes that seat, also while the earlier socket is still open: a phone comes back before the
+      // server has dropped its dead connection, or a second tab opens. It never gets the other, free seat.
+      const held = seat === undefined || (room.ranked && !room.paired) ? undefined : (['host', 'guest'] as const).find(role => room[role] && sameToken(seat, room.seats[role]));
       if (held) {
-        roomOf.delete(room[held]!);
+        const old = room[held]!;
+        roomOf.delete(old);
         room[held] = null; room.handshake = false;
         const { waiting, ice } = enter(code, room, held, member, turnUser);
-        return { role: held, seat: room.seats[held], peer: waiting !== null, ...metadata(room), ...(ice ? { ice } : {}) };
+        old.replaced?.();
+        const left = held === 'guest' && room.away ? Math.max(0, (room.away.guestUntil ?? 0) - now()) : 0;
+        return { role: held, seat: room.seats[held], peer: waiting !== null, ...(left ? { wait: left } : {}), ...metadata(room), ...(ice ? { ice } : {}) };
       }
       if (room.away) {
         const host = seat !== undefined && sameToken(seat, room.seats.host);

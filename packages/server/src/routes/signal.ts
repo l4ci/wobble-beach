@@ -1,4 +1,4 @@
-import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, type ServerMsg } from '@wobble/shared';
+import { parseClientMsg, weeklyEventAt, SIGNAL_MAX_BYTES, SIGNAL_REPLACED, type ServerMsg } from '@wobble/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { SIGNAL_MAX_BUFFERED_BYTES, type Limits, type TurnConfig } from '../config';
 import { clientKey, signalSocketKey } from '../client-ip';
@@ -124,7 +124,7 @@ export function signalRoutes(app: FastifyInstance, limits: Limits, clock: { now(
     const write: Member['send'] = msg => sendBounded(socket, JSON.stringify(msg), SIGNAL_MAX_BUFFERED_BYTES);
     // What comes while a reply waits (`hold`) is sent after it (`resume`).
     let held: Parameters<Member['send']>[0][] | null = null;
-    const member: Member = { address: ipKey, send: msg => { if (held) held.push(msg); else write(msg); } };
+    const member: Member = { address: ipKey, send: msg => { if (held) held.push(msg); else write(msg); }, replaced: () => socket.close(SIGNAL_REPLACED, 'replaced') };
     const hold = (): void => { held ??= []; };
     const resume = (reply: () => void): void => { const queued = held ?? []; held = null; reply(); queued.forEach(write); };
     const live: Live = { socket, alive: true, lastMessage: clock.now() };

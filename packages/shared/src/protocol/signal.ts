@@ -13,6 +13,8 @@ export const SIGNAL_MAX_BYTES = 16 * 1024;
  * client's host wait reads this too and never outlasts the room.
  */
 export const SIGNAL_IDLE_MS = 5 * 60_000;
+/** Close code of a signaling socket whose seat a newer connection took (#3210): do not connect again with that seat. */
+export const SIGNAL_REPLACED = 4409;
 
 /** First start for a pair admitted before reset: 15s acceptance + 15s handshake + 15s scheduling margin. */
 export const EVENT_ADMISSION_GRACE_MS = 45_000;
