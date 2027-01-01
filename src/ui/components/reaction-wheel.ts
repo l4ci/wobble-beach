@@ -1,6 +1,8 @@
 import { REACTION_IDS, type ReactionId } from '../../config/reactions';
 import { t, type TextKey } from '../../i18n';
+import { readInsets } from '../../input/touch-places';
 import { reactionGlyph } from '../../render/reaction-glyph';
+import { placeReactionGrid } from './reaction-grid-place';
 
 /** Accessible name of each reaction; the slot shows only its glyph. */
 const NAMES: Readonly<Record<ReactionId, TextKey>> = {
@@ -62,11 +64,19 @@ export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => 
     REACTION_IDS.forEach((id, k) => { const glyph = reactionGlyph(id); slots[k].textContent = glyph.text; slots[k].classList.toggle('sign', !glyph.emoji); });
   };
   let last = '';
+  /** The grid opens where the button, which may have a place of its own, leaves room (#3247). */
+  function placeGrid(v: WheelView): void {
+    const box = (id: string): DOMRect | undefined => document.getElementById(id)?.getBoundingClientRect?.();
+    const opener = box('react-btn'), menu = box('menubtn');
+    const button = opener?.width ? opener : { left: v.x - 24, top: v.y - 24, width: 48, height: 48 };
+    const at = placeReactionGrid(button, { width: el.offsetWidth, height: el.offsetHeight }, { w: innerWidth, h: innerHeight, inset: readInsets() }, menu?.width ? [menu] : []);
+    el.style.left = `${Math.round(at.left)}px`; el.style.top = `${Math.round(at.top)}px`;
+  }
   return {
     el,
     render(v) {
       const waitS = Math.ceil(v.waitMs / 1000);
-      const key = v.open ? `${v.slot}|${waitS}|${Math.round(v.x)}|${Math.round(v.y)}|${v.touch}|${v.grid}` : 'closed';
+      const key = v.open ? `${v.grid ? `${innerWidth}x${innerHeight}` : ''}|${v.slot}|${waitS}|${Math.round(v.x)}|${Math.round(v.y)}|${v.touch}|${v.grid}` : 'closed';
       if (key === last) return;
       last = key;
       el.hidden = !v.open;
@@ -78,6 +88,7 @@ export function mountReactionWheel(root: HTMLElement, onPick: (slot: number) => 
       el.classList.toggle('locked', waitS > 0);
       slots.forEach((b, k) => { b.classList.toggle('on', k === v.slot); b.setAttribute('aria-disabled', String(waitS > 0)); });
       wait.textContent = waitS > 0 ? t('reaction.wait', { n: waitS }) : '';
+      if (v.grid) placeGrid(v);
     },
     slotAt(x, y) {
       if (el.hidden) return null;
