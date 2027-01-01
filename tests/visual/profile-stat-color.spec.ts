@@ -11,7 +11,7 @@ test('the numbers on My profile are plain ink on tiles without a lower edge @des
   await settleHome(page);
   await page.click('#m-profile1'); await page.click('#pm-me');
   const tiles = page.locator('#pf-stats .st-tile');
-  await expect(tiles).toHaveCount(9);
+  await expect(tiles).toHaveCount(12);   // three highlights, and all nine numbers on the other tab (#3258)
   const css = await tiles.evaluateAll(all => all.map(el => {
     const box = getComputedStyle(el), num = getComputedStyle(el.querySelector('b')!);
     return { shadow: box.boxShadow, edges: new Set([box.borderTopWidth, box.borderBottomWidth, box.borderLeftWidth]).size, color: num.color, stroke: num.webkitTextStrokeWidth };
