@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { leaderboardBar, leaderboardBody, leaderboardRow, leaderboardScopeTabs, leaderboardWhen, podiumFigures } from '../../../src/ui/screens/leaderboard';
 import type { LeaderboardView } from '../../../src/ui/contracts/leaderboard';
 import type { LeaderboardMe, LeaderboardRow, PodiumLook } from '@wobble/shared/protocol';
-import { COLORS } from '../../../src/data/colors';
+import { DEFAULT_SKIN_REF } from '../../../src/render/skins/registry';
+import { DEFAULT_COLOR, COLORS } from '../../../src/data/colors';
 import type { ResultFigure } from '../../../src/render/skins/item-image';
 import { t } from '../../../src/i18n';
 
@@ -17,7 +18,7 @@ const bar = (me: LeaderboardMe, play: Parameters<typeof leaderboardBar>[1] = 'on
 
 /** The podium places in document order: class of the place, the number on the step, and what the plate says. */
 const steps = (html: string) => [...html.matchAll(/<li class="(lb-at-[^"]*)"[^>]*>(.*?)<\/li>/gs)].map(m => ({
-  cls: m[1]!, number: /<b class="lb-block">(\d+)<\/b>/.exec(m[2]!)?.[1], figure: m[2]!.includes('beach-figure'), flag: m[2]!.includes('class="lb-pole"'),
+  cls: m[1]!, number: /<b class="lb-block">(\d+)<\/b>/.exec(m[2]!)?.[1], figure: m[2]!.includes('beach-figure'), flag: m[2]!.includes('flag-icon'),
   name: /<span class="lb-plate-name">(.*?)<\/span>/s.exec(m[2]!)?.[1], rating: /<b class="lb-plate-rating">(.*?)<\/b>/.exec(m[2]!)?.[1], html: m[2]!,
 }));
 const listed = (html: string) => [...html.matchAll(/<li class="(lb-row[^"]*)"[^>]*><span class="lb-rank">(\d+)<\/span>.*?class="lb-name"[^>]*>(.*?)<\/(?:a|span)>/gs)].map(m => [m[1], m[2], m[3]]);
@@ -26,13 +27,13 @@ describe('leaderboard podium (#2882 AC-1, AC-2, AC-7)', () => {
   it('the first three stand on it with name, flag and rating; the list starts below them', () => {
     const html = board(others);
     expect(steps(html).map(s => [s.cls, s.number, s.name, s.rating, s.flag, s.figure])).toEqual([
-      ['lb-at-1 place-1', '1', 'Ada', '1599', true, false], ['lb-at-2 place-2', '2', 'Bo', '1598', true, false], ['lb-at-3 place-3', '3', 'Cy', '1597', true, false],
+      ['lb-at-1 place-1', '1', 'Ada', '1599', true, true], ['lb-at-2 place-2', '2', 'Bo', '1598', true, true], ['lb-at-3 place-3', '3', 'Cy', '1597', true, true],
     ]);
     expect(listed(html).map(r => r[2])).toEqual(['Di', 'Ed']);
   });
-  it('your wobble stands on your step in place of the flag', () => {
+  it('every step has a wobble, yours marked (#3258)', () => {
     const own = steps(board(top));
-    expect(own.map(s => [s.figure, s.flag])).toEqual([[false, true], [true, false], [false, true]]);
+    expect(own.map(s => [s.figure, s.flag])).toEqual([[true, true], [true, true], [true, true]]);
     expect(own[1]!.cls).toBe('lb-at-2 place-2 you');
     expect(board(top)).toMatch(/<li class="lb-at-2 place-2 you" aria-current="true">/);
   });
@@ -70,18 +71,15 @@ describe('the players of the podium in their own outfit (#2936)', () => {
   const look = (extra: Partial<PodiumLook> = {}): PodiumLook => ({ skin: 'spiky', parts: ['antlers'], color: 'Lila', ...extra });
   const own: ResultFigure = { skin: { id: 'bumps', parts: ['wizard:rot'] }, fill: '#123456', face: 'cheer', side: 0, colorEffects: false };
   const figures = (rows: LeaderboardRow[], scope?: 'country') => podiumFigures(ready({ state: 'unrated' }, rows), scope, own);
-  it('a row with a look stands there as a wobble, with the flag on its plate; one without keeps the flag on the pole', () => {
-    const html = board([row(1, 'Ada', { look: look() }), row(2, 'Bo'), row(3, 'Cy', { look: look() }), row(4, 'Di')]);
-    expect(steps(html).map(s => [s.figure, s.flag, /lb-plate-foot"><span class="inline-icon flag-icon/.test(s.html)])).toEqual([[true, false, true], [false, true, false], [true, false, true]]);
+  it('every step has a wobble, with or without a look, and the flag stands once on the plate (#3258)', () => {
+    const html = board([row(1, 'Ada', { look: look() }), row(2, 'Bo'), row(3, 'Cy', { you: true }), row(4, 'Di')]);
+    expect(steps(html).map(s => [s.figure, /lb-plate-foot"><span class="inline-icon flag-icon/.test(s.html)])).toEqual([[true, true], [true, true], [true, true]]);
     expect(steps(html).every(s => s.html.match(/ flag-icon"/g)!.length === 1)).toBe(true);
-    expect(html.match(/beach-figure/g)).toHaveLength(2);
+    expect(html.match(/beach-figure/g)).toHaveLength(3);
   });
-  it('your own step has your wobble and your flag, with and without a look from the server', () => {
-    for (const mine of [{}, { look: look() }]) expect(steps(board([row(1, 'Ada', { you: true, ...mine })])).map(s => [s.figure, s.flag, s.html.includes('flag-icon')])).toEqual([[true, false, true]]);
-  });
-  it('a wobble without a country has no empty flag on its plate; on the pole the white flag stays', () => {
+  it('a step without a country has no empty flag on its plate', () => {
     const html = board([row(1, 'Ada', { country: 'XX', look: look() }), row(2, 'Bo', { country: 'XX' })]);
-    expect(steps(html).map(s => [s.figure, s.html.includes('flag-icon')])).toEqual([[true, false], [false, true]]);
+    expect(steps(html).map(s => [s.figure, s.flag])).toEqual([[true, false], [true, false]]);
   });
   it('dresses the wobbles in the order of the steps: you by your own profile, the others by their look; the third faces the middle', () => {
     expect(figures([row(1, 'Ada', { look: look() }), row(2, 'Bo', { you: true, look: look() }), row(3, 'Cy', { look: look({ color: 'Blau', parts: [] }) }), row(4, 'Di', { look: look() })])).toEqual([
@@ -89,7 +87,10 @@ describe('the players of the podium in their own outfit (#2936)', () => {
       own,
       { skin: { id: 'spiky', parts: [] }, fill: COLORS.Blau[0], face: 'cheer', side: 1, colorEffects: false },
     ]);
-    expect(figures([row(1, 'Ada'), row(2, 'Bo'), row(3, 'Cy', { look: look() })])).toHaveLength(1);
+  });
+  it('gives a row without a look the plain wobble (#3258)', () => {
+    const plain = { skin: DEFAULT_SKIN_REF, fill: COLORS[DEFAULT_COLOR][0], face: 'cheer', colorEffects: false };
+    expect(figures([row(1, 'Ada'), row(2, 'Bo'), row(3, 'Cy')])).toEqual([{ ...plain, side: 0 }, { ...plain, side: 0 }, { ...plain, side: 1 }]);
   });
   it('drops an item and a colour this version does not know', () => {
     expect(figures([row(1, 'Ada', { look: look({ skin: 'cube-2030', parts: ['hat-2030', 'antlers'], color: 'Neon2030' }) })])).toMatchObject([{ skin: { id: 'bumps', parts: ['antlers'] }, fill: COLORS.Orange[0] }]);
@@ -98,8 +99,8 @@ describe('the players of the podium in their own outfit (#2936)', () => {
   it('takes the rows of the selected board, and none without a board', () => {
     const view = ready({ state: 'unrated' }, [row(1, 'Ada')]);
     view.reply!.regional.push({ scope: 'country', region: 'DE', top: [row(1, 'Bo', { look: look() })], me: { state: 'unrated' } });
-    expect(podiumFigures(view, 'country', own)).toHaveLength(1);
-    expect(podiumFigures(view, 'global', own)).toHaveLength(0);
+    expect(podiumFigures(view, 'country', own)).toMatchObject([{ skin: { id: 'spiky' } }]);
+    expect(podiumFigures(view, 'global', own)).toMatchObject([{ skin: DEFAULT_SKIN_REF }]);
     expect(podiumFigures({ status: 'loading', reply: null }, 'global', own)).toEqual([]);
   });
 });

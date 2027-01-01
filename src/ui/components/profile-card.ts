@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import { esc } from '../dom';
 import { heroTag, profileHero } from './profile-hero';
 import { modeName } from './profile-rank';
-import { numberTile, recordCard } from './stats-overview';
+import { numberTile, profileNumbers } from './stats-overview';
 
 /**
  * What the public profile card shows (#2325). `private` is the name of a profile its owner closed (the note under the own card says so); `not-found`, `loading` and `offline` carry only their status line, `offline` with Retry.
@@ -51,7 +51,7 @@ function headToHead(p: PublicProfile): string {
 
 /** The numbers the server counts. It sends no losses; every match has a winner, so they are the matches without a win. */
 const numbers = ({ matches, wins, bestStreak, onlineWins, smashes, seconds }: PublicProfile['stats']): string =>
-  recordCard({ games: matches, wins, losses: Math.max(0, matches - wins), bestStreak, seconds }) + `<div class="st-tiles pcard-tiles">${numberTile('smashes', smashes, t('screens.stat.smashes'))}${numberTile('online', onlineWins, t('ach.onlinewins.name'))}</div>`;
+  profileNumbers({ games: matches, wins, losses: Math.max(0, matches - wins), bestStreak, seconds }, numberTile('smashes', smashes, t('screens.stat.smashes')) + numberTile('online', onlineWins, t('ach.onlinewins.name')));
 
 function hero(model: ProfileCardModel): string {
   const page = (parts: Partial<Parameters<typeof profileHero>[0]>): string => profileHero({ figure: false, className: 'pcard-hero', ...parts });

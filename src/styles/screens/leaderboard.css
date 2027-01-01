@@ -19,7 +19,7 @@
   .lb-split{flex:1 1 auto;min-height:0;display:grid;grid-template:minmax(min-content,1fr)/264px minmax(0,1fr);gap:16px;padding:2px var(--px) 0;overflow-y:auto;overscroll-behavior:contain}
 
   /* The podium stands on the sand of its picture. In the flow, so the picture grows with the names and a flag never leaves it. */
-  .beach.lb-stage{--h1:112px;--h2:80px;--h3:56px;--flag:36px;--pole:74px;--fig:104px;--digit:32px;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:14px;padding:8px 8px 10px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#4fb4f2}
+  .beach.lb-stage{--h1:112px;--h2:80px;--h3:56px;--fig:104px;--digit:32px;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:14px;padding:8px 8px 10px;border:3px solid var(--ink);border-radius:var(--card-corner);background:#4fb4f2}
   .lb-stage > .beach-back{inset:auto 0 0;height:auto;aspect-ratio:1}
   /* The room over the steps is that of a wobble in the middle, so flags and wobbles take the same height (#2936). */
   .lb-steps{position:relative;display:grid;grid-template:minmax(calc(var(--h1) + var(--fig) - 4px),auto) auto/repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none}
@@ -40,10 +40,6 @@
   .lb-at-2 .lb-block{margin-right:-3px}
   .lb-at-3 .lb-block{margin-left:-3px}
   .lb-at-1 .lb-step{z-index:1}
-  /* The flag of the country on a pole, as beside the court. Pole and flag are centred as one, so both keep off the picture's edge. */
-  .lb-pole{position:relative;box-sizing:border-box;width:9px;height:var(--pole);margin:0 calc(var(--flag) - 2px) -3px 0;border:2px solid var(--ink);border-bottom:0;border-radius:4px 4px 0 0;background:#a8713c}
-  .lb-pole .flag-icon{position:absolute;left:5px;top:3px;display:block;box-sizing:border-box;width:var(--flag);height:calc(var(--flag)*.75);border:2px solid var(--ink);border-radius:2px 5px 5px 2px;overflow:hidden;background:#fff}
-  .lb-pole .flag-icon > img{object-fit:cover;box-shadow:none}
   .lb-step .beach-figure{position:relative;margin-bottom:-4px}
   :is(.lb-step,.lb-face) > .beach-figure::before{content:none}
   .lb-plate{grid-area:2/var(--c);min-width:0;box-sizing:border-box;margin:0 -1px;padding:5px 3px 3px;display:flex;flex-direction:column;justify-content:space-between;gap:3px;border:3px solid var(--ink);border-radius:var(--foot);background:#fff;color:var(--ink);text-align:center;text-decoration:none;font-size:14px;font-weight:700;line-height:1.15}
@@ -105,7 +101,7 @@
   .lb-value > b{position:relative;top:2px;font:400 22px/1 var(--digits)}
 
   @media (min-width:900px) and (min-height:600px){
-    .beach.lb-stage{--h1:176px;--h2:128px;--h3:92px;--flag:44px;--pole:96px;--fig:106px;--digit:44px}
+    .beach.lb-stage{--h1:176px;--h2:128px;--h3:92px;--fig:106px;--digit:44px}
   }
   /* Upright phone: the podium above the list, one scroll for both. */
   @media (max-width:640px) and (min-height:451px){
@@ -115,14 +111,14 @@
     /* Tabs may still come above it: the window shows with the board, so it does not move. */
     #lb-top.pending #lb-when{visibility:hidden}
     .lb-split{display:block}
-    .beach.lb-stage{--pole:64px;--fig:80px;min-height:276px;margin-bottom:12px;padding-inline:14px}
+    .beach.lb-stage{--fig:80px;min-height:276px;margin-bottom:12px;padding-inline:14px}
     .lb-below > .lb-board{position:static;overflow:visible;padding:0 0 12px;-webkit-mask:none;mask:none}
     .lb-board .lb-row{min-height:44px}
     #lb-foot{gap:10px}
   }
   @media (max-height:450px){
     #lb-top{min-height:calc(var(--ctl-h) + 11px);padding-block:6px 5px}
-    .beach.lb-stage{--h1:52px;--h2:38px;--h3:28px;--flag:28px;--pole:36px;--fig:62px;--digit:22px;margin-bottom:8px;padding:5px 8px 6px}
+    .beach.lb-stage{--h1:52px;--h2:38px;--h3:28px;--fig:62px;--digit:22px;margin-bottom:8px;padding:5px 8px 6px}
     .lb-plate{gap:2px;padding:3px 2px 1px;font-size:13px}
     .lb-plate-rating{font-size:16px}
     .lb-plate-foot .flag-icon{width:18px;height:13.5px}

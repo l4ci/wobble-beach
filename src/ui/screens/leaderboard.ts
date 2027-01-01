@@ -14,7 +14,7 @@ import type { ScreenRouter } from '../router';
 import { beachFigure, beachPicture, paintBeachPictures, lookFigure } from '../components/beach-picture';
 import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
-import { emptyState, type EmptyScene } from '../components/empty-state';
+import { emptyFigure, emptyState, type EmptyScene } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
 import { modeName } from '../components/profile-rank';
 import { flagOf } from '../components/slot';
@@ -53,17 +53,14 @@ export function leaderboardRow(row: LeaderboardRow): string {
   });
 }
 
-/** Who stands on a step as a wobble: you, and a player whose look came with the row (#2936). Everybody else has the flag on a pole. */
-const stands = (r: LeaderboardRow): boolean => r.you || r.look !== undefined;
-
-/** The first three rows on their steps (#2882). The column follows the order (1 in the middle); height, colour and number follow the rank, so tied players stand equal. A wobble leaves the flag, if there is one, to the plate. */
+/** The first three rows on their steps (#2882). The column follows the order (1 in the middle); height, colour and number follow the rank, so tied players stand equal. Every step has a wobble (#3258), so the flag, if there is one, stands on the plate. */
 function podium(rows: readonly LeaderboardRow[]): string {
   const place = (r: LeaderboardRow, i: number): string => {
     const [tag, href] = r.publicId !== undefined && isPublicId(r.publicId) ? ['a', ` href="#/p/${r.publicId}"`] : ['span', ''];
     return `<li class="lb-at-${i + 1} ${medal(r.rank)}${r.you ? ' you' : ''}"${r.you ? ' aria-current="true"' : ''}>`
-      + `<span class="lb-step">${stands(r) ? beachFigure() : `<span class="lb-pole">${flagOf(r.country)}</span>`}<b class="lb-block">${r.rank}</b></span>`
+      + `<span class="lb-step">${beachFigure()}<b class="lb-block">${r.rank}</b></span>`
       + `<${tag} class="lb-plate"${href}><span class="lb-plate-name">${esc(r.name)}</span>${r.provisional ? `<small>${esc(t('screens.leaderboard.provisional'))}</small>` : ''}`
-      + `<span class="lb-plate-foot">${stands(r) && r.country !== 'XX' ? flagOf(r.country) : ''}<b class="lb-plate-rating">${formatRating(r.rating)}</b></span></${tag}></li>`;
+      + `<span class="lb-plate-foot">${r.country !== 'XX' ? flagOf(r.country) : ''}<b class="lb-plate-rating">${formatRating(r.rating)}</b></span></${tag}></li>`;
   };
   return beachPicture({ frame: 'stage', sky: 'online', className: 'lb-stage', content: `<ol class="lb-steps">${rows.map(place).join('')}</ol>` });
 }
@@ -133,13 +130,14 @@ export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope =
 
 /**
  * The wobbles of the podium in `leaderboardBody`, in the order of its steps (#2936): `own` for you, the others in the look of their public
- * profile. An item or a colour this version does not know falls back as on that profile. The third step stands on the right and looks to the middle.
+ * profile, and the plain wobble where the row brings none (#3258). An item or a colour this version does not know falls back as on that
+ * profile. The third step stands on the right and looks to the middle.
  */
 export function podiumFigures({ reply }: LeaderboardView, scope: LeaderboardScope = 'global', own: ResultFigure): ResultFigure[] {
-  return (reply ? boardOf(reply, scope).top : []).slice(0, LEADERBOARD_PODIUM).flatMap(({ you, look }, i) => {
+  return (reply ? boardOf(reply, scope).top : []).slice(0, LEADERBOARD_PODIUM).map(({ you, look }, i) => {
     const side = i === 2 ? 1 : 0;
     if (you) return { ...own, side };
-    return look ? { ...lookFigure(look, own.face, own.colorEffects), side } : [];
+    return { ...(look ? lookFigure(look, own.face, own.colorEffects) : { ...emptyFigure(null, own.colorEffects), face: own.face }), side };
   });
 }
 

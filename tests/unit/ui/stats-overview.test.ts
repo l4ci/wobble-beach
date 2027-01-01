@@ -12,11 +12,11 @@ const PLAYED: Partial<ProfileStats> = {
   games: 42, wins: 25, losses: 17, points: 612, pointsAgainst: 540, touches: 1830, smashes: 96, faults: 77, longestRally: 17, bestStreak: 6,
   botWins: [9, 6, 3], onlineWins: 5, tournaments: 3, tournamentWins: 1, seconds: 5400, gold: 4321,
 };
-const NUMBERS = ['wins', 'losses', 'rate', 'games', 'streak', 'time', 'points', 'smashes', 'rally', 'touches', 'botEasy', 'botMedium', 'botHard', 'online', 'tournaments'];
+const NUMBERS = ['wins', 'losses', 'rate', 'games', 'streak', 'time', 'smashes', 'rally', 'online', 'points', 'smashes', 'rally', 'touches', 'botEasy', 'botMedium', 'botHard', 'online', 'tournaments'];
 
 /** Opens "My profile" of a player with `stored`; over the pause list `running` is the preview of the paused match. */
 function open(stored: Partial<ProfileStats>, { from = 'menu', running, purist = false }: { from?: OwnProfileFrom; running?: Partial<ProfileStats>; purist?: boolean } = {}) {
-  const d = fakeDom({ hidden: true, extend: () => ({ querySelector: () => ({ hidden: true }) }) });
+  const d = fakeDom({ hidden: true, extend: () => ({ querySelector: () => ({ hidden: true, setAttribute: () => {} }) }) });
   const to = vi.fn(), st = { ...newProfileStats(), ...stored }, preview = vi.fn(() => running ? { ...st, ...running } : null);
   const ctx = {
     router: { show: (id: string) => { d.get(id).hidden = false; } },
@@ -61,15 +61,17 @@ describe('3076 the statistics on My profile', () => {
       expect(html()).not.toMatch(/NaN|Infinity/);
     }
   });
-  it('shows a player without a match every number as zero, and the way to the first match', () => {
+  it('shows a player without a match no numbers, only the way to the first match (#3258)', () => {
     const { d, to, html, ids } = open({});
-    expect(ids()).toEqual(NUMBERS);
-    expect(html()).toContain('0 : 0');
+    expect(ids()).toEqual([]);
     expect(html()).toContain(t('screens.stats.emptyTitle'));
     expect(html()).toContain('id="st-play"');
     d.get('pf-stats').fire('click', { target: { closest: () => ({ id: 'st-play' }) } });
     expect(to).toHaveBeenCalledWith('m-sub');
     expect(open(PLAYED).html()).not.toContain('st-play');
+  });
+  it('shows the numbers of a player whose only result is a win or a tournament', () => {
+    for (const st of [{ wins: 1 }, { tournaments: 1 }]) expect(open(st).ids()).toEqual(NUMBERS);
   });
   it('keeps every number in Purist mode', () => {
     expect(open(PLAYED, { purist: true }).ids()).toEqual(NUMBERS);
