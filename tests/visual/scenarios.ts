@@ -571,7 +571,7 @@ export const SCENARIOS: Scenario[] = [
     async run(page) {
       await openReplayListFixture(page, finishedReplays().slice(0, 1));
       await tick(page, 2);
-      if (confirm) { await click(page, '#rp-more-0'); await click(page, '#rp-del-0'); }
+      if (confirm) { await click(page, '#rp-more-0'); await click(page, '.popup-menu [data-entry="delete"]'); }
     },
   })))),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({

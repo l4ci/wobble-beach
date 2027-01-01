@@ -21,6 +21,7 @@ const L = `${U}watch-list.ts`, V = `${U}watch-view.ts`, T = 'src/ui/contracts/li
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   at(`${C}match-viewers.ts`, 'ui-module', 'number of spectators for the players', ['one', 'some', 'full', 'none'], ['match-viewers']),
+  at(`${C}match-row.ts`, 'ui-module', 'two small figures of a short match row', ['matches'], ['watch-list']),
   at(`${C}live-count.ts`, 'ui-module', 'eye with the number of spectators', ['matches', 'live'], ['watch-list', 'watch-view']),
   at(T, 'state:LiveMatchesView.state.loading', 'list state', ['loading'], ['watch-list-loading']),
   at(T, 'state:LiveMatchesView.state.ready', 'list state', ['matches', 'empty'], ['watch-list', 'watch-list-empty']),
