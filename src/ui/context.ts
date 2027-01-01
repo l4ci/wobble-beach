@@ -75,6 +75,8 @@ export interface UiContext extends DevicePorts {
   /** Achievements reached this page session (memory only); the stats list shows them first from the pause menu. */
   recentUnlocks?: Pick<RecentUnlocks, 'ids'>;
   challenges?: ChallengesUi;
+  /** Loads the late screens' styles, for a late part of an early screen (#3248). */
+  lateStyles?(): Promise<void>;
   /** Every port bound to the account service; null without it (#2227). */
   cloud: CloudPorts | null;
   /** App-owned cadence; screens only consume it when the reminder becomes visible. */

@@ -270,7 +270,14 @@ test('2328 real keyboard arrows move between chooser rows and child controls ret
   const standard = page.locator('#fc-rule-rules button').first();
   await standard.focus(); await page.keyboard.press('ArrowDown');
   await expect(page.locator('#fc-rule-speed button').first()).toBeFocused();
-    await page.locator('#fc-cancel').focus(); await page.keyboard.press('Tab'); await expect(standard).toBeFocused();
+  // The 1v1/2v2 row stands above the rules (#3248): the arrows reach it in visual order, and it is the dialog's first stop.
+  const single = page.locator('#fc-format button').first();
+  const team = page.locator('#fc-format button').last();
+  await standard.focus(); await page.keyboard.press('ArrowUp'); await expect(team).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); await expect(single).toBeFocused();
+  await page.keyboard.press('ArrowRight'); await expect(team).toBeFocused();
+  await page.keyboard.press('ArrowDown'); await expect(standard).toBeFocused();
+  await page.locator('#fc-cancel').focus(); await page.keyboard.press('Tab'); await expect(single).toBeFocused();
   await page.keyboard.press('Shift+Tab'); await expect(page.locator('#fc-cancel')).toBeFocused();
   await page.locator('#fc-rule-rules button').last().click();
   const points = page.locator('#fccu-points [role=combobox]');

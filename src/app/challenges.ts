@@ -14,6 +14,11 @@ export function waitingRoom({ conn, rules, playlist }: Pick<OnlineView, 'conn' |
   if (conn.phase !== 'waiting' || conn.role !== 'host' || conn.quick || conn.privateRoom || conn.arriving || !conn.code) return null;
   return playlist || (rules.moves !== undefined && !rules.team) ? null : { code: conn.code, rules };
 }
+const ACTIVE: ReadonlySet<ChallengeView['state']> = new Set(['choosing', 'sending', 'waiting', 'incoming']);
+/** What other prompts wait for. An answer that stays in a room's row (#3248) keeps nobody waiting. */
+export const challengeBlocks = (view: ChallengeView): boolean => view.state !== 'idle' && (view.invited === undefined || ACTIVE.has(view.state));
+/** The player's own room has a guest or gets one: a challenge from the friends list would end that room. */
+export const roomTaken = ({ conn }: Pick<OnlineView, 'conn'>): boolean => !conn.quick && (!!conn.arriving || conn.phase === 'connecting' || conn.phase === 'found');
 export interface ChallengeDeps {
   friends(): FriendsView;
   signedIn(): boolean;
@@ -25,6 +30,10 @@ export interface ChallengeDeps {
   start(room: ChallengeRoom): void;
   /** `waitingRoom`, now. Absent: nobody invites from a room. */
   room?(): WaitingRoom | null;
+  /** `roomTaken`, now. */
+  occupied?(): boolean;
+  /** The bot level a team challenge from the friends list plays with. */
+  level?(): number;
   /** Reads the friends list, for an offer that came before it. */
   poll?(): void;
 }
@@ -42,10 +51,17 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   const copyRules = (r: RuleInputs): RuleInputs => ({ ...r, mode: 'online', custom: { ...r.custom } });
   /** The server said it knows two against two; and the code of the room the pending invitation was sent from. */
   let teams = false, from: string | null = null;
+  /** The friend an invitation from a room went to: the room's row shows its state, no dialog. */
+  let invited: string | null = null;
   let ready = false, id: string | null = null, publicId: string | null = null, deadline = 0, cancelPending = false;
   /** An offer that arrived before the friends list did (a tap on a message opens the game anew, #3210). */
   let early: { message: Extract<ChallengeServerMsg, { t: 'challenge-offer' }>; at: number } | null = null;
-  const active = (): boolean => view.state === 'choosing' || view.state === 'sending' || view.state === 'waiting' || view.state === 'incoming';
+  const active = (): boolean => ACTIVE.has(view.state);
+  /** The open challenge is our own one from the friends list; and whether the room of this player stands in its way. */
+  let listed = false;
+  const blockedByRoom = (): boolean => listed && from === null && (d.occupied?.() ?? false);
+  /** An invitation from a room that our side ends says only that: the friend did nothing. */
+  const lost = (state: ChallengeView['state']): ChallengeView['state'] => from === null ? state : 'cancelled';
   const player = (who: string) => d.friends().reply?.friends.find(f => f.publicId === who);
   const available = (): boolean => {
     const friends = d.friends(), own = friends.ownPresence;
@@ -57,19 +73,20 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     const state = d.friends().presence?.[who] ?? 'offline';
     return state === 'online' || (state === 'offline' && d.friends().reply?.friends.find(f => f.publicId === who)?.offlineInvite === true);
   };
-  const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && invitable(who);
+  const canChallenge = (who: string): boolean => available() && !active() && !(d.occupied?.() ?? false) && !!player(who) && invitable(who);
   function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
-    view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}) };
+    view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}), ...(invited && state !== 'idle' ? { invited } : {}) };
     d.changed();
   }
   function end(state: ChallengeView['state']): void {
     const displayRules = state === 'idle' ? null : rules;
     id = null; publicId = null; deadline = 0; cancelPending = false; rules = null; from = null;
+    if (state === 'idle') invited = null;
     show(state, state === 'idle' ? '' : view.name, 0, displayRules);
   }
   function send(message: ChallengeClientMsg): boolean {
     if (ready && d.send(message)) return true;
-    end('offline');
+    end(lost('offline'));
     return false;
   }
   function remaining(): number { return Math.max(0, Math.ceil((deadline - d.now()) / 1_000)); }
@@ -91,7 +108,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   }
   function propose(to: string, name: string, draft: RuleInputs): void {
     const next = outgoing(draft);
-    if (!next) { end('unavailable'); return; }
+    if (!next) { rules = copyRules(draft); end('unavailable'); return; }
     rules = copyRules(next.rules);
     deadline = d.now() + CHALLENGE_TIMEOUT_MS;
     show('sending', name, CHALLENGE_TIMEOUT_MS / 1_000);
@@ -109,12 +126,12 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     invite(who) {
       const room = waiting();
       if (!room || !canInvite(who)) return;
-      publicId = who; id = null; from = room.code;
+      publicId = who; id = null; from = room.code; invited = who; listed = false;
       propose(who, player(who)!.name, room.rules);
     },
     send(who) {
       if (!canChallenge(who)) return;
-      publicId = who; id = null;
+      publicId = who; id = null; invited = null; listed = true;
       rules = copyRules(QUICK_RULES);
       show('choosing', player(who)!.name);
     },
@@ -122,6 +139,9 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
       if (view.state !== 'choosing' || !publicId) return;
       if (!available() || !player(publicId) || !invitable(publicId)) { end('unavailable'); return; }
       propose(publicId, view.name, draft);
+    },
+    confirmTeam() {
+      svc.confirm(teamRoomRules(d.level?.() ?? 1));
     },
     accept() {
       if (view.state !== 'incoming' || !id || !available()) return;
@@ -152,7 +172,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
       if (ready === next) return;
       ready = next;
       if (!ready) { early = null; teams = false; }
-      if (!ready && active()) end('offline');
+      if (!ready && active()) end(lost('offline'));
       else d.changed();
     },
     reset() {
@@ -165,15 +185,18 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
         early = null;
         svc.receive({ ...message, serverTime: message.serverTime + (d.now() - at) });
       }
+      // A room invitation's answer stands in the room's list: it goes with the room.
+      if (invited !== null && view.state !== 'idle' && !active() && !waiting()) end('idle');
       if (!active()) return;
       if (!available()) {
-        const own = d.friends().ownPresence;
+        const own = d.friends().ownPresence, roomInvite = from !== null;
         svc.cancel();
         // Our other device changed availability; avoid claiming the friend went offline or started a match.
-        end(d.inMatch() ? 'busy' : own && (own.state !== 'online' || !own.showStatus) ? 'unavailable' : 'offline');
+        end(roomInvite ? 'cancelled' : d.inMatch() ? 'busy' : own && (own.state !== 'online' || !own.showStatus) ? 'unavailable' : 'offline');
         return;
       }
-      if (view.state === 'choosing') return;
+      if (blockedByRoom()) svc.cancel();
+      if (view.state === 'choosing' || !active()) return;
       // Somebody else joined, or the host closed the room: the invitation ends and the friend is told.
       if (from !== null && !stillWaiting()) svc.cancel();
       const seconds = remaining();
@@ -206,7 +229,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false }); return; }
           // The winning incoming rules replace an unsent draft or the unacknowledged crossed send.
           rules = copyRules({ ...offered, mode: 'online' });
-          cancelPending = false; from = null;
+          cancelPending = false; from = null; invited = null; listed = false;
           id = message.id; publicId = message.publicId;
           deadline = d.now() + Math.max(0, Math.min(CHALLENGE_AWAY_TIMEOUT_MS, message.expiresAt - message.serverTime));
           show('incoming', friend.name, remaining());
@@ -221,7 +244,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           return;
         case 'challenge-accepted':
           if (message.id !== id || !active()) return;
-          if (!available()) { end('busy'); return; }
+          if (!available() || blockedByRoom()) { end('busy'); return; }
           if (!rules) { end('unavailable'); return; }
           // From a room: a room somebody else took meanwhile keeps them. Only a team room's line-up may have changed since the send;
           // everything else is what the guest was told, not the room's raw values.

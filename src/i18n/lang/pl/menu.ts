@@ -85,6 +85,7 @@ export const plMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Szybki mecz',
   'menu.online.friend': 'Zaproś znajomego',
+  "menu.online.2v2Tag": "Ze znajomym",
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',

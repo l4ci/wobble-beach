@@ -1,6 +1,9 @@
 import { createOnlineService, signalUrlFor } from '../online-service';
 import { watchReach } from '../online-reach';
-import { onlineMatch } from '../../game/online-match';
+import { onlineMatch, onlineView } from '../../game/online-match';
+import { t } from '../../i18n';
+import type { OnlineView } from '../../config/online-view';
+import type { ScreenRouter } from '../../ui/router';
 import { onlineCode } from '../game-view-load';
 import { loadPlaytestCode } from '../playtest-load';
 import { loadTeamCode } from '../team-load';
@@ -23,7 +26,7 @@ import type { MatchScreens, MenuScreens, ProfileScreens } from './screens';
 import { pendingAllSkinParts } from '../skin-parts';
 import { RANKED_DEF } from '../../ui/screens/defs';
 import type { NavigationGroup } from '../navigation/wire';
-import type { Destinations } from '../navigation/destinations';
+import { roomCallsHost, type Destinations } from '../navigation/destinations';
 import type { AppCore } from '../core';
 import type { WatchLook } from '@wobble/shared/protocol';
 import type { AccountGroup } from './account';
@@ -56,6 +59,8 @@ export interface OnlineInputs {
   profileScreens: Pick<ProfileScreens, 'lazy' | 'leaderboardScreen' | 'rankedChoice' | 'cupScreen' | 'bonusRunScreen'>;
   navigation: Pick<NavigationGroup, 'syncRoomAddress'>;
   destination: { dest: Destinations };
+  /** Built after this area. */
+  router(): Pick<ScreenRouter, 'visible'>;
   account: Pick<AccountGroup, 'matchTickets' | 'economy' | 'resultQueue' | 'identity' | 'account' | 'rating' | 'rankedMode' | 'board' | 'presence'>;
 }
 
@@ -81,6 +86,8 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
   const { S, app } = h.core.host;
   const { inviteToken, recordLinkJoin, secret, recordLocalDeparture } = h.core.profiles;
   const { debug, deps } = h.match;
+  /** The connection's phase at the last change. */
+  let phase: OnlineView['conn']['phase'] = 'idle';
   return createOnlineService({
     leaving: recordLocalDeparture,
     profileChannel: debug.profileChannel, forceWatch: debug.watch, claimSeat: key => h.account.presence.watchSeat(key),
@@ -128,6 +135,9 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
       if (h.input.settingsUi.matchStarted()) return;
       h.menu.menu.closeMenu(); h.menu.menu.refreshHelp(); h.matchScreens.showControlHint(true); h.match.session.announce(); },
     changed: () => {
+      const conn = onlineView(S).conn, calls = roomCallsHost(phase, conn, h.router().visible());
+      phase = conn.phase;
+      if (calls) { h.menu.menu.showContainer(); h.menuScreens.onlineStatus.open('resume'); toast(t('online.status.joined')); }
       if (!h.menuScreens.onlineStatus.el.hidden) h.menuScreens.onlineStatus.render();
       renderLeaderboard(h);
       // Let an explicit lobby action publish its destination before automatic room/status replacement.

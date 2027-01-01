@@ -85,6 +85,7 @@ export const enMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Quick match',
   'menu.online.friend': 'Invite a friend',
+  "menu.online.2v2Tag": "With friend",
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',

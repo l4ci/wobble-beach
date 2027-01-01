@@ -1,0 +1,60 @@
+/* The friends of a waiting room (#3248), above the invite row. Loaded with src/ui/components/room-friends.ts; the rows are the
+   friends list's (late.css). The card takes the window's height, so the list scrolls and the court and the code stay in view. */
+#menu:has(#m-online-status.with-friends:not([hidden])) .cardwrap{height:var(--app-height,calc(100 * var(--dvh)))}
+#m-online-status.with-friends:not([hidden]){display:flex;flex-direction:column}
+#m-online-status.with-friends > *{flex-shrink:0}
+#m-online-status.with-friends > #os-friends{flex:1 1 0;align-self:stretch;min-height:104px;overflow-y:auto;text-align:left}
+#m-online-status.with-friends > #os-friends[hidden]{display:none}
+#os-friends .section-head.fr-head{margin-top:4px}
+#os-friends .fr-status{text-align:center}
+#os-friends .empty-state .btn{align-self:center}
+#os-friends .lb-list{width:100%;max-width:520px;margin-inline:auto}
+#os-friends .btn:disabled{opacity:.5;cursor:default}
+#os-friends .btn.primary:not(:disabled){background:linear-gradient(#fff09a,var(--sun))}
+/* The word stays whole; a long name gives way. */
+#os-friends .fr-act .btn{min-height:var(--ctl-h);white-space:nowrap}
+/* A phone held upright: both halves of the court side by side and low, so the list has its room. */
+@media (max-width:639px){
+  .with-friends .tm-lead{display:none}
+  .team.with-friends .tm-court{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .team.with-friends .tm-side,.team.with-friends [data-side="1"].tm-side{height:clamp(124px,calc(25 * var(--dvh)),170px);grid-template-columns:repeat(2,minmax(0,1fr))}
+  .team.with-friends .tm-side::after{display:none}
+  .with-friends .tm-place{padding:26px 2px 4px}
+  .with-friends .tm-plate{min-height:38px;padding:1px 2px}
+  .with-friends .tm-plate b{gap:2px;font-size:12px}
+  .with-friends .tm-plate small{font-size:11px}
+  .with-friends .tm-plate .inline-icon{display:none}
+}
+/* A low window: the note under the court gives its line to the list. */
+@media (max-height:720px){
+  .with-friends .tm-note{display:none}
+}
+/* A phone held sideways: the court or the code left, the friends in a column of their own at the right. */
+@media (max-height:500px) and (min-width:640px){
+  #m-online-status.with-friends:not([hidden]),#m-online-status.team.with-friends:has(> #os-team:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:auto auto auto minmax(0,1fr);align-content:start;gap:6px 10px}
+  #m-online-status.with-friends > :not([hidden],#os-team,#os-friends,.pclose,.ostitle){grid-column:1}
+  #m-online-status.with-friends > .ostitle{grid-column:1 / -1}
+  #m-online-status.with-friends > #os-team{display:block;grid-column:1}
+  #m-online-status.with-friends > #os-friends{grid-column:2;grid-row:2 / -1;min-height:0;height:100%}
+  .team.with-friends .tr-foot{margin-top:4px}
+  .team.with-friends .tm-note{display:none}
+}
+/* The empty and the guest panel share the room with the court: the picture is drawn small, so the button shows at once. */
+#os-friends .empty-state{--u:.42px;gap:4px;margin:0}
+#os-friends .empty-state .empty-title{margin-top:2px;font-size:18px}
+#os-friends .empty-state p{font-size:14px;line-height:1.3}
+#os-friends .empty-state .empty-action{margin-top:2px;padding-top:6px}
+@media (max-width:360px){
+  .team.with-friends .tm-level b{display:none}
+  .team.with-friends .tm-level .strip-opt{padding-inline:6px}
+}
+@media (max-height:600px) and (max-width:639px){
+  .team.with-friends .tm-side,.team.with-friends [data-side="1"].tm-side{height:104px}
+}
+/* A low screen has no room for the picture: the words and the whole button show without scrolling. */
+@media (max-height:600px) and (max-width:639px){
+  #os-friends .empty-state .empty-scene,#os-friends .empty-state .empty-title{display:none}
+}
+@media (max-height:500px) and (min-width:640px){
+  .team.with-friends .tm-plate .inline-icon{display:none}
+}

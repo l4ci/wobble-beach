@@ -232,4 +232,10 @@ export const enScreens = {
   "screens.challenge.cancelled": "Challenge cancelled.",
   "screens.challenge.rateLimited": "Too many challenges. Try again in a minute.",
   "screens.challenge.unavailable": "This challenge is not possible right now.",
+  "screens.challenge.format": "Match type",
+  "screens.challenge.single": "1v1",
+  "screens.challenge.choosingTeam": "You two and two bots. You choose the sides together in the room.",
+  "screens.challenge.incomingTeam": "2v2 with {name}?",
+  "screens.challenge.teamUnavailable": "2v2 with {name} is not possible right now. Their game may need a reload.",
+  "screens.challenge.teamNotNow": "2v2 with {name} is not possible right now.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

@@ -84,6 +84,7 @@ export const deMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Quick-Match',
   'menu.online.friend': 'Freund einladen',
+  "menu.online.2v2Tag": "Mit Freund",
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',
