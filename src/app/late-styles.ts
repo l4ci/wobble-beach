@@ -11,3 +11,14 @@ export async function loadLateStyles(): Promise<void> {
   sheet.textContent = css;
   document.head.append(sheet);
 }
+
+/** The styles of the two result boards (#3259), loaded like the sheet above and asked for with the game view, before every match. */
+let resultSheet: HTMLStyleElement | undefined;
+export async function loadResultStyles(): Promise<void> {
+  if (resultSheet) return;
+  const { default: css } = await import('../styles/result.css?inline');
+  if (resultSheet) return;
+  resultSheet = document.createElement('style');
+  resultSheet.textContent = css;
+  document.head.append(resultSheet);
+}

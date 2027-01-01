@@ -73,6 +73,10 @@ export interface SessionQuery {
 export interface MatchOverview {
   readonly participants: readonly [MatchParticipant, MatchParticipant];
   readonly maxSets: number;
+  /** Points of the set being played, side 0 first (the pause board, #3259). */
+  readonly points: readonly [number, number];
+  /** Sets won, side 0 first. */
+  readonly sets: readonly [number, number];
   readonly speedFactor: number;
   readonly custom: boolean;
   /** Effective custom rules, null while the standard rules apply. */

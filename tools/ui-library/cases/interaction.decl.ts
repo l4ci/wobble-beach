@@ -16,7 +16,7 @@ export const INTERACTION_CONTROLS = [
   ['home-icon', 'home-profile', '.home-icon'],
   ['gold', 'home-profile', '.home-top .gold-chip'],
   ['gear', 'home-pad-navigation', '#settings-button'],
-  ['pause', 'pause-overview', '.pause-list .btn'],
+  ['pause', 'pause-overview', '.pause-icons .btn'],
 ] as const;
 export const caseDecls = INTERACTION_CONTROLS.map(([name]) => kase(`interaction-${name}`, 'rest', 'hover', 'pressed'));
 export const decl = caseDeclaration(caseDecls);

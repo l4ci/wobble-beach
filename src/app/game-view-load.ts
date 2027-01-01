@@ -1,4 +1,5 @@
 import { loadArenaArt } from './arena-load';
+import { loadResultStyles } from './late-styles';
 import { installOnlineKit, type OnlineKit } from '../game/online-match';
 import { installConnection, type ConnectionCode } from '../net/connection';
 
@@ -32,7 +33,7 @@ export function createCodeLoader<T>(module: () => Promise<T>, arrived?: (code: T
 
 /** What every match draws with (#2088): the code loads once per page, whichever path asks first. */
 export const gameView: CodeLoader<GameView> = createCodeLoader(async () => {
-  const [view] = await Promise.all([import('./game-view'), loadArenaArt()]);
+  const [view] = await Promise.all([import('./game-view'), loadArenaArt(), loadResultStyles()]);
   return view;
 });
 

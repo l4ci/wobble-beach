@@ -184,7 +184,7 @@ test('landscape toolbar viewport keeps every pause action reachable @mobile', as
     // overflow:hidden ancestors programmatically and hide an action that a real touch user cannot reach.
     await page.locator('#m-pause .board-body').evaluate((el, buttonId) => {
       const target = document.getElementById(buttonId)!;
-      if (target.closest('.pause-list')) el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+      if (target.closest('.pause-actions')) el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
     }, id);
     const box = await page.locator('#' + id).boundingBox();
     expect(box!.y, id + ' top').toBeGreaterThanOrEqual(39.5);
