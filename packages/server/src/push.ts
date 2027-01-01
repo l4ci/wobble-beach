@@ -1,6 +1,6 @@
 import { isCompleteLang, FALLBACK_LANG } from '@wobble/shared/languages';
 import { PUSH_REMINDERS, type PushPayload, type PushSwitch, type PushType } from '@wobble/shared';
-import { PUSH_COPY } from './push-copy';
+import { PUSH_COPY, PUSH_TEAM_INVITE } from './push-copy';
 import type { PushRow, PushStore } from './push-store';
 import type { PushSendOptions, SendPush } from './web-push';
 
@@ -36,7 +36,8 @@ const KINDS: Record<PushType, Kind> = {
 const isReminder = (type: PushType): boolean => (PUSH_REMINDERS as readonly string[]).includes(type);
 
 /** `name`: the other player. `url`: the relative address a tap opens. */
-export interface PushNote { type: PushType; name?: string; path: string }
+/** `team`: an invite to two against two (#3248); the same type, switch and limits, other words. */
+export interface PushNote { type: PushType; name?: string; path: string; team?: boolean }
 
 /** What the server knows of an open game. */
 export interface PushPresence { watching(accountId: string): boolean; inMatch(accountId: string): boolean }
@@ -86,8 +87,9 @@ export function isQuiet(timeZone: string, now: number): boolean {
 /** Seconds until the quiet hours start; 0 while they last. */
 export const secondsToQuiet = (timeZone: string, now: number): number => isQuiet(timeZone, now) ? 0 : PUSH_QUIET_FROM * 3600 - localSeconds(timeZone, now);
 
-export function payloadOf(lang: string, { type, name = '', path }: PushNote): PushPayload {
-  const [title, body] = PUSH_COPY[isCompleteLang(lang) ? lang : FALLBACK_LANG][type];
+export function payloadOf(lang: string, { type, name = '', path, team }: PushNote): PushPayload {
+  const known = isCompleteLang(lang) ? lang : FALLBACK_LANG;
+  const [title, body] = team && type === 'invite' ? PUSH_TEAM_INVITE[known] : PUSH_COPY[known][type];
   const named = (text: string): string => text.replace('{name}', () => name);
   return { type, title: named(title), body: named(body), url: path };
 }

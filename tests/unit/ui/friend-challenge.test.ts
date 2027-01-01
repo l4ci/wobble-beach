@@ -83,7 +83,7 @@ function dom() {
 function service(initial: ChallengeView['state'] = 'incoming') {
   const view: ChallengeView = { state: initial, name: '<Ada>', seconds: 20 };
   const settle = (state: ChallengeView['state']) => vi.fn(() => { view.state = state; });
-  const port: ChallengesUi = { view: () => view, canChallenge: () => false, send: vi.fn(), confirm: vi.fn(), accept: settle('accepted'), decline: settle('idle'), cancel: settle('idle'), dismiss: settle('idle') };
+  const port: ChallengesUi = { view: () => view, canChallenge: () => false, canTeam: () => false, canInvite: () => false, invite: vi.fn(), send: vi.fn(), confirm: vi.fn(), accept: settle('accepted'), decline: settle('idle'), cancel: settle('idle'), dismiss: settle('idle') };
   return { port, view };
 }
 

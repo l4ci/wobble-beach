@@ -57,7 +57,7 @@ async function world() {
     ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as PresenceServerMsg); });
     ws.on('close', code => { closed = code; });
     // Friend/challenge assertions retain their original scope; raw messages include own-account notifications.
-    const s = { ws, raw: inbox, get messages() { return inbox.filter(m => m.t !== 'watch-pass' && m.t !== 'tour-invites'); }, get inbox() { return inbox.filter(m => m.t !== 'self-state' && m.t !== 'watch-pass' && m.t !== 'tour-invites'); }, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
+    const s = { ws, raw: inbox, get messages() { return inbox.filter(m => m.t !== 'watch-pass' && m.t !== 'tour-invites' && m.t !== 'challenge-teams'); }, get inbox() { return inbox.filter(m => m.t !== 'self-state' && m.t !== 'watch-pass' && m.t !== 'tour-invites' && m.t !== 'challenge-teams'); }, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
     if (as) s.send({ t: 'hello', pass: await pass(as) });
     return s;
   };
@@ -190,6 +190,14 @@ describe('2327 presence socket', () => {
       return { inbox, token: joined?.t === 'joined' ? joined.token : '' };
     };
     const errors = (s: { raw: PresenceServerMsg[] }) => s.raw.flatMap(m => (m.t === 'tour-invite-error' ? [[m.publicId, m.reason]] : []));
+
+    it('3248 the server says once after hello that it knows invitations to two against two', async () => {
+      const w = await world();
+      const silent = await w.open(), ann = await w.open('ann');
+      await until(() => ann.raw.some(m => m.t === 'tour-invites'));
+      expect(ann.raw.filter(m => m.t === 'challenge-teams')).toEqual([{ t: 'challenge-teams' }]);
+      expect(silent.raw).toEqual([]);
+    });
 
     it('the server names the feature once after hello; an offer reaches the friend, who joins the room with it', async () => {
       const w = await world(); await w.befriend('ann', 'ben');

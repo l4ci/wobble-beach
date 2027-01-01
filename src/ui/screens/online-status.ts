@@ -155,7 +155,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
           const p: Participant = { kind: 'human', name: c.name, country: c.country, level: c.level };
           return { name: c.name, color: c.color, label: participantLabel(p, { showLevel }), spoken: accessibleParticipantLabel(p, { showLevel }) };
         }),
-        rules: ruleChanges(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick && !conn.privateRoom,
+        rules: ruleChanges(v.rules), link: linkLabel(conn.pairType), canStart: host && !conn.quick && (!conn.privateRoom || conn.policy === TEAM_ROOM),
       };
     default:
       return base;

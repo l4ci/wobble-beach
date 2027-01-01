@@ -3,7 +3,7 @@ import { SPINNER_INTERVAL_MS } from '../../../src/ui/components/spinner';
 import { setLang } from '../../../src/i18n';
 import { spectatorChoice } from '../../../src/ui/components/spectator-choice';
 import { HOST_WAIT_MS, failureOf, signalUrlFor } from '../../../src/app/online-service';
-import { RANKED, UNRATED } from '../../../src/config/match-policy';
+import { RANKED, TEAM_ROOM, UNRATED } from '../../../src/config/match-policy';
 import { SIGNAL_IDLE_MS } from '../../../packages/shared/src/protocol';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { HandshakeError } from '../../../src/net/handshake';
@@ -40,6 +40,12 @@ const view = (over: Partial<OnlineView['conn']> = {}, rest: Partial<OnlineView> 
 });
 
 describe('T3 private reservation status', () => {
+  it('3248 lets the host of a reserved room for two against two start', () => {
+    const found = (role: 'host' | 'guest') => view({ phase: 'found', role, code: 'ABCD', privateRoom: true, policy: TEAM_ROOM });
+    expect(statusModel(found('host'), true)).toMatchObject({ canStart: true, code: null, canShare: false });
+    expect(statusModel(found('guest'), true)).toMatchObject({ canStart: false });
+  });
+
   it.each(['waiting', 'connecting', 'found'] as const)('never exposes a private code or room controls while %s', phase => {
     for (const role of ['host', 'guest'] as const) {
       const privateView = view({ phase, role, code: 'ABCD' });
