@@ -97,8 +97,8 @@ const roomCase: LibraryCase = {
     { state: 'longer-names', selector: '[data-place="2"].me .tm-plate b', text: () => 'Captain Crab', act: room({ phase: 'found' }, [2, 1], ['Captain Crab', 'Null-Worm']) },
     { state: 'longer-names', selector: '[data-place="1"] .tm-plate b', text: () => 'Null-Worm' },
     { state: 'longest-names', selector: '[data-place="2"].me .tm-plate small i', text: () => `(${t('menu.you')})`, act: room({ phase: 'found' }, [2, 1], ['Maximiliane Sonnen', 'Bartholomäus Weiss']) },
-    { state: 'qr-code', selector: '#tr-pop:not([hidden]) h1', text: key('team.online.qr'), act: async () => { await room({ phase: 'waiting' })(); document.getElementById('tr-qr-open')!.click(); } },
-    { state: 'qr-code', selector: '#tr-qr:not([hidden]) svg[role="img"]', act: () => until('#tr-qr:not([hidden]) svg') },
+    { state: 'qr-code', selector: '#os-pop:not([hidden]) h1', text: key('online.qr.title'), act: async () => { await room({ phase: 'waiting' })(); await until('#os-qr-open'); document.getElementById('os-qr-open')!.click(); } },
+    { state: 'qr-code', selector: '#os-qr:not([hidden]) svg[role="img"]', act: () => until('#os-qr:not([hidden]) svg') },
   ],
   mount: async fixture => {
     const [{ mountOnlineStatus }, svc] = await Promise.all([import('../../../src/ui/screens/online-status'), serviceModel(fixture, {})]);

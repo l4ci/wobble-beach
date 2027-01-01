@@ -6,7 +6,7 @@ import type { LibraryCase, StateExpectation } from '../types';
 import type { OnlineFailure, OnlineRating } from '../../../src/config/online-view';
 import { RANKED, UNRATED } from '../../../src/config/match-policy';
 import { cur, serviceModel, setCurrent, type ServiceOptions } from '../net-fixture';
-import { click, until } from '../acts';
+import { click } from '../acts';
 import { specimen } from '../scaffold';
 import { mountHomeMenu, screenSrc as src, showToolbar } from '../case-setup';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
@@ -17,7 +17,7 @@ import type { RatingRead } from '../../../src/ui/contracts/online';
 import type { FriendActionResult, FriendsView } from '../../../src/ui/contracts/friends';
 import { spectatorChoice, type SpectatorChoice } from '../../../src/ui/components/spectator-choice';
 import { ruleChanges } from '../../../src/ui/components/rule-pills';
-import { roomLink, ruleLabels } from '../../../src/ui/screens/online-status';
+import { ruleLabels } from '../../../src/ui/screens/online-status';
 import { eventRuleInputs } from '../../../src/config/weekly-event';
 
 type Conn = Record<string, unknown>;
@@ -119,7 +119,7 @@ const statusCases: LibraryCase[] = [
     { state: 'ranked-search', selector: '#os-detail', text: '0:4' },
     { state: 'room-code', selector: '#os-code:not([hidden])', text: CODE, act: setConn({ phase: 'waiting', role: 'host', code: CODE }) },
     { state: 'room-code', selector: '#os-spinner[hidden]' },
-    { state: 'room-code', selector: '#os-actions:not([hidden]) #os-share:not([hidden])' },
+    { state: 'room-code', selector: '#os-invite:not([hidden]) #os-share' },
     { state: 'room-code', selector: '#m-online-status', absent: '#m-online-status .screentitle, #m-online-status .olwrap' },
     { state: 'waiting', selector: '#os-title', text: key('online.status.waiting'), act: setConn({ phase: 'waiting', role: 'host' }) },
     // #os-title carries the state; the rotating loading line is decoration here, never announced (no live region).
@@ -149,18 +149,16 @@ const statusCases: LibraryCase[] = [
         ['private-connecting', 'connecting', 'guest', 'online.status.connecting'],
         ['private-found', 'found', 'host', 'online.status.found'],
         ['private-found-guest', 'found', 'guest', 'online.status.found'],
-      ] as const).map(([state, phase, role, title]) => ({ state, selector: '#os-title', text: key(title), absent: '#os-code:not([hidden]), #os-url:not([hidden]), #os-qr:not([hidden]), #os-share:not([hidden]), #os-start:not([hidden])', act: setConn({ phase, role, code: CODE, privateRoom: true }, FOUND_RULES) })),
+      ] as const).map(([state, phase, role, title]) => ({ state, selector: '#os-title', text: key(title), absent: '#os-invite:not([hidden]), #os-code:not([hidden]), #os-start:not([hidden])', act: setConn({ phase, role, code: CODE, privateRoom: true }, FOUND_RULES) })),
       { state: 'quick-searching', selector: '#os-title', text: key('online.status.searching'), act: () => setConn({ phase: 'waiting', quick: true, role: 'host', searchSince: performance.now() - 65000 })() },
-      { state: 'quick-searching', selector: '#os-detail', text: '1:05', absent: '#os-qr:not([hidden])' },
-      { state: 'quick-alternatives', selector: '#os-share:not([hidden])', act: setConn({ phase: 'waiting', quick: true, alternatives: true, code: CODE, role: 'host' }) },
-      { state: 'quick-alternatives', selector: '#os-bot:not([hidden])', absent: '#os-qr:not([hidden])' },
+      { state: 'quick-searching', selector: '#os-detail', text: '1:05', absent: '#os-pop:not([hidden])' },
+      { state: 'quick-alternatives', selector: '#os-invite:not([hidden]) #os-copy:not([hidden])', act: setConn({ phase: 'waiting', quick: true, alternatives: true, code: CODE, role: 'host' }) },
+      { state: 'quick-alternatives', selector: '#os-bot:not([hidden])', absent: '#os-pop:not([hidden])' },
       { state: 'host-waiting', selector: '#os-code:not([hidden])', text: CODE, act: setConn({ phase: 'waiting', role: 'host', code: CODE }) },
-      { state: 'host-waiting', selector: '#os-url:not([hidden])' },
-      { state: 'host-waiting', selector: '#os-url:not([hidden]) input#os-url-box[readonly]' },
-      { state: 'host-waiting', selector: '#os-url:not([hidden]) button#os-copy' },
-      // #2586: the QR code of the room link stands with the link; it loads on first use, so the act waits for it.
-      { state: 'host-waiting', selector: '#os-qr:not([hidden]) svg[role="img"]', role: 'img', attribute: ['aria-label', key('online.qr.label')], act: () => until('#os-qr:not([hidden]) svg') },
-      { state: 'host-waiting', selector: '#os-qr:not([hidden])', attribute: ['data-qr-link', () => roomLink(location, CODE)!] },
+      // #3249: Copy, QR code and Share stand beside the code; the QR code opens from its button.
+      { state: 'host-waiting', selector: '#os-invite.invite-row:not([hidden]) button#os-copy:not([hidden])', attribute: ['aria-label', key('online.status.copy')] },
+      { state: 'host-waiting', selector: '#os-invite button#os-qr-open:not([hidden])', attribute: ['aria-label', key('online.qr.title')] },
+      { state: 'host-waiting', selector: '#os-pop[hidden]' },
       { state: 'guest-connecting', selector: '#os-detail', text: key('online.status.room', { code: CODE }), act: setConn({ phase: 'connecting', role: 'guest', code: CODE }) },
       { state: 'guest-host-away', selector: '#os-title', text: key('online.status.hostTold'), act: setConn({ phase: 'connecting', role: 'guest', code: CODE, hostAway: true }) },
       { state: 'guest-host-away', selector: '#os-detail', text: key('online.status.hostToldDetail') },
