@@ -69,11 +69,11 @@ const looks = [{ name: 'Mika', color: 'Blau', skin: { id: 'bumps', parts: ['cowb
 /** Puts the room into a state: the connection, and who has which place. */
 const room = (conn: Record<string, unknown>, seats: [TeamPlace, TeamPlace] = [2, 1], names = ['Mika', 'Bo']) => async (): Promise<void> => {
   const { online, render } = cur();
-  document.getElementById('tr-pop-close')?.click();
+  document.getElementById('os-pop-close')?.click();
   Object.assign(online, { cosmetics: looks.map((l, i) => ({ ...l, name: names[i] })), rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(TEAM_VERSION, { seats, level: 1 }) } });
   Object.assign(online.conn, { role: 'host', code: CODE, error: null, quick: false, privateRoom: false, policy: TEAM_ROOM }, conn);
   render();
-  await until('#tr-pop');
+  await until('#os-team .tm-court'); await until('#os-code');
 };
 const roomCase: LibraryCase = {
   ...decl('team-room'), title: 'Two against two · Room of two devices', group: 'Screens', owners: ['m-online-status'],
@@ -83,9 +83,9 @@ const roomCase: LibraryCase = {
   expectations: [
     { state: 'waiting', selector: '#os-title', text: key('team.online.waiting'), act: room({ phase: 'waiting' }) },
     { state: 'waiting', selector: '[data-place="1"].free .tm-plate b', text: key('cup.free') },
-    { state: 'waiting', selector: '#os-code:not([hidden])', text: CODE, absent: '#os-start:not([hidden])' },
+    { state: 'waiting', selector: '#os-invite:not([hidden]) #os-code', text: CODE, absent: '#os-start:not([hidden])' },
     { state: 'joined', selector: '#os-title', text: key('team.online.here', { name: 'Bo' }), act: room({ phase: 'found' }) },
-    { state: 'joined', selector: '#os-start.primary:not([hidden])', absent: '#os-code:not([hidden]), #os-players:not([hidden])' },
+    { state: 'joined', selector: '#os-start.primary:not([hidden])', absent: '#os-invite:not([hidden]), #os-players:not([hidden])' },
     { state: 'joined', selector: '#tr-level .strip-opt[aria-pressed="true"]', text: () => t(diffKey(1)) },
     { state: 'full-side', selector: '[data-side="0"] [data-place="0"] .tm-plate b', text: 'Bo', act: room({ phase: 'found' }, [2, 0]) },
     { state: 'guest', selector: '#os-title', text: key('online.status.waitStart', { name: 'Mika' }), absent: '#os-start:not([hidden]), .tm-level:not([hidden])', act: room({ phase: 'found', role: 'guest' }) },
