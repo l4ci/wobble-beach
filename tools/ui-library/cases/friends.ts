@@ -97,7 +97,7 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   ]);
   const challenges: ChallengesUi = {
     view: () => ({ state: 'idle', name: '', seconds: 0 }),
-    canChallenge: id => eligibility.value && view.presence?.[id] === 'online' && !!view.reply?.friends.some(p => p.publicId === id),
+    canChallenge: id => eligibility.value && !!view.reply?.friends.some(p => p.publicId === id && (view.presence?.[id] === 'online' || p.offlineInvite)),
     send: id => { eligibility.value = false; fixture.emit({ name: 'challenge.send', value: id }); handle.render(); },
     confirm: rules => fixture.emit({ name: 'challenge.confirm', value: rules }), confirmTeam: () => fixture.emit({ name: 'challenge.confirmTeam' }),
     canTeam: () => false, canInvite: () => false, invite: id => fixture.emit({ name: 'challenge.invite', value: id }),
@@ -126,7 +126,7 @@ const friendChallengeState = (state: typeof FRIEND_CHALLENGE_STATES[number]) => 
   live.render(); click('#fr-tab-friends');
 };
 
-/** The long list: Juno online (Challenge), Ada and Kenji in a match (Watch, and nobody may watch), the rest offline (#2987). */
+/** The long list: Juno online (Challenge), Ada and Kenji in a match (Ada with Watch, Kenji with the dots only), the rest offline (#2987). */
 const longList = (): void => {
   if (!live) throw new Error('No friends case is mounted');
   live.eligibility.value = true; live.ctx.cloud = noInvite(live.cloud);
@@ -139,7 +139,7 @@ const friendsCase: LibraryCase = {
   // The pad state needs a real card height: a short catalog frame squeezes the tab row to no height, and the pad skips it.
   // So do the states that open the menu of a row: it closes at once when its button is outside the visible card.
   viewports: { 'invite-phone': { width: 390, height: 844 }, 'invite-desktop': { width: 1280, height: 800 }, 'invite-pad-focus': { width: 390, height: 844 }, 'search-phone': { width: 390, height: 844 }, 'remove-confirm': { width: 390, height: 844 }, 'menu-open': { width: 390, height: 844 } },
-  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends, Requests and, where the invite is offered, Invite (the Requests tab names the number of received requests). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), as round icons, then three dots with a small menu: Visit profile and Remove friend, which asks in the row (Really remove / Cancel, #2987); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Above the friends stands the player search (#3067): while the field has text, the players found (or one line that says why there are none) stand in the place of the list, each with Add friend, Request sent, Accept or the Friends mark. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
+  description: 'The friends list (#2326), opened by the home Friends tile of a signed-in player. Tabs Friends, Requests and, where the invite is offered, Invite (the Requests tab names the number of received requests); there a footer leads to the Invite tab, with the QR code of the link beside it (#3254). A friend row is one line, layout A: the small wobble of the player, flag, name, level and actions; a tap on the row opens the profile. Friends have Challenge (enabled only while both players are eligible), or Watch in its place while they play a match the player can watch (#2895), as round icons, then three dots with a small menu: Visit profile and Remove friend, which asks in the row (Really remove / Cancel, #2987); received requests Accept and Decline, sent ones Withdraw. Each tab has its empty line; with no friends, where the profile offers "Invite friends", the Friends tab shows that component under its line (#2524: link, Copy link, Share, the reward text, the invited players), else the line alone. Loading and the offline line with Retry. Friends are grouped Online, In a match and Offline (#2327), each with a status dot; without a presence connection all read Offline. Above the friends stands the player search (#3067): while the field has text, the players found (or one line that says why there are none) stand in the place of the list, each with Add friend, Request sent, Accept or the Friends mark. Production screen + fixture friends port: actions are emitted as `friends.*` events; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/friends.ts', symbol: 'mountFriends / friendsBody / friendRow / friendsTabs', selector: '#m-friends' },
     { file: 'src/ui/components/player-row.ts', symbol: 'playerRow', selector: '.lb-row.fr-row' },
@@ -151,10 +151,19 @@ const friendsCase: LibraryCase = {
   obligations: ['The reads, the actions, the refusal mapping and the stale-reply guard are covered by tests/unit/app/friends.test.ts; the HTML per state by tests/unit/ui/friends-screen.test.ts; the /friends route and the guest redirect by tests/unit/app/screen-routes.test.ts.'],
   capabilities: 'Real friends screen factory, tab row, shared player rows, the game\'s wobble renderer, flags and close X; the friends port is the fixture one.',
   expectations: [
-    // #2987: an offline friend has only the dots; one that shows a state keeps the button, grey while a challenge is not possible.
-    ...FRIEND_CHALLENGE_STATES.map(state => (state === 'challenge-offline' || state === 'challenge-hidden'
+    // #2987: an offline friend and one in a match have only the dots; an online friend keeps the button, grey while an invitation is not possible.
+    ...FRIEND_CHALLENGE_STATES.map(state => (state === 'challenge-offline' || state === 'challenge-hidden' || state === 'challenge-match'
       ? { state, selector: `#fr-menu-${ADA.publicId}`, absent: `#fr-challenge-${ADA.publicId}`, act: friendChallengeState(state) }
-      : { state, selector: `#fr-challenge-${ADA.publicId}${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, text: key('screens.challenge.action'), act: friendChallengeState(state) })),
+      : { state, selector: `#fr-challenge-${ADA.publicId}${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, text: key('screens.roomFriends.invite'), act: friendChallengeState(state) })),
+    { state: 'challenge-own-hidden', selector: '#fr-body .fr-status', text: key('screens.friends.inviteHidden') },
+    // #3254: an offline friend who gets a message keeps the button, without the yellow.
+    { state: 'challenge-message', selector: `#fr-challenge-${ADA.publicId}:not(.primary)`, text: key('screens.roomFriends.invite'), act: async () => {
+      await set('ready', { ...FULL, friends: [{ ...ADA_F, offlineInvite: true }, MALIK_F] })();
+      live!.eligibility.value = true; live!.render();
+    } },
+    { state: 'friends-footer', selector: '#fr-foot:not([hidden]) #fr-foot-invite.primary', text: key('screens.friends.inviteAction'), act: set('ready', FULL, 'friends', true) },
+    { state: 'friends-footer', selector: '#fr-foot-qr[data-foot-icon="qr"]', attribute: ['title', key('online.qr.title')] },
+    { state: 'footer-qr', selector: '#fr-foot-pop:not([hidden]) #fr-foot-qr', attribute: ['data-qr-link', INVITE_LINK], act: async () => { await set('ready', FULL, 'friends', true)(); click('#fr-foot-qr'); await until(() => !!document.querySelector('#fr-foot-pop #fr-foot-qr svg')); } },
     { state: 'friends-list', selector: '#cardwrap > .ptitle #m-title', text: key('screens.title.friends') },
     { state: 'friends-list', selector: '#fr-tabs[role=tablist] #fr-tab-friends[aria-selected="true"]', text: key('screens.friends.tabFriends') },
     { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requests') },
@@ -232,7 +241,7 @@ const friendsCase: LibraryCase = {
       Object.assign(live.view, { ownPresence: { state: 'online', showStatus: true }, status: 'ready', reply: FULL, presence: { [JUNO.publicId]: 'online', [ADA.publicId]: 'match', [MALIK.publicId]: 'match' }, watch: { [ADA.publicId]: 'm1' } }); live.render();
       click('#fr-tab-friends');
     } },
-    { state: 'watch-match', selector: `#fr-body button[data-act="challenge"][data-id="${MALIK.publicId}"]:disabled` },
+    { state: 'watch-match', selector: `#fr-menu-${MALIK.publicId}`, absent: `#fr-body button[data-act="challenge"][data-id="${MALIK.publicId}"]` },
     { state: 'friends-long', selector: '#fr-body .fr-list:last-of-type .fr-row:last-child .lb-name', text: 'Zoe', act: longList },
     // #2987: the dots of the first friend open the small menu; the profile entry is the link of the name.
     { state: 'menu-open', selector: `#m-friends .popup-menu a[href="#/p/${JUNO.publicId}"]`, focused: true, text: key('screens.friends.visit'), also: `#fr-menu-${JUNO.publicId}[aria-expanded="true"]`, act: () => { longList(); click(`#fr-menu-${JUNO.publicId}`); } },
@@ -380,7 +389,7 @@ const challengeCase: LibraryCase = {
     const { card } = fixture;
     specimen(card, 'Friend challenge');
     const trigger = document.createElement('button'); trigger.className = 'btn'; trigger.id = 'fc-fixture-opener';
-    trigger.textContent = t('screens.challenge.action'); trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.textContent = t('screens.roomFriends.invite'); trigger.setAttribute('aria-haspopup', 'dialog');
     card.querySelector('#library-specimen')!.append(trigger);
     const view: ChallengeView = { state: 'idle', name: 'Ada', seconds: 20 };
     let render = (): void => {};

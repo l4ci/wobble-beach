@@ -17,6 +17,8 @@ import { mountIconTooltip } from '../components/icon-tooltip';
 import { icon } from '../components/icon';
 import { registry as actionIcons } from '../../render/icons/action-registry';
 import { createPopupMenu } from '../components/popup-menu';
+import { mountQrPopup } from '../components/qr-popup';
+import { preloadQr } from '../components/qr-code';
 import { inviteOffered, mountReferralTab, type InviteGatePorts } from './referral';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, esc } from '../dom';
@@ -32,6 +34,7 @@ const HTML = `<div id="m-friends" class="cv menu-style" hidden>
   <div id="fr-tabs"></div>
   <div id="fr-search" class="fr-search" role="search" hidden>${SEARCH_ICON}<input id="fr-search-text" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${FRIEND_SEARCH_TEXT_MAX}" data-i18n-placeholder="screens.friends.search.label" data-i18n-aria-label="screens.friends.search.label"><button id="fr-search-clear" class="fr-search-clear" type="button" data-i18n-aria-label="screens.friends.search.clear" hidden>${CLEAR_ICON}</button></div>
   <div id="fr-body" role="tabpanel"><div id="fr-list"></div><div id="fr-invite" class="fr-invite" data-pad-first hidden></div></div>
+  <div id="fr-foot" class="actions" hidden><button class="btn" id="fr-foot-qr" type="button" data-foot-icon="qr" data-i18n="online.qr.title" data-i18n-title="online.qr.title" aria-haspopup="dialog" aria-expanded="false"></button><button class="btn primary" id="fr-foot-invite" type="button" data-i18n="screens.friends.inviteAction"></button></div>
   ${closeButton('fr-back', 'screens.common.close')}
 </div>`;
 export { FRIENDS_DEF } from './defs';
@@ -52,9 +55,9 @@ const actButton = (act: 'accept' | 'decline' | 'withdraw', id: string, key: Text
 
 const DOTS_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>';
 
-/** The main action of a friend's row (#2987): its coloured icon; the words are its name and hint. */
-const mainButton = (act: 'challenge' | 'watch', id: string, key: TextKey, disabled = false): string =>
-  rowButton(icon(`action:${act}`, actionIcons), t(key), ' primary fr-main', `id="fr-${act}-${id}"${act === 'challenge' ? ' aria-haspopup="dialog"' : ''} data-act="${act}" data-id="${id}"${disabled ? ' disabled' : ''}`);
+/** The main action of a friend's row (#2987): its coloured icon; the words are its name and hint. Yellow unless `quiet`. */
+const mainButton = (act: 'challenge' | 'watch', id: string, key: TextKey, disabled = false, quiet = false): string =>
+  rowButton(icon(`action:${act}`, actionIcons), t(key), `${quiet ? '' : ' primary'} fr-main`, `id="fr-${act}-${id}"${act === 'challenge' ? ' aria-haspopup="dialog"' : ''} data-act="${act}" data-id="${id}"${disabled ? ' disabled' : ''}`);
 
 /** The dots of a friend's row (#2987); the name is the label and, for the mouse and the keyboard, the hint. */
 const dotsButton = (id: string, disabled: boolean): string =>
@@ -101,10 +104,12 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
       canInvite ? `<button class="btn primary" id="fr-invite-open" type="button">${esc(t('screens.friends.inviteAction'))}</button>` : find());
     // Grouped by state (#2327), each group by name as the reply sorts it; an empty group is left out.
     const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
-    return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
+    // Hidden from friends, no invitation goes out (`canChallenge`): the list says why its buttons are off.
+    const hidden = !!challenges && (view.ownPresence ? !view.ownPresence.showStatus : reply.showStatus === false);
+    return head + (hidden ? status('screens.friends.inviteHidden') : '') + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
       ? askButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger-fill') + askButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
       : (canWatch && state === 'match' && view.watch?.[p.publicId] ? mainButton('watch', p.publicId, 'screens.friends.watch')
-        : challenges && (state !== 'offline' || p.offlineInvite) ? mainButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId)) : '')
+        : challenges && (state === 'online' || (state === 'offline' && p.offlineInvite)) ? mainButton('challenge', p.publicId, 'screens.roomFriends.invite', busy(p.publicId) || !challenges.canChallenge(p.publicId), state === 'offline') : '')
         + dotsButton(p.publicId, busy(p.publicId)), state)))).join('');
   }
   if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + empty('mailbox', 'empty.requests.title', 'screens.friends.requestsEmpty', find());
@@ -169,6 +174,10 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   /** Back empties the search before it leaves the card. */
   let offStack: (() => void) | null = null;
   const menu = createPopupMenu(el);
+  // The footer (#3254): the way to the Invite tab, and the QR code of the same link beside it.
+  const foot = $('fr-foot'), footQr = $('fr-foot-qr');
+  const link = (): string | null => ctx.cloud?.referrals.view().reply?.link ?? null;
+  const qr = mountQrPopup({ host: el, opener: footQr, id: 'fr-foot', title: 'online.qr.title', link });
   /** The dots by id. A redraw puts the same node back, so its hint, the opener of an open menu and one listener per button stay. */
   const dotsNodes = new Map<string, { node: HTMLButtonElement; hint: ReturnType<typeof mountIconTooltip> }>();
   /** Where a profile was opened from here, for the way back to the same place (#2987); `focus` only for keyboard and pad. */
@@ -212,6 +221,11 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
       shown = key; listEl.innerHTML = html; keepDots(); drawFriendLooks(listEl, searching ? s.players.map(r => r.player) : listed(v, shownTab)); menu.place();
       paintEmptyStates(listEl, ctx.session.profile, ctx.query.features.skins);
     }
+    // An empty state has its own next step, and the search and the Invite tab need the room: no footer then.
+    foot.hidden = mode !== 'list' || !invitable || shownTab === 'invite' || searching || !v.reply || !!listEl.querySelector('.empty-state');
+    footQr.hidden = !link();
+    if (foot.hidden || footQr.hidden) qr.close();
+    if (!foot.hidden) preloadQr();
     // A button that is still there keeps the focus over a redraw.
     if (hadFocus && focused?.id && !body.contains(document.activeElement)) document.getElementById(focused.id)?.focus({ preventScroll: true });
     // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
@@ -282,6 +296,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
       case 'withdraw': void run(id, friends.withdraw); return;
     }
   });
+  $('fr-foot-invite').addEventListener('click', () => { showTab('invite'); $('fr-tab-invite').focus(); });
   searchText.addEventListener('input', () => { search.type(searchText.value); });
   searchText.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); search.go(); }
@@ -305,6 +320,9 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     confirming = null;
     ctx.router.show(FRIENDS_DEF.id);
     render();
+    // The QR code of the footer needs the link; read only when none is loaded or it is old.
+    const referrals = ctx.cloud.referrals;
+    if (session() && inviteOffered(ctx)) queueMicrotask(() => { void referrals.freshen(); });
     if (back) {
       el.scrollTop = back.top;
       if (back.focus) listEl.querySelector<HTMLElement>(back.focus)?.focus({ preventScroll: true });

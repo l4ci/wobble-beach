@@ -65,7 +65,7 @@ describe('2326 friends body', () => {
     const button = (id: string) => new RegExp(`<button[^>]* id="${id}"[^>]*>(.*?)</button>`).exec(html)!;
     const watch = button(`fr-watch-${A}`), challenge = button(`fr-challenge-${B}`);
     expect(watch[1]).toBe(`${icon('action:watch', actions)}<span class="row-btn-name">${t('screens.friends.watch')}</span>`);
-    expect(challenge[1]).toBe(`${icon('action:challenge', actions)}<span class="row-btn-name">${t('screens.challenge.action')}</span>`);
+    expect(challenge[1]).toBe(`${icon('action:challenge', actions)}<span class="row-btn-name">${t('screens.roomFriends.invite')}</span>`);
     for (const [tag] of [watch, challenge]) expect(tag).not.toContain('aria-label');
     expect(watch[0]).toContain(`title="${t('screens.friends.watch')}"`);
     expect(html.match(/data-act="menu"/g)).toHaveLength(2);

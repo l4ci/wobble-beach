@@ -32,6 +32,11 @@
 .fr-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border:2px solid var(--panel-light);border-radius:50%;box-sizing:border-box;background:#9aa3ad}
 .fr-dot-online{background:#2ecc71}
 .fr-dot-match{background:#3a8dde}
+/* Sideways on a phone the footer scrolls with the list, so that the rows keep the height (#3254). */
+@media (max-height:450px){#menu #fr-foot{position:static}}
+/* Offline friends stand last and step back (#3254): a grey wobble and a softer name. */
+#fr-list .fr-row:has(.fr-dot-offline) .fr-avatar{filter:grayscale(1);opacity:.65}
+#fr-list .fr-row:has(.fr-dot-offline) .lb-name{color:#4a5272}
 /* One friend (#2987): wobble, flag, name with level and score below, the round main action and quiet dots. Built on the rows of the leaderboard, so it stands behind them in late.css. */
 .lb-row.fr-row{position:relative;grid-template-columns:36px 1.6em minmax(0,1fr) auto;gap:6px;padding:4px 8px}
 .fr-row a.lb-name::after{content:'';position:absolute;inset:0;border-radius:12px}

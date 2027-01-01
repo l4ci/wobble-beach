@@ -97,7 +97,7 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
       await challenge.click();
       await expect(challenge).toBeDisabled();
     } else if (state === 'watch-match') await expect(page.locator('button[data-act="watch"]')).toBeEnabled();   // #2895: Watch in the place of Challenge
-    else if (state === 'challenge-offline' || state === 'challenge-hidden') await expect(challenge).toHaveCount(0);   // #2987: an offline friend has only the dots
+    else if (state === 'challenge-offline' || state === 'challenge-hidden' || state === 'challenge-match') await expect(challenge).toHaveCount(0);   // #2987, #3254: a friend offline or in a match has only the dots
     else await expect(challenge).toBeDisabled();
   });
 }
