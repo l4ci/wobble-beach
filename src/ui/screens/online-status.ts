@@ -18,6 +18,9 @@ import { applyI18n } from '../i18n-dom';
 import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
 import type { InviteRowHandle } from '../components/invite-row';
+import type { RoomFriendsHandle } from '../components/room-friends';
+import type { ChallengesUi } from '../contracts/challenges';
+import type { FriendsUi } from '../contracts/friends';
 import { preloadQr } from '../components/qr-code';
 import { TEAM_ROOM } from '../../config/match-policy';
 import type { TeamRoom } from './team-room';
@@ -202,9 +205,14 @@ export interface OnlineStatusPorts {
   colorEffects?(): boolean;
   query: Pick<SessionQuery, 'online'>;
   session: SessionView;
+  /** Invitations to a friend from a waiting room (#3248); absent where accounts are off. */
+  challenges?: ChallengesUi;
+  /** The late screens' styles (the friends rows); the app loads them, as for a late screen. */
+  lateStyles?(): Promise<void>;
   /** Ranked without an account: the way to the account screen. Absent where accounts are off. */
   cloud?: {
-    account: Pick<AccountUi, 'open'>;
+    account: Pick<AccountUi, 'open' | 'view' | 'ready'>;
+    friends?: Pick<FriendsUi, 'view' | 'poll' | 'refresh'>;
   /** The own rating under the Ranked timer. Absent where accounts are off: no line. */
     rating: RatingPorts;
   } | null;
@@ -318,6 +326,16 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
       render();
     }, () => { inviteAsked = false; });
   }
+  /** The friends of a waiting room (#3248) load with the first such room. */
+  let friends: RoomFriendsHandle | null = null, friendsAsked = false;
+  function syncFriends(on: boolean): void {
+    if (on && !friendsAsked && ctx.challenges && ctx.cloud?.friends) {
+      friendsAsked = true;
+      void Promise.all([import('../components/room-friends'), loadLateTexts(), ctx.lateStyles?.()]).then(([m]) => { friends = m.mountRoomFriends($('os-friends'), ctx); render(); }, () => { friendsAsked = false; });
+    }
+    friends?.draw(on, ctx.query.online.conn.policy === TEAM_ROOM);
+    el.classList.toggle('with-friends', !$('os-friends').hidden);
+  }
   function render(): void {
     const m = { ...statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now()), ...teamRoom(ctx.query.online) };
     syncRating();
@@ -352,6 +370,9 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     offer = m.canShare;
     $('os-invite').hidden = !m.code || !invite;
     if (invite) { $('os-code').textContent = m.code; invite.update(); }
+    // The friends list stands where the room is still empty and its code works: never in a quick, reserved, event or playtest room.
+    const { playlist, rules: roomRules } = ctx.query.online;
+    syncFriends(m.showLink && !playlist && !(roomRules.moves && !roomRules.team));
     // The row and the QR code load with the board, so neither waits once the room has its code.
     if (m.code || !el.hidden) loadInvite();
     if (!el.hidden) preloadQr();

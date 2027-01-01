@@ -214,4 +214,10 @@ export const trScreens = {
   "screens.challenge.cancelled": "Meydan okuma iptal edildi.",
   "screens.challenge.rateLimited": "Çok fazla meydan okuma. Bir dakika sonra tekrar dene.",
   "screens.challenge.unavailable": "Bu meydan okuma şu an mümkün değil.",
+  "screens.challenge.format": "Maç türü",
+  "screens.challenge.single": "1’e 1",
+  "screens.challenge.choosingTeam": "İkiniz ve iki bot. Tarafları odada birlikte seçersiniz.",
+  "screens.challenge.incomingTeam": "{name} ile 2’ye 2?",
+  "screens.challenge.teamUnavailable": "{name} ile 2’ye 2 şu an mümkün değil. Oyununu yeniden yüklemesi gerekebilir.",
+  "screens.challenge.teamNotNow": "{name} ile 2’ye 2 şu an mümkün değil.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

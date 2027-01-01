@@ -97,7 +97,7 @@ interface AccountInputs {
   openAlerts(): void;
   core: AppCore;
   visits: Pick<VisitGroup, 'visits'>;
-  menuScreens: { mainMenu: { el: Pick<HTMLElement, 'hidden'>; render(): void }; modeSelect: { el: Pick<HTMLElement, 'hidden'>; render(): void } };
+  menuScreens: { mainMenu: { el: Pick<HTMLElement, 'hidden'>; render(): void }; modeSelect: { el: Pick<HTMLElement, 'hidden'>; render(): void }; onlineStatus?: { el: Pick<HTMLElement, 'hidden'>; render(): void } };
   profileScreens: {
     career: { el: Pick<HTMLElement, 'hidden'>; render(): void };
     cupScreen: { el: Pick<HTMLElement, 'hidden'>; render(): void };
@@ -209,6 +209,7 @@ export function buildAccount(h: AccountInputs): AccountGroup {
     changed: () => {
       h.menuScreens.mainMenu.render(); renderAccountScreen();
       if (!h.profileScreens.friendsScreen.el.hidden) h.profileScreens.friendsScreen.render();
+      if (h.menuScreens.onlineStatus?.el.hidden === false) h.menuScreens.onlineStatus.render();
       if (!h.profileScreens.cupScreen.el.hidden) h.profileScreens.cupScreen.render();
     },
   });

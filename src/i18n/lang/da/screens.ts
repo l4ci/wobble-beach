@@ -214,4 +214,10 @@ export const daScreens = {
   "screens.challenge.cancelled": "Udfordring annulleret.",
   "screens.challenge.rateLimited": "For mange udfordringer. Prøv igen om et minut.",
   "screens.challenge.unavailable": "Udfordringen er ikke mulig lige nu.",
+  "screens.challenge.format": "Kamptype",
+  "screens.challenge.single": "1 mod 1",
+  "screens.challenge.choosingTeam": "I to og to botter. I vælger sider sammen i rummet.",
+  "screens.challenge.incomingTeam": "2 mod 2 med {name}?",
+  "screens.challenge.teamUnavailable": "2 mod 2 med {name} er ikke muligt lige nu. Spillet skal måske genindlæses dér.",
+  "screens.challenge.teamNotNow": "2 mod 2 med {name} er ikke muligt lige nu.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

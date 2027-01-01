@@ -27,7 +27,7 @@ import type { AppCore } from './core';
 import { wireAudio } from './audio-wiring';
 import { onlineOpen } from './online-open';
 import { onlineView } from '../game/online-match';
-import { createChallenges, waitingRoom } from './challenges';
+import { challengeBlocks, createChallenges, roomTaken, waitingRoom } from './challenges';
 import { createTournamentInvites } from './tournament-invites';
 import { dismissStack } from '../ui/dismiss-stack';
 import { mountFriendChallenge } from '../ui/components/friend-challenge';
@@ -100,7 +100,7 @@ export function wire(core: AppCore): Wired {
   const online = onlineSlot.bind(buildOnline({
     core, match, live, cup: () => cup, input: inputSlot.ref, menu: menuSlot.ref,
     matchScreens: matchScreensSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
-    navigation: navigationCallbacksSlot.ref, destination: { dest }, account,
+    navigation: navigationCallbacksSlot.ref, destination: { dest }, account, router: () => routing.router,
   }));
   const routing: RoutingGroup = buildRouting({
     core, match, live, menu: menuSlot.ref, menuScreens: menuScreensSlot.ref, profileScreens: profileScreensSlot.ref,
@@ -112,14 +112,15 @@ export function wire(core: AppCore): Wired {
     visible: () => !document.hidden && !invites.offer(), inMatch: () => inMatch(core.host.app), now: () => Date.now(),
     send: message => account.presence.sendChallenge(message),
     // With messages (#3210) a friend whose game is closed can be invited too; the server says no when it cannot reach them.
-    poll: account.friends.poll,
-    room: () => waitingRoom(onlineView(core.host.S)),
+    poll: account.friends.poll, level: () => core.host.S.level,
+    room: () => waitingRoom(onlineView(core.host.S)), occupied: () => roomTaken(onlineView(core.host.S)),
     changed: () => {
       const closing = challenges.view().state === 'idle';
       // Capture the initiating row before its enabled state redraws; restore it after the closing redraw.
       if (!closing) challengePrompt?.render();
       if (profileScreensSlot.bound && !profileScreensSlot.ref.friendsScreen.el.hidden) profileScreensSlot.ref.friendsScreen.render();
       if (closing) challengePrompt?.render();
+      if (menuScreensSlot.bound && !menuScreensSlot.ref.onlineStatus.el.hidden) menuScreensSlot.ref.onlineStatus.render();
     },
     start: room => {
       challenges.dismiss();
@@ -132,7 +133,7 @@ export function wire(core: AppCore): Wired {
   let offerDialog: ReturnType<typeof mountTourOffer> | 'loading' | undefined;
   const invites = createTournamentInvites({
     friends: account.friends.view, poll: account.friends.poll, signedIn: () => !!account.identity.view.session,
-    visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), blocked: () => challenges.view().state !== 'idle',
+    visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), blocked: () => challengeBlocks(challenges.view()),
     // Not `menuOpen()`: that is also true for the bracket on one device, while #menu is hidden.
     now: () => Date.now(), menuOpen: () => !document.getElementById('menu')!.classList.contains('hidden'), 
     // Some native dialogs are no layer of the stack.
@@ -204,7 +205,7 @@ export function wire(core: AppCore): Wired {
     seat: () => online.online.service?.seatToken() ?? null,
     online: () => !['idle', 'failed'].includes(onlineView(core.host.S).conn.phase),
     friendsLoaded: () => !!account.friends.view().reply, loadFriends: () => { account.friends.poll(); },
-    invited: () => challenges.view().state !== 'idle',
+    invited: () => challengeBlocks(challenges.view()),
     openFriends: () => { menu.menu.showContainer(); profileScreens.friendsScreen.open('requests'); },
     openLobby: () => { location.hash = '/play/online'; },
     openTournament: room => { showHome(); cup.join(room); cup.open(); },

@@ -50,7 +50,8 @@ export function roomCourt(v: OnlineView): { spots: CourtSpots; looks: TeamLooks;
 /** What the status board says for a room of two against two, over its usual words. */
 export function roomStatus(v: OnlineView): Partial<StatusModel> {
   const { conn } = v, host = conn.role === 'host';
-  if (conn.phase === 'waiting' && host) return conn.code ? { title: t('team.online.waiting') } : {};
+  // A room reserved by an invitation (#3248) has no code to hand out: the friend is on the way, and no search spins over the court.
+  if (conn.phase === 'waiting' && host) return conn.code || conn.privateRoom ? { title: t('team.online.waiting'), ...(conn.privateRoom ? { spinning: false } : {}) } : {};
   if (conn.phase === 'found') {
     const said = { code: null, players: [], rules: [], detail: '' };
     return host ? { ...said, title: t('team.online.here', { name: v.cosmetics[1].name }) } : { ...said, title: t('online.status.waitStart', { name: v.cosmetics[0].name }) };

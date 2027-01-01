@@ -12,6 +12,7 @@ import { memoryStore } from '../../packages/server/src/memory-store';
 import { loadAuthPolicy } from '../../packages/server/src/auth-config';
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { installMenuPad } from '../support/menu-pad';
+import { CHALLENGE_DECLINE_PAIR_COOLDOWN_MS } from '../../packages/server/src/challenges';
 import { openPlay, pickSetupInput } from '../visual/menu-entry';
 import { cloudApp } from '../support/cloud-api';
 import { initializeDeletionJournal } from '../../packages/server/src/deletion-journal';
@@ -1701,43 +1702,81 @@ test('2521 a gamepad press while the session loads drops the held Friends addres
   } finally { await ctx.close(); }
 });
 
+/** Two signed-in accounts in contexts of their own, friends with each other, both on a friends list that shows the other one online. */
+async function signedInFriends(a: import('@playwright/test').BrowserContext, b: import('@playwright/test').BrowserContext, firstName: string, secondName: string) {
+  const first = await a.newPage(), second = await b.newPage();
+  for (const [page, name] of [[first, firstName], [second, secondName]] as const) {
+    await profile(page, name, true);
+    await account(page);
+    await confirmLink(page, await requestLink(page, `${name.toLowerCase().replace(' ', '-')}@example.test`));
+    await closeProfile(page);
+  }
+  const publicId = (page: Page) => page.evaluate(async () => {
+    const token = localStorage.getItem('bv.sync.token');
+    const response = await fetch('/api/account/board-entry', { headers: { Authorization: `Bearer ${token}` } });
+    const body = await response.json() as { publicId?: string };
+    return body.publicId ?? null;
+  });
+  await expect.poll(() => publicId(first)).not.toBeNull();
+  await expect.poll(() => publicId(second)).not.toBeNull();
+  const firstId = (await publicId(first))!, secondId = (await publicId(second))!;
+  const command = (page: Page, path: string, body?: Record<string, string | boolean>, method = 'POST') => page.evaluate(async ({ path, body, method }) => {
+    const authorization = `Bearer ${localStorage.getItem('bv.sync.token')}`;
+    const session = await (await fetch('/api/account', { headers: { Authorization: authorization } })).json() as { csrfToken: string };
+    const response = await fetch(`/api${path}`, { method, headers: { Authorization: authorization, 'X-CSRF-Token': session.csrfToken, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return response.status;
+  }, { path, body, method });
+  expect(await command(first, '/account/friends/requests', { publicId: secondId })).toBe(200);
+  expect(await command(second, `/account/friends/requests/${firstId}/accept`)).toBe(204);
+  // These are fresh, isolated contexts. Sign-in reloads can exhaust their local pass log before
+  // publication; reset only that fixture log now and reload with an already-published entry.
+  // The real server admission, WebSocket upgrade and all production budgets remain in force.
+  for (const page of [first, second]) {
+    await page.evaluate(() => { localStorage.removeItem('bv.presence.v1'); location.hash = '#/friends'; });
+    await page.reload();
+  }
+  await Promise.all([first, second].map(page => expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible({ timeout: 15_000 })));
+  return { first, second, firstId, secondId, command };
+}
+
+test('3248 an invitation from the 2v2 room: declined, then accepted, and both play the match', async ({ browser }) => {
+  test.setTimeout(55_000);
+  const a = await browser.newContext({ locale: 'en-US' });
+  const b = await browser.newContext({ locale: 'en-US' });
+  try {
+    const { first, second, secondId } = await signedInFriends(a, b, 'Duo Ada', 'Duo Ben');
+    await first.locator('#fr-back').click();
+    await openPlay(first);
+    await clickTile(first, '#oc-team');
+    const invite = first.locator(`#os-friends button[data-act="invite"][data-id="${secondId}"]`);
+    await expect(invite).toBeEnabled({ timeout: 15_000 });
+    await invite.click();
+    await expect(second.locator('#fc-message')).toHaveText('2v2 with Duo Ada?');
+    await second.locator('#fc-decline').click();
+    await expect(first.locator('#os-friends .fr-status')).toHaveText('Duo Ben declined the challenge.');
+    await expect(first.locator('#friend-challenge')).toBeHidden();
+    await expect(first.locator('#os-code')).toHaveText(/^\w{4,}$/);
+    await second.locator('#fc-dismiss').click();
+
+    // The server pauses the same pair after a decline: its clock moves past that pause.
+    authOffset += CHALLENGE_DECLINE_PAIR_COOLDOWN_MS + 1;
+    await invite.click();
+    await expect(second.locator('#fc-message')).toHaveText('2v2 with Duo Ada?');
+    await second.locator('#fc-accept').click();
+    // Both stand in the room the invitation reserved: each sees the other on the court.
+    await expect(first.locator('#os-team .tm-place', { hasText: 'Duo Ben' })).toBeVisible({ timeout: 15_000 });
+    await expect(second.locator('#os-team .tm-place', { hasText: 'Duo Ada' })).toBeVisible();
+    await first.locator('#os-start').click();
+    for (const page of [first, second]) await expect.poll(() => harness(page, h => h.online()), { timeout: 15_000 }).toMatchObject({ phase: 'playing' });
+  } finally { await a.close(); await b.close(); }
+});
+
 test('2328 chosen-rule friend challenge starts both accounts through the unranked ticket path', async ({ browser }) => {
   test.setTimeout(55_000);
   const a = await browser.newContext({ locale: 'en-US' });
   const b = await browser.newContext({ locale: 'en-US' });
   try {
-    const first = await a.newPage(), second = await b.newPage();
-    for (const [page, name, email] of [[first, 'Challenge Ada', 'challenge-ada@example.test'], [second, 'Challenge Ben', 'challenge-ben@example.test']] as const) {
-      await profile(page, name, true);
-      await account(page);
-      await confirmLink(page, await requestLink(page, email));
-      await closeProfile(page);
-    }
-    const publicId = (page: Page) => page.evaluate(async () => {
-      const token = localStorage.getItem('bv.sync.token');
-      const response = await fetch('/api/account/board-entry', { headers: { Authorization: `Bearer ${token}` } });
-      const body = await response.json() as { publicId?: string };
-      return body.publicId ?? null;
-    });
-    await expect.poll(() => publicId(first)).not.toBeNull();
-    await expect.poll(() => publicId(second)).not.toBeNull();
-    const firstId = (await publicId(first))!, secondId = (await publicId(second))!;
-    const command = (page: Page, path: string, body?: Record<string, string | boolean>, method = 'POST') => page.evaluate(async ({ path, body, method }) => {
-      const authorization = `Bearer ${localStorage.getItem('bv.sync.token')}`;
-      const session = await (await fetch('/api/account', { headers: { Authorization: authorization } })).json() as { csrfToken: string };
-      const response = await fetch(`/api${path}`, { method, headers: { Authorization: authorization, 'X-CSRF-Token': session.csrfToken, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-      return response.status;
-    }, { path, body, method });
-    expect(await command(first, '/account/friends/requests', { publicId: secondId })).toBe(200);
-    expect(await command(second, `/account/friends/requests/${firstId}/accept`)).toBe(204);
-    // These are fresh, isolated contexts. Sign-in reloads can exhaust their local pass log before
-    // publication; reset only that fixture log now and reload with an already-published entry.
-    // The real server admission, WebSocket upgrade and all production budgets remain in force.
-    for (const page of [first, second]) {
-      await page.evaluate(() => { localStorage.removeItem('bv.presence.v1'); location.hash = '#/friends'; });
-      await page.reload();
-    }
-    await Promise.all([first, second].map(page => expect(page.getByRole('list', { name: 'Online', exact: true })).toBeVisible({ timeout: 15_000 })));
+    const { first, second, firstId, secondId, command } = await signedInFriends(a, b, 'Challenge Ada', 'Challenge Ben');
     const firstChallenge = first.locator(`button[data-act="challenge"][data-id="${secondId}"]`);
     // A real sibling tab reports a match through the existing presence socket. Its account's menu
     // tab must update eligibility as well, then recover when the matching tab disconnects.
