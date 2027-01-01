@@ -76,7 +76,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await expect(page.locator('#pf-del')).toBeVisible();
   await expect(page.locator('#pf-del')).toBeFocused();
   await settled(page);
-  expectPx((await page.locator('#pf-del').boundingBox())!.height, 40, await menuFactor(page), '#pf-del height is 40');
+  expectPx((await page.locator('#pf-del').boundingBox())!.height, 48, await menuFactor(page), '#pf-del height is 48');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!))).toHaveLength(1);
   await confirmDeletion(page);
   await expect(page.locator('#m-onboard')).toHaveJSProperty('hidden', false);

@@ -54,6 +54,7 @@
     :is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))){--cols:3}
   }
   /* Four tabs, while a playtest runs, stay in one row on the narrowest phones, so the panel keeps its height. */
+  @media (max-width:389px){.play-board{padding-top:14px}}   /* the full-width tab row stays clear of the close button */
   @media (max-width:389px){.play-board .tabrow:has(> :nth-child(4)) [role=tab]{padding-inline:4px;font-size:13px}}
   @media (max-width:900px){.modebtn .mode-name{font-size:15px;padding:6px 5px 4px}}
   /* The low windows with the compact bar (main-menu.css). */
