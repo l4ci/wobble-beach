@@ -197,7 +197,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   /** The opponent the Add friend state belongs to; a new opponent starts over. */
   let friendFor: string | null = null, friendOutcome: FriendActionResult | 'busy' | null = null, shownFriend = '';
   const perf = el.querySelector<HTMLElement>('#oe-perf')!;
-  let shownTitle = '', shownScore = '', shownEvent = '';
+  let shownTitle = '', shownScore: string | null = null, shownEvent = '';   // null: the first render always hides what was not played
   /** The rating of this end board already told the leaderboard service (#2588); closing the board starts the next match over. */
   let rankedMarked = false;
   let shownPlaylist: WeeklyEventDescriptor | null = null;

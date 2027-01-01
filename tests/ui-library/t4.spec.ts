@@ -241,11 +241,10 @@ test('online end (#1661): after keyboard input focus moves to the first action, 
   await phase('ended');
   await expect(frame.locator('#online-end')).toBeVisible();
   await expect(frame.locator('#oe-rematch')).toBeFocused();
-  // Rematch and Leave (New room is hidden), then the folded match facts: the ends wrap both ways.
+  // Rematch and Leave (New room is hidden): the ends wrap both ways.
   await page.keyboard.press('Tab'); await expect(frame.locator('#oe-leave')).toBeFocused();
-  await page.keyboard.press('Tab'); await expect(frame.locator('.go-facts-toggle')).toBeFocused();
   await page.keyboard.press('Tab'); await expect(frame.locator('#oe-rematch')).toBeFocused();
-  await page.keyboard.press('Shift+Tab'); await expect(frame.locator('.go-facts-toggle')).toBeFocused();
+  await page.keyboard.press('Shift+Tab'); await expect(frame.locator('#oe-leave')).toBeFocused();
   // A tap on the court behind drops the focus; the next Tab comes back into the board, not to the control behind it.
   await fixture.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press('Tab'); await expect(frame.locator('#oe-rematch')).toBeFocused();
@@ -285,14 +284,14 @@ test('online end (#1661): Tab reaches the toolbar gear and comes back into the b
   await phase('ended');
   await expect(frame.locator('#oe-rematch')).toBeFocused();
   await page.keyboard.press('Tab'); await expect(frame.locator('#oe-leave')).toBeFocused();
-  // After Leave the folded match facts, then the toolbar buttons (the pause button and the gear), then back to Rematch; Shift+Tab walks the same ring backwards.
-  const focused = () => fixture.evaluate(() => document.activeElement?.id || (document.activeElement?.className ?? ''));
+  // After Leave the toolbar buttons (the pause button and the gear), then back to Rematch; Shift+Tab walks the same ring backwards.
+  const focused = () => fixture.evaluate(() => document.activeElement?.id ?? '');
   const forward: string[] = [];
   for (let i = 0; i < 6 && (forward.at(-1) ?? '') !== 'oe-rematch'; i++) { await page.keyboard.press('Tab'); forward.push(await focused()); }
-  expect(forward).toEqual(['go-facts-toggle', 'menubtn', 'settings-button', 'oe-rematch']);
+  expect(forward).toEqual(['menubtn', 'settings-button', 'oe-rematch']);
   const back: string[] = [];
   for (let i = 0; i < 3; i++) { await page.keyboard.press('Shift+Tab'); back.push(await focused()); }
-  expect(back).toEqual(['settings-button', 'menubtn', 'go-facts-toggle']);
+  expect(back).toEqual(['settings-button', 'menubtn', 'oe-leave']);
 });
 
 test('online end (#1661): a menu layer over the ended board (settings, the pause card) keeps Tab; it never lands in the board', async ({ page }) => {
