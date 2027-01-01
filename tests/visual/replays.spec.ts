@@ -20,8 +20,8 @@ test('replay card confirmation hides browsing actions and restores them on cance
     if (info.project.name.includes('mobile')) await page.locator(selector).tap();
     else await page.locator(selector).click();
   };
-  const play = page.locator('[data-replay-open]'), more = page.locator('#rp-more-0'), share = page.locator('[data-replay-share]');
-  const idle = page.locator('#rp-del-0'), cancel = page.locator('#rp-del-0-cancel'), go = page.locator('#rp-del-0-go');
+  const play = page.locator('[data-replay-open]'), more = page.locator('#rp-more-0'), share = page.locator('.popup-menu [data-entry="share"]');
+  const idle = page.locator('#rp-del-0'), remove = page.locator('.popup-menu [data-entry="delete"]'), cancel = page.locator('#rp-del-0-cancel'), go = page.locator('#rp-del-0-go');
   const assertLayout = async () => {
     const layout = await page.locator('#replays-list article').evaluate(row => {
       const bounds = row.getBoundingClientRect();
@@ -46,25 +46,24 @@ test('replay card confirmation hides browsing actions and restores them on cance
   };
   await assertIdle();
   await assertLayout();
-  // #2883: "…" shows Share and Delete in words; Escape and X close them and keep the screen.
+  // #2883: "…" shows Share and Delete in words; Escape and a tap outside close them and keep the screen.
   await expect(more).toHaveAccessibleName('Mehr: gegen Ocean');
   await activate('#rp-more-0');
-  await expect(play).toBeHidden(); await expect(more).toBeHidden();
-  await expect(idle).toHaveText('Löschen'); await expect(share).toHaveText('Teilen'); await expect(share).toBeFocused();
-  // The first Delete is a white button with red text; the final button is the red one.
-  await expect(idle).toHaveCSS('color', 'rgb(168, 38, 21)');
+  await expect(remove).toHaveText('Löschen'); await expect(share).toHaveText('Teilen'); await expect(share).toBeFocused();
+  // Delete is set apart in red; the final button is the red one.
+  await expect(remove).toHaveCSS('color', 'rgb(179, 38, 30)');
   await assertLayout();
   await page.keyboard.press('Escape'); await assertIdle(); await expect(more).toBeFocused(); await expect(page.locator('#m-replays')).toBeVisible();
-  await activate('#rp-more-0'); await activate('[data-replay-less]'); await assertIdle();
+  await activate('#rp-more-0'); await page.mouse.click(4, 4); await expect(remove).toHaveCount(0); await assertIdle();
   // #2644: Share asks in a panel. Escape closes the panel and keeps the screen; the next Escape closes the screen.
-  await activate('#rp-more-0'); await activate('[data-replay-share]');
+  await activate('#rp-more-0'); await activate('.popup-menu [data-entry="share"]');
   await expect(page.locator('#rp-share-text')).toBeVisible(); await expect(page.locator('#replays-list')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.locator('#rp-share')).toBeHidden(); await expect(page.locator('#m-replays')).toBeVisible(); await assertIdle();
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-replays')).toBeHidden();
   await activate('#m-replays1'); await assertIdle();
-  await activate('#rp-more-0'); await activate('#rp-del-0');
+  await activate('#rp-more-0'); await activate('.popup-menu [data-entry="delete"]');
   await expect(play).toBeHidden(); await expect(share).toBeHidden(); await expect(idle).toBeHidden();
   await expect(cancel).toBeVisible(); await expect(go).toBeVisible();
   await expect(cancel).toHaveClass(/\bbtn\b/); await expect(go).toHaveClass(/\bbtn\b/);
@@ -79,7 +78,7 @@ test('replay card confirmation hides browsing actions and restores them on cance
   await expect(go).toHaveText('Wirklich löschen'); await expect(go).toBeEnabled();
   await assertLayout();
   await activate('#rp-del-0-cancel'); await assertIdle();
-  await activate('#rp-more-0'); await activate('#rp-del-0');
+  await activate('#rp-more-0'); await activate('.popup-menu [data-entry="delete"]');
   await expect(go).toHaveText('Wirklich löschen (5)'); await expect(go).toBeDisabled();
   await activate('#m-replays-back'); await activate('#m-replays1'); await assertIdle();
   // The reset must clear the old interval as well as restoring the visible controls.
@@ -133,7 +132,7 @@ test('persisted replays open through the dock and survive reload with Back and E
     await expect(rows.nth(0).locator('.rp-score')).toHaveText('15:8');
     await expect(rows.nth(0).locator('.rp-tag')).toHaveText('Sieg');
     // The fixture's checksum is 0, so both replays count as old versions: the card says so in place of the date.
-    await expect(page.locator('.rp-sub')).toHaveText(['Passt nicht mehr zum Spiel', 'Passt nicht mehr zum Spiel']);
+    await expect(page.locator('.rp-gone')).toHaveText(['Passt nicht mehr zum Spiel', 'Passt nicht mehr zum Spiel']);
     await expect(rows.nth(1)).toContainText('Old Player');
     await expect(rows.nth(1)).toContainText('Old Winner');
     await expect(rows.nth(1).locator('.rp-score')).toHaveText('10:15');

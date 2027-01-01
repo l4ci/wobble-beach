@@ -59,5 +59,6 @@ export function createPopupMenu(host: HTMLElement) {
       new MutationObserver((_, seen) => { if (!pop.hidden) return; seen.disconnect(); if (open?.pop === pop) close(); }).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
     },
     place, close,
+    isOpen: (): boolean => !!open && !open.pop.hidden,
   };
 }

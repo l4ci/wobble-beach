@@ -7,8 +7,10 @@ import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
+import { lazyRowLooks, nameWithFlag, rowLooks, subParts } from '../components/match-row';
+import { createPopupMenu, type PopupMenuEntry } from '../components/popup-menu';
 import { emptyState } from '../components/empty-state';
-import { confirmButtons, setupConfirm, resetConfirmIdle } from '../components/confirm';
+import { confirmButtons, openConfirm, setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
 import { dismissStack } from '../dismiss-stack';
@@ -95,7 +97,6 @@ function dayText(at: number, now: number): string {
 const SVG = (paths: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`;
 const PLAY_ICON = SVG('<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke-width="2"/>');
 const MORE_ICON = SVG('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4.8"/>');
-const CLOSE_ICON = SVG('<path d="M6 6l12 12M18 6L6 18"/>');
 /** The match in plain words, "vs Ocean" or "Marlin vs Skipper": what the buttons of a card are about. */
 function matchName(doc: ReplayDoc): string {
   const vs = t('screens.replays.vs');
@@ -120,7 +121,7 @@ function modeLabel(doc: ReplayDoc): string {
 /** One side's name with its flag (replays from before #1095 have none). */
 function sideName(doc: ReplayDoc, side: 0 | 1): string {
   const country = doc.countries?.[side];
-  return `${esc(doc.names[side])}${country ? ` ${flagIcon(country as CountryCode)}` : ''}`;
+  return nameWithFlag(doc.names[side], country ? flagIcon(country as CountryCode) : '');
 }
 
 /** Both wobbles as they were worn: the winner is happy, the loser sad. A level result leaves both calm. */
@@ -135,40 +136,52 @@ export function replayLooks(doc: ReplayDoc, colorEffects: boolean): ResultFigure
 function picture(doc: ReplayDoc): string {
   const winner = replayWinner(doc), result = replayResult(doc);
   return beachPicture({ frame: 'card', sky: MODES[doc.rules.mode][1], figures: 2, className: `rp-pic${winner === null ? '' : ` won-${winner}`}`,
-    content: `<span class="rp-score">${replayScore(doc).join(':')}</span>`
-      + (result ? `<span class="rp-tag ${result}">${esc(t(result === 'win' ? 'screens.replays.win' : 'screens.replays.loss'))}</span>` : '') });
+    content: scoreHtml(doc) + resultTag(result) });
 }
-function info(doc: ReplayDoc, playable: boolean, now: number): string {
+const scoreHtml = (doc: ReplayDoc): string => `<span class="rp-score">${replayScore(doc).join(':')}</span>`;
+const resultTag = (result: 'win' | 'loss' | null): string => result ? `<span class="rp-tag ${result}">${esc(t(result === 'win' ? 'screens.replays.win' : 'screens.replays.loss'))}</span>` : '';
+/** `row`: a short row has no picture, so its line carries the score and the result. */
+function info(doc: ReplayDoc, playable: boolean, now: number, row = false): string {
   const vs = `<span class="rp-vs">${esc(t('screens.replays.vs'))}</span>`;
-  const sub = playable ? `<time datetime="${new Date(doc.createdAt).toISOString()}">${esc(dayText(doc.createdAt, now))}</time> · ${esc(modeLabel(doc))}` : esc(t('screens.replays.unplayable'));
+  const when = playable ? [`<time datetime="${new Date(doc.createdAt).toISOString()}">${esc(dayText(doc.createdAt, now))}</time>`, ...modeLabel(doc).split(' · ').map(esc)]
+    : [`<span class="rp-gone">${esc(t('screens.replays.unplayable'))}</span>`];
+  const result = resultTag(replayResult(doc));
+  const sub = subParts(row ? [`${scoreHtml(doc)}${result ? ` ${result}` : ''}`, ...when] : when);
   return `<div class="rp-info"><b class="rp-title">${doc.rules.mode === 'bot' ? '' : `${sideName(doc, 0)} `}${vs} ${sideName(doc, 1)}</b><small class="rp-sub">${sub}</small></div>`;
 }
 const round = (attrs: string, label: string, icon: string): string => `<button type="button" class="rp-round" ${attrs} aria-label="${esc(label)}"><span>${icon}</span></button>`;
 
 /**
- * One match as one card (#2883): the picture and the yellow button play it, "…" puts Share and Delete in place of the text.
- * An old replay cannot play: it is grey and offers Delete at once.
+ * One match (#2883): the newest playable one as a large card with its picture, every other one as a short row (#3261). The yellow
+ * button plays it; "…" opens Share and Delete, and Delete asks in place of the row. An old replay cannot play: it is grey and offers
+ * Delete at once.
  */
-function replayCard(doc: ReplayDoc, i: number, playable: boolean, canOpen: boolean, canShare: boolean, now: number): string {
+function replayCard(doc: ReplayDoc, i: number, large: boolean, playable: boolean, canOpen: boolean, now: number): string {
   const del = confirmButtons(delId(i), 'screens.replays.delete', 'replay-delete'), name = matchName(doc);
-  if (!playable) return `<article class="rp-card" data-unplayable>${picture(doc)}<div class="rp-foot">${info(doc, false, now)}${del}</div></article>`;
-  return `<article class="rp-card">${picture(doc)}
-      <div class="rp-foot" id="rp-foot-${i}">${info(doc, true, now)}
+  const head = `<article class="rp-card${large ? '' : ' rp-row'}"${playable ? '' : ' data-unplayable'}>${large ? picture(doc) : ''}
+      <div class="rp-foot" id="rp-foot-${i}">${large ? '' : rowLooks(replayWinner(doc))}${info(doc, playable, now, !large)}`;
+  if (!playable) return `${head}${del}</div></article>`;
+  return `${head}
         ${canOpen ? round(`data-replay-open="${esc(doc.id)}"`, `${t('screens.replayViewer.play')}: ${name}`, PLAY_ICON) : ''}
-        ${round(`id="rp-more-${i}" data-replay-more="${i}"`, `${t('screens.replays.more')}: ${name}`, MORE_ICON)}</div>
-      <div class="rp-acts" id="rp-acts-${i}" hidden>
-        ${canShare && !doc.rules.team ? `<button type="button" class="btn" data-replay-share="${esc(doc.id)}">${esc(t('screens.replays.share'))}</button>` : ''}
-        ${del}
-        ${round(`data-replay-less="${i}"`, t('screens.common.close'), CLOSE_ICON)}</div>
+        ${round(`id="rp-more-${i}" data-replay-more="${i}" aria-haspopup="dialog"`, `${t('screens.replays.more')}: ${name}`, MORE_ICON)}</div>
+      <div class="rp-acts" id="rp-acts-${i}" hidden>${del}</div>
     </article>`;
 }
 
-/** The list: one card per match, those that cannot play any more last. The ids number the cards in display order (`replayOrder`). */
-export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok', canOpen = false, canShare = false, now = Date.now()): string {
+/** What "…" offers; `share` is null where nothing can be published. A team replay stays on the device. */
+export function replayMenu(doc: ReplayDoc, share: (() => void) | null, remove: () => void): PopupMenuEntry[] {
+  return [
+    ...share && !doc.rules.team ? [{ id: 'share', label: t('screens.replays.share'), run: share }] : [],
+    { id: 'delete', label: t('screens.replays.delete'), danger: true, run: remove },
+  ];
+}
+
+/** The list in display order (`replayOrder`), the ids number it: the first playable match is the large one. */
+export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok', canOpen = false, now = Date.now()): string {
   // The player's own wobble: the caller paints every beach of the list with its looks.
   if (!docs.length) return emptyState({ scene: 'camera', title: t('screens.replays.emptyTitle'), text: t('screens.replays.emptyText'), textClass: 'rp-none',
     action: `<button type="button" class="btn primary" id="rp-play">${esc(t('screens.stats.play'))}</button>` });
-  return `<div class="rp-grid">${replayOrder(docs, verdict).map((doc, i) => replayCard(doc, i, verdict(doc) === 'ok', canOpen, canShare, now)).join('')}</div>`;
+  return `<div class="rp-grid">${replayOrder(docs, verdict).map((doc, i) => { const playable = verdict(doc) === 'ok'; return replayCard(doc, i, i === 0 && playable, playable, canOpen, now); }).join('')}</div>`;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
@@ -213,20 +226,33 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     tabRow(tabs, [{ id: 'live', label: t('watch.live'), count: list.running, controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
       id => { stopChoosing(); hideActions(); tab = id as WatchTab; renderLive(); });
   }
-  function renderLive(): void { renderTabs(); if (shownTab() === 'live') live?.render(); }
+  function renderLive(): void { renderTabs(); menu.place(); if (shownTab() === 'live') live?.render(); }
   let shown: string[] = [];
   let drawn = '', sharedCard = '';
   let figures: ResizeObserver | null = null, sharedFigures: ResizeObserver | null = null;
-  /** The card that shows Share and Delete in place of its text, and its layer on the dismiss stack: Back closes it first. */
+  const menu = createPopupMenu(el);
+  /** The replay whose "…" opened the menu last. */
+  let menuFor: string | null = null;
+  let stopRows: (() => void) | null = null;
+  /** The card whose Delete asks in place of its text, and its layer on the dismiss stack: Back closes it first. */
   let acting: number | null = null, leaveActing: (() => void) | null = null;
-  function showActions(i: number): void {
+  function askDelete(i: number): void {
     hideActions();
     acting = i; tab = 'replays';
     $(`rp-foot-${i}`).hidden = true; $(`rp-acts-${i}`).hidden = false;
     leaveActing = dismissStack.push({ seen: () => !el.hidden, close: () => { const seen = !el.hidden; hideActions(true); return seen; } });
-    $(`rp-acts-${i}`).querySelector('button')?.focus();
+    openConfirm(delId(i));
+  }
+  function showMenu(i: number): void {
+    hideActions();
+    const id = shown[i]!, doc = ctx.replays.list().find(d => d.id === id);
+    if (!doc) return;
+    // The player is on this replay: live matches that return must not change the tab under the menu.
+    stopChoosing(); tab = 'replays'; menuFor = id;
+    menu.open($(`rp-more-${i}`), matchName(doc), replayMenu(doc, ctx.replays.share ? () => askShare(id) : null, () => askDelete(i)));
   }
   function hideActions(focus = false): void {
+    menu.close();
     const i = acting;
     leaveActing?.(); leaveActing = null; acting = null;
     if (i === null) return;
@@ -274,6 +300,8 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   let leaveStack: (() => void) | null = null;
   const offStack = (): void => { leaveStack?.(); leaveStack = null; };
   function askShare(id: string): void {
+    const doc = ctx.replays.list().find(d => d.id === id);
+    if (!doc || verdictOf(doc) !== 'ok' || !ctx.replays.share) return;
     hideActions();
     asked = id; copyStatus = null;
     offStack();
@@ -333,7 +361,6 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   };
   function render(): void {
     applyI18n(el);
-    shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     if (!el.hidden) setCardTitle(t('menu.main.watch'));
     $('replays-notice').hidden = !ctx.replays.refused;
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
@@ -344,29 +371,45 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     keeps.textContent = t(account ? 'screens.replays.keepsAccount' : 'screens.replays.keepsLocal', { n: keep });
     keeps.classList.toggle('full', docs.length >= keep);
     // Identical markup keeps its nodes, their wiring and the drawn looks: a background read re-renders the screen.
-    const html = replayList(docs, verdictOf, !!ctx.replays.open, !!ctx.replays.share), profile = ctx.session.profile, colorEffects = ctx.query.features.skins;
+    const html = replayList(docs, verdictOf, !!ctx.replays.open), profile = ctx.session.profile, colorEffects = ctx.query.features.skins;
     const looks: ResultFigure[] = docs.length ? docs.flatMap(doc => replayLooks(doc, colorEffects))
       : [{ skin: profile?.skin ?? DEFAULT_SKIN_REF, fill: COLORS[profile?.color ?? DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects }];
-    const key = JSON.stringify([html, looks]);
+    const key = JSON.stringify([html, looks]), before = shown;
     shown = docs.map(d => d.id);
     showShare();
     if (key === drawn) return;
     drawn = key;
-    leaveActing?.(); leaveActing = null; acting = null;   // the new markup starts with every card closed
-    figures?.disconnect();
+    // The new markup starts with every card closed; a menu or a question that was open hands the focus back to its replay's "…".
+    const held = menu.isOpen() ? menuFor : acting === null ? null : before[acting]!;
+    menu.close(); leaveActing?.(); leaveActing = null; acting = null;
+    before.forEach((_, i) => resetConfirmIdle(delId(i)));
+    figures?.disconnect(); stopRows?.();
     $('replays-list').innerHTML = html;
-    figures = paintBeachPictures($('replays-list'), looks);
+    // The large card takes the first two looks (or the empty list its one), the rows the pairs behind them.
+    const large = !docs.length || verdictOf(docs[0]!) === 'ok';
+    figures = paintBeachPictures($('replays-list'), large ? looks.slice(0, 2) : []);
+    const pairs = docs.map((_, i) => looks.slice(2 * i, 2 * i + 2));
+    stopRows = lazyRowLooks($('replays-list'), large ? pairs.slice(1) : pairs);
     shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => {
+      // The row is itself again while the server answers: never a lone Delete without its Cancel.
+      if (acting === i) hideActions(true);
       const finish = (removed: boolean): void => { if (!removed) toast(t('screens.replays.deleteFailed')); render(); };
       const result = ctx.replays.remove(id);
       if (typeof result === 'boolean') finish(result);
       else void result.then(finish, () => finish(false));
     }, { onCancel: () => { if (acting === i) hideActions(true); else $(delId(i)).focus(); }, onToggle: asking => { if (asking) $(`${delId(i)}-cancel`).focus(); } }));
+    if (held === null || el.hidden) return;
+    const i = shown.indexOf(held);
+    const dots = i < 0 || verdictOf(docs[i]!) !== 'ok' ? null : $(`rp-more-${i}`);
+    (dots ?? $('replays-list').querySelector<HTMLElement>('button:not([hidden])') ?? $('m-replays-back')).focus({ preventScroll: true });
   }
   function open(on?: WatchTab): void {
     stopChoosing();
+    live?.reorder();
     ctx.router.show(REPLAYS_DEF.id);
     hideActions();
+    // A question on an old replay that was left open does not meet the player again.
+    shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     asked = null; copyStatus = null;
     offStack();
     const from = on === undefined || on === openedFrom?.tab ? openedFrom : null;
@@ -383,19 +426,12 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   }
   $('replays-list').addEventListener('click', e => {
     if (closestTarget(e, '#rp-play')?.id === 'rp-play') { ctx.home.to('m-sub'); return; }
-    const shareId = closestTarget(e, '[data-replay-share]')?.dataset.replayShare;
-    if (shareId !== undefined) {
-      const doc = ctx.replays.list().find(doc => doc.id === shareId);
-      if (doc && verdictOf(doc) === 'ok' && ctx.replays.share) askShare(shareId);
-      return;
-    }
     const more = closestTarget(e, '[data-replay-more]')?.dataset.replayMore;
-    if (more !== undefined) return showActions(Number(more));
-    if (closestTarget(e, '[data-replay-less]')?.dataset.replayLess !== undefined) return hideActions(true);
+    if (more !== undefined) return showMenu(Number(more));
     const id = closestTarget(e, '[data-replay-open]')?.dataset.replayOpen;
-    // The whole picture plays: it presses the card's own button, which keeps one stop for the keyboard and the pad.
+    // The whole picture plays, as do the figures and names of a row: it presses the card's own button, which keeps one stop for the keyboard and the pad.
     if (id === undefined) {
-      const card = closestTarget(e, '.rp-pic')?.parentElement;
+      const card = closestTarget(e, '.rp-pic,.rp-two,.rp-row .rp-info')?.closest<HTMLElement>('.rp-card');
       // While Delete asks, the picture is quiet: a stray tap must not leave the question.
       if (!card?.querySelector('.replay-delete[hidden]')) card?.querySelector<HTMLElement>('[data-replay-open]')?.click();
       return;

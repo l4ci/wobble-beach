@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WatchLook } from '@wobble/shared/protocol';
 import { setLang } from '../../../src/i18n';
-import { liveLine } from '../../../src/ui/screens/watch-list';
+import { liveLine, keepOrder } from '../../../src/ui/screens/watch-list';
 import { watchTab } from '../../../src/ui/screens/replays';
 import { watchEnd } from '../../../src/ui/screens/watch-view';
 
@@ -37,4 +37,12 @@ describe('what live watching says (#2895)', () => {
     expect(watchEnd({ phase: 'over', looks, rematch: true, winner: 1 })).toMatchObject({ title: 'Ben gewinnt!', text: again });
     expect(watchEnd({ phase: 'over', looks, rematch: true, winner: null })).toMatchObject({ title: 'Match beendet', text: `Das Match endete vorzeitig. ${again}` });
   });
+});
+
+it('new numbers move no row: known matches keep their order, a new one goes below them (#3261)', () => {
+  expect(keepOrder([], ['a', 'b'])).toEqual(['a', 'b']);
+  expect(keepOrder(['a', 'b', 'c'], ['c', 'a', 'b'])).toEqual(['a', 'b', 'c']);
+  expect(keepOrder(['a', 'b', 'c'], ['n', 'c', 'a', 'b'])).toEqual(['a', 'b', 'c', 'n']);
+  // The large match is the first one: it ends, and the next one moves up, not the one with the most viewers.
+  expect(keepOrder(['a', 'b', 'c'], ['c', 'b'])).toEqual(['b', 'c']);
 });

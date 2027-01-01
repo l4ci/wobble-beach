@@ -136,8 +136,34 @@ test('a short loss of the connection leads back to the tab the player had (#3081
 test('what the player opens on a replay without a connection stays when it returns (#3081) @desktop', async ({ page, context }) => {
   const saved = savedReplays();
   await boot(page, { saved }); await openWatch(page);
-  await context.setOffline(true); await page.click('#rp-more-0'); await expect(page.locator('#rp-acts-0')).toBeVisible();
-  await context.setOffline(false); await expect(page.locator('#watch-tab-live .tab-count')).toHaveText('3'); await expect(page.locator('#rp-acts-0')).toBeVisible();
+  // The open menu holds the Replays tab: what it offers opens in the part the player looks at.
+  await context.setOffline(true); await page.click('#rp-more-0');
+  await context.setOffline(false); await expect(page.locator('#watch-tab-live .tab-count')).toHaveText('3'); await expect(own(page)).toBeVisible();
+  await page.click('.popup-menu [data-entry="delete"]'); await expect(page.locator('#rp-acts-0')).toBeVisible();
+  await context.setOffline(true); await context.setOffline(false);
+  await expect(page.locator('#watch-tab-live .tab-count')).toHaveText('3'); await expect(page.locator('#rp-acts-0')).toBeVisible();
+});
+
+test('the large match stays until it ends, then the next one moves up with the focus; a new one goes below, a full one says so (#3261) @desktop', async ({ page }) => {
+  let list = [match('m1'), match('m2'), match('m3')];
+  await page.clock.install();
+  await boot(page, { list: async () => list }); await openWatch(page);
+  const ids = () => page.locator('#wl-grid [data-live]').evaluateAll(cards => cards.map(c => (c as HTMLElement).dataset.live));
+  const large = page.locator('#wl-grid .rp-card:not(.rp-row)');
+  await expect(large).toHaveAttribute('data-live', 'm1');
+  await page.locator('[data-live="m2"] [data-live-open]').focus();
+  list = [match('m4'), { ...match('m3'), full: true, viewers: 9 }, match('m2'), match('m1')];
+  await page.clock.runFor(11_000);
+  await expect.poll(ids).toEqual(['m1', 'm2', 'm3', 'm4']);
+  await expect(page.locator('.rp-row[data-full]')).toHaveAttribute('data-live', 'm3');
+  await expect(page.locator('[data-live="m3"] [data-live-full]')).toBeVisible();
+  await expect(page.locator('[data-live="m3"] [data-live-open]')).toBeHidden();
+  await expect(page.locator('[data-live="m2"] [data-live-open]')).toBeFocused();
+  list = [match('m4'), match('m3'), match('m2')];
+  await page.clock.runFor(11_000);
+  await expect(large).toHaveAttribute('data-live', 'm2');
+  await expect(page.locator('[data-live="m2"] [data-live-open]')).toBeFocused();
+  expect(await ids()).toEqual(['m2', 'm3', 'm4']);
 });
 
 for (const [name, purist, times] of [['Purist mode never asks for live matches', true, 0], ['a server without live watching is asked once', false, 1]] as const) test(`on the main menu ${name} (#3081) @desktop`, async ({ page }) => {
