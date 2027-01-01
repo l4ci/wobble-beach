@@ -25,6 +25,7 @@ export const trCup = {
   'cup.waitHost': "Turnuvayı {name} başlatır.",
   'cup.watchNote': "Buradaki herkes maçları izleyebilir.",
   'cup.leave': "Odadan ayrıl",
+  'cup.leaveAsk': 'Turnuva odasından çıkılsın mı?',
   'cup.giveUp': "Pes et",
   'cup.giveUpAsk': "Gerçekten pes ediyor musun? Elenirsin, rakibin tur atlar.",
   'cup.giveUpGo': "Evet, pes et",

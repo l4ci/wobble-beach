@@ -25,6 +25,7 @@ export const daCup = {
   'cup.waitHost': "{name} starter turneringen.",
   'cup.watchNote': "Alle her kan se kampene.",
   'cup.leave': "Forlad rummet",
+  'cup.leaveAsk': 'Vil du virkelig forlade turneringsrummet?',
   'cup.giveUp': "Giv op",
   'cup.giveUpAsk': "Vil du virkelig give op? Så er du ude, og din modstander går videre.",
   'cup.giveUpGo': "Ja, giv op",

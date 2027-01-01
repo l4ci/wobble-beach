@@ -680,12 +680,14 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
 };
 /** Custom on with two changed rules (points 21, Moon gravity), as the solo setup left them. */
 const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.7 }); api.render(); };
-const openRules = (): void => { if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
+const openRules = (): void => { openTourRules(); if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
+const openTourRules = (): void => { document.querySelector<HTMLButtonElement>('#t-fold-head[aria-expanded=false]')?.click(); };
+const openPlayer = (index: number): void => { if (document.getElementById('t-player-pop')!.hidden) click(`#t-tile-${index}`); };
 /** The language with the longest rule labels and popup texts (measured over the 8 languages, #1667 T2). */
 const LONG_LOCALE = 'fr';
 const tournamentCases: LibraryCase[] = [{
-  ...decl('tournament-setup'), title: 'Tournament setup · board, players and dropdowns', group: 'Screens',
-  description: `Two, three, four and eight players, long names and open rule/input dropdowns on the production board. With three players in single elimination a line above Start says the tournament prize needs two wins and a bye does not count (#2670). The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
+  ...decl('tournament-setup'), title: 'Tournament setup · player tiles, player card and rules', group: 'Screens',
+  description: `Two, three, four and eight players as tiles with a dashed tile that adds one; a tap opens the card of a player; the rules are folded behind one line (#3257). Long names, the card and open input dropdowns. With three players in single elimination a line above Start says the tournament prize needs two wins and a bye does not count (#2670). The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / drawTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'customRulePills / rulePills', selector: '#t-pills' }],
   owners: ['m-tour'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
@@ -693,14 +695,16 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'default', selector: '#t-start' },
     { state: 'two-players', selector: '#t-start:disabled', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
-    { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
+    { state: 'long-names', selector: '#t-player-body input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); openPlayer(0); } },
+    { state: 'player-card', selector: '#t-player-pop:not([hidden]) #t-player-foot .rm', text: () => t('screens.slot.removePlayer'), act: () => openPlayer(1) },
+    { state: 'rules-folded', selector: '#t-fold-head[aria-expanded=false] #t-fold-sub', text: () => [t('menu.setup.bo3'), t('menu.setup.speedNormal'), t('menu.tsetup.single')].join(' · ') },
     { state: 'setup-flow', selector: '#m-tour > .actions #t-start' },
-    { state: 'turbo', selector: '#t-speed .strip-opt:last-child[aria-pressed=true]', act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
-    { state: 'input-open', selector: '#t-slot-device-0 [role=listbox]:not([hidden])', act: async () => { const button = document.querySelector<HTMLElement>('#t-slot-device-0 [role=combobox]')!; button.scrollIntoView({ block: 'center' }); await wait(0); button.click(); } },
-    { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); } },
-    { state: 'rules-standard', selector: '#t-rules .strip-opt[aria-pressed=true]', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([hidden]) #t-speed', absent: '#t-pills:not([hidden])' },
+    { state: 'turbo', selector: '#t-speed .strip-opt:last-child[aria-pressed=true]', act: () => { openTourRules(); const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
+    { state: 'input-open', selector: '#t-slot-device-0 [role=listbox]:not([hidden])', act: async () => { openPlayer(0); const button = document.querySelector<HTMLElement>('#t-slot-device-0 [role=combobox]')!; button.scrollIntoView({ block: 'center' }); await wait(0); button.click(); } },
+    { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); openPlayer(1); } },
+    { state: 'rules-standard', selector: '#t-rules .strip-opt[aria-pressed=true]', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([hidden]) #t-speed', absent: '#t-pills:not([hidden])', act: openTourRules },
     { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[hidden]',
-      act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
+      act: () => { openTourRules(); const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
     // #2670: three players in single elimination give one seat a bye, so its champion can end below the award's won matches.
     { state: 'award-hint', selector: '#t-award-hint:not([hidden])', text: () => t('menu.tsetup.awardWins', { n: PODIUM_MIN_WINS }),
       act: () => { const api = setupApi(); api.ctx.session.tour.format = 'single'; api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy'], api.ctx.session.profile?.id ?? null); api.render(); } },

@@ -10,6 +10,10 @@ import { elementDom, stubDocument } from './fake-dom';
 import { fakePorts } from './fake-ports';
 import type { TournamentSetupPorts } from '../../../src/ui/screens/tournament-setup';
 
+/** The tiles draw canvases; the double keeps what a tap on a tile does. */
+const tiles = vi.hoisted(() => ({ pick: (_index: number, _tile: unknown): void => {} }));
+vi.mock('../../../src/ui/components/player-tiles', () => ({ mountPlayerTiles: (_host: unknown, on: { pick: typeof tiles.pick }) => { tiles.pick = on.pick; return { draw() {}, rename() {}, at: () => ({ focus() {} }) }; } }));
+
 /** Mount only needs event targets; profilePlayer's return value is the tournament assignment contract. */
 function setup(tiltDenied: boolean, preferences: InputPreferences) {
   const element = () => ({ addEventListener() {}, setAttribute() {}, replaceChildren() {}, querySelectorAll: () => [] });
@@ -70,9 +74,12 @@ function renderedSetup() {
 describe('tournament setup board', () => {
   it('renders concrete devices as comboboxes and shows the rules with two or three choices as strips', () => {
     const { element } = renderedSetup();
-    const devices = element('t-players').descendants().filter(el => el.getAttribute('role') === 'combobox');
-    expect(devices).toHaveLength(2);
-    expect(devices.map(el => el.getAttribute('aria-label'))).toEqual(['Spieler 1: Eingabe', 'Spieler 2: Eingabe']);
+    Object.assign(element('t-player-close'), { focus() {} });
+    const devices = [0, 1].map(i => {
+      tiles.pick(i, element('t-players'));
+      return element('t-player-body').descendants().filter(el => el.getAttribute('role') === 'combobox').map(el => el.getAttribute('aria-label'));
+    });
+    expect(devices).toEqual([['Spieler 1: Eingabe'], ['Spieler 2: Eingabe']]);
     expect(element('t-sets').children).toHaveLength(3);
     expect(element('t-speed').children).toHaveLength(2);
     expect(element('t-format').children).toHaveLength(2);

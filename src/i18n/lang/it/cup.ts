@@ -25,6 +25,7 @@ export const itCup = {
   'cup.waitHost': "{name} avvia il torneo.",
   'cup.watchNote': "Qui tutti possono guardare le partite.",
   'cup.leave': "Lascia la stanza",
+  'cup.leaveAsk': 'Vuoi davvero uscire dalla stanza del torneo?',
   'cup.giveUp': "Abbandona",
   'cup.giveUpAsk': "Vuoi davvero abbandonare? Sei fuori e il tuo avversario avanza.",
   'cup.giveUpGo': "Sì, abbandona",

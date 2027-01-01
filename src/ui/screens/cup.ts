@@ -165,7 +165,9 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     main.querySelector('.cup-note')!.textContent = [say, v.players.some(p => p.guest) ? t('cup.guestPay') : ''].filter(Boolean).join(' ');
     refocus(main, held);
     // A guest has no start: sharing the room is then the main action.
-    writeFoot(`<span class="left">${side('leave', 'cup.leave', 'exit')}</span>${ctx.invites?.canInvite() ? side('invite', 'cup.invite', 'invite') : ''}${host ? side('share', 'cup.share', 'share') + button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : button('share', 'cup.share', 'primary')}`);
+    // With others in the room a tournament is under way (#3257): the door icon asks first.
+    writeFoot(asking && v.players.length > 1 ? `<p>${esc(t('cup.leaveAsk'))}</p><span class="left">${button('stay', 'screens.common.back')}</span>${button('leave', 'cup.leave', 'danger-fill')}`
+      : `<span class="left">${side(v.players.length > 1 ? 'ask' : 'leave', 'cup.leave', 'exit')}</span>${ctx.invites?.canInvite() ? side('invite', 'cup.invite', 'invite') : ''}${host ? side('share', 'cup.share', 'share') + button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : button('share', 'cup.share', 'primary')}`);
   }
 
   /** The friends who are online, each with the way to ask them; the others get the link. */
@@ -290,7 +292,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     if (v.page !== 'room' || v.phase !== 'room' || !v.players.some(p => p.me && p.host)) { editing = false; picked = null; }
     const invites = ctx.invites;
     if (!invites?.canInvite()) inviting = false;
-    if (v.phase !== 'running') { asking = false; shownTurn = ''; until = null; }
+    if (v.phase !== 'running') { if (v.phase !== 'room' || v.page !== 'room') asking = false; shownTurn = ''; until = null; }
     const listing = v.page === 'list', making = v.page === 'form' || editing;
     if (v.page !== 'room') inviting = false;
     // The form asks as well: only a server that has the list knows public rooms.

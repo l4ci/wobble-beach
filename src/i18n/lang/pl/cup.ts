@@ -25,6 +25,7 @@ export const plCup = {
   'cup.waitHost': "{name} rozpocznie turniej.",
   'cup.watchNote': "Wszyscy tutaj mogą oglądać mecze.",
   'cup.leave': "Opuść pokój",
+  'cup.leaveAsk': 'Na pewno opuścić pokój turnieju?',
   'cup.giveUp': "Poddaj się",
   'cup.giveUpAsk': "Na pewno chcesz się poddać? Odpadasz, a przeciwnik gra dalej.",
   'cup.giveUpGo': "Tak, poddaję się",
