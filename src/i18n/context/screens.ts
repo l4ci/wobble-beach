@@ -238,4 +238,10 @@ export const ctxScreens = {
   "screens.challenge.cancelled": "Status message shown after a pending friend challenge was cancelled.",
   "screens.challenge.rateLimited": "Challenge send budget was exhausted; asks the player to retry in one minute.",
   "screens.challenge.unavailable": "Challenge is no longer available, including a stale offer, changed eligibility or the player's own match room still waiting. Keep neutral; it does not name the friend.",
+  "screens.challenge.format": "Screen reader name of the switch between one against one and two against two in the friend challenge chooser.",
+  "screens.challenge.single": "Choice in the friend challenge chooser: one against one. The counterpart is menu.mode.2v2 (2v2); name it the same way. Keep under 14 characters.",
+  "screens.challenge.choosingTeam": "Friend challenge chooser with 2v2 picked: who plays and where the sides are chosen. Under 90 characters.",
+  "screens.challenge.incomingTeam": "Prompt the friend sees before accepting an invitation to two against two. Keep the placeholder; {name} is the player who invites.",
+  "screens.challenge.teamUnavailable": "Shown when a 2v2 invitation cannot be sent because the server or the friend's game is older. {name} is the friend. Under 100 characters.",
+  "screens.challenge.teamNotNow": "Shown when a 2v2 invitation was refused for an unknown reason. {name} is the friend. Under 100 characters.",
 } as const satisfies Record<keyof typeof deScreens, string>;

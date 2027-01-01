@@ -6,6 +6,8 @@ export interface ChallengeView {
   name: string;
   seconds: number;
   rules?: RuleInputs;
+  /** The friend an invitation from a room went to (`invite`): the room's list shows this state, no dialog opens. */
+  invited?: string;
 }
 export interface ChallengesUi {
   view(): ChallengeView;
@@ -19,6 +21,8 @@ export interface ChallengesUi {
   /** Opens a fresh Standard draft; only confirm spends a send. */
   send(publicId: string): void;
   confirm(rules: RuleInputs): void;
+  /** `confirm` for two against two: the standard team room of this player. */
+  confirmTeam(): void;
   accept(): void;
   decline(): void;
   cancel(): void;

@@ -186,8 +186,8 @@ describe('Online search tiles (#1888)', () => {
     for (const id of ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-team', 'oc-cup']) {
       const tile = t.$(id);
       expect(tile.classList.contains('modebtn'), id).toBe(true);
-      // Ranked also holds the place as its tag (#2588, #3084), hidden until a place is known.
-      expect(tile.children.map(n => n.className), id).toEqual(id === 'oc-ranked' ? ['mode-scene', 'mode-tag', 'mode-name'] : ['mode-scene', 'mode-name']);
+      // Ranked also holds the place as its tag (#2588, #3084), hidden until a place is known; 2v2 says it is with a friend (#3248).
+      expect(tile.children.map(n => n.className), id).toEqual(id === 'oc-ranked' || id === 'oc-team' ? ['mode-scene', 'mode-tag', 'mode-name'] : ['mode-scene', 'mode-name']);
       expect(tile.children[0].getAttribute('aria-hidden')).toBe('true');
     }
     t.modes.render();

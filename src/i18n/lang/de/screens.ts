@@ -232,4 +232,10 @@ export const deScreens = {
   "screens.challenge.cancelled": "Herausforderung abgebrochen.",
   "screens.challenge.rateLimited": "Zu viele Herausforderungen. Versuche es in einer Minute erneut.",
   "screens.challenge.unavailable": "Diese Herausforderung geht gerade nicht.",
+  "screens.challenge.format": "Spielart",
+  "screens.challenge.single": "1 gegen 1",
+  "screens.challenge.choosingTeam": "Ihr beide und zwei Bots. Die Seiten wählt ihr gemeinsam im Raum.",
+  "screens.challenge.incomingTeam": "2 gegen 2 mit {name}?",
+  "screens.challenge.teamUnavailable": "2 gegen 2 mit {name} geht gerade nicht. Vielleicht muss das Spiel dort neu geladen werden.",
+  "screens.challenge.teamNotNow": "2 gegen 2 mit {name} geht gerade nicht.",
 } as const satisfies Record<string, Msg>;

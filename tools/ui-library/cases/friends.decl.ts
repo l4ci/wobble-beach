@@ -6,7 +6,7 @@ import type { Obligation } from '../types.ts';
 export const order = 33;
 const SCREEN_STATES = ['friends-list', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-qr', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'session-loading', 'session-failed', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden', 'watch-match', 'friends-long', 'menu-open'];
 const SEARCH_STATES = ['search-short', 'search-loading', 'search-results', 'search-phone', 'search-none', 'search-limited', 'search-offline'] as const;
-const CHALLENGE_STATES = ['incoming-crossed-guarded', 'incoming-guarded', 'rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'idle', 'sending', 'waiting', 'incoming-standard', 'incoming-expiring', 'accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable'];
+const CHALLENGE_STATES = ['incoming-crossed-guarded', 'incoming-guarded', 'rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'idle', 'sending', 'waiting', 'incoming-standard', 'incoming-expiring', 'accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable', 'rules-team', 'incoming-team', 'team-unavailable'];
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES, ...SEARCH_STATES),
   kase('friend-challenge', ...CHALLENGE_STATES),
@@ -32,6 +32,8 @@ export const obligations: readonly Obligation[] = [
     const states = state === 'cancelled' ? ['cancelled', 'cancelled-custom'] : state === 'choosing' ? ['rules-standard', 'rules-custom'] : state === 'incoming' ? ['incoming-standard', 'incoming-guarded', 'incoming-crossed-guarded'] : state === 'offline' ? ['friend-offline'] : state === 'busy' ? ['friend-busy'] : [state];
     return at(`${C}friend-challenge.ts`, `registry:CHALLENGE_MESSAGE.${state}`, 'challenge message', states, ['friend-challenge']);
   }),
+  at(`${C}friend-row.ts`, 'ui-module', 'friends row', ['friends-list'], ['friends']),
+  ...(['online', 'match', 'offline'] as const).map(st => at(`${C}friend-row.ts`, `registry:PRESENCE_ORDER.${st}`, 'friend order', ['presence-groups'], ['friends'])),
   // The friends list (#2326): tabs Friends and Requests over the shared player rows.
   at(F, 'ui-module', 'screen module', ['friends-list'], ['friends']),
   at('src/ui/screens/defs.ts', 'screen:m-friends', 'friends screen', SCREEN_STATES, ['friends']),
@@ -55,8 +57,8 @@ export const obligations: readonly Obligation[] = [
   at(XF, 'state:FriendsView.status.ready', 'friends status', ['friends-list'], ['friends']),
   at(XF, 'state:FriendsView.status.error', 'friends status', ['offline'], ['friends']),
   // Presence (#2327): the friends grouped Online, In a match, Offline, each row with its status dot.
-  ...(['online', 'match', 'offline'] as const).map(st => at(F, `registry:PRESENCE_LABEL.${st}`, 'friend status', ['presence-groups'], ['friends'])),
-  ...(['online', 'match', 'offline'] as const).map(st => at(F, `registry:PRESENCE_LABEL.${st}`, 'friend status dot', [`friend-${st}`], ['player-row'])),
+  ...(['online', 'match', 'offline'] as const).map(st => at(`${C}friend-row.ts`, `registry:PRESENCE_LABEL.${st}`, 'friend status', ['presence-groups'], ['friends'])),
+  ...(['online', 'match', 'offline'] as const).map(st => at(`${C}friend-row.ts`, `registry:PRESENCE_LABEL.${st}`, 'friend status dot', [`friend-${st}`], ['player-row'])),
   // The row both lists share (#2326): the leaderboard's rank and rating, the friend's wobble, level and action.
   at(`${C}player-row.ts`, 'ui-module', 'player row', ['leaderboard', 'friend'], ['player-row']),
   at(`${C}player-row.ts`, 'control:a.lb-name', 'player profile link', ['leaderboard', 'friend'], ['player-row']),

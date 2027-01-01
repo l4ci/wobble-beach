@@ -1,4 +1,4 @@
-import { FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_SEARCH_TEXT_MAX, type FriendPlayer, type FriendSearchRow, type HeadToHead, type PresenceState } from '@wobble/shared/protocol';
+import { FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_SEARCH_TEXT_MAX, type FriendPlayer, type FriendSearchRow, type PresenceState } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
 import type { ChallengesUi } from '../contracts/challenges';
@@ -8,8 +8,7 @@ import type { ReferralUi } from '../contracts/referral';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { emptyKey, emptyState, paintEmptyStates, type EmptyScene } from '../components/empty-state';
-import { playerRow, rowButton, rowFigure, ROW_ICONS } from '../components/player-row';
-import { headToHeadText } from '../components/profile-card';
+import { rowButton, ROW_ICONS } from '../components/player-row';
 import { friendActionHtml, friendRefusalText } from '../components/friend-action';
 import { createPlayerSearch, type PlayerSearchView } from '../components/player-search';
 import { dismissStack } from '../dismiss-stack';
@@ -24,7 +23,7 @@ import { $, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
 import { FRIENDS_DEF, PLAYER_DEF } from './defs';
-import { drawProfileWobble } from '../../render/skins/item-image';
+import { friendRow, PRESENCE_LABEL, PRESENCE_ORDER, drawFriendLooks } from '../components/friend-row';
 import { sectionHeading } from '../components/setting-card';
 
 const SEARCH_ICON = '<svg class="fr-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6 6"/></svg>';
@@ -36,38 +35,12 @@ const HTML = `<div id="m-friends" class="cv menu-style" hidden>
   ${closeButton('fr-back', 'screens.common.close')}
 </div>`;
 export { FRIENDS_DEF } from './defs';
+export { friendRow, PRESENCE_LABEL } from '../components/friend-row';
 
 /** Account view statuses that mean the session read failed (the same set the sign-in nudge and the admin entry hold back on). */
 const FAILED_READ: ReadonlySet<string> = new Set(['error', 'unavailable', 'rate-limited', 'cloud-deleted']);
 
 export type FriendsTab = 'friends' | 'requests' | 'invite';
-
-/**
- * One friend or request (#2326, #3253): the player's small wobble, flag, name, a line with the level, then the row's buttons.
- * The name links to the public profile and stretches over the row (CSS), so a tap anywhere but the action opens it. A friend
- * (`FriendRow`) also has the head-to-head score after the level (#2329),
- * `won : lost` from the reader's side; requests have none.
- */
-export function friendRow(p: FriendPlayer & { score?: HeadToHead }, action: string, state?: PresenceState): string {
-  const level = `<span class="fr-level">${esc(t('screens.profile.level', { level: p.level }))}</span>`;
-  const avatar = rowFigure(!!p.look);
-  return playerRow({
-    name: p.name, country: p.country, publicId: p.publicId, cls: 'fr-row',
-    // A friend's status dot (#2327) sits on the wobble's lower edge; requests have none.
-    lead: state ? `<span class="fr-lead">${avatar}<span class="fr-dot fr-dot-${state}" role="img" aria-label="${esc(t(PRESENCE_LABEL[state]))}"></span></span>` : avatar,
-    detail: p.score ? `${level} · ${scoreSpan(p.score, p.name)}` : level, tail: `<span class="fr-act">${action}</span>`,
-  });
-}
-
-/** The group heading and the dot's name of each state (#2327), in list order: Online, In a match, Offline. */
-export const PRESENCE_LABEL: Record<PresenceState, TextKey> = { online: 'screens.friends.groupOnline', match: 'screens.friends.groupMatch', offline: 'screens.friends.groupOffline' };
-const PRESENCE_ORDER: readonly PresenceState[] = ['online', 'match', 'offline'];
-
-/** The head-to-head score as `won : lost`; the label says it in words for screen readers. */
-function scoreSpan(s: HeadToHead, name: string): string {
-  const label = esc(t('screens.friends.scoreLabel', { won: s.won, lost: s.lost, name }));
-  return `<span class="fr-score" role="img" aria-label="${label}">${headToHeadText(s)}</span>`;
-}
 
 /** The removal question keeps its words. */
 const askButton = (act: string, id: string, key: TextKey, pending: boolean, cls = ''): string =>
@@ -236,7 +209,7 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
     const key = emptyKey(html, ctx.session.profile, ctx.query.features.skins);
     if (shown !== key) {
-      shown = key; listEl.innerHTML = html; keepDots(); drawLooks(searching ? s.players.map(r => r.player) : listed(v, shownTab)); menu.place();
+      shown = key; listEl.innerHTML = html; keepDots(); drawFriendLooks(listEl, searching ? s.players.map(r => r.player) : listed(v, shownTab)); menu.place();
       paintEmptyStates(listEl, ctx.session.profile, ctx.query.features.skins);
     }
     // A button that is still there keeps the focus over a redraw.
@@ -269,14 +242,6 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     // The friends draw in the grouped order the body shows them.
     const grouped = (v.reply?.friends ?? []).slice().sort((a, b) => PRESENCE_ORDER.indexOf(v.presence?.[a.publicId] ?? 'offline') - PRESENCE_ORDER.indexOf(v.presence?.[b.publicId] ?? 'offline'));
     return shown === 'friends' ? grouped : [...(v.reply?.incoming ?? []), ...(v.reply?.outgoing ?? [])].map(r => r.player);
-  }
-  function drawLooks(players: readonly FriendPlayer[]): void {
-    // The rows draw in list order; each wobble draws once its parts are loaded (`data-ready` then).
-    const canvases = [...listEl.querySelectorAll<HTMLCanvasElement>('canvas.fr-look')];
-    players.filter(p => p.look).forEach((p, i) => {
-      const canvas = canvases[i];
-      if (canvas && p.look) drawProfileWobble(canvas, p.look).then(() => { canvas.dataset.ready = ''; }, () => {});
-    });
   }
   async function run(id: string, action: (id: string) => Promise<FriendActionResult>): Promise<void> {
     const result = await action(id);

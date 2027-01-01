@@ -129,7 +129,7 @@ for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online l
     };
   }));
   console.log(`LOBBY-BUTTONS ${info.project.name} ${width}x${height} ${JSON.stringify(buttons)}`);
-  expect(buttons.map(b => b.id)).toEqual(['ol-create', 'ol-join']);
+  expect(buttons.map(b => b.id)).toEqual(['ol-team', 'ol-create', 'ol-join']);
   for (const b of buttons) expect(b, `${b.id} inside the frame and reachable`).toMatchObject({ inside: true, reached: true });
 });
 

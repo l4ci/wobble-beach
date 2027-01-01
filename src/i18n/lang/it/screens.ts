@@ -214,4 +214,10 @@ export const itScreens = {
   "screens.challenge.cancelled": "Sfida annullata.",
   "screens.challenge.rateLimited": "Troppe sfide. Riprova tra un minuto.",
   "screens.challenge.unavailable": "Questa sfida non è possibile ora.",
+  "screens.challenge.format": "Tipo di partita",
+  "screens.challenge.single": "1 contro 1",
+  "screens.challenge.choosingTeam": "Voi due e due bot. Scegliete i lati insieme nella stanza.",
+  "screens.challenge.incomingTeam": "2 contro 2 con {name}?",
+  "screens.challenge.teamUnavailable": "Il 2 contro 2 con {name} ora non è possibile. Forse il suo gioco va ricaricato.",
+  "screens.challenge.teamNotNow": "Il 2 contro 2 con {name} ora non è possibile.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;
