@@ -4,7 +4,7 @@ import type { SaveResult } from '../storage/repository';
 import { parseQuestState } from '../storage/quest-codec';
 import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from '../profile/quest-model';
 import { calendarAt } from '../profile/quest-calendar';
-import { questClaimable, questEventAt } from '../profile/quest-catalogue';
+import { dailyBonus, questClaimable, questEventAt } from '../profile/quest-catalogue';
 import { applyAward } from '../profile/economy';
 import type { QuestInstance, QuestMatchCapture, QuestReduction } from '../config/quests';
 export type QuestSaveStatus = 'loading' | 'saving' | 'saved' | 'error' | 'unsupported';
@@ -66,18 +66,28 @@ interface Entry {
   readyIds: Set<string>;
   status: QuestSaveStatus;
   dirty: boolean;
-  pending: Map<string, QuestInstance>;
+  pending: Map<string, Reward>;
   /** Quests of the current periods that reached their target since the last save and wait for their claim. */
-  ready: Map<string, QuestInstance>;
+  ready: Map<string, Reward>;
   retained: Set<Participant>;
   retryTimer: (() => void) | null;
   tries: number;
 }
 const instances = (state: QuestState): QuestInstance[] => [state.daily, state.weekly, ...state.archived].flatMap(p => p.quests);
-const claimable = (state: QuestState, now: number): QuestInstance[] => [...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now));
+/** What a claim pays and announces: a quest, or the daily bonus (#3256), which has no quest type. */
+type Reward = { id: string; gold: number; receipt?: string | undefined; typeId?: QuestTypeId };
+/** Every paid reward of a state, by its receipt. */
+const paid = (state: QuestState | undefined): Reward[] => {
+  const all: (Reward | null)[] = state ? [...instances(state), dailyBonus(state.daily)] : [];
+  return all.filter((r): r is Reward => !!r?.receipt);
+};
+const claimable = (state: QuestState, now: number): Reward[] => {
+  const bonus = dailyBonus(state.daily);
+  return [...[...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now)), ...(bonus?.claimable ? [bonus] : [])];
+};
 /** The one shape of a quest announcement, for the local count and the server's state alike. */
-const questEvent = (kind: QuestCreditEvent['kind'], profileId: string, quests: QuestInstance[]): QuestCreditEvent => ({
-  kind, profileId, gold: quests.reduce((n, q) => n + q.gold, 0), instanceIds: quests.map(q => q.id), typeIds: quests.map(q => q.typeId),
+const questEvent = (kind: QuestCreditEvent['kind'], profileId: string, rewards: Reward[]): QuestCreditEvent => ({
+  kind, profileId, gold: rewards.reduce((n, r) => n + r.gold, 0), instanceIds: rewards.map(r => r.id), typeIds: rewards.flatMap(r => r.typeId ?? []),
 });
 /** The client pays quest gold at the claim, never at completion (#1408). */
 const CLAIM = { claim: true } as const;
@@ -164,11 +174,11 @@ export function createQuestService(deps: QuestServiceDeps) {
     return next;
   }
   function reduce(entry: Entry, reduction: QuestReduction): void {
-    const before = new Set(entry.state ? instances(entry.state).flatMap(q => q.receipt ? [q.receipt] : []) : []);
-    for (const q of instances(reduction.state)) {
-      if (q.receipt && !before.has(q.receipt)) {
-        entry.pending.set(q.receipt, q);
-        entry.ready.delete(q.id);
+    const before = new Set(paid(entry.state).map(r => r.receipt));
+    for (const r of paid(reduction.state)) {
+      if (!before.has(r.receipt)) {
+        entry.pending.set(r.receipt!, r);
+        entry.ready.delete(r.id);
       }
     }
     // A board seen for the first time announces nothing: only a quest that reaches its target here is new.
@@ -261,11 +271,11 @@ export function createQuestService(deps: QuestServiceDeps) {
     entry.status = 'saved';
     entry.tries = 0;
     entry.readyIds = new Set(entry.state ? instances(entry.state).map(q => q.id) : []);
-    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()].filter(q => questClaimable(q, deps.now()));
+    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()].filter(r => 'claimable' in r || questClaimable(r as QuestInstance, deps.now()));
     entry.pending.clear();
     entry.ready.clear();
     releaseSettled(entry);
-    const announce = (kind: QuestCreditEvent['kind'], quests: QuestInstance[]): void => emit(questEvent(kind, entry.id, quests));
+    const announce = (kind: QuestCreditEvent['kind'], rewards: Reward[]): void => emit(questEvent(kind, entry.id, rewards));
     // While the server owns the quests, its state announces them (`serverChanged`), not the local count.
     if (newlyReady.length && deps.server?.(entry.id) === undefined) announce('ready', newlyReady);
     if (newlyCredited.length) announce('credit', newlyCredited);
@@ -479,23 +489,26 @@ export function createQuestService(deps: QuestServiceDeps) {
    * The claim button (#1408): pays a finished quest once through the save queue. The period and the receipt are checked again in
    * the queue: a reset that passed since the row was drawn rolls the board first, so a late press pays nothing and only repaints.
    * `unpaid` stores the receipt but adds no gold: the server booked it (#1346). Resolves with the gold paid once it is saved; 0 when nothing was paid or the save failed (the retry then saves and confirms it).
+   * `booked` is the server's gold: when this device's older progress stores no receipt, the payment is announced from it.
    */
-  async function claim(id: string, instanceId: string, opts: { unpaid?: boolean } = {}): Promise<number> {
+  async function claim(id: string, instanceId: string, opts: { unpaid?: boolean; booked?: number } = {}): Promise<number> {
     const entry = entryFor(id);
     if (!entry) {
       return 0;
     }
-    let gold = 0;
+    let gold = 0, unannounced = opts.booked;
     await enqueue(entry, async () => {
       if (entry.unsupported || !entry.state) {
         return;
       }
       update(entry, false);
       const reduction = claimQuest(entry.state!, instanceId, deps.now());
+      if (reduction.gold) unannounced = 0;
       // `unpaid` (#1346): the server booked the gold; the receipt is stored, the balance is not touched.
       reduce(entry, opts.unpaid ? { ...reduction, gold: 0 } : reduction);
       if (await flush(entry)) gold = reduction.gold;
     });
+    if (unannounced) emit(questEvent('credit', id, [{ id: instanceId, gold: unannounced }]));
     armClock();
     return gold;
   }

@@ -26,7 +26,7 @@ export { activateQuests, claimQuest, settleQuestMatch } from '../../src/profile/
 export { calendarAt } from '../../src/profile/quest-calendar';
 // The news index (#3211): the server reminds of a new version from the same list the game shows.
 export { NEWS } from '../../src/data/news';
-export { questClaimable, questEnded, questEventAt } from '../../src/profile/quest-catalogue';
+export { dailyBonus, questClaimable, questEnded, questEventAt } from '../../src/profile/quest-catalogue';
 export { questInventory } from '../../src/profile/quest-inventory';
 export { parseQuestState } from '../../src/storage/quest-codec';
 export { decodeProfiles } from '../../src/storage/profile-codec';

@@ -147,6 +147,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
     render();
   });
   const announced = new Set<string>();
+  let claims: Promise<unknown> = Promise.resolve();
   ctx.quests?.subscribe(event => {
     render();
     if (!event) return;
@@ -159,8 +160,9 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       // The icon of the quest itself (#1715); several quests finished together show the first one's.
       const [first] = event.typeIds;
       // The toast's own button claims the gold where the toast shows, the result board included (#2162). Closing the toast claims nothing (#2646); the paid toast only closes.
+      // One claim after another: the server takes one command per profile at a time. A failed save shows as status 'error'.
       const claim = event.kind === 'ready' ? () => {
-        for (const id of event.instanceIds) void ctx.quests?.claim(event.profileId, id).catch(() => { /* A failed save shows as status 'error' with its retry. */ });
+        for (const id of event.instanceIds) claims = claims.then(() => ctx.quests?.claim(event.profileId, id)).catch(() => {});
       } : undefined;
       toast({ gain: `quest:${first ? questIconName(first) : 'fallback'}`, title: message, sub: '', show: () => ctx.query.features.quests, action: claim && { label: t('screens.common.noticeClaim'), run: claim }, sound: event.kind === 'credit' ? 'gold' : 'quest', merge: { kind: `${event.kind === 'credit' ? 'gold-credit' : 'quest-ready'}:${event.profileId}`, amount: event.gold, title: n => t(event.kind === 'ready' ? 'quests.ready' : 'quests.claimed', { n }) } });
     }

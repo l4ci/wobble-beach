@@ -339,6 +339,8 @@ export function createEconomyService(deps: EconomyDeps): EconomyService {
         const body = res.body as { error?: unknown; version?: unknown; missing?: unknown; level?: unknown } | null | undefined;
         if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 429 && typeof body?.error === 'string') {
           forget();
+          // A refused claim (another device, a new day): what is shown is not what the server has. One read, which honours a Retry-After.
+          if (cmd.kind === 'quest') await service.refresh(cmd.profileId);
           return {
             kind: 'refused', error: body.error,
             ...(typeof body.level === 'number' ? { level: body.level } : {}),

@@ -16,7 +16,7 @@ function quest(typeId: QuestInstance['typeId'], slot: QuestInstance['slot'], don
 }
 const board = (daily: boolean, weekly: boolean): QuestState => ({
   schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
-  daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [quest('D02', 'A', daily)] },
+  daily: { key: '2026-11-14', kind: 'daily', catalogueVersion: 1, quests: [quest('D02', 'A', daily), quest('D09', 'C', false)] },
   weekly: { key: '2026-11-09', kind: 'weekly', catalogueVersion: 1, quests: [quest('W04', 'T', weekly)] },
 });
 

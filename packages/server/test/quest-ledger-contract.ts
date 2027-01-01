@@ -7,6 +7,7 @@ import type { CommitInput, NewTicket, Outcome } from '../src/match-store';
 import { DEFAULT_ENDINGS, encodeTrail, type SeatEnd } from '../src/match-endings';
 import type { LedgerEntry } from '../src/ledger';
 import type { QuestState } from '../../../src/config/quests';
+import { claimQuest } from '../../../src/profile/quest-model';
 import { finishedOf, questClient, ZONE, profileBody, statsBody } from './quest-fixtures';
 
 // Server quests (#1345) through the match store: a ticket that settles as verified credits its seats' quests exactly as the
@@ -37,8 +38,21 @@ const boards = (s: QuestState | null) => s && { daily: s.daily, weekly: s.weekly
 /** The finished quests of a state that wait for their claim, as `[receipt, gold]`. */
 const claimable = (s: QuestState | null) => finishedOf(s).map(q => [`quest:${q.id}`, q.gold] as const).sort();
 
+export const DAY_MATCHES = ['b1', 'b2', 'b3', 'b4'];
+/** The first `count` profiles whose three daily quests of 1970-01-01 the matches of `DAY_MATCHES` finish, by the client's own reducers. */
+export function dayProfiles(count = 1): string[] {
+  const found: string[] = [];
+  for (let n = 0; n < 4000 && found.length < count; n++) {
+    const id = `d${n}`;
+    if (questClient.settleAll(id, dayMatches()).state.daily.quests.every(q => q.progress >= q.target)) found.push(id);
+  }
+  if (found.length < count) throw new Error('no profile finishes its day');
+  return found;
+}
+export const dayMatches = () => DAY_MATCHES.map(m => ({ issuedAt: 100, settledAt: 200, mode: 'bot' as const, level: 1, declared, result: verified(m) }));
+
 /** Stores the profile document and, unless `zone` is null, a stats document whose quest state pins `zone`. */
-async function withDocs(f: Harness, proof: Harness['proof'], device: string, id: string, zone: string | null = ZONE): Promise<void> {
+export async function withDocs(f: Harness, proof: Harness['proof'], device: string, id: string, zone: string | null = ZONE): Promise<void> {
   const deviceRevision = (await f.store.accounts.read(proof, device)).device.revision;
   const docs = [{ key: `profile:${id}` as const, body: profileBody(id), updatedAt: 100 }, ...(zone ? [{ key: `stats:${id}` as const, body: statsBody(id, zone), updatedAt: 100 }] : [])];
   await f.store.accounts.select(proof, device, { local: docs, accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
@@ -267,7 +281,7 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       const f = await make(), me = f.proof.accountId, pid = questClient.creditingProfile();
       const done = await won(f, pid);
       expect(await claim(f, 'nobody', done[0]!.id.replace(pid, 'nobody'), 'x1')).toEqual({ kind: 'unknown-profile' });
-      expect(await claim(f, pid, `${pid}:daily:1970-01-01:Z`, 'x2')).toEqual({ kind: 'unknown-quest' });
+      expect(await claim(f, pid, `${pid}:daily:1970-01-01:Y`, 'x2')).toEqual({ kind: 'unknown-quest' });
       // A profile the account holds whose quests the server never assigned.
       const revision = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
       await f.store.accounts.write(f.proof, f.device, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 250 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 250 }, { key: 'profile:fresh', body: profileBody('fresh'), updatedAt: 250 }], revision, { maxDocs: 100, maxBytes: 1_000_000 });
@@ -289,6 +303,99 @@ export function questLedgerContract(name: string, make: () => Promise<Harness>):
       expect(daily.length, 'a finished daily quest').toBeGreaterThan(0);
       for (const [n, q] of daily.entries()) expect(await claim(f, pid, q.id, `late${n}`, questClient.midnight + 60_000)).toEqual({ kind: 'unknown-quest' });
       expect(quests(await f.store.ledger.entries(me))).toEqual([]);
+    });
+
+    // #3256: 30 gold for all three daily quests, claimed as a quest is (slot `Z`), once per day and profile.
+    const BONUS = 30, bonusOf = (pid: string, day = '1970-01-01') => `${pid}:daily:${day}:Z`;
+    const play4 = async (f: Harness, pid: string, ids = DAY_MATCHES) => {
+      for (const id of ids) {
+        await f.store.matches.issue(f.proof, f.device, ticket(id, 'bot', pid), limits);
+        await f.store.matches.commit(f.proof, f.device, id, input(1, ok(id)));
+      }
+    };
+    const bonusRows = async (f: Harness, pid: string) => quests(await f.store.ledger.entries(f.proof.accountId)).filter(e => e.ticketId === `quest:${bonusOf(pid)}`);
+
+    it('3256 refuses the bonus before all three daily quests are done and books nothing', async () => {
+      const f = await make(), pid = dayProfiles()[0]!;
+      await withDocs(f, f.proof, f.device, pid);
+      expect(await f.store.quests.visit(f.proof, f.device, pid, 100)).toBe('ok');
+      expect(await claim(f, pid, bonusOf(pid), 'early')).toEqual({ kind: 'unfinished' });
+      expect(await bonusRows(f, pid)).toEqual([]);
+    });
+
+    it('3256 pays the bonus once: a repeated request answers the booking, every other request is claimed, also after later matches', async () => {
+      const f = await make(), me = f.proof.accountId, pid = dayProfiles()[0]!;
+      await withDocs(f, f.proof, f.device, pid);
+      await play4(f, pid);
+      const before = (await f.store.ledger.balance(me, pid))!.gold;
+      const booked = { kind: 'ok', claim: { requestId: 'bonus', profileId: pid, questId: bonusOf(pid), gold: BONUS, bookedAt: AT } };
+      // The quests need no claim first: the bonus is for finishing them.
+      expect(await claim(f, pid, bonusOf(pid), 'bonus')).toEqual(booked);
+      expect((await f.store.ledger.balance(me, pid))!.gold).toBe(before + BONUS);
+      expect((await f.store.quests.state(me, pid))!.daily.bonus).toBe(`quest:${bonusOf(pid)}`);
+      expect(await claim(f, pid, bonusOf(pid), 'bonus', AT + 50)).toEqual(booked);
+      expect(await claim(f, pid, bonusOf(pid), 'double')).toEqual({ kind: 'claimed' });
+      await play4(f, pid, ['b5']);
+      expect(await claim(f, pid, bonusOf(pid), 'later')).toEqual({ kind: 'claimed' });
+      expect((await bonusRows(f, pid)).map(e => [e.gold, e.xp, e.requestId])).toEqual([[BONUS, 0, 'bonus']]);
+      // Parity: the client's reducers, run on the same matches, claim the same bonus and leave the same day.
+      const client = claimQuest(questClient.settleAll(pid, dayMatches()).state, bonusOf(pid), AT);
+      expect(client.gold).toBe(BONUS);
+      expect((await f.store.quests.state(me, pid))!.daily).toEqual(client.state.daily);
+    });
+
+    it('3256 books one of two concurrent bonus claims of two devices', async () => {
+      const f = await make(), pid = dayProfiles()[0]!;
+      await withDocs(f, f.proof, f.device, pid);
+      await play4(f, pid);
+      const second = await f.store.createDevice('device-two');
+      const revision = (await f.store.accounts.read(f.proof, second)).account!.revision;
+      await f.store.accounts.select(f.proof, second, { local: [], accountRevision: revision, deviceRevision: 0, choice: 'account' }, { maxDocs: 100, maxBytes: 1_000_000 });
+      const kinds = (await Promise.all([claim(f, pid, bonusOf(pid), 'one'), claim(f, pid, bonusOf(pid), 'two', AT, f.proof, second)])).map(r => r.kind).sort();
+      expect(kinds).toEqual(['claimed', 'ok']);
+      expect(await bonusRows(f, pid)).toHaveLength(1);
+    });
+
+    it('3256 pays each profile of one account its own bonus, once; a request id of one profile does not serve the other', async () => {
+      const f = await make(), me = f.proof.accountId, [one, two] = dayProfiles(2) as [string, string];
+      const deviceRevision = (await f.store.accounts.read(f.proof, f.device)).device.revision;
+      const docs = [one, two].flatMap(id => [{ key: `profile:${id}` as const, body: profileBody(id), updatedAt: 100 }, { key: `stats:${id}` as const, body: statsBody(id, ZONE), updatedAt: 100 }]);
+      await f.store.accounts.select(f.proof, f.device, { local: docs, accountRevision: 0, deviceRevision, choice: 'local' }, { maxDocs: 100, maxBytes: 1_000_000 });
+      await play4(f, one);
+      expect(await claim(f, two, bonusOf(two), 'other-early')).not.toMatchObject({ kind: 'ok' });
+      await play4(f, two, DAY_MATCHES.map(id => `two-${id}`));
+      expect(await claim(f, one, bonusOf(one), 'first')).toMatchObject({ kind: 'ok' });
+      expect(await claim(f, two, bonusOf(two), 'first')).toEqual({ kind: 'request-reused' });
+      expect(await claim(f, two, bonusOf(two), 'second')).toMatchObject({ kind: 'ok', claim: { profileId: two, gold: BONUS } });
+      expect(await claim(f, two, bonusOf(one), 'cross')).toEqual({ kind: 'unknown-quest' });
+      expect((await bonusRows(f, one)).map(e => e.profileId)).toEqual([one]);
+      expect((await bonusRows(f, two)).map(e => e.profileId)).toEqual([two]);
+      expect(quests(await f.store.ledger.entries(me))).toHaveLength(2);
+    });
+
+    it('3256 does not pay the bonus again after a save upload that knows nothing of it', async () => {
+      const f = await make(), pid = dayProfiles()[0]!;
+      await withDocs(f, f.proof, f.device, pid);
+      await play4(f, pid);
+      expect(await claim(f, pid, bonusOf(pid), 'first')).toMatchObject({ kind: 'ok' });
+      const revision = (await f.store.accounts.read(f.proof, f.device)).account!.revision;
+      await f.store.accounts.write(f.proof, f.device, [{ key: `profile:${pid}`, body: profileBody(pid), updatedAt: 250 }, { key: `stats:${pid}`, body: statsBody(pid, ZONE), updatedAt: 250 }], revision, { maxDocs: 100, maxBytes: 1_000_000 });
+      expect(await claim(f, pid, bonusOf(pid), 'second')).toEqual({ kind: 'claimed' });
+      expect(await bonusRows(f, pid)).toHaveLength(1);
+    });
+
+    it('3256 pays no bonus of a past day; a lost answer is still answered after the reset', async () => {
+      const f = await make(), pid = dayProfiles()[0]!, late = questClient.midnight + 60_000;
+      await withDocs(f, f.proof, f.device, pid);
+      await play4(f, pid);
+      expect(await claim(f, pid, bonusOf(pid), 'late', late)).toEqual({ kind: 'unknown-quest' });
+      expect(await bonusRows(f, pid)).toEqual([]);
+      expect(await claim(f, pid, bonusOf(pid), 'intime')).toMatchObject({ kind: 'ok' });
+      expect(await claim(f, pid, bonusOf(pid), 'intime', late)).toMatchObject({ kind: 'ok', claim: { bookedAt: AT } });
+      // The new day has its own bonus, which waits for its own three quests.
+      expect(await f.store.quests.visit(f.proof, f.device, pid, late)).toBe('ok');
+      expect(await claim(f, pid, bonusOf(pid, '1970-01-02'), 'next', late)).toEqual({ kind: 'unfinished' });
+      expect(await bonusRows(f, pid)).toHaveLength(1);
     });
 
     it('books one of two concurrent claims of one quest', async () => {
