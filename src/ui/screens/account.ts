@@ -12,7 +12,10 @@ import { loginCodeHtml, mountLoginCode } from '../components/login-code';
 import { mountSignOutOthers, signOutOthersHtml } from '../components/sign-out-others';
 import { legalLinksHost, renderLegalLinks } from '../legal/links';
 import { closeButton } from '../components/close-button';
-import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
+import { beachPart, profileFigure } from '../components/beach-picture';
+import { emptyFigure, emptyState } from '../components/empty-state';
+import { profileHero } from '../components/profile-hero';
+import { foldHtml, mountFold } from '../components/fold';
 import { mountProfileVisibility, profileVisibilityHtml, type ProfileVisibilityPorts } from '../components/profile-visibility';
 import type { SessionQuery, SessionView } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
@@ -29,17 +32,17 @@ const HTML = `<div id="m-account" class="cv menu-style" hidden>
       <div id="account-tag" class="ac-row account-tag" role="group" aria-labelledby="account-tag-label" hidden><span class="ac-two"><small id="account-tag-label" data-i18n="account.tag.label"></small><span id="account-tag-value"></span></span><button id="account-tag-copy" type="button" class="btn" data-i18n="account.tag.copy"></button></div>
     </div>
     <form id="account-form" class="ac-form" novalidate>
-      <label for="account-email" data-i18n="account.email"></label>
-      <input id="account-email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="account-email" class="sr-only" data-i18n="account.email"></label>
+      <input id="account-email" type="email" autocomplete="email" maxlength="254" data-i18n-placeholder="account.email" required>
       <button id="account-send" class="btn primary" type="submit"></button>
     </form>
     ${loginCodeHtml('account-code')}
     ${profileVisibilityHtml}
-    <div class="ac-foot">
+    ${foldHtml('account-manage', 'account.manage', 'account.manage.sub', `<div class="menu-card ac-manage">
       ${signOutOthersHtml('account-others')}
       <div id="account-deletion" class="actions" hidden><span class="left">${dangerAsk('account-del', 'account.delete.link', 'account.delete.text', 'account.delete.request')}</span></div>
-      ${legalLinksHost('account-legal')}
-    </div>
+    </div>`)}
+    ${legalLinksHost('account-legal')}
     ${closeButton('ac-back', 'screens.common.close')}
   </div>`;
 
@@ -185,10 +188,11 @@ export interface AccountPorts extends ProfileVisibilityPorts {
 export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () => void): AccountHandle {
   const el = insertCard(root, ACCOUNT_DEF.id, HTML);
   const s = ctx.session, visibility = mountProfileVisibility(ctx), hero = beachPart($('account-hero'));
-  /** The name in the player tag: the profile the account shows, else the active one. */
-  const name = (): string => {
+  const manage = mountFold('account-manage');
+  /** The player of the picture and the tag: the profile the account shows, else the active one. */
+  const player = () => {
     const id = ctx.cloud?.board.view().boardProfileId;
-    return (s.profiles.find(profile => profile.id === id) ?? s.profile)?.name ?? '';
+    return s.profiles.find(profile => profile.id === id) ?? s.profile;
   };
   let lastText = '';
   let deleteOpened = false;
@@ -203,12 +207,12 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
     if (!el.hidden) setCardTitle(t('account.title'));
     renderLegalLinks($('account-legal'));
     const saves = account.saves;
-    const model = kontoModel(account.view, saves?.view, name());
+    const model = kontoModel(account.view, saves?.view, player()?.name ?? '');
 
     $('account-tag').hidden = model.tag === undefined;
     $('account-tag-value').textContent = model.tag ?? '';
     renderIdentity(account.view.session?.email ?? null, model.identity);
-    renderHero(!account.view.session && model.form === 'send');
+    renderHero(!!account.view.session, model.form);
     $('account-who').hidden = !account.view.session;
     $('account-logout').hidden = !model.showLogout;
     const disabled = account.view.busy || !!saves?.view.busy;
@@ -238,6 +242,9 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
     if (del.goLabel !== null) $('account-del-go').textContent = del.goLabel;
     $('account-del-cancel').textContent = t(del.stage === 'sent' || del.stage === 'error' ? 'account.delete.hide' : 'screens.common.cancel');
     $('account-del-cancel').hidden = del.stage === 'deleted';
+    // The two actions that end something stay folded (#3260). A step under way opens them; a guest who still has one sees it directly.
+    $('account-manage').hidden = $('account-others-row').hidden && $('account-deletion').hidden;
+    manage.render({ bare: !account.view.session, due: del.open || !$('account-others-box').hidden });
     if (del.open) { if ($('account-del-box').hidden) openConfirm('account-del'); }
     else if (!$('account-del-box').hidden) resetConfirmIdle('account-del');
     else $('account-del').hidden = false;
@@ -253,12 +260,14 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
     const at = email === null ? -1 : identity.indexOf(email);
     setHtml($('account-identity'), at < 0 ? esc(identity) : `<small>${esc(identity.slice(0, at))}</small><b>${esc(email!)}</b>${esc(identity.slice(at + email!.length))}`);
   }
-  /** A guest sees the own wobble and what an account is good for. */
-  function renderHero(on: boolean): void {
+  /** A guest sees a wobble and what an account is good for; a signed-in player sees the own one on the beach. */
+  function renderHero(signedIn: boolean, form: KontoModel['form']): void {
+    const p = player(), colors = ctx.query.features.skins;
+    const on = signedIn ? !!p && form === 'hidden' : form === 'send';
     $('account-hero').hidden = !on;
     if (!on) return;
-    hero(beachPicture({ frame: 'wide', sky: 'online', figures: s.profile ? 1 : 0, className: 'ac-hero', content: `<div class="ac-pitch"><h3>${esc(t('account.guest.title'))}</h3><p>${esc(t('account.guest.text'))}</p></div>` }),
-      s.profile ? [profileFigure(s.profile, 'cheer', ctx.query.features.skins)] : []);
+    if (signedIn) { hero(profileHero({ name: p!.name, figure: true, className: 'ac-own' }), [profileFigure(p!, 'cheer', colors)]); return; }
+    hero(emptyState({ scene: 'mailbox', title: t('account.guest.title'), text: t('account.guest.text'), textClass: 'ac-pitch-text', className: 'ac-hero' }), [emptyFigure(p, colors)]);
   }
   $('account-form').addEventListener('submit', event => {
     event.preventDefault();
@@ -281,7 +290,7 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
   async function copyTag(): Promise<void> {
     const account = ctx.cloud?.account;
     if (!account) return;
-    const tag = kontoModel(account.view, account.saves?.view, name()).tag;
+    const tag = kontoModel(account.view, account.saves?.view, player()?.name ?? '').tag;
     if (tag === undefined) return;
     try {
       await navigator.clipboard.writeText(tag);
@@ -325,6 +334,7 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
   }
   function show(section?: 'visibility'): void {
     ctx.router.show(ACCOUNT_DEF.id);
+    manage.reset();
     render();
     // Reading a session never consumes an email link. Only the confirm button sends its token.
     void ctx.cloud?.account.actions.refresh();

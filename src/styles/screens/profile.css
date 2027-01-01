@@ -44,10 +44,7 @@
 .me-hero{--fig:110px;display:flex;align-items:center;min-height:126px;padding:8px 24px 8px 27%;border:3px solid var(--ink);border-radius:var(--card-corner)}
 .me-hero .beach-figure{left:5%;bottom:8px}
 .me-who{position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.ac-hero{--fig:128px;height:150px;margin:8px 0 16px;border:3px solid var(--ink);border-radius:var(--card-corner)}
-.ac-hero .beach-figure{left:6%;bottom:10px}
-.ac-pitch{position:absolute;left:31%;right:96px;top:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.me-name,.ac-pitch h3{margin:0;font:700 25px/1.15 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);overflow-wrap:anywhere}
+.me-name{margin:0;font:700 25px/1.15 Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);overflow-wrap:anywhere}
 .me-tags{display:flex;flex-wrap:wrap;gap:6px}
 .me-tag{display:inline-flex;align-items:center;box-sizing:border-box;height:var(--badge-h);padding:0 10px;border:2px solid var(--ink);border-radius:99px;background:var(--panel-light);font-weight:700;font-size:var(--badge-font);line-height:1;white-space:nowrap}
 .me-xp{position:relative;align-self:stretch;max-width:380px;height:var(--badge-h);box-sizing:border-box;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:#fff;font-variant-numeric:tabular-nums}
@@ -59,7 +56,7 @@
 .pform-face{--fig:148px;width:180px;height:180px;border:3px solid var(--ink);border-radius:var(--card-corner)}
 .pform-face .beach-figure{left:50%;bottom:12px;transform:translateX(-50%)}
 .pform-fields{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
-.pform-fields label,.ac-form label,.lc-form label{font:400 18px/1.2 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+.pform-fields label,.lc-form label{font:400 18px/1.2 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
 .pform-fields label:nth-of-type(n+2){margin-top:8px}
 .pform-line{display:flex;align-items:center;gap:10px}
 #menu .pform-line :is(input,select){flex:1 1 auto;min-width:0;max-width:none;width:100%}
@@ -71,7 +68,6 @@
 
 /* Account: rows in light panels, the visibility as a joined strip, the links at the foot. */
 #m-account{color:var(--ink)}
-.ac-pitch p{margin:0;font-size:15px;line-height:1.35;font-weight:600}
 .ac-panel{margin:8px 0 0;overflow:hidden;border:3px solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light)}
 :is(.ac-panel,#account-shown,#account-hero)[hidden]{display:none}
 .ac-row{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;min-height:54px;padding:5px 14px;border-top:2px solid rgba(29,35,64,.13);font-weight:600;font-size:16px;line-height:1.25}
@@ -92,28 +88,27 @@
 #account-status .kdot.error{color:#fff}
 #m-account :is(.ac-form,.lc-form .prow){display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:12px 0 16px}
 #m-account .ac-form[hidden]{display:none}
-#m-account :is(.ac-form,.lc-form .prow) label{flex:1 0 100%}
+#m-account .lc-form .prow label{flex:1 0 100%}
+#m-account .ac-form button{flex:1 0 100%}
+#m-account #account-legal{justify-content:center;text-align:center;margin-top:16px}
+/* The two actions behind "Manage account" (#3260): one row each, as wide as the card. */
+.ac-manage .actions{margin:0;padding:10px 12px}
+.ac-manage .actions[hidden]{display:none}
+.ac-manage .actions .left{flex:1 1 100%}
+.ac-manage .actions .left > button{width:100%}
+#account-manage{margin-top:16px}
 #m-account :is(.ac-form input,.lc-form input){flex:1 1 200px;min-width:0;max-width:none}
 #account-vis > .strip-opt{flex-basis:0}
 @container app-viewport (max-width:360px){#account-vis > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}
 #m-account .mute{margin:8px 4px;font-size:15px;font-weight:600;color:var(--text-hint)}
-.ac-foot{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:16px 0 0;padding-top:12px;border-top:2px dashed var(--panel-line)}
-.ac-foot .actions{margin:0;padding:0}
-.ac-foot .actions[hidden]{display:none}
-.ac-foot .actions:has(.dzbox:not([hidden])){flex:1 0 100%}
-.ac-foot .legal-links{margin:0}
 
 @media (max-width:640px){
   .me-hero{--fig:120px;min-height:140px;padding:8px 10px 8px 37%}
-  .ac-pitch{left:41%;right:12px;top:16px;gap:9px}
-  .me-name,.ac-pitch h3{font-size:22px}
+  .me-name{font-size:22px}
   .me-hero .beach-figure{left:1%}
-  .ac-hero .beach-figure{left:3%}
   .pform{flex-direction:column;align-items:stretch}
   .pform-face{width:auto}
-  .ac-hero{height:178px;--fig:124px}
   .ac-row{padding-inline:12px}
-  .ac-foot .legal-links{flex:1 0 100%}
 }
 @media (max-width:360px){
   .me-hero{--fig:98px;padding-left:34%}
@@ -128,6 +123,4 @@
   .me-name{font-size:20px}
   .pform{margin:4px 0 8px}
   .pform-face{--fig:124px;width:150px;height:150px}
-  .ac-hero{height:118px;--fig:102px;margin-bottom:10px}
-  .ac-pitch{left:24%;right:12px;top:9px;gap:6px}
 }

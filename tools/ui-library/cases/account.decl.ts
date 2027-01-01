@@ -45,6 +45,8 @@ export const obligations: readonly Obligation[] = [
   ...([['account', 'account-session', 'anonymous'], ['admin', 'admin-status', 'ready']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   ...([['collection-summary', 'save-conflict', 'selection'], ['save-conflict', 'save-conflict', 'selection'], ['login-code', 'account-code', 'code-field'], ['sign-out-others', 'account-sign-out-others', 'code']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at('src/ui/screens/defs.ts', 'screen:m-account', 'account window', ['anonymous', 'player', 'tagged'], ['account-session']),
+  at(`${C}fold.ts`, 'ui-module', 'folded card (#3260)', ['request'], ['account-deletion']),
+  at(`${C}fold.ts`, 'control:button.menu-card', 'title line that opens and closes', ['request'], ['account-deletion']),
   at(A, 'control:input#account-email', 'email field', ['anonymous', 'disabled', 'busy'], ['account-session', 'account-busy']),
   at(A, 'control:button#account-send', 'submit button', ['anonymous', 'invalid-link-form', 'busy'], ['account-session', 'account-busy']),
   at(A, 'control:button#account-tag-copy', 'copy own player tag', ['tagged'], ['account-session']),

@@ -1,4 +1,6 @@
 /* The zoom percentage changes in place: tabular digits keep its width steady (#2020). */
 #settings-zoom-value{font-variant-numeric:tabular-nums}
-#settings-legal{margin:0 0 0 auto}
+/* The second card of a tab, and the two legal pages below the last one (#3260). */
+.settings-gap{margin-top:var(--space-3)}
+#settings-legal{justify-content:center;text-align:center;margin-top:var(--space-3)}
 #settings-bindings-warn{margin-top:var(--space-3)}

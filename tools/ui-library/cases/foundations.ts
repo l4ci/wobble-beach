@@ -269,13 +269,13 @@ export const foundations: LibraryCase[] = [
     sources: [{ file: 'src/ui/components/setting-card.ts', symbol: 'sectionHeading', selector: '.section-head' }, style('components/setting-card.css', '.section-head')],
 
     capabilities: 'Production CSS and i18n; DOM only.',
-    expectations: [{ state: 'default', selector: '[data-state="default"] h2.section-head', text: () => t('screens.settings.about') },
+    expectations: [{ state: 'default', selector: '[data-state="default"] h2.section-head', text: () => t('screens.settings.display') },
       { state: 'help', selector: '[data-state="help"] .section-title .helpbtn' }, { state: 'long', selector: '[data-state="long"] .section-title > h3.section-head' }],
     async mount({ card }) {
       const [{ sectionHeading }, { applyI18n }, { mountHelpTip }] = await Promise.all([import('../../../src/ui/components/setting-card'), import('../../../src/ui/i18n-dom'), import('../../../src/ui/components/help-tip')]);
       const root = specimen(card, 'Section heading');
-      html(root, `<div data-state="default">${sectionHeading('screens.settings.about')}</div>`
-        + `<div data-state="help">${sectionHeading('screens.settings.about', { helpId: 'lib-section-help' })}</div>`
+      html(root, `<div data-state="default">${sectionHeading('screens.settings.display')}</div>`
+        + `<div data-state="help">${sectionHeading('screens.settings.display', { helpId: 'lib-section-help' })}</div>`
         + `<div data-state="long" style="width:260px">${sectionHeading('screens.settings.puristQuestion', { level: 3, helpId: 'lib-section-long' })}</div>`);
       applyI18n(root);
       for (const id of ['#lib-section-help', '#lib-section-long']) mountHelpTip(root.querySelector<HTMLElement>(id)!, { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });

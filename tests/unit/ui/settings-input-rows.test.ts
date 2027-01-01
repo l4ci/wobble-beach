@@ -283,7 +283,7 @@ describe('settings tabs (#1101)', () => {
   it.each([
     ['general', ['c-lang', 'c-purist']],
     ['input', ['c-devs', 'r-tj', 'settings-tilt', 'r-vib', 'r-tf', 'r-ta']],
-    ['display', ['c-fx', 'c-gimmicks', 'c-fps']],
+    ['display', ['c-graphics', 'settings-fx', 'c-gimmicks', 'c-fps']],
     ['sound', ['c-sound', 'settings-volume-row', 'settings-ambience-volume-row', 'settings-music-volume-row', 'settings-ui-volume-row', 'c-point-sound']],
   ])('%s panel holds its controls', (panel, rows) => {
     const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
@@ -293,8 +293,9 @@ describe('settings tabs (#1101)', () => {
   it('puts every row into a card (#3074)', () => {
     const markup = render(['mouse'], { hasTilt: false, hasCoarse: false }).html();
     expect(markup.match(/class="row(?=[ "])(?! card-row)[^"]*"/g)).toBeNull();
-    expect(markup.match(/class="menu-card"/g)).toHaveLength(5);   // General has two, the other tabs one each
-    expect(markup).toContain('<h2 class="section-head" data-i18n="screens.settings.about">');
+    expect(markup.match(/class="menu-card"/g)).toHaveLength(6);   // General and Display have two, Input and Sound one each
+    expect(markup.indexOf('id="settings-legal"')).toBeGreaterThan(markup.indexOf('id="settings-version"'));   // below the last card (#3260)
+    expect(markup.indexOf('id="settings-legal"')).toBeLessThan(markup.indexOf('id="s-input"'));
   });
 
   it('links each tab to its panel and each panel back to its tab', () => {
@@ -323,31 +324,49 @@ describe('Display grouping (#1625)', () => {
     const buttons = (id: string) => d.get(id).children as { className: string; textContent: string; disabled: boolean; click(): void; getAttribute(k: string): string | null }[];
     return { d, session, fx, screen, buttons, saveSettings };
   }
-  it('groups only the five graphics chips, before named Gimmicks and FPS switches', () => {
+  const FIVE = ['clouds', 'sun', 'sea', 'shadows', 'particles'] as const;
+  const pressed = (f: ReturnType<typeof mount>) => f.buttons('c-graphics').map(b => b.getAttribute('aria-pressed') === 'true');
+
+  it('asks one question about the graphics and keeps the other switches apart', () => {
     const f = mount();
-    expect(f.buttons('c-fx').map(b => b.textContent.replace('✓ ', ''))).toEqual(['Wolken', 'Sonne', 'Meer', 'Schatten', 'Partikel']);
+    expect(f.buttons('c-graphics').map(b => b.textContent)).toEqual(['Voll', 'Reduziert', 'Eigene Wahl']);
     const html = f.d.html();
     expect(html).toContain('data-i18n="screens.settings.graphics"');
-    expect(html).not.toContain('screens.settings.extras');
-    expect(html.indexOf('id="c-fx"')).toBeLessThan(html.indexOf('id="c-gimmicks"'));
-    expect(html.indexOf('id="c-gimmicks"')).toBeLessThan(html.indexOf('id="c-fps"'));
-    expect(html.indexOf('id="c-fps"')).toBeLessThan(html.indexOf('id="c-shake"'));
-    expect(html).toContain('data-i18n="screens.settings.fx.screenShake"');
-    for (const key of ['gimmicks', 'fps', 'shake']) {
+    const order = ['c-graphics', ...FIVE.map(k => 'c-fx-' + k), 'c-shake', 'c-gimmicks', 'c-fps'].map(id => html.indexOf(`id="${id}"`));
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    for (const key of [...FIVE.map(k => 'fx-' + k), 'gimmicks', 'fps', 'shake']) {
       const b = f.buttons('c-' + key)[0];
       expect(b.className).toBe('swt');
       expect(b.getAttribute('role')).toBe('switch');
       expect(b.getAttribute('aria-labelledby')).toBe('l-' + key);
     }
   });
-  it('keeps the loaded choices, and every control changes only its own flag and saves', () => {
+  it('reads a stored mix as the own choice and writes nothing when opened', () => {
+    const f = mount(), before = { ...f.fx };
+    expect(pressed(f)).toEqual([false, false, true]);
+    expect(f.d.get('settings-fx').hidden).toBe(false);
+    expect(f.fx).toEqual(before);
+    expect(f.saveSettings).not.toHaveBeenCalled();
+  });
+  it.each([[0, true], [1, false]] as const)('answer %i sets the five effects to %s and nothing else', (index, on) => {
+    const f = mount(), before = { ...f.fx };
+    f.buttons('c-graphics')[index].click();
+    expect(f.fx).toEqual({ ...before, ...Object.fromEntries(FIVE.map(k => [k, on])) });
+    expect(f.saveSettings).toHaveBeenCalledTimes(1);
+    expect(f.d.get('settings-fx').hidden).toBe(true);
+    // The own choice opens the switches without a change, and they stay open while all five agree.
+    f.buttons('c-graphics')[2].click();
+    expect(f.d.get('settings-fx').hidden).toBe(false);
+    expect(pressed(f)).toEqual([false, false, true]);
+    expect(f.saveSettings).toHaveBeenCalledTimes(1);
+  });
+  it('lets every switch change only its own flag and save', () => {
     const f = mount();
     const before = { ...f.fx };
-    expect(f.saveSettings).not.toHaveBeenCalled();
-    const keys = ['clouds', 'sun', 'sea', 'shadows', 'particles', 'gimmicks', 'fps', 'screenShake'] as const;
+    const keys = [...FIVE, 'gimmicks', 'fps', 'screenShake'] as const;
     keys.forEach((key, i) => {
       const previous = { ...f.fx };
-      (i < 5 ? f.buttons('c-fx')[i] : f.buttons('c-' + (key === 'screenShake' ? 'shake' : key))[0]).click();
+      f.buttons('c-' + (i < 5 ? 'fx-' + key : key === 'screenShake' ? 'shake' : key))[0].click();
       expect(f.fx).toEqual({ ...previous, [key]: !previous[key] });
     });
     expect(f.saveSettings).toHaveBeenCalledTimes(8);

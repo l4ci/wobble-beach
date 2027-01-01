@@ -29,9 +29,14 @@ async function mountKonto(fixture: FixtureContext, options: ServiceOptions): Pro
 const setView = (patch: Partial<Writable<AccountView>>) => (): void => { Object.assign(cur().accountView, patch); cur().render(); };
 const others = (stage: SignOutOthersView['stage'], problem: SignOutOthersView['problem'] = null) => setView({ busy: false, signOutOthers: { stage, problem } });
 const setSaves = (patch: Record<string, unknown>) => (): void => { Object.assign(cur().saves ?? {}, patch); cur().render(); };
+/** The cases whose controls live behind "Manage account" (#3260): they open it once. */
+const UNFOLDED: ReadonlySet<string> = new Set(['account-sign-out-others', 'account-deletion', 'account-deletion-status']);
 const account = (id: string, title: string, description: string, options: ServiceOptions, expectations: StateExpectation[]): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${NOTE}`, sources: kontoSources, owners: ['m-account'], expectations, obligations: kontoObligations,
-  capabilities: 'Real Account window; email validity uses the shared account rule; no network.', mount: fixture => mountKonto(fixture, options),
+  capabilities: 'Real Account window; email validity uses the shared account rule; no network.', mount: async fixture => {
+    await mountKonto(fixture, options);
+    if (UNFOLDED.has(id)) document.querySelector<HTMLButtonElement>('#account-manage-head')!.click();
+  },
 });
 
 const VIEW_STATUSES = ['idle', 'signed-out', 'sent', 'email', 'error', 'invalid-link', 'wrong-browser', 'wrong-code', 'code-locked', 'code-expired', 'unavailable', 'rate-limited', 'cloud-deleted'] as const;
@@ -102,8 +107,10 @@ const accountCases: LibraryCase[] = [
       : { state: status, selector: '#account-status', text: key(`account.status.${status}` as TextKey), act: setView({ status, busy: false }) })),
   account('account-session', 'Account · identity and invalid-link retry', 'Guest, player with and without a number, chosen board profile, admin, service disabled and the invalid-link retry form.', { account: 'signed-out', board: {} },
      [
-      { state: 'anonymous', selector: '#account-hero:not([hidden]) .ac-pitch p', text: key('account.guest.text'), absent: '#account-tag:not([hidden]), #account-who:not([hidden])', act: setView({ session: null, status: 'signed-out', enabled: true }) },
+      { state: 'anonymous', selector: '#account-hero:not([hidden]) .ac-hero .ac-pitch-text', text: key('account.guest.text'), absent: '#account-tag:not([hidden]), #account-who:not([hidden])', act: setView({ session: null, status: 'signed-out', enabled: true }) },
       { state: 'player', selector: '#account-identity', text: key('account.identity.signedIn', { email: EMAIL }), absent: '#account-tag:not([hidden])', act: setView({ session: PLAYER, status: 'idle', enabled: true }) },
+      { state: 'player', selector: '#account-manage-head[aria-expanded=false]', absent: '#account-manage-body:not([hidden])' },
+      { state: 'player', selector: '#account-hero:not([hidden]) .ac-own .me-name' },
       { state: 'tagged', selector: '#account-tag-value', text: 'Ada#4821', act: setView({ session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }) },
       { state: 'tagged', selector: '#account-tag-copy', role: 'button', text: key('account.tag.copy') },
       { state: 'tagged-chosen', selector: '#account-tag-value', text: 'Bo#4821', act: async () => { Object.assign(cur().accountView, { session: { ...PLAYER, tag: 4821 }, status: 'idle', enabled: true }); await cur().ctx.cloud!.board.choose('p-bo'); cur().render(); } },
@@ -170,6 +177,7 @@ const accountCases: LibraryCase[] = [
     ]),
   account('account-deletion', 'Account · deletion box stages', 'AccountDeleteModel stages: request (red link), sent, final confirmation, error, deleted; busy lock and hidden for a signed-out card.',
     { account: 'signed-in' }, [
+      { state: 'request', selector: '#account-manage-head[aria-expanded=true]', text: () => t('account.manage') + t('account.manage.sub') },
       { state: 'request', selector: '#account-del:not([hidden]):not(:disabled)', absent: '#account-del-box:not([hidden])' },
       { state: 'sent', selector: '#account-del-text', text: key('account.delete.sentText'), act: setView({ deletionStatus: 'sent' }) },
       { state: 'sent', selector: '#account-del-cancel', text: key('account.delete.hide'), absent: '#account-del-go:not([hidden])' },
