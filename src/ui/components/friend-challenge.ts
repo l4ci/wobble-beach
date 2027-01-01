@@ -3,6 +3,7 @@ import { dismissStack } from '../dismiss-stack';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../config/rules';
 import { applyI18n } from '../i18n-dom';
 import { keepControlFocus } from './chips';
+import { choiceStrip } from './choice-strip';
 import { mountRuleControls, ruleControlsHtml } from './rule-controls';
 import { resetButtonHtml, showCustomRules } from './custom-rule-controls';
 import { customRulePills, ruleChanges, rulePills } from './rule-pills';
@@ -24,6 +25,13 @@ export const CHALLENGE_MESSAGE: Record<Exclude<ChallengeView['state'], 'idle'>, 
   unavailable: 'screens.challenge.unavailable',
 };
 
+/** What a challenge in this state says; two against two has its own words for the offer and for "not possible". */
+export function challengeMessage(view: ChallengeView): string {
+  if (view.state === 'idle') return '';
+  const team = view.rules?.team && (view.state === 'incoming' || view.state === 'unavailable');
+  return t(team ? view.state === 'incoming' ? 'screens.challenge.incomingTeam' : 'screens.challenge.teamUnavailable' : CHALLENGE_MESSAGE[view.state], { name: view.name });
+}
+
 /** Mount once under #menu. Countdown renders keep buttons mounted and never move the player's focus. */
 export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi, now: () => number = () => performance.now()): { render(): void; dispose(): void } {
   const host = document.createElement('div');
@@ -34,6 +42,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
   host.innerHTML = `<section class="board narrow">
     <div class="ptitle"><h1 id="fc-title"></h1></div>
     <div class="board-body"><p id="fc-message" role="status" aria-live="polite"></p>
+      <span class="sr-only" id="fc-format-label" data-i18n="screens.challenge.format"></span><div id="fc-format"></div>
       <div id="fc-editor">${ruleControlsHtml('fc-rule-', 'fccu-')}</div>
       <div id="fc-rules" class="fc-rules rule-pills"></div><p id="fc-unranked"></p><p id="fc-countdown" aria-live="off"></p></div>
     <div class="actions board-foot">${resetButtonHtml('fccu-')}<button type="button" class="btn primary" id="fc-send"></button><button type="button" class="btn primary" id="fc-accept"></button>
@@ -45,7 +54,9 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
   const send = q<HTMLButtonElement>('fc-send');
   const draft: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
   const drawRules = mountRuleControls('fc-rule-', 'fccu-', draft, () => keepControlFocus(host, drawRules));
-  applyI18n(q('fc-editor'));
+  applyI18n(q('fc-editor')); applyI18n(q('fc-format-label'));
+  /** The chooser's pick (#3248): one against one with its rules, or two against two. */
+  let team = false;
   let previousState: ChallengeView['state'] = 'idle', handoff = false, guardUntil = 0;
   const blockedKeys = new Set<string>();
   let guardTimer: ReturnType<typeof setTimeout> | null = null;
@@ -91,7 +102,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     } });
   }
   send.addEventListener('click', () => {
-    if (challenges.view().state === 'choosing') act(() => challenges.confirm({ ...draft, custom: { ...draft.custom } }));
+    if (challenges.view().state === 'choosing') act(() => team ? challenges.confirmTeam() : challenges.confirm({ ...draft, custom: { ...draft.custom } }));
   });
   accept.addEventListener('click', () => {
     if (challenges.view().state === 'incoming' && !accept.disabled && now() >= guardUntil) act(() => challenges.accept());
@@ -128,6 +139,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
       // mountRuleControls captures this custom object: reset its fields, never replace it.
       Object.assign(draft, { turbo: false, setsMode: 1 });
       Object.assign(draft.custom, CUSTOM_DEFAULT);
+      team = false;
     }
     if (replacingOutgoing) {
       handoff = true; guardUntil = now() + 1000; blockedKeys.add('Enter'); blockedKeys.add(' ');
@@ -146,12 +158,18 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     q('fc-message').tabIndex = handoff ? 0 : -1;
     previousState = view.state;
     host.dataset.state = view.state;
-    if (view.state === 'idle') { hide(true); return; }
+    // An invitation from a room is shown by that room's list (#3248).
+    if (view.state === 'idle' || view.invited !== undefined) { hide(true); return; }
     write('fc-title', t('screens.challenge.title'));
-    write('fc-message', t(CHALLENGE_MESSAGE[view.state], { name: view.name }));
-    q('fc-editor').hidden = view.state !== 'choosing';
+    const pickTeam = view.state === 'choosing' && team;
+    write('fc-message', pickTeam ? t('screens.challenge.choosingTeam', { name: view.name }) : challengeMessage(view));
+    q('fc-format').hidden = view.state !== 'choosing';
+    if (view.state === 'choosing') choiceStrip(q('fc-format'), [{ value: false, label: t('screens.challenge.single') }, { value: true, label: t('menu.mode.2v2') }], team, next => {
+      team = next; keepControlFocus(host, render);
+    }, 'fc-format-label');
+    q('fc-editor').hidden = view.state !== 'choosing' || team;
     q('fc-rules').hidden = view.state === 'choosing';
-    if (view.state === 'choosing') drawRules(); else showCustomRules('fccu-', false);
+    if (view.state === 'choosing' && !team) drawRules(); else showCustomRules('fccu-', false);
     const changes = view.rules ? (view.rules.custom.on ? customRulePills(view.rules.custom) : ruleChanges(view.rules)) : [];
     const ruleMarkup = rulePills(changes.length ? changes : [{ label: t('menu.setup.standard') }]);
     if (q('fc-rules').innerHTML !== ruleMarkup) q('fc-rules').innerHTML = ruleMarkup;

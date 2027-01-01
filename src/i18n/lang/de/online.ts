@@ -13,6 +13,7 @@ export const deOnline = {
   'online.title': 'Online',
   'online.create.title': 'Raum erstellen',
   'online.create.go': 'Raum erstellen',
+  "online.create.team": "2 gegen 2 mit Freund",
   'online.spectators': 'Zuschauer',
   'online.spectators.friends': 'Freunde',
   'online.spectators.none': 'Keine',

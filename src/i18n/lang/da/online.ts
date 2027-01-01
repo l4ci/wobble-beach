@@ -13,6 +13,7 @@ export const daOnline = {
   'online.title': "Online",
   'online.create.title': "Opret rum",
   'online.create.go': "Opret rum",
+  "online.create.team": "2 mod 2 med en ven",
   'online.spectators': 'Tilskuere',
   'online.spectators.friends': 'Venner',
   'online.spectators.none': 'Ingen',

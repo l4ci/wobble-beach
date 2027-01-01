@@ -146,6 +146,8 @@ const backFromQuests = (from: string | null, path: string): boolean => from === 
 
 /** Navigating away from a pre-match room closes its connection; Settings, Account, Quests and the room's own pages keep it. */
 function leavesRoomOnNavigation(f: NavFacts, path: string, sameRoom: boolean): boolean {
+  // The friends list of a code room leads to the friends screen to find a friend (#3248).
+  if (path === screenMeta('m-friends').path && !f.conn.quick) return false;
   return f.conn.phase !== 'idle' && !f.bracketMatch && !f.runnerLive && !KEEPS_ROOM.includes(path) && !(sameRoom && (path === '/play/online' || !path)) && !backFromQuests(f.visible, path);
 }
 

@@ -13,6 +13,7 @@ export const frOnline = {
   "online.title": "En ligne",
   "online.create.title": "Créer un salon",
   "online.create.go": "Créer un salon",
+  "online.create.team": "2 contre 2 avec un ami",
   'online.spectators': 'Spectateurs',
   'online.spectators.friends': 'Amis',
   'online.spectators.none': 'Aucun',

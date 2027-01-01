@@ -14,6 +14,7 @@ export const enOnline = {
   'online.title': 'Online',
   'online.create.title': 'Create room',
   'online.create.go': 'Create room',
+  "online.create.team": "2v2 with a friend",
   'online.spectators': 'Spectators',
   'online.spectators.friends': 'Friends',
   'online.spectators.none': 'None',

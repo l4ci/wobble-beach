@@ -232,4 +232,9 @@ export const plScreens = {
   "screens.challenge.cancelled": "Wyzwanie anulowane.",
   "screens.challenge.rateLimited": "Za dużo wyzwań. Spróbuj ponownie za minutę.",
   "screens.challenge.unavailable": "To wyzwanie nie jest teraz możliwe.",
+  "screens.challenge.format": "Rodzaj meczu",
+  "screens.challenge.single": "1 na 1",
+  "screens.challenge.choosingTeam": "Wy dwoje i dwa boty. Strony wybieracie razem w pokoju.",
+  "screens.challenge.incomingTeam": "2 na 2 z graczem {name}?",
+  "screens.challenge.teamUnavailable": "2 na 2 z graczem {name} nie jest teraz możliwe. Może trzeba tam odświeżyć grę.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

@@ -12,6 +12,7 @@ export const itOnline = {
   'online.title': 'Online',
   'online.create.title': 'Crea stanza',
   'online.create.go': 'Crea stanza',
+  "online.create.team": "2 contro 2 con un amico",
   'online.spectators': 'Spettatori',
   'online.spectators.friends': 'Amici',
   'online.spectators.none': 'Nessuno',

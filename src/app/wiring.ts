@@ -112,7 +112,7 @@ export function wire(core: AppCore): Wired {
     visible: () => !document.hidden && !invites.offer(), inMatch: () => inMatch(core.host.app), now: () => Date.now(),
     send: message => account.presence.sendChallenge(message),
     // With messages (#3210) a friend whose game is closed can be invited too; the server says no when it cannot reach them.
-    poll: account.friends.poll,
+    poll: account.friends.poll, level: () => core.host.S.level,
     room: () => waitingRoom(onlineView(core.host.S)),
     changed: () => {
       const closing = challenges.view().state === 'idle';
@@ -120,6 +120,7 @@ export function wire(core: AppCore): Wired {
       if (!closing) challengePrompt?.render();
       if (profileScreensSlot.bound && !profileScreensSlot.ref.friendsScreen.el.hidden) profileScreensSlot.ref.friendsScreen.render();
       if (closing) challengePrompt?.render();
+      if (menuScreensSlot.bound && !menuScreensSlot.ref.onlineStatus.el.hidden) menuScreensSlot.ref.onlineStatus.render();
     },
     start: room => {
       challenges.dismiss();

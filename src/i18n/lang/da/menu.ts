@@ -79,6 +79,7 @@ export const daMenu = {
   'menu.online.title': 'Online',
   'menu.online.quick': 'Hurtigkamp',
   'menu.online.friend': 'Inviter en ven',
+  "menu.online.2v2Tag": "Med ven",
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',

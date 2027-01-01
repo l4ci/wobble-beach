@@ -21,6 +21,7 @@ const HTML = `<div id="m-online" class="cv menu-style" hidden>
         ${sectionHeading('online.create.title')}
         ${ruleControlsHtml('ol-', 'olcu-')}
         <div class="ol-go" id="ol-go">${resetButtonHtml('olcu-')}<button class="btn primary" id="ol-create" data-i18n="online.create.go"></button></div>
+        <button class="btn ol-team" id="ol-team" data-i18n="online.create.team"></button>
       </div>
       <div class="olcard" id="ol-join-card">
         ${sectionHeading('online.join.title')}
@@ -75,6 +76,11 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const showStatus = (): void => ctx.screens.onlineStatus.open('lobby');
   $('ol-create').addEventListener('click', () => {
     ctx.actions.online.host({ ...rules, custom: { ...custom } });
+    showStatus();
+  });
+  // Two against two is played with a friend (#3248): the room opens at once, its level and places are chosen there.
+  $('ol-team').addEventListener('click', () => {
+    ctx.actions.online.hostTeam();
     showStatus();
   });
   join.addEventListener('click', () => {

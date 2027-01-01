@@ -75,6 +75,7 @@ export const esMenu = {
   'menu.online.title': 'En línea',
   'menu.online.quick': 'Partido rápido',
   'menu.online.friend': 'Invitar a un amigo',
+  "menu.online.2v2Tag": "Con amigo",
   'menu.online.ranked': 'Ranked',
   'menu.online.rankedClassic': 'Classic',
   'menu.online.rankedTurbo': 'Turbo',

@@ -79,11 +79,11 @@ describe('the PLAY panel (#3084)', () => {
     p.router.show('m-sub');
     expect([p.tab(), p.chosen()]).toEqual(['online', ['oc-team']]);
   });
-  it('has tags for the place on Ranked and the next opponent on Career, and no other (AC-4)', () => {
+  it('has tags for Ranked place, 2v2 with a friend (#3248) and the next Career opponent, and no other (AC-4)', () => {
     const p = panel({ board: { me: { state: 'listed', row: { rank: 42 } } } });
     const tags = p.el.querySelectorAll('.mode-tag').filter(n => !n.hidden);
-    expect(tags.map(n => n.parent!.id)).toEqual(['oc-ranked', 'mode-career']);
-    expect(tags.every(n => n.textContent !== '')).toBe(true);
+    expect(tags.map(n => n.parent!.id)).toEqual(['oc-ranked', 'oc-team', 'mode-career']);
+    expect(tags.filter(n => n.parent!.id !== 'oc-team').every(n => n.textContent !== '')).toBe(true);   // 2v2's is a text of the language file
   });
   it.each<[PlayTile, string]>([['quick', 'online'], ['ranked', 'online'], ['friend', 'online'], ['cup', 'online'], ['2v2-room', 'online'], ['2v2', 'two'], ['2v2-solo', 'solo'], ['bot', 'solo'], ['career', 'solo'], ['run', 'solo'], ['bots', 'solo'], ['2p', 'two'], ['tournament', 'two']])('opens on the last played mode: %s (AC-5)', (last, tab) => {
     const p = panel({ last });

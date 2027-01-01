@@ -109,6 +109,29 @@ describe('3248 invitations to two against two and from a room', () => {
     expect(r.service.view().state).toBe('idle');
   });
 
+  it('marks an invitation from a room, and its answer goes with the room', () => {
+    const r = inRoom(); r.service.invite(ID); r.pending();
+    expect(r.service.view()).toMatchObject({ state: 'waiting', invited: ID });
+    r.service.receive({ t: 'challenge-ended', id: 'send-1', reason: 'declined' });
+    expect(r.service.view()).toMatchObject({ state: 'declined', invited: ID });
+    r.room(null);
+    expect(r.service.view()).toEqual({ state: 'idle', name: '', seconds: 0 });
+  });
+
+  it('keeps a draft from the friends list unmarked and sends the standard team room', () => {
+    const r = rig(); r.service.connected(true); r.service.receive({ t: 'challenge-teams' });
+    r.service.send(ID); r.service.confirmTeam();
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: '3201' }]);
+    expect(r.service.view()).not.toHaveProperty('invited');
+  });
+
+  it('says that two against two is not possible, and sends no one against one, to a server without it', () => {
+    const r = rig(); r.service.connected(true);
+    r.service.send(ID); r.service.confirmTeam();
+    expect(r.sent).toEqual([]);
+    expect(r.service.view()).toMatchObject({ state: 'unavailable', rules: { team: expect.anything() } });
+  });
+
   it('invites from nowhere else', () => {
     const r = inRoom(); r.room(null);
     expect(r.service.canInvite(ID)).toBe(false);

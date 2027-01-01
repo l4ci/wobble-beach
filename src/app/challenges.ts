@@ -25,6 +25,8 @@ export interface ChallengeDeps {
   start(room: ChallengeRoom): void;
   /** `waitingRoom`, now. Absent: nobody invites from a room. */
   room?(): WaitingRoom | null;
+  /** The bot level a team challenge from the friends list plays with. */
+  level?(): number;
   /** Reads the friends list, for an offer that came before it. */
   poll?(): void;
 }
@@ -42,6 +44,8 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   const copyRules = (r: RuleInputs): RuleInputs => ({ ...r, mode: 'online', custom: { ...r.custom } });
   /** The server said it knows two against two; and the code of the room the pending invitation was sent from. */
   let teams = false, from: string | null = null;
+  /** The friend an invitation from a room went to: the room's row shows its state, no dialog. */
+  let invited: string | null = null;
   let ready = false, id: string | null = null, publicId: string | null = null, deadline = 0, cancelPending = false;
   /** An offer that arrived before the friends list did (a tap on a message opens the game anew, #3210). */
   let early: { message: Extract<ChallengeServerMsg, { t: 'challenge-offer' }>; at: number } | null = null;
@@ -59,12 +63,13 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   };
   const canChallenge = (who: string): boolean => available() && !active() && !!player(who) && invitable(who);
   function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
-    view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}) };
+    view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}), ...(invited && state !== 'idle' ? { invited } : {}) };
     d.changed();
   }
   function end(state: ChallengeView['state']): void {
     const displayRules = state === 'idle' ? null : rules;
     id = null; publicId = null; deadline = 0; cancelPending = false; rules = null; from = null;
+    if (state === 'idle') invited = null;
     show(state, state === 'idle' ? '' : view.name, 0, displayRules);
   }
   function send(message: ChallengeClientMsg): boolean {
@@ -91,7 +96,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   }
   function propose(to: string, name: string, draft: RuleInputs): void {
     const next = outgoing(draft);
-    if (!next) { end('unavailable'); return; }
+    if (!next) { rules = copyRules(draft); end('unavailable'); return; }
     rules = copyRules(next.rules);
     deadline = d.now() + CHALLENGE_TIMEOUT_MS;
     show('sending', name, CHALLENGE_TIMEOUT_MS / 1_000);
@@ -109,12 +114,12 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     invite(who) {
       const room = waiting();
       if (!room || !canInvite(who)) return;
-      publicId = who; id = null; from = room.code;
+      publicId = who; id = null; from = room.code; invited = who;
       propose(who, player(who)!.name, room.rules);
     },
     send(who) {
       if (!canChallenge(who)) return;
-      publicId = who; id = null;
+      publicId = who; id = null; invited = null;
       rules = copyRules(QUICK_RULES);
       show('choosing', player(who)!.name);
     },
@@ -122,6 +127,9 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
       if (view.state !== 'choosing' || !publicId) return;
       if (!available() || !player(publicId) || !invitable(publicId)) { end('unavailable'); return; }
       propose(publicId, view.name, draft);
+    },
+    confirmTeam() {
+      svc.confirm(teamRoomRules(d.level?.() ?? 1));
     },
     accept() {
       if (view.state !== 'incoming' || !id || !available()) return;
@@ -165,6 +173,8 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
         early = null;
         svc.receive({ ...message, serverTime: message.serverTime + (d.now() - at) });
       }
+      // A room invitation's answer stands in the room's list: it goes with the room.
+      if (invited !== null && view.state !== 'idle' && !active() && !waiting()) end('idle');
       if (!active()) return;
       if (!available()) {
         const own = d.friends().ownPresence;
@@ -206,7 +216,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           if (!offered) { send({ t: 'challenge-answer', id: message.id, accept: false }); return; }
           // The winning incoming rules replace an unsent draft or the unacknowledged crossed send.
           rules = copyRules({ ...offered, mode: 'online' });
-          cancelPending = false; from = null;
+          cancelPending = false; from = null; invited = null;
           id = message.id; publicId = message.publicId;
           deadline = d.now() + Math.max(0, Math.min(CHALLENGE_AWAY_TIMEOUT_MS, message.expiresAt - message.serverTime));
           show('incoming', friend.name, remaining());

@@ -1,7 +1,9 @@
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { decl } from './friends.decl';
 export { order } from './friends.decl';
-import type { FixtureContext, LibraryCase, Mutable } from '../types';
+import type { FixtureContext, LibraryCase, StateExpectation, Mutable } from '../types';
+import { onlineTeam } from '../../../src/config/team';
+import { TEAM_VERSION } from '../../../src/sim/tower-port';
 import { cardRoot } from '../case-setup';
 import { FRIEND_REQUESTS_IN_LIST_MAX, type FriendPlayer, type FriendSearchRow, type FriendRow, type FriendsReply } from '@wobble/shared/protocol';
 import type { FriendSearchResult, FriendsView } from '../../../src/ui/contracts/friends';
@@ -97,7 +99,7 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
     view: () => ({ state: 'idle', name: '', seconds: 0 }),
     canChallenge: id => eligibility.value && view.presence?.[id] === 'online' && !!view.reply?.friends.some(p => p.publicId === id),
     send: id => { eligibility.value = false; fixture.emit({ name: 'challenge.send', value: id }); handle.render(); },
-    confirm: rules => fixture.emit({ name: 'challenge.confirm', value: rules }),
+    confirm: rules => fixture.emit({ name: 'challenge.confirm', value: rules }), confirmTeam: () => fixture.emit({ name: 'challenge.confirmTeam' }),
     canTeam: () => false, canInvite: () => false, invite: id => fixture.emit({ name: 'challenge.invite', value: id }),
     accept: () => fixture.emit({ name: 'challenge.accept' }), decline: () => fixture.emit({ name: 'challenge.decline' }),
     cancel: () => fixture.emit({ name: 'challenge.cancel' }), dismiss: () => fixture.emit({ name: 'challenge.dismiss' }),
@@ -314,6 +316,14 @@ const challengeState = (state: ChallengeView['state'], seconds = 20, custom = fa
   Object.assign(liveChallenge.view, { state, name: 'Ada', seconds, rules: custom ? { ...CUSTOM_CHALLENGE, custom: { ...CUSTOM_CHALLENGE.custom } } : undefined }); liveChallenge.render();
   if (state === 'choosing' && custom) document.querySelectorAll<HTMLButtonElement>('#fc-rule-rules button')[1].click();
 };
+/** Two against two (#3248): the chooser with it picked, the friend's prompt, and the message when it cannot be sent. */
+const teamState = (state: 'choosing' | 'incoming' | 'unavailable') => (): void => {
+  challengeState(state)();
+  if (!liveChallenge) return;
+  if (state === 'choosing') { document.querySelector<HTMLButtonElement>('#fc-format .strip-opt:nth-child(2)')!.click(); return; }
+  liveChallenge.view.rules = { ...CUSTOM_CHALLENGE, custom: { ...CUSTOM_DEFAULT }, team: onlineTeam(TEAM_VERSION, { seats: [2, 0], level: 1 }) };
+  liveChallenge.render();
+};
 const CHALLENGE_CASE_STATES: readonly [string, ChallengeView['state'], number, boolean?, ('choosing' | 'sending')?][] = [
   ['incoming-guarded', 'incoming', 20, true, 'choosing'], ['incoming-crossed-guarded', 'incoming', 20, true, 'sending'],
   ['rules-standard', 'choosing', 0], ['rules-custom', 'choosing', 0, true], ['incoming-custom', 'incoming', 20, true], ['waiting-custom', 'waiting', 20, true],
@@ -334,7 +344,11 @@ const challengeCase: LibraryCase = {
     { file: 'src/ui/components/rule-pills.ts', symbol: 'rulePills', selector: '#fc-rules .pill' },
   ],
   capabilities: 'Canonical production component, rule pills, modal focus and dismissal stack; controlled challenge service.',
-  expectations: CHALLENGE_CASE_STATES.flatMap(([state, phase, seconds, custom, guarded]) => [
+  expectations: [
+    { state: 'rules-team', selector: '#fc-format .strip-opt:nth-child(2)[aria-pressed="true"]', absent: '#fc-editor:not([hidden])', act: teamState('choosing') },
+    { state: 'incoming-team', selector: '#fc-message', text: () => t('screens.challenge.incomingTeam', { name: 'Ada' }), act: teamState('incoming') },
+    { state: 'team-unavailable', selector: '#fc-message', text: () => t('screens.challenge.teamUnavailable', { name: 'Ada' }), act: teamState('unavailable') },
+    ...CHALLENGE_CASE_STATES.flatMap<StateExpectation>(([state, phase, seconds, custom, guarded]) => [
     { state, selector: phase === 'idle' ? '#friend-challenge[hidden]' : `#friend-challenge[data-state="${phase}"]:not([hidden])`, act: challengeState(phase, seconds, custom, guarded) },
     ...(phase === 'idle' ? [] : [
       ...(phase === 'choosing' ? [{ state, selector: '#fc-editor:not([hidden])' }] : [{ state, selector: '#fc-rules .pill', ...(custom ? {} : { text: key('menu.setup.standard') }) }]),
@@ -357,7 +371,8 @@ const challengeCase: LibraryCase = {
     ] : phase === 'idle' ? [] : [
       { state, selector: '#fc-dismiss:not([hidden])', text: key('screens.common.close') },
     ]),
-  ]),
+    ]),
+  ],
   async mount(fixture) {
     const { mountFriendChallenge } = await import('../../../src/ui/components/friend-challenge');
     const { card } = fixture;
@@ -373,6 +388,7 @@ const challengeCase: LibraryCase = {
       canTeam: () => false, canInvite: () => false, invite: () => change('sending', 'challenge.invite'),
       send: () => change('choosing', 'challenge.send'),
       confirm: rules => { view.rules = { ...rules, custom: { ...rules.custom } }; change('waiting', 'challenge.confirm'); },
+      confirmTeam: () => change('waiting', 'challenge.confirmTeam'),
       accept: () => change('accepted', 'challenge.accept'),
       decline: () => change('idle', 'challenge.decline'),
       cancel: () => change('idle', 'challenge.cancel'),
@@ -387,6 +403,8 @@ const challengeCase: LibraryCase = {
     card.append(incoming); incoming.addEventListener('click', () => { view.state = 'incoming'; view.seconds = 20; view.rules = CUSTOM_CHALLENGE; render(); });
     trigger.addEventListener('click', () => { view.state = 'incoming'; view.seconds = 20; render(); });
     const requested = new URLSearchParams(location.search).get('state');
+    const team = { 'rules-team': 'choosing', 'incoming-team': 'incoming', 'team-unavailable': 'unavailable' } as const;
+    if (requested && requested in team) teamState(team[requested as keyof typeof team])();
     const selected = CHALLENGE_CASE_STATES.find(([state]) => state === requested);
     if (selected) challengeState(selected[1], selected[2], selected[3], selected[4])();
   },

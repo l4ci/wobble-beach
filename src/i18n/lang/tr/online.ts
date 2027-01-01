@@ -13,6 +13,7 @@ export const trOnline = {
   "online.title": "Online",
   "online.create.title": "Oda kur",
   "online.create.go": "Oda kur",
+  "online.create.team": "Arkadaşla 2’ye 2",
   'online.spectators': 'İzleyiciler',
   'online.spectators.friends': 'Arkadaşlar',
   'online.spectators.none': 'Yok',

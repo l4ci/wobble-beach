@@ -184,6 +184,10 @@ describe('destination apply', () => {
     expect(kinds(step(state(), apply(at('#/profile')), { conn: waiting(), runnerLive: true }).effects)).not.toContain('leave-room');
     expect(kinds(step(state(), apply(at('#/profile')), { conn: idle }).effects)).not.toContain('leave-room');
   });
+  it('keeps a code room on the way to the friends screen, and ends a quick search there (#3248)', () => {
+    expect(kinds(step(state(), apply(at('#/friends')), { conn: waiting() }).effects)).not.toContain('leave-room');
+    expect(kinds(step(state(), apply(at('#/friends')), { conn: { ...waiting(), quick: true } }).effects)).toContain('leave-room');
+  });
   it('treats the step back from Quests to the list that opened it as no departure', () => {
     for (const p of ['', '/match/bot/pause']) expect(kinds(step(state(), apply(at(`#${p}`)), { conn: waiting('WXYZ'), visible: 'm-quests-screen' }).effects)).not.toContain('leave-room');
     expect(kinds(step(state(), apply(at('#/profile')), { conn: waiting(), visible: 'm-quests-screen' }).effects)).toContain('leave-room');

@@ -14,6 +14,7 @@ export const plOnline = {
   'online.title': "Online",
   'online.create.title': "Utwórz pokój",
   'online.create.go': "Utwórz pokój",
+  "online.create.team": "2 na 2 ze znajomym",
   'online.spectators': 'Widzowie',
   'online.spectators.friends': 'Znajomi',
   'online.spectators.none': 'Brak',

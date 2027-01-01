@@ -49,5 +49,8 @@ describe('what the board says for the room', () => {
     expect(roomStatus(view(gone))).toMatchObject({ canRetry: true, canQuickInstead: false });
     expect(roomStatus(view({ ...gone, role: 'guest' })).canRetry).toBeUndefined();
   });
+  it('waits in a room reserved by an invitation without asking to hand out a code (#3248)', () => {
+    expect(roomStatus(view({ phase: 'waiting', code: '', privateRoom: true }))).toEqual({ title: 'Waiting for the other player', spinning: false });
+  });
   it('leaves the words for another version alone', () => { expect(roomStatus(view({ phase: 'failed', error: 'version' }))).toEqual({}); });
 });

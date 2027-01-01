@@ -75,6 +75,7 @@ export const frMenu = {
   "menu.online.title": "En ligne",
   "menu.online.quick": "Match rapide",
   "menu.online.friend": "Inviter un ami",
+  "menu.online.2v2Tag": "Entre amis",
   "menu.online.ranked": "Ranked",
   "menu.online.rankedClassic": "Classic",
   "menu.online.rankedTurbo": "Turbo",
