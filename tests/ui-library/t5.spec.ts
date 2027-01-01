@@ -269,8 +269,8 @@ async function buttonBoxes(page: Page, id: string, state: string, selectors: rea
     });
   }));
 }
-test('game over: Exit and the primary button match the pause footer buttons in font, size and padding', async ({ page }) => {
-  const [secondary, primary] = await buttonBoxes(page, 'pause-actions', 'resume', ['#p-main', '#p-resume']);
+test('game over: Exit and the primary button match the online end footer buttons in font, size and padding', async ({ page }) => {
+  const [secondary, primary] = await buttonBoxes(page, 'online-end', 'rematch-available', ['#oe-leave', '#oe-rematch']);
   // The side action is a round icon button (#3253): as high as the main button, its words the name only.
   expect([primary.height, secondary.height, secondary.fontSize]).toEqual([48, 48, '0px']);
   for (const [mode, ids] of [['bot', ['#go-exit', '#go-new']], ['2p', ['#go-exit', '#go-new']], ['tournament', ['#go-plan']]] as const) {

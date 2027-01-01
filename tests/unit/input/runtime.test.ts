@@ -617,3 +617,13 @@ describe('text fields in a menu', () => {
     expect(menuKey).not.toHaveBeenCalled(); expect(escape).not.toHaveBeenCalled();
   });
 });
+
+it('a focused button of a result board does not also start the next match (#3259)', () => {
+  const rt = setup();
+  const on = (matches: string) => ({ closest: (selector: string) => selector.includes(matches) ? {} : null, tagName: 'BUTTON' });
+  for (const code of ['Enter', 'NumpadEnter', 'Space']) for (const board of ['#gameover button', '#online-end button']) rt.emit('keydown', { code, target: on(board) });
+  expect(rt.host.startOrRestart).not.toHaveBeenCalled();
+  rt.emit('keydown', { code: 'Enter', target: on('no button') });
+  rt.emit('keydown', { code: 'Space', target: on('no button') });
+  expect(rt.host.startOrRestart).toHaveBeenCalledTimes(2);
+});

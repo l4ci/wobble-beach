@@ -19,6 +19,7 @@ import { ratingRowModel, renderRatingChange } from '../components/rating-change'
 import { rankedStart, type OnlineCardAccount } from '../components/online-card';
 import { boardHtml, setBoardTitle } from '../components/board';
 import { createBoardFocus } from '../board-focus';
+import { bindMatchFacts, resultBodyHtml } from '../components/result-board';
 import { rulePills } from '../components/rule-pills';
 import { friendRefusalText } from '../components/friend-action';
 import type { CupUi } from '../contracts/online-tournament';
@@ -137,21 +138,19 @@ export function onlineEndFriend(signedIn: boolean, publicId: string | null, outc
 }
 
 // The online end board (#1204 T11, mockup section I): on the game overlay host like the result board, no X (no neutral "go
-// back"). The ribbon names the result; the body holds the set score of a match played out, today's note line, an event's
-// rules, the rating row and the reward card; the footer the labelled buttons. The DOM keeps today's order (Rematch or New
+// back"). The ribbon names the result; the body is the one of components/result-board.ts (#3259), with today's note line, an
+// event's rules and the rating row before the reward card; the footer the main button and Leave as an icon. The DOM keeps today's order (Rematch or New
 // room first, the first Tab stop); CSS places Leave on the left (`.left`, as on the result board).
 const HTML = boardHtml({
-  id: 'online-end', titleKey: 'online.end.title.void', figures: true,
-  body: `<p class="oe-mode" id="oe-mode" hidden></p>
-      <div class="go-score" hidden></div>
-      <div class="go-notice" hidden></div>
-      <p class="go-stats" hidden></p>
-      <p class="onote" id="oe-note" hidden></p>
+  id: 'online-end', titleKey: 'online.end.title.void',
+  body: resultBodyHtml({ hidden: true,   /* until a match played out fills the score and facts */
+    before: '<p class="oe-mode" id="oe-mode" hidden></p>',
+    notes: `<p class="onote" id="oe-note" hidden></p>
       <div class="oe-event" hidden><p class="oe-event-name"></p><div class="rule-pills"></div></div>
-      <div class="rating" id="oe-rating" hidden></div>
-      <div class="awards"></div>
-      <p class="oe-friend" id="oe-friend-row" hidden><button type="button" class="btn" id="oe-friend"></button><span class="oe-friend-note" id="oe-friend-note" role="status"></span></p>
+      <div class="rating" id="oe-rating" hidden></div>`,
+    after: `<p class="oe-friend" id="oe-friend-row" hidden><button type="button" class="btn" id="oe-friend"></button><span class="oe-friend-note" id="oe-friend-note" role="status"></span></p>
       <div id="oe-perf" hidden></div>`,
+  }),
   foot: `<button type="button" class="btn primary" id="oe-rematch"></button>
       <button type="button" class="btn primary" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
       <div class="left"><button type="button" class="btn" id="oe-leave" data-foot-icon="exit" data-i18n="online.end.leave" data-i18n-title="online.end.leave"></button></div>`,
@@ -189,7 +188,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   const rating = el.querySelector<HTMLElement>('#oe-rating')!;
   const rankedMode = el.querySelector<HTMLElement>('#oe-mode')!;
   const newRoom = el.querySelector<HTMLButtonElement>('#oe-newroom')!;
-  const score = el.querySelector<HTMLElement>('.go-score')!, stats = el.querySelector<HTMLElement>('.go-stats')!;
+  const score = el.querySelector<HTMLElement>('.go-score')!, showFacts = bindMatchFacts(el);
   const drawFigures = createResultFigures(el), scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
   const event = el.querySelector<HTMLElement>('.oe-event')!, eventName = el.querySelector<HTMLElement>('.oe-event-name')!;
   const eventRules = el.querySelector<HTMLElement>('.rule-pills')!;
@@ -215,7 +214,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     activationPlaylist = undefined;
     return m.playlist ? consent !== null && sameEventPlaylist(m.playlist, consent) : consent === null;
   }
-  // The footer first (Rematch or New room, Leave last), then Add friend (#2326), which comes before it in the DOM.
+  // The footer first (Rematch or New room, then Leave), then the body: Add friend (#2326) and the match facts.
   const focus = createBoardFocus(el, '.board-foot button', '.board-body button');
   function render(): void {
     const m = model();
@@ -230,7 +229,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (scoreKey !== shownScore) {
       shownScore = scoreKey;
       score.innerHTML = played ? setScoreHtml(ctx.query.matchScore, ctx.query.matchOverview.maxSets) : ''; score.hidden = !played;
-      stats.innerHTML = played ? statsHtml(ctx.query.matchScore) : ''; stats.hidden = !played;
+      showFacts(played ? statsHtml(ctx.query.matchScore) : '');
     }
     const eventKey = m.event ? JSON.stringify(m.event) : '';
     if (eventKey !== shownEvent) {
@@ -241,6 +240,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     }
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
     renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating, online.conn.rankedMode));
+    el.classList?.toggle('rated', !rating.hidden);   // the sideways and short layouts of a rated end (styles/result.css)
     // The mode of a ranked match over its score (#2926); a server with one ranked mode names none.
     const modeText = online.conn.rankedMode ? `${t('menu.online.ranked')} ${modeName(online.conn.rankedMode)}` : '';
     if (rankedMode.textContent !== modeText) { rankedMode.textContent = modeText; rankedMode.hidden = !modeText; }
@@ -258,7 +258,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     if (newRoom.hidden === m.newRoom) newRoom.hidden = !m.newRoom;
     const roomLabel = t(m.playlist && ctx.query.online.playlist && m.playlist.weekId !== ctx.query.online.playlist.weekId ? 'event.playNew' : 'online.end.newRoom');
     if (newRoom.textContent !== roomLabel) newRoom.textContent = roomLabel;
-    drawFigures(ctx.query.matchOverview, m.winner, ctx.query.features.skins);
+    drawFigures(ctx.query.matchOverview, m.winner, ctx.query.features.skins, 'online');
     scoreFloor(played ? score : null, noticeRow);
     focus.settle();
   }

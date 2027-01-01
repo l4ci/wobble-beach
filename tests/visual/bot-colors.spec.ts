@@ -24,7 +24,8 @@ test('both bots roll their color at match start @desktop @mobile', async ({ page
   await page.evaluate(() => { Math.random = () => 0.999; });
   await page.locator('#m-play').click();
   await page.locator('#menubtn').click();
-  const colors = await page.locator('#p-overview strong').evaluateAll(nodes => nodes.map(node => getComputedStyle(node, '::before').backgroundColor));
+  // The ring around each figure carries the player's colour (#3259).
+  const colors = await page.locator('#p-overview .pause-avatar').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).borderTopColor));
   expect(new Set(colors)).toEqual(new Set(['rgb(255, 169, 198)', 'rgb(245, 185, 66)']));
 });
 
