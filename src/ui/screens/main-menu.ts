@@ -569,7 +569,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     ctx.actions.openInventory();
   }
   $('m-inv1').addEventListener('click', openWardrobe);
-  void import('./home-figure').then(({ mountHomeFigure }) => mountHomeFigure($('m-figure'),
+  const figure = $('m-figure');   // read now: the screen may be gone when the module arrives
+  void import('./home-figure').then(({ mountHomeFigure }) => mountHomeFigure(figure,
     () => { el.dataset.returnFocus = 'm-figure'; openWardrobe(); },
     () => { if (ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color'); }));
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab

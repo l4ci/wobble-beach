@@ -2,9 +2,7 @@ import { cameraTransform, homeTarget, HOME_BLOB_X, HOME_FIGURE, type HomeViewpor
 import { GROUND } from '../config/constants';
 
 /** Lays the button of the home's wobble (#3262) over the figure of the canvas. Not through `element`: its size must not wake the observer. */
-export function placeFigure(free: HomeViewport, root: HTMLElement, menuScale: number): void {
-  const el = document.querySelector<HTMLElement>('#m-figure');
-  if (!el) return;
+export function placeFigure(el: HTMLElement, free: HomeViewport, root: HTMLElement, menuScale: number): void {
   const { s, ox, oy } = cameraTransform(free.width, free.height, homeTarget(HOME_BLOB_X, free));
   const k = Number.parseFloat(root.style.getPropertyValue('--home-k')) || menuScale, px = (v: number): string => `${v / k}px`;
   const { halfWidth, body, below } = HOME_FIGURE;
