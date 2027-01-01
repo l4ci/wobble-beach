@@ -17,6 +17,7 @@ export const caseDecls = [
   kase('foundation-setting-card', 'switch', 'help', 'small-text', 'wide-control', 'below'),
   kase('foundation-choice-strip', 'two', 'three', 'chosen', 'keyboard-focus'),
   kase('foundation-section-heading', 'default', 'help', 'long'),
+  kase('foundation-foot-bar', 'main', 'side', 'words'),
   kase('foundation-selection', 'selected', 'unselected', 'locked-group'),
   kase('foundation-layout', 'row', 'actions-bar', 'wrapping-row'),
   kase('foundation-motion', 'animated', 'reduced-motion')

@@ -281,6 +281,25 @@ export const foundations: LibraryCase[] = [
       for (const id of ['#lib-section-help', '#lib-section-long']) mountHelpTip(root.querySelector<HTMLElement>(id)!, { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
     },
   }),
+  foundation('foot-bar', {
+    title: 'Footer · main button, side icons, side actions without a main button',
+    description: 'The footer rule of every menu screen (#3253): the main button fills the free width, a side action marked data-foot-icon is a round icon button that keeps its words as name and title. Without a main button the words stay.',
+    sources: [style('components/foot-bar.css', '[data-foot-icon]')],
+
+    capabilities: 'Production CSS; DOM only.',
+    expectations: [
+      { state: 'main', selector: '[data-state="main"] .actions .primary' },
+      { state: 'side', selector: '[data-state="side"] [data-foot-icon="exit"][title]' }, { state: 'side', selector: '[data-state="side"] [data-foot-icon="share"][title]' },
+      { state: 'words', selector: '[data-state="words"] [data-foot-icon="exit"]' },
+    ],
+    async mount({ card }) {
+      const root = specimen(card, 'Footer');
+      const side = (icon: string, words: string) => `<button class="btn" type="button" data-foot-icon="${icon}" title="${words}">${words}</button>`;
+      const main = `<button class="btn primary" type="button">${t('menu.main.play')}</button>`;
+      const bar = (state: string, buttons: string) => `<div class="foot-bar" data-state="${state}" style="width:240px;max-width:100%"><div class="actions">${buttons}</div></div>`;
+      html(root, bar('main', main) + bar('side', side('exit', t('screens.go.exit')) + side('share', t('screens.replays.shareTitle')) + main) + bar('words', side('exit', t('screens.go.exit'))));
+    },
+  }),
   foundation('selection', {
     title: 'Selection · selected, unselected, locked group',
     description: 'Production chips() in a normal group and in a `.chips.locked` group: the locked group stays focusable (not native disabled) but never picks, by pointer, keyboard or pad.',
