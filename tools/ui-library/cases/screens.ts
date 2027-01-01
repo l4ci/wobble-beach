@@ -630,7 +630,7 @@ const setupCases: LibraryCase[] = [
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two or three options are a joined strip, on and off is a switch, and Reset stands in the bottom row.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
       { state: 'rules-summary', selector: '#m-rules-head[aria-expanded=false] #m-rules-sub', text: () => [t('menu.setup.custom'), t('menu.setup.bo3')].join(' · '), act: foldMatchRules },
-      { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
+      { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]', act: openMatchRules },
       { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
       { state: 'special-tab', selector: '#panel-cu-special:not([hidden]) #cu-speedup', act: () => document.getElementById('tab-cu-special')!.click() },
       { state: 'rule-help', selector: '#r-cu-catchup .helppanel:not([hidden])', text: () => t('menu.setup.help.catchup'), act: () => { document.getElementById('tab-cu-special')!.click(); document.querySelector<HTMLButtonElement>('#r-cu-catchup .helpbtn')!.click(); } },
@@ -681,8 +681,9 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
 /** Custom on with two changed rules (points 21, Moon gravity), as the solo setup left them. */
 const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.7 }); api.render(); };
 const openRules = (): void => { openTourRules(); if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
-const openTourRules = (): void => { document.querySelector<HTMLButtonElement>('#t-fold-head[aria-expanded=false]')?.click(); };
-const openPlayer = (index: number): void => { if (document.getElementById('t-player-pop')!.hidden) click(`#t-tile-${index}`); };
+const closePlayer = (): void => { if (!document.getElementById('t-player-pop')!.hidden) click('#t-player-close'); };
+const openTourRules = (): void => { closePlayer(); document.querySelector<HTMLButtonElement>('#t-fold-head[aria-expanded=false]')?.click(); };
+const openPlayer = (index: number): void => { closePlayer(); click(`#t-tile-${index}`); };
 /** The language with the longest rule labels and popup texts (measured over the 8 languages, #1667 T2). */
 const LONG_LOCALE = 'fr';
 const tournamentCases: LibraryCase[] = [{
@@ -707,7 +708,7 @@ const tournamentCases: LibraryCase[] = [{
       act: () => { openTourRules(); const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
     // #2670: three players in single elimination give one seat a bye, so its champion can end below the award's won matches.
     { state: 'award-hint', selector: '#t-award-hint:not([hidden])', text: () => t('menu.tsetup.awardWins', { n: PODIUM_MIN_WINS }),
-      act: () => { const api = setupApi(); api.ctx.session.tour.format = 'single'; api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy'], api.ctx.session.profile?.id ?? null); api.render(); } },
+      act: () => { openTourRules(); const api = setupApi(); api.ctx.session.tour.format = 'single'; api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy'], api.ctx.session.profile?.id ?? null); api.render(); } },
   ],
   mount: tourSetup,
 }, {

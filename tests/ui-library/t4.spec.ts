@@ -190,6 +190,7 @@ test('replay viewer: seek by timeline, keys and loading state', async ({ page })
 
 test('online lobby: code is normalized, join needs a complete code, Enter joins', async ({ page }) => {
   let frame = await openCase(page, 'online-lobby', { query: pristine });
+  await frame.locator('#ol-tab-join').click();
   await expect(frame.locator('#ol-join')).toBeDisabled();
   const code = frame.locator('#ol-code');
   await code.fill('abc');

@@ -21,10 +21,10 @@ for (const lang of ['de', 'en'] as const) for (const format of [3, 5] as const) 
     const standard = selector.locator('button').first(), custom = selector.locator('button').last();
     await selector.scrollIntoViewIfNeeded();
     const order = await page.locator('#ol-create-card').evaluate(card => {
-      const heading = card.querySelector('.section-head')!, mode = card.querySelector('#ol-rules')!, speed = card.querySelector('#ol-speed')!;
-      return { afterHeading: !!(heading.compareDocumentPosition(mode) & Node.DOCUMENT_POSITION_FOLLOWING), beforeSpeed: !!(mode.compareDocumentPosition(speed) & Node.DOCUMENT_POSITION_FOLLOWING) };
+      const mode = card.querySelector('#ol-rules')!, speed = card.querySelector('#ol-speed')!;
+      return { beforeSpeed: !!(mode.compareDocumentPosition(speed) & Node.DOCUMENT_POSITION_FOLLOWING) };
     });
-    expect(order).toEqual({ afterHeading: true, beforeSpeed: true });
+    expect(order).toEqual({ beforeSpeed: true });
     await page.locator('#ol-speed button').last().click();
     await page.locator('#ol-sets').getByRole('button', { name: `Best of ${format}` }).click();
     await selector.scrollIntoViewIfNeeded();

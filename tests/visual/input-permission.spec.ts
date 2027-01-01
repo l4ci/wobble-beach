@@ -165,12 +165,13 @@ test.describe('tournament permission', () => {
     }
     await finishOnboarding(page, 'Tournament input');
     await openPlay(page); await clickTile(page, '.modebtn[data-mode="tournament"]');
-    await page.click('#t-players > .slot.add'); // Starting needs at least 3 players.
+    await page.click('#t-add'); // Starting needs at least 3 players.
     if (stage !== 'setup') await startSeeded(page);
     if (stage === 'paused') {
       await page.click('#t-go'); await page.keyboard.press('Escape'); await page.click('#p-settings');
       return page.locator('#c-settings-dev1');
     }
+    if (stage === 'setup') await page.click('#t-tile-0');
     return stage === 'pairing' ? page.locator('#t-dev-0') : page.locator('#t-slot-device-0');
   }
   // Start seeds the bracket with Math.random. Pin it for that one click only, then restore it (#2526). With three players,
@@ -201,7 +202,7 @@ test.describe('tournament permission', () => {
       // The pinned seeding puts the player with the saved Tilt on the right pairing side.
       await expect.poll(() => readSetupInputChoice(stage === 'pairing' ? page.locator('#t-dev-1') : picker, /Neigung/))
         .toEqual({ selected: true, disabled: true });
-      if (stage === 'setup') await startSeeded(page);
+      if (stage === 'setup') { await page.click('#t-player-close'); await startSeeded(page); }
       await expect(page.locator('#tour .chip.on').filter({ hasText: /Neigung/ })).toHaveCount(1);
       await expect(page.locator('#t-input-conflict')).toHaveText(/Neigung/);
       await expect(page.locator('#t-go')).toBeDisabled();

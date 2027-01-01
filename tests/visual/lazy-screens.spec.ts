@@ -421,9 +421,9 @@ for (const part of ['setup', 'overlay'] as const) {
     late.release();
     await expect(page.locator('#m-tour')).toBeVisible();
     await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', true);
-    await expect(page.locator('#t-players .slot:not(.add)')).toHaveCount(2);
+    await expect(page.locator('#t-players > .ptile:not(.add)')).toHaveCount(2);
     await expect(page.locator('#m-tour')).not.toContainText(/menu\.|screens\./);
-    await page.click('#t-players .slot.add');   // a run needs three players
+    await page.click('#t-add');   // a run needs three players
     await page.click('#t-start');
     await expect(page.locator('#tour')).toBeVisible();
     await page.locator('#t-dev-1').getByRole('button', { name: 'WASD' }).click();   // both players start on the mouse, which the game refuses
@@ -444,7 +444,7 @@ test('a tournament that fails to load says so, the retry opens it, and notices l
   await page.unroute(TOURNAMENT);
   await notice.locator('.toast-action').click();
   await expect(page.locator('#m-tour')).toBeVisible();
-  await page.click('#t-players .slot.add');
+  await page.click('#t-add');
   await page.click('#t-start');
   await expect(page.locator('#tour')).toBeVisible();
   await expect(page.locator('#toast')).toHaveJSProperty('hidden', false);

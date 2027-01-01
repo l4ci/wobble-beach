@@ -37,13 +37,13 @@ async function settle(page: Page) {
 }
 
 const screens = [
-  { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', first: '.olcard', last: '#ol-join', back: '#ol-back' },
+  { mode: 'online', root: '#cardwrap', title: '.ptitle', content: '#m-online', first: '#ol-tabs', last: '#ol-create', back: '#ol-back' },
   // Online status is a board card too (#1623): the ribbon heads it, the held Quick-Match search opens on the ball spinner.
   { mode: 'status', root: '#cardwrap', title: '.ptitle', content: '#m-online-status', first: '#os-spinner .ws-ball', last: '#os-title', back: '#os-back' },
   // Match setup is a card (#1441): the card scrolls inside #cardwrap, the VS bar heads it and its X is the back control.
-  { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#c-speed', back: '#m-back' },
+  { mode: 'bot', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#m-rules', back: '#m-back' },
   { mode: '2p', root: '#cardwrap', title: '#m-vs', content: '#m-step2', first: '#m-game', last: '#m-slots .slot:last-child', back: '#m-back' },
-  { mode: 'tournament', root: '#cardwrap', title: '#t-head', content: '#m-tour', first: '#m-tour .rule-set', last: '#t-players .slot:last-child', back: '#t-back' },
+  { mode: 'tournament', root: '#cardwrap', title: '#t-head', content: '#m-tour', first: '#t-players', last: '#t-fold', back: '#t-back' },
 ];
 
 for (const mode of ['bot', '2p', 'tournament']) {
@@ -83,13 +83,14 @@ for (const mode of ['bot', '2p', 'tournament']) {
       const geometry = await scroller();
       console.log(`SHORT-SETUP ${info.project.name} ${mode} 844x${height} ${JSON.stringify(geometry)}`);
       expect(geometry.height).toBeGreaterThanOrEqual(120);
-      expect(geometry.scrollHeight).toBeGreaterThan(geometry.height);
+      await page.locator(mode === 'tournament' ? '#t-fold-head[aria-expanded=false]' : '#m-rules-head[aria-expanded=false]').click({ timeout: 2000 }).catch(() => {});   // open from the first height on
+      expect((await scroller()).scrollHeight).toBeGreaterThan(geometry.height);
       const sets = root.locator(mode === 'tournament' ? '#t-sets' : '#c-sets');
       const optionText = await sets.locator('button[aria-pressed=false]').last().innerText();
       const option = sets.getByRole('button', { name: optionText, exact: true });
       await revealAndCheck(option); await option.click(); await expect(option).toHaveAttribute('aria-pressed', 'true');
       const last = root.locator(`${mode === 'tournament' ? '#t-players' : ':scope > :is(.sect,.slots)'} button:visible:enabled:not([aria-disabled="true"])`).last();
-      const players = await root.locator('#t-players > .slot:not(.add)').count();
+      const players = await root.locator('#t-players > .ptile:not(.add)').count();
       await revealAndCheck(last);
       // A native click must reach the final control. Sensor choices can legitimately
       // retain their state when permission is denied or automatic fallback applies.
@@ -99,7 +100,7 @@ for (const mode of ['bot', '2p', 'tournament']) {
       });
       await last.click();
       await expect(page.locator('html')).toHaveAttribute('data-short-setup-click', 'received');
-      if (mode === 'tournament') await expect(root.locator('#t-players > .slot:not(.add)')).toHaveCount(players + 1);
+      if (mode === 'tournament') await expect(root.locator('#t-players > .ptile:not(.add)')).toHaveCount(players + 1);
       // The bottom action is in the same reachable scroll surface, clear of the toolbar.
       await revealAndCheck(root.locator(mode === 'tournament' ? '#t-start' : '#m-play').last());
     }
@@ -110,24 +111,25 @@ for (const mode of ['bot', '2p', 'tournament']) {
 // at 1280x800, without scrolling, every primary button of the lobby and the card around it are wholly inside the viewport and
 // inside the visible part of the cards' scroll frame, and a click at the button's centre reaches it. 960x780 is the smallest
 // viewport of the two-column layout (online.css), so its boundary is held too.
-for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online lobby: every primary button and its card are fully inside the ${width}x${height} frame @desktop @mobile`, async ({ page }, info) => {
+for (const [width, height] of [[1280, 800], [960, 780]] as const) test(`online lobby: every button of both tabs is fully inside the ${width}x${height} frame @desktop @mobile`, async ({ page }, info) => {
   await page.setViewportSize({ width, height });
   await boot(page);
   await openPlay(page);
   await clickTile(page, '#oc-friend');
   await settle(page);
-  const buttons = await page.locator('#m-online .olcard .btn:visible').evaluateAll(els => els.map(el => {
-    const r = el.getBoundingClientRect(), frame = el.closest('#m-online')!.getBoundingClientRect(), card = el.closest('.olcard')!.getBoundingClientRect();
+  const read = () => page.locator('#m-online .btn:visible').evaluateAll(els => els.map(el => {
+    const r = el.getBoundingClientRect(), frame = el.closest('#m-online')!.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return {
       id: el.id, box: [r.left, r.top, r.right, r.bottom].map(Math.round), frame: [frame.top, frame.bottom].map(Math.round),
-      card: [card.top, card.bottom].map(Math.round),
-      // The whole card, not only the button: font metrics differ by platform (the refs are macOS), and a card whose edge
-      // the frame cuts leaves its button a few pixels from being cut on another machine.
-      inside: r.height > 0 && card.left >= 0 && card.right <= innerWidth && card.top >= Math.max(0, frame.top) && card.bottom <= Math.min(innerHeight, frame.bottom),
+      inside: r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= Math.max(0, frame.top) && r.bottom <= Math.min(innerHeight, frame.bottom),
       reached: hit === el || el.contains(hit),
     };
   }));
+  const buttons = await read();
+  await page.click('#ol-tab-join');
+  await settle(page);
+  buttons.push(...await read());
   console.log(`LOBBY-BUTTONS ${info.project.name} ${width}x${height} ${JSON.stringify(buttons)}`);
   expect(buttons.map(b => b.id)).toEqual(['ol-team', 'ol-create', 'ol-join']);
   for (const b of buttons) expect(b, `${b.id} inside the frame and reachable`).toMatchObject({ inside: true, reached: true });

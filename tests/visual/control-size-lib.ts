@@ -41,7 +41,6 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.modebtn, .inv-tile, .inv-main, .news-item, #m-playbig, .logo, #m-purist, .rp-round', reason: 'card, tile and display-type buttons: layout, not menu controls (.rp-round is a 34px disc in a 44px touch target on a replay card, #2883) (#m-purist is the badge under the logo, out of flow so the home camera stays put)' },
   { selector: '.quest-hit', reason: 'a quest row that opens its help (#3179): the whole row is the target, the claim button lies above it' },
   { selector: '.ach-hit', reason: 'an achievement row that opens its detail (#3255): the whole row is the target, the claim button lies above it' },
-  { selector: '.slot.add', reason: 'display-type call-to-action button (Luckiest Guy, 26px): not drawn in the mockup, maintainer decision pending' },
 ];
 
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.

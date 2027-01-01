@@ -61,7 +61,7 @@ test('an invitation waits while the bracket on this device covers the menu @desk
   const server = await boot(page);
   await openPlay(page);
   await clickTile(page, '.modebtn[data-mode="tournament"]');
-  await page.click('#t-players .slot.add');
+  await page.click('#t-add');
   await page.click('#t-start');
   await expect(page.locator('#tour')).toBeVisible(); await expect(page.locator('#menu')).toHaveClass(/\bhidden\b/);
   server.offer(); await passBy(page);

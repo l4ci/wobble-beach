@@ -280,12 +280,14 @@ test('online lobby preserves the one-line room action with zero insets #1562', a
   const layout = await frame.locator('#ol-create').evaluate(button => {
     const range = document.createRange(); range.selectNodeContents(button);
     const label = range.getBoundingClientRect(), box = button.getBoundingClientRect();
-    return { lines: label.height / parseFloat(getComputedStyle(button).lineHeight), width: box.width, height: box.height,
-      joinBottom: document.getElementById('ol-join-card')!.getBoundingClientRect().bottom, viewport: innerHeight };
+    return { lines: label.height / parseFloat(getComputedStyle(button).lineHeight), width: box.width, height: box.height };
   });
+  // The code card is the second tab (#3257).
+  await frame.locator('#ol-tab-join').click();
+  const code = await frame.locator('#ol-join-card').evaluate(card => ({ joinBottom: card.getBoundingClientRect().bottom, viewport: innerHeight }));
   await test.info().attach('online-room-layout', { body: JSON.stringify(layout), contentType: 'application/json' });
   expect(layout.lines, 'room action keeps its original single line').toBeLessThan(1.5);
-  expect(layout.joinBottom, 'code card remains in the viewport').toBeLessThanOrEqual(layout.viewport);
+  expect(code.joinBottom, 'code card remains in the viewport').toBeLessThanOrEqual(code.viewport);
 });
 
 test.describe('home bottom bar touch geometry', () => {
@@ -408,29 +410,29 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     const [width, height] = viewport.split('x').map(Number);
     await page.setViewportSize({ width, height });
     await navigateCase(page, 'online-lobby', { frame: true, query: `&verify=off&daytime=${daytime}` });
-    await expect(page.locator('#ol-code')).toBeVisible();
+    await expect(page.locator('#ol-create')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.locator('#m-online').evaluate(async root => {
       const animations = [...root.getAnimations({ subtree: true }), ...root.parentElement!.getAnimations()];
       await Promise.all(animations.filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {})));
     });
-    const facts = await page.locator('#m-online').evaluate(root => {
-      const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
-      const create = box('#ol-create-card'), join = box('#ol-join-card');
-      return { viewport: [innerWidth, innerHeight], codeHeight: box('#ol-code').height, k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1,
-        
-        columns: Math.abs(create.top - join.top) < 1 ? 2 : 1,
+    const read = () => page.locator('#m-online').evaluate(root => {
+      return { viewport: [innerWidth, innerHeight], codeHeight: root.querySelector('#ol-code')!.getBoundingClientRect().height, k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1,
         setsOptions: root.querySelectorAll('#ol-sets .strip-opt').length,
-        defaultScroll: root.scrollHeight - root.clientHeight,
+        scroll: root.scrollHeight - root.clientHeight,
         overflow: document.body.scrollWidth > innerWidth };
     });
-    console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify(facts)}`);
+    const facts = await read();
+    // One tab at a time (#3257): the code field is on the second.
+    await page.locator('#ol-tab-join').click();
+    const join = await read();
+    console.log(`LOBBY-MEASURE ${viewport} ${daytime} ${JSON.stringify({ facts, join })}`);
     expect(facts.viewport).toEqual([width, height]);
-    expect(facts.defaultScroll, 'default room cards fit without scrolling').toBe(0);
-    expectPx(facts.codeHeight, 40, facts.k, 'room code height');   // the control height of the menu style (#3078)
-    expect(facts.columns).toBe(width >= 640 ? 2 : 1);
+    expect([facts.scroll, join.scroll], 'default room cards fit without scrolling').toEqual([0, 0]);
+    expectPx(join.codeHeight, 40, join.k, 'room code height');   // the control height of the menu style (#3078)
     expect(facts.setsOptions).toBe(3);
-    expect(facts.overflow).toBe(false);
+    expect([facts.overflow, join.overflow]).toEqual([false, false]);
+    await page.locator('#ol-tab-create').click();
     await expect(page.locator('#cardwrap #ol-back.pclose')).toBeVisible();
     await expect(page.locator('#m-title')).toHaveText('Online');
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-default.png`) });
@@ -438,6 +440,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     await expect(page.locator('#ol-custom [role=combobox]')).toHaveCount(12);
     await expect(page.locator('#ol-custom :is(.strip-opt, .swt)')).toHaveCount(8);
     await expect(page.locator('#ol-go > #reset-olcu-')).toBeVisible();
+    await page.locator('#ol-tab-join').click();
     await page.locator('#ol-join').scrollIntoViewIfNeeded();
     await expect(page.locator('#ol-join')).toBeInViewport();
     await page.screenshot({ path: test.info().outputPath(`online-lobby-${viewport}-${daytime}-custom.png`) });

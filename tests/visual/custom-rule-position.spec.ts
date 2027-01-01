@@ -23,6 +23,7 @@ for (const [screen, chip, dropdown, scroller] of [
     }
     else {
       await clickTile(page, `.modebtn[data-mode="${screen === 'solo' ? 'bot' : 'tournament'}"]`);
+      await page.locator(screen === 'solo' ? '#m-rules-head' : '#t-fold-head').click();
       await page.locator(screen === 'solo' ? '#c-rules button' : '#t-rules button').last().click();
       if (screen === 'tournament') await page.locator('#t-rules-edit').click();
     }
@@ -76,6 +77,7 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
     if (screen === 'online') { await clickTile(page, '#oc-friend'); await page.locator('#ol-rules button').last().click(); }
     else {
       await clickTile(page, `.modebtn[data-mode="${screen === 'solo' ? 'bot' : 'tournament'}"]`);
+      await page.locator(screen === 'solo' ? '#m-rules-head' : '#t-fold-head').click();
       await page.locator(screen === 'solo' ? '#c-rules button' : '#t-rules button').last().click();
       if (screen === 'tournament') await page.locator('#t-rules-edit').click();
     }
@@ -106,6 +108,7 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
 /** The solo setup on Custom with the environment tab open; the arena list shows a picture per row (#2815). */
 async function openArenaRow(page: Page) {
   await clickTile(page, '.modebtn[data-mode="bot"]');
+  await page.locator('#m-rules-head').click();
   await page.locator('#c-rules button').last().click();
   await page.locator('#tab-cu-environment').click();
   const combo = page.locator('#cu-arena [role=combobox]'), options = page.locator('#cu-arena [role=option]');
@@ -150,6 +153,7 @@ test('a gamepad changes the rule tab and the bar stays in view (#3181) @desktop'
   const pad = await installMenuPad(page);
   await page.goto('/dist/index.html'); await openPlay(page);
   await clickTile(page, '.modebtn[data-mode="bot"]');
+  await page.locator('#m-rules-head').click();
   await page.locator('#c-rules button').last().click();
   const environment = page.locator('#tab-cu-environment');
   const place = () => environment.evaluate(tab => {

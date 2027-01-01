@@ -254,16 +254,16 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
       await expect(page.locator('#t-back.pclose')).toBeVisible();
       await expect(page.locator('#m-title')).toHaveText('Lokales Turnier');
       const expected = state === 'two-players' ? 2 : state === 'populated' || state === 'long-names' ? 8 : 4;
-      await expect(page.locator('#t-players > .slot:not(.add)')).toHaveCount(expected);
+      await expect(page.locator('#t-players > .ptile:not(.add)')).toHaveCount(expected);
       if (expected === 2) await expect(page.locator('#t-start')).toBeDisabled();
       else await expect(page.locator('#t-start')).toBeEnabled();
       await expect(page.locator('#t-sets > button')).toHaveCount(3);
       await expect(page.locator('#t-speed > button')).toHaveCount(2);
       await expect(page.locator('#t-format > button')).toHaveCount(2);
-      await expect(page.locator('#t-players .rm')).toHaveCount(expected > 2 ? expected : 0);
-      for (const remove of await page.locator('#t-players .rm').all()) {
-        await expect(remove).toHaveText('Entfernen');
-        await expect(remove.locator('..')).toHaveClass('sh');
+      // The states that open the card of a player (#3257) carry Remove in its foot, only while more than two remain.
+      if (state === 'long-names' || state.startsWith('input-')) {
+        await expect(page.locator('#t-player-pop')).toBeVisible();
+        await expect(page.locator('#t-player-foot .rm')).toHaveText('Entfernen');
       }
       expect(await page.locator('html').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       if (state.endsWith('-open')) {
@@ -278,16 +278,19 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
 test('tournament-setup sets strip and device dropdown pick with keys; add and remove retain the minimum', async ({ page }) => {
   await navigateCase(page, 'tournament-setup', { query: '&verify=off&viewport=390x844' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
+  await frame.locator('#t-fold-head').click();
   const sets = frame.locator('#t-sets button').last();
   await sets.press('Enter');
   await expect(sets).toHaveAttribute('aria-pressed', 'true');
+  await frame.locator('#t-tile-0').click();
   const device = frame.locator('#t-slot-device-0 [role=combobox]');
   await device.press('Enter'); await device.press('Home'); await device.press('Enter');
   await expect(frame.locator('#t-slot-device-0 [role=combobox]')).toContainText('Maus');
-  const players = frame.locator('#t-players > .slot:not(.add)');
-  await frame.locator('#t-players .rm').last().click(); await frame.locator('#t-players .rm').last().click();
+  const players = frame.locator('#t-players > .ptile:not(.add)');
+  await frame.locator('#t-player-close').click();
+  for (const index of [3, 2]) { await frame.locator(`#t-tile-${index}`).click(); await frame.locator('#t-player-foot .rm').click(); }
   await expect(players).toHaveCount(2); await expect(frame.locator('#t-start')).toBeDisabled();
-  await frame.locator('#t-players .add').click();
+  await frame.locator('#t-add').click();
   await expect(players).toHaveCount(3); await expect(frame.locator('#t-start')).toBeEnabled();
 });
 

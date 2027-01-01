@@ -50,7 +50,7 @@ const lobby: LibraryCase = {
   expectations: [
     { state: 'default', selector: '#cardwrap #m-online.cv > #ol-back.pclose' },
     { state: 'default', selector: '#ol-sets .strip-opt:nth-child(3)' },
-    { state: 'default', selector: '#ol-create-card #ol-create', absent: '#ol-quick, #ol-ranked, #ol-leaderboard' },
+    { state: 'default', selector: '#ol-go #ol-create', absent: '#ol-quick, #ol-ranked, #ol-leaderboard' },
     { state: 'default', selector: '#ol-tabs #ol-tab-create[aria-selected=true]', text: key('online.create.title'), act: createTab },
     { state: 'join-tab', selector: '#ol-join-card:not([hidden]) #ol-lead', text: key('online.join.lead'), act: joinTab },
     { state: 'join-disabled', selector: '#ol-join:disabled', act: joinTab },

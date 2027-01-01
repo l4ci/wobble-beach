@@ -110,8 +110,8 @@ test('three players in single elimination: the setup says the prize needs two wi
   await expect(hint).toBeHidden();
   await page.locator('#t-format .strip-opt').first().click();   // Single
   await expect(hint).toBeVisible();
-  await page.locator('#t-players > .slot.add').click();   // four players: no bye
-  await expect(page.locator('#t-players > .slot:not(.add)')).toHaveCount(4);
+  await page.locator('#t-add').click();   // four players: no bye
+  await expect(page.locator('#t-players > .ptile:not(.add)')).toHaveCount(4);
   await expect(hint).toBeHidden();
 });
 

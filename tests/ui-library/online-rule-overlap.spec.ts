@@ -15,12 +15,14 @@ for (const locale of LANGS) test(`online lobby: no rule control covers a help bu
   for (const viewport of VIEWPORTS) {
     const [width, height] = viewport.split('x').map(Number) as [number, number];
     await page.setViewportSize({ width, height });
-    // The rules take their room from the join card beside them: its button must stay beside the code field.
+    // The join card has a tab of its own (#3257): its button must stay beside the code field.
     // The menu rescales a frame after the resize, so the row is read until it stands.
+    await page.locator('#ol-tab-join').click();
     if (width >= 740) await expect.poll(() => page.locator('.ol-code-row').evaluate(row => {
       const [code, join] = [...row.children].map(el => el.getBoundingClientRect());
       return join!.top < code!.bottom && join!.left >= code!.right;
     }), { message: `${viewport}: the join button stands beside the code field`, timeout: 1500 }).toBe(true);
+    await page.locator('#ol-tab-create').click();
     for (const tab of await rules.getByRole('tab').all()) {
       await tab.click();
       const found = await rules.locator('[role=tabpanel]:visible .card-row').evaluateAll(els => els.map(row => {
