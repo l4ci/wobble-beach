@@ -6,14 +6,14 @@ import type { InputHost } from '../../../src/input/types';
 afterEach(() => { vi.unstubAllGlobals(); });
 
 /** Elements that draw what the style sheet would: the saved centre when placed, else the standard corner. */
-function element(size: number, standard: () => { x: number; y: number }) {
+function element(size: number, standard: () => { x: number; y: number }, shownBy = 'idle') {
   const classes = new Set<string>(), vars = new Map<string, string>();
   return {
     classes, hidden: false,
-    classList: { contains: (n: string) => classes.has(n), toggle: (n: string, on: boolean) => on ? classes.add(n) : classes.delete(n) },
+    classList: { contains: (n: string) => classes.has(n), toggle: (n: string, on: boolean) => { if (on) classes.add(n); else classes.delete(n); } },
     style: { setProperty: (n: string, v: string) => { vars.set(n, v); } },
     getBoundingClientRect() {
-      if (!classes.has('idle')) return { left: 0, top: 0, width: 0, height: 0 };
+      if (!classes.has(shownBy)) return { left: 0, top: 0, width: 0, height: 0 };
       const placed = classes.has('tp-placed');
       const c = placed ? { x: parseFloat(vars.get('--tp-x')!), y: parseFloat(vars.get('--tp-y')!) } : standard();
       const w = size * (placed ? Number(vars.get('--tp-k')) : 1);
@@ -22,14 +22,15 @@ function element(size: number, standard: () => { x: number; y: number }) {
   };
 }
 
-function setup(layout: TouchLayout, width = 844, height = 390) {
+function setup(layout: TouchLayout, width = 844, height = 390, jump: 'button' | 'stick' = 'button', shown = true) {
   vi.stubGlobal('innerWidth', width); vi.stubGlobal('innerHeight', height);
   vi.stubGlobal('addEventListener', () => {});
   vi.stubGlobal('getComputedStyle', () => ({}));
   const els: Record<string, ReturnType<typeof element>> = { stick: element(170, () => ({ x: 109, y: innerHeight - 66 })), jumpbtn: element(90, () => ({ x: innerWidth - 69, y: innerHeight - 69 })) };
-  els.stick!.classes.add('idle'); els.jumpbtn!.classes.add('idle');
+  els.crouchbtn = element(68, () => ({ x: innerWidth - 168, y: innerHeight - 58 }), 'show');
+  if (shown) { els.stick!.classes.add('idle'); els.jumpbtn!.classes.add('idle'); }
   vi.stubGlobal('document', { getElementById: (id: string) => els[id] ?? null, createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} } });
-  const host = { env: { devs: ['touch', 'touch'], isBot: (i: number) => i === 1, twoHumans: () => false }, touchLayout: () => ({ fixed: true, autoHide: false }), touchJump: () => 'button', touchPlaces: () => layout } as unknown as InputHost;
+  const host = { env: { devs: ['touch', 'touch'], isBot: (i: number) => i === 1, twoHumans: () => false }, touchLayout: () => ({ fixed: true, autoHide: false }), touchJump: () => jump, touchPlaces: () => layout } as unknown as InputHost;
   const places = createTouchPlaces(host);
   places.sync();
   return { places, els, placed: () => Object.keys(els).filter(id => els[id]!.classes.has('tp-placed')) };
@@ -55,10 +56,30 @@ describe('saved places on the screen (#3247)', () => {
   });
 
   it('checks again when a control appears', () => {
-    const t = setup({ landscape: { stick: { ...at(80, 80), h: 'r' } }, portrait: {} });
-    t.els.jumpbtn!.classes.delete('idle'); t.places.sync();
+    const t = setup({ landscape: { stick: { ...at(230, 58), h: 'r' } }, portrait: {} });   // beside the jump button, on the crouch button
     expect(t.placed()).toEqual(['stick']);
-    t.els.jumpbtn!.classes.add('idle'); t.places.sync();
+    t.els.crouchbtn!.classes.add('show'); t.places.sync();
     expect(t.placed()).toEqual([]);
+  });
+});
+
+describe('taps before the controls are shown, as under the start hint (#3247)', () => {
+  const empty: TouchLayout = { landscape: {}, portrait: {} };
+  it('counts where a hidden control will stand, and leaves it hidden', () => {
+    const t = setup(empty, 844, 390, 'button', false);
+    expect(t.places.hit(109, 324)).toBe('move');
+    expect(t.places.hit(775, 321)).toBe('jump');
+    expect(t.places.hit(420, 200)).toBeNull();
+    expect([...t.els.stick!.classes, ...t.els.jumpbtn!.classes]).toEqual([]);
+  });
+
+  it('counts at a saved place', () => {
+    const t = setup({ landscape: { jump: at(300, 100) }, portrait: {} }, 844, 390, 'button', false);
+    expect(t.places.hit(544, 290)).toBe('jump');
+    expect(t.places.hit(775, 321)).toBeNull();
+  });
+
+  it('has no jump button with the cross', () => {
+    expect(setup(empty, 844, 390, 'stick', false).places.hit(775, 321)).toBeNull();
   });
 });

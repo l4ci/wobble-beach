@@ -22,17 +22,30 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
   const active = (): boolean => { const l = host.touchLayout(); return l.fixed && !l.autoHide && !host.env.twoHumans(); };
   const cross = (): boolean => host.touchJump() === 'stick';
 
+  /**
+   * The box a control has, or will have: a hidden one gets its classes for the moment of measuring. So a tap counts
+   * before the first frame showed the control (the start hint), and size and place need no second copy of the styles.
+   */
+  function boxOf(id: string): DOMRect | undefined {
+    const el = document.getElementById(id);
+    if (!el) return undefined;
+    const shown: Record<string, boolean> = id === 'stick' ? { idle: true, fixed: true, 'tj-stick': cross(), 'tj-cross': cross() } : id === 'jumpbtn' ? { idle: true } : {};
+    const changed = Object.keys(shown).filter(name => el.classList.contains(name) !== shown[name]);
+    for (const name of changed) el.classList.toggle(name, shown[name]);
+    const box = el.getBoundingClientRect?.();
+    for (const name of changed) el.classList.toggle(name, !shown[name]);
+    return box?.width ? box : undefined;
+  }
   function target(id: string, shape: Target<ControlHit>['shape'], as: ControlHit): Target<ControlHit>[] {
-    // The drawn box, so size and place need no second copy here; a hidden control has no width.
-    const box = document.getElementById(id)?.getBoundingClientRect?.();
-    return box?.width ? [{ as, shape, box }] : [];
+    const box = boxOf(id);
+    return box ? [{ as, shape, box }] : [];
   }
 
   let applied = '', appliedLayout: TouchLayout | undefined;
   addEventListener('resize', () => { applied = ''; });
 
-  /** Every control that can have a place of its own, with the element that draws it. */
-  const controls = (): [TouchControl, string][] => [[cross() ? 'cross' : 'stick', 'stick'], ['jump', 'jumpbtn'], ['crouch', 'crouchbtn'], ['react', 'react-btn']];
+  /** The controls of this mode that can have a place of their own, with the element that draws each. The cross has no jump button. */
+  const controls = (): [TouchControl, string][] => [[cross() ? 'cross' : 'stick', 'stick'], ...(cross() ? [] : [['jump', 'jumpbtn'] as [TouchControl, string]]), ['crouch', 'crouchbtn'], ['react', 'react-btn']];
   /** Which of them are drawn: a control that appears may stand where a saved one is. */
   const drawn = (): string => {
     const has = (id: string, name: string): string => document.getElementById(id)?.classList.contains(name) ? '1' : '0';
@@ -52,8 +65,8 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
   function covered(placed: ReadonlySet<string>): boolean {
     const all = [...controls().map(([control, id]) => ({ id, shape: control === 'cross' ? 'cross' as const : 'capsule' as const })), { id: 'menubtn', shape: 'capsule' as const }]
       .flatMap(({ id, shape }) => {
-        const box = document.getElementById(id)?.getBoundingClientRect?.();
-        return box?.width ? [{ id, shape, box }] : [];
+        const box = boxOf(id);
+        return box ? [{ id, shape, box }] : [];
       });
     return all.some((a, i) => all.slice(i + 1).some(b => (placed.has(a.id) || placed.has(b.id)) && tooClose(a, b)));
   }
@@ -63,6 +76,7 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
     let held: Screen | null = null;
     const screen = (): Screen => held ??= { w, h, inset: readInsets() };
     const placed = new Set<string>();
+    if (cross()) put('jumpbtn', 'jump', undefined, screen);
     for (const [control, id] of controls()) {
       put(id, control, places?.[control], screen);
       if (places?.[control]) placed.add(id);
@@ -77,20 +91,23 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
     root?.toggle('tp-own-jump', placed.has('jumpbtn'));
   }
 
+  function sync(): void {
+    const on = active() && usesSource(host.env, 0, 'touch');
+    document.documentElement?.classList.toggle('touch-places', on);
+    const layout = on ? host.touchPlaces?.() : undefined;
+    const now = `${on} ${innerWidth}x${innerHeight} ${cross()} ${layout ? drawn() : ''}`;
+    if (now === applied && layout === appliedLayout) return;
+    applied = now; appliedLayout = layout;
+    apply(layout);
+  }
+
   return {
     active,
+    sync,
     hit(x, y) {
       if (!active()) return undefined;
+      sync();   // the saved places stand before the first frame too
       return pickTarget(x, y, cross() ? target('stick', 'cross', 'move') : [...target('stick', 'capsule', 'move'), ...target('jumpbtn', 'capsule', 'jump')]);
-    },
-    sync() {
-      const on = active() && usesSource(host.env, 0, 'touch');
-      document.documentElement?.classList.toggle('touch-places', on);
-      const layout = on ? host.touchPlaces?.() : undefined;
-      const now = `${on} ${innerWidth}x${innerHeight} ${cross()} ${layout ? drawn() : ''}`;
-      if (now === applied && layout === appliedLayout) return;
-      applied = now; appliedLayout = layout;
-      apply(layout);
     },
   };
 }
