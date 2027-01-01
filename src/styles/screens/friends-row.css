@@ -62,6 +62,9 @@
   .fr-row:has(.fr-dots,[data-act="remove-go"]) > .lb-name{grid-area:1 / 3;align-self:end}
   .fr-row:has(.fr-dots,[data-act="remove-go"]) > .fr-meta{grid-area:2 / 3;flex-flow:wrap;justify-content:flex-start;gap:0 8px;min-width:0;align-self:start}
   .fr-act:has(.fr-dots){gap:0;grid-column:4}
+  /* A request (#3250): Accept and Decline, or Withdraw, take a line of their own, so the name can be read. */
+  .lb-row.fr-row:has([data-act="decline"],[data-act="withdraw"]){grid-template-columns:36px 20px minmax(0,1fr) auto;column-gap:4px;padding:4px}
+  .fr-row:has([data-act="decline"],[data-act="withdraw"]) > .fr-act{grid-area:2 / 1 / auto / -1;justify-self:end;flex-wrap:wrap;justify-content:flex-end}
   /* A found player (#3067): the level stands under the name, beside the longest action ("Anfrage gesendet"). */
   .fr-found{margin-inline:-12px}
   .fr-found .lb-row.fr-row{grid-template-columns:36px 20px minmax(0,1fr) auto;column-gap:4px;row-gap:0;padding:4px}
