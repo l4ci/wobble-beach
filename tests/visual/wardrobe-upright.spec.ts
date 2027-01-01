@@ -171,6 +171,11 @@ test('a drag of the edge follows the finger and decides on release; Back closes 
 
 test('the figure opens the category of the part that is tapped; the beach closes nothing @mobile', async ({ page }) => {
   await open(page, 390, 844);
+  // The scene moves beside the list after the open: a point that is read before it stands lies next to the figure.
+  await page.evaluate(async () => {
+    const view = () => { const v = window.__wbDebug!.sceneView(); return `${v.ox} ${v.oy} ${v.s}`; };
+    for (let last = view(), still = 0; still < 20; still++) { await new Promise(requestAnimationFrame); const now = view(); if (now !== last) { last = now; still = 0; } }
+  });
   const point = (dy: number) => page.evaluate(d => { const v = window.__wbDebug!.sceneView(); return { x: v.ox + 200 * v.s, y: v.oy + (500 + d) * v.s }; }, dy);
   for (const [dy, tab] of [[-100, 'head-top'], [-75, 'eye-line'], [-60, 'mouth'], [-47, 'neck'], [-20, 'body']] as const) {
     const at = await point(dy);
