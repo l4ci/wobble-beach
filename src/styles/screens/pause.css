@@ -172,8 +172,9 @@
     #gameover.twoawards .go-stage .board-figure[data-place=winner]{height:74%}
     :is(#gameover,#online-end) .board-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-content:start;column-gap:14px;padding-bottom:var(--space-2)}
     :is(#gameover,#online-end) .board-body > *{grid-column:2;min-width:0}
-    :is(#gameover,#online-end) .board-body > .go-stage{grid-column:1;grid-row:1/span 12;align-self:start;height:clamp(120px,calc(100 * var(--vh) - 210px),240px);margin:0}
+    :is(#gameover,#online-end) .board-body > .go-stage{grid-column:1;grid-row:1/span 12;align-self:start;height:clamp(120px,calc(100 * var(--vh) - 210px),180px);margin:0}
     :is(#gameover,#online-end) .go-sets{font-size:28px}
+    :is(#gameover,#online-end) .board-figures{gap:5%}
     :is(#gameover,#online-end) .go-score{margin-bottom:4px}
     :is(#gameover,#online-end) .go-facts{margin-top:4px}
     :is(#gameover,#online-end) .award{gap:3px 10px;padding:3px 12px}
@@ -229,5 +230,5 @@
   .sc-card > .actions { margin-top: var(--space-2); }
 }
 
-:is(#gameover,#online-end) .award .awline.weekend{order:4;flex-wrap:wrap;gap:0 6px;font-size:12px}
+:is(#gameover,#online-end) .award .awline.weekend{order:0;flex-wrap:wrap;gap:0 6px;font-size:12px}
 :is(#gameover,#online-end) .award .awline.weekend b{font-weight:700}

@@ -65,7 +65,7 @@ export function givesUpOnline(phase: string, linkUp: boolean): boolean {
 export const PAUSE_DEF: ScreenDef = screenDef('m-pause');
 
 export function overviewHtml(view: MatchOverview): string {
-  const names = view.participants.map(p => `<div class="pause-participant" style="--participant-color:${paletteFor(p.color).base}"><span class="pause-avatar" aria-hidden="true"><canvas></canvas></span><strong>${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
+  const names = view.participants.map(p => `<div class="pause-participant"><span class="pause-avatar" style="--participant-color:${paletteFor(p.color).base}" aria-hidden="true"><canvas></canvas></span><strong style="--participant-color:${paletteFor(p.color).base}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
   const sets = matchLengthLabel(view.maxSets);
   // Custom rules name their speed and factor; the standard presets read as on the setup chips ("Turbo · to 10", #2163).
   const fast = view.speedFactor !== 1;

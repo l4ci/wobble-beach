@@ -214,8 +214,8 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     activationPlaylist = undefined;
     return m.playlist ? consent !== null && sameEventPlaylist(m.playlist, consent) : consent === null;
   }
-  // The footer first (Rematch or New room, Leave last), then Add friend (#2326), which comes before it in the DOM.
-  const focus = createBoardFocus(el, '.board-foot button', '#oe-friend', '.board-body button');
+  // The footer first (Rematch or New room, then Leave), then the body: Add friend (#2326) and the match facts.
+  const focus = createBoardFocus(el, '.board-foot button', '.board-body button');
   function render(): void {
     const m = model();
     if (!m.visible) { scoreFloor(null); rankedMarked = false; }
