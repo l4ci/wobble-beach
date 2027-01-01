@@ -31,6 +31,7 @@ const faults = (page: Page) => page.evaluate(() => {
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.btn,.actions button:not(.strip-opt),select,input:not([type=range],[type=checkbox],[type=radio]),.dd-btn,.strip,.tabrow')])) {
     // Two heights of their own (#3253): a tab row with icons, and the main button and icon buttons of a footer, except on a low window.
     const foot = el.matches(':is(.cardwrap > .cv,.cardwrap > .cv > .ob-body,.board) > .actions .primary')
+      || el.matches('#m-pause #p-resume,#m-pause .pause-icons .btn')   // the pause board has no footer (#3259): Continue and its icons keep the footer's size
       || el.matches(':is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]');
     const height = el.matches('.tabrow-icons') ? 42 : foot && !matchMedia('(max-height:450px)').matches ? 48 : 40;
     if (shown(el) && !el.closest('.helppanel') && el.offsetHeight !== height) out.push(`${name(el)} is ${el.offsetHeight}px high, not ${height}`);
@@ -101,7 +102,7 @@ test('the pause stays clear of the menu button', async ({ page }) => {
 });
 
 for (const [id, state, selector] of [
-  ['pause-actions', 'give-up', '#p-main'], ['profile-settings', 'settings', '#pf-del'], ['profile-board', 'board-visible', '#account-del'],
+  ['profile-settings', 'settings', '#pf-del'], ['profile-board', 'board-visible', '#account-del'],
   ['profile-board', 'board-visible', '#account-others'], ['replays-list', 'refused-notice', '.replay-delete'], ['cup-room-host', 'picked', '[data-act="ban"]'],
 ] as const) test(`${selector} of ${id} is a white button with red text`, async ({ page }) => {
   await openVerifiedFrame(page, id, state, 'noon', { locale: 'de' });
@@ -109,6 +110,14 @@ for (const [id, state, selector] of [
   await expect(button).toHaveCSS('color', RED_TEXT);
   await expect(button).toHaveCSS('background-color', WHITE);
   await expect(button).toHaveCSS('background-image', 'none');
+});
+
+test('Give up on the pause is a quiet red link (#3259)', async ({ page }) => {
+  await openVerifiedFrame(page, 'pause-actions', 'give-up', 'noon', { locale: 'de' });
+  const link = page.locator('#p-main');
+  await expect(link).toHaveCSS('color', RED_TEXT);
+  await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(link).toHaveCSS('text-decoration-line', 'underline');
 });
 
 for (const [id, state, selector] of [['pause-give-up', 'confirm', '[data-om-yes]'], ['friends', 'remove-confirm', '[data-act="remove-go"]']] as const)

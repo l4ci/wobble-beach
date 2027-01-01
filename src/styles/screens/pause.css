@@ -30,10 +30,10 @@
   #m-pause .pause-pads[hidden]{display:none}
   #m-pause .pause-actions{display:flex;flex-direction:column;align-items:center;gap:var(--space-3);min-width:0}
   /* The board sits outside the menu's footer rules, so Continue takes the main button's fill and font here. */
-  #m-pause #p-resume{width:100%;min-height:56px;background:linear-gradient(#fff09a,var(--sun));font:400 22px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+  #m-pause #p-resume{width:100%;--ctl-h:48px;min-height:var(--ctl-h);background:linear-gradient(#fff09a,var(--sun));font:400 22px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
   #m-pause .pause-icons{display:flex;justify-content:center;gap:14px}
   /* Icon buttons: the words stay in the button as its name (the technique of foot-bar.css). */
-  #m-pause .pause-icons .btn{width:52px;min-width:52px;height:52px;padding:0;gap:0;border-radius:16px;font-size:0;line-height:0}
+  #m-pause .pause-icons .btn{--ctl-h:48px;width:var(--ctl-h);min-width:var(--ctl-h);height:var(--ctl-h);min-height:var(--ctl-h);padding:0;gap:0;border-radius:16px;font-size:0;line-height:0}
   #m-pause .pause-icons .btn::after{content:"";width:26px;height:26px;background:currentColor;-webkit-mask:var(--pause-icon) center/contain no-repeat;mask:var(--pause-icon) center/contain no-repeat}
   #m-pause .pause-icons[hidden],#m-pause .pause-icons .btn[hidden]{display:none}
   #p-settings{--pause-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1'/%3E%3C/svg%3E")}
@@ -43,7 +43,6 @@
   #m-pause .pause-quiet[hidden]{display:none}
   #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-list .btn{width:100%}
-  #m-pause .pause-actions :is(.pause-list,.om-sure) .btn{min-height:44px}
   /* #2410: the tournament's "Who gives up?" question takes the place of the icons and the link while it is open. */
   #m-pause .pause-who[hidden]{display:none}
   #m-pause .pause-who,#m-pause .om-sure{align-self:stretch}
@@ -51,6 +50,7 @@
   #m-pause .pause-who h2{margin:0;text-align:center;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-weight:400;letter-spacing:.5px;font-size:20px}
   @media (max-height:450px){
     #m-pause > .board.narrow{--board-w:720px}
+    #m-pause #p-resume,#m-pause .pause-icons .btn{--ctl-h:40px}
     #m-pause .pause-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
     #m-pause .pause-actions{gap:var(--space-2)}
     #m-pause > .board > .board-body{padding-bottom:var(--space-2)}
