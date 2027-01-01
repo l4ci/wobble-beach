@@ -104,7 +104,7 @@ export const daLateScreens = {
   'screens.settings.touchFixed': "Fast styring",
   'screens.settings.touchAutoHide': "Skjul styring",
   'screens.settings.jump.button': "Ekstra knap",
-  'screens.settings.jump.stick': "Stick op",
+  'screens.settings.jump.stick': "Styrekryds",
   'screens.settings.zoomSet': 'Indstil zoom',
   'screens.settings.zoomNone': 'Vinduet er for lille til at zoome ud.',
   'screens.profile.tabAch': "Præstationer",

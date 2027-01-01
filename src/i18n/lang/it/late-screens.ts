@@ -104,7 +104,7 @@ export const itLateScreens = {
   'screens.settings.touchFixed': 'Comandi fissi',
   'screens.settings.touchAutoHide': 'Nascondi comandi',
   'screens.settings.jump.button': 'Pulsante extra',
-  'screens.settings.jump.stick': 'Stick in su',
+  'screens.settings.jump.stick': 'Croce',
   'screens.settings.zoomSet': 'Imposta zoom',
   'screens.settings.zoomNone': 'La finestra è troppo piccola per ridurre lo zoom.',
   'screens.profile.tabAch': 'Obiettivi',

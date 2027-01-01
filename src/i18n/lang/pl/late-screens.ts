@@ -104,7 +104,7 @@ export const plLateScreens = {
   'screens.settings.touchFixed': "Stałe sterowanie",
   'screens.settings.touchAutoHide': "Ukrywaj sterowanie",
   'screens.settings.jump.button': "Osobny przycisk",
-  'screens.settings.jump.stick': "Drążek w górę",
+  'screens.settings.jump.stick': "Krzyżak",
   'screens.settings.zoomSet': 'Ustaw powiększenie',
   'screens.settings.zoomNone': 'Okno jest za małe, aby pomniejszyć widok.',
   'screens.profile.tabAch': "Osiągnięcia",

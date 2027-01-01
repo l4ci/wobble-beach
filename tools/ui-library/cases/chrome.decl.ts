@@ -22,7 +22,7 @@ export const caseDecls = [
   kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'first-win', 'notice', 'progression-off', 'no-awards'),
   kase('game-over-figures', 'clear-win', 'close-win', 'loss', 'long-names', 'no-winner', 'purist'),
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'),
-  kase('touch-sticks', 'sticks', 'jump-button'),
+  kase('touch-sticks', 'sticks', 'jump-button', 'cross'),
   kase('reaction-picker-touch', 'closed', 'open', 'locked'),
   kase('match-hints', 'pictures', 'turn-phone', 'help-line'),
   kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'first-match', 'two-players', 'two-mixed', 'team-pair', 'team-four', 'off'),

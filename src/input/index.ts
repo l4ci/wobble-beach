@@ -5,6 +5,7 @@ import { attachKeyboard } from './keyboard';
 import { attachPointer, look } from './pointer';
 import { sampleSources } from './sample';
 import { createSticks } from './stick';
+import { createTouchPlaces } from './touch-places';
 import { browserTiltSource, createTilt, type TiltAdapter } from './tilt';
 import { clearInput, mkSide, newReactionIntent, newSourceInputs, type InputApi, type InputCore, type InputHost } from './types';
 
@@ -26,6 +27,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   // The pad overlay applies to two humans; solo selections keep their independent sources.
   const host: InputHost = { ...rawHost, env: { ...withPads(rawHost.env, pad.has), tiltDenied: () => tilt.denied() } };
   const core: InputCore = { host, sources, reactions, resetSource: {}, sides: [mkSide(), mkSide()], sticks, knobs, jumpBtn: document.getElementById('jumpbtn') };
+  core.places = createTouchPlaces(host);
   tilt = createTilt(core, browserTiltSource(), s => rawHost.tiltPermission?.(s));
   const st = createSticks(core);
   attachKeyboard(core);
@@ -38,6 +40,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   function resetAll(): void { for (const source of Object.keys(sources) as (keyof typeof sources)[]) resetSource(source); }
   core.resetAll = resetAll;
   function refresh(): void {
+    core.places!.sync();
     if (host.menuOpen()) { resetAll(); team?.clear(); st.syncLayout(false); core.moves?.sync(false); return; }
     // Match over (#580): players cannot move any more, so only the touch controls go; other sources stay armed for rematch keys.
     const over = host.phase() === 'over';

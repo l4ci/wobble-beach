@@ -104,7 +104,7 @@ export const esLateScreens = {
   'screens.settings.touchFixed': 'Controles fijos',
   'screens.settings.touchAutoHide': 'Autoocultar controles',
   'screens.settings.jump.button': 'Botón extra',
-  'screens.settings.jump.stick': 'Stick hacia arriba',
+  'screens.settings.jump.stick': 'Cruceta',
   'screens.settings.zoomSet': 'Ajustar zoom',
   'screens.settings.zoomNone': 'La ventana es demasiado pequeña para alejar el zoom.',
   'screens.profile.tabAch': 'Logros',

@@ -104,7 +104,7 @@ export const enLateScreens = {
   'screens.settings.touchFixed': 'Fixed controls',
   'screens.settings.touchAutoHide': 'Auto-hide controls',
   'screens.settings.jump.button': 'Extra button',
-  'screens.settings.jump.stick': 'Stick up',
+  'screens.settings.jump.stick': 'Cross',
   'screens.settings.zoomSet': 'Set zoom level',
   'screens.settings.zoomNone': 'This screen is too small to zoom out.',
   'screens.profile.tabAch': 'Achievements',

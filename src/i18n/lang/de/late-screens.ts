@@ -105,7 +105,7 @@ export const deLateScreens = {
   'screens.settings.touchFixed': 'Feste Steuerung',
   'screens.settings.touchAutoHide': 'Steuerung ausblenden',
   'screens.settings.jump.button': 'Extra-Taste',
-  'screens.settings.jump.stick': 'Stick nach oben',
+  'screens.settings.jump.stick': 'Steuerkreuz',
   'screens.settings.zoomSet': 'Zoomstufe einstellen',
   'screens.settings.zoomNone': 'Dieses Fenster ist zu klein zum Herauszoomen.',
   'screens.profile.tabAch': 'Erfolge',

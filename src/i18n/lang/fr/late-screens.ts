@@ -104,7 +104,7 @@ export const frLateScreens = {
   "screens.settings.touchFixed": "Commandes fixes",
   "screens.settings.touchAutoHide": "Masquage automatique",
   "screens.settings.jump.button": "Bouton séparé",
-  "screens.settings.jump.stick": "Stick vers le haut",
+  "screens.settings.jump.stick": "Croix",
   "screens.settings.zoomSet": "Régler le zoom",
   "screens.settings.zoomNone": "La fenêtre est trop petite pour dézoomer.",
   "screens.profile.tabAch": "Succès",

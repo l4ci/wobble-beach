@@ -104,7 +104,7 @@ export const trLateScreens = {
   "screens.settings.touchFixed": "Sabit kontrol",
   "screens.settings.touchAutoHide": "Kontrolü gizle",
   "screens.settings.jump.button": "Ek tuş",
-  "screens.settings.jump.stick": "Çubuk yukarı",
+  "screens.settings.jump.stick": "Yön tuşu",
   "screens.settings.zoomSet": "Yakınlaştırmayı ayarla",
   "screens.settings.zoomNone": "Pencere uzaklaştırmak için çok küçük.",
   "screens.profile.tabAch": "Başarılar",

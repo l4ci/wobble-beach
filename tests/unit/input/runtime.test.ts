@@ -17,6 +17,8 @@ function trackedElement() {
   };
   const knob = { style: {}, classList: { add() {}, remove() {}, toggle() {} } };
   el.querySelector = () => knob;
+  el.getBoundingClientRect = () => el.rect ?? { left: 0, top: 0, width: 0, height: 0 };
+  el.offsetWidth = 0;
   return el as unknown as HTMLElement;
 }
 
@@ -129,7 +131,7 @@ describe('idle touch layout classes (#344)', () => {
 
   it('a right-half tap flashes .pressed on #jumpbtn', () => {
     const t = setup(['touch'], undefined, { track: true });
-    Object.assign(t.cfg, { fixed: true, jump: 'button' });
+    Object.assign(t.cfg, { fixed: true, autoHide: true, jump: 'button' });
     t.menu(false);
     t.pointer('pointerdown', 1, 600, 400);
     expect((t.byId('jumpbtn') as HTMLElement).classList.contains('pressed')).toBe(true);
@@ -292,7 +294,7 @@ describe('input runtime', () => {
 
   it.each([false, true])('keeps the half split for button jump (fixed=%s)', fixed => {
     const t = setup(['touch']);
-    Object.assign(t.cfg, { jump: 'button', fixed });
+    Object.assign(t.cfg, { jump: 'button', fixed, autoHide: fixed });
     t.pointer('pointerdown', 1, 600, 400);
     t.pointer('pointermove', 1, 649, 400);
     expect(t.sample()).toMatchObject({ axis: 0, jump: true, jumpPressed: true });
@@ -300,13 +302,13 @@ describe('input runtime', () => {
 
   it.each([false, true])('stick jump starts across the bottom width without tap jumps (fixed=%s) (#429)', fixed => {
     const t = setup(['touch']);
-    t.cfg.fixed = fixed;
+    Object.assign(t.cfg, { fixed, autoHide: fixed });
     const starts = [];
     for (const x of [8, 200, 400, 600, 792]) {
       t.pointer('pointerdown', 1, x, 550);
-      t.pointer('pointermove', 1, x - 40, 550);
+      t.pointer('pointermove', 1, x - 50, 550);
       starts.push(t.sample());
-      t.pointer('pointerup', 1, x - 40, 550);
+      t.pointer('pointerup', 1, x - 50, 550);
       expect(t.sample()).toMatchObject({ axis: 0, jump: false, jumpPressed: false });
     }
     expect(starts).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ axis: -1, jump: false, jumpPressed: false })));
@@ -314,7 +316,7 @@ describe('input runtime', () => {
 
   it.each([false, true])('ignores extra fingers and releases stick jumps without rearming early (fixed=%s) (#429)', fixed => {
     const t = setup(['touch']);
-    t.cfg.fixed = fixed;
+    Object.assign(t.cfg, { fixed, autoHide: fixed });
     t.pointer('pointerdown', 1, 600, 550);
     t.pointer('pointerdown', 2, 200, 550);
     t.pointer('pointermove', 2, 251, 499);
@@ -324,8 +326,6 @@ describe('input runtime', () => {
     expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
     t.pointer('pointerdown', 3, 700, 550);
     t.pointer('pointermove', 1, 600, 520);
-    expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
-    t.pointer('pointermove', 1, 600, 519);
     expect(t.sample()).toMatchObject({ jump: true, jumpPressed: false });
     t.pointer('pointermove', 1, 600, 550);
     t.pointer('pointermove', 1, 600, 519);
@@ -336,6 +336,62 @@ describe('input runtime', () => {
     t.pointer('pointermove', 3, 649, 499);
     t.pointer('pointerup', 3, 649, 499);
     expect(t.sample()).toMatchObject({ axis: 0, jump: false, jumpPressed: false });
+  });
+
+  describe('only the controls take taps: one person, fixed, not hidden (#3247)', () => {
+    type Rect = { left: number; top: number; width: number; height: number };
+    const layout = (jump: 'stick' | 'button') => {
+      const t = setup(['touch'], undefined, { track: true });
+      Object.assign(t.cfg, { fixed: true, jump });
+      const rect = (id: string, r: Rect) => Object.assign(t.byId(id), { rect: r, offsetWidth: r.width });
+      rect('stick', jump === 'stick' ? { left: 24, top: 420, width: 156, height: 156 } : { left: 24, top: 490, width: 170, height: 86 });
+      if (jump === 'button') rect('jumpbtn', { left: 686, top: 486, width: 90, height: 90 });
+      t.menu(false);
+      return t;
+    };
+
+    it('ignores free court and takes the jump button with 10px around it', () => {
+      const t = layout('button');
+      for (const [x, y] of [[600, 300], [400, 550], [670, 531]]) {
+        t.pointer('pointerdown', 1, x!, y!);
+        expect(t.sample()).toMatchObject({ jump: false, jumpPressed: false });
+        t.pointer('pointerup', 1, x!, y!);
+      }
+      t.pointer('pointerdown', 2, 678, 531);
+      expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
+    });
+
+    it('starts the stick only on the stick', () => {
+      const t = layout('button');
+      t.pointer('pointerdown', 1, 300, 300); t.pointer('pointermove', 1, 360, 300);
+      expect(t.sample().axis).toBe(0);
+      t.pointer('pointerup', 1, 360, 300);
+      t.pointer('pointerdown', 2, 100, 530); t.pointer('pointermove', 2, 160, 530);
+      expect(t.sample().axis).toBe(1);
+    });
+
+    it('reads the cross from its middle: the arrow under the finger, slides and diagonals', () => {
+      const t = layout('stick');   // middle at 102, 498
+      t.pointer('pointerdown', 1, 160, 498);
+      expect(t.sample()).toMatchObject({ axis: 1, jump: false });
+      t.pointer('pointermove', 1, 140, 460);
+      expect(t.sample()).toMatchObject({ jump: true, jumpPressed: true });
+      expect(t.sample().axis).toBeGreaterThan(0);
+      t.pointer('pointermove', 1, 102, 440);
+      expect(t.sample()).toMatchObject({ axis: 0, jump: true, jumpPressed: false });
+      t.pointer('pointermove', 1, 40, 498);
+      expect(t.sample()).toMatchObject({ axis: -1, jump: false });
+      t.pointer('pointerup', 1, 40, 498);
+      expect(t.sample()).toMatchObject({ axis: 0, jump: false });
+    });
+
+    it('scales the travel of the stick with its size', () => {
+      const t = layout('button');
+      Object.assign(t.byId('stick'), { offsetWidth: 85 });   // drawn twice as wide as its own box: 200 %
+      t.pointer('pointerdown', 1, 60, 530); t.pointer('pointermove', 1, 111, 530);
+      expect(t.sample().axis).toBeGreaterThan(0);
+      expect(t.sample().axis).toBeLessThan(1);   // the same travel is full deflection at 100 %
+    });
   });
 
   it.each(['stick', 'button'] as const)('keeps one touch half per local player with %s jumps (#429)', jump => {

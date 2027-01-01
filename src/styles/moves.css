@@ -12,3 +12,8 @@
 .crouch-button #hintR{margin-bottom:84px}
 /* A narrow window has no room for the help line beside the button: it goes above it. */
 @media (max-width:640px){.crouch-button body:has(#menubtn.in-match:not(.at-result)) #help{bottom:calc((96px + var(--safe-raw-bottom)) / var(--ui-scale,1))}}
+/* Only controls take a tap (#3247): the jump button keeps its place, crouch stands beside it, on an upright screen above it. */
+.touch-places.crouch-button .jumpbtn{bottom:var(--touch-bottom)}
+.touch-places .crouchbtn{right:calc(var(--touch-right) + 110px);bottom:var(--touch-bottom)}
+.touch-places.crouch-button #hintR{margin-bottom:0}
+@media (orientation:portrait){.touch-places .crouchbtn{right:calc(var(--touch-right) + 11px);bottom:calc(var(--touch-bottom) + 110px)}}

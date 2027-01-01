@@ -5,9 +5,9 @@
   :is(.news-article,.credits,.pause-rules),:is(.news-article,.credits,.pause-rules) *{-webkit-user-select:text;user-select:text}
   [hidden]{display:none !important}
   /* Real touch controls and the start hint share the same safe anchors. */
-  .stickbox,.jumpbtn,#ctrlhint,.reactbtn{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
+  .stickbox,.jumpbtn,.crouchbtn,#ctrlhint,.reactbtn{--touch-left:max(24px, calc(env(safe-area-inset-left) + 24px));--touch-right:max(24px, calc(env(safe-area-inset-right) + 24px));--touch-bottom:max(24px, calc(env(safe-area-inset-bottom) + 24px))}
   /* Sizes of the touch graphics: real controls and the start hint read the same values. */
-  :root{--stick-w:170px;--stick-h:84px;--stick-pill:42px;--stick-round:212px;--knob-size:64px;--jump-size:90px}
+  :root{--stick-w:170px;--stick-h:84px;--stick-pill:42px;--stick-round:212px;--knob-size:64px;--jump-size:90px;--cross-size:156px}
   /* Floating controls: appear where you tap */
   .stickbox{position:fixed;left:0;top:0;width:var(--stick-w);height:var(--stick-h);margin:calc(var(--stick-pill) * -1) 0 0 calc(var(--stick-w) / -2);border-radius:var(--stick-pill);background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.35);pointer-events:none;z-index:6;display:none}
   .stickbox.active,.stickbox.idle{display:block}
@@ -52,9 +52,25 @@
   .ghoststick::before,.ghoststick::after{content:"◀";position:absolute;top:50%;transform:translateY(-50%);left:14px;font-size:18px;opacity:.7}
   .ghoststick::after{content:"▶";left:auto;right:14px}
   /* 51px travel per axis + 32px knob radius: stays in the circle diagonally too (radius 106px). */
-  .stickbox.tj-stick,#ctrlhint.tj-stick .ghoststick{width:var(--stick-round);height:var(--stick-round);border-radius:50%}
-  .stickbox.tj-stick{margin:calc(var(--stick-round) / -2) 0 0 calc(var(--stick-round) / -2)}
+  .stickbox.tj-stick{width:var(--stick-round);height:var(--stick-round);border-radius:50%;margin:calc(var(--stick-round) / -2) 0 0 calc(var(--stick-round) / -2)}
   .stickbox.tj-stick::before,.stickbox.tj-stick::after,#ctrlhint.tj-stick .ghoststick::before,#ctrlhint.tj-stick .ghoststick::after{content:none}
+  /* One person with the stick setting holds a cross of four arrows (#3247). The start hint is always that one person. */
+  .stickbox.tj-stick.tj-cross,#ctrlhint.tj-stick .ghoststick{width:var(--cross-size);height:var(--cross-size);border:0;border-radius:0;background:none}
+  .stickbox.tj-stick.tj-cross{margin:calc(var(--cross-size) / -2) 0 0 calc(var(--cross-size) / -2)}
+  .stickbox.fixed.tj-stick.tj-cross{margin:0}
+  .crossart{display:none;width:100%;height:100%;overflow:visible}
+  .stickbox.tj-cross .crossart,#ctrlhint.tj-stick .crossart{display:block}
+  .stickbox.tj-cross .knob,#ctrlhint.tj-stick .ghostknob{display:none}
+  .crossart .shape{fill:rgba(255,255,255,.2);stroke:rgba(255,255,255,.55);stroke-width:2.5}
+  .crossart rect{fill:transparent}
+  .crossart g path{fill:#fff;opacity:.85}
+  .stickbox.go-u .crossart .u rect,.stickbox.go-d .crossart .d rect,.stickbox.go-l .crossart .l rect,.stickbox.go-r .crossart .r rect{fill:rgba(255,255,255,.55)}
+  /* The down arrow only where crouch is allowed (`input/moves.ts`). */
+  :root:not(.crouch-move) .crossart .d{display:none}
+  /* Own places of the controls (#3247): the centre, the size and the visibility come from `input/touch-places.ts`. */
+  .tp-placed{left:var(--tp-x)!important;top:var(--tp-y)!important;right:auto!important;bottom:auto!important;margin:0!important;translate:-50% -50%;scale:var(--tp-k);opacity:var(--tp-o)}
+  /* Only a control itself takes a tap: 10px around the round buttons, which take their own (`crouchbtn` has it already). */
+  .touch-places .reactbtn::before{content:"";position:absolute;inset:-12px;border-radius:50%}
   .ghostknob{position:absolute;top:50%;left:50%;width:var(--knob-size);height:var(--knob-size);margin:calc(var(--knob-size) / -2) 0 0 calc(var(--knob-size) / -2);border-radius:50%;background:rgba(255,255,255,.6);animation:knob 1.6s ease-in-out infinite}
   @keyframes knob{0%,100%{left:50%}25%{left:calc(50% - 40px)}75%{left:calc(50% + 40px)}}
   .ghostjump{width:var(--jump-size);height:var(--jump-size);border-radius:50%;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:34px;animation:tap 1.6s ease-in-out infinite}
@@ -72,7 +88,8 @@
     #ctrlhint.fixedctl:not(.pad):not(.tilt):not(.dev-kb) #hintR{right:var(--touch-right)}
     /* With the stick jump a tap does nothing, so there is no jump picture. */
     #ctrlhint.tj-stick:not(.pad):not(.tilt):not(.dev-kb) #hintR{display:none}
-    #ctrlhint.fixedctl.tj-stick .ghostknob{animation-name:knob-up}
+    /* A start picture stands at the standard place; a control with its own place is visible without it. */
+    .tp-own-move #ctrlhint:not(.pad):not(.tilt):not(.dev-kb) #hintL,.tp-own-jump #ctrlhint:not(.pad):not(.tilt):not(.dev-kb) #hintR{display:none}
   }
   /* The boxes stay apart on a phone (#3158). Touch pictures of a narrow phone go to the anchors of the real controls: 174px and
      94px (with their rings) leave 4px between them at 320px, so the plates of a first match grow outwards only. */
@@ -84,7 +101,7 @@
     #ctrlhint:not(.held):not(.pad):not(.tilt):not(.dev-kb) #hintL{left:var(--touch-left)}
     #ctrlhint:not(.held):not(.pad):not(.tilt):not(.dev-kb) #hintR{right:var(--touch-right)}
   }
-  /* The round stick of the stick jump fills a low screen: less air around it keeps its captions on the screen. */
+  /* The cross of the stick jump fills a low screen: less air around it keeps its captions on the screen. */
   @media (pointer:coarse) and (max-height:380px){#ctrlhint.tj-stick:not(.pad):not(.tilt):not(.dev-kb) .hintbox{bottom:var(--touch-bottom);gap:4px;padding-block:4px}}
   /* Keys, pad and tilt have boxes as wide as their words. On an upright phone they stand in a row under the court, or below each
      other where the row has no room; the larger ones of a first match also share a row on a phone held sideways. */
@@ -97,7 +114,6 @@
     #ctrlhint.held:is(.dev-kb,.pad,.tilt):not(.two){display:flex;align-items:flex-end;gap:16px;bottom:auto;height:var(--hint-top);padding-left:6%}
     #ctrlhint.held:is(.dev-kb,.pad,.tilt):not(.two) .hintbox{position:static;transform:none}
   }
-  @keyframes knob-up{0%,50%,100%{left:50%;top:50%}25%{left:calc(50% - 40px);top:50%}75%{left:50%;top:calc(50% - 40px)}}
   #ctrlhint.pad .tjs{display:none!important}
   @media (pointer:coarse){.touchonly{display:flex}.kbonly{display:none}}
   /* The chosen device decides the legend, not the pointer media query (hybrid devices). */

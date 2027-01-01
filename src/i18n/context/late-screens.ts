@@ -111,7 +111,7 @@ export const ctxLateScreens = {
   'screens.settings.touchFixed': 'Label of the switch that keeps the touch controls at a fixed place instead of following the thumb. Max ~24 characters.',
   'screens.settings.touchAutoHide': 'Label of the switch that hides the touch controls while not touched. Max ~24 characters.',
   'screens.settings.jump.button': 'Option of the touch-jump selector: jump with a separate extra button. Max ~16 characters.',
-  'screens.settings.jump.stick': 'Option of the touch-jump selector: push the stick up to jump. Max ~18 characters.',
+  'screens.settings.jump.stick': 'Option of the touch-jump selector: a cross of four arrows (directional pad); up jumps. Max ~18 characters.',
   'screens.settings.zoomSet': 'Button on the Settings Display tab that closes Settings and opens a bar with a slider to make the in-game court smaller. Max ~24 characters.',
   'screens.settings.zoomNone': 'Short note under the disabled zoom button: the screen (or browser area) is too small, so the court cannot be made smaller. One sentence, max ~60 characters.',
   'screens.profile.tabAch': 'Tab label on the Goals screen (achievements tab). One word, max ~14 characters.',

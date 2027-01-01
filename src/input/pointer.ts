@@ -63,7 +63,7 @@ export function attachPointer(core: InputCore, st: Sticks): void {
     // A tap dismisses the help line, but not while it still waits behind another hint (#3158).
     const help = document.getElementById('help')!;
     if (getComputedStyle(help).visibility !== 'hidden') help.style.opacity = '0';
-    const press = pointerPress(host.env, sides, e, point.x < point.width / 2, mouseLocked, host.touchJump());
+    const press = pointerPress(host.env, sides, e, point.x < point.width / 2, mouseLocked, host.touchJump(), core.places?.hit(e.clientX, e.clientY));
     const answer = e.button === 2 ? undefined : host.sceneClick(point.x, point.y, { ground: host.phase() === 'over' || host.phase() === 'tourney' || host.mode() === 'bots' || !pointerControlled(host.env), pointerType: e.pointerType, figure: mayTapFigure(press, mouseLocked, host.phase(), twoHumans()) });
     if (answer) figureTap = { id: e.pointerId, downX: e.clientX, downY: e.clientY, downT: performance.now(), moved: false, answer };
     if (press.kind === 'ignore') return;
