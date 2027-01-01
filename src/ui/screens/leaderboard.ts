@@ -7,15 +7,16 @@ import type { LeaderboardScope, LeaderboardScreenState, LeaderboardUi, Leaderboa
 import type { ScreenRegistry } from '../contracts/screen-registry';
 import type { SessionQuery, SessionView } from '../contracts/session';
 import { isPublicId, LEADERBOARD_PODIUM, RANKED_MODES, type BoardContinent, type LeaderboardReply, type LeaderboardRow, type RankedMode } from '@wobble/shared/protocol';
-import { COLORS } from '../../data/colors';
+import { COLORS, DEFAULT_COLOR } from '../../data/colors';
 import { countryName } from '../../data/countries';
-import type { ResultFigure } from '../../render/skins/item-image';
+import { drawProfileWobble, type ResultFigure, type WornLook } from '../../render/skins/item-image';
+import { DEFAULT_SKIN_REF } from '../../render/skins/registry';
 import type { ScreenRouter } from '../router';
 import { beachFigure, beachPicture, paintBeachPictures, lookFigure } from '../components/beach-picture';
 import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
 import { emptyFigure, emptyState, type EmptyScene } from '../components/empty-state';
-import { playerRow } from '../components/player-row';
+import { playerRow, rowFigure } from '../components/player-row';
 import { modeName } from '../components/profile-rank';
 import { flagOf } from '../components/slot';
 import { tabRow, type TabSpec } from '../components/tab-row';
@@ -41,15 +42,25 @@ type PlayOffer = 'none' | 'disabled' | 'on';
 
 const button = (id: string, key: TextKey, cls = ' primary', disabled = false): string => `<button class="btn${cls}" id="${id}" type="button"${disabled ? ' disabled' : ''}>${esc(t(key))}</button>`;
 
+/** The wobble of a row without a look (#3258): nothing of the player. */
+const PLAIN_LOOK: WornLook = { skin: DEFAULT_SKIN_REF.id, parts: [], color: DEFAULT_COLOR };
+
+/**
+ * The small wobble of a row, drawn once the row shows (`drawRowLooks`). The markup carries the look, so a new outfit makes new rows.
+ * Your own row wears `own`, what this device knows; the others wear the look of their public profile.
+ */
+const figureOf = (row: LeaderboardRow, own?: WornLook): string =>
+  rowFigure(true).replace('<canvas ', `<canvas data-look="${esc(JSON.stringify((row.you && own) || row.look || PLAIN_LOOK))}" `);
+
 /**
  * One list row on the shared player row (#2326): rank, flag, name (a provisional rating says so under it, #2882) and rating; the own
  * row is highlighted. A row with a valid public id links its name to the public profile (#2325). Ranks 1 to 3 carry `place-<rank>`
  * for the medal (#2818): on the list they are the tied players the podium has no step for.
  */
-export function leaderboardRow(row: LeaderboardRow): string {
+export function leaderboardRow(row: LeaderboardRow, own?: WornLook): string {
   return playerRow({
     name: row.name, country: row.country, publicId: row.publicId, you: row.you, cls: medal(row.rank), note: row.provisional ? t('screens.leaderboard.provisional') : undefined,
-    lead: `<span class="lb-rank">${row.rank}</span>`, tail: `<span class="lb-rating">${formatRating(row.rating)}</span>`,
+    lead: `<span class="lb-rank">${row.rank}</span>${figureOf(row, own)}`, tail: `<span class="lb-rating">${formatRating(row.rating)}</span>`,
   });
 }
 
@@ -115,7 +126,7 @@ const boardOf = (reply: LeaderboardReply, scope: LeaderboardScope): LeaderboardR
  * list below it. A board that is already on screen stays as it is while it reloads: a loading line above it would move every row
  * (#2818); `aria-busy` on the area tells the state.
  */
-export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
+export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global', own?: WornLook): string {
   const message = (text: string, action = '') => `<div class="lb-msg"><p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>${action}</div>`;
   const empty = (scene: EmptyScene, title: TextKey, text: string, action?: string) => emptyState({ scene, title: t(title), text, textClass: 'lb-status', className: 'lb-msg', live: true, action });
   // Without an account server there is no board at all, signed in or not (#2322 AC-8).
@@ -124,7 +135,7 @@ export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope =
   if (!view.reply) return error || message(t('screens.leaderboard.loading'));
   const { top } = boardOf(view.reply, scope);
   if (top.length === 0) return error || empty('podium', 'empty.board.title', view.reply.mode ? t('screens.leaderboard.emptyIn', { mode: modeName(view.reply.mode) }) : t('screens.leaderboard.empty'));
-  const rows = top.slice(LEADERBOARD_PODIUM).map(leaderboardRow).join('');
+  const rows = top.slice(LEADERBOARD_PODIUM).map(r => leaderboardRow(r, own)).join('');
   return `${error}<div class="lb-split">${podium(top.slice(0, LEADERBOARD_PODIUM))}<div class="lb-below">${rows ? `<ol class="lb-list lb-board" aria-label="${esc(t('screens.title.leaderboard'))}">${rows}</ol>` : ''}</div></div>`;
 }
 
@@ -139,6 +150,25 @@ export function podiumFigures({ reply }: LeaderboardView, scope: LeaderboardScop
     if (you) return { ...own, side };
     return { ...(look ? lookFigure(look, own.face, own.colorEffects) : { ...emptyFigure(null, own.colorEffects), face: own.face }), side };
   });
+}
+
+/**
+ * Draws the wobbles of the list rows under `root`, each when its row comes into view: a board lists up to 100. The place of a wobble has
+ * its size from CSS, so nothing moves when it arrives. Disconnect the result before the next markup.
+ */
+function drawRowLooks(root: ParentNode): IntersectionObserver | null {
+  const canvases = [...root.querySelectorAll<HTMLCanvasElement>('canvas.fr-look')];
+  if (!canvases.length) return null;
+  const seen = new IntersectionObserver(entries => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      const canvas = target as HTMLCanvasElement;
+      seen.unobserve(canvas);
+      drawProfileWobble(canvas, JSON.parse(canvas.dataset.look!) as WornLook).then(() => { canvas.dataset.ready = ''; }, () => {});
+    }
+  });
+  canvases.forEach(canvas => seen.observe(canvas));
+  return seen;
 }
 
 /** What scrolls: the list on a wide window, podium and list together on an upright phone. */
@@ -182,8 +212,13 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     return ctx.query.phase !== 'menu' || !ranked.shown ? 'none' : ranked.disabled || signIn ? 'disabled' : 'on';
   }
   /** You as the other players know you: the profile that stands on the board, else the active one, else a plain wobble. */
+  const ownProfile = () => ctx.session.profiles.find(p => p.id === ctx.cloud?.board.view().boardProfileId) ?? ctx.session.profile;
+  function worn(): WornLook {
+    const own = ownProfile();
+    return own ? { skin: own.skin.id, parts: own.skin.parts, color: own.color } : PLAIN_LOOK;
+  }
   function look(face: 'cheer' | 'neutral'): ResultFigure {
-    const { profile, profiles } = ctx.session, own = profiles.find(p => p.id === ctx.cloud?.board.view().boardProfileId) ?? profile;
+    const own = ownProfile();
     return { skin: own?.skin ?? defaultSkinRef(), fill: COLORS[own?.color ?? 'Blau'][0], face, side: 0, colorEffects: ctx.query.features.skins };
   }
   /**
@@ -191,13 +226,13 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
    * A background reload keeps the scroll positions and the focus; another tab starts at the top.
    */
   function part(id: string): (html: string, looks: readonly ResultFigure[], board: string) => void {
-    let shown: string | null = null, tab: string | null = null, figures: ResizeObserver | null = null;
+    let shown: string | null = null, tab: string | null = null, figures: ResizeObserver | null = null, rows: IntersectionObserver | null = null;
     return (html, looks, board) => {
       // The picture of an empty state is a beach figure too, and it is the reader's own.
       const dress = html.includes('empty-scene') ? [look('neutral')] : looks;
       const next = JSON.stringify([html, dress, board]);
       if (shown === next) return;
-      shown = next; figures?.disconnect();
+      shown = next; figures?.disconnect(); rows?.disconnect();
       const host = $(id), active = document.activeElement, focused = host.contains(active) ? active : null;
       const link = focused?.getAttribute('href');
       const again = link ? `a[href="${link}"]` : focused?.id ? `#${focused.id}:not(:disabled)` : SCROLLERS.find(s => host.querySelector(s) === focused);   // a browser may focus a scroller itself
@@ -206,6 +241,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
       host.innerHTML = html;
       SCROLLERS.forEach((s, i) => { const scroller = host.querySelector(s); if (scroller) scroller.scrollTop = tops[i]!; });
       figures = paintBeachPictures(host, dress);
+      rows = drawRowLooks(host);
       for (const [target, run] of Object.entries(clicks)) if (html.includes(`id="${target}"`)) host.querySelector(`#${target}`)?.addEventListener('click', run);
       if (focused) ((again && host.querySelector<HTMLElement>(again)) || $('lb-back')).focus({ preventScroll: true });
     };
@@ -218,7 +254,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
     const scope = ctx.cloud?.leaderboard.scope() ?? 'global';
     const chosen = ctx.cloud?.leaderboard.mode() ?? 'classic', shown = viewOfMode(view, chosen), tab = `${chosen}/${scope}`;
     renderTop(view, scope, chosen);
-    body(leaderboardBody(shown, scope), podiumFigures(shown, scope, look('cheer')), tab);
+    body(leaderboardBody(shown, scope, worn()), podiumFigures(shown, scope, look('cheer')), tab);
     $('lb-body').setAttribute('aria-busy', String(view.status === 'loading'));
     $('lb-foot').hidden = !shown.reply;
     foot(shown.reply ? leaderboardBar(boardOf(shown.reply, scope), playOffer(), ctx.cloud?.board.view().visibility !== 'public') : '', [look('neutral')], tab);

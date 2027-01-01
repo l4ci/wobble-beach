@@ -92,6 +92,12 @@ describe('the players of the podium in their own outfit (#2936)', () => {
     const plain = { skin: DEFAULT_SKIN_REF, fill: COLORS[DEFAULT_COLOR][0], face: 'cheer', colorEffects: false };
     expect(figures([row(1, 'Ada'), row(2, 'Bo'), row(3, 'Cy')])).toEqual([{ ...plain, side: 0 }, { ...plain, side: 0 }, { ...plain, side: 1 }]);
   });
+  it('draws the list rows of a server that sends looks for the podium only, each as the plain wobble (#3258)', () => {
+    const html = board(top.map((r, i) => i < 3 ? { ...r, you: false, look: look() } : r));
+    const worn = [...html.matchAll(/data-look="([^"]*)"/g)].map(m => m[1]!);
+    expect(worn).toHaveLength(2);
+    expect(worn.every(w => w.includes(DEFAULT_SKIN_REF.id) && !w.includes('antlers'))).toBe(true);
+  });
   it('drops an item and a colour this version does not know', () => {
     expect(figures([row(1, 'Ada', { look: look({ skin: 'cube-2030', parts: ['hat-2030', 'antlers'], color: 'Neon2030' }) })])).toMatchObject([{ skin: { id: 'bumps', parts: ['antlers'] }, fill: COLORS.Orange[0] }]);
     expect(figures([row(1, 'Ada', { look: look({ color: 'constructor' }) })])).toMatchObject([{ fill: COLORS.Orange[0] }]);

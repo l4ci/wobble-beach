@@ -25,7 +25,7 @@ async function page(visibility: BoardVisibility, opts: { publicId?: string; sign
   const read: PublicProfileRead = opts.read ?? (visibility === 'private' ? { state: 'not-found' } : { state: 'public', profile: PROFILE });
   const view: BoardView = { status: opts.status ?? 'ready', visibility, boardProfileId: 'p1', saving: false, countryChangeAt: null }, open = vi.fn();
   const screen = mountPlayer(d.root, fakePorts<PlayerPorts>({
-    router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { to: vi.fn() }, session: { profiles: [{ id: 'p1', name: 'Robin' }] },
+    router: { show: (id: string) => { d.get(id).hidden = false; } }, home: { to: vi.fn() }, session: { profiles: [{ id: 'p1', name: 'Robin' }] }, query: { features: { skins: true } },
     cloud: {
       publicProfiles: { read: async () => read }, friends: {},
       account: { open, view: { enabled: true, session: opts.signedIn === false ? null : { accountId: 'a' } } },

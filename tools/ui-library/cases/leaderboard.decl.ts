@@ -7,7 +7,8 @@ export const order = 14;
 export const caseDecls = [
   kase('leaderboard', 'off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'provisional', 'no-entry', 'unrated', 'searching', 'inactive', 'few', 'top', 'tie', 'tie-list', 'long-name', 'reloading', 'reload-error', 'place-40', 'scopes', 'scope-country', 'scope-fallback', 'scopes-long'),
   kase('leaderboard-hidden', 'hidden'),
-  kase('leaderboard-podium', 'outfits', 'you', 'tie', 'no-look', 'two', 'unknown-items', 'turbo', 'country', 'tall-wide'),
+  kase('leaderboard-podium', 'outfits', 'you', 'tie', 'no-look', 'two', 'unknown-items', 'turbo', 'country', 'tall-wide', 'no-looks'),
+  kase('leaderboard-rows', 'row-looks', 'row-plain', 'row-mixed'),
   kase('leaderboard-modes', 'classic', 'turbo', 'turbo-loading', 'turbo-empty', 'turbo-inactive'),
   kase('player', 'public', 'no-outfit', 'long-name', 'private', 'not-found', 'loading', 'offline'),
   kase('player-modes', 'turbo-off', 'classic-only', 'both', 'both-provisional', 'both-inactive', 'turbo-only', 'long'),
@@ -24,6 +25,7 @@ const PLAYER_STATES = ['public', 'private', 'not-found', 'loading', 'offline'];
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   at(`${U}leaderboard.ts`, 'ui-module', 'screen module', ['ready'], ['leaderboard']),
+  at(`${U}leaderboard.ts`, 'ui-module', 'the small wobbles of the rows (#3258)', ['row-looks', 'row-plain', 'row-mixed'], ['leaderboard-rows']),
   // Leaderboard (#1334): every LeaderboardView status has a same-named state of the leaderboard case.
   at('src/ui/screens/defs.ts', 'screen:m-leaderboard', 'leaderboard screen', ['off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'provisional', 'unrated', 'inactive', 'few', 'top', 'tie', 'tie-list', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
   // The shared empty state (#2614) with the trophy: no account server, and an empty board.

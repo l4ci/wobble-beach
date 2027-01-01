@@ -247,8 +247,30 @@ const podiumCase: LibraryCase = {
       await click('#lb-scope-country'); await painted();
     } },
     { state: 'tall-wide', selector: stood(1), also: stood(2, 1), act: onBoard([row(1, LONG, 'AT', 1712, { look: LOOKS.tall }), row(1, 'WWWWWWWWWWWWWWWWWW', 'TR', 1712, { look: LOOKS.wide }), row(1, 'Bartholomew Sandy', 'GB', 1712, { look: LOOKS.wide, provisional: true }), row(4, 'Bo', 'AT', 1604)]) },
+    { state: 'no-looks', selector: stood(1), also: stood(3), act: onBoard(TOP) },
   ],
   mount: fixture => mount(fixture, 'public', { status: 'ready', reply: reply({ state: 'unrated' }, DRESSED) }),
+};
+
+// ---------------------------------------------------------------- The small wobbles of the rows (#3258)
+/** Rows 4 to 8 of the list, with the looks of `looks` on the podium and below it. */
+const listRows = (looks: (i: number) => PodiumLook | undefined): LeaderboardRow[] =>
+  [...TOP, row(6, 'Bartholomew Sandy', 'FR', 1580), row(7, 'WWWWWWWWWWWWWWWWWW', 'TR', 1570), row(8, 'Juno', 'XX', 1560)]
+    .map((r, i) => ({ ...r, rank: i + 1, ...(looks(i) ? { look: looks(i) } : {}) }));
+const ROW_LOOKS = [LOOKS.unicorn, LOOKS.wizard, LOOKS.musketeer, LOOKS.spiky, LOOKS.tall, LOOKS.wide];
+const drawn = (place: number): string => `.lb-board .lb-row:nth-child(${place}) .fr-avatar canvas[data-ready]`;
+const rowsCase: LibraryCase = {
+  ...decl('leaderboard-rows'), title: 'Leaderboard \u00b7 wobbles in the rows', group: 'Screens', owners: ['m-leaderboard'],
+  description: 'Every row below the podium has the small wobble of its player (#3258), drawn when the row comes into view: all in their own outfit, all plain (a server that sends no look), and mixed, with long names.',
+  sources: [{ file: 'src/ui/screens/leaderboard.ts', symbol: 'leaderboardRow / drawRowLooks', selector: '.lb-board' }],
+  obligations: ['Who gets a look is covered by packages/server/test/leaderboard-podium.test.ts; which look a row wears by tests/unit/ui/player-row.test.ts.'],
+  capabilities: 'Real leaderboard factory and wobble renderer; the leaderboard port answers with the reply the case sets.',
+  expectations: [
+    { state: 'row-looks', selector: drawn(1), also: drawn(2), act: onBoard(listRows(i => ROW_LOOKS[i % ROW_LOOKS.length])) },
+    { state: 'row-plain', selector: drawn(1), also: drawn(2), act: onBoard(listRows(() => undefined)) },
+    { state: 'row-mixed', selector: drawn(1), also: drawn(2), act: onBoard(listRows(i => i % 2 ? ROW_LOOKS[i % ROW_LOOKS.length] : undefined)) },
+  ],
+  mount: fixture => mount(fixture, 'public', { status: 'ready', reply: reply({ state: 'unrated' }, listRows(i => i % 2 ? ROW_LOOKS[i % ROW_LOOKS.length] : undefined)) }),
 };
 
 /** Canonical group export consumed by manifest discovery. */
@@ -283,7 +305,7 @@ async function mountPlayerCase(fixture: FixtureContext): Promise<void> {
 }
 const playerCase: LibraryCase = {
   ...decl('player'), title: 'Player profile · every state', group: 'Screens', owners: ['m-player'],
-  description: 'The public profile of a player (#2325), opened from a leaderboard name or a #/p/ link, signed in or not. The look of My profile (#3138): the wobble of the player on the beach in its equipped head shape, parts and colour, with name, flag, level, rank and rating (a question mark while it is provisional); below, the card with wins, losses and the match facts, and plain tiles for smashes and online wins. Every state keeps the size of the picture. Loading, a profile that does not exist or is not public, and the offline line with Retry. The private card (name and "Private profile") is not reachable from the screen; the case shows the card itself. Production screen + fixture read port; nothing leaves the frame.',
+  description: 'The public profile of a player (#2325), opened from a leaderboard name or a #/p/ link, signed in or not. The look of My profile (#3138): the wobble of the player on the beach in its equipped head shape, parts and colour, with name, flag, level, rank and rating (a question mark while it is provisional); below, the card with wins, losses and the match facts, and plain tiles for smashes and online wins. Every state keeps the size of the picture. Loading, a profile that does not exist or is not public, and the offline line with Retry. The private card (name, the plain wobble and "Private profile") is what a stranger gets of a Friends profile; a profile without an outfit shows the plain wobble too (#3258). Production screen + fixture read port; nothing leaves the frame.',
   sources: [
     { file: 'src/ui/screens/player.ts', symbol: 'mountPlayer', selector: '#m-player' },
     { file: 'src/ui/components/profile-card.ts', symbol: 'profileCard', selector: '.pcard' },
@@ -307,12 +329,10 @@ const playerCase: LibraryCase = {
     { state: 'public', selector: '#m-player .me-tags > .pcard-rating', text: () => `${t('online.rating.label')} 1688?`, also: '#m-player .pcard-rating .lb-prov[title]' },
     { state: 'public', selector: '#cardwrap > .ptitle #m-title', text: key('screens.publicProfile.title') },
     { state: 'public', selector: '#pl-back.pclose', role: 'button', absent: '.pcard-retry' },
-    { state: 'no-outfit', selector: '#m-player .me-hero > .beach-back + .me-who > .me-name', text: 'Ada', absent: '#m-player .beach-figure', act: openWith({ state: 'public', profile: { ...PLAYER_PROFILE, look: null } }) },
+    { state: 'no-outfit', selector: '#m-player .me-hero .me-name', text: 'Ada', also: '#m-player .me-hero > .beach-figure canvas[data-ready]', act: openWith({ state: 'public', profile: { ...PLAYER_PROFILE, look: null } }) },
     { state: 'long-name', selector: '#m-player .me-name', text: LONG_PROFILE.name, also: '#m-player .pcard-h2h', act: openWith({ state: 'public', profile: LONG_PROFILE }) },
-    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#m-player .me-tag', act: async () => {
-      const { profileCard } = await import('../../../src/ui/components/profile-card');
-      document.getElementById('pl-body')!.innerHTML = profileCard({ state: 'private', name: 'Ada' });
-    } },
+    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#m-player .me-tag', act: openWith({ state: 'friends-only', name: 'Ada', canRequest: false }) },
+    { state: 'private', selector: '#m-player .pcard[data-state="private"] .beach-figure canvas[data-ready]' },
     { state: 'private', selector: '#m-player .pcard[data-state="private"] .me-name', text: 'Ada' },
     { state: 'not-found', selector: '#m-player .pcard[data-state="not-found"] .pcard-status', text: key('screens.publicProfile.notFound'), absent: '.pcard-retry', act: openWith({ state: 'not-found' }) },
     { state: 'loading', selector: '#m-player .pcard[data-state="loading"][aria-busy="true"] .pcard-status[role="status"]', text: key('screens.publicProfile.loading'), act: openWith(null) },
@@ -492,4 +512,4 @@ const playerFriendsCase: LibraryCase = {
   ],
   mount: mountPlayerFriendsCase,
 };
-export const catalogCases = [...leaderboardCases, modesCase, podiumCase, playerCase, playerModesCase, ownModesCase, ownCase, ownPageCase, playerFriendsCase];
+export const catalogCases = [...leaderboardCases, modesCase, podiumCase, rowsCase, playerCase, playerModesCase, ownModesCase, ownCase, ownPageCase, playerFriendsCase];

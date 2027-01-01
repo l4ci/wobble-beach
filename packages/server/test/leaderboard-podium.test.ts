@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LEADERBOARD_PODIUM, ROUTES, isLeaderboardReply, readLeaderboardReply, routePath, type BoardVisibility, type LeaderboardReply, type PodiumLook, type ProfileLook } from '@wobble/shared';
+import { LEADERBOARD_TOP, ROUTES, isLeaderboardReply, readLeaderboardReply, routePath, type BoardVisibility, type LeaderboardReply, type PodiumLook, type ProfileLook } from '@wobble/shared';
 import type { AppDeps } from '../src/app';
 import { DEFAULT_LEADERBOARD_CONFIG } from '../src/config';
+import { leaderboardReader, type Listed, type LeaderboardStore } from '../src/leaderboard';
 import { DeletionPendingError } from '../src/deletion-store';
 import { memoryWorld } from '../src/memory-world';
 import type { MemoryRatings } from '../src/rating';
 import { authDeps, hash, login } from './match-http';
 import { testApp } from './test-app';
 
-// The looks of the podium places (#2936): who gets one, on which board, from how many reads and for how long.
+// The looks of the board's rows (#2936, #3258): who gets one, on which board, from how many reads and for how long.
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => { vi.restoreAllMocks(); for (const close of closers.splice(0)) await close(); });
 
@@ -51,30 +52,29 @@ async function world(turbo = true) {
 }
 const dressed = (board: Pick<LeaderboardReply, 'top'>) => board.top.filter(r => r.look).map(r => r.name);
 
-describe('2936 the looks of the podium places', () => {
-  it('the first three of the asked board have their look, nobody below them, and the own row outside `top` has none', async () => {
+describe('2936 the looks of the board rows', () => {
+  it('every listed row of the asked board has its look (#3258), and the own standing outside `top` has none', async () => {
     const w = await world();
     const classic = await w.read('?country=DE');
     expect(isLeaderboardReply(classic)).toBe(true);
     expect(classic.top).toHaveLength(5);
-    expect(dressed(classic)).toEqual(['ann', 'ben', 'cid']);
+    expect(dressed(classic)).toEqual([...NAMES]);
     expect(classic.top[0]!.look).toEqual(SHOWN);
-    expect(LEADERBOARD_PODIUM).toBe(3);
-    expect(dressed(await w.read('?mode=turbo'))).toEqual(['eve', 'dan', 'cid']);
+    expect(dressed(await w.read('?mode=turbo'))).toEqual(['eve', 'dan', 'cid', 'ben', 'ann']);
     const own = await w.read('', w.seats.ann.headers);
-    expect(dressed(own)).toEqual(['ann', 'ben', 'cid']);
+    expect(dressed(own)).toEqual([...NAMES]);
     expect(JSON.stringify([own.me, own.modes])).not.toContain('look');
   });
 
-  it('the boards of the continent and the country dress their own first three', async () => {
+  it('the boards of the continent and the country dress their own rows', async () => {
     const w = await world();
     const [continent, country] = (await w.read('?country=DE')).regional;
-    expect([continent!.scope, dressed(continent!)]).toEqual(['continent', ['ann', 'ben', 'cid']]);
-    expect([country!.scope, dressed(country!)]).toEqual(['country', ['ben', 'cid', 'dan']]);
+    expect([continent!.scope, dressed(continent!)]).toEqual(['continent', ['ann', 'ben', 'cid', 'dan', 'eve']]);
+    expect([country!.scope, dressed(country!)]).toEqual(['country', ['ben', 'cid', 'dan', 'eve']]);
   });
 
   it('with Turbo switched off the Classic board has the looks too', async () => {
-    expect(dressed(await (await world(false)).read())).toEqual(['ann', 'ben', 'cid']);
+    expect(dressed(await (await world(false)).read())).toEqual([...NAMES]);
   });
 
   it('gives a look exactly when the public profile shows it to a stranger: public yes; no look, friends, private and deleted no', async () => {
@@ -83,7 +83,7 @@ describe('2936 the looks of the podium places', () => {
     for (const [name, status] of [['ann', 200], ['ben', 200]] as const) expect((await w.profile(name)).statusCode).toBe(status);
     expect((await w.profile('ben')).json().look).toBeNull();
     const before = await w.read();
-    expect(before.top.map(r => [r.name, r.look ?? null])).toEqual([['ann', SHOWN], ['ben', null], ['cid', SHOWN], ['dan', null], ['eve', null]]);
+    expect(before.top.map(r => [r.name, r.look ?? null])).toEqual([['ann', SHOWN], ['ben', null], ['cid', SHOWN], ['dan', SHOWN], ['eve', SHOWN]]);
     expect('look' in before.top[1]!).toBe(false);
 
     await w.show('ann', 'friends');
@@ -98,11 +98,17 @@ describe('2936 the looks of the podium places', () => {
   });
 
   it('a profile that closes after the ranking keeps its row until the window ends, but no look that was not read before', async () => {
-    const w = await world();
-    expect(dressed(await w.read())).toEqual(['ann', 'ben', 'cid']);
+    const w = await world(), good = w.store.publicProfiles.strangerLooks;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    // The first read of the looks fails, so the ranking stands and no look is kept.
+    w.store.publicProfiles.strangerLooks = async () => { throw new Error('down'); };
+    expect(dressed(await w.read())).toEqual([]);
+    w.store.publicProfiles.strangerLooks = good;
     await w.show('dan', 'private');
-    // The German board asks for dan only now: the rule is read live, not from the ranking.
-    expect(dressed((await w.read('?country=DE')).regional[1]!)).toEqual(['ben', 'cid']);
+    // The rule is read live, not from the ranking: dan keeps the row and gets no look.
+    const after = await w.read();
+    expect(after.top.map(r => r.name)).toEqual([...NAMES]);
+    expect(dressed(after)).toEqual(['ann', 'ben', 'cid', 'eve']);
   });
 
   it('carries the look and nothing else: no account id, profile id or e-mail', async () => {
@@ -118,7 +124,7 @@ describe('2936 the looks of the podium places', () => {
     const w = await world();
     const { ann, ben, cid, dan } = w.seats;
     await w.read('?country=DE');
-    expect(w.reads.map(ids => [...ids].sort())).toEqual([[ann, ben, cid, dan].map(s => s.publicId).sort()]);
+    expect(w.reads.map(ids => [...ids].sort())).toEqual([[ann, ben, cid, dan, w.seats.eve].map(s => s.publicId).sort()]);
     await w.read('?country=DE'); await w.read(); await w.read('', ann.headers); await w.read('', ben.headers);
     expect(w.reads).toHaveLength(1);
     await w.read('?mode=turbo');
@@ -137,13 +143,13 @@ describe('2936 the looks of the podium places', () => {
 
   it('a look read before the profile closes goes with the ranking, with no other change', async () => {
     const w = await world();
-    expect(dressed(await w.read())).toEqual(['ann', 'ben', 'cid']);
+    expect(dressed(await w.read())).toEqual([...NAMES]);
     await w.show('ann', 'private');
     w.advance(29_999);
-    expect(dressed(await w.read())).toEqual(['ann', 'ben', 'cid']);
+    expect(dressed(await w.read())).toEqual([...NAMES]);
     w.advance(1);
     const res = await w.raw();
-    expect(dressed(res.json())).toEqual(['ben', 'cid', 'dan']);
+    expect(dressed(res.json())).toEqual(['ben', 'cid', 'dan', 'eve']);
     expect(res.body).not.toContain(w.seats.ann.publicId);
   });
 
@@ -153,7 +159,7 @@ describe('2936 the looks of the podium places', () => {
     expect(await w.auth.issueDeletion('delete-ann', proof, w.now() + 1_000_000)).not.toBeNull();
     await expect(w.store.deletions.delete(proof, 'delete-ann', { read: async () => [], append: async () => {} }, { beforePurge: async () => { throw new Error('halt after fence'); } })).rejects.toBeInstanceOf(DeletionPendingError);
     const res = await w.raw();
-    expect(dressed(res.json())).toEqual(['ben', 'cid', 'dan']);
+    expect(dressed(res.json())).toEqual(['ben', 'cid', 'dan', 'eve']);
     expect(res.body).not.toContain(publicId);
   });
 
@@ -166,7 +172,7 @@ describe('2936 the looks of the podium places', () => {
     const url = routePath(ROUTES.publicProfile.path, { publicId: ann.publicId });
     expect((await w.app.inject({ method: 'GET', url, headers: ben.headers })).json().look).toEqual(LOOK);
     const res = await w.raw('', ben.headers);
-    expect(dressed(res.json())).toEqual(['ben', 'cid', 'dan']);
+    expect(dressed(res.json())).toEqual(['ben', 'cid', 'dan', 'eve']);
     expect(res.body).not.toContain(ann.publicId);
   });
 
@@ -179,7 +185,7 @@ describe('2936 the looks of the podium places', () => {
     expect([res.json(), ...res.json<LeaderboardReply>().regional].flatMap(dressed)).toEqual([]);
     expect(log.mock.calls).toEqual([[JSON.stringify({ event: 'podium-looks-failed', why: 'Error' })]]);
     w.store.publicProfiles.strangerLooks = good;
-    expect(dressed(await w.read())).toEqual(['ann', 'ben', 'cid']);
+    expect(dressed(await w.read())).toEqual([...NAMES]);
   });
 
   it('a read of the looks that hangs holds the board only for its time limit, once per read, and still counts when it ends', async () => {
@@ -192,8 +198,27 @@ describe('2936 the looks of the podium places', () => {
     expect(asked).toBe(1);
     expect(log.mock.calls).toEqual([[JSON.stringify({ event: 'podium-looks-failed', why: 'timeout' })]]);
     end();
-    await vi.waitFor(async () => { expect(dressed(await w.read())).toEqual(['ann', 'ben', 'cid']); });
+    await vi.waitFor(async () => { expect(dressed(await w.read())).toEqual([...NAMES]); });
     expect(asked).toBe(1);
+  });
+});
+
+describe('3258 the looks of a full reply', () => {
+  it('asks once for every row of three full boards, ${LEADERBOARD_TOP} rows each, and dresses them all', async () => {
+    const now = 1_000_000;
+    const listed: Listed[] = ['US', 'FR', 'DE'].flatMap((country, block) => Array.from({ length: LEADERBOARD_TOP + 5 }, (_, i) => {
+      const n = block * 1000 + i;
+      return { id: `a${n}`, rating: 3000 - n, games: 12, at: 0, name: `p${n}`, country, lastRankedAt: now, publicId: `p${n}`.padEnd(22, 'x') };
+    }));
+    const reads: number[] = [];
+    const reader = leaderboardReader({ listed: async () => listed } as unknown as LeaderboardStore, 30_000, { ...DEFAULT_LEADERBOARD_CONFIG, countryThreshold: 0, continentThreshold: 0 },
+      { strangerLooks: async ids => { reads.push(ids.length); return new Map(ids.map(id => [id, LOOK])); } });
+    const reply = await reader.dress(await reader.readGuest(now, 'DE'));
+    const boards = [reply, ...reply.regional];
+    expect(boards.map(b => b.top.length)).toEqual([LEADERBOARD_TOP, LEADERBOARD_TOP, LEADERBOARD_TOP]);
+    expect(reads).toEqual([3 * LEADERBOARD_TOP]);
+    expect(boards.every(b => b.top.every(r => r.look))).toBe(true);
+    expect(isLeaderboardReply(reply)).toBe(true);
   });
 });
 
@@ -204,6 +229,12 @@ describe('2936 the client reads a reply with looks', () => {
     expect(isLeaderboardReply({ ...reply(), top: [row] })).toBe(true);
     expect(isLeaderboardReply(reply(SHOWN))).toBe(true);
     expect(isLeaderboardReply(reply({ ...SHOWN, parts: ['hat-from-2030'] }))).toBe(true);
+  });
+  // The check is the one a client from before #3258 ships: a look was always allowed on any row, and that client draws the first three.
+  it('takes a look on a row far below the podium, and rows without one from a server that sends the podium only (#3258)', () => {
+    const top = Array.from({ length: 60 }, (_, i) => ({ ...row, rank: i + 1, ...(i < 3 || i === 50 ? { look: SHOWN } : {}) }));
+    const read = readLeaderboardReply({ top, me: { state: 'guest' }, asOf: 5, activeDays: 30, regional: [] });
+    expect(read!.top).toEqual(top);
   });
   it('drops only the look that is none, on every board', () => {
     for (const bad of [null, '<img>', { ...SHOWN, parts: 'antlers' }, { ...SHOWN, skin: '<b>' }, { parts: [] }]) {

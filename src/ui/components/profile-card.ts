@@ -59,9 +59,9 @@ function hero(model: ProfileCardModel): string {
     case 'public': {
       const p = model.profile, level = heroTag(esc(t('screens.profile.level', { level: p.level })));
       const ranks = p.turbo && p.turbo.rating !== null ? modeStandings(p, p.turbo) : standing(p);
-      return page({ name: p.name, country: p.country, tags: [level, ...ranks], figure: p.look !== null });
+      return page({ name: p.name, country: p.country, tags: [level, ...ranks], figure: true });
     }
-    case 'private': return page({ name: model.name, below: status(t('screens.publicProfile.private')) });
+    case 'private': return page({ name: model.name, figure: true, below: status(t('screens.publicProfile.private')) });
     case 'not-found': return page({ below: status(t('screens.publicProfile.notFound')) });
     case 'loading': return page({ below: status(t('screens.publicProfile.loading')) });
     case 'offline': return page({ below: status(t('screens.publicProfile.offline')) + `<button class="pcard-retry btn" type="button">${esc(t('screens.publicProfile.retry'))}</button>` });
@@ -70,8 +70,8 @@ function hero(model: ProfileCardModel): string {
 
 /**
  * The public profile of a player (#2325) in the look of My profile (#3138): the beach with name, flag, level, rank and rating, then the
- * score against a friend, the results and the number tiles. Every state has the picture, so it keeps its place when the read arrives; a
- * wobble stands on it only for a published outfit (`beachPart` draws it).
+ * score against a friend, the results and the number tiles. Every state has the picture, so it keeps its place when the read arrives. A
+ * wobble stands on it for a player (#3258): in the published outfit, else the plain one (`beachPart` draws it).
  */
 export function profileCard(model: ProfileCardModel): string {
   const shown = model.state === 'public' ? model.profile : null;

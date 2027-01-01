@@ -70,9 +70,17 @@
   .lb-below{position:relative;min-width:0}
   .lb-board{margin:0;gap:2px}
   .lb-below > .lb-board{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 14px 0;scrollbar-width:thin;scrollbar-color:var(--panel-scroll) transparent;-webkit-mask:linear-gradient(#000 calc(100% - 16px),transparent);mask:linear-gradient(#000 calc(100% - 16px),transparent)}
-  .lb-board .lb-row{flex:none;grid-template-columns:34px 1.6em minmax(0,1fr) auto;box-sizing:border-box;min-height:40px;padding:4px 14px 4px 6px;font-size:16px}
+  /* The small wobble of a row (#3258): its place has a size of its own, so a row does not grow when the drawing arrives. */
+  .lb-board .fr-avatar{width:32px;height:32px}
+  .lb-board .lb-row{flex:none;grid-template-columns:34px 32px 1.6em minmax(0,1fr) auto;box-sizing:border-box;min-height:40px;padding:4px 14px 4px 6px;font-size:16px}
   .lb-board .lb-row.you{border:0;box-shadow:inset 0 0 0 2px var(--ink)}
   .lb-board .lb-name{display:block;font-size:inherit;line-height:1.2}
+  /* A narrow phone: the flag sits on the corner of the wobble, so the name keeps the room it had without one. */
+  @media (max-width:416px){
+    .lb-board .lb-row{grid-template-columns:28px 30px minmax(0,1fr) auto;gap:6px}
+    .lb-board .fr-avatar{grid-area:1/2;width:30px;height:30px}
+    .lb-board .lb-flag{grid-area:1/2;align-self:end;justify-self:end;position:relative;margin:0 -5px -2px 0;font-size:11px;line-height:1}
+  }
   .lb-who{min-width:0}
   .lb-who small{display:block;font-size:12px;font-weight:600;color:var(--text-hint)}
   .lb-row.you .lb-who small{color:inherit}

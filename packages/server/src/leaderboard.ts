@@ -1,5 +1,5 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
-import { BOARD_CONTINENT, LEADERBOARD_PODIUM, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow, type PodiumLook, type ProfileLook, type RankedMode } from '@wobble/shared';
+import { BOARD_CONTINENT, LEADERBOARD_TOP, RATING_PROVISIONAL_GAMES, type BoardEntry, type LeaderboardMe, type LeaderboardRegion, type LeaderboardReply, type LeaderboardRow, type PodiumLook, type ProfileLook, type RankedMode } from '@wobble/shared';
 import type { AccountProof } from './account-save-store';
 import { DEFAULT_LEADERBOARD_CONFIG, type LeaderboardConfig } from './config';
 import type { Rating } from './rating';
@@ -128,7 +128,7 @@ export function guestReply(ranked: readonly Listed[], country: string | null, as
 /** The looks a stranger may see, by public id (#2936): `PublicProfileStore.strangerLooks`. */
 export interface LookSource { strangerLooks(publicIds: readonly string[]): Promise<ReadonlyMap<string, ProfileLook>> }
 
-/** How long a board waits for the looks of its podium: they are decoration, so past it the rows go out without them (#2936). */
+/** How long a board waits for the looks of its rows: they are decoration, so past it the rows go out without them (#2936). */
 export const PODIUM_LOOKS_WAIT_MS = 500;
 /** One read of looks. `ready` never rejects: it ends with the read or after `PODIUM_LOOKS_WAIT_MS`; `found` is empty until the read succeeds. */
 interface LookRead { found: ReadonlyMap<string, ProfileLook>; ready: Promise<void> }
@@ -194,15 +194,15 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
       return reply;
     },
     /**
-     * `reply`, read from `mode`'s board, with the looks of its podium places (#2936), global and regional: one read for all of them, and only
-     * for players this ranking has not asked for yet. A look lives as long as the ranking, so a changed outfit or a closed profile shows
+     * `reply`, read from `mode`'s board, with the looks of its listed rows (#2936, #3258), global and regional: one read for all of them, at
+     * most `LEADERBOARD_TOP` rows on each of three boards, and only for players this ranking has not asked for yet. A look lives as long as the ranking, so a changed outfit or a closed profile shows
      * no longer than its row does. A failed read leaves the looks out and is not kept. One that hangs holds the board for its limit
      * once; it stays the read of this ranking, so callers do not pile up queries, and its looks count when it ends.
      */
     async dress(reply: LeaderboardReply, mode: RankedMode = 'classic'): Promise<LeaderboardReply> {
       if (!source) return reply;
       const looks: Looks = kept[mode]?.at === reply.asOf ? kept[mode].looks : new Map();
-      const ids = [...new Set([reply, ...reply.regional].flatMap(b => b.top.slice(0, LEADERBOARD_PODIUM)).flatMap(r => r.publicId ?? []))];
+      const ids = [...new Set([reply, ...reply.regional].flatMap(b => b.top).flatMap(r => r.publicId ?? []))];
       const missing = ids.filter(id => !looks.has(id));
       if (missing.length) {
         const read = readLooks(source, missing, () => { for (const id of missing) if (looks.get(id) === read) looks.delete(id); });
@@ -215,8 +215,8 @@ export function leaderboardReader(store: LeaderboardStore, ttlMs = LEADERBOARD_C
         const look = read.found.get(id);
         if (look) found.set(id, { skin: look.skin, parts: look.parts, color: look.color });
       }));
-      const dressed = (top: LeaderboardRow[]): LeaderboardRow[] => top.map((r, i) => {
-        const look = i < LEADERBOARD_PODIUM && r.publicId !== undefined ? found.get(r.publicId) : undefined;
+      const dressed = (top: LeaderboardRow[]): LeaderboardRow[] => top.map(r => {
+        const look = r.publicId !== undefined ? found.get(r.publicId) : undefined;
         return look ? { ...r, look } : r;
       });
       return { ...reply, top: dressed(reply.top), regional: reply.regional.map(b => ({ ...b, top: dressed(b.top) })) };

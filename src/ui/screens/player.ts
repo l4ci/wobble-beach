@@ -4,6 +4,7 @@ import type { FriendActionResult, FriendsUi } from '../contracts/friends';
 import { friendActionHtml, friendActionState, friendRefusalText, type FriendActionState } from '../components/friend-action';
 import { toast } from '../components/toast';
 import { beachPart, lookFigure } from '../components/beach-picture';
+import { emptyFigure } from '../components/empty-state';
 import { closeButton } from '../components/close-button';
 import { profileCard, type ProfileCardModel } from '../components/profile-card';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
@@ -109,7 +110,9 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     const look = model.state === 'public' ? model.profile.look : null;
     // Retry replaces its own button: keep the focus inside the card (on Retry again, else on the X).
     const hadFocus = el.contains(document.activeElement);
-    if (writeCard(profileCard(model), look ? [lookFigure(look, 'neutral', ctx.query.features.skins)] : [])) {
+    // A private profile and one without an outfit show the plain wobble, which carries nothing of the player.
+    const skins = ctx.query.features.skins;
+    if (writeCard(profileCard(model), [look ? lookFigure(look, 'neutral', skins) : emptyFigure(null, skins)])) {
       body.querySelector('.pcard-retry')?.addEventListener('click', () => { void load(); });
       if (hadFocus && !el.contains(document.activeElement)) (body.querySelector<HTMLElement>('.pcard-retry') ?? $('pl-back')).focus();
     }
