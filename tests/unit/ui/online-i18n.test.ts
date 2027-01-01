@@ -57,7 +57,7 @@ describe('online texts follow the language', () => {
     expect(ruleLabels({ ...rules, setsMode: 1 })).toEqual(['Turbo', '1 Satz']);
   });
   it('de: all custom rules in menu order', () => {
-    expect(ruleLabels(customRules)).toEqual(['Eigener Modus', 'Tempo ×1', '1 Satz', 'bis 15', 'mit Vorsprung', 'Schwerkraft ×1', 'Ball ×1', 'Berührungen 3']);
+    expect(ruleLabels(customRules)).toEqual(['Eigener Modus', 'Tempo: Normal\u00a0(1×)', '1 Satz', 'bis 15', 'mit Vorsprung', 'Schwerkraft ×1', 'Ball ×1', 'Berührungen 3']);
     const all = ruleLabels({ ...rules, custom: { ...CUSTOM_DEFAULT, on: true, deuce: false, touches: 99, net: 0.7, bounce: 1.2, blob: 1.35 } });
     expect(all.slice(7)).toEqual([t('online.rule.touches', { n: '∞' }), t('online.rule.net', { n: 0.7 }), t('online.rule.bounce', { n: 1.2 }), t('online.rule.wobble', { n: 1.35 })]);
     expect(all[4]).toBe(t('online.rule.leadOff'));

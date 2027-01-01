@@ -87,7 +87,6 @@ export const frOnline = {
   "online.rule.normal": "Normal",
   "online.rule.bestOf": "Best of {n}",
   "online.rule.custom": "Personnalisé",
-  "online.rule.speed": "Vitesse ×{n}",
   "online.rule.leadOn": "avec écart requis",
   "online.rule.leadOff": "sans écart requis",
   "online.rule.gravity": "Gravité ×{n}",

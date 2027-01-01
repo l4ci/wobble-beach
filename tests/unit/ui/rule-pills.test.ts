@@ -23,7 +23,7 @@ describe('rulePills (#1623)', () => {
     expect(ruleChanges({ ...QUICK_RULES, turbo: true, setsMode: 3 }).map(p => p.label)).toEqual(['Turbo', 'Best of 3']);
     expect(pillCount(rulePills(ruleChanges({ ...QUICK_RULES, setsMode: 5 })))).toBe(1);
     const all = custom({ speed: 1.5, sets: 3, points: 21, deuce: false, gravity: 0.7, ball: 1.6, touches: 99 });
-    expect(ruleChanges(all).map(p => p.label)).toEqual(['Speed ×1.5', 'Best of 3', 'to 21', 'without lead', 'Gravity ×0.7', 'Ball ×1.6', 'Touches ∞']);
+    expect(ruleChanges(all).map(p => p.label)).toEqual(['Speed: Hyper\u00a0(1.5×)', 'Best of 3', 'to 21', 'without lead', 'Gravity ×0.7', 'Ball ×1.6', 'Touches ∞']);
     expect(pillCount(rulePills(ruleChanges(all)))).toBe(7);
     expect(pillCount(rulePills(ruleChanges(custom({ gravity: 1.4 }))))).toBe(1);
   });
@@ -47,7 +47,7 @@ describe('ruleChanges with career inputs', () => {
     }
     setLang('en');
     expect(ruleChanges(careerRuleInputs(CAREER[0].opponents[4])).map(p => p.label)).toEqual(['Best of 3', 'Net height ×1.3']);
-    expect(ruleChanges(careerRuleInputs(CAREER[3].opponents[4])).map(p => p.label)).toEqual(['Speed ×1.25', 'Best of 3', 'to 21', 'Jump power ×1.25']);
+    expect(ruleChanges(careerRuleInputs(CAREER[3].opponents[4])).map(p => p.label)).toEqual(['Speed: Turbo\u00a0(1.25×)', 'Best of 3', 'to 21', 'Jump power ×1.25']);
   });
 });
 

@@ -91,6 +91,7 @@ export const frMenu = {
   "menu.setup.points": "Points",
   "menu.setup.lead": "Écart",
   "menu.setup.gravity": "Gravité",
+  "menu.setup.ruleValue": "{row}\u00a0: {value}",
   "menu.setup.ballSize": "Taille du ballon",
   "menu.setup.touches": "Touches",
   'menu.setup.net': "Hauteur filet", 'menu.setup.bounce': "Rebond", 'menu.setup.wobble': "Taille wobble",

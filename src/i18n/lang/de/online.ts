@@ -91,7 +91,6 @@ export const deOnline = {
   'online.rule.normal': 'Normal',
   'online.rule.bestOf': 'Best of {n}',
   'online.rule.custom': 'Eigener Modus',
-  'online.rule.speed': 'Tempo ×{n}',
   'online.rule.leadOn': 'mit Vorsprung',
   'online.rule.leadOff': 'ohne Vorsprung',
   'online.rule.gravity': 'Schwerkraft ×{n}',

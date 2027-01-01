@@ -102,6 +102,7 @@ export const enMenu = {
   'menu.setup.points': 'Points',
   'menu.setup.lead': 'Lead',
   'menu.setup.gravity': 'Gravity',
+  "menu.setup.ruleValue": "{row}: {value}",
   'menu.setup.ballSize': 'Ball size',
   'menu.setup.touches': 'Touches',
   'menu.setup.net': "Net height", 'menu.setup.bounce': "Bounce", 'menu.setup.wobble': "Wobble size",

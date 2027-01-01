@@ -4,7 +4,7 @@ import { ruleLabel } from './rule-icons';
 import type { ChipOption } from './chips';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type CustomRules } from '../../config/rules';
 import { DEUCE_MARGIN, TOUCHES_UNLIMITED } from '../../config/constants';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import type { TextKey } from '../../i18n';
 import { modifierKeys, setupSpeedKey } from '../text-keys';
 
@@ -21,6 +21,16 @@ export function customSpeedKey(speed: number): TextKey | null {
   const i = idx(CC.speed, speed);
   return i < 0 ? null : setupSpeedKey(i);
 }
+
+/** A factor as the setup shows it, with the decimal sign of the language: "1.5×", "1,5×". */
+export const factorText = (factor: number): string => `${factor.toLocaleString(getLang())}×`;
+/** The words of a speed button: name and factor. */
+export const speedName = (speed: number): string => {
+  const key = customSpeedKey(speed);
+  return key ? `${t(key)}\u00a0(${factorText(speed)})` : factorText(speed);
+};
+/** One rule as its setup row and choice, for a text outside the setup. */
+export const ruleSetting = (label: string, value: string): string => t('menu.setup.ruleValue', { row: label, value });
 
 /** Labels in the order of `CUSTOM_CHOICES.gravity` and `.ball`. */
 const GRAVITY_KEYS: readonly TextKey[] = ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter'];

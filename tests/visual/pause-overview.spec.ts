@@ -27,7 +27,7 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
   const overview = page.locator('#p-overview');
   await expect(overview.locator('strong')).toHaveText([first, second]);
   await expect(overview).toContainText('Best of 5');
-  await expect(overview).toContainText('1.25×');
+  await expect(overview).toContainText(lang === 'de' ? '1,25×' : '1.25×');
   await expect(overview).toContainText('Turbo');
   await expect(overview).not.toContainText(lang === 'de' ? 'Eigener' : 'Custom');
   for (const text of lang === 'de' ? ['bis 21', 'Egal', 'Mond', 'Riesig', '∞'] : ['to 21', 'Any', 'Moon', 'Huge', '∞']) await expect(overview).toContainText(text);

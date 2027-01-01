@@ -87,7 +87,6 @@ export const daOnline = {
   'online.rule.normal': "Normal",
   'online.rule.bestOf': "Best of {n}",
   'online.rule.custom': "Egne regler",
-  'online.rule.speed': "Tempo ×{n}",
   'online.rule.leadOn': "med føring",
   'online.rule.leadOff': "uden føring",
   'online.rule.gravity': "Tyngdekraft ×{n}",

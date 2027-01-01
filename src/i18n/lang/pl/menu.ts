@@ -102,6 +102,7 @@ export const plMenu = {
   'menu.setup.points': "Punkty",
   'menu.setup.lead': "Przewaga",
   'menu.setup.gravity': "Grawitacja",
+  "menu.setup.ruleValue": "{row}: {value}",
   'menu.setup.ballSize': "Rozmiar piłki",
   'menu.setup.touches': "Odbicia",
   'menu.setup.net': "Wysokość siatki", 'menu.setup.bounce': "Odbicie", 'menu.setup.wobble': "Rozmiar wobbla",

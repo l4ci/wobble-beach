@@ -101,6 +101,7 @@ export const deMenu = {
   'menu.setup.points': 'Punkte',
   'menu.setup.lead': 'Vorsprung',
   'menu.setup.gravity': 'Schwerkraft',
+  "menu.setup.ruleValue": "{row}: {value}",
   'menu.setup.ballSize': 'Ballgröße',
   'menu.setup.touches': 'Berührungen',
   'menu.setup.net': "Netzhöhe", 'menu.setup.bounce': "Abprall", 'menu.setup.wobble': "Wobblegröße",

@@ -14,8 +14,8 @@ import { CUSTOM_CHOICES } from '../config/rules';
 import type { MoveNumber } from '../config/moves';
 import type { TurnRefusal } from '../config/online-view';
 import type { FxFlags } from '../config/types';
-import type { QuestParams, QuestTypeId } from '../config/quests';
-import { QUEST_CATALOGUE, QUEST_MODIFIERS, questDefinition } from '../profile/quest-catalogue';
+import type { QuestTypeId } from '../config/quests';
+import { QUEST_CATALOGUE, questDefinition } from '../profile/quest-catalogue';
 import { categoryOfSlot, type CosmeticCategory } from '../profile/categories';
 
 export const rarityKey = (r: Rarity): TextKey => `rarity.${r}`;
@@ -86,18 +86,14 @@ export const accountStatusHintKey = (s: AccountStatusId): TextKey => `account.st
 export const EVENT_ACTIONS = ['bot', 'quick', 'host', 'retry'] as const;
 export const eventActionKey = (a: typeof EVENT_ACTIONS[number]): TextKey => `event.${a}`;
 
-export const questGoalKey = (id: QuestTypeId): TextKey => textKey(`quests.goal.${id}`);
+export const questGoalKey = (id: QuestTypeId): TextKey =>
+  textKey(`quests.goal.${questDefinition(id)?.restriction === 'custom' ? 'custom' : id}`);
 /** Quests that share one help sentence; every other ordinary quest has its own `quests.help.<id>`. */
 const SHARED_QUEST_HELP: Partial<Record<QuestTypeId, string>> = {
   D02: 'points', W07: 'points', D03: 'touches', D09: 'wins', W06: 'wins', D10: 'sets', W08: 'sets', D11: 'smashes',
 };
 export const questHelpKey = (id: QuestTypeId): TextKey =>
   textKey(`quests.help.${questDefinition(id)?.restriction === 'custom' ? 'custom' : SHARED_QUEST_HELP[id] ?? id}`);
-type QuestModifier = 'jupiter' | 'moon' | 'small' | 'huge' | 'speed' | 'touches';
-/** The custom rule a quest asks for, as a word. */
-export const questModifier = (p: Pick<QuestParams, 'rule' | 'value'>): QuestModifier =>
-  p.rule === 'gravity' ? p.value === 1.4 ? 'jupiter' : 'moon' : p.rule === 'ball' ? p.value === .7 ? 'small' : 'huge' : p.rule === 'speed' ? 'speed' : 'touches';
-export const questModifierKey = (m: QuestModifier): TextKey => `quests.modifier.${m}`;
 
 /** Item parts without an item name; `itemLabel` falls back to the id. Remove an entry when its copy lands. */
 const ITEM_NAME_PENDING: ReadonlySet<string> = new Set(['bumps']);
@@ -137,7 +133,6 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = /* @__PURE__ */ (() =
   family('eventAction', () => EVENT_ACTIONS, eventActionKey),
   family('questGoal', () => QUEST_CATALOGUE.map(q => q.id), questGoalKey),
   family('questHelp', () => QUEST_CATALOGUE.map(q => q.id), questHelpKey),
-  family('questModifier', () => unique(QUEST_MODIFIERS.map(([rule, value]) => questModifier({ rule, value }))), questModifierKey),
 ])();
 
 /** "Relay full" only when it is; otherwise the relay has no place for this network. */

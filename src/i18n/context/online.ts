@@ -86,7 +86,6 @@ export const ctxOnline = {
   'online.rule.normal': 'Rule chip shown to the guest: host chose the normal preset. Keep under 14 characters.',
   'online.rule.bestOf': 'Rule chip: match is decided over {n} sets ("best of 3" = first to win 2). {n} is a number. Keep under 14 characters.',
   'online.rule.custom': 'Rule chip: host uses a custom rule set (details in the other chips). Keep under 20 characters.',
-  'online.rule.speed': 'Rule chip: game speed multiplier. {n} is a number like 1.5, the times sign is kept. Keep under 14 characters.',
   'online.rule.leadOn': 'Rule chip: a set must be won with a two-point lead (win by two). Keep under 20 characters.',
   'online.rule.leadOff': 'Rule chip: no two-point lead needed, first to the target wins. Keep under 20 characters.',
   'online.rule.gravity': 'Rule chip: gravity multiplier. {n} is a number, times sign kept. Keep under 18 characters.',

@@ -1,4 +1,4 @@
-import { arenaLabel, daytimeLabel } from './custom-rule-rows';
+import { arenaLabel, customSpeedKey, daytimeLabel, ruleSetting, speedName } from './custom-rule-rows';
 import type { ChallengeRules } from '@wobble/shared/protocol';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type CustomRules, type RuleInputs } from '../../config/rules';
 import { TOUCHES_UNLIMITED } from '../../config/constants';
@@ -24,7 +24,7 @@ const sets = (n: number): RulePill => pill(matchLengthLabel(n));
 function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
   const d = CUSTOM_DEFAULT;
   return [
-    [pill(t('online.rule.speed', { n: c.speed }), choiceKey(CC.speed, c.speed, ['menu.setup.speed.0', 'menu.setup.speed.1', 'menu.setup.speed.2', 'menu.setup.speed.3'])), c.speed !== d.speed],
+    [pill(ruleSetting(t('menu.setup.speed'), speedName(c.speed)), customSpeedKey(c.speed) ?? undefined), c.speed !== d.speed],
     [sets(c.sets), c.sets !== d.sets],
     // Golden point (#1694): points and lead do not apply, so they are not listed.
     ...(c.golden ? [] : [
