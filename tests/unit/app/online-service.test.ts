@@ -1602,6 +1602,31 @@ describe('a room for two against two (#3000)', () => {
     }
   });
 
+  it('3248 an accepted invitation opens the room with the line-up, and the host starts', async () => {
+    const t = make(), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.challenge({ role: 'host', code: 'ABCD', seat: 'private-host-seat', rules: TEAM }); await flush();
+    expect(o.conn).toMatchObject({ phase: 'waiting', role: 'host', privateRoom: true, policy: { ticket: 'none', pays: false } });
+    t.svc.lineUp({ place: 2, level: 2 });
+    t.attempts[0]!.resolve(link); await answer(ch);
+    expect(ch.sent.find(m => m.t === 'hello')).toMatchObject({ rules: { team: { online: { seats: [2, 1], level: 2 } } } });
+    expect(o.conn.phase).toBe('found');
+    expect(o.phase).toBe('idle');
+    t.svc.start(); await flush();
+    expect(o.phase).toBe('playing'); expect(o.team!.bots).toEqual([true, false, false, true]);
+    t.svc.leave();
+  });
+
+  it('3248 the invited guest takes a line-up the host changed meanwhile', async () => {
+    const t = make(), link = fakeLink(), ch = link.channel as Fake, o = t.app.session.online;
+    t.svc.challenge({ role: 'guest', code: 'ABCD', seat: 'private-guest-seat', rules: TEAM }); await flush();
+    t.attempts[0]!.resolve(link); await flush();
+    ch.deliver({ t: 'hello', build: 'b', seed: 5, daytime: 'dusk', seasons: [], cosmetics: COS, rules: { ...TEAM, team: onlineTeam(1, { seats: [3, 0], level: 0 }) } } as unknown as NetMsg); await flush();
+    expect(ch.sent.map(m => m.t)).toContain('welcome');
+    expect(o.rules.team!.online).toEqual({ seats: [3, 0], level: 0 });
+    expect(o.conn.phase).toBe('found');
+    t.svc.leave();
+  });
+
   it('a host alone swaps with the place that waits for the guest, and a level sent with it counts', async () => {
     const t = make(), o = t.app.session.online;
     t.svc.host(TEAM); await flush();

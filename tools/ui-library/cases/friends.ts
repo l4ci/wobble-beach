@@ -98,6 +98,7 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
     canChallenge: id => eligibility.value && view.presence?.[id] === 'online' && !!view.reply?.friends.some(p => p.publicId === id),
     send: id => { eligibility.value = false; fixture.emit({ name: 'challenge.send', value: id }); handle.render(); },
     confirm: rules => fixture.emit({ name: 'challenge.confirm', value: rules }),
+    canTeam: () => false, canInvite: () => false, invite: id => fixture.emit({ name: 'challenge.invite', value: id }),
     accept: () => fixture.emit({ name: 'challenge.accept' }), decline: () => fixture.emit({ name: 'challenge.decline' }),
     cancel: () => fixture.emit({ name: 'challenge.cancel' }), dismiss: () => fixture.emit({ name: 'challenge.dismiss' }),
   };
@@ -366,6 +367,7 @@ const challengeCase: LibraryCase = {
     const change = (state: ChallengeView['state'], event: string): void => { view.state = state; fixture.emit({ name: event }); render(); };
     const ports: ChallengesUi = {
       view: () => view, canChallenge: () => view.state === 'idle',
+      canTeam: () => false, canInvite: () => false, invite: () => change('sending', 'challenge.invite'),
       send: () => change('choosing', 'challenge.send'),
       confirm: rules => { view.rules = { ...rules, custom: { ...rules.custom } }; change('waiting', 'challenge.confirm'); },
       accept: () => change('accepted', 'challenge.accept'),

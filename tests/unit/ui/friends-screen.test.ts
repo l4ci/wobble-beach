@@ -203,7 +203,7 @@ describe('2326 friends screen', () => {
   });
   it('2328 sends directly only while the selected player is still an eligible friend', () => {
     const challenges: ChallengesUi = {
-      view: () => ({ state: 'idle', name: '', seconds: 0 }), canChallenge: vi.fn(() => true),
+      view: () => ({ state: 'idle', name: '', seconds: 0 }), canChallenge: vi.fn(() => true), canTeam: () => false, canInvite: () => false, invite: vi.fn(),
       send: vi.fn(), confirm: vi.fn(), accept: vi.fn(), decline: vi.fn(), cancel: vi.fn(), dismiss: vi.fn(),
     };
     const s = mount(true, challenges);

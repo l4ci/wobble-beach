@@ -27,7 +27,7 @@ import type { AppCore } from './core';
 import { wireAudio } from './audio-wiring';
 import { onlineOpen } from './online-open';
 import { onlineView } from '../game/online-match';
-import { createChallenges } from './challenges';
+import { createChallenges, waitingRoom } from './challenges';
 import { createTournamentInvites } from './tournament-invites';
 import { dismissStack } from '../ui/dismiss-stack';
 import { mountFriendChallenge } from '../ui/components/friend-challenge';
@@ -113,6 +113,7 @@ export function wire(core: AppCore): Wired {
     send: message => account.presence.sendChallenge(message),
     // With messages (#3210) a friend whose game is closed can be invited too; the server says no when it cannot reach them.
     poll: account.friends.poll,
+    room: () => waitingRoom(onlineView(core.host.S)),
     changed: () => {
       const closing = challenges.view().state === 'idle';
       // Capture the initiating row before its enabled state redraws; restore it after the closing redraw.

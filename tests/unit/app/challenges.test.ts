@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { encodeChallengeRules, type ChallengeClientMsg } from '@wobble/shared/protocol';
 import { QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
-import { createChallenges } from '../../../src/app/challenges';
+import { createChallenges, waitingRoom, type WaitingRoom } from '../../../src/app/challenges';
+import { teamRoomRules } from '../../../src/game/team-match';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 
 const ID = 'AbCdEfGhIjKlMnOpQrStUv';
@@ -15,6 +16,93 @@ function rig() {
   const pending = () => service.receive({ t: 'challenge-pending', id: 'send-1', publicId: ID, expiresAt: 1_020_000, serverTime: 1_000_000 });
   return { service, view, sent, start, changed, offer, pending, advance: (ms: number) => { now += ms; service.update(); }, busy: (v = true) => { busy = v; }, signOut: () => { signedIn = false; }, hide: () => { visible = false; } };
 }
+
+describe('3248 invitations to two against two and from a room', () => {
+  const team = teamRoomRules(2, [1, 3]);
+  function inRoom(rules: RuleInputs = team) {
+    let room: WaitingRoom | null = { code: 'ROOM', rules }, now = 100;
+    const view: FriendsView = { status: 'ready', reply: { friends: [{ publicId: ID, name: 'Ada', country: 'DE', level: 2, look: null, score: { won: 0, lost: 0 } }], incoming: [], outgoing: [], allowRequests: true, showStatus: true }, pending: [], presence: { [ID]: 'online' } };
+    const sent: ChallengeClientMsg[] = [], start = vi.fn();
+    const service = createChallenges({ friends: () => view, signedIn: () => true, visible: () => true, inMatch: () => false, now: () => now, send: m => { sent.push(m); return true; }, changed: () => {}, start, room: () => room });
+    service.connected(true); service.receive({ t: 'challenge-teams' });
+    const pending = () => service.receive({ t: 'challenge-pending', id: 'send-1', publicId: ID, expiresAt: 1_020_000, serverTime: 1_000_000 });
+    const accepted = () => service.receive({ t: 'challenge-accepted', id: 'send-1', code: 'WXYZ', role: 'host', seat: 'seat' });
+    return { service, sent, start, pending, accepted, room: (next: WaitingRoom | null) => { room = next; now += 1; service.update(); } };
+  }
+
+  it('sends a team code only to a server that said it knows them', () => {
+    const r = rig(); r.service.connected(true); r.service.send(ID);
+    r.service.confirm(team);
+    expect(r.sent).toEqual([]);
+    expect(r.service.view().state).toBe('unavailable');
+    r.service.dismiss(); r.service.receive({ t: 'challenge-teams' }); r.service.send(ID); r.service.confirm(team);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: '3132' }]);
+    r.service.connected(false); r.service.connected(true);
+    expect(r.service.canTeam()).toBe(false);
+  });
+
+  it('reads a team offer as the rules of the team room', () => {
+    const r = rig(); r.service.connected(true);
+    r.service.receive({ t: 'challenge-offer', id: 'offer-1', publicId: ID, expiresAt: 20_000, serverTime: 0, rules: '3132' });
+    expect(r.service.view()).toMatchObject({ state: 'incoming', rules: team });
+    r.service.accept();
+    r.service.receive({ t: 'challenge-accepted', id: 'offer-1', code: 'WXYZ', role: 'guest', seat: 'seat' });
+    expect(r.start).toHaveBeenCalledExactlyOnceWith({ code: 'WXYZ', seat: 'seat', role: 'guest', rules: team });
+  });
+
+  it('invites from a room without a draft and starts with the line-up of that moment', () => {
+    const r = inRoom();
+    expect(r.service.canInvite(ID)).toBe(true);
+    r.service.invite(ID);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: '3132' }]);
+    r.pending();
+    r.room({ code: 'ROOM', rules: teamRoomRules(0, [2, 3]) });
+    r.accepted();
+    expect(r.start).toHaveBeenCalledExactlyOnceWith({ code: 'WXYZ', seat: 'seat', role: 'host', rules: teamRoomRules(0, [2, 3]) });
+  });
+
+  it('uses the rules of a one against one room', () => {
+    const rules: RuleInputs = { ...QUICK_RULES, setsMode: 3 };
+    const r = inRoom(rules);
+    r.service.invite(ID);
+    expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: encodeChallengeRules(rules) }]);
+  });
+
+  it.each([null, { code: 'NEXT', rules: team }])('ends the invitation when its room stops waiting (%j)', next => {
+    const r = inRoom(); r.service.invite(ID); r.pending();
+    r.room(next); r.room(next);
+    expect(r.sent.slice(1)).toEqual([{ t: 'challenge-cancel', id: 'send-1' }]);
+    r.service.receive({ t: 'challenge-ended', id: 'send-1', reason: 'cancelled' });
+    expect(r.service.view().state).toBe('idle');
+  });
+
+  it('cancels as soon as the id is known, and an answer that came first starts nothing', () => {
+    const r = inRoom(); r.service.invite(ID);
+    r.room(null);
+    expect(r.sent).toHaveLength(1);
+    r.pending();
+    expect(r.sent.at(-1)).toEqual({ t: 'challenge-cancel', id: 'send-1' });
+    r.accepted();
+    expect(r.start).not.toHaveBeenCalled();
+    expect(r.service.view().state).toBe('idle');
+  });
+
+  it('invites from nowhere else', () => {
+    const r = inRoom(); r.room(null);
+    expect(r.service.canInvite(ID)).toBe(false);
+    r.service.invite(ID);
+    expect(r.sent).toEqual([]);
+  });
+
+  it('finds the room only while it waits alone for somebody who has its code', () => {
+    const view = (conn: object, extra: object = {}) => ({ conn: { phase: 'waiting', role: 'host', quick: false, privateRoom: false, code: 'ABCD', ...conn }, rules: QUICK_RULES, playlist: null, ...extra }) as unknown as Parameters<typeof waitingRoom>[0];
+    expect(waitingRoom(view({}))).toEqual({ code: 'ABCD', rules: QUICK_RULES });
+    expect(waitingRoom(view({}, { rules: team }))).toEqual({ code: 'ABCD', rules: team });
+    for (const conn of [{ phase: 'found' }, { role: 'guest' }, { quick: true }, { privateRoom: true }, { code: '' }]) expect(waitingRoom(view(conn)), JSON.stringify(conn)).toBeNull();
+    expect(waitingRoom(view({}, { playlist: {} }))).toBeNull();
+    expect(waitingRoom(view({}, { rules: { ...QUICK_RULES, moves: 1 } }))).toBeNull();
+  });
+});
 
 describe('2328 friend challenge rule choice', () => {
   it('opens a standard rule draft without spending a challenge send', () => {
