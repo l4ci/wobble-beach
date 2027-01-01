@@ -4,11 +4,7 @@ import type { Msg } from '../../types';
 export const frReferral = {
   "referral.intro": "Partage ton lien d’invitation. Si quelqu’un ouvre un compte avec ce lien et termine quelques matchs, vous recevez tous les deux de l’or.",
   "referral.link": "Ton lien d’invitation",
-  "referral.code": "Code {code}",
-  "referral.qr": "Code QR",
-  "referral.share": "Partager",
   "referral.shareTitle": "Joue à Wobble Beach avec moi",
-  "referral.copyFailed": "Échec de la copie. Réessaie.",
   "referral.loading": "Chargement des invitations…",
   "referral.error": "Impossible de charger les invitations.",
   "referral.retry": "Réessayer",

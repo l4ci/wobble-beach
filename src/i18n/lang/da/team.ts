@@ -12,7 +12,6 @@ export const daTeam = {
   'team.online.here': '{name} er her',
   'team.online.lead': 'Tryk på en plads for at spille der.',
   'team.online.gone': 'Den anden spiller har forladt rummet.',
-  'team.online.qr': 'QR-kode',
   'team.online.left': 'Den anden spiller er gået. Kampen slutter uden vinder.',
   'team.online.gaveUp': 'Du gav op. Kampen slutter uden vinder.',
   'team.online.afk': 'En spiller var væk for længe. Kampen slutter uden vinder.',

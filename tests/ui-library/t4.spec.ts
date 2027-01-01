@@ -627,7 +627,7 @@ for (const state of ['private-waiting', 'private-connecting', 'private-found', '
     await page.setViewportSize({ width, height: 800 });
     await openVerifiedFrame(page, 'online-status-views', state, 'noon', { locale });
     await expect(page.locator('#os-title')).toBeVisible();
-    for (const id of ['os-code', 'os-url', 'os-share', 'os-start']) await expect(page.locator(`#${id}`)).toBeHidden();
+    for (const id of ['os-code', 'os-invite', 'os-start']) await expect(page.locator(`#${id}`)).toBeHidden();
     const board = page.locator('#cardwrap');
     const box = (await board.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(width);

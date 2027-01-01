@@ -12,7 +12,6 @@ export const trTeam = {
   'team.online.here': '{name} burada',
   'team.online.lead': 'Oynamak istediğin yere dokun.',
   'team.online.gone': 'Diğer oyuncu odadan ayrıldı.',
-  'team.online.qr': 'QR kodu',
   'team.online.left': 'Diğer oyuncu ayrıldı. Maç kazanan olmadan bitti.',
   'team.online.gaveUp': 'Pes ettin. Maç kazanan olmadan bitti.',
   'team.online.afk': 'Bir oyuncu çok uzun süre uzakta kaldı. Maç kazanan olmadan bitti.',
