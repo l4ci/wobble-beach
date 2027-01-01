@@ -46,6 +46,7 @@ export const trMenu = {
   "menu.main.inventory": "Gardırop",
   "menu.main.wardrobe": "Gardırop",
   "menu.main.inventoryLockedTitle": "Gardırop: önce profil oluştur",
+  'menu.main.figure': 'Wobble’ın: gardırobu aç',
   "menu.main.inventoryLockedToast": "Gardırop: önce profil oluştur.",
   "menu.main.watch": "İzle",
   'menu.main.ranking': 'Sıralama',

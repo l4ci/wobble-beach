@@ -45,6 +45,7 @@ export const ctxMenu = {
   'menu.main.inventory': 'Main menu button that opens the Wardrobe (owned and shop items). The tile label is "Wardrobe"; use the same term. Keep under 14 characters.',
   'menu.main.wardrobe': 'Main menu button that opens the character wardrobe (dress-up screen). Keep under 14 characters.',
   'menu.main.inventoryLockedTitle': 'Tooltip on the disabled Wardrobe button; starts with the term Wardrobe when no profile exists yet. Keep under 40 characters.',
+  'menu.main.figure': 'Accessible name of the player figure on the home screen: a button that opens the wardrobe. Not visible.',
   'menu.main.inventoryLockedToast': 'Toast shown when the locked Wardrobe button is pressed; same message as the tooltip, with a full stop. Keep under 40 characters.',
   'menu.main.watch': 'Name of the main menu icon and title of the screen behind it: watch running matches of other players and the own replays. Keep under 14 characters.',
   'menu.main.nav': 'Accessible name of the bottom navigation bar on the home screen (Wardrobe, Friends, Play, Goals, Ranking). Two words.',

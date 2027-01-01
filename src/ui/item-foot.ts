@@ -8,13 +8,13 @@ import { cosmeticNameHtml } from './cosmetic-tiles';
 import { itemLabel } from './item-label';
 import type { FootAction } from './item-foot-model';
 
-/** Button text and state per buy status. */
-export function shopButton(s: BuyStatus): { label: string; disabled: boolean; level?: number } {
+/** Button text and state per buy status. With a `price`, the Buy button names it (#3262). */
+export function shopButton(s: BuyStatus, price?: number): { label: string; disabled: boolean; level?: number } {
   if (s.kind === 'owned') return { label: t('screens.shop.owned'), disabled: true };
   if (s.kind === 'season') return { label: t(seasonKey(s.season)), disabled: true };
   if (s.kind === 'level') return { label: t('screens.inv.levelLocked', { n: s.level }), disabled: true, level: s.level };
   if (s.kind === 'short') return { label: t('screens.shop.short', { missing: s.missing }), disabled: true };
-  return { label: t('screens.shop.buy'), disabled: false };
+  return { label: price === undefined ? t('screens.shop.buy') : t('screens.shop.buyFor', { n: price }), disabled: false };
 }
 
 /**
@@ -34,6 +34,8 @@ export interface ItemFootView {
   nameHtml: string;
   /** The price, or "Owned" for an owned item (#1683): the line names the owned state in every screen. */
   priceText: string;
+  /** What the name line keeps while the button names the price: the season of a seasonal item, else nothing. */
+  besidePrice: string;
   priceShort: boolean;
   action: FootAction;
   label: string;
@@ -43,7 +45,7 @@ export interface ItemFootInput { id: string; status: BuyStatus; action: FootActi
 
 export function itemFootView(i: ItemFootInput): ItemFootView {
   const owned = i.action === 'equip' || i.action === 'equipped';
-  const b = shopButton(i.status);
+  const b = shopButton(i.status, i.price);
   // A level-locked item names its price here and its level on the button (#2804); a milestone reward (price 0) is never sold.
   const price = i.status.kind === 'level' && !i.price ? t('screens.inv.levelLocked', { n: i.status.level }) : t('screens.common.gold', { n: i.price });
   // Out of season the disabled button carries the season; during its sale the price does.
@@ -51,6 +53,7 @@ export function itemFootView(i: ItemFootInput): ItemFootView {
   return {
     id: i.id, nameHtml: cosmeticNameHtml(itemLabel(i.id), i.id, 'foot'),
     priceText: owned ? t('screens.shop.owned') : season ? `${price} · ${season}` : price,
+    besidePrice: season,
     priceShort: i.status.kind === 'short', action: i.action,
     label: i.action === 'equip' ? t('screens.inv.equip') : i.action === 'equipped' ? t('screens.inv.equipped') : b.label,
     disabled: i.action === 'equipped' || i.action === 'blocked' || (i.action === 'buy' && b.disabled),
@@ -83,27 +86,50 @@ export interface ItemBarView {
 }
 
 const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
-/**
- * The one selected-item bar of shop and wardrobe (#1683): a colour strip, the name line (name, rarity, price or owned state),
- * the wardrobe's Cancel and the primary button at the right, plus earning guidance when the price is unaffordable and the profile has bought nothing yet. One markup (this) and one stylesheet (`.item-bar` in profile-credits.css);
- * the screen's footer element carries the `item-bar` class and takes this as its content.
- */
-export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
+/** The bar's parts: `before` and `after` stand around the screen's own side action in the button row. */
+function itemBarParts(v: ItemBarView, ids: ItemBarIds): { before: string; after: string; earning: string } {
   const earningId = v.line.priceShort && v.earning !== false ? `${ids.buy}-earning` : undefined;
   const data = Object.entries(v.button?.data ?? {}).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
-  return `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
-    `<div class="item-bar-row"${idAttr(ids.row)}><div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
-    (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)}${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') +
-    (v.button ? `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` : '') + `</div>` +
-    (earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '');
+  const no = esc(t('screens.inv.no'));
+  return {
+    before: `<div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
+      `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>`,
+    after: (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)} data-foot-icon="cancel" title="${no}"${v.cancel ? '' : ' style="visibility:hidden"'}>${no}</button>` : '') +
+      (v.button ? `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` : ''),
+    earning: earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '',
+  };
+}
+/**
+ * The selected-item bar of the wardrobe (#1683): the name line (name, rarity, price or owned state), a colour strip, and one button row
+ * by the footer rule of components/foot-bar.css: the screen's side action, Cancel and the primary button. Earning guidance follows when
+ * the price is unaffordable and the profile has bought nothing yet. One markup (this) and one stylesheet (`.item-bar` in
+ * profile-credits.css); the screen's footer element carries the `item-bar` class and takes this as its content.
+ */
+export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
+  const p = itemBarParts(v, ids);
+  return `<div class="item-bar-row actions"${idAttr(ids.row)}>${p.before}${p.after}</div>${p.earning}`;
 }
 
-/** Fills the screen's bar element, or hides it (null). The strip keeps its sideways scroll across renders. */
-export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds): void {
+/**
+ * Fills the screen's bar element. A `.rarity-help` in its button row is the screen's own side action: it stays in place (it keeps its
+ * focus and its open panel), and with `idle` the bar stays while nothing is chosen, with that text on a disabled main button (#3262).
+ * Without both, a null view hides the bar. The strip keeps its sideways scroll across renders.
+ */
+export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds, idle?: string): void {
   const scroll = bar.querySelector<HTMLElement>(`#${ids.strip}`)?.scrollLeft ?? 0;
-  bar.hidden = !v;
-  bar.innerHTML = v ? itemBarHtml(v, ids) : '';
+  const lead = bar.querySelector<HTMLElement>('.rarity-help'), row = lead?.parentElement;
+  bar.hidden = !v && idle === undefined;
+  bar.classList.toggle('idle', !v);
   bar.classList.toggle('has-strip', !!v && v.strip !== null);
+  if (lead && row) {
+    const p = v ? itemBarParts(v, ids)
+      : { before: '', after: `<button type="button" class="primary item-bar-buy" disabled>${esc(idle ?? '')}</button>`, earning: '' };
+    for (const node of [...row.children, ...bar.children]) if (node !== lead && node !== row) node.remove();
+    lead.insertAdjacentHTML('beforebegin', p.before);
+    lead.insertAdjacentHTML('afterend', p.after);
+    row.insertAdjacentHTML('afterend', p.earning);
+    if (v && ids.row) row.id = ids.row; else row.removeAttribute('id');
+  } else bar.innerHTML = v ? itemBarHtml(v, ids) : '';
   const strip = v?.strip !== null ? bar.querySelector<HTMLElement>(`#${ids.strip}`) : null;
   if (strip) strip.scrollLeft = scroll;
 }

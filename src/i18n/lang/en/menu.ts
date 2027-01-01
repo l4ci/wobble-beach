@@ -53,6 +53,7 @@ export const enMenu = {
   'menu.main.inventory': 'Wardrobe',
   'menu.main.wardrobe': 'Wardrobe',
   'menu.main.inventoryLockedTitle': 'Wardrobe: create a profile first',
+  'menu.main.figure': 'Your wobble: open wardrobe',
   'menu.main.inventoryLockedToast': 'Wardrobe: create a profile first.',
   'menu.main.watch': 'Watch',
   'menu.main.ranking': 'Ranking',

@@ -70,7 +70,7 @@ describe('own outfit sets in the Sets tab (#2687)', () => {
     m.slot(2);
     expect(m.p.outfits).toEqual([null, null, first]);
     expect((await m.saved()).outfits).toEqual([null, null, first]);
-    expect(m.foot.hidden).toBe(true);
+    expect(m.foot.classList.contains('idle')).toBe(true);
   });
 
   it('a tap on a used slot only previews it; Equip wears all of it at once, an empty place becomes empty', async () => {
@@ -91,7 +91,7 @@ describe('own outfit sets in the Sets tab (#2687)', () => {
     expect(m.S.playerColor).toBe('Pink');
     expect(save).toHaveBeenCalledTimes(1);
     expect(await m.saved()).toMatchObject(other);
-    expect([m.screen.previewColor, m.foot.hidden]).toEqual([null, true]);
+    expect([m.screen.previewColor, m.foot.classList.contains('idle')]).toEqual([null, true]);
   });
 
   it('Cancel, a second tap and leaving the tab drop the preview', () => {
@@ -118,10 +118,10 @@ describe('own outfit sets in the Sets tab (#2687)', () => {
     expect(m.foot.innerHTML).toContain(t('screens.inv.replaceAsk', { n: 1 }));
     expect(m.p.outfits).toEqual([other]);
     m.cancel();
-    expect([m.p.outfits, m.foot.hidden]).toEqual([[other], true]);
+    expect([m.p.outfits, m.foot.classList.contains('idle')]).toEqual([[other], true]);
     m.saveButton(); m.slot(0); m.primary();
     expect(m.p.outfits).toEqual([first]);
-    expect(m.foot.hidden).toBe(true);
+    expect(m.foot.classList.contains('idle')).toBe(true);
   });
 
   it('saves what is worn, never what is on trial', () => {
@@ -147,7 +147,7 @@ describe('own outfit sets in the Sets tab (#2687)', () => {
   it('a built-in set ends the slot choice', () => {
     const m = wardrobe();
     m.saveButton(); m.set('santa');
-    expect(m.foot.hidden).toBe(true);
+    expect(m.foot.classList.contains('idle')).toBe(true);
     expect(m.p.outfits).toBeUndefined();
   });
 

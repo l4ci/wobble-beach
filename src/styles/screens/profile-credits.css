@@ -94,7 +94,6 @@
      The grid keeps 180px; a viewport too low for that scrolls the sheet instead of squeezing the tiles. */
   #m-inventory{--inv-grid-min:180px;--inv-body-min:var(--inv-grid-min)}
   #m-inventory:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:max-content minmax(var(--inv-body-min),1fr) auto;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-  #m-inventory:has(> .inv-foot[hidden]){margin-bottom:var(--safe-area-bottom)}
   .inv-body{display:flex;flex-direction:column;min-height:0}
   .inv-cats{flex:0 0 auto;margin-inline:0}   /* the shared row's -4px side margin would overflow the card on a 320px phone */
   #m-inventory .inv-cats .chip.on .ci{color:var(--ink)}   /* the drawings take their ink from the text colour: white on the selected fill would blank the clock and the ball (#2608) */
@@ -149,9 +148,9 @@
      the wardrobe's Cancel and the primary button. The strip scrolls sideways. One height in both screens and for every content
      type, 84 px, so one full row of items still fits on a 386x534 phone (#1556); a name too long for one caption line wraps
      to a second one (98 px) instead of being cut (PR #1745 review). Unaffordable purchases add a wrapping earning hint below. */
-  .cardwrap > .cv > .item-bar{--item-bar-row:44px;box-sizing:border-box;align-items:center;gap:2px var(--ctl-gap);margin-top:0;padding-top:8px;padding-bottom:max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);font-weight:700}
+  .cardwrap > .cv > .item-bar{--item-bar-row:44px;box-sizing:border-box;margin-top:0;padding-top:8px;padding-bottom:max(12px,var(--safe-area-bottom));background:var(--panel-fill);border-top:2px dashed var(--panel-line);font-weight:700}
   .cardwrap > .cv > .item-bar[hidden]{display:none}
-  .item-bar-strip{flex:1 1 0;min-width:0;box-sizing:border-box;height:var(--item-bar-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
+  .item-bar-strip{flex:0 0 100%;min-width:0;box-sizing:border-box;height:var(--item-bar-row);display:flex;flex-wrap:nowrap;align-items:center;gap:var(--ctl-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}
   .item-bar-strip::-webkit-scrollbar{display:none}
   .item-bar-strip[hidden]{display:none}
   /* Keep the generic button look off the swatches. */
@@ -159,21 +158,10 @@
   .item-bar .item-bar-strip .inv-sw:is(:active,.pressed){transform:none}
   .item-bar-strip .vsw{flex:none;display:flex;flex-direction:column;align-items:center}
   .item-bar-strip .vsw small{font-size:var(--text-smallest);font-weight:700;color:var(--text-hint);margin-top:-6px}
-  .item-bar-row{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:var(--item-bar-row);display:flex;align-items:center;gap:var(--ctl-gap)}
-  .item-bar-row .item-foot-line{flex:1 1 0}
-  /* A grid (caption row, then strip | Cancel | primary); the row spans it as a subgrid, so it stays a real box
-     around its line and buttons, and lets taps through to the strip below. */
-  .cardwrap > .cv > .item-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto var(--item-bar-row)}
-  .cardwrap > .cv > .item-bar:not(:has(.item-bar-cancel)){grid-template-columns:minmax(0,1fr) auto}
-  .item-bar > .item-bar-strip{grid-area:2/1}
-  .item-bar > .item-bar-row{grid-area:1/1/3/-1;display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;gap:inherit;min-height:0;pointer-events:none}
-  .item-bar > .item-bar-row > *{pointer-events:auto}
-  /* Without subgrid (Chromium 105-116, Safari 15.4-15.6) the row hands its line and buttons to the bar's grid: same places,
-     but no box of its own (#1657). */
-  @supports not (grid-template-columns:subgrid){
-    .item-bar > .item-bar-row{display:contents}
-  }
-  .item-bar .item-foot-line{grid-area:1/1/2/-1;min-height:0;flex-direction:row;align-items:center;gap:6px}
+  /* One box: the name line and the strip take a line each, then the buttons by the footer rule (components/foot-bar.css): the filter,
+     Cancel as an icon and the main button over the free width (#3262). */
+  .item-bar > .item-bar-row{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:2px var(--ctl-gap);margin:0}
+  .item-bar .item-foot-line{flex:0 0 100%;min-width:0;min-height:0;flex-direction:row;align-items:center;gap:6px}
   .item-bar .item-foot-line .cosmetic-name{min-height:16px;flex:0 1 auto}
   .item-bar .item-foot-line b{font-size:13px;line-height:16px}
   .item-bar .item-foot-line .rarity-pill{height:16px;padding:0 3px;border-width:1.5px}
@@ -189,14 +177,13 @@
   .item-bar-strip .set-part b{font-size:12px}
   .item-bar-strip .set-part small{font-size:var(--text-smallest);font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums}
   .item-bar-strip .set-part.owned > *{color:var(--text-hint);text-decoration:line-through}
-  .item-bar .item-bar-earning{grid-area:3/1/4/-1;min-width:0;margin:4px 0 0;font-size:13px;font-weight:500;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
-  .item-bar .item-bar-buy{grid-area:2/-2}
-  .item-bar .item-bar-cancel{grid-area:2/2}
+  .item-bar .item-bar-earning{min-width:0;margin:4px 0 0;font-size:13px;font-weight:500;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
   .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--menu-ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   @container app-viewport (max-width:700px){.item-bar .item-bar-row button{padding-inline:12px}}   /* room for the colour swatches beside two buttons */
   .item-bar .item-bar-row button:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-  .item-bar .item-bar-row button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
+  .item-bar .item-bar-row button.primary{--ctl-h:48px;flex:1 1 0;min-width:min(9em,100%);min-height:var(--ctl-h);background:linear-gradient(#ffe45c,#ffc61a)}
   .item-bar .item-bar-row button:disabled{opacity:.55;cursor:default}
+  @media (max-height:450px){.item-bar .item-bar-row button.primary{--ctl-h:40px}}
 
 
   /* The wardrobe places the bar at the sheet's bottom edge, across its full width. */
@@ -207,7 +194,7 @@
   .ov-head > *{pointer-events:auto}
   .ov-head .gold-chip{pointer-events:none}
   .rarity-help{position:relative}
-  .rarity-help .helppanel{left:auto;right:0;width:220px;max-width:calc(calc(100 * var(--vw)) - 32px);text-align:left}
+  .rarity-help .helppanel{left:0;right:auto;width:220px;max-width:calc(calc(100 * var(--vw)) - 32px);text-align:left}
   /* The wardrobe's title row (#2607): gold at the left, the rarity filter at the right of the ribbon title. The row hangs on the card
      (the card is its containing block, as for the close X), so nothing stands in the screen corners.
      The gold, filter and X stand on the card's edge; the two form files place them. */
@@ -443,7 +430,10 @@
     .cardwrap > .cv > .item-bar.own-bar{padding-top:4px;padding-bottom:max(6px,var(--safe-area-bottom))}
   }
 
-  .rarity-help .helpbtn.rarity-filter-trigger{height:var(--menu-ctl-h);gap:0;padding:0 12px}
+  /* The filter is the side action of the footer (#3262): a round icon button of the main button's height. */
+  .rarity-help .helpbtn.rarity-filter-trigger{--ctl-h:48px;width:var(--ctl-h);min-width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;font-size:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2340' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6 7.5V19l-4-2v-4.5z'/%3E%3C/svg%3E") center/24px no-repeat}
+  .rarity-help .helpbtn.rarity-filter-trigger[aria-expanded=true]{background-color:var(--sun)}
+  @media (max-height:450px){.rarity-help .helpbtn.rarity-filter-trigger{--ctl-h:40px}}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
   .rarity-filter{max-height:calc(calc(100 * var(--dvh)) - var(--safe-area-top) - var(--safe-area-bottom) - var(--ctl-h) - 26px);overflow-y:auto}
   .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0}

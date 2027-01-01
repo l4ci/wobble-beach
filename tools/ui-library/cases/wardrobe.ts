@@ -30,7 +30,7 @@ const wardrobeNew: LibraryCase = {
     { state: 'new-first', selector: '#inv-cats > [data-chip="featured"]:first-child[aria-selected="true"]', text: () => t('screens.shop.new') },
     { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="ball:marble"])' },
     { state: 'locked', selector: '#inv-grid .inv-tile.locked:has([data-part="ball:yarn"])' },
-    { state: 'preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy'), act: () => click('#inv-grid [data-part="ball:yarn"]') },
+    { state: 'preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buyFor', { n: BALL_ITEMS.find(b => b.id === 'ball:yarn')!.price }), act: () => click('#inv-grid [data-part="ball:yarn"]') },
     { state: 'bought', selector: '#inv-grid .inv-tile.on:not(.locked):has([data-part="ball:yarn"])', act: () => {
       if (document.querySelector('#inv-grid .inv-tile.locked:has([data-part="ball:yarn"])')) {
         if (!document.querySelector('#inv-buy')) click('#inv-grid [data-part="ball:yarn"]');
@@ -240,7 +240,7 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
   inventory.show();
 }
 /** Parts the footer-states case previews; set by its mount. */
-let footerParts = { cheap: '', dear: '' };
+let footerParts = { cheap: '', dear: '', price: 0 };
 function openVariantBar(): void {
   if ((document.getElementById('inv-vbar')?.hidden ?? true)) {
     pickTab('head-top');
@@ -255,7 +255,7 @@ const wardrobeLive = (id: string, state: string, title: string, what: string, la
   description: `${what} The buy bar keeps the item and its price; the polite label is the button's. ${NOTE}`,
 
   expectations: [
-    { state, selector: '#inv-foot:not([hidden]) .item-foot-price:not(.short)' },
+    { state, selector: '#inv-foot:not(.idle) .item-foot-price:not(.short)' },
     { state, selector: '#inv-buy:disabled', text: () => t(label as 'screens.shop.buy') },
   ],
   async mount(fixture) {
@@ -289,7 +289,7 @@ const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateE
   owned: { state, selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: '#inv-vbar .inv-sw.on' },
   'lock-price': { state, selector: '#inv-vbar .inv-sw.on.dim', also: '#inv-no' },
   'level-lock': { state, selector: '#inv-buy:disabled', text: () => t('screens.inv.levelLocked', { n: 15 }) },
-  purchase: { state, selector: '#inv-foot:not([hidden]) .item-foot-price:not(:empty)', absent: '#inv-vbar:not([hidden])' },
+  purchase: { state, selector: '#inv-foot:not(.idle) #inv-buy-line .item-foot-name', absent: '#inv-vbar:not([hidden])' },
 }[kind]);
 const wardrobeSizeCases: LibraryCase[] = [
   {
@@ -312,8 +312,8 @@ const wardrobeSizeCases: LibraryCase[] = [
       { state: 'row-tablet', selector: '#inv-cats [data-chip="body"]' },
       { state: 'row-seasons', selector: '#inv-subcats:not([hidden]) [data-chip="seasonal:winter"]', also: '#inv-cats [data-chip="seasons"].on', act: () => pickTab('seasons') },
       { state: 'sheet-raised', selector: '#m-inventory.inv-tall #inv-pull[aria-expanded="true"]', act: () => click('#inv-pull[aria-expanded="false"]') },
-      { state: 'sheet-lowered', selector: '#m-inventory:not(.inv-tall) #inv-foot:not([hidden]) #inv-no', act: () => { pickTab('head-top'); click('#inv-pull[aria-expanded="false"]'); click('#inv-grid .inv-tile.locked .inv-main'); } },
-      { state: 'list-returns', selector: '#m-inventory.inv-tall #inv-foot[hidden]', act: () => { pickTab('head-top'); click('#inv-pull[aria-expanded="false"]'); click('#inv-grid .inv-tile.locked .inv-main'); click('#inv-no'); } },
+      { state: 'sheet-lowered', selector: '#m-inventory:not(.inv-tall) #inv-foot:not(.idle) #inv-no', act: () => { pickTab('head-top'); click('#inv-pull[aria-expanded="false"]'); click('#inv-grid .inv-tile.locked .inv-main'); } },
+      { state: 'list-returns', selector: '#m-inventory.inv-tall #inv-foot.idle', act: () => { pickTab('head-top'); click('#inv-pull[aria-expanded="false"]'); click('#inv-grid .inv-tile.locked .inv-main'); click('#inv-no'); } },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }, false, undefined, ['christmas', 'winter']),
   },
@@ -325,11 +325,11 @@ const wardrobeSizeCases: LibraryCase[] = [
     expectations: [
       { state: 'column-worn', selector: '#inv-cats.cat-nav[aria-orientation="vertical"] [data-chip="head-top"] canvas.cat-art[data-thumb="cap:rot"]', also: '#inv-cats [data-chip="color"] .cat-color' },
       { state: 'column-chosen', selector: '#inv-cats [data-chip="hair"].on[aria-selected="true"]', absent: '#inv-subcats:not([hidden])', act: () => pickTab('hair') },
-      { state: 'column-bar', selector: '#inv-foot:not([hidden]) #inv-no', act: () => { pickTab('head-top'); click('#inv-grid .inv-tile.locked .inv-main'); } },
+      { state: 'column-bar', selector: '#inv-foot:not(.idle) #inv-no', act: () => { pickTab('head-top'); click('#inv-grid .inv-tile.locked .inv-main'); } },
       { state: 'column-tablet', selector: '#inv-cats [data-chip="body"]' },
       { state: 'column-seasons', selector: '#inv-subcats:not([hidden]) [data-chip="seasonal:winter"]', also: '#inv-cats [data-chip="seasons"].on', act: () => pickTab('seasons') },
       { state: 'column-cut-off', selector: '#inv-cats ~ .scroll-fade-edge[data-edge="b"]', act: () => pickTab('sets') },
-      { state: 'column-phone-bar', selector: '#inv-foot:not([hidden]) #inv-no', act: () => { pickTab('head-top'); click('#inv-grid .inv-tile.locked .inv-main'); } },
+      { state: 'column-phone-bar', selector: '#inv-foot:not(.idle) #inv-no', act: () => { pickTab('head-top'); click('#inv-grid .inv-tile.locked .inv-main'); } },
       { state: 'column-small-phone', selector: '#inv-cats [data-chip="mouth"].on', act: () => pickTab('mouth') },
     ],
     mount: fixture => mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }, false, undefined, ['christmas', 'winter']),
@@ -400,8 +400,8 @@ const wardrobe: LibraryCase[] = [
       { state: 'locked-preview', selector: '#inv-grid .inv-tile.locked' },
       { state: 'affordable', selector: '#inv-buy:not(:disabled)', act: () => click(firstLocked) },
       { state: 'unaffordable', selector: '#inv-buy:disabled', act: () => { if (document.querySelector('#inv-no')) click('#inv-no'); pickTab('hair'); click(firstLocked); } },
-      { state: 'purchase-confirm', selector: '#inv-foot:not([hidden])' },
-      { state: 'cancel', selector: '#inv-foot.item-bar[hidden]', absent: '#inv-foot .item-bar-row', act: () => click('#inv-no') },
+      { state: 'purchase-confirm', selector: '#inv-foot:not(.idle)' },
+      { state: 'cancel', selector: '#inv-foot.idle', absent: '#inv-no', act: () => click('#inv-no') },
       { state: 'focus-returns-to-tile', selector: '#inv-grid .inv-main', focused: true },
     ],
     async mount(fixture) {
@@ -418,11 +418,12 @@ const wardrobe: LibraryCase[] = [
 
     obligations: ['Shared bar states are compared between showcase and category tabs in item-bar.'],
     expectations: [
+      { state: 'footer-idle', selector: '#inv-foot.idle .item-bar-buy:disabled', text: () => t('screens.inv.pickHint') },
       { state: 'footer-equipped', selector: '#inv-buy:disabled', text: () => t('screens.inv.equipped'), act: () => click('#inv-grid .inv-main[data-part="cap"]') },
       { state: 'footer-owned', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), act: () => click('#inv-grid .inv-main[data-part="headband"]') },
-      { state: 'footer-owned', selector: '#inv-foot:not([hidden]) #inv-buy-line .item-foot-name .cosmetic-name .rarity-pill' },
-      { state: 'footer-not-owned', selector: '#inv-foot:not([hidden]) .item-foot-price:not(:empty)', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.cheap}"]`) },
-      { state: 'footer-affordable', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy') },
+      { state: 'footer-owned', selector: '#inv-foot:not(.idle) #inv-buy-line .item-foot-name .cosmetic-name .rarity-pill' },
+      { state: 'footer-not-owned', selector: '#inv-foot:not(.idle) #inv-buy-line .item-foot-name', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.cheap}"]`) },
+      { state: 'footer-affordable', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buyFor', { n: footerParts.price }) },
       { state: 'footer-too-expensive', selector: '#inv-buybar .item-foot-price.short', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.dear}"]`) },
       { state: 'footer-too-expensive', selector: '#inv-buy:disabled' },
     ],
@@ -433,7 +434,7 @@ const wardrobe: LibraryCase[] = [
       const locked = tilesFor('head-top', { skin: { id: 'bumps', parts: ['cap:rot'] }, inventory })
         .filter(tile => { const item = itemById(tile.id); return !tile.owned && item && !('level' in item) && !('season' in item); })
         .sort((a, b) => a.price - b.price);
-      footerParts = { cheap: locked[0]!.part, dear: locked[locked.length - 1]!.part };
+      footerParts = { cheap: locked[0]!.part, dear: locked[locked.length - 1]!.part, price: locked[0]!.price };
       await mountWardrobe(fixture, { inventory, skinParts: ['cap:rot'], gold: locked[0]!.price });
       pickTab('head-top');
     },
@@ -507,7 +508,7 @@ const wardrobe: LibraryCase[] = [
     async mount(fixture) { await mountLockStates(fixture); },
   },
   {
-    ...invMeta, ...decl('wardrobe-sheet'), title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left and "Rarity" on its right (#1238); below 560px wide both become the sheet's first line. Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
+    ...invMeta, ...decl('wardrobe-sheet'), title: 'Wardrobe · sheet and side panel', description: `The wardrobe in the new look (#1122): sand fill, ink edge, title ribbon, close X, the gold balance on the ribbon's left (#1238) and the rarity filter as an icon in the footer (#3262). Portrait phones (390×844) show the bottom sheet, landscape and desktop the side panel; the scene behind is not dimmed. Pick the viewport preset to compare. A worn, an owned and a locked tile are on show. ${NOTE}`,
 
     obligations: ['Sheet versus side panel geometry and the 180px grid minimum are asserted in tests/ui-library/wardrobe-sheet.spec.ts at 390×844, 844×390 and 320×568.'],
     expectations: [
@@ -526,7 +527,7 @@ const wardrobe: LibraryCase[] = [
     description: `"Rarity" in the header opens four rarity switches. All tiers are unlocked at level 30; no level requirements are needed. The cards show their tier by the border colour only, without a badge (#1353). Pick 500×900 or 390×844 to see the header row inside the sheet. ${NOTE}`,
 
     expectations: [
-      { state: 'sheet-rarity-help', selector: '#m-inventory > .ov-head > #inv-rarity-help .helpbtn.captioned[aria-expanded="true"]' },
+      { state: 'sheet-rarity-help', selector: '#inv-foot #inv-rarity-help .helpbtn.captioned[aria-expanded="true"]' },
       ...['pebble', 'shell', 'starfish', 'pearl'].map(rarity => ({ state: `rarity-${rarity}`, selector: `#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="${rarity}"]` })),
       { state: 'header-opens-legend', selector: '#inv-rarity-help .helppanel:not([hidden]) .rarity-help-row[data-rarity="pearl"]', absent: '#inv-grid .rarity-pill' },
     ],
@@ -547,8 +548,8 @@ const presentWardrobe: LibraryCase[] = (['in-season', 'out-of-season', 'owned'] 
     : `The ball category with the present unowned, ${state === 'in-season' ? 'in December' : 'in July'}: the wardrobe lists no seasonal tile and offers no purchase; its season tab sells it. ${NOTE}`,
 
   expectations: state === 'owned'
-    ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-foot:not([hidden])' }]
-    : [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:logo"]', absent: '#inv-grid .inv-main[data-part="ball:present"], #inv-foot:not([hidden])' }],
+    ? [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:present"][aria-pressed="true"]', absent: '#inv-foot:not(.idle)' }]
+    : [{ state: `present-${state}`, selector: '#inv-grid .inv-main[data-part="ball:logo"]', absent: '#inv-grid .inv-main[data-part="ball:present"], #inv-foot:not(.idle)' }],
   async mount(fixture) {
     const [{ mountInventory }, { activeSeasons }, { wearItem }, model] = await Promise.all([
       import('../../../src/ui/screens/inventory'), import('../../../src/data/seasons'), import('../../../src/profile/inventory'),
@@ -601,7 +602,7 @@ const OUTFITS: Outfit[] = [PIRATE, COWBOY, FROST, SURFER, WORN].map(o => ({ ...o
 const ownSlot = (n: number, more = '') => `#inv-grid .own-strip > .own:nth-child(${n})${more}`;
 /** Each state starts from the grid, so every state frame can run its steps on its own. */
 function ownSetSteps(...steps: string[]): void {
-  if (document.querySelector('#inv-foot:not([hidden]) #inv-no')) click('#inv-no');
+  if (document.querySelector('#inv-foot:not(.idle) #inv-no')) click('#inv-no');
   for (const step of steps) click(step);
 }
 const SAVE_OUTFIT = '#inv-grid [data-own-save]', slotButton = (n: number) => ownSlot(n, ' .inv-main');
@@ -612,7 +613,7 @@ const ownSetCases: LibraryCase[] = ([
   ] },
   { id: 'wardrobe-own-sets', title: 'some slots used', slots: OUTFITS.slice(0, 3), expectations: [
     { state: 'own-used', selector: ownSlot(3, ':not(.own-empty) canvas[data-set-thumb*="santahat"]'), also: ownSlot(4, '.own-empty') },
-    { state: 'own-choose', selector: '#inv-foot:not([hidden]) .item-foot-line', text: () => t('screens.inv.chooseSlot'), also: ownSlot(4, '.own-empty.picked'), absent: '#inv-buy', act: () => ownSetSteps(SAVE_OUTFIT) },
+    { state: 'own-choose', selector: '#inv-foot:not(.idle) .item-foot-line', text: () => t('screens.inv.chooseSlot'), also: ownSlot(4, '.own-empty.picked'), absent: '#inv-buy', act: () => ownSetSteps(SAVE_OUTFIT) },
     { state: 'own-replace', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.replace'), also: ownSlot(2, '.picked'), act: () => ownSetSteps(SAVE_OUTFIT, slotButton(2)) },
     { state: 'own-preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: ownSlot(2, '.picked:not(.on)'), act: () => ownSetSteps(slotButton(2)) },
   ] },
@@ -664,7 +665,7 @@ const wardrobeSetCases: LibraryCase[] = [
   ].map(options => ({
     ...invMeta, ...decl(options.id), title: `Wardrobe · Sets · ${options.title}`,
     description: `Merged Sets uses the canonical set card and shared selected-item bar. ${NOTE}`,
-    expectations: [{ state: 'set-selected', selector: '#inv-foot:not([hidden]) #inv-buy[data-buy-set]' },
+    expectations: [{ state: 'set-selected', selector: '#inv-foot:not(.idle) #inv-buy[data-buy-set]' },
       ...options.id === 'wardrobe-sets-incomplete' ? [
         { state: 'positive-card', selector: invSet('elf', ' .inv-set-prices s') },
         { state: 'positive-bar', selector: '#inv-foot .item-foot-save' },
@@ -701,7 +702,7 @@ const wardrobeSetCases: LibraryCase[] = [
     description: `A fixture-only Chef definition contains the real free Bumps item, with an empty inventory. The canonical offer and renderer show a zero price without a struck-through price or saving. Purchase and equipment ports are disabled for this pricing specimen. ${NOTE}`,
     expectations: [
       { state: 'zero-card', selector: invSet('chef', ' .inv-set-prices'), absent: `${invSet('chef')} s` },
-      { state: 'zero-bar', selector: '#inv-foot:not([hidden]) .item-foot-price', absent: '#inv-foot .item-foot-full, #inv-foot .item-foot-save', act: () => click('[data-buy-set="chef"]') },
+      { state: 'zero-bar', selector: '#inv-foot:not(.idle) #inv-buy', absent: '#inv-foot .item-foot-full, #inv-foot .item-foot-save', act: () => click('[data-buy-set="chef"]') },
     ],
     async mount(fixture) {
       const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: [], gold: 500 })]);
@@ -764,13 +765,13 @@ function showItemBar(screen: BarScreen, content: BarContent, state: BarState): v
   for (const a of cardRoot().getAnimations()) a.finish();
 }
 const BAR_BUTTON: Record<BarState, { on: boolean; label?: (price: number) => string }> = {
-  buyable: { on: true, label: () => t('screens.shop.buy') }, seasonal: { on: true, label: () => t('screens.shop.buy') },
+  buyable: { on: true, label: n => t('screens.shop.buyFor', { n }) }, seasonal: { on: true, label: n => t('screens.shop.buyFor', { n }) },
   'too-dear': { on: false, label: price => t('screens.shop.short', { missing: price }) },
   'too-dear-bought': { on: false, label: price => t('screens.shop.short', { missing: price }) }, offline: { on: false, label: () => t('screens.shop.needsConnection') },
   owned: { on: true, label: () => t('screens.inv.equip') }, worn: { on: false, label: () => t('screens.inv.equipped') },
 };
 function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarState): StateExpectation[] {
-  const name = `${screen}-${content}-${state}`, bar = `${barBox(screen)}:not([hidden])`, id = barItem(screen, content, state);
+  const name = `${screen}-${content}-${state}`, bar = `${barBox(screen)}:not(.idle)`, id = barItem(screen, content, state);
   const act = () => showItemBar(screen, content, state);
   if (state === 'worn' && content !== 'part-colours') {
     return [{ state: name, selector: `#inv-grid .inv-tile.on .inv-main[data-part="${barTile(screen, id)}"] .inv-check`, absent: bar, act }];
@@ -780,7 +781,9 @@ function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarS
   const button = BAR_BUTTON[state];
   return [
     { state: name, selector: `${bar} .item-foot-name .cosmetic-name .rarity-pill`, act },
-    { state: name, selector: `${bar} .item-foot-price${short ? '.short' : ':not(.short)'}`, text: price },
+    // A buyable item names its price on the button only (#3262).
+    state === 'buyable' || state === 'seasonal' ? { state: name, selector: bar, absent: `${bar} .item-foot-price:not(:empty)` }
+      : { state: name, selector: `${bar} .item-foot-price${short ? '.short' : ':not(.short)'}`, text: price },
     { state: name, selector: `${bar} .item-bar-buy${button.on ? ':not(:disabled)' : ':disabled'}`, ...button.label ? { text: () => button.label!(itemBar!.price(id)) } : {} },
     ...(state === 'too-dear' ? [{ state: name, selector: `${bar} .item-bar-earning`, text: () => t('screens.shop.earning', { n: 100 }) }] : [{ state: name, selector: bar, absent: `${bar} .item-bar-earning` }]),
     // After a purchase the hint is gone and the button points to no description (#2404).

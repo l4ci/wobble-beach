@@ -81,6 +81,13 @@
   #m-account-nudge::after{content:"";position:absolute;left:22px;top:-10px;width:14px;height:14px;background:#fff;border-left:3px solid var(--ink);border-top:3px solid var(--ink);transform:rotate(45deg)}
 
   /* Flag of a theme week (#2950) or a holiday (#3142) under the profile chip. The notice of a match in progress and the account hint take the same place and go first. */
+  /* The wobble as a button (#3262): app/menu-scene-layout.ts lays it over the figure; the values here stand in where no scene runs. */
+  .home-figure{position:absolute;left:calc(50% - 54px);bottom:calc(var(--nav-h) + 80px);width:108px;height:120px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:18px;background:none;color:var(--ink);cursor:pointer}
+  .home-figure[hidden]{display:none}
+  .home-figure>span{position:absolute;right:0;top:0;display:flex;padding:6px;border:2px solid var(--ink);border-radius:50%;background:#fff;box-shadow:0 2px 0 var(--ink)}
+  .home-figure svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .home-figure:is(:active,.pressed)>span{transform:translateY(2px);box-shadow:none}
+  .home-figure:focus-visible{outline:3px solid var(--ink);outline-offset:0}
   .week-flag{position:absolute;left:var(--home-edge);top:calc(var(--home-top) + var(--ctl-h) + 12px);box-sizing:border-box;width:76px;height:auto;min-height:80px;padding:7px 3px 24px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#fff;cursor:pointer;font-family:Fredoka,"Fredoka Fallback",sans-serif;text-align:center;filter:drop-shadow(0 4px 0 var(--ink))}
   .week-flag[hidden]{display:none}
   #m-step1:has(>.open-match:not([hidden]),#m-account-nudge:not([hidden]))>.week-flag{display:none}

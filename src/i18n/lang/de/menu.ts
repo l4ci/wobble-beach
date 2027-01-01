@@ -52,6 +52,7 @@ export const deMenu = {
   'menu.main.inventory': 'Umkleide',
   'menu.main.wardrobe': 'Umkleide',
   'menu.main.inventoryLockedTitle': 'Umkleide: erst ein Profil anlegen',
+  'menu.main.figure': 'Dein Wobble: Umkleide öffnen',
   'menu.main.inventoryLockedToast': 'Umkleide: erst ein Profil anlegen.',
   'menu.main.watch': 'Zuschauen',
   'menu.main.ranking': 'Rangliste',

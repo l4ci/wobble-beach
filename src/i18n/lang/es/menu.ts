@@ -46,6 +46,7 @@ export const esMenu = {
   'menu.main.inventory': 'Vestuario',
   'menu.main.wardrobe': 'Vestuario',
   'menu.main.inventoryLockedTitle': 'Vestuario: crea primero un perfil',
+  'menu.main.figure': 'Tu wobble: abrir el vestuario',
   'menu.main.inventoryLockedToast': 'Vestuario: crea primero un perfil.',
   'menu.main.watch': 'Ver partidos',
   'menu.main.ranking': 'Ranking',

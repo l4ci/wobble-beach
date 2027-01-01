@@ -49,6 +49,7 @@ export const daMenu = {
   'menu.main.inventory': "Garderobe",
   'menu.main.wardrobe': "Garderobe",
   'menu.main.inventoryLockedTitle': "Garderobe: opret først en profil",
+  'menu.main.figure': 'Din wobble: åbn garderoben',
   'menu.main.inventoryLockedToast': "Garderobe: opret først en profil.",
   'menu.main.watch': 'Se kampe',
   'menu.main.ranking': 'Rangliste',

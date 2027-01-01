@@ -154,7 +154,7 @@ const homeCases: LibraryCase[] = [
   },
   home('home-guest', 'Home · guest', 'No active profile: wardrobe entry locked, gold chip hidden and no shop entry, no account state on the profile pill. The bottom bar closes around Spielen.', {},
      [
-      { state: 'profile-guest', selector: '#m-profile1' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
+      { state: 'profile-guest', selector: '#m-profile1' }, { state: 'wobble-absent', selector: '#m-inv1', absent: '#m-figure:not([hidden])' }, { state: 'inventory-locked', selector: '#m-inv1.locked[aria-disabled="true"]' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-hidden', selector: '#m-gold[hidden]' },
       { state: 'account-hidden', selector: '#m-profile1:not(.account-synced):not(.account-warn):not(.account-signed-out)' },
       // #2588: without the account service there is no leaderboard to open, so there is no Ranking.
@@ -173,7 +173,7 @@ const homeCases: LibraryCase[] = [
       { state: 'purist-label-hidden', selector: '#m-purist[hidden]' },
       { state: 'level-bar', selector: '#m-profile1 .pf-level + .pf-xp > u[style*="width"]', absent: '#m-profile1 .flag' },
       { state: 'shop-absent', selector: '#m-inv1', absent: '#m-shop1' }, { state: 'gold-chip', selector: 'button#m-gold:not([hidden]) #m-gold-n', text: '120' }, { state: 'version-above-logo', selector: '.menu-brand > #m-version.menu-version:not(:empty) + .logo' },
-      { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
+      { state: 'profile-active', selector: '#m-profile1 i[style*="background"]' }, { state: 'wobble-button', selector: '#m-figure:not([hidden])[aria-label]' }, { state: 'inventory-unlocked', selector: '#m-inv1[aria-disabled="false"]' },
     ], false, true),
   home('home-purist', 'Home · Purist', 'Purist hides wardrobe, replays, achievements and gold entries, suppresses the signed-out account nudge and shows the Purist Edition label under the logo, which opens Settings. With accounts Friends stays, and Ranking, so Play has one entry on each side (#3085).',
     { profile: true, purist: true, account: 'signed-out', nudgeDue: true }, [

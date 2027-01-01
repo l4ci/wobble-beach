@@ -56,7 +56,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
         <div class="chip-row inv-cats inv-subcats" id="inv-subcats" data-i18n-aria-label="screens.inv.subcategories" hidden></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
       </div>
-      <div class="inv-foot item-bar" id="inv-foot" hidden></div>
+      <div class="inv-foot item-bar" id="inv-foot" hidden><div class="item-bar-row actions"><div class="rarity-help" id="inv-rarity-help"></div></div></div>
       ${closeButton('inv-back', 'screens.inv.back')}
     </div>`;
 
@@ -270,12 +270,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
     if (!own) return null;
     const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
-    const button = liveBuy(p.id, shopButton(status));
+    const named = shopButton(status, chosen.price), button = liveBuy(p.id, named);
     const money = (n: number) => t('screens.common.gold', { n });
     const saving = chosen.fullPrice - chosen.price;
     const strip = chosen.parts.map(part => `<${part.owned ? 's' : 'span'} class="set-part${part.owned ? ' owned' : ''}"><b>${esc(itemLabel(part.id))}</b><small>${esc(money(cosmeticById(part.id)?.price ?? 0))}</small></${part.owned ? 's' : 'span'}>`).join('');
     return { strip, stripLabel: t('screens.shop.setItems'),
-      line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: money(chosen.price), priceShort: status.kind === 'short',
+      line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: status.kind === 'buyable' && button === named ? '' : money(chosen.price), priceShort: status.kind === 'short',
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
@@ -353,7 +353,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (cat === SETS_TAB) {
       $('inv-gold').textContent = String(shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
-      renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
+      renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS, t('screens.inv.pickHint')); footAction = null;
       renderChips();
       $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="section-head inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(set => setCardHtml(set)).join('')}`).join('');
       paintEmptyStates($('inv-grid'), p, true);   // the wardrobe is locked where skins are off
@@ -383,10 +383,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
       const button = b.action === 'buy' ? liveBuy(p.id, { label: foot.label, disabled: b.disabled }) : { label: foot.label, disabled: b.disabled };
-      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants, blocked) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
+      // The button that names the price is the one place for it (#3262).
+      const line = b.status.kind === 'buyable' && button.label === foot.label ? { ...foot, priceText: foot.besidePrice } : foot;
+      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants, blocked) : null, line, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
       footAction = { id: b.actionId, action: b.action };
     }
-    renderItemBar($('inv-foot'), barView, BAR_IDS);
+    renderItemBar($('inv-foot'), barView, BAR_IDS, t('screens.inv.pickHint'));
     renderChips();
     const none = view.none ?
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
@@ -429,7 +431,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** The chosen tile stays whole when the item bar opens, and the list goes back to its place when it closes (#2934). A pulled-up list lowers for a new choice, so the figure can be judged. */
   function followBar(): void {
     if (el.hidden) { browsing = null; barFor = null; return; }
-    const open = $('inv-foot').hidden ? null : selection() ?? picked ?? 'bar';
+    const open = $('inv-foot').classList.contains('idle') ? null : selection() ?? picked ?? 'bar';
     if (open === barFor) return;
     barFor = open;
     if (open) {
@@ -518,7 +520,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const before = columns; columns = getComputedStyle($('inv-grid')).gridTemplateColumns.split(' ').length;
       if (shown) keepPlaceAfterResize(columns !== before);   // Safari reports a turn before the list has its new width; a list that opens starts at the top
     }
-    if (!$('inv-foot').hidden) showChosen();
+    if (!$('inv-foot').classList.contains('idle')) showChosen();
   });
   resizeObserver.observe($('inv-grid'));
   // Tabs and names measured with a fallback font are wrong once the web font arrives.

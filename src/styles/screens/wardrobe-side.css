@@ -8,16 +8,14 @@
     #m-inventory{--inv-grid-min:136px;--inv-edge:calc(16px + var(--safe-area-right))}
     #m-inventory:not([hidden]){grid-template:minmax(var(--inv-body-min),1fr) auto/89px minmax(0,1fr)}
     #m-inventory > .cat-nav{grid-area:1/1/3/2;padding-left:8px}   /* 8px of the gutter inside the strip: room for the focus ring */
-    #m-inventory:not(:has(> .inv-foot[hidden])) > .cat-nav{margin-bottom:var(--safe-area-bottom)}   /* the open item bar holds the room of the home bar for itself only */
+    #m-inventory > .cat-nav{margin-bottom:var(--safe-area-bottom)}   /* the item bar holds the room of the home bar for itself only */
     #m-inventory > .inv-body{grid-area:1/2}
     #m-inventory .inv-grid{padding-right:calc(max(4px,16px - var(--inv-bar,0px)) + var(--safe-area-right));scrollbar-color:rgba(29,35,64,.35) transparent}
     #m-inventory .inv-subcats{margin-right:var(--inv-edge);padding-inline:3px}
     #m-inventory > .inv-foot{grid-area:2/2;margin-inline:0;padding-inline:3px var(--inv-edge)}
     #m-inventory > .ov-head{top:-20px;right:calc(52px + var(--safe-area-right))}
   }
-  /* The filter is wider than the gold: the ribbon moves to the middle of the room between them, or a long word covers its fold (Danish). */
-  @media (orientation:landscape) and (max-width:1279px){#menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{left:calc(50% - 26px - var(--safe-area-right) / 2)}}
-  /* Too narrow for the ribbon between gold and filter: they and the X stand on the edge alone, and the list gets the room. */
+  /* Too narrow for the ribbon between gold and X: they stand on the edge alone, and the list gets the room. */
   @media (orientation:landscape) and (max-width:999px){
     #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-top:max(28px,calc(var(--panel-floor,0px) - var(--safe-area-top)));padding-top:26px}
     #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{display:none}

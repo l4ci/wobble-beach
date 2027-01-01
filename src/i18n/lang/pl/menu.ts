@@ -53,6 +53,7 @@ export const plMenu = {
   'menu.main.inventory': "Szatnia",
   'menu.main.wardrobe': "Szatnia",
   'menu.main.inventoryLockedTitle': "Szatnia: najpierw utwórz profil",
+  'menu.main.figure': 'Twój wobble: otwórz szatnię',
   'menu.main.inventoryLockedToast': "Szatnia: najpierw utwórz profil.",
   'menu.main.watch': 'Oglądaj',
   'menu.main.ranking': 'Ranking',

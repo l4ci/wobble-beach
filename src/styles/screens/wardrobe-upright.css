@@ -13,7 +13,7 @@
   @media (orientation:portrait) and (min-width:600px){#menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap{--inv-beach:44%}}
   @media (orientation:portrait) and (max-height:599px){#menu:has(#m-inventory.inv-tall:not([hidden])) .cardwrap{--inv-beach:26px}}
   @media (prefers-reduced-motion:reduce){#menu:has(#m-inventory:not([hidden])) .cardwrap{transition:none}}
-  /* Upright (#2934): gold, arrow, filter and X in one line on the sheet's edge, 44px targets. A drag of that line pulls the sheet. */
+  /* Upright (#2934): gold, arrow and X in one line on the sheet's edge, 44px targets. A drag of that line pulls the sheet. */
   @media (orientation:portrait){
     #m-inventory > .ov-head{top:-22px;left:0;right:0;height:44px;padding:0 calc(60px + var(--safe-area-right)) 0 12px;gap:6px;pointer-events:auto;touch-action:none}
     #menu:has(#m-inventory:not([hidden])) .cardwrap .pclose{top:-22px;width:44px;height:44px}
@@ -42,10 +42,5 @@
     #m-inventory:not(.inv-tall) .inv-pull{left:calc(50% - var(--bar-right) / 2)}
     #menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap .pclose{right:calc(8px + var(--bar-right))}
     #m-inventory:not(.inv-tall) > .cat-nav{margin-right:calc(var(--bar-right) - var(--inv-pad))}
-  }
-  /* A phone shows the filter as a funnel; its name stays as the button's text. */
-  @media (orientation:portrait) and (max-width:599px){
-    #m-inventory .rarity-filter-trigger{width:var(--menu-ctl-h);padding:0;border-radius:50%;font-size:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2340' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6 7.5V19l-4-2v-4.5z'/%3E%3C/svg%3E") center/24px no-repeat}
-    #m-inventory .rarity-filter-trigger[aria-expanded=true]{background-color:var(--sun)}
   }
   @media (prefers-reduced-motion:reduce){.inv-pull svg{transition:none}}
