@@ -120,6 +120,8 @@
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-dot{width:26px;height:26px;margin:0 3px}
 .quest-sum .quest-sum-pic{width:64px;height:64px}
 .quest-sum .beach-figure{--fig:50px;left:calc(50% - 23px);bottom:4px}
+/* The claim button needs the picture's room: the bonus and its bar stay whole beside it. */
+.quest-sum[data-bonus-status=claimable] .quest-sum-pic{display:none}
 .quest-more{padding:0 12px 12px}
 }
 .quest-footer .quest-reset{justify-content:center}
