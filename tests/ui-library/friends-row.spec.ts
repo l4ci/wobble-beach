@@ -32,7 +32,7 @@ for (const size of SCREENS) test(`2987 name, score, level and the buttons are wh
         main: main && { ...box(main), icon: box(main.querySelector('svg')!), words: main.textContent, title: main.getAttribute('title') } };
     }));
     expect(rows).toHaveLength(12);
-    expect(rows.map(r => !!r.main), 'an offline friend has only the dots').toEqual(rows.map((_, i) => i < 3));
+    expect(rows.map(r => !!r.main), 'only an online friend and a match to watch have a main button').toEqual(rows.map((_, i) => i < 2));
     for (const { row, name, dots: more, texts, main } of rows) {
       const parts: Box[] = [name, ...texts, more, ...(main ? [main] : [])];
       parts.forEach((a, i) => { expect(inside(a, row), `${locale}: part ${i} in its row`).toBe(true); parts.slice(i + 1).forEach((b, k) => expect(meet(a, b), `${locale}: parts ${i} and ${i + k + 1}`).toBe(false)); });
@@ -102,7 +102,7 @@ test('2987 a mouse shows the name of the dots; the main action carries its words
   await openLong(page, [1280, 800]);
   const tip = page.locator('.icon-tooltip:not([hidden])');
   await dots(page).first().hover(); await expect(tip).toHaveText('More');
-  await expect(page.locator('#fr-list [data-act="challenge"]').first()).toHaveAttribute('title', 'Challenge');
+  await expect(page.locator('#fr-list [data-act="challenge"]').first()).toHaveAttribute('title', 'Invite');
 });
 
 test.describe('3250 a request on a phone', () => {

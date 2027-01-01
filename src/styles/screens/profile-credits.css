@@ -309,6 +309,7 @@
   @container app-viewport (max-width:360px){#ob-dev > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}
   /* Profile rows (#2317): more room between them. The name row stays one line on a phone, the dice on the input's line. */
   #ob-profile > .row{margin-block:10px}
+  @container app-viewport (max-width:340px){#ob-profile > .row{margin-block:8px}}   /* the 48 px footer button (#3253) needs the room on the smallest phone */
   #ob-profile > .prow{flex-wrap:nowrap}
   #ob-profile > .prow > #ob-name{min-width:0}
   /* The dice box plus its 4 px shadow ledge (.chip) spans the input's height, so it is centred at rest; pressed it moves 3 px
