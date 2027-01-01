@@ -127,7 +127,7 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         await finishAnimations(page);
         const root = page.locator(screen === 'tournament' ? '#m-tour' : '#m-step2');
         // Both setup screens scroll their own card inside the board.
-        await root.locator(screen === 'tournament' ? '.rule-set button:visible:enabled' : ':scope > .sect button:visible:enabled').first().evaluate(el => {
+        await root.locator(screen === 'tournament' ? '.fold-head:visible:enabled' : ':scope > .sect button:visible:enabled').first().evaluate(el => {
           const area = el.closest<HTMLElement>('#m-step2, #m-tour')!;
           area.scrollTop += (el.closest('.row') ?? el).getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
         });
