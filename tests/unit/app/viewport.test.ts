@@ -13,7 +13,9 @@ function setup(visual = true, unitWidth = 100) {
   const classes = new Set<string>();
   const classList = { toggle(name: string, enabled: boolean) { if (enabled) classes.add(name); else classes.delete(name); } };
   const probe = { style: {}, innerHTML: '', remove: vi.fn(), querySelector: () => ({ getBoundingClientRect: () => ({ width: unitWidth }) }) };
-  vi.stubGlobal('document', { activeElement: null as unknown, body: { style, classList, append: vi.fn() }, createElement: () => probe });
+  const inset = { paddingTop: '0px', paddingRight: '0px', paddingBottom: '0px', paddingLeft: '0px' };
+  vi.stubGlobal('getComputedStyle', () => inset);
+  vi.stubGlobal('document', { activeElement: null as unknown, documentElement: { style, classList }, body: { style, classList, append: vi.fn(), appendChild: vi.fn() }, createElement: () => probe });
   vi.stubGlobal('visualViewport', visual ? viewport : null);
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 2);
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.set(++frameId, cb); return frameId; });
@@ -21,12 +23,27 @@ function setup(visual = true, unitWidth = 100) {
   const resized = vi.fn();
   const detach = attachViewport(resized);
   const flush = () => { const pending = [...frames.values()]; frames.clear(); for (const cb of pending) cb(1); };
-  return { win, viewport, frames, style, classes, resized, detach, flush };
+  return { win, viewport, frames, style, classes, inset, resized, detach, flush };
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('app visual viewport coordination (#294)', () => {
+  it('marks the screen with the free strip of the iPhone Duo, and only that one (#3264)', () => {
+    const t = setup();
+    expect(t.classes.has('duo-strip')).toBe(false);
+    vi.stubGlobal('innerWidth', 466); vi.stubGlobal('innerHeight', 678);
+    t.inset.paddingRight = '84px';
+    t.win.dispatchEvent(new Event('resize'));
+    t.flush();
+    expect(t.classes.has('duo-strip')).toBe(true);
+    expect(t.style.setProperty).toHaveBeenCalledWith('--strip-top', '260px');
+    vi.stubGlobal('innerWidth', 678); vi.stubGlobal('innerHeight', 466);
+    t.win.dispatchEvent(new Event('resize'));
+    t.flush();
+    expect(t.classes.has('duo-strip')).toBe(false);
+  });
+
   it('coalesces settled resize/orientation/pageshow events and keeps offsets separate from bitmap updates', () => {
     const t = setup();
     expect(t.resized).toHaveBeenCalledOnce();

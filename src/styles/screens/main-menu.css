@@ -60,6 +60,14 @@
   .home-rail{display:flex;gap:8px}
   /* An upright phone has no room for all of them in one row: gold and settings stay, the others go below the cog, news first. */
   @media (max-width:600px) and (orientation:portrait){.home-rail{position:absolute;right:calc(-1 * var(--gear));top:calc(var(--ctl-h) + 14px);flex-direction:column}}
+  /* The free strip of the iPhone Duo (#3264): the icons stand under the system bar, under the cog (app-controls.css). */
+  .duo-strip #m-step1{--k:var(--home-k,var(--ui-scale,1))}
+  /* Under the open play panel the cog keeps its place at the top (app-controls.css), and the gold counter makes room. */
+  .duo-strip #menu:not(:has(#m-sub:not([hidden]))) .home-tools{margin-right:0}
+  .duo-strip .home-tools{position:static}
+  .duo-strip .menu-brand{font-size:66px}
+  .duo-strip .home-rail{--ctl-h:calc(44px / var(--k));position:absolute;gap:calc(14px / var(--k));right:calc(var(--safe-area-right) / -2 - 22px / var(--k));top:calc((var(--strip-top) + 62px) / var(--k) - var(--home-top))}
+  .duo-strip .home-rail .dock-icon{width:calc(24px / var(--k));height:calc(24px / var(--k))}
   .home-icon{position:relative;display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);padding:0;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
   .home-icon .dock-icon{width:18px;height:18px}
   .home-icon[hidden]{display:none}

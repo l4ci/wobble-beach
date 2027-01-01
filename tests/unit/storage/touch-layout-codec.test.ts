@@ -17,7 +17,7 @@ describe('saved places of the touch controls (#3247)', () => {
   });
 
   it.each([
-    { ...jump, h: 'm' }, { ...jump, v: 1 }, { ...jump, x: -1 }, { ...jump, y: '3' }, { ...jump, x: 1e9 },
+    { ...jump, h: 'm' }, { ...jump, v: 1 }, { ...jump, x: -101 }, { ...jump, h: 'l', x: -1 }, { ...jump, y: '3' }, { ...jump, x: 1e9 },
     { ...jump, s: 60 }, { ...jump, s: 170 }, { ...jump, o: 20 }, { ...jump, o: null }, null, 5,
   ])('drops a broken control and keeps the others: %j', broken => {
     const raw = JSON.stringify({ version: 1, landscape: { jump: broken, crouch: jump }, portrait: 'junk' });

@@ -6,6 +6,8 @@ import type { KeyValueStore } from './kv-repository';
 const VERSION = 1;
 /** No screen is this large; a bigger distance is junk. */
 const FAR = 20000;
+/** A centre in the free strip (#3264) lies right of the right safe edge: at most about the inset of that strip. */
+const INTO_STRIP = 100;
 
 const within = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && v >= lo && v <= hi;
 const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' ? v as Record<string, unknown> : {};
@@ -13,7 +15,7 @@ const record = (v: unknown): Record<string, unknown> => v && typeof v === 'objec
 function decodePlace(v: unknown): TouchPlace | null {
   const { h, v: edge, x, y, s, o } = record(v);
   if ((h !== 'l' && h !== 'r') || (edge !== 't' && edge !== 'b')) return null;
-  if (!within(x, 0, FAR) || !within(y, 0, FAR) || !within(s, TOUCH_SIZE.min, TOUCH_SIZE.max) || !within(o, TOUCH_VISIBILITY.min, TOUCH_VISIBILITY.max)) return null;
+  if (!within(x, h === 'r' ? -INTO_STRIP : 0, FAR) || !within(y, 0, FAR) || !within(s, TOUCH_SIZE.min, TOUCH_SIZE.max) || !within(o, TOUCH_VISIBILITY.min, TOUCH_VISIBILITY.max)) return null;
   return { h, v: edge, x, y, s, o };
 }
 
