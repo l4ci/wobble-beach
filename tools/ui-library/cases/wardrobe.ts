@@ -794,7 +794,7 @@ function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarS
 const itemBarCase: LibraryCase = {
   ...decl('item-bar'), group: 'Screens', owners: ['m-inventory'],
   sources: [{ file: 'src/ui/item-foot.ts', symbol: 'itemBarHtml / renderItemBar', selector: '.item-bar' }, src('inventory.ts', 'render', '#inv-foot'),
-    { file: 'src/styles/screens/profile-credits.css', symbol: '.item-bar' }],
+    { file: 'src/styles/screens/wardrobe.css', symbol: '.item-bar' }],
   title: 'Item bar · showcase and category tabs',
   description: `The same wardrobe handle shows each content type on showcase and category tabs: buyable, too dear, seasonal, offline, owned and worn states. Too dear shows the earning hint until the profile has bought an item; the category tab also shows the bar after a purchase, without it. Inspect at phone and desktop widths. ${NOTE}`,
   capabilities: 'Canonical wardrobe factory; each state changes fixture gold and connection before selecting its tab and item.',

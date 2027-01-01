@@ -1,4 +1,4 @@
-/* The help of a quest card and the sum below the cards (#3255, #3256): they load with the quest list, not with the first screen. */
+/* The help of a quest card and the sum below the cards (#3255, #3256): part of the late sheet `late-collection.css`, behind screens/goals.css. */
 /* The help, inside the card. */
 .quest-more{padding:0 16px 14px 68px;font:500 .9375rem/1.35 Fredoka,"Fredoka Fallback",sans-serif;color:var(--ink)}
 .quest-more p{margin:0}

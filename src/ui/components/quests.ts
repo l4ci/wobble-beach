@@ -1,4 +1,3 @@
-import '../../styles/components/quest-sum.css';
 import type { QuestInstance, QuestPeriod } from '../../config/quests';
 import type { SessionQuery, SessionView } from '../context';
 import type { ResultFigure } from '../../render/skins/item-image';

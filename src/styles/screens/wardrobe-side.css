@@ -1,5 +1,5 @@
-/* The wardrobe beside the beach (#2934): every screen wider than high. Loaded with the wardrobe (ui/screens/inventory.ts), so it stays out of
-   the first load; wardrobe-upright.css has the other form, profile-credits.css the parts both share. */
+/* The wardrobe beside the beach (#2934): every screen wider than high. In the late sheet (late.css), so it stays out of
+   the first load; wardrobe-upright.css has the other form, wardrobe.css the parts both share. */
   /* The categories stand in one column at the left, over the full height; items and item bar share the second column, so the bar moves nothing.
      One gutter of 16px from the outline to the buttons, from the buttons to the tiles and from the tiles to the outline. The grid's own 3px count.
      The panel is 62px wider than its share of the screen: what the column needs, so the tiles keep their number and size. */
