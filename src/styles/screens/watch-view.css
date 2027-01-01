@@ -11,9 +11,7 @@
 .live-pic{cursor:pointer}
 .live-pic .live-count{position:absolute;top:7px;left:50%;transform:translateX(-50%);box-sizing:border-box;height:var(--badge-h);padding:0 9px;font-size:var(--badge-font);border:2px solid var(--ink);border-radius:99px;background:#fff}
 .live-pic .rp-score{bottom:13px;font-size:36px}
-/* One match alone stands in the middle. */
-@media (min-width:641px){#wl-grid:has(> :only-child){grid-template-columns:minmax(0,calc(50% - 7px));justify-content:center}}
-.rp-card[data-full] .rp-pic{filter:grayscale(1);opacity:.6}
+.rp-card[data-full] :is(.rp-pic,.rp-two){filter:grayscale(1);opacity:.6}
 .rp-card [data-live-full]{opacity:.6}
 .wl-line .btn.primary,.live-end .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
 /* Spectator: the court is free, only the corners carry something. */

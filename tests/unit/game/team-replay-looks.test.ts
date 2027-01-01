@@ -13,7 +13,7 @@ import { TEAM } from '../../../src/sim/team';
 import { installTeam } from '../../../src/sim/tower-port';
 import type { InputFrame } from '../../../src/sim/types';
 import { validateReplayDoc, type ReplayDoc } from '../../../src/storage/replay-codec';
-import { replayList } from '../../../src/ui/screens/replays';
+import { replayMenu } from '../../../src/ui/screens/replays';
 
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const skin = (part: string) => ({ id: 'default', parts: [part] });
@@ -63,6 +63,7 @@ it('plays a team replay with four coloured wobbles and four faces', async () => 
 
 it('offers no share button on a team replay, which stays on the device', () => {
   const doc = record(1), { team: _team, ...rules } = doc.rules, two = { ...doc, id: 'two', rules } as ReplayDoc;
-  expect(replayList([doc], () => 'ok', true, true)).not.toContain('data-replay-share');
-  expect(replayList([two], () => 'ok', true, true)).toContain('data-replay-share');
+  const ids = (d: ReplayDoc): string[] => replayMenu(d, () => {}, () => {}).map(e => e.id);
+  expect(ids(doc)).toEqual(['delete']);
+  expect(ids(two)).toEqual(['share', 'delete']);
 });
