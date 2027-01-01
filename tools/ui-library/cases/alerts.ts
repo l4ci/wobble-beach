@@ -9,6 +9,7 @@ import { specimen } from '../scaffold';
 const VIEW: AlertsView = { state: 'off', guest: false, settings: defaultPushSettings(), tip: false, codeHint: false, busy: false, note: null };
 /** Each state of the tab as the service would report it. */
 const VIEWS: Record<string, Partial<AlertsView>> = {
+  folded: { state: 'on' },
   off: { tip: true }, on: { state: 'on' },
   reminders: { state: 'on', settings: { ...defaultPushSettings(), types: { ...defaultPushSettings().types, quests: true, season: true, news: true, playtest: true } } }, blocked: { state: 'blocked' },
   'home-screen': { state: 'home-screen' }, 'home-screen-guest': { state: 'home-screen', guest: true },
@@ -17,6 +18,7 @@ const VIEWS: Record<string, Partial<AlertsView>> = {
 };
 /** A part that shows only in that state. */
 const PROBES: Record<string, string> = {
+  folded: '#al-friends-head[aria-expanded=false]',
   off: '#al-tip:not([hidden])', on: '#c-al-invite button[aria-checked=true]:not(:disabled)',
   reminders: '#c-al-playtest button[aria-checked=true]:not(:disabled)', blocked: '#al-blocked:not([hidden])',
   'home-screen': '#al-steps:not([hidden]) .al-steps li', 'home-screen-guest': '#al-steps-signin:not([hidden])',
@@ -25,6 +27,11 @@ const PROBES: Record<string, string> = {
 };
 
 let change: (state: string) => void;
+/** The states that show the switches open the three groups; every other state has them folded. */
+const OPENED: ReadonlySet<string> = new Set(['on', 'reminders']);
+const unfold = (open: boolean): void => {
+  for (const head of document.querySelectorAll<HTMLButtonElement>('#settings-alerts .fold-head')) if (head.getAttribute('aria-expanded') !== String(open)) head.click();
+};
 const tabCase: LibraryCase = {
   ...decl('settings-alerts'), title: 'Settings · Alerts', group: 'Screens',
   description: 'The production Settings card with five tabs and the Alerts panel (#3210), one state per situation of the device; the switches change the fixture view.',
@@ -34,7 +41,7 @@ const tabCase: LibraryCase = {
   ],
   owners: ['m-settings'],
   capabilities: 'Fixture view; no permission, subscription or server.',
-  expectations: Object.keys(VIEWS).map(state => ({ state, selector: `#m-settings #s-alerts:not([hidden]) ${PROBES[state]}`, act: () => change(state) })),
+  expectations: Object.keys(VIEWS).map(state => ({ state, selector: `#m-settings #s-alerts:not([hidden]) ${PROBES[state]}`, act: () => { change(state); unfold(OPENED.has(state)); } })),
   async mount(fixture) {
     const [{ mountSettings }, { settingsFixture, settingsBindings }, alerts] = await Promise.all([
       import('../../../src/ui/screens/settings'), import('../fixtures'), import('../../../src/ui/screens/settings-alerts'),

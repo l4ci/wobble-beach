@@ -350,8 +350,11 @@ test('achievements: they are the third tab of Goals and Close reports its opener
   await frame.locator('#quest-close').click();
   await expect(page.locator('#events')).toContainText('goals.back');
   frame = await openCase(page, 'stats-purist', { query: '&verify=off' });
-  await expect(frame.locator('#m-me [role=tablist]')).toHaveCount(0);
-  await expect(frame.locator('#pf-stats .st-tile')).toHaveCount(9);
+  // The only tabs of My profile are those of its numbers (#3258), none for achievements.
+  await expect(frame.locator('#m-me [role=tab]')).toHaveCount(2);
+  await expect(frame.locator('#m-me #pf-ach')).toHaveCount(0);
+  await expect(frame.locator('#st-highlights .st-tile')).toHaveCount(3);
+  await expect(frame.locator('#st-all .st-tile')).toHaveCount(9);
 });
 
 for (const viewport of ['390x844', '844x390', '1280x800']) {
@@ -682,21 +685,26 @@ for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
   });
 }
 
-test('settings: Display groups graphics and names both switches, with keyboard order', async ({ page }, info) => {
+test('settings: Display asks one question about the graphics and names the switches, with keyboard order', async ({ page }, info) => {
   await openVerifiedFrame(page, 'settings-default', 'tab-display');
   await page.screenshot({ path: info.outputPath('display-default.png') });
-  await expect(page.locator('#c-fx button.chip')).toHaveCount(5);
-  await expect(page.locator('#s-display .card-row .rl')).toHaveText(['Vollbild', 'Grafik', 'Gimmicks', 'Leistungsanzeige', 'Letztes Online-Match', 'Bildschirmwackeln', 'Zoomstufe']);
+  await expect(page.locator('#c-graphics button')).toHaveText(['Voll', 'Reduziert', 'Eigene Wahl']);
+  await expect(page.locator('#settings-fx')).toBeHidden();
+  await expect(page.locator('#s-display .card-row:not(#settings-fx *) .rl')).toHaveText(['Grafik', 'Vollbild', 'Bildschirmwackeln', 'Gimmicks', 'Leistungsanzeige', 'Letztes Online-Match', 'Zoomstufe']);
   await expect(page.locator('[data-i18n="screens.settings.extras"]')).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Gimmicks' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Leistungsanzeige' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Bildschirmwackeln' })).toBeVisible();
-  await page.locator('#c-fx button').first().focus();
-  for (let index = 0; index < 5; index++) {
-    await expect(page.locator('#c-fx button').nth(index)).toBeFocused();
+  await page.locator('#c-graphics button').nth(2).click();
+  await expect(page.locator('#settings-fx [role=switch]')).toHaveCount(5);
+  for (const name of ['Wolken', 'Sonne', 'Meer', 'Schatten', 'Partikel']) await expect(page.getByRole('switch', { name })).toBeVisible();
+  await page.locator('#c-fx-clouds button').focus();
+  for (const id of ['c-fx-clouds', 'c-fx-sun', 'c-fx-sea', 'c-fx-shadows', 'c-fx-particles']) {
+    await expect(page.locator(`#${id} button`)).toBeFocused();
     await page.keyboard.press('Tab');
   }
-  for (const id of ['c-gimmicks', 'c-fps', 'c-shake']) {
+  if (await page.locator('#c-fullscreen button').isVisible()) await page.locator('#c-shake button').focus();
+  for (const id of ['c-shake', 'c-gimmicks', 'c-fps']) {
     const sw = page.locator(`#${id} button`);
     await expect(sw).toBeFocused();
     const before = await sw.getAttribute('aria-checked');

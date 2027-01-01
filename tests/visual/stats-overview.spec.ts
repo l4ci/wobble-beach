@@ -18,7 +18,9 @@ async function openStats(page: Page, stats: Record<string, unknown>, lang: strin
   await page.reload();   // the same page with another # does not load again, so it would keep the numbers of the last player
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   await expect(page.locator('#me-body .beach-figure canvas[data-ready]')).toBeVisible();
-  await expect(page.locator('#pf-stats [data-stat="wins"] b')).toHaveText(String(stats.wins ?? 0));
+  // Before the first match there are no numbers, only the way to play (#3258).
+  if (stats.wins === undefined) await expect(page.locator('#pf-stats #st-play')).toBeVisible();
+  else await expect(page.locator('#pf-stats [data-stat="wins"] b')).toHaveText(String(stats.wins));
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -30,6 +32,8 @@ const NORMAL = { games: 42, wins: 25, losses: 17, bestStreak: 6, points: 612, po
 const faults = (page: Page) => page.evaluate(() => {
   const card = document.querySelector<HTMLElement>('#m-me')!, out: string[] = [];
   const run = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+  // The tiles of the other tab take no room (#3258).
+  const shown = (el: Element) => el.getClientRects().length > 0;
   const name = (el: Element) => `${el.className || el.id} ${(el as HTMLElement).dataset?.stat ?? ''} "${el.textContent}"`;
   const wide = card.querySelector('#pf-stats')!.getBoundingClientRect();
   const check = (box: Element, texts: Element[]) => {
@@ -45,11 +49,17 @@ const faults = (page: Page) => page.evaluate(() => {
       if (over[0] > .5 && over[1] > 6) out.push(`${name(a)} overlaps ${name(b)}`);
     }));
   };
-  for (const tile of card.querySelectorAll('.st-tile')) check(tile, [...tile.children]);
-  check(card.querySelector('.st-record')!, [...card.querySelectorAll('.st-record [data-stat]')]);
-  for (const text of card.querySelectorAll('.sect-title, .me-tag, #st-play')) check(text, [text]);
+  for (const tile of [...card.querySelectorAll('.st-tile')].filter(shown)) check(tile, [...tile.children]);
+  const record = card.querySelector('.st-record');
+  if (record) check(record, [...record.querySelectorAll('[data-stat]')]);
+  for (const text of [...card.querySelectorAll('.sect-title, .me-tag, #st-play, .st-tabs [role=tab]')].filter(shown)) check(text, [text]);
   const hero = card.querySelector('.me-hero')!, picture = hero.getBoundingClientRect(), who = [...hero.querySelectorAll('.me-name, .me-tag, .me-xp')];
   check(hero, who);
+  const pencil = card.querySelector('#me-edit')!.getBoundingClientRect();
+  for (const text of who) {
+    const r = run(text);
+    if (Math.min(r.right, pencil.right) - Math.max(r.left, pencil.left) > .5 && Math.min(r.bottom, pencil.bottom) - Math.max(r.top, pencil.top) > 6) out.push(`${name(text)} lies under the pencil`);
+  }
   // The hat is part of the canvas: a canvas inside the picture cuts nothing. Its middle 76% hold the body.
   const canvas = hero.querySelector('.beach-figure')!.getBoundingClientRect(), inset = canvas.width * .12;
   if (canvas.top < picture.top || canvas.bottom > picture.bottom || canvas.left + inset < picture.left) out.push(`the wobble leaves its picture: ${canvas.top}-${canvas.bottom} in ${picture.top}-${picture.bottom}`);
@@ -65,7 +75,10 @@ for (const lang of LANGS) {
       for (const [width, height] of SIZES) {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
-        expect.soft(await faults(page), `${kind} ${width}x${height}`).toEqual([]);
+        for (const tab of kind === 'empty' ? [null] : ['highlights', 'all']) {
+          if (tab) await page.locator(`#st-tab-${tab}`).click();
+          expect.soft(await faults(page), `${kind} ${tab ?? ''} ${width}x${height}`).toEqual([]);
+        }
       }
     }
   });
@@ -77,16 +90,27 @@ test('statistics texts reach 4.5:1 on their own backgrounds @desktop', async ({ 
     const pair = (text: string, bg: string) => [...host.querySelectorAll(text)].map(el => ({ name: text, text: getComputedStyle(el).color, bg: getComputedStyle(el.closest(bg)!).backgroundColor }));
     return [...pair('.st-tile b', '.st-tile'), ...pair('.st-tile span', '.st-tile'), ...pair('.st-record [data-stat]', '.st-record')];
   });
-  expect(pairs).toHaveLength(9 + 9 + 6);
+  expect(pairs).toHaveLength(12 + 12 + 6);   // three highlights and all nine numbers, and the record card
   for (const p of pairs) expect(contrast(parseColor(p.text), parseColor(p.bg)), p.name).toBeGreaterThanOrEqual(4.5);
 });
 
 test('a player without a match goes from the statistics to the Play menu @desktop', async ({ page }) => {
   await openStats(page, {}, 'de');
-  await expect(page.locator('#pf-stats [data-stat="wins"] b')).toHaveText('0');
+  await expect(page.locator('#pf-stats [data-stat]')).toHaveCount(0);
   await page.click('#st-play');
   await expect(page.locator('#m-sub')).toBeVisible();
   await expect(page.locator('#m-me')).toBeHidden();
+});
+
+// #3258: the empty statistics need no scroll on a phone held sideways.
+test('the empty statistics fit a sideways phone without a scroll @desktop', async ({ page }) => {
+  for (const lang of LANGS) {
+    await openStats(page, {}, lang);
+    for (const [width, height] of [[844, 390], [667, 375]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.locator('#m-me').evaluate(el => el.scrollHeight - el.clientHeight), `${lang} ${width}x${height}`).toBe(0);
+    }
+  }
 });
 
 // #3076 AC-2: the picture was 172, 206, 256 and 146 px high here.
@@ -103,7 +127,7 @@ test('the picture of My profile is low in every size @desktop', async ({ page })
 });
 
 // The panel was 4 px too low for its rows, so the last tiles stood under the scroll fade.
-test('all numbers of My profile fit on a desktop without a scroll @desktop', async ({ page }) => {
+test('the highlights of My profile fit on a desktop without a scroll @desktop', async ({ page }) => {
   for (const lang of LANGS) {
     await openStats(page, NORMAL, lang);
     await page.setViewportSize({ width: 1280, height: 800 });

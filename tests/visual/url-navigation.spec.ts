@@ -401,7 +401,7 @@ test('URL navigation: the former address of the statistics opens My profile (#30
   await boot(page);
   await page.goto('/dist/de/#/profile/stats');
   await expect(page.locator('#m-me')).toHaveJSProperty('hidden', false);
-  await expect(page.locator('#pf-stats [data-stat="games"]')).toBeVisible();
+  await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no match yet, so no numbers (#3258)
   await expect(page).toHaveURL(/#\/me$/);
   await page.reload();
   await expect(page.locator('#m-me')).toHaveJSProperty('hidden', false);

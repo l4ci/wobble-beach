@@ -5,10 +5,11 @@
 let sheet: HTMLStyleElement | undefined;
 export async function loadLateStyles(): Promise<void> {
   if (sheet) return;
-  const { default: css } = await import('../styles/late.css?inline');
+  // Two files, so each stays under the size limit of a later part; one element, so their order is fixed.
+  const [{ default: collection }, { default: css }] = await Promise.all([import('../styles/late-collection.css?inline'), import('../styles/late.css?inline')]);
   if (sheet) return;
   sheet = document.createElement('style');
-  sheet.textContent = css;
+  sheet.textContent = `${collection}\n${css}`;
   document.head.append(sheet);
 }
 

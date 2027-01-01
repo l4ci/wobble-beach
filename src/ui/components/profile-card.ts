@@ -1,10 +1,11 @@
-import type { HeadToHead, PublicProfile, PublicProfileTurbo, RankedMode } from '@wobble/shared/protocol';
+import type { PublicProfile, PublicProfileTurbo, RankedMode } from '@wobble/shared/protocol';
 import { formatRating } from '../../config/display-format';
 import { t } from '../../i18n';
 import { esc } from '../dom';
+import { headToHeadText } from './friend-action';
 import { heroTag, profileHero } from './profile-hero';
 import { modeName } from './profile-rank';
-import { numberTile, recordCard } from './stats-overview';
+import { numberTile, profileNumbers } from './stats-overview';
 
 /**
  * What the public profile card shows (#2325). `private` is the name of a profile its owner closed (the note under the own card says so); `not-found`, `loading` and `offline` carry only their status line, `offline` with Retry.
@@ -34,9 +35,6 @@ function modeStandings(p: PublicProfile, turbo: PublicProfileTurbo): string[] {
   return [...label('classic', p), ...label('turbo', turbo)];
 }
 
-/** A head-to-head score (#2329) as `won : lost`, the reader's wins first; the friend row and the card write it alike. */
-export const headToHeadText = (s: HeadToHead): string => `${s.won} : ${s.lost}`;
-
 /**
  * The head-to-head line of a friend's profile (#2329): label, `won : lost` and the number of matches (no draws: won + lost).
  * The server sends `score` only to a friend; without it (stranger, guest) the card has no line.
@@ -51,7 +49,7 @@ function headToHead(p: PublicProfile): string {
 
 /** The numbers the server counts. It sends no losses; every match has a winner, so they are the matches without a win. */
 const numbers = ({ matches, wins, bestStreak, onlineWins, smashes, seconds }: PublicProfile['stats']): string =>
-  recordCard({ games: matches, wins, losses: Math.max(0, matches - wins), bestStreak, seconds }) + `<div class="st-tiles pcard-tiles">${numberTile('smashes', smashes, t('screens.stat.smashes'))}${numberTile('online', onlineWins, t('ach.onlinewins.name'))}</div>`;
+  profileNumbers({ games: matches, wins, losses: Math.max(0, matches - wins), bestStreak, seconds }, numberTile('smashes', smashes, t('screens.stat.smashes')) + numberTile('online', onlineWins, t('ach.onlinewins.name')));
 
 function hero(model: ProfileCardModel): string {
   const page = (parts: Partial<Parameters<typeof profileHero>[0]>): string => profileHero({ figure: false, className: 'pcard-hero', ...parts });
@@ -59,9 +57,9 @@ function hero(model: ProfileCardModel): string {
     case 'public': {
       const p = model.profile, level = heroTag(esc(t('screens.profile.level', { level: p.level })));
       const ranks = p.turbo && p.turbo.rating !== null ? modeStandings(p, p.turbo) : standing(p);
-      return page({ name: p.name, country: p.country, tags: [level, ...ranks], figure: p.look !== null });
+      return page({ name: p.name, country: p.country, tags: [level, ...ranks], figure: true });
     }
-    case 'private': return page({ name: model.name, below: status(t('screens.publicProfile.private')) });
+    case 'private': return page({ name: model.name, figure: true, below: status(t('screens.publicProfile.private')) });
     case 'not-found': return page({ below: status(t('screens.publicProfile.notFound')) });
     case 'loading': return page({ below: status(t('screens.publicProfile.loading')) });
     case 'offline': return page({ below: status(t('screens.publicProfile.offline')) + `<button class="pcard-retry btn" type="button">${esc(t('screens.publicProfile.retry'))}</button>` });
@@ -70,8 +68,8 @@ function hero(model: ProfileCardModel): string {
 
 /**
  * The public profile of a player (#2325) in the look of My profile (#3138): the beach with name, flag, level, rank and rating, then the
- * score against a friend, the results and the number tiles. Every state has the picture, so it keeps its place when the read arrives; a
- * wobble stands on it only for a published outfit (`beachPart` draws it).
+ * score against a friend, the results and the number tiles. Every state has the picture, so it keeps its place when the read arrives. A
+ * wobble stands on it for a player (#3258): in the published outfit, else the plain one (`beachPart` draws it).
  */
 export function profileCard(model: ProfileCardModel): string {
   const shown = model.state === 'public' ? model.profile : null;

@@ -1,4 +1,15 @@
 /* The zoom percentage changes in place: tabular digits keep its width steady (#2020). */
 #settings-zoom-value{font-variant-numeric:tabular-nums}
-#settings-legal{margin:0 0 0 auto}
+/* The second card of a tab, and the two legal pages below the last one (#3260). */
+.settings-gap{margin-top:var(--space-2)}
+#s-display .card-row.below{row-gap:4px}
+#settings-legal{justify-content:center;text-align:center;margin-top:var(--space-3)}
 #settings-bindings-warn{margin-top:var(--space-3)}
+/* The three answers about the graphics stay whole words on a narrow phone (#3260). */
+#c-graphics > .strip-opt{flex-basis:min-content;min-width:min-content;padding-inline:4px;overflow-wrap:normal}
+/* Large text: the three answers stand under each other. */
+@container (max-width:15.5rem){#c-graphics{flex-direction:column} #c-graphics > .strip-opt,#c-graphics > .strip-opt:is(:first-child,:last-child){min-width:0;border-radius:0;overflow-wrap:break-word} #c-graphics > .strip-opt + .strip-opt{border-left:0;border-top:2px solid var(--ink)}}
+/* Five words on one line at 320 px: French "Commandes" is a pixel wider than its fifth of the row. */
+@media(max-width:359px){#settings-tabs [role=tab]{letter-spacing:-.15px}}
+/* A phone about 640 px high: tighter rows, so the Display and Alerts tabs do not scroll by a few pixels. */
+@media (max-height:660px){#s-display .card-row{min-height:50px;padding-block:5px} #al-choices .fold-head{min-height:46px;margin-bottom:2px;padding-block:1px} #al-choices .fold-card + .fold-card{margin-top:6px} #al-choices .al-gap{margin-top:4px} #al-choices .al-center{margin-top:4px}}

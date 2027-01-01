@@ -34,6 +34,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.sign-board', reason: 'boards of the signpost on the desktop home (#3083): two lines of text on a plank, larger than the 32px control' },
   { selector: '.week-flag', reason: 'flag of a holiday or a theme week on the home (#2950, #3142): a ball over a name and the time left, larger than the 32px control' },
   { selector: '.pm-row, .pm-account', reason: 'rows of the profile menu (#2888): rows with a figure or an icon, not menu controls' },
+  { selector: '#me-top > .me-edit', reason: 'round pencil on the picture of the own profile (#3258): an icon of 44px for a finger, no menu row' },
   { selector: '#inv-cats.cat-nav > .chip', reason: 'category row or column of the wardrobe (#2934): icon-over-label buttons of at least 44px like the home bottom bar; sizes and spacing checked by wardrobe-upright.spec.ts and wardrobe-side.spec.ts' },
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
   { selector: '#m-news-playtest', reason: 'the way into the playtest (#2982) is one wide banner above the news posts, a card and not a control' },
@@ -45,8 +46,9 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 ];
 
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.
- *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport. */
-export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' | 'scene'; reason: string }[] = [
+ *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport.
+ *  `'content'` takes the height of the text: any height of at least 32px. */
+export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' | 'scene' | 'content'; reason: string }[] = [
   { selector: '#m-figure', height: 'scene', reason: 'the wobble on the home beach (#3262): the button is the figure itself, so its height follows the camera; only the height is free' },
   { selector: '#ob-rnd', height: 36, reason: 'onboarding dice beside the name input (#2317): its 36px box plus the 4px chip ledge spans the 40px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, .inv-sw)', height: 44, reason: 'round edge buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
@@ -54,6 +56,7 @@ export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' |
   { selector: '.cardwrap > .cv > .item-bar button:not(.inv-sw)', height: 'ctl-h', reason: 'the wardrobe footer (#3262): Cancel and the main button have the footer height, 48px and 40px on low sideways windows (foot-bar.css)' },
   { selector: '.quest-claim, .achr .ach-claim', height: 'ctl-h', reason: 'the large claim buttons of the calm list on Goals (#3179): 48px on a quest in a wide card, else 44px' },
   { selector: ':is(.cardwrap > .cv, .cardwrap > .cv > .ob-body, .board, .foot-bar) > .actions .primary, :is(.actions:has(.primary:not([hidden])), .board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary, [hidden])', height: 'ctl-h', reason: 'footer rule of the menu screens (#3253, foot-bar.css): the main button and its icon buttons are 48px, 40px on low sideways windows' },
+  { selector: '.fold-head', height: 'content', reason: 'the line of a folded card (#3260): a button with a title and a second line of text, which may wrap' },
   { selector: '#m-pause #p-resume, #m-pause .pause-icons .btn', height: 'ctl-h', reason: 'the pause board has no footer (#3259, screens/pause.css): Continue and the three menu icons keep the size of a footer button' },
   { selector: '.go-facts-toggle', height: 44, reason: 'the folded match facts of a result board (#3259): one full-width line, high enough to touch' },
   { selector: '#m-pause #p-main', height: 44, reason: 'Give up or Leave on the pause is a quiet link (#3259), as high as a touch needs' },
@@ -144,6 +147,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight, z = zoomOf(el);
       // A scaled control may grow, never drop below the shared 32px (times the menu zoom; the probe is measured in window pixels already).
       if (own === 'scene') return el.getBoundingClientRect().height;
+      if (own === 'content') return Math.max(controlHeight * z, el.getBoundingClientRect().height);
       return own === 'ctl-h' ? Math.max(controlHeight * z, ctlHeight(el)) : own * z;
     };
     /** A transparent border around a fill that ends inside it is touch area, not size: the achievements filter on touch (#3088). */

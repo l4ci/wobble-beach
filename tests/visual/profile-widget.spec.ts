@@ -25,5 +25,5 @@ test('achievements: yellow title instead of the profile widget @desktop', async 
   await page.click('#quest-close');
   await page.click('#m-profile1'); await page.click('#pm-me');
   await expect(page.locator('#m-title')).toHaveText('Mein Profil');
-  await expect(page.locator('#m-me #pf-stats [data-stat="wins"]')).toBeVisible();
+  await expect(page.locator('#m-me #pf-stats #st-play')).toBeVisible();   // no match yet, so no numbers (#3258)
 });

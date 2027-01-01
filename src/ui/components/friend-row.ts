@@ -1,6 +1,6 @@
 import type { FriendPlayer, HeadToHead, PresenceState } from '@wobble/shared/protocol';
+import { headToHeadText } from './friend-action';
 import { playerRow, rowFigure } from './player-row';
-import { headToHeadText } from './profile-card';
 import { drawProfileWobble } from '../../render/skins/item-image';
 import { esc } from '../dom';
 import { t, type TextKey } from '../../i18n';

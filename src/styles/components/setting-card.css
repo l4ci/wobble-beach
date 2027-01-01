@@ -22,7 +22,7 @@
 .card-row.wraps > .strip{flex:1 1 auto}
 /* Buttons that can be on together sit below the name. */
 .row.card-row.below{flex-wrap:wrap}
-.card-row.below > :is(.row-text,.chips){flex:1 0 100%}
+.card-row.below > :is(.row-text,.chips,.strip){flex:1 0 100%}
 .card-row.below > .chips{padding-bottom:5px}
 /* Large text: once the card is narrow for its text size, a control moves below the name when the name's longest word does not fit
    beside it. The limit is below a 320 px phone at normal text size (card 15.7rem wide), so nothing moves there. */

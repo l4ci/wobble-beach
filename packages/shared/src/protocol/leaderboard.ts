@@ -5,10 +5,10 @@ import { isRankedMode, type RankedMode } from './rating';
 
 /** Rows `GET /leaderboard` lists at most (#1333). */
 export const LEADERBOARD_TOP = 100;
-/** The first rows of a board, which stand on the podium (#2882); only they carry a look (#2936). */
+/** The first rows of a board, which stand on the podium (#2882). */
 export const LEADERBOARD_PODIUM = 3;
 
-/** What a player wears on the podium (#2936): the look of the public profile without the ball, which the podium does not draw. */
+/** What a player wears on the board (#2936), on the podium and in a row (#3258): the look of the public profile without the ball, which the board does not draw. */
 export type PodiumLook = Omit<ProfileLook, 'ball'>;
 // The profile's own check with a ball filled in, so both follow one rule for the ids.
 export const isPodiumLook: Check<PodiumLook> = (v): v is PodiumLook => isObj(v) && isProfileLook({ ...v, ball: 'ball:logo' });
@@ -35,8 +35,8 @@ export interface LeaderboardRow {
   /** The account's public profile id (#2325): the name links to `#/p/<publicId>`. Optional so a row without it still renders. */
   publicId?: string;
   /**
-   * What the player wears (#2936), only on the first `LEADERBOARD_PODIUM` rows of a board's `top` and only when the public profile
-   * shows it to a stranger. Absent for everyone else and from a server before it: the podium then shows the flag.
+   * What the player wears (#2936), on any row of a board's `top` and only when the public profile shows it to a stranger. Absent for
+   * everyone else; a server from before #3258 sends it on the first `LEADERBOARD_PODIUM` rows only. Without it the plain wobble stands there.
    */
   look?: PodiumLook;
 }
@@ -116,7 +116,7 @@ const withoutBrokenLooks = (board: unknown): unknown => !isObj(board) || !Array.
   const { look: _broken, ...row } = r;
   return row;
 }) };
-/** The reply as the client reads it (#2936): a broken look costs only itself, so its place shows the flag; null when anything else is wrong. */
+/** The reply as the client reads it (#2936): a broken look costs only itself, so its place shows the plain wobble; null when anything else is wrong. */
 export function readLeaderboardReply(body: unknown): LeaderboardReply | null {
   const read = withoutBrokenLooks(body);
   const reply = isObj(read) && Array.isArray(read.regional) ? { ...read, regional: read.regional.map(withoutBrokenLooks) } : read;

@@ -1,5 +1,6 @@
 import '../../src/styles/index.css';
 import '../../src/styles/result.css';
+import '../../src/styles/late-collection.css';
 import '../../src/styles/late.css';
 import 'virtual:ui-library-fonts.css';
 import { mountScaffold } from './scaffold';

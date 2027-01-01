@@ -117,6 +117,28 @@ it('keeps the styles of late screens out of the start, and no code without a wai
   expect(shown).toEqual([]);
 });
 
+// The second late sheet (#3260) has the styles of Goals and the wardrobe. Its classes come from markup builders outside `ui/screens/`,
+// which the start imports for other exports, so those files are left out by name, each for its reason. A new user of a class still fails.
+it('keeps the styles of Goals and the wardrobe out of the start, and no code without a wait shows them', () => {
+  const builders = [
+    'src/ui/cosmetic-tiles.ts',   // the colour dots and the toasts take colours and drawn icons, which need no rule of the sheet
+    'src/ui/components/gold-chip.ts',   // the home takes the coin; `ov-head` and the rarity filter stand in the wardrobe only
+    'src/ui/components/quest-icons.ts',   // the home takes the check and the saving mark, styled by quests.css
+    'src/ui/components/scroll-fade.ts',   // names the scrolling areas it watches once they stand
+    'src/ui/components/help-tip.ts',   // names the rarity filter's trigger, which it does not build
+    'src/app/menu-scene-layout.ts',   // measures the wardrobe while it is open
+  ];
+  const code = [...NO_WAIT].filter(([file]) => !file.startsWith('src/i18n/lang/') && !builders.includes(file)).map(([, text]) => text.replace(/^import .*$/gm, ''))
+    .concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
+  const inUse = (name: string): boolean => new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(code);
+  const imports = [...readFileSync(join(ROOT, 'src/styles/late-collection.css'), 'utf8').matchAll(/^@import '\.\/([^']+)';/gm)].map(m => m[1]!);
+  expect(imports).toContain('screens/wardrobe.css');
+  const shown = imports.flatMap(file => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)]
+    .map(m => m[1]!.trim()).filter(selector => !selector.startsWith('@') && !selector.includes('#m-inventory'))
+    .filter(selector => { const names = selector.match(/[.#][a-z][\w-]*/gi) ?? []; return names.length > 0 && names.every(inUse); }).map(selector => `${file}: ${selector}`));
+  expect(shown).toEqual([]);
+});
+
 const LATE_FILES = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/late.ts', { eager: true });
 const ADMIN_FILES = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/admin.ts', { eager: true });
 const START_TEXTS = import.meta.glob<Record<string, Record<string, unknown>>>('../../../src/i18n/lang/*/start.ts', { eager: true });

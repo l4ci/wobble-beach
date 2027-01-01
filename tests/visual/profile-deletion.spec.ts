@@ -37,7 +37,7 @@ for (const lang of ['de', 'en']) test(`stats and achievements keep navigation wi
   // The statistics are on My profile (#3076), the achievements open from the home entry.
   await settleHome(page);
   await page.click('#m-profile1'); await page.click('#pm-me');
-  await expect(page.locator('#pf-stats [data-stat="games"]')).toBeVisible();
+  await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no match yet, so no numbers (#3258)
   await expect(page.locator('[id^="pf-reset"]')).toHaveCount(0);
   await expect(page.locator('#pf-del')).toBeHidden();
   await page.click('#me-back');
@@ -100,7 +100,7 @@ for (const cloud of [false, true]) test(`last profile deletion returns to a usab
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
   await clickHomeEntry(page, '#m-profile1'); await page.click('#pm-me');
   await expect(page.locator('#pf-stats #st-play')).toBeVisible();   // no match yet (#2881)
-  await expect(page.locator('#pf-stats [data-stat="points"] b')).toHaveText('0 : 0');
+  await expect(page.locator('#pf-stats [data-stat]')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#m-profile1')).toContainText('Fresh start');
   if (cloud) await expect(page.locator('#m-profile1')).toHaveClass(/account-warn/);

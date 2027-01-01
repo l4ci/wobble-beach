@@ -1527,7 +1527,7 @@ test.describe('online duel in the app', () => {
       await check('game over', '#gameover .ptitle', '#gameover .board');
       await a.page.click('#go-exit');
       await shown(a.page, '#m-step1');
-      // The wardrobe sets its own panel padding and height (profile-credits.css): it must take the same floor.
+      // The wardrobe sets its own panel padding and height (wardrobe.css): it must take the same floor.
       await a.page.click('#m-inv1');
       await shown(a.page, '#m-inventory');
       await check('wardrobe', '#cardwrap > .ptitle', '#cardwrap');

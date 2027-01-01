@@ -6,7 +6,6 @@
 /* A friend's profile (#2329): the head-to-head score between the picture and the results. */
 .pcard-h2h{margin-bottom:0;padding:10px 14px;font-variant-numeric:tabular-nums}
 .pcard-h2h :is(.pcard-h2h-value,.pcard-h2h-matches){white-space:nowrap}
-.pcard-tiles{margin-top:var(--space-3);grid-template-columns:repeat(2,minmax(0,1fr))}
 /* The bottom row: the friend action, or who sees the own profile and its link. */
 #pl-actions[hidden]{display:none}
 #pl-actions > div:not([hidden]),#pl-own-note:not([hidden]){display:contents}

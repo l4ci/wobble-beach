@@ -47,7 +47,7 @@ export function renderItemImage(id: string, doc: Document = document): HTMLCanva
 }
 
 /** What a player wears, as the public profile carries it (#2325): head shape and part item ids, colour name and ball id. */
-export interface WornLook { skin: string; parts: readonly string[]; color: string; ball: string }
+export interface WornLook { skin: string; parts: readonly string[]; color: string; /** Without one the wobble stands alone, in the middle (a leaderboard row, #3258). */ ball?: string }
 
 /** Side of the square profile wobble canvas (CSS scales it into the card's slot). */
 export const PROFILE_WOBBLE_SIZE = 160;
@@ -59,30 +59,47 @@ export const PROFILE_WOBBLE_SIZE = 160;
  * parts first; resolves once drawn.
  */
 export async function drawProfileWobble(canvas: HTMLCanvasElement, look: WornLook): Promise<void> {
-  const ref = normSkinRef({ id: look.skin, parts: [...look.parts] });
-  await loadSkinParts([ref]);
+  await loadProfileParts(look);
+  paintProfileWobble(canvas, look);
+}
+
+const profileRef = (look: WornLook): SkinRef => normSkinRef({ id: look.skin, parts: [...look.parts] });
+
+/** Loads the part files `look` draws. */
+export const loadProfileParts = (look: WornLook): Promise<void> => loadSkinParts([profileRef(look)]);
+
+/**
+ * `drawProfileWobble` at once: the whole look when its parts are there (true), else the default figure in its colour until they are
+ * (false). `colorEffects` false in Purist mode: plain colour paint.
+ */
+export function paintProfileWobble(canvas: HTMLCanvasElement, look: WornLook, colorEffects = true): boolean {
+  const own = profileRef(look), whole = skinPartsLoaded([own]), ref = whole ? own : DEFAULT_SKIN_REF;
   canvas.width = canvas.height = PROFILE_WOBBLE_SIZE;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return whole;
   ctx.clearRect(0, 0, PROFILE_WOBBLE_SIZE, PROFILE_WOBBLE_SIZE);
   const color: ColorName = (COLOR_NAMES as readonly string[]).includes(look.color) ? look.color as ColorName : DEFAULT_COLOR;
   const palette = PALETTES[color];
   ctx.save();
   // The full figure (hats reach about 135 above the feet) at 0.85, a little left of centre so the ball fits beside it.
-  ctx.translate(2, 16);
-  ctx.scale(0.85, 0.85);
+  // Without a ball it fills the slot: larger, and in the middle.
+  const alone = look.ball === undefined, k = alone ? 1.05 : 0.85;
+  ctx.translate(alone ? 80 - 80 * k : 2, alone ? 0 : 16);
+  ctx.scale(k, k);
   const blob = mkBlob(80, palette.base, palette.shade, '');
   blob.y = 144;
   drawBlob(ctx, blob, 0, {
-    shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette,
+    shadow: null, frame: 0, phase: 'menu', face: 'neutral', palette, colorEffects,
     look: { x: blob.x + 100, y: blob.y - 70 },
     ball: { x: 0, y: 0, vx: 0, vy: 0, ang: 0, lastHitBy: -1, grounded: false },
     skin: resolveSkin(ref),
   });
   ctx.restore();
+  if (look.ball === undefined) return whole;
   const ball = ballById(look.ball) ?? ballById(DEFAULT_BALL)!;
   // Inside the round slot the card clips the canvas to: centre 60 px from the middle, 16 px radius.
   drawBall(ctx, { x: 122, y: 120, ang: 0.4, vx: 0, vy: 0, lastHitBy: -1, grounded: false }, 16, null, BALL_STYLES[ball.id]);
+  return whole;
 }
 
 /** Drawing window of a result figure in wobble units: hats reach about 135 above the feet, head items 57 to each side. */

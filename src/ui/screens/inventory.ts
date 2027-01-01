@@ -1,6 +1,4 @@
 import '../../styles/components/category-nav.css';
-import '../../styles/screens/wardrobe-upright.css';
-import '../../styles/screens/wardrobe-side.css';
 
 import { RARITY_LEVEL, type Rarity } from '../../data/rarity';
 import { levelFor } from '../../profile/level';
