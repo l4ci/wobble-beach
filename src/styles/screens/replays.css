@@ -80,5 +80,7 @@
 }
 @media (max-height:450px){
   .rp-pic{--fig:82px;height:104px}
+  /* One large card and rows: a lower picture leaves room for them, and a short list needs no scroll. */
+  .rp-grid .rp-pic{--fig:72px;height:92px}
   .rp-share{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:center}
 }
