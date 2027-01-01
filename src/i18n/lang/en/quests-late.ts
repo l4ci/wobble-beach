@@ -61,6 +61,8 @@ export const enQuestsLate = {
   "quests.claimAria": "Claim {n} gold for {name}",
   "quests.playNow": "Play now",
   "quests.doneToday": "{done} of {total} today",
+  "quests.bonus": "Bonus: {n} more gold",
+  "quests.bonusClaimAria": "Claim the bonus of {n} gold for all daily quests",
   "quests.doneWeek": "{done} of {total} this week",
   "quests.goal.D01": "Finish a match",
   "quests.goal.D02": "Score points",
