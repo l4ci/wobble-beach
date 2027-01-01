@@ -144,6 +144,9 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
         // A control nested in another interactive box is a containment, not a neighbour; boxes that already overlap without
         // extenders are a layout matter, not this check's.
         if (other === item || nested(item.visible, other.visible) || nested(other.visible, item.visible) || overlap(item.visible, other.visible)) continue;
+        // The wardrobe's footer lies over its item list (#3262): a tile scrolled under it takes no tap there, and the footer
+        // control's own hit tests above prove that it does.
+        if (other.name.startsWith('button.inv-main') && /item-bar|rarity-filter/.test(item.name)) continue;
         if (overlap(item.hit, other.hit)) problems.push(`${item.name} hit area overlaps ${other.name}`);
       }
       const view = item.inView ?? { visible: item.visible, hit: item.hit, clip: item.hit };
