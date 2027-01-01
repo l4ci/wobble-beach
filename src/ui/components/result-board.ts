@@ -5,7 +5,7 @@ const FIGURES = '<div class="board-figures" aria-hidden="true"><canvas class="bo
 
 /**
  * The body of the end of a match, offline and online (#3259), read from top to bottom: the picture, the score, the reward,
- * the folded match facts. `notes` stands between the score and the rewards, `before` above the score and `after` at the end.
+ * the folded match facts. `notes` stands between the score and the rewards, `before` above the score and `after` behind the rewards.
  * The notice row stays first under the score (`createScoreFloor`).
  */
 export function resultBodyHtml({ before = '', notes = '', after = '' }: { before?: string; notes?: string; after?: string }): string {
@@ -15,8 +15,8 @@ export function resultBodyHtml({ before = '', notes = '', after = '' }: { before
       <div class="go-notice" hidden></div>
       ${notes}
       <div class="awards"></div>
-      <div class="go-facts"><button type="button" class="go-facts-toggle" aria-expanded="false" data-i18n="screens.go.facts"></button><p class="go-stats" hidden></p></div>
-      ${after}`;
+      ${after}
+      <div class="go-facts"><button type="button" class="go-facts-toggle" aria-expanded="false" data-i18n="screens.go.facts"></button><p class="go-stats" hidden></p></div>`;
 }
 
 /** The fold of the match facts. Returns the reset for a new result: closed, and gone when there are no facts. */

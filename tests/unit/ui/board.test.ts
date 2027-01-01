@@ -49,7 +49,7 @@ describe('result body', () => {
   it('reads picture, score, notice, rewards, folded facts; the figures are hidden from assistive technology (#2809, #3259)', () => {
     const html = resultBodyHtml({ before: '<i id="b"></i>', notes: '<i id="n"></i>', after: '<i id="a"></i>' });
     expect(html).toContain('<div class="board-figures" aria-hidden="true"><canvas class="board-figure"></canvas><canvas class="board-figure"></canvas></div>');
-    const order = ['go-stage', 'id="b"', 'go-score', 'go-notice', 'id="n"', 'class="awards"', 'go-facts-toggle', 'id="a"'].map(s => html.indexOf(s));
+    const order = ['go-stage', 'id="b"', 'go-score', 'go-notice', 'id="n"', 'class="awards"', 'id="a"', 'go-facts-toggle'].map(s => html.indexOf(s));
     expect(order.every(at => at >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((x, y) => x - y));
     expect(html).toContain('aria-expanded="false"');
