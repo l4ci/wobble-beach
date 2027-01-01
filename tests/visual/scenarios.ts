@@ -349,10 +349,12 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   { name: 'error', preset: 'playerSynced', api: 'error', run: openKonto(/Synchronisation fehlgeschlagen/) },
   // The deletion box in its request stage (e-mail proof still to ask for) and after the link was sent.
   { name: 'delete-request', preset: 'playerAccount', api: 'ready', run: openKonto(/Spielstand gesichert/, async (page) => {
+    await click(page, '#account-manage-head');
     await click(page, '#account-del');
     await expect(page.locator('#account-del-go')).toBeVisible();
   }) },
   { name: 'delete-sent', preset: 'playerAccount', api: 'delete-sent', run: openKonto(/Spielstand gesichert/, async (page) => {
+    await click(page, '#account-manage-head');
     await click(page, '#account-del');
     await click(page, '#account-del-go');
     await expect(page.locator('#account-del-cancel')).toHaveText('Ausblenden');
@@ -360,6 +362,7 @@ const KONTO_STATES: { name: string; preset: keyof typeof PRESETS; api?: KontoApi
   }) },
   // The deletion request fails: the box opens on its own with the failure text, a retry and Ausblenden (#534).
   { name: 'delete-error', preset: 'playerAccount', api: 'delete-unavailable', run: openKonto(/Spielstand gesichert/, async (page) => {
+    await click(page, '#account-manage-head');
     await click(page, '#account-del');
     await click(page, '#account-del-go');
     await expect(page.locator('#account-del-text')).toContainText('nicht verfügbar');
@@ -568,7 +571,7 @@ export const SCENARIOS: Scenario[] = [
     async run(page) {
       await openReplayListFixture(page, finishedReplays().slice(0, 1));
       await tick(page, 2);
-      if (confirm) { await click(page, '#rp-more-0'); await click(page, '#rp-del-0'); }
+      if (confirm) { await click(page, '#rp-more-0'); await click(page, '.popup-menu [data-entry="delete"]'); }
     },
   })))),
   ...(['desktop', 'mobile'] as const).map((viewport): Scenario => ({

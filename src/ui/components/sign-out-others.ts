@@ -45,7 +45,9 @@ export function signOutOthersModel(view: AccountView, opened: boolean): SignOutO
   return { ...base, stage: 'request', text: problem && unsettled ? problem === 'unknown' ? null : 'account.others.unsettled' : 'account.others.text', go: 'account.others.request' };
 }
 
-export function mountSignOutOthers(id: string, account: () => AccountUi | null | undefined): { render(): void } {
+const problemText = (keys: readonly TextKey[]): string => keys.map((key, i) => t(key) + (i < keys.length - 1 ? '.' : '')).join(' ');
+
+export function mountSignOutOthers(id: string, account: () => AccountUi | null | undefined): { render(): void; note(): string | null } {
   const el = (part: string): HTMLElement => $(`${id}-${part}`);
   const input = $<HTMLInputElement>(`${id}-code`), go = $<HTMLButtonElement>(`${id}-go`), cancel = $<HTMLButtonElement>(`${id}-cancel`);
   let opened = false, shown: string | null = null;
@@ -60,7 +62,7 @@ export function mountSignOutOthers(id: string, account: () => AccountUi | null |
     $(id).hidden = m.open; el('box').hidden = !m.open;
     el('text').hidden = m.text === null; el('text').textContent = m.text ? t(m.text) : '';
     el('problem').hidden = m.problem.length === 0;
-    el('problem').textContent = m.problem.map((key, i) => t(key) + (i < m.problem.length - 1 ? '.' : '')).join(' ');
+    el('problem').textContent = problemText(m.problem);
     el('field').hidden = m.stage !== 'code'; el('warning').hidden = m.stage !== 'code';
     if (m.stage !== 'code') input.value = '';
     cancel.textContent = t(m.stage === 'done' ? 'account.delete.hide' : 'screens.common.cancel');
@@ -89,5 +91,12 @@ export function mountSignOutOthers(id: string, account: () => AccountUi | null |
     else if (after.stage === 'code' && (before.stage !== 'code' || ui.view.signOutOthers?.problem === 'wrong-code')) { input.focus(); input.select(); }
     else go.focus();
   }
-  return { render };
+  /** What the box says in a few words, for the closed "Manage account" line (#3260); null while it has nothing to tell. */
+  function note(): string | null {
+    const m = modelOf();
+    if (!m?.visible) return null;
+    if (m.problem.length) return problemText(m.problem);
+    return m.stage === 'code' ? t('account.manage.mail') : m.stage === 'done' && m.text ? t(m.text) : null;
+  }
+  return { render, note };
 }

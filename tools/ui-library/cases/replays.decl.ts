@@ -25,9 +25,8 @@ const V = `${U}replay-viewer.ts`;
 export const obligations: readonly Obligation[] = [
   ...([['replay-viewer', 'replay-viewer', 'paused'], ['replays', 'replays-empty', 'empty']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   at('src/ui/screens/defs.ts', 'screen:m-replays', 'replays screen', ['empty', 'one', 'long', 'playable'], ['replays-empty', 'replays-one', 'replays-long', 'replays-list']),
-  at(R, 'control:button.rp-round', 'round buttons of a replay card (play, more, close)', ['playable', 'ok', 'win', 'loss', 'focused', 'actions'], ['replays-list', 'replays-verdict', 'replays-rows']),
+  at(R, 'control:button.rp-round', 'round buttons of a replay (play, more)', ['playable', 'ok', 'win', 'loss', 'focused', 'actions'], ['replays-list', 'replays-verdict', 'replays-rows']),
   at(R, 'control:button#rp-play', 'way to the Play menu from an empty list (#3253)', ['empty'], ['replays-empty']),
-  at(R, 'control:button.btn', 'replay share button', ['actions', 'ask', 'cancelled', 'too-large', 'try-later'], ['replays-list', 'replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
   at(R, 'control:button#rp-share-cancel', 'share panel: cancel before publishing', ['ask', 'cancelled'], ['replays-share-denied']),
   at(R, 'control:button#rp-share-go', 'share panel: create the link', ['ask', 'clipboard-denied', 'too-large', 'try-later'], ['replays-share-denied', 'replays-share-too-large', 'replays-share-try-later']),
   at(R, 'control:button#rp-share-copy', 'share panel: copy the link again', ['clipboard-denied', 'copy-again'], ['replays-share-denied']),

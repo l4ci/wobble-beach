@@ -256,7 +256,7 @@ describe('quest runtime persistence', () => {
     expect((f.writes.at(-1)?.quests as QuestState).daily.quests[0]).toMatchObject({ progress: 20 });
     expect((f.writes.at(-1)?.quests as QuestState).daily.quests[0]!.receipt).toBeUndefined();
     expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ kind: 'ready', profileId: 'p', gold: 5, instanceIds: [id] });
+    expect(events[0]).toMatchObject({ kind: 'ready', profileId: 'p', gold: 35, instanceIds: [id, id.replace(/\w$/, 'Z')] });
     expect(await f.service.claim('p', id)).toBe(5);
     expect(f.stats.p!.gold).toBe(105);
     expect(f.stats.p!.goldEarned).toBe(5);
@@ -529,7 +529,7 @@ it('serializes a new match behind pending credit without reusing its settlement 
   f.save.mockResolvedValue({ ok: true });
   await f.service.retry('p');
   expect(events).toHaveLength(1);
-  expect(events[0]).toMatchObject({ kind: 'ready', gold: 15 });
+  expect(events[0]).toMatchObject({ kind: 'ready', gold: 45 });
   expect(f.save.mock.calls.at(-1)![1].gold).toBe(100);
   const paid = [await f.service.claim('p', ids[0]!), await f.service.claim('p', ids[1]!)];
   expect(paid[0]! + paid[1]!).toBe(15);
@@ -603,13 +603,13 @@ it('takes logical cosmetics before caller changes and preserves side distinction
   await f.service.settle(result);
   expect(f.stats.p!.gold).toBe(100);
   expect(events).toHaveLength(1);
-  expect(events[0]).toMatchObject({ kind: 'ready', gold: 10 });
+  expect(events[0]).toMatchObject({ kind: 'ready', gold: 40 });
   let paid = 0;
   for (const id of events[0]!.instanceIds) {
     paid += await f.service.claim('p', id);
   }
-  expect(paid).toBe(10);
-  expect(f.stats.p!.gold).toBe(110);
+  expect(paid).toBe(40);
+  expect(f.stats.p!.gold).toBe(140);
   expect((f.stats.p!.quests as QuestState).settlementSequence).toBe(1);
 });
 it('never credits a match whose initial assignment save failed, including after retry', async () => {

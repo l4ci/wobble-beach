@@ -1,5 +1,6 @@
 import '../../src/styles/index.css';
 import '../../src/styles/result.css';
+import '../../src/styles/late-collection.css';
 import '../../src/styles/late.css';
 import 'virtual:ui-library-fonts.css';
 import { mountScaffold } from './scaffold';
@@ -107,7 +108,9 @@ async function mount(): Promise<void> {
     const own = (selected.expectations ?? []).filter(item => item.state === state);
     if (!own.length) { verification.push({ state, status: 'no-expectation', failures: [] }); continue; }
     for (const item of own) await gate.quietly(async () => item.act?.());
-    const failures = verifyExpectations(document, own);
+    let failures = verifyExpectations(document, own);
+    // A drawing whose part files load late (the career opponent) is not there yet on a busy machine.
+    for (const end = performance.now() + 2000; failures.length && performance.now() < end; failures = verifyExpectations(document, own)) await afterFrame();
     verification.push({ state, status: failures.length ? 'fail' : 'pass', failures });
   }
   // A state cell keeps only the elements its expectations read, so exactly that state shows.

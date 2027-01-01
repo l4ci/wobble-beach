@@ -2,6 +2,7 @@ import type { PushSwitch } from '@wobble/shared/protocol';
 import type { TextKey } from '../../i18n';
 import type { AlertsState, AlertsUi } from '../contracts/alerts';
 import { mountHelpTip } from '../components/help-tip';
+import { foldHtml, mountFold } from '../components/fold';
 import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
 import { toggleSwitch } from '../components/toggle-switch';
 import { applyI18n } from '../i18n-dom';
@@ -12,12 +13,14 @@ const SCRIPT = import.meta.url;
 const ICON = import.meta.env.DEV ? '/apple-touch-icon.png' : new URL('../apple-touch-icon.png', SCRIPT).href;
 
 type Row = readonly [PushSwitch, TextKey, TextKey];
-/** The types of messages in the order of the tab: about friends, then the reminders (#3211). */
+/** The types of messages in the order of the tab, one folded group each (#3211, #3260): friends, tournaments, reminders. */
 const FRIENDS: readonly Row[] = [
   ['invite', 'alerts.invite', 'alerts.invite.note'],
   ['ready', 'alerts.ready', 'alerts.ready.note'],
   ['friend', 'alerts.request', 'alerts.request.note'],
-  ['tournament', 'alerts.tournament', 'alerts.tournament.note'],
+];
+const TOURNAMENTS: readonly Row[] = [
+  ['tournament', 'alerts.tournament.row', 'alerts.tournament.note'],
 ];
 const REMINDERS: readonly Row[] = [
   ['quests', 'alerts.quests', 'alerts.quests.note'],
@@ -25,7 +28,12 @@ const REMINDERS: readonly Row[] = [
   ['news', 'alerts.news', 'alerts.news.note'],
   ['playtest', 'alerts.playtest', 'alerts.playtest.note'],
 ];
-const TYPES: readonly Row[] = [...FRIENDS, ...REMINDERS];
+const TYPES: readonly Row[] = [...FRIENDS, ...TOURNAMENTS, ...REMINDERS];
+const GROUPS = [
+  ['al-friends', 'alerts.friends', 'alerts.friends.sub', FRIENDS],
+  ['al-tournaments', 'alerts.tournament', 'alerts.tournaments.sub', TOURNAMENTS],
+  ['al-reminders', 'alerts.reminders', 'alerts.reminders.sub', REMINDERS],
+] as const;
 /** One line instead of the controls. */
 const LINE: Partial<Record<AlertsState, TextKey>> = { 'in-app': 'alerts.inApp', unsupported: 'alerts.unsupported', unavailable: 'alerts.unavailable' };
 
@@ -55,14 +63,15 @@ const HTML = `<div id="al-steps" class="menu-card al-info" hidden>
   ${line('al-line', 'alerts.unavailable', 'al-line')}
   ${line('al-tip', 'alerts.tip')}
   <p class="al-fine al-status" id="al-note" role="status"></p>
-  <div id="al-choices">${sectionHeading('alerts.friends')}${settingCard(...FRIENDS.map(([type, text, note]) => switchRow(type, text, note)))}
-    ${sectionHeading('alerts.reminders')}${settingCard(...REMINDERS.map(([type, text, note]) => switchRow(type, text, note)))}
+  <div id="al-choices"><div class="al-gap">${GROUPS.map(([id, title, sub, rows]) => foldHtml(id, title, sub, settingCard(...rows.map(([type, text, note]) => switchRow(type, text, note))))).join('')}</div>
     <div class="al-gap">${settingCard(switchRow('quiet', 'alerts.quiet', 'alerts.quiet.note'))}</div>
     <div class="al-center"><button class="btn" id="al-test" type="button" data-i18n="alerts.test"></button></div>
     <p class="al-fine" data-i18n="alerts.never"></p>
   </div>`;
 
 export interface SettingsAlertsHandle {
+  /** Closes the groups again: every opening of the settings starts with them folded. */
+  fold(): void;
   /** `canSignIn`: not over a match or a tournament, leaving for the Account window would abandon it. */
   render(canSignIn: boolean): void;
 }
@@ -72,10 +81,13 @@ export function mountSettingsAlerts(host: HTMLElement, ui: AlertsUi): SettingsAl
   host.innerHTML = HTML;
   mountHelpTip($('h-al-main'), { label: 'alerts.mainQuestion', text: 'alerts.mainHelp' });
   applyI18n(host);
+  const folds = GROUPS.map(([id, , sub]) => mountFold(id, sub));
   for (const id of ['al-steps-signin', 'al-signin']) $(id).addEventListener('click', () => ui.signIn());
   $('al-test').addEventListener('click', () => ui.test());
   return {
+    fold() { for (const f of folds) f.reset(); },
     render(canSignIn) {
+      for (const f of folds) f.render();
       const v = ui.view(), s = v.state;
       const text = LINE[s];
       $('al-steps').hidden = s !== 'home-screen';

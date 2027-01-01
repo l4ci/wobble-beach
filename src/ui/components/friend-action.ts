@@ -1,4 +1,4 @@
-import type { FriendError, FriendRelation } from '@wobble/shared/protocol';
+import type { FriendError, FriendRelation, HeadToHead } from '@wobble/shared/protocol';
 import { t } from '../../i18n';
 import { esc } from '../dom';
 
@@ -36,3 +36,9 @@ export function friendActionHtml(state: FriendActionState): string {
 export function friendRefusalText(error: FriendError | 'offline'): string {
   return t(`screens.friends.refusal.${error}`);
 }
+
+/**
+ * A head-to-head score (#2329) as `won : lost`, the reader's wins first; the friend row and the profile card write it alike. It stands
+ * here and not with the card, so a list of friends does not load the card of a profile.
+ */
+export const headToHeadText = (s: HeadToHead): string => `${s.won} : ${s.lost}`;

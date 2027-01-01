@@ -89,7 +89,7 @@ it('a quest toast shows the icon of that quest (#1715)', () => {
     .toEqual(['quest:wins', 'quest:points']);
 });
 
-it('the action of a finished-quest toast claims its gold; the paid toast only closes (#2162 AC-3, #2646)', () => {
+it('the action of a finished-quest toast claims its gold; the paid toast only closes (#2162 AC-3, #2646)', async () => {
   const f = fixture();
   vi.mocked(toast).mockClear();
   f.emit({ kind: 'ready', profileId: 'p1', gold: 15, instanceIds: ['d-1', 'w-2'], typeIds: ['D09', 'W01'] });
@@ -99,7 +99,8 @@ it('the action of a finished-quest toast claims its gold; the paid toast only cl
   expect(f.claim).not.toHaveBeenCalled();
   expect(ready!.action?.label).toBeTruthy();
   ready!.action?.run();
-  expect(f.claim.mock.calls).toEqual([['p1', 'd-1'], ['p1', 'w-2']]);
+  // One after the other (#3256): a second command of a profile would be refused as busy.
+  await vi.waitFor(() => expect(f.claim.mock.calls).toEqual([['p1', 'd-1'], ['p1', 'w-2']]));
   expect(credit!.action).toBeUndefined();
 });
 

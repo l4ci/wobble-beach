@@ -292,7 +292,7 @@ describe('account window render', () => {
 });
 
 describe('account window sections (#2888)', () => {
-  it('shows the picture only to a guest who has a mail to send, never to a signed-in player', () => {
+  it('shows a picture to a guest who has a mail to send and to a signed-in player, not over a waiting link', () => {
     const hero = (view: AccountView, saves?: AccountSaveView) => {
       const d = dom(), c = context(view, saves ? { view: saves } : undefined);
       c.ctx.session.profile = profile('Mia');
@@ -302,7 +302,24 @@ describe('account window sections (#2888)', () => {
     expect(hero(guest)).toBe(true);
     expect(hero({ ...guest, status: 'sent' })).toBe(false);
     expect(hero({ ...guest, pendingConfirmation: true })).toBe(false);
-    expect(hero(signedIn, saveView('ready'))).toBe(false);
+    expect(hero(signedIn, saveView('ready'))).toBe(true);
+    expect(hero({ ...signedIn, pendingConfirmation: true }, saveView('ready'))).toBe(false);
+  });
+  const fold = (view: AccountView) => {
+    const d = dom(), c = context(view, { view: saveView('ready') });
+    mountAccount(d.root, c.ctx).render();
+    return { all: !d.get('account-manage').hidden, title: !d.get('account-manage-head').hidden, open: !d.get('account-manage-body').hidden };
+  };
+  it('keeps "Manage account" closed until a step is under way, then opens it by itself (#3260)', () => {
+    expect(fold(signedIn)).toEqual({ all: true, title: true, open: false });
+    expect(fold({ ...signedIn, deletionStatus: 'sent' })).toEqual({ all: true, title: true, open: true });
+    expect(fold({ ...signedIn, signOutOthers: { stage: 'code', problem: null } })).toEqual({ all: true, title: true, open: true });
+  });
+  it('shows a guest with a pending deletion the box itself, without a fold line', () => {
+    expect(fold({ ...guest, pendingDeletion: true })).toEqual({ all: true, title: false, open: true });
+  });
+  it('shows nothing of the fold to a guest with nothing to finish', () => {
+    expect(fold(guest).all).toBe(false);
   });
   it('an idle guest has no status line and no empty panel; a status brings it back', () => {
     const d = dom(), c = context(guest), tab = mountAccount(d.root, c.ctx);

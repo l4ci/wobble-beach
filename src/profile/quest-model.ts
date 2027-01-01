@@ -7,7 +7,7 @@ import type {
 } from '../config/quests';
 import { calendarAt } from './quest-calendar';
 import {
-  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_EVENT_MIN_MS, QUEST_EVENT_VERSION, QUEST_RUN_VERSION, WEEKLY_SLOTS, customQuestModifier, eventFitsWeek, isRunQuest, questClaimable, questTier, type QuestDefinition,
+  DAILY_SLOTS, QUEST_CATALOGUE, QUEST_EVENT_MIN_MS, QUEST_EVENT_VERSION, QUEST_RUN_VERSION, WEEKLY_SLOTS, customQuestModifier, dailyBonus, eventFitsWeek, isRunQuest, questClaimable, questTier, type QuestDefinition,
 } from './quest-catalogue';
 import { questIncrement } from './quest-progress';
 
@@ -181,7 +181,7 @@ export function captureQuestMatch(state: QuestState, input: QuestCaptureInput): 
 }
 
 /**
- * The claim button (#1408): pays a finished quest of the current daily or weekly period once, setting its receipt. `now` decides the
+ * The claim button (#1408): pays a finished quest of the current daily or weekly period, or today's bonus (#3256), once, setting its receipt. `now` decides the
  * period, so a press after the reset pays nothing, also for a quest a match finished across the reset (kept in `archived`).
  */
 export function claimQuest(previous: QuestState, instanceId: string, now: number): QuestReduction {
@@ -190,13 +190,15 @@ export function claimQuest(previous: QuestState, instanceId: string, now: number
     ...(previous.daily.key === calendar.day ? previous.daily.quests : []),
     ...(previous.weekly.key === calendar.week ? previous.weekly.quests : []),
   ];
-  const q = current.find(quest => quest.id === instanceId);
+  const bonus = previous.daily.key === calendar.day ? dailyBonus(previous.daily) : null;
+  const q = bonus?.id === instanceId ? bonus : current.find(quest => quest.id === instanceId);
   // A W15 quest ends with its event (#1586), which can be before its period does.
-  if (!q || !questClaimable(q, now)) return { state: previous, gold: 0 };
+  if (!q || !('claimable' in q ? q.claimable : questClaimable(q, now))) return { state: previous, gold: 0 };
   const state: QuestState = { ...previous, daily: copyPeriod(previous.daily), weekly: copyPeriod(previous.weekly), archived: previous.archived.map(copyPeriod) };
-  const paid = [...state.daily.quests, ...state.weekly.quests].find(quest => quest.id === instanceId)!;
-  paid.receipt = `quest:${paid.id}`;
-  return { state, gold: paid.gold };
+  const receipt = `quest:${instanceId}`;
+  if (q === bonus) state.daily.bonus = receipt;
+  else [...state.daily.quests, ...state.weekly.quests].find(quest => quest.id === instanceId)!.receipt = receipt;
+  return { state, gold: q.gold };
 }
 
 export function settleQuestMatch(previous: QuestState, capture: QuestMatchCapture, result: QuestMatchResult, opts: QuestPayOptions = {}): QuestReduction {

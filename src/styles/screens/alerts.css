@@ -14,8 +14,9 @@
 .al-status{color:var(--ink);font-weight:700}
 .al-status:empty{margin:0}
 .al-line{margin:0;padding:12px;border:var(--edge-w) solid var(--edge);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink);font-weight:600;text-align:center}
-.al-gap{margin-top:16px}
-.al-center{display:flex;justify-content:center;margin-top:12px}
+.al-gap{margin-top:10px}
+#al-choices .fold-card + .fold-card{margin-top:var(--space-2)}
+.al-center{display:flex;justify-content:center;margin-top:8px}
 /* The offer of messages: in the waiting room a part of the board, after a friend request a card above the menu. */
 .po-card{display:grid;gap:8px;justify-items:center;box-sizing:border-box;margin:10px 0;padding:12px;border:var(--edge-w) solid var(--edge);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink);text-align:center}
 .po-card h2{margin:0;font:600 1.0625rem/1.25 Fredoka,"Fredoka Fallback",sans-serif;text-wrap:balance}

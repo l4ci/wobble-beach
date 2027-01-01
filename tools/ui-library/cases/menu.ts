@@ -13,7 +13,7 @@ import { showToolbar } from '../case-setup';
 /** The Screen shake switch in both positions (#2409): the Display tab opens, the switch is set by the real control. */
 // Acts run in declared order on one mount and leave the switch where the last one set it: off first, on last, so the opened case shows the default (on).
 const SHAKE_STATES = [['shake-off', false], ['shake-on', true]] as const;
-const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-fx'], ['tab-sound', 'sound', '.volume-row']] as const;
+const TAB_STATES = [['tab-input', 'input', '#c-devs'], ['tab-display', 'display', '#c-graphics'], ['tab-sound', 'sound', '.volume-row']] as const;
 
 const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-participants', 'admin', 'eight-languages', 'locale-review', 'purist'] as const).map(variant => ({
   ...decl(`settings-${variant}`), title: `Settings · ${variant}`, group: 'Screens',
@@ -43,7 +43,11 @@ const settingsVariants: LibraryCase[] = (['default', 'tilt-permission', 'paused-
     { state: 'tab-sound', selector: '#s-sound #settings-music-volume[type=range][min="0"][max="10"]' },
     { state: 'tab-sound', selector: '#s-sound #settings-ui-volume[type=range][min="0"][max="10"]' },
     { state: 'tab-display', selector: '#s-display #l-graphics', text: () => t('screens.settings.graphics') },
-    { state: 'tab-display', selector: '#s-display #c-fx button.chip:nth-child(5):last-child' },
+    { state: 'tab-display', selector: '#s-display #c-graphics .strip-opt:nth-child(3):last-child', absent: '#settings-fx:not([hidden])' },
+    { state: 'graphics-custom', selector: '#s-display:not([hidden]) #settings-fx:not([hidden]) #c-fx-particles button[role=switch]', role: 'switch', act: () => {
+      (document.getElementById('settings-tab-display') as HTMLButtonElement).click();
+      document.querySelector<HTMLButtonElement>('#c-graphics .strip-opt:nth-child(3)')!.click();
+    } },
     { state: 'tab-display', selector: '#s-display #c-gimmicks button[role=switch]', role: 'switch' },
     { state: 'tab-display', selector: '#s-display #c-fps button[role=switch]', role: 'switch' },
     ...SHAKE_STATES.map(([state, on]): StateExpectation => ({ state, selector: `#m-settings #s-display:not([hidden]) #c-shake button[role=switch][aria-checked=${on}]`, role: 'switch', also: '#s-display #l-shake', act: () => {

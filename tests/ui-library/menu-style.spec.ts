@@ -54,6 +54,8 @@ for (const [locale, width, height, tab] of [['de', 844, 390, 'sound'], ['de', 39
   test(`the tab bar stays above the scrolled rows at ${width}x${height} in ${locale}`, async ({ page }) => {
     await open(page, width, height, locale);
     await page.click(`#settings-tab-${tab}`);
+    // The single graphics effects make the Display tab long enough to scroll on a phone (#3260).
+    if (tab === 'display') await page.locator('#c-graphics button').nth(2).click();
     const bar = () => page.evaluate(() => {
       const head = document.querySelector<HTMLElement>('.tab-head')!, r = head.getBoundingClientRect(), panel = document.getElementById('m-settings')!;
       // Every point of the bar, from the panel's top edge down and from side to side, shows the bar and never a row.

@@ -114,7 +114,7 @@ test('replays: unplayable entries offer only Delete, the picture and Play open t
   await frame.locator('.rp-pic').first().click();
   await expect(opened).toHaveCount(before + 1);
   await frame.locator('#rp-more-0').click();
-  await frame.locator('#rp-del-0').click();
+  await frame.locator('.popup-menu [data-entry="delete"]').click();
   await expect(frame.locator('#rp-del-0-go')).toBeDisabled();
   await frame.locator('#rp-del-0-cancel').click();
   await expect(frame.locator('#rp-more-0')).toBeFocused();
@@ -130,7 +130,7 @@ test('replays: share asks first, a server refusal is a toast, a denied clipboard
   const shares = page.locator('#events li', { hasText: 'replays.share' });
   // #2644: Share opens the panel and publishes nothing; Cancel returns to the list.
   let frame = await openCase(page, 'replays-share-denied', { query: pristine });
-  await frame.locator('#rp-more-0').click(); await frame.locator('[data-replay-share]').first().click();
+  await frame.locator('#rp-more-0').click(); await frame.locator('.popup-menu [data-entry="share"]').click();
   await expect(frame.locator('#rp-share-text')).toBeVisible();
   await expect(frame.locator('#replays-list')).toBeHidden();
   await frame.locator('#rp-share-cancel').click();
@@ -139,7 +139,7 @@ test('replays: share asks first, a server refusal is a toast, a denied clipboard
   await expect(shares).toHaveCount(0);
   for (const id of ['replays-share-too-large', 'replays-share-try-later']) {
     frame = await openCase(page, id, { query: pristine });
-    await frame.locator('#rp-more-0').click(); await frame.locator('[data-replay-share]').first().click();
+    await frame.locator('#rp-more-0').click(); await frame.locator('.popup-menu [data-entry="share"]').click();
     await frame.locator('#rp-share-go').click();
     await expect(frame.locator('#toast.show'), id).toBeVisible();
     await expect(frame.locator('#rp-share'), id).toBeHidden();
@@ -151,7 +151,7 @@ test('replays: share asks first, a server refusal is a toast, a denied clipboard
   // Counted from here: the event list may still hold the cases before.
   const denied = page.locator('#events li', { hasText: 'denied: "clipboard.writeText"' });
   const sharesBefore = await shares.count(), deniedBefore = await denied.count();
-  await frame.locator('#rp-more-0').click(); await frame.locator('[data-replay-share]').first().click();
+  await frame.locator('#rp-more-0').click(); await frame.locator('.popup-menu [data-entry="share"]').click();
   await frame.locator('#rp-share-go').click();
   await expect(denied).toHaveCount(deniedBefore + 1);
   await expect(frame.locator('#rp-share-status')).toBeVisible();
