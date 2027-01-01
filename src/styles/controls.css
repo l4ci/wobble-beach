@@ -225,6 +225,7 @@
 @container app-viewport (max-width:360px){:is(.rule-set,.custom-rule-controls,#m-game) .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word} :is(.rule-set,.custom-rule-controls,#m-game) .strip-opt:first-child:nth-last-child(3){flex-grow:0}}
 .strip.locked{opacity:.6;pointer-events:none;box-shadow:none}
 /* A name that finds no room in the bar moves to a second line and is never cut (#2986). */
+  @media(max-width:359px){.tabrow [role=tab]{padding-inline:3px}}
   .custom-rule-controls .tabrow [role=tab]{padding-inline:4px;white-space:nowrap}   /* the dot of a changed group stays beside its word */
 .custom-rule-controls [role=tab][data-changed=true]::after{content:"";display:inline-block;width:6px;height:6px;margin-inline-start:4px;border-radius:50%;background:currentColor;vertical-align:middle}
 /* The bar covers the panel's top fade, and a focused row stops below the bar (custom-rule-controls.ts measures it). */
