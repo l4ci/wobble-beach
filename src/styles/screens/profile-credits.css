@@ -210,7 +210,7 @@
   @media (max-width:360px){.item-bar:has(.own-arrow) .rarity-help{display:none}}
   @media (max-height:450px){
     .cardwrap > .cv > .item-bar{--item-bar-row:44px}
-    .item-bar .item-bar-row button.primary,.item-bar .rarity-help .helpbtn.rarity-filter-trigger{--ctl-h:40px}
+    .item-bar .item-bar-row button.primary{--ctl-h:40px}
   }
 
   /* The wardrobe places the bar at the sheet's bottom edge, across its full width. */
@@ -458,7 +458,7 @@
   }
 
   /* The filter is the side action of the footer (#3262): a round icon button of the main button's height. */
-  .rarity-help .helpbtn.rarity-filter-trigger{--ctl-h:48px;width:var(--ctl-h);min-width:var(--ctl-h);height:var(--ctl-h);padding:0;border-radius:50%;font-size:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2340' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M4 5h16l-6 7v7l-4-2v-5z'/%3E%3C/svg%3E") center/24px no-repeat}
+  .rarity-help .helpbtn.rarity-filter-trigger{border-radius:50%;background:#fff}
   .rarity-help .helpbtn.rarity-filter-trigger[aria-expanded=true]{background-color:var(--sun)}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
   .rarity-filter{max-height:calc(calc(100 * var(--dvh)) - var(--safe-area-top) - var(--safe-area-bottom) - 80px);overflow-y:auto}

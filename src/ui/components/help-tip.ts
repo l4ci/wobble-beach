@@ -224,7 +224,7 @@ export function mountChipTip(chip: HTMLElement, text: string | (() => string)): 
 /** A click-only filter panel using the same placement and dismissal as the help panels. */
 export function mountFilterPanel(host: HTMLElement, label: string, html: string): HTMLElement {
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'helpbtn captioned rarity-filter-trigger'; btn.textContent = label;
+  btn.type = 'button'; btn.className = 'helpbtn captioned rarity-filter-trigger'; btn.textContent = label; btn.dataset.footIcon = 'filter'; btn.title = label;
   const panel = makePanel(); panel.classList.add('rarity-filter'); panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', label); panel.innerHTML = html;
   btn.setAttribute('aria-controls', panel.id); btn.setAttribute('aria-expanded', 'false');
   host.append(btn, panel);

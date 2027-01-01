@@ -87,17 +87,17 @@ export interface ItemBarView {
 
 const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
 /** The bar's parts: the colour strip, then `before` and `after` around the screen's own side action in the button row. */
-function itemBarParts(v: ItemBarView, ids: ItemBarIds): { strip: string; before: string; after: string; earning: string } {
+function itemBarParts(v: ItemBarView, ids: ItemBarIds): [strip: string, before: string, after: string, earning: string] {
   const earningId = v.line.priceShort && v.earning !== false ? `${ids.buy}-earning` : undefined;
   const data = Object.entries(v.button?.data ?? {}).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
   const no = esc(t('screens.inv.no'));
-  return {
-    strip: `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>`,
-    before: `<div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>`,
-    after: (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)} data-foot-icon="cancel" title="${no}"${v.cancel ? '' : ' style="visibility:hidden"'}>${no}</button>` : '') +
+  return [
+    `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>`,
+    `<div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>`,
+    (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)} data-foot-icon="cancel" title="${no}"${v.cancel ? '' : ' style="visibility:hidden"'}>${no}</button>` : '') +
       (v.button ? `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` : ''),
-    earning: earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '',
-  };
+    earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '',
+  ];
 }
 /**
  * The selected-item bar of the wardrobe (#1683): the name line (name, rarity, price or owned state) over a colour strip and one row
@@ -106,31 +106,29 @@ function itemBarParts(v: ItemBarView, ids: ItemBarIds): { strip: string; before:
  * profile-credits.css); the screen's footer element carries the `item-bar` class and takes this as its content.
  */
 export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
-  const p = itemBarParts(v, ids);
-  return p.strip + `<div class="item-bar-row actions"${idAttr(ids.row)}>${p.before}${p.after}</div>${p.earning}`;
+  const [strip, before, after, earning] = itemBarParts(v, ids);
+  return `${strip}<div class="item-bar-row actions"${idAttr(ids.row)}>${before}${after}</div>${earning}`;
 }
 
 /**
- * Fills the screen's bar element. A `.rarity-help` in its button row is the screen's own side action: it stays in place (it keeps its
- * focus and its open panel), and with `idle` the bar stays while nothing is chosen, with that text on a disabled main button (#3262).
- * Without both, a null view hides the bar. The strip keeps its sideways scroll across renders.
+ * Fills the screen's bar element. Its `.rarity-help` is the screen's own side action: it stays in place (it keeps its focus and its
+ * open panel), and everything around it is drawn again. Without a view the bar holds only that and the disabled button with the words
+ * `idle`, and carries the class `idle`. The strip keeps its sideways scroll across renders.
  */
-export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds, idle?: string): void {
+export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds, idle: string): void {
   const scroll = bar.querySelector<HTMLElement>(`#${ids.strip}`)?.scrollLeft ?? 0;
-  const lead = bar.querySelector<HTMLElement>('.rarity-help'), row = lead?.parentElement;
-  bar.hidden = !v && idle === undefined;
+  const lead = bar.querySelector<HTMLElement>('.rarity-help')!, row = lead.parentElement!;
+  const [strip, before, after, earning] = v ? itemBarParts(v, ids)
+    : ['', '', `<button type="button" class="primary item-bar-buy" disabled>${esc(idle)}</button>`, ''];
+  bar.hidden = false;
   bar.classList.toggle('idle', !v);
   bar.classList.toggle('has-strip', !!v && v.strip !== null);
-  if (lead && row) {
-    const p = v ? itemBarParts(v, ids)
-      : { strip: '', before: '', after: `<button type="button" class="primary item-bar-buy" disabled>${esc(idle ?? '')}</button>`, earning: '' };
-    for (const node of [...row.children, ...bar.children]) if (node !== lead && node !== row) node.remove();
-    row.insertAdjacentHTML('beforebegin', p.strip);
-    lead.insertAdjacentHTML('beforebegin', p.before);
-    lead.insertAdjacentHTML('afterend', p.after);
-    row.insertAdjacentHTML('afterend', p.earning);
-    if (v && ids.row) row.id = ids.row; else row.removeAttribute('id');
-  } else bar.innerHTML = v ? itemBarHtml(v, ids) : '';
-  const strip = v?.strip !== null ? bar.querySelector<HTMLElement>(`#${ids.strip}`) : null;
-  if (strip) strip.scrollLeft = scroll;
+  for (const node of [...row.children, ...bar.children]) if (node !== lead && node !== row) node.remove();
+  row.insertAdjacentHTML('beforebegin', strip);
+  lead.insertAdjacentHTML('beforebegin', before);
+  lead.insertAdjacentHTML('afterend', after);
+  row.insertAdjacentHTML('afterend', earning);
+  row.id = (v && ids.row) || '';
+  const scrolled = v?.strip !== null ? bar.querySelector<HTMLElement>(`#${ids.strip}`) : null;
+  if (scrolled) scrolled.scrollLeft = scroll;
 }
