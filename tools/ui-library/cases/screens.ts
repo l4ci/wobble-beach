@@ -629,7 +629,7 @@ const setupCases: LibraryCase[] = [
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two or three options are a joined strip, on and off is a switch, and Reset stands in the bottom row.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
-      { state: 'rules-summary', selector: '#m-rules-head[aria-expanded=false] #m-rules-sub', text: () => [t('menu.setup.custom'), t('menu.setup.bo3')].join(' · '), act: foldMatchRules },
+      { state: 'rules-summary', selector: '#m-rules-head[aria-expanded=false] #m-rules-sub', text: () => [t('menu.setup.custom'), t('menu.setup.oneSet'), t('online.rule.speed', { n: 1 }), t('menu.setup.to', { n: 15 })].join(' · '), act: foldMatchRules },
       { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]', act: openMatchRules },
       { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
       { state: 'special-tab', selector: '#panel-cu-special:not([hidden]) #cu-speedup', act: () => document.getElementById('tab-cu-special')!.click() },
