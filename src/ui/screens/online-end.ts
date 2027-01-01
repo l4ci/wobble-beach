@@ -240,7 +240,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
     }
     presentAwards(ctx.session.lastAwards, ctx.query.features.progression);
     renderRatingChange(rating, ratingRowModel(online.conn.policy.rated, online.rating, online.conn.rankedMode));
-    el.classList?.toggle('rated', !rating.hidden);   // the sideways and short layouts of a rated end (screens/pause.css)
+    el.classList?.toggle('rated', !rating.hidden);   // the sideways and short layouts of a rated end (styles/result.css)
     // The mode of a ranked match over its score (#2926); a server with one ranked mode names none.
     const modeText = online.conn.rankedMode ? `${t('menu.online.ranked')} ${modeName(online.conn.rankedMode)}` : '';
     if (rankedMode.textContent !== modeText) { rankedMode.textContent = modeText; rankedMode.hidden = !modeText; }

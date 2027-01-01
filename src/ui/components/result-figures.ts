@@ -20,7 +20,7 @@ const FACES: Record<FigurePlace, FaceKind> = { winner: 'cheer', loser: 'lost', e
  * The two wobbles on the beach of a result board (#2809, #3259), in the markup of `resultBodyHtml`: side 0 left and side 1
  * right, as in the score line. Call it per frame while the board shows; it draws again only when a look, its loaded parts,
  * the winner or the laid-out size changes. A side whose parts are missing stands in the default look until they are there,
- * from the load started here or from the court's retries. Size, place and motion are CSS (screens/pause.css, `data-place`).
+ * from the load started here or from the court's retries. Size, place and motion are CSS (styles/result.css, `data-place`).
  * `sky`: the kind of match, as in the Play menu; the beach is painted again when it changes.
  */
 export function createResultFigures(host: HTMLElement): (overview: MatchOverview, winner: 0 | 1 | null, colorEffects: boolean, sky?: BeachSky) => void {
