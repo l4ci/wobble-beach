@@ -68,7 +68,7 @@ interface Entry {
   dirty: boolean;
   pending: Map<string, Reward>;
   /** Quests of the current periods that reached their target since the last save and wait for their claim. */
-  ready: Map<string, QuestInstance>;
+  ready: Map<string, Reward>;
   retained: Set<Participant>;
   retryTimer: (() => void) | null;
   tries: number;
@@ -81,7 +81,10 @@ const paid = (state: QuestState | undefined): Reward[] => {
   const all: (Reward | null)[] = state ? [...instances(state), dailyBonus(state.daily)] : [];
   return all.filter((r): r is Reward => !!r?.receipt);
 };
-const claimable = (state: QuestState, now: number): QuestInstance[] => [...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now));
+const claimable = (state: QuestState, now: number): Reward[] => {
+  const bonus = dailyBonus(state.daily);
+  return [...[...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now)), ...(bonus?.claimable ? [bonus] : [])];
+};
 /** The one shape of a quest announcement, for the local count and the server's state alike. */
 const questEvent = (kind: QuestCreditEvent['kind'], profileId: string, rewards: Reward[]): QuestCreditEvent => ({
   kind, profileId, gold: rewards.reduce((n, r) => n + r.gold, 0), instanceIds: rewards.map(r => r.id), typeIds: rewards.flatMap(r => r.typeId ?? []),
@@ -268,7 +271,7 @@ export function createQuestService(deps: QuestServiceDeps) {
     entry.status = 'saved';
     entry.tries = 0;
     entry.readyIds = new Set(entry.state ? instances(entry.state).map(q => q.id) : []);
-    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()].filter(q => questClaimable(q, deps.now()));
+    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()].filter(r => 'claimable' in r || questClaimable(r as QuestInstance, deps.now()));
     entry.pending.clear();
     entry.ready.clear();
     releaseSettled(entry);
@@ -486,23 +489,26 @@ export function createQuestService(deps: QuestServiceDeps) {
    * The claim button (#1408): pays a finished quest once through the save queue. The period and the receipt are checked again in
    * the queue: a reset that passed since the row was drawn rolls the board first, so a late press pays nothing and only repaints.
    * `unpaid` stores the receipt but adds no gold: the server booked it (#1346). Resolves with the gold paid once it is saved; 0 when nothing was paid or the save failed (the retry then saves and confirms it).
+   * `booked` is the server's gold: when this device's older progress stores no receipt, the payment is announced from it.
    */
-  async function claim(id: string, instanceId: string, opts: { unpaid?: boolean } = {}): Promise<number> {
+  async function claim(id: string, instanceId: string, opts: { unpaid?: boolean; booked?: number } = {}): Promise<number> {
     const entry = entryFor(id);
     if (!entry) {
       return 0;
     }
-    let gold = 0;
+    let gold = 0, unannounced = opts.booked;
     await enqueue(entry, async () => {
       if (entry.unsupported || !entry.state) {
         return;
       }
       update(entry, false);
       const reduction = claimQuest(entry.state!, instanceId, deps.now());
+      if (reduction.gold) unannounced = 0;
       // `unpaid` (#1346): the server booked the gold; the receipt is stored, the balance is not touched.
       reduce(entry, opts.unpaid ? { ...reduction, gold: 0 } : reduction);
       if (await flush(entry)) gold = reduction.gold;
     });
+    if (unannounced) emit(questEvent('credit', id, [{ id: instanceId, gold: unannounced }]));
     armClock();
     return gold;
   }

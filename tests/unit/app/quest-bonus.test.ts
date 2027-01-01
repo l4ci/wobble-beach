@@ -89,6 +89,35 @@ describe('daily bonus (#3256)', () => {
     expect(goalsMark(ports(f), profile)).toEqual({ kind: 'done' });
     expect(f.stats.p!.gold).toBe(100 + DAILY_BONUS_GOLD);
   });
+  it('announces the gold the server booked when older progress on this device stores no receipt', async () => {
+    const f = fixture(2);
+    await f.service.activate('p', false);
+    await f.service.claim('p', BONUS, { unpaid: true, booked: 30 });
+    expect((f.stats.p!.quests as QuestState).daily.bonus).toBeUndefined();
+    expect(f.stats.p!.gold).toBe(100);
+    expect(f.events).toEqual([{ kind: 'credit', profileId: 'p', gold: 30, instanceIds: [BONUS], typeIds: [] }]);
+  });
+  it('announces a booked claim once when this device stores the receipt', async () => {
+    const f = fixture();
+    await f.service.activate('p', false);
+    await f.service.claim('p', BONUS, { unpaid: true, booked: 30 });
+    expect(f.events.filter(e => e.kind === 'credit')).toHaveLength(1);
+  });
+  it('is part of the message when the last quest becomes claimable', () => {
+    let server = board(2);
+    const events: QuestCreditEvent[] = [];
+    const service = createQuestService({
+      getStats: () => undefined, inventory: () => inventory, activeProfileId: () => 'p', now: () => T0, zone: () => 'UTC',
+      saveStats: async () => ({ ok: true }), reportSave: () => {}, schedule: () => () => {}, server: () => server,
+    });
+    service.subscribe(event => { if (event) events.push(event); });
+    service.serverChanged('p');
+    const next = board(2), last = next.daily.quests[2]!;
+    last.progress = last.target;
+    server = next;
+    service.serverChanged('p');
+    expect(events).toEqual([{ kind: 'ready', profileId: 'p', gold: last.gold + DAILY_BONUS_GOLD, instanceIds: [last.id, BONUS], typeIds: [last.typeId] }]);
+  });
   it('counts once when two tabs claimed it', () => {
     const base = { ...newProfileStats(), gold: 100, goldEarned: 0, quests: board() };
     const claimed = (): ProfileStats => ({ ...base, gold: 130, goldEarned: 30, quests: claimQuest(board(), BONUS, T0).state });

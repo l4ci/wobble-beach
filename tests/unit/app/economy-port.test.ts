@@ -201,7 +201,7 @@ describe('economy port, server adapter only', () => {
     expect(r.st.gold).toBe(500);
     const out = await r.port.claimQuest(r.p, r.p.id, 'q1');
     if (out.kind === 'claim') await out.claim();
-    expect(r.claimQuest).toHaveBeenCalledWith(r.p.id, 'q1', { unpaid: true });
+    expect(r.claimQuest).toHaveBeenCalledWith(r.p.id, 'q1', { unpaid: true, booked: expect.any(Number) });
   });
 
   it('the server refuses what it owns already: not booked, and its items are mirrored', async () => {

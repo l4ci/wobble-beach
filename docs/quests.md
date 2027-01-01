@@ -51,7 +51,7 @@ Rollback: `questEventAt` in `src/profile/quest-catalogue.ts` controls new W15 dr
 
 ## Daily bonus (#3256)
 
-The bonus is not a fourth quest: its id is that of the day's quests with slot `Z`, its receipt is the optional `daily.bonus` of the quest state, and `dailyBonus()` derives whether it is claimable. The claim uses the quest claim route and books one `quest` ledger entry under that receipt. A build without the bonus ignores the field and keeps it.
+The bonus is not a fourth quest: its id is that of the day's quests with slot `Z`, its receipt is the optional `daily.bonus` of the quest state, and `dailyBonus()` derives whether it is claimable. The claim uses the quest claim route and books one `quest` ledger entry under that receipt. A build without the bonus ignores the field and keeps it. The message about finished quests includes a ready bonus, and its button claims one reward after the other. The opening of the economy closes a bonus that the stored save shows as claimed.
 
 ## Storage and sync
 

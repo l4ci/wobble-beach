@@ -81,13 +81,15 @@ function activate(previous: QuestState | null, profileId: string, docs: QuestDoc
 export const OPENING_RECEIPT = 'opening';
 
 /**
- * The quest instances the stored save shows as claimed: every instance with a receipt in the quest state of its `stats:<id>`
+ * The quest instances and daily bonuses the stored save shows as claimed: every one with a receipt in the quest state of its `stats:<id>`
  * document, in any period that state holds. A missing, deleted or unreadable document claims nothing.
  */
 export function snapshotClaims(collection: AccountCollection, profileId: string): string[] {
   const body = collection.find(d => d.key === `stats:${profileId}`)?.body ?? null;
   const s = body === null ? null : parseQuestState(decodeStats(JSON.stringify(body)).quests);
-  return s ? periodsOf(s).flatMap(p => p.quests.filter(q => q.receipt).map(q => q.id)) : [];
+  if (!s) return [];
+  // The day's bonus (#3256) is claimed on the list itself: its receipt `quest:<id>` names the id.
+  return periodsOf(s).flatMap(p => [...p.quests.filter(q => q.receipt).map(q => q.id), ...(p.bonus ? [p.bonus.slice(questReceipt('').length)] : [])]);
 }
 
 /**
@@ -104,6 +106,12 @@ export function closeAtOpening(previous: QuestState | null, profileId: string, d
   for (const q of next ? periodsOf(next).flatMap(p => p.quests) : []) {
     if (q.receipt || !claimed.includes(q.id)) continue;
     q.receipt = OPENING_RECEIPT;
+    closed++;
+  }
+  for (const p of next ? periodsOf(next) : []) {
+    const bonus = dailyBonus(p);
+    if (!bonus || bonus.receipt || !claimed.includes(bonus.id)) continue;
+    p.bonus = OPENING_RECEIPT;
     closed++;
   }
   return closed ? { state: next, closed } : { state: previous, closed };

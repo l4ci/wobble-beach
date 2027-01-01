@@ -87,7 +87,7 @@
 .quest-sum-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;font:600 1.0625rem/1.2 Fredoka,"Fredoka Fallback",sans-serif}
 .quest-sum-bar{display:block;box-sizing:border-box;height:14px;overflow:hidden;border:2.5px solid var(--ink);border-radius:99px;background:#fff}
 .quest-sum-bar>span{display:block;height:100%;background:var(--sun)}
-.quest-bonus{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.9375rem;color:var(--gold-text)}
+.quest-bonus{display:flex;align-items:center;gap:6px;font-size:.9375rem;color:var(--gold-text)}
 .quest-bonus svg{flex:none;width:22px;height:22px}
 .quest-bonus .gold-icon{color:var(--ink)}
 .quest-sum[data-bonus-status=claimable]{background:var(--wait-bg)}
@@ -147,7 +147,6 @@
 .quest-footer p{margin:0}
 /* The count stands beside the bar: two lines per card, so three cards fit. */
 .quest-main{grid-template-columns:38px minmax(0,1fr) auto auto 32px;grid-template-areas:"dot name name end help" "dot bar count end help";min-height:3.25rem;padding-block:2px}
-.quest-body :is(.quest-note,.quest-event-ends){grid-column:2/-1}
 .quest-dot{width:38px;height:38px}
 .quest-progress{height:12px;margin:2px 0}
 :is(.quest-main,.quest-sum)>.quest-claim{--ctl-h:44px}
