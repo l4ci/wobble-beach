@@ -2,7 +2,7 @@ import type { ReferralRow } from '@wobble/shared/protocol';
 import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
-import { emptyState, paintEmptyStates } from '../components/empty-state';
+import { emptyKey, emptyState, paintEmptyStates } from '../components/empty-state';
 import { mountInviteRow } from '../components/invite-row';
 import { preloadQr } from '../components/qr-code';
 import { applyI18n } from '../i18n-dom';
@@ -86,7 +86,8 @@ export function mountReferralTab(pane: HTMLElement, ctx: InviteGatePorts, p = 'r
     invite.update();
     const body = $(`${p}-body`), html = referralBody(view, p);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
-    if (shown !== html) { shown = html; body.innerHTML = html; paintEmptyStates(body, ctx.session.profile, ctx.query.features.skins); body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
+    const key = emptyKey(html, ctx.session.profile, ctx.query.features.skins);
+    if (shown !== key) { shown = key; body.innerHTML = html; paintEmptyStates(body, ctx.session.profile, ctx.query.features.skins); body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
   }
   return {

@@ -5,7 +5,7 @@ import { normSkinRef } from '../../data/items';
 import { t, type TextKey } from '../../i18n';
 import type { ResultFigure } from '../../render/skins/item-image';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
-import { emptyState, paintEmptyStates } from '../components/empty-state';
+import { emptyKey, emptyState, paintEmptyStates } from '../components/empty-state';
 import { liveCount, liveScore, setLiveCount } from '../components/live-count';
 import { onlineCardModel } from '../components/online-card';
 import { flagIcon } from '../components/participant-mark';
@@ -107,7 +107,8 @@ export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (i
     grid.hidden = !some; none.hidden = some;
     renderCards(some ? matches : []);
     const html = line ? lineHtml(line) : '';
-    if (html !== drawn) { none.innerHTML = drawn = html; paintEmptyStates(none, ctx.session.profile, ctx.query.features.skins); }
+    const key = emptyKey(html, ctx.session.profile, ctx.query.features.skins);
+    if (key !== drawn) { drawn = key; none.innerHTML = html; paintEmptyStates(none, ctx.session.profile, ctx.query.features.skins); }
     if (held && !$('wl-live').contains(document.activeElement)) $('m-replays-back').focus({ preventScroll: true });
   }
   grid.addEventListener('click', e => {

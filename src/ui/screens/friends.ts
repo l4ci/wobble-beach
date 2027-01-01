@@ -7,7 +7,7 @@ import type { AccountUi } from '../contracts/account';
 import type { ReferralUi } from '../contracts/referral';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
-import { emptyState, paintEmptyStates, type EmptyScene } from '../components/empty-state';
+import { emptyKey, emptyState, paintEmptyStates, type EmptyScene } from '../components/empty-state';
 import { playerRow, rowButton, rowFigure, ROW_ICONS } from '../components/player-row';
 import { headToHeadText } from '../components/profile-card';
 import { friendActionHtml, friendRefusalText } from '../components/friend-action';
@@ -234,8 +234,9 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     body.setAttribute('aria-busy', String(mode === 'wait' || (searching ? s.status === 'loading' : shownTab !== 'invite' && v.status === 'loading')));
     const html = mode === 'wait' ? '' : mode === 'failed' ? `<p class="fr-status" role="status" aria-live="polite">${esc(t('screens.friends.error'))}</p>` : searching ? searchBody(s, v.pending) : friendsBody(mode === 'pitch' ? { ...v, status: 'off' } : v, mode === 'pitch' ? 'friends' : shownTab, confirming, ctx.challenges, !!ctx.live, invitable);
     // Identical markup keeps its nodes (and its drawn wobbles): a background read re-renders the screen.
-    if (shown !== html) {
-      shown = html; listEl.innerHTML = html; keepDots(); drawLooks(searching ? s.players.map(r => r.player) : listed(v, shownTab)); menu.place();
+    const key = emptyKey(html, ctx.session.profile, ctx.query.features.skins);
+    if (shown !== key) {
+      shown = key; listEl.innerHTML = html; keepDots(); drawLooks(searching ? s.players.map(r => r.player) : listed(v, shownTab)); menu.place();
       paintEmptyStates(listEl, ctx.session.profile, ctx.query.features.skins);
     }
     // A button that is still there keeps the focus over a redraw.

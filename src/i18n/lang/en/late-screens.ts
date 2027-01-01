@@ -143,7 +143,7 @@ export const enLateScreens = {
   "screens.friends.retry": "Retry",
   "screens.friends.signin": "Add friends and challenge them to a match. Sign in to start.",
   "screens.friends.signinAction": "Sign in",
-  "screens.friends.empty": "No friends yet. Search for a name above and tap Add friend.",
+  "screens.friends.empty": "No friends yet. Search for a name above.",
   "screens.friends.search.label": "Name or #number",
   "screens.friends.search.clear": "Clear search",
   "screens.friends.search.hint": "Type at least 2 letters, or # and the whole number.",

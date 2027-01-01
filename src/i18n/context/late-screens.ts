@@ -147,7 +147,7 @@ export const ctxLateScreens = {
   'screens.friends.retry': "Button that loads the friends list again after an error. One word, max ~14 characters.",
   'screens.friends.signin': "Pitch on the friends screen for a player who is not signed in: what friends give (add friends, challenge them to a match), then the sign-in button below it. Max ~90 characters.",
   'screens.friends.signinAction': "Button under the friends pitch that opens the sign-in. Max ~20 characters.",
-  'screens.friends.empty': "Empty Friends tab. \"Add friend\" must match screens.friends.add. Max ~80 characters.",
+  'screens.friends.empty': "Empty Friends tab: no friends yet, the search field stands above. Max ~80 characters.",
   'screens.friends.search.label': "Placeholder and accessible name of the player search field on the friends screen (#3067). #number is the player number, for example #1234. A loupe stands beside it, so it needs no word for search. Max ~20 characters.",
   'screens.friends.search.clear': "Accessible name of the X in the player search field: it empties the field. Max ~30 characters.",
   'screens.friends.search.hint': "Line under the search field while the text is too short to search. Max ~70 characters.",

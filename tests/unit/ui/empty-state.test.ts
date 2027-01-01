@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyFigure, emptyState } from '../../../src/ui/components/empty-state';
+import { emptyFigure, emptyKey, emptyState } from '../../../src/ui/components/empty-state';
 import { statsOverviewHtml } from '../../../src/ui/components/stats-overview';
 import { ownSetsHtml } from '../../../src/ui/own-sets';
 import { friendsBody } from '../../../src/ui/screens/friends';
@@ -47,5 +47,15 @@ describe('3253 empty state', () => {
     expect(statsOverviewHtml(none, true)).toContain('id="st-play"');
     expect(statsOverviewHtml(none, false)).not.toContain('id="st-play"');
     expect(ownSetsHtml('signed-out', {} as never, null)).toContain(scene('chest'));
+  });
+});
+
+describe('3253 the key of an empty state', () => {
+  const p = { skin: { id: 'default' }, color: 'Blau' } as Parameters<typeof emptyKey>[1];
+  const empty = emptyState({ scene: 'podium', title: 'x', text: 'y', textClass: 'z' });
+  it('a new outfit changes the key of an empty state, not of other markup', () => {
+    const other = { ...p!, color: 'Orange' as const };
+    expect(emptyKey(empty, p, true)).not.toBe(emptyKey(empty, other, true));
+    expect(emptyKey('<ol></ol>', p, true)).toBe('<ol></ol>');
   });
 });

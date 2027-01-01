@@ -143,7 +143,7 @@ export const esLateScreens = {
   "screens.friends.retry": "Reintentar",
   "screens.friends.signin": "Añade amigos y rétalos a un partido. Inicia sesión para empezar.",
   "screens.friends.signinAction": "Iniciar sesión",
-  "screens.friends.empty": "Aún no tienes amigos. Busca un nombre arriba y toca Añadir amigo.",
+  "screens.friends.empty": "Aún no tienes amigos. Busca un nombre arriba.",
   "screens.friends.search.label": "Nombre o #número",
   "screens.friends.search.clear": "Borrar la búsqueda",
   "screens.friends.search.hint": "Escribe al menos 2 letras, o # y el número completo.",

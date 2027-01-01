@@ -14,7 +14,7 @@ import type { ScreenRouter } from '../router';
 import { beachFigure, beachPicture, paintBeachPictures, lookFigure } from '../components/beach-picture';
 import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
-import { emptyState, paintEmptyStates, type EmptyScene } from '../components/empty-state';
+import { emptyState, type EmptyScene } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
 import { modeName } from '../components/profile-rank';
 import { flagOf } from '../components/slot';
@@ -195,7 +195,9 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
   function part(id: string): (html: string, looks: readonly ResultFigure[], board: string) => void {
     let shown: string | null = null, tab: string | null = null, figures: ResizeObserver | null = null;
     return (html, looks, board) => {
-      const next = JSON.stringify([html, looks, board]);
+      // The picture of an empty state is a beach figure too, and it is the reader's own.
+      const dress = html.includes('empty-scene') ? [look('neutral')] : looks;
+      const next = JSON.stringify([html, dress, board]);
       if (shown === next) return;
       shown = next; figures?.disconnect();
       const host = $(id), active = document.activeElement, focused = host.contains(active) ? active : null;
@@ -205,8 +207,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
       tab = board;
       host.innerHTML = html;
       SCROLLERS.forEach((s, i) => { const scroller = host.querySelector(s); if (scroller) scroller.scrollTop = tops[i]!; });
-      figures = paintBeachPictures(host, looks);
-      paintEmptyStates(host, ctx.session.profile, ctx.query.features.skins);
+      figures = paintBeachPictures(host, dress);
       for (const [target, run] of Object.entries(clicks)) if (html.includes(`id="${target}"`)) host.querySelector(`#${target}`)?.addEventListener('click', run);
       if (focused) ((again && host.querySelector<HTMLElement>(again)) || $('lb-back')).focus({ preventScroll: true });
     };

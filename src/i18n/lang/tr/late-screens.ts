@@ -143,7 +143,7 @@ export const trLateScreens = {
   "screens.friends.retry": "Yeniden dene",
   "screens.friends.signin": "Arkadaş ekle ve onlara maçta meydan oku. Başlamak için giriş yap.",
   "screens.friends.signinAction": "Giriş yap",
-  "screens.friends.empty": "Henüz arkadaşın yok. Yukarıdan bir ad ara ve Arkadaş ekle’ye dokun.",
+  "screens.friends.empty": "Henüz arkadaşın yok. Yukarıdan bir ad ara.",
   "screens.friends.search.label": "Ad veya #numara",
   "screens.friends.search.clear": "Aramayı temizle",
   "screens.friends.search.hint": "En az 2 harf ya da # ve numaranın tamamını yaz.",

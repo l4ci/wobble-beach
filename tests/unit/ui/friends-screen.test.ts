@@ -307,7 +307,7 @@ describe('3180 the Invite tab', () => {
         friends: { view: () => ready(list), refresh: vi.fn(async () => {}) },
         account: { view: { enabled: true, session: { accountId: 'a' } } }, referrals,
       },
-      session: { profile: { id: 'p1' } },
+      session: { profile: { id: 'p1', color: 'Blau', skin: { id: 'default' } } },
       query: { features: { progression: opts.progression ?? true } },
     } as unknown as FriendsPorts;
     const handle = mountFriends(dom.root, ctx);
