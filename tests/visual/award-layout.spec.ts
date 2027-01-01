@@ -62,7 +62,7 @@ for (const [W, H] of [[390, 664], [844, 390]] as const) for (const profiles of [
       const item = document.querySelector('#toast .toast-item'), toast = item && !document.getElementById('toast')!.hidden ? rect(item) : null;
       const body = rect(document.querySelector('#gameover .board-body')!), row = document.querySelector<HTMLElement>('#gameover .go-notice')!;
       // What the scrolling body clips is not on show: only the visible part of a line counts.
-      const covered = toast ? [...document.querySelectorAll('#gameover :is(.go-score, .go-note:not([hidden]), .go-stats, .award), #gameover .board-foot button')].filter(el => {
+      const covered = toast ? [...document.querySelectorAll('#gameover :is(.go-score, .go-note:not([hidden]), .go-facts, .award), #gameover .board-foot button')].filter(el => {
         const r = rect(el), inBody = !!el.closest('.board-body');
         const top = inBody ? Math.max(r.top, body.top) : r.top, bottom = inBody ? Math.min(r.bottom, body.bottom) : r.bottom;
         return bottom > top && toast.top < bottom - 0.5 && toast.bottom > top + 0.5 && toast.left < r.right && toast.right > r.left;
@@ -122,7 +122,7 @@ for (const lang of Object.keys(QUEST_READY_TEXTS) as (keyof typeof QUEST_READY_T
       const title = document.querySelector<HTMLElement>('#toast .toast-item .tt')!, item = document.querySelector('#toast .toast-item')!;
       const toast = rect(item), body = rect(document.querySelector('#gameover .board-body')!), row = rect(document.querySelector('#gameover .go-notice')!);
       const lh = parseFloat(getComputedStyle(title).lineHeight);
-      const covered = [...document.querySelectorAll('#gameover :is(.go-score, .go-note:not([hidden]), .go-stats, .award), #gameover .board-foot button')].filter(el => {
+      const covered = [...document.querySelectorAll('#gameover :is(.go-score, .go-note:not([hidden]), .go-facts, .award), #gameover .board-foot button')].filter(el => {
         const r = rect(el), inBody = !!el.closest('.board-body');
         const top = inBody ? Math.max(r.top, body.top) : r.top, bottom = inBody ? Math.min(r.bottom, body.bottom) : r.bottom;
         return bottom > top && toast.top < bottom - 0.5 && toast.bottom > top + 0.5 && toast.left < r.right && toast.right > r.left;

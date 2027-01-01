@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { resultBodyHtml } from '../../../src/ui/components/result-board';
 import { boardHtml, setBoardTitle } from '../../../src/ui/components/board';
 import { installTextFit } from '../../../src/ui/components/text-fit';
 
@@ -27,13 +28,6 @@ describe('board on the overlay host', () => {
     expect(html).not.toContain('role="dialog"');
     expect(html).toMatch(/<\/section>\s*<\/dialog>$/);
   });
-  it('carries the two result figures before the ribbon only when asked, hidden from assistive technology (#2809)', () => {
-    const base = { id: 'm-r', titleKey: 'screens.go.winner', body: '' } as const;
-    expect(boardHtml(base)).not.toContain('board-figure');
-    const html = boardHtml({ ...base, figures: true });
-    expect(html).toContain('<div class="board-figures" aria-hidden="true"><canvas class="board-figure"></canvas><canvas class="board-figure"></canvas></div>');
-    expect(html.indexOf('board-figures')).toBeLessThan(html.indexOf('ptitle'));
-  });
   it('takes a title text per render: the setter writes the ribbon and drops the static key so a language pass keeps it (T6, T8, T11)', () => {
     const h1 = { textContent: '', removed: [] as string[], removeAttribute(name: string) { this.removed.push(name); } };
     const host = { querySelector: (sel: string) => (sel === '.board > .ptitle > h1' ? h1 : null) } as unknown as HTMLElement;
@@ -48,5 +42,16 @@ describe('board on the overlay host', () => {
     setBoardTitle(host, 'a'); setBoardTitle(host, 'b');
     expect(installTextFit).toHaveBeenCalledExactlyOnceWith(host);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('result body', () => {
+  it('reads picture, score, notice, rewards, folded facts; the figures are hidden from assistive technology (#2809, #3259)', () => {
+    const html = resultBodyHtml({ before: '<i id="b"></i>', notes: '<i id="n"></i>', after: '<i id="a"></i>' });
+    expect(html).toContain('<div class="board-figures" aria-hidden="true"><canvas class="board-figure"></canvas><canvas class="board-figure"></canvas></div>');
+    const order = ['go-stage', 'id="b"', 'go-score', 'go-notice', 'id="n"', 'class="awards"', 'id="a"', 'go-facts-toggle'].map(s => html.indexOf(s));
+    expect(order.every(at => at >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    expect(html).toContain('aria-expanded="false"');
   });
 });
