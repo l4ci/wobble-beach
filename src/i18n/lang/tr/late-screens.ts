@@ -345,7 +345,6 @@ export const trLateScreens = {
   "screens.shop.buying": "Alınıyor…",
   "screens.inv.back": "← Geri",
   "screens.inv.no": "İptal",
-  'screens.inv.pickHint': 'Denemek için dokun',
   "screens.inv.equip": "Kuşan",
   "screens.inv.wearSet": "Seti kuşan",
   "screens.inv.setComplete": "Set tamam",

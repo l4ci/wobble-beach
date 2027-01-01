@@ -196,7 +196,7 @@ for (const viewport of ['320x568', '1280x800']) test(`outside their season only 
   await expect(frame.locator('.inv-set[data-set="snowman"]')).toHaveCount(0);
   await frame.locator('[data-wear-set="elf"]').click();
   await expect(frame.locator('.inv-set[data-set="elf"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+  await expect(frame.locator('#inv-foot')).toBeHidden();
   expect(await frame.locator('#inv-grid').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
 

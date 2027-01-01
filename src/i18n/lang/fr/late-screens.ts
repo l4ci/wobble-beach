@@ -345,7 +345,6 @@ export const frLateScreens = {
   "screens.shop.buying": "Achat…",
   "screens.inv.back": "← Retour",
   "screens.inv.no": "Annuler",
-  'screens.inv.pickHint': 'Touche pour essayer',
   "screens.inv.equip": "Équiper",
   "screens.inv.wearSet": "Équiper l’ensemble",
   "screens.inv.setComplete": "Ensemble complet",

@@ -345,7 +345,6 @@ export const enLateScreens = {
   'screens.shop.buying': "Buying…",
   'screens.inv.back': '← Back',
   'screens.inv.no': 'Cancel',
-  'screens.inv.pickHint': 'Tap to try on',
   'screens.inv.equip': 'Equip',
   'screens.inv.wearSet': 'Wear set',
   'screens.inv.setComplete': 'Set complete',

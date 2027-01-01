@@ -26,14 +26,14 @@ test('main menu and wardrobe draw the gold amount with the same coin icon', asyn
 });
 
 for (const o of OVERLAYS) {
-  test(`${o.id}: gold sits at the header's left, clear of ribbon and close X, and "Rarity" stands in the footer`, async ({ page }) => {
+  test(`${o.id}: gold sits at the header's left, "Rarity" at its right, clear of ribbon and close X`, async ({ page }) => {
     for (const viewport of ['1280x800', '900x600', '844x390', '500x900', '390x844', '320x568']) {
       const frame = await open(page, o.id, viewport);
       const f = await frame.locator(o.card).evaluate((card, free) => {
         const r = (el: Element | null) => { const b = el!.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
         const sheet = r(card.closest('.cardwrap'));
         const area = free ? { l: 0, r: innerHeight > innerWidth ? innerWidth : sheet.l, t: 0, b: innerHeight > innerWidth ? sheet.t : innerHeight } : sheet;
-        return { card: area, gold: r(card.querySelector(':scope > .ov-head > .gold-chip')), help: r(card.querySelector(':scope > .inv-foot .rarity-help .helpbtn')), foot: r(card.querySelector(':scope > .inv-foot')),
+        return { card: area, gold: r(card.querySelector(':scope > .ov-head > .gold-chip')), help: r(card.querySelector(':scope > .ov-head > .rarity-help .helpbtn')),
           ribbon: r(document.querySelector('.cardwrap > .ptitle h1')), close: r(card.querySelector(':scope > .pclose')) };
       }, o.free);
       if (o.free) expect(f.help.r <= f.card.r && f.gold.b <= f.card.b, `${viewport}: the header stays in the free area`).toBe(true);
@@ -41,7 +41,9 @@ for (const o of OVERLAYS) {
       const apart = (a: Box, b: Box) => a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
       const w = f.card.r - f.card.l;
       expect(f.gold.l - f.card.l, `${viewport}: gold at the left`).toBeLessThan(w / 4);
-      expect(f.help.l >= f.foot.l && f.help.r <= f.foot.r && f.help.t >= f.foot.t && f.help.b <= f.foot.b, `${viewport}: rarity help in the footer`).toBe(true);
+      expect(f.card.r - f.help.r, `${viewport}: rarity help at the right`).toBeLessThan(w / 4);
+      expect(Math.abs(f.gold.t + f.gold.b - f.help.t - f.help.b) / 2, `${viewport}: one header row`).toBeLessThan(4);
+      expect(f.help.l - f.gold.r, `${viewport}: not next to each other`).toBeGreaterThan(40);
       for (const [name, box] of [['gold', f.gold], ['help', f.help]] as const) {
         expect(apart(box, f.ribbon), `${viewport}: ${name} clear of the title ribbon`).toBe(true);
         expect(apart(box, f.close), `${viewport}: ${name} clear of the close X`).toBe(true);
@@ -63,11 +65,11 @@ for (const o of OVERLAYS) {
     const button = card.locator('.inv-main');
     await expect(button).toHaveAccessibleName(new RegExp(`, ${tier[rarity]}\\b`));
     await button.click();
-    const footBadge = frame.locator(`${o.card} :is(#inv-foot, .inv-foot) .item-foot-line .rarity-pill`);
+    const footBadge = frame.locator(`${o.card} :is(#inv-foot, .inv-foot) .rarity-pill`);
     await expect(footBadge, 'the footer name keeps its badge').toBeVisible();
     await expect(footBadge).toHaveAccessibleName(tier[rarity]);
     await frame.locator(`${o.card} .rarity-help .helpbtn`).click();
-    await expect(frame.locator(`${o.card} .rarity-help .helppanel`), 'the legend still opens from the footer').toBeVisible();
+    await expect(frame.locator(`${o.card} .rarity-help .helppanel`), 'the legend still opens from the header').toBeVisible();
   });
 
   test(`${o.id}: the legend lists the four tiers without prices or note`, async ({ page }) => {
@@ -77,15 +79,6 @@ for (const o of OVERLAYS) {
     await expect(tip.locator('.rarity-help-row [id^="rarity-filter-name-"]')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
     await expect(tip).not.toContainText('Gold');
     await expect(tip.locator('.rarity-help-note')).toHaveCount(0);
-    // #3262: the panel stands in the footer; the footer's button rules must not paint its switches, or the white "On" stands on white.
-    const fill = (sw: Element) => getComputedStyle(sw).backgroundColor;
-    const first = tip.locator('.swt').first();
-    await expect(first).toHaveAttribute('aria-checked', 'true');
-    const on = await first.evaluate(fill);
-    expect(on, 'the fill of a switched-on switch').not.toMatch(/rgb\(255, 255, 255\)|rgba\(0, 0, 0, 0\)/);
-    await first.click();
-    await expect(first).toHaveAttribute('aria-checked', 'false');
-    await expect.poll(() => first.evaluate(fill), { message: 'on and off differ' }).not.toBe(on);
   });
 
   test(`${o.id}: three columns at 500px so names fit`, async ({ page }) => {
@@ -140,9 +133,9 @@ test('wardrobe title row: keyboard order follows the visual order', async ({ pag
   for (const viewport of ['390x844', '1280x800']) {
     const frame = await open(page, 'wardrobe-title-row-many', viewport);
     await frame.locator('#inv-rarity-help .helpbtn').focus();
-    await page.keyboard.press('Shift+Tab');
-    expect(await frame.locator('body').evaluate(() => document.activeElement?.closest('#inv-grid') !== null), `${viewport}: Shift+Tab leaves the footer filter for the items`).toBe(true);
     await page.keyboard.press('Tab');
-    await expect(frame.locator('#inv-rarity-help .helpbtn'), `${viewport}: Tab returns to the filter`).toBeFocused();
+    expect(await frame.locator('body').evaluate(() => document.activeElement?.closest('#inv-cats') !== null), `${viewport}: Tab leaves the filter for the category chips`).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expect(frame.locator('#inv-rarity-help .helpbtn'), `${viewport}: Shift+Tab returns to the filter`).toBeFocused();
   }
 });

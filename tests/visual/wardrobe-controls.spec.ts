@@ -67,12 +67,12 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(order).toEqual(['inv-pull', 'inv-no', 'inv-buy', 'inv-back']);   // the arrow shows upright only
         await page.locator('#inv-no').focus();
         await page.locator('#inv-no').press('Enter');
-        await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+        await expect(page.locator('#inv-foot')).toBeHidden();
         await expect(initiator).toBeFocused();
         await initiator.press('Enter');
         await page.locator('#inv-buy').focus();
         await page.locator('#inv-buy').press('Enter');
-        await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+        await expect(page.locator('#inv-foot')).toBeHidden();
         await expect(initiator).toBeFocused();
         await back.focus();
         await back.press('Enter');
@@ -102,7 +102,7 @@ for (const [width, height] of [[393, 851], [844, 390]]) {
     await expect(page.locator('#inv-buybar')).toBeVisible();
     await expect(page.locator('#inv-buy')).toBeEnabled();
     await page.locator('#inv-no').tap();
-    await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+    await expect(page.locator('#inv-foot')).toBeHidden();
     await expect(origin).toBeFocused();
     await expect(origin.locator('..')).toHaveClass(/locked/);
     await page.locator('#inv-back').tap();
@@ -131,7 +131,7 @@ test('arrow navigation keeps tile focus after Enter and No @desktop', async ({ p
   await expect(tile).toBeFocused();
   await page.locator('#inv-no').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+  await expect(page.locator('#inv-foot')).toBeHidden();
   await page.waitForTimeout(80);   // negative, real wait for the same 30 ms refocus timer
   await expect(tile).toBeFocused();
 });

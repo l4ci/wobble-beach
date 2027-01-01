@@ -1391,7 +1391,7 @@ test('2687 keyboard and gamepad save, cancel and replace an own set without leav
       if (await page.locator('#inv-buy').isVisible()) { await page.locator('#inv-buy').focus(); await press(); }
       await expect(first).toBeFocused();
       await expect(empty).toHaveCount(left);
-      await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+      await expect(page.locator('#inv-foot')).toBeHidden();
       // A used slot asks; Replace puts the focus back on it.
       await save.focus(); await press(); await press();
       await expect(page.locator('#inv-foot')).toContainText('Replace');
@@ -1416,11 +1416,11 @@ test('2687 an open Sets tab shows the invitation when the first session answer a
     await expect(page.locator('#inv-setsec-own')).toHaveCount(0);
     const set = page.locator('#inv-grid [data-buy-set]').first();
     await set.click();
-    await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
+    await expect(page.locator('#inv-foot')).toBeVisible();
     release();
     await expect(page.locator('[data-own-signin]')).toBeVisible();
     await expect(set).toBeFocused();
-    await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
+    await expect(page.locator('#inv-foot')).toBeVisible();
   } finally { await ctx.close(); }
 });
 

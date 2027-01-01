@@ -88,7 +88,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await expect(page.locator('#inv-buy')).toHaveText(/Anlegen|Equip/);
         expect((await stored(page)).color).toBe('Blau');
         if (mobile) await page.locator('#inv-buy').tap(); else await page.locator('#inv-buy').click();
-        await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+        await expect(page.locator('#inv-foot')).toBeHidden();
         await expect(tile(page, 'Rot')).toHaveAttribute('aria-pressed', 'true');
         await expect.poll(async () => (await stored(page)).color).toBe('Rot');
         await expect.poll(() => canvasHasColor(page, RED)).toBe(true);
@@ -115,7 +115,7 @@ for (const locale of ['de-DE', 'en-US']) {
         expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
         await expect(page.locator('#inv-gold')).toHaveText('130');
         await act(page, '#inv-no');
-        await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+        await expect(page.locator('#inv-foot')).toBeHidden();
         await expect.poll(() => canvasHasColor(page, BLUE)).toBe(true);
         await expect(tile(page, 'Blau')).toHaveAttribute('aria-pressed', 'true');
         await expect(tile(page, 'Pink')).toBeFocused();
@@ -123,7 +123,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await act(page, '.inv-main[data-part="Pink"]');
         await expect.poll(() => canvasHasColor(page, PINK)).toBe(true);
         await act(page, '[data-chip="hair"]');
-        await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+        await expect(page.locator('#inv-foot')).toBeHidden();
         await expect.poll(() => canvasHasColor(page, BLUE)).toBe(true);
         expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);
       });
@@ -134,7 +134,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await act(page, '.inv-main[data-part="Pink"]');
         await expect(page.locator('#inv-buy')).toBeEnabled();
         await act(page, '#inv-buy');
-        await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+        await expect(page.locator('#inv-foot')).toBeHidden();
         await expect(page.locator('#inv-gold')).toHaveText('0');
         await expect(tile(page, 'Pink')).toHaveAttribute('aria-pressed', 'true');
         await expect.poll(async () => (await stored(page)).color).toBe('Pink');
@@ -203,7 +203,7 @@ test('390x844 saved mode Bot vs Bot: the figure keeps the equipped colour (#2965
   await page.locator('[data-chip="color"]').tap();
   await page.locator('.inv-main[data-part="Rot"]').tap();
   await page.locator('#inv-buy').tap();
-  await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+  await expect(page.locator('#inv-foot')).toBeHidden();
   await expect.poll(async () => (await stored(page)).color).toBe('Rot');
   expect(await shows(RED)).toBe(true);
   await page.locator('#inv-back').tap();

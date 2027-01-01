@@ -87,38 +87,26 @@ export interface ItemBarView {
 
 const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
 /**
- * The selected-item bar of the wardrobe (#1683): the name line (name, rarity, price or owned state) a colour strip, and one button row
- * by the footer rule of components/foot-bar.css: Cancel as an icon and the primary button. Earning guidance follows when
- * the price is unaffordable and the profile has bought nothing yet. One markup (this) and one stylesheet (`.item-bar` in
- * profile-credits.css); the screen's footer element carries the `item-bar` class and takes this as its content.
+ * The one selected-item bar of shop and wardrobe (#1683): a colour strip, the name line (name, rarity, price or owned state),
+ * the wardrobe's Cancel and the primary button at the right, plus earning guidance when the price is unaffordable and the profile has bought nothing yet. One markup (this) and one stylesheet (`.item-bar` in profile-credits.css);
+ * the screen's footer element carries the `item-bar` class and takes this as its content.
  */
 export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
   const earningId = v.line.priceShort && v.earning !== false ? `${ids.buy}-earning` : undefined;
   const data = Object.entries(v.button?.data ?? {}).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
   return `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>` +
     `<div class="item-bar-row actions"${idAttr(ids.row)}><div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
-    (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)} data-foot-icon="cancel" title="${esc(t('screens.inv.no'))}"${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') +
+    (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel" data-foot-icon="cancel" title="${esc(t('screens.inv.no'))}"${idAttr(ids.cancel)}${v.cancel ? '' : ' style="visibility:hidden"'}>${esc(t('screens.inv.no'))}</button>` : '') +
     (v.button ? `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` : '') + `</div>` +
     (earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '');
 }
 
-/**
- * Fills the screen's bar element. Its `.rarity-help` is the screen's own side action: it stays first in the bar (it keeps its focus and
- * its open panel), outside the button row, and everything after it is drawn again. Without a view the bar holds only that and the
- * disabled button with the words `idle`, and carries the class `idle`. The strip keeps its sideways scroll across renders.
- */
-export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds, idle: string): void {
+/** Fills the screen's bar element, or hides it (null). The strip keeps its sideways scroll across renders. */
+export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds): void {
   const scroll = bar.querySelector<HTMLElement>(`#${ids.strip}`)?.scrollLeft ?? 0;
-  const html = v ? itemBarHtml(v, ids)
-    : `<div class="item-bar-row actions"><button type="button" class="primary item-bar-buy" disabled>${esc(idle)}</button></div>`;
-  bar.hidden = false;
-  bar.classList.toggle('idle', !v);
+  bar.hidden = !v;
+  bar.innerHTML = v ? itemBarHtml(v, ids) : '';
   bar.classList.toggle('has-strip', !!v && v.strip !== null);
-  const lead = bar.querySelector<HTMLElement>('.rarity-help');
-  if (lead) {
-    for (const node of [...bar.children]) if (node !== lead) node.remove();
-    lead.insertAdjacentHTML('afterend', html);
-  } else bar.innerHTML = html;   // a DOM double of the unit tests has no elements to keep
-  const scrolled = v?.strip !== null ? bar.querySelector<HTMLElement>(`#${ids.strip}`) : null;
-  if (scrolled) scrolled.scrollLeft = scroll;
+  const strip = v?.strip !== null ? bar.querySelector<HTMLElement>(`#${ids.strip}`) : null;
+  if (strip) strip.scrollLeft = scroll;
 }

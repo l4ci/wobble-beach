@@ -349,7 +349,6 @@ export const ctxLateScreens = {
   'screens.shop.buying': "Button label while a purchase waits for the server. Max ~20 characters.",
   'screens.inv.back': 'Back button in the wardrobe; keep the arrow. Max ~12 characters.',
   'screens.inv.no': 'Button that dismisses the wardrobe confirm dialog without applying. Max ~12 characters.',
-  'screens.inv.pickHint': 'Disabled main button of the wardrobe footer while nothing is chosen: a tap on an item tries it on. Max ~26 characters.',
   'screens.inv.equip': 'Primary footer button that wears the previewed owned item. Verb, max ~12 characters.',
   'screens.inv.wearSet': 'Button on a cosmetic-set card in the wardrobe Sets tab: wears every owned part of the set at once (hat, beard, outfit). Verb phrase, max ~18 characters. "Set" is the cosmetic set, not the volleyball set.',
   'screens.inv.setComplete': 'Mark on a wardrobe set card when the player owns every part of the cosmetic set. Max ~16 characters.',

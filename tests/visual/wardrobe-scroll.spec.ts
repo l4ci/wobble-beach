@@ -36,8 +36,8 @@ async function selection(page: Page) {
   return page.evaluate(() => ({
     saved: localStorage.getItem('bv.identities'),
     picked: document.querySelector('.inv-tile.picked .inv-main')?.getAttribute('data-part') ?? null,
-    // #3262: without a pick the bar holds only the filter and the disabled button, so its strip and name line do not exist.
-    preview: document.querySelector('#inv-foot')!.classList.contains('idle'),
+    // #1683: the bar box is hidden and empty without a pick, so its strip and row may not exist.
+    preview: document.querySelector('#inv-foot')!.hasAttribute('hidden'),
     previewName: document.querySelector('#inv-buy-name')?.textContent,
     variants: document.querySelector('#inv-vbar')?.hasAttribute('hidden') ?? true,
     variant: document.querySelector('#inv-vbar .inv-sw.on')?.getAttribute('data-id') ?? null,

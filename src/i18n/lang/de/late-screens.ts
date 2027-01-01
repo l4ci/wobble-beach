@@ -340,7 +340,6 @@ export const deLateScreens = {
   'screens.shop.buying': "Kaufe…",
   'screens.inv.back': '← Zurück',
   'screens.inv.no': 'Abbrechen',
-  'screens.inv.pickHint': 'Antippen zum Anprobieren',
   'screens.inv.equip': 'Anlegen',
   'screens.inv.wearSet': 'Set anlegen',
   'screens.inv.setComplete': 'Set komplett',

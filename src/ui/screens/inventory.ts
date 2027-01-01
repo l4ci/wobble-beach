@@ -56,7 +56,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
         <div class="chip-row inv-cats inv-subcats" id="inv-subcats" data-i18n-aria-label="screens.inv.subcategories" hidden></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
       </div>
-      <div class="inv-foot item-bar" id="inv-foot" hidden><div class="rarity-help" id="inv-rarity-help"></div></div>
+      <div class="inv-foot item-bar" id="inv-foot" hidden></div>
       ${closeButton('inv-back', 'screens.inv.back')}
     </div>`;
 
@@ -353,7 +353,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (cat === SETS_TAB) {
       $('inv-gold').textContent = String(shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
-      renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS, t('screens.inv.pickHint')); footAction = null;
+      renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
       renderChips();
       $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="section-head inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(set => setCardHtml(set)).join('')}`).join('');
       paintEmptyStates($('inv-grid'), p, true);   // the wardrobe is locked where skins are off
@@ -388,7 +388,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       barView = { strip: barTile && variants ? variantBarHtml(barTile, variants, blocked) : null, line, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
       footAction = { id: b.actionId, action: b.action };
     }
-    renderItemBar($('inv-foot'), barView, BAR_IDS, t('screens.inv.pickHint'));
+    renderItemBar($('inv-foot'), barView, BAR_IDS);
     renderChips();
     const none = view.none ?
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
@@ -431,7 +431,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   /** The chosen tile stays whole when the item bar opens, and the list goes back to its place when it closes (#2934). A pulled-up list lowers for a new choice, so the figure can be judged. */
   function followBar(): void {
     if (el.hidden) { browsing = null; barFor = null; return; }
-    const open = $('inv-foot').classList.contains('idle') ? null : selection() ?? picked ?? 'bar';
+    const open = $('inv-foot').hidden ? null : selection() ?? picked ?? 'bar';
     if (open === barFor) return;
     barFor = open;
     if (open) {
@@ -520,7 +520,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const before = columns; columns = getComputedStyle($('inv-grid')).gridTemplateColumns.split(' ').length;
       if (shown) keepPlaceAfterResize(columns !== before);   // Safari reports a turn before the list has its new width; a list that opens starts at the top
     }
-    if (!$('inv-foot').classList.contains('idle')) showChosen();
+    if (!$('inv-foot').hidden) showChosen();
   });
   resizeObserver.observe($('inv-grid'));
   // Tabs and names measured with a fallback font are wrong once the web font arrives.

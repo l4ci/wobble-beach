@@ -131,7 +131,7 @@ test('variant bar stays aligned with its action row and restores its position af
   expect(await geometry()).toEqual(owned);
 });
 
-test('home controls are 32px, the footer buttons 48px and keep their pill shape @desktop @mobile', async ({ page }) => {
+test('home controls are 32px, the buy buttons 48px and keep their pill shape @desktop @mobile', async ({ page }) => {
   // The home's top bar: the profile chip and the rail icons are 32px controls (the Lobby home, #1126, has no sub row).
   const top = await page.locator('#m-profile1, .home-rail button:not([hidden])').evaluateAll(els => els.map(el => (el as HTMLElement).offsetHeight));
   expect(top.length).toBeGreaterThanOrEqual(3);
@@ -141,7 +141,7 @@ test('home controls are 32px, the footer buttons 48px and keep their pill shape 
   await page.click('.inv-main[data-part="herocape"]');
   await expect(page.locator('#inv-buybar')).toBeVisible();
   const buyButtons = await page.locator('#inv-buybar').evaluate(el =>
-    [...el.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => ({
+    [...el.querySelectorAll('button')].filter(b => !b.hidden).map(b => ({
       height: b.getBoundingClientRect().height,
       radius: parseFloat(getComputedStyle(b).borderRadius),
     })),
