@@ -1,5 +1,4 @@
-import { cameraTransform, homeTarget, HOME_BLOB_X, HOME_FIGURE, type HomeViewport, type WardrobeViewport } from '../game/camera';
-import { GROUND } from '../config/constants';
+import { cameraTransform, homeTarget, HOME_BLOB_X, type HomeViewport, type WardrobeViewport } from '../game/camera';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { signpostPlacement, type SignpostPlacement } from '../render/menu-signpost';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
@@ -139,15 +138,6 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const heir = element(next ? '#m-sign-event' : '#m-event');
     (heir && !heir.hidden ? heir : element('#m-playbig'))?.focus();
   }
-  /** Lays the button of the home's wobble (#3262) over the figure of the canvas. Not through `element`: its size must not wake the observer. */
-  function placeFigure(free: HomeViewport, root: HTMLElement): void {
-    const el = document.querySelector<HTMLElement>('#m-figure');
-    if (!el) return;
-    const { s, ox, oy } = cameraTransform(free.width, free.height, homeTarget(HOME_BLOB_X, free));
-    const k = Number.parseFloat(root.style.getPropertyValue('--home-k')) || menuScale(), px = (v: number): string => `${v / k}px`;
-    const { halfWidth, body, below } = HOME_FIGURE;
-    Object.assign(el.style, { left: px(ox + (HOME_BLOB_X - halfWidth) * s), top: px(oy + (GROUND - body) * s), width: px(2 * halfWidth * s), height: px((body + below) * s), bottom: 'auto' });
-  }
   /** The free stage of the Lobby home: below the logo and the top bar, above the box of the row with the event and Again, whose height does not depend on its buttons (#1126, #3080). */
   function homeViewport(): HomeViewport {
     const m = metrics();
@@ -171,7 +161,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const bottom = boxed(rects.quick) ? rects.quick.top - 8 : m.height * 0.7;
     const free: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
     placeSign(rects.sign, free);
-    placeFigure(free, root);
+    void import('./home-figure').then(m => m.placeFigure(free, root, menuScale()));
     // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
     if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = free;
     return free;

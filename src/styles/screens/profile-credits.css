@@ -460,9 +460,6 @@
     .cardwrap > .cv > .item-bar.own-bar{padding-top:4px;padding-bottom:max(6px,var(--safe-area-bottom))}
   }
 
-  /* The filter is the side action of the footer (#3262): a round icon button of the main button's height. */
-  .rarity-help .helpbtn.rarity-filter-trigger{border-radius:50%;background:#fff}
-  .rarity-help .helpbtn.rarity-filter-trigger[aria-expanded=true]{background-color:var(--sun)}
   /* Keep the header's 10px top/bottom clearance and the 6px popup gap; scroll full-size rows on short screens. */
   .rarity-filter{max-height:calc(calc(100 * var(--dvh)) - var(--safe-area-top) - var(--safe-area-bottom) - 80px);overflow-y:auto}
   .rarity-filter .rarity-help-row{min-height:44px;grid-template-columns:auto 1fr auto;gap:10px;margin:12px 0}

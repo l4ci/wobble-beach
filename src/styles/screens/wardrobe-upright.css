@@ -47,3 +47,6 @@
     #m-inventory:not(.inv-tall) > .cat-nav{margin-right:calc(var(--bar-right) - var(--inv-pad))}
   }
   @media (prefers-reduced-motion:reduce){.inv-pull svg{transition:none}}
+  /* The filter is the side action of the footer (#3262): a round icon button of the main button's height. */
+  .rarity-help .helpbtn.rarity-filter-trigger{border-radius:50%;background:#fff}
+  .rarity-help .helpbtn.rarity-filter-trigger[aria-expanded=true]{background-color:var(--sun)}

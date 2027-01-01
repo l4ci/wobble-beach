@@ -12,6 +12,8 @@
   .duo-strip .play-board.strip-wide{right:12px}
   /* Its close button stands out over the edge: 2px lower, so it starts below the bar too. */
   .duo-strip .play-board .pclose{margin-top:2px}
+  /* Two rows of tiles 4px lower win back the 8px of the top padding (#3253), so the board starts below the bar. */
+  .duo-strip .play-board{--tile-h:88px}
   /* The tiles of the open tab: every tab has the height of the fullest one, so the panel never moves. */
   .play-tiles{--accent:#1673c4;position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:var(--gap);height:calc(var(--rows) * var(--tile-h) + (var(--rows) - 1) * var(--gap))}
   .play-tiles[hidden]{display:none}

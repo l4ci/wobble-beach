@@ -116,6 +116,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-gold', 'gold balance, opens the wardrobe New tab', ['gold-chip'], ['home-profile']),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'gold chip note: gold waiting to be booked (#1346)', ['gold-pending'], ['home-gold-pending']),
   at(`${U}main-menu.ts`, 'control:button#m-figure', 'the wobble on the beach, opens the wardrobe', ['wobble-button', 'wobble-absent'], ['home-profile', 'home-guest']),
+  at(`${U}home-figure.ts`, 'ui-module', 'fills the wobble button of home after load', ['wobble-button', 'wobble-absent'], ['home-profile', 'home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),
