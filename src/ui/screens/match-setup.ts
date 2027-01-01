@@ -5,7 +5,7 @@ import { rulesChoices, speedChoices } from '../components/rule-controls';
 import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
 import { foldHtml } from '../components/fold';
 import { mountSummaryFold } from '../components/summary-fold';
-import { rulesLine } from '../components/rule-pills';
+import { rulesLine } from '../components/rules-line';
 import { mountSetupCourt, setupCourtHtml } from '../components/setup-court';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';

@@ -156,6 +156,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}fold.ts`, 'control:button.menu-card', 'rules line that opens and closes', ['rules-folded', 'regular-rules'], ['setup-bot']),
   at(`${C}summary-fold.ts`, 'ui-module', 'line that names the rules', ['rules-summary'], ['setup-custom-rules']),
   at(`${C}setup-court.ts`, 'ui-module', 'court with both players', ['rules-folded'], ['setup-bot']),
+  at(`${C}rules-line.ts`, 'ui-module', 'the rules that apply now in one line', ['rules-folded'], ['setup-bot']),
   at(`${U}match-setup.ts`, 'control:button#pf-edit1', 'profile slot button', ['profile-slot'], ['setup-bot']),
   at(`${U}match-setup.ts`, 'control:input#n-name1', 'name field', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),
   at(`${U}match-setup.ts`, 'control:button#n-rnd1', 'random-name button', ['guest-slot', 'slots'], ['setup-bot', 'setup-local-two']),

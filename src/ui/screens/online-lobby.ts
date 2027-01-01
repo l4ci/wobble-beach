@@ -13,24 +13,22 @@ import { applyI18n } from '../i18n-dom';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
 import { tabRow } from '../components/tab-row';
-import { beachPart, beachPicture } from '../components/beach-picture';
+import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
 import { defaultSkinRef } from '../../config/skin';
-import { COLORS, DEFAULT_COLOR } from '../../data/colors';
+import { DEFAULT_COLOR } from '../../data/colors';
 import { visibleFeatures } from '../../profile/features';
-import type { ResultFigure } from '../../render/skins/item-image';
 import type { SessionView } from '../context';
 
 const HTML = `<div id="m-online" class="cv menu-style" hidden>
     ${closeButton('ol-back', 'menu.back')}
-    <div id="ol-tabs"></div>
+    <div id="ol-tabs" data-pad-tabs></div>
+    <div class="ol-pic" id="ol-pic" aria-hidden="true"></div>
     <div role="tabpanel" class="ol-panel" id="ol-create-card" aria-labelledby="ol-tab-create">
-      <div class="ol-pic" id="ol-pic-create" aria-hidden="true"></div>
       ${ruleControlsHtml('ol-', 'olcu-')}
       <span id="ol-rows-end" hidden></span>
       <button class="btn ol-team" id="ol-team" data-i18n="online.create.team"></button>
     </div>
     <div role="tabpanel" class="ol-panel" id="ol-join-card" aria-labelledby="ol-tab-join" hidden>
-      <div class="ol-pic" id="ol-pic-join" aria-hidden="true"></div>
       <p class="ol-lead" id="ol-lead" data-i18n="online.join.lead"></p>
       <div class="ol-code-row"><input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="online.join.codePlaceholder" data-i18n-aria-label="online.join.codeAria" aria-describedby="ol-lead">
       <button class="btn primary" id="ol-join" data-i18n="online.join.go" disabled></button></div>
@@ -70,16 +68,15 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const drawSpectators = ctx.spectators?.mountRow($('ol-rows-end'), render);
   // Two ways, one at a time (#3257). The tab is a choice of this visit and is stored nowhere.
   let tab: Way = 'create';
-  const pictures = { create: beachPart($('ol-pic-create')), join: beachPart($('ol-pic-join')) };
+  const picture = beachPart($('ol-pic'));
   function drawWay(): void {
     tabRow($('ol-tabs'), WAYS.map(id => ({ id, label: t(`online.${id}.title`), elId: `ol-tab-${id}`, controls: `ol-${id}-card` })), tab, id => { tab = id as Way; render(); });
-    $('ol-tabs').setAttribute('data-pad-tabs', '');
     for (const id of WAYS) $(`ol-${id}-card`).hidden = id !== tab;
     $('ol-go').hidden = tab !== 'create';
     if (el.hidden) return;
     const skins = visibleFeatures(ctx.session).skins, me = ctx.session.profile;
-    const look: ResultFigure = { skin: (skins && me?.skin) || defaultSkinRef(), fill: COLORS[me?.color ?? DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects: skins };
-    pictures[tab](beachPicture({ frame: 'scene', sky: 'online', motif: tab === 'create' ? 'cup' : 'mailbox', figures: 1, className: 'ol-scene' }), [look]);
+    picture(beachPicture({ frame: 'scene', sky: 'online', motif: tab === 'create' ? 'cup' : 'mailbox', figures: 1, className: 'ol-scene' }),
+      [profileFigure({ skin: (skins && me?.skin) || defaultSkinRef(), color: me?.color ?? DEFAULT_COLOR }, 'neutral', skins)]);
   }
 
   /** Picks rebuild the controls; keep keyboard/pad focus on the same control. */

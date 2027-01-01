@@ -3,6 +3,7 @@
   .ol-panel{display:flex;flex-direction:column;gap:var(--space-2)}
   .ol-panel[hidden]{display:none}
   .ol-team{align-self:center;min-height:44px}
+  .ol-pic{margin-bottom:var(--space-2)}
   .ol-scene{--fig:74px;height:104px;border:3px solid var(--ink);border-radius:var(--card-corner)}
   .ol-scene .beach-figure{left:calc(50% - 104px);bottom:9px}
   .ol-lead{margin:0;text-align:center;font:600 var(--text-small)/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-wrap:balance}
