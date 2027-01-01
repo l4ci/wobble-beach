@@ -36,7 +36,8 @@ async function openReplays(page: Page, lang: string, replays = REPLAYS): Promise
   // A row draws its two figures once it comes into view.
   for (const row of await page.locator('#replays-list .rp-two').all()) await row.scrollIntoViewIfNeeded();
   await expect(page.locator('#replays-list canvas:not([data-ready])')).toHaveCount(0);
-  await page.locator('#replays-list article').first().evaluate(el => el.scrollIntoView({ block: 'end' }));
+  // Back to the top, where the checks start. The empty list has no card.
+  if (Object.keys(replays).length) await page.locator('#replays-list article').first().evaluate(el => el.scrollIntoView({ block: 'end' }));
   await page.evaluate(() => document.fonts.ready);
 }
 
