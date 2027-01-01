@@ -77,6 +77,15 @@ for (const o of OVERLAYS) {
     await expect(tip.locator('.rarity-help-row [id^="rarity-filter-name-"]')).toHaveText(['Kiesel', 'Muschel', 'Seestern', 'Perle']);
     await expect(tip).not.toContainText('Gold');
     await expect(tip.locator('.rarity-help-note')).toHaveCount(0);
+    // #3262: the panel stands in the footer; the footer's button rules must not paint its switches, or the white "On" stands on white.
+    const fill = (sw: Element) => getComputedStyle(sw).backgroundColor;
+    const first = tip.locator('.swt').first();
+    await expect(first).toHaveAttribute('aria-checked', 'true');
+    const on = await first.evaluate(fill);
+    expect(on, 'the fill of a switched-on switch').not.toMatch(/rgb\(255, 255, 255\)|rgba\(0, 0, 0, 0\)/);
+    await first.click();
+    await expect(first).toHaveAttribute('aria-checked', 'false');
+    await expect.poll(() => first.evaluate(fill), { message: 'on and off differ' }).not.toBe(on);
   });
 
   test(`${o.id}: three columns at 500px so names fit`, async ({ page }) => {

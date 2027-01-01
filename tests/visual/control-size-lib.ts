@@ -45,7 +45,8 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.
  *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport. */
-export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
+export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' | 'scene'; reason: string }[] = [
+  { selector: '#m-figure', height: 'scene', reason: 'the wobble on the home beach (#3262): the button is the figure itself, so its height follows the camera; only the height is free' },
   { selector: '#ob-rnd', height: 36, reason: 'onboarding dice beside the name input (#2317): its 36px box plus the 4px chip ledge spans the 40px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, .inv-sw)', height: 44, reason: 'round edge buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
   { selector: '#inv-rarity-help > .helpbtn, .cardwrap > .cv > .item-bar button:not(.inv-sw)', height: 'ctl-h', reason: 'the wardrobe footer (#3262): filter, Cancel and the main button have the footer height, 48px and 40px on low sideways windows (foot-bar.css)' },
@@ -137,6 +138,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
     const expectedHeight = (el: Element): number => {
       const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight, z = zoomOf(el);
       // A scaled control may grow, never drop below the shared 32px (times the menu zoom; the probe is measured in window pixels already).
+      if (own === 'scene') return el.getBoundingClientRect().height;
       return own === 'ctl-h' ? Math.max(controlHeight * z, ctlHeight(el)) : own * z;
     };
     /** A transparent border around a fill that ends inside it is touch area, not size: the achievements filter on touch (#3088). */

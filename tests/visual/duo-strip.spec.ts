@@ -94,6 +94,47 @@ test.describe('iPhone Duo strip (#3264)', () => {
     }
   });
 
+  /** Every control, tab, title and tile whose visible part reaches into the strip above `STRIP_TOP`. */
+  const underBar = (page: Page) => page.evaluate(([left, top]) => [...document.querySelectorAll('button, [role=tab], input, select, a[href], h1, h2, h3, .ptitle, .inv-tile')]
+    .filter(el => {
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+      const box = el.getBoundingClientRect();
+      let { left: x0, right: x1, top: y0, bottom: y1 } = box;
+      for (let a = el.parentElement; a; a = a.parentElement) {
+        if (getComputedStyle(a).overflow === 'visible') continue;
+        const r = a.getBoundingClientRect();
+        x0 = Math.max(x0, r.left); x1 = Math.min(x1, r.right); y0 = Math.max(y0, r.top); y1 = Math.min(y1, r.bottom);
+      }
+      return x1 > x0 && y1 > y0 && x1 > left && y0 < top;
+    }).map(el => el.id || el.getAttribute('data-part') || el.className), [STRIP_LEFT - 2, STRIP_TOP]);
+
+  // The system bar grows to y 252 while another app shows an activity (#3262).
+  test('menu panels: no button, tab, title or tile stands under the system bar at its full length', async ({ page }) => {
+    await boot(page);
+    const clear = async (name: string) => expect.poll(() => underBar(page), { message: name }).toEqual([]);
+    const open = async (path: string, panel: string) => {
+      await page.evaluate(hash => { location.hash = hash; }, `#${path}`);
+      await expect(page.locator(panel)).toBeVisible();
+      await clear(path);
+    };
+    await open('/play', '#m-sub .play-board');
+    for (const [path, panel] of [['/settings', '#m-settings'], ['/quests', '#m-quests-screen'], ['/profile', '#m-profile'], ['/me', '#m-me'], ['/profile/new', '#m-newprofile'], ['/watch', '#m-replays'], ['/credits', '#m-credits'], ['/feedback', '#m-feedback'], ['/career', '#m-career'], ['/play/2v2', '#m-team']] as const) {
+      await open(path, panel);
+    }
+    await open('/', '#m-playbig');
+    await page.click('#m-news-icon');
+    await expect(page.locator('#m-news')).toBeVisible();
+    await clear('news');
+    await open('/inventory', '#m-inventory');
+    for (const tall of [false, true]) {
+      if (tall) await page.click('.inv-pull');
+      for (const tab of ['color', 'sets', 'head-top']) {
+        await page.click(`#inv-cats [data-chip="${tab}"]`);
+        await clear(`wardrobe ${tab}, ${tall ? 'pulled up' : 'lowered'}`);
+      }
+    }
+  });
+
   for (const screen of OTHERS) {
     test(`${screen.width}x${screen.height} has no strip: the cog, the panel and the jump button stand as before`, async ({ page }) => {
       await boot(page, screen);

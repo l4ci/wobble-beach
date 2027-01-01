@@ -14,7 +14,7 @@
     #m-inventory .inv-subcats{margin-right:var(--inv-edge);padding-inline:3px}
     #m-inventory > .inv-foot{grid-area:2/2;margin-inline:0;padding-inline:3px var(--inv-edge)}
     /* The panel stands at the screen's right edge: the rarity legend opens to the left of its button (#3262). */
-    #m-inventory > .inv-foot .rarity-help .helppanel{left:auto;right:0;translate:none}
+    #m-inventory > .inv-foot .rarity-help .helppanel{left:0;right:auto}
     #m-inventory > .ov-head{top:-20px;right:calc(52px + var(--safe-area-right))}
   }
   /* Too narrow for the ribbon between gold and X: they stand on the edge alone, and the list gets the room. */

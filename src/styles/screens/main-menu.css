@@ -84,7 +84,8 @@
   /* The wobble as a button (#3262): app/menu-scene-layout.ts lays it over the figure; the values here stand in where no scene runs. */
   .home-figure{position:absolute;left:calc(50% - 54px);bottom:calc(var(--nav-h) + 80px);width:108px;height:120px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:18px;background:none;color:var(--ink);cursor:pointer}
   .home-figure[hidden]{display:none}
-  .home-figure>span{position:absolute;right:0;top:0;display:flex;padding:6px;border:2px solid var(--ink);border-radius:50%;background:#fff;box-shadow:0 2px 0 var(--ink)}
+  .home-figure>span{position:absolute;left:80%;bottom:88%;pointer-events:auto;display:flex;padding:6px;border:2px solid var(--ink);border-radius:50%;background:#fff;box-shadow:0 2px 0 var(--ink)}
+  .home-figure>span::after{content:"";position:absolute;inset:-7px;border-radius:50%}   /* the pencil's own 44px touch area */
   .home-figure svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
   .home-figure:is(:active,.pressed)>span{transform:translateY(2px);box-shadow:none}
   .home-figure:focus-visible{outline:3px solid var(--ink);outline-offset:0}

@@ -56,7 +56,7 @@ const HTML = `<div id="m-inventory" class="cv" hidden>
         <div class="chip-row inv-cats inv-subcats" id="inv-subcats" data-i18n-aria-label="screens.inv.subcategories" hidden></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
       </div>
-      <div class="inv-foot item-bar" id="inv-foot" hidden><div class="item-bar-row actions"><div class="rarity-help" id="inv-rarity-help"></div></div></div>
+      <div class="inv-foot item-bar" id="inv-foot" hidden><div class="rarity-help" id="inv-rarity-help"></div></div>
       ${closeButton('inv-back', 'screens.inv.back')}
     </div>`;
 

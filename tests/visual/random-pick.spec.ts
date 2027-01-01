@@ -101,6 +101,34 @@ test.describe('main menu reroll targets @desktop', () => {
     await clickScene(page, await menuBallPoint(page));
     expect((await stored(page)).ball, 'flag off: nothing changes').toBe(before);
   });
+  test('the pencil and Enter open the wardrobe without a new colour; sideways a quick second tap keeps it open', async ({ page }) => {
+    await boot(page, { colorRandom: true });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => window.__tick(5));
+    const first = (await stored(page)).color;
+    for (const open of [() => page.click('#m-figure > span'), async () => { await page.focus('#m-figure'); await page.keyboard.press('Enter'); }]) {
+      await open();
+      await expect(page.locator('#m-inventory')).toBeVisible();
+      expect((await stored(page)).color).toBe(first);
+      await page.click('#inv-back');
+      await page.evaluate(() => window.__tick(5));
+    }
+    // The figure has made its entrance before its place is read.
+    await expect.poll(() => page.evaluate(() => {
+      window.__tick(2);
+      document.getAnimations().forEach(a => { try { a.finish(); } catch { /* endless */ } });
+      const r = document.querySelector('#m-figure')!.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')?.id;
+    })).toBe('m-figure');
+    const box = (await page.locator('#m-figure').boundingBox())!, x = box.x + box.width / 4, y = box.y + box.height / 2;
+    await page.mouse.click(x, y);
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    expect(box.y + box.height, 'the sideways window').toBeLessThan(390);
+    await page.mouse.click(x, y);
+    await expect(page.locator('#m-inventory')).toBeVisible();
+    expect((await stored(page)).color, 'the tap on the figure still rolls').not.toBe(first);
+  });
+
   test('click on the menu ball rerolls the ball, a click on the wobble the colour and opens the wardrobe', async ({ page }) => {
     await boot(page, { ball: 'ball:white', ballRandom: true, colorRandom: true });
     const first = await stored(page);

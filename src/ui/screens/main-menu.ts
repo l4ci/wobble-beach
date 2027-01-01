@@ -569,9 +569,20 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     ctx.actions.openInventory();
   }
   $('m-inv1').addEventListener('click', openWardrobe);
-  // The wobble on the beach (#3262). A tap on it still picks a new Random colour (#577), which the wardrobe then shows.
-  $('m-figure').addEventListener('click', () => {
-    if (ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color');
+  /** Sideways a tap beside the panel closes the wardrobe, and the figure's place is beside it: a quick second tap there is not one. */
+  function guardSecondTap(box: DOMRect): void {
+    const guard = (p: PointerEvent): void => {
+      if (p.clientX >= box.left && p.clientX <= box.right && p.clientY >= box.top && p.clientY <= box.bottom) p.stopPropagation();
+    };
+    window.addEventListener('pointerdown', guard, true);   // before the wardrobe's own listener on the document
+    setTimeout(() => window.removeEventListener('pointerdown', guard, true), 500);
+  }
+  // The wobble on the beach (#3262). A tap on the figure itself still picks a new Random colour (#577), which the wardrobe then shows;
+  // the pencil, Enter and the gamepad (a click without a pointer, `detail` 0) only open.
+  $('m-figure').addEventListener('click', e => {
+    const tapped = e.detail > 0 && !(e.target as Element).closest('span');
+    if (tapped && ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color');
+    if (tapped && innerWidth > innerHeight) guardSecondTap($('m-figure').getBoundingClientRect());
     el.dataset.returnFocus = 'm-figure'; openWardrobe();
   });
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
