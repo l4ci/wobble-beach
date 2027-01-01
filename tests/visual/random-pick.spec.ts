@@ -1,7 +1,5 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
-import { GROUND } from '../../src/config/constants';
-import { HOME_BLOB_X } from '../../src/game/camera';
 import { homeLayout } from './home-scene';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
@@ -27,10 +25,6 @@ async function boot(page: Page, extra: Record<string, unknown> = {}) {
 async function menuBallPoint(page: Page) {
   const prop = (await homeLayout(page)).placement, v = prop.transform!;
   return { x: prop.ball.x * v.s + v.ox, y: prop.ball.y * v.s + v.oy };
-}
-async function blobPoint(page: Page) {
-  // The home shows blob 0 in the middle of the field (HOME_BLOB_X), drawn through the home camera.
-  return page.evaluate(({ ground, x }) => { const v = window.__wbDebug!.sceneView(); return { x: x * v.s + v.ox, y: (ground - 31) * v.s + v.oy }; }, { ground: GROUND, x: HOME_BLOB_X });
 }
 /** Clicks the free scene, not a control. The page handles the click through the document pointerdown listener. */
 const clickScene = async (page: Page, p: { x: number; y: number }) => { await page.mouse.click(p.x, p.y); await page.evaluate(() => window.__tick(2)); };
@@ -107,7 +101,7 @@ test.describe('main menu reroll targets @desktop', () => {
     await clickScene(page, await menuBallPoint(page));
     expect((await stored(page)).ball, 'flag off: nothing changes').toBe(before);
   });
-  test('click on the menu ball rerolls the ball, a click on blob 0 the colour', async ({ page }) => {
+  test('click on the menu ball rerolls the ball, a click on the wobble the colour and opens the wardrobe', async ({ page }) => {
     await boot(page, { ball: 'ball:white', ballRandom: true, colorRandom: true });
     const first = await stored(page);
     expect(first).toMatchObject({ ballRandom: true, colorRandom: true });
@@ -115,7 +109,8 @@ test.describe('main menu reroll targets @desktop', () => {
     await expect.poll(async () => (await stored(page)).ball).not.toBe(first.ball);
     const afterBall = await stored(page);
     expect(afterBall.color).toBe(first.color);
-    await clickScene(page, await blobPoint(page));
+    await page.click('#m-figure');
+    await expect(page.locator('#m-inventory')).toBeVisible();
     await expect.poll(async () => (await stored(page)).color).not.toBe(afterBall.color);
     expect((await stored(page)).ball).toBe(afterBall.ball);
   });

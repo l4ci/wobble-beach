@@ -55,7 +55,7 @@ for (const [width, height, idle, bar, pulled] of [[390, 844, 9, 6, 12], [390, 66
     await expect(tall(page)).toHaveCount(0);
 
     await page.locator('#inv-grid .inv-main').first().click();
-    if (!await page.locator('#inv-foot').isVisible()) await page.locator('#inv-grid .inv-main').nth(1).click();
+    if (await page.locator('#inv-foot.idle').count()) await page.locator('#inv-grid .inv-main').nth(1).click();
     expect((await measure(page)).whole).toBeGreaterThanOrEqual(bar);
     for (const tab of ['head-top', 'color', 'ball', 'sets']) {
       await pickTab(page, tab);
@@ -71,8 +71,8 @@ for (const [width, height, idle, bar, pulled] of [[390, 844, 9, 6, 12], [390, 66
       const box = (await button.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
     }
-    // The filter and the buttons of the bar have the common 40px; touch-hit-areas.spec.ts checks their 44px touch area (#3078).
-    for (const button of await page.locator('#m-inventory .rarity-filter-trigger:visible, #inv-foot button:not(.inv-sw):visible').all()) expect((await button.boundingBox())!.height).toBeCloseTo(40, 0);
+    // The filter and the buttons of the footer have its 48px (#3262).
+    for (const button of await page.locator('#m-inventory .rarity-filter-trigger:visible, #inv-foot button:not(.inv-sw):visible').all()) expect((await button.boundingBox())!.height).toBeCloseTo(48, 0);
   });
 }
 
@@ -85,11 +85,11 @@ test('a choice lowers the pulled-up list; Cancel, Buy and Equip bring it back to
     const before = await measure(page);
     await page.locator('#inv-grid .inv-tile.locked .inv-main[data-part="wizard"]').or(page.locator('#inv-grid .inv-main[data-part="wizard"]')).first().click();
     await expect(tall(page)).toHaveCount(0);
-    await expect(page.locator('#inv-foot')).toBeVisible();
+    await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
     return before;
   };
   const back = async (before: Awaited<ReturnType<typeof measure>>) => {
-    await expect(page.locator('#inv-foot')).toBeHidden();
+    await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
     await expect(tall(page)).toHaveCount(1);
     expect((await measure(page)).scroll).toBeCloseTo(before.scroll, 0);
   };
@@ -117,7 +117,7 @@ test('an owned item with colours: Cancel and Equip bring the pulled-up list back
   for (const button of ['#inv-no', '#inv-buy']) {
     const scroll = await chooseColour();
     await page.click(button);
-    await expect(page.locator('#inv-foot'), button).toBeHidden();
+    await expect(page.locator('#inv-foot'), button).toHaveClass(/\bidle\b/);
     await expect(tall(page), button).toHaveCount(1);
     expect((await measure(page)).scroll, button).toBeCloseTo(scroll, 0);
     await expect(tile, button).toBeFocused();
@@ -125,14 +125,14 @@ test('an owned item with colours: Cancel and Equip bring the pulled-up list back
   // Another category closes the bar, too, but the list has no place to go back to there: it stays low.
   await chooseColour();
   await page.click('#inv-cats [data-chip="mouth"]');
-  await expect(page.locator('#inv-foot')).toBeHidden();
+  await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
   await expect(tall(page)).toHaveCount(0);
 });
 
 test('a drag inside the open rarity filter leaves the sheet alone and its switches keep their clicks @desktop', async ({ page }) => {
   await open(page, 390, 844);
   await page.click('.rarity-filter-trigger');
-  const panel = page.locator('.ov-head .helppanel'), toggle = panel.getByRole('switch').first();
+  const panel = page.locator('#inv-foot .helppanel'), toggle = panel.getByRole('switch').first();
   await expect(panel).toBeVisible();
   const { sheet } = await measure(page), box = (await toggle.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 30); await page.mouse.move(x, y + 60);

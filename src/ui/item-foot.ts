@@ -86,28 +86,28 @@ export interface ItemBarView {
 }
 
 const idAttr = (key: string | undefined) => key ? ` id="${key}"` : '';
-/** The bar's parts: `before` and `after` stand around the screen's own side action in the button row. */
-function itemBarParts(v: ItemBarView, ids: ItemBarIds): { before: string; after: string; earning: string } {
+/** The bar's parts: the colour strip, then `before` and `after` around the screen's own side action in the button row. */
+function itemBarParts(v: ItemBarView, ids: ItemBarIds): { strip: string; before: string; after: string; earning: string } {
   const earningId = v.line.priceShort && v.earning !== false ? `${ids.buy}-earning` : undefined;
   const data = Object.entries(v.button?.data ?? {}).map(([key, value]) => ` data-${key}="${esc(value)}"`).join('');
   const no = esc(t('screens.inv.no'));
   return {
-    before: `<div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>` +
-      `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>`,
+    strip: `<div class="item-bar-strip" role="group" aria-label="${esc(v.stripLabel ?? t('screens.shop.colors'))}"${idAttr(ids.strip)}${v.strip === null ? ' hidden' : ''}>${v.strip ?? ''}</div>`,
+    before: `<div class="item-foot-line"${idAttr(ids.line)}>${itemFootLineHtml(v.line, ids)}</div>`,
     after: (ids.cancel && v.cancel !== undefined ? `<button type="button" class="item-bar-cancel"${idAttr(ids.cancel)} data-foot-icon="cancel" title="${no}"${v.cancel ? '' : ' style="visibility:hidden"'}>${no}</button>` : '') +
       (v.button ? `<button type="button" class="primary item-bar-buy"${idAttr(ids.buy)}${earningId ? ` aria-describedby="${earningId}"` : ''}${data}${v.button.disabled ? ' disabled' : ''}>${esc(v.button.label)}</button>` : ''),
     earning: earningId ? `<p class="item-bar-earning" id="${earningId}">${esc(t('screens.shop.earning', { n: FIRST_WIN_GOLD }))}</p>` : '',
   };
 }
 /**
- * The selected-item bar of the wardrobe (#1683): the name line (name, rarity, price or owned state), a colour strip, and one button row
+ * The selected-item bar of the wardrobe (#1683): the name line (name, rarity, price or owned state) over a colour strip and one row
  * by the footer rule of components/foot-bar.css: the screen's side action, Cancel and the primary button. Earning guidance follows when
  * the price is unaffordable and the profile has bought nothing yet. One markup (this) and one stylesheet (`.item-bar` in
  * profile-credits.css); the screen's footer element carries the `item-bar` class and takes this as its content.
  */
 export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
   const p = itemBarParts(v, ids);
-  return `<div class="item-bar-row actions"${idAttr(ids.row)}>${p.before}${p.after}</div>${p.earning}`;
+  return p.strip + `<div class="item-bar-row actions"${idAttr(ids.row)}>${p.before}${p.after}</div>${p.earning}`;
 }
 
 /**
@@ -123,8 +123,9 @@ export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: Item
   bar.classList.toggle('has-strip', !!v && v.strip !== null);
   if (lead && row) {
     const p = v ? itemBarParts(v, ids)
-      : { before: '', after: `<button type="button" class="primary item-bar-buy" disabled>${esc(idle ?? '')}</button>`, earning: '' };
+      : { strip: '', before: '', after: `<button type="button" class="primary item-bar-buy" disabled>${esc(idle ?? '')}</button>`, earning: '' };
     for (const node of [...row.children, ...bar.children]) if (node !== lead && node !== row) node.remove();
+    row.insertAdjacentHTML('beforebegin', p.strip);
     lead.insertAdjacentHTML('beforebegin', p.before);
     lead.insertAdjacentHTML('afterend', p.after);
     row.insertAdjacentHTML('afterend', p.earning);

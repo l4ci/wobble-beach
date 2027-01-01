@@ -752,7 +752,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     await first.locator('[data-chip="ball"]').click();
     await expect(first.locator('#inv-gold')).toHaveText('350');
     await first.locator('.inv-main[data-part="ball:swirl"]').click();
-    await expect(first.locator('#inv-buy-price')).toContainText('40');
+    await expect(first.locator('#inv-buy')).toContainText('40');
     const preview = await first.evaluate(() => {
       const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].collection;
     });
@@ -1390,7 +1390,7 @@ test('2687 keyboard and gamepad save, cancel and replace an own set without leav
       if (await page.locator('#inv-buy').isVisible()) { await page.locator('#inv-buy').focus(); await press(); }
       await expect(first).toBeFocused();
       await expect(empty).toHaveCount(left);
-      await expect(page.locator('#inv-foot')).toBeHidden();
+      await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
       // A used slot asks; Replace puts the focus back on it.
       await save.focus(); await press(); await press();
       await expect(page.locator('#inv-foot')).toContainText('Replace');
@@ -1415,11 +1415,11 @@ test('2687 an open Sets tab shows the invitation when the first session answer a
     await expect(page.locator('#inv-setsec-own')).toHaveCount(0);
     const set = page.locator('#inv-grid [data-buy-set]').first();
     await set.click();
-    await expect(page.locator('#inv-foot')).toBeVisible();
+    await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
     release();
     await expect(page.locator('[data-own-signin]')).toBeVisible();
     await expect(set).toBeFocused();
-    await expect(page.locator('#inv-foot')).toBeVisible();
+    await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
   } finally { await ctx.close(); }
 });
 

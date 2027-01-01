@@ -76,7 +76,8 @@ for (const locale of LANGS) for (const state of ['affordable', 'unaffordable'] a
       const buy = document.getElementById('inv-buy')!, cancel = document.getElementById('inv-no')!, a = cancel.getBoundingClientRect(), b = buy.getBoundingClientRect(), css = getComputedStyle(cancel), main = getComputedStyle(buy);
       return {
         order: a.right <= b.left, line: Math.abs(a.top - b.top) < 1, dom: !!(cancel.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING), visible: a.left >= 0 && b.right <= innerWidth, cut: [buy, cancel].some(el => el.scrollWidth > el.clientWidth + 1),
-        same: (['fontSize', 'borderTopWidth', 'boxShadow', 'height'] as const).filter(key => css[key] !== main[key]), fill: css.backgroundColor,
+        // Cancel is an icon since #3262, so it has no text size to compare.
+        same: (['borderTopWidth', 'boxShadow', 'height'] as const).filter(key => css[key] !== main[key]), fill: css.backgroundColor,
       };
     });
     expect(facts, size).toEqual({ order: true, line: true, dom: true, visible: true, cut: false, same: [], fill: 'rgb(255, 255, 255)' });

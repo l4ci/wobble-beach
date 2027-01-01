@@ -80,10 +80,10 @@ for (const touch of [false, true]) {
     expect(await page.evaluate(() => window.__wbDebug!.sceneView())).toEqual(backView);
     expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(saved);
     await open(page, touch);
-    await expect(page.locator('#inv-foot')).toBeHidden();
+    await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
     // The preview is also gone when returning to its category.
     await act('[data-chip="ball"]');
-    await expect(page.locator('#inv-foot')).toBeHidden();
+    await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
   });
 
   test(`figure ${touch ? 'tap' : 'click'} closes; drawer gestures keep it open ${tag}`, async ({ page }) => {

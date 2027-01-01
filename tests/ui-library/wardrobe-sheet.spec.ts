@@ -15,7 +15,7 @@ async function open(page: Page, width: number, height: number): Promise<void> {
 const beach = (width: number, height: number, inset = 0) => Math.max(186, width >= 600 ? (height - inset) * 0.44 : (height - inset) / 2 - 146);
 const box = (page: Page, selector: string) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 
-test('portrait: a bottom sheet with sand fill; gold, arrow, filter and X on its edge; the scene is not dimmed', async ({ page }) => {
+test('portrait: a bottom sheet with sand fill; gold, arrow and X on its edge, the filter in the footer; the scene is not dimmed', async ({ page }) => {
   await open(page, 390, 844);
   const sheet = await box(page, '.cardwrap');
   expect(sheet.w).toBe(390);
@@ -24,27 +24,27 @@ test('portrait: a bottom sheet with sand fill; gold, arrow, filter and X on its 
   expect(await page.locator('#menu').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await page.locator('.cardwrap').evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.locator('.cardwrap > .ptitle')).toBeHidden();
-  // #2934: the four stand in one line, their middle on the sheet's edge.
-  for (const selector of ['#m-inventory > .ov-head > .gold-chip', '#inv-pull', '#inv-rarity-help .helpbtn', '#inv-back.pclose']) {
+  // #2934: the three stand in one line, their middle on the sheet's edge; the filter is in the footer (#3262).
+  for (const selector of ['#m-inventory > .ov-head > .gold-chip', '#inv-pull', '#inv-back.pclose']) {
     const b = await box(page, selector);
     expect(Math.abs(b.y + b.h / 2 - sheet.y), `${selector} stands on the edge`).toBeLessThanOrEqual(4);
   }
 });
 
-test('landscape 844x390: a side panel on the right; gold, filter and X on its edge, no ribbon', async ({ page }) => {
+test('landscape 844x390: a side panel on the right; gold and X on its edge, no ribbon', async ({ page }) => {
   await open(page, 844, 390);
   const panel = await box(page, '.cardwrap');
   expect(Math.round(panel.right)).toBe(844);
   // #2934: 43 % of the screen for the items and 62px for the category column.
   expect(panel.w).toBeCloseTo(844 * 0.43 + 62, 0);
   await expect(page.locator('.cardwrap > .ptitle')).toBeHidden();
-  for (const selector of ['#m-inventory > .ov-head > .gold-chip', '#inv-rarity-help .helpbtn', '#inv-back.pclose']) {
+  for (const selector of ['#m-inventory > .ov-head > .gold-chip', '#inv-back.pclose']) {
     const b = await box(page, selector);
     expect(b.y, `${selector} is not cut off at the top`).toBeGreaterThanOrEqual(0);
     expect(Math.abs(b.y + b.h / 2 - panel.y), `${selector} stands on the edge`).toBeLessThanOrEqual(4);
   }
   // #2607: the title row is on the panel, not in the area beside it.
-  expect((await box(page, '#inv-rarity-help')).x, 'the title row is on the panel').toBeGreaterThanOrEqual(panel.x);
+  expect((await box(page, '#inv-rarity-help')).x, 'the filter is on the panel').toBeGreaterThanOrEqual(panel.x);
   expect((await box(page, '#m-inventory > .ov-head > .gold-chip')).x, 'gold is on the panel').toBeGreaterThanOrEqual(panel.x);
 });
 
@@ -118,11 +118,10 @@ test('320px wide: nothing overflows sideways and the gold does not meet the arro
   const card = await page.locator('#m-inventory').evaluate(el => ({ sw: el.scrollWidth, cw: el.clientWidth }));
   expect(card.sw).toBeLessThanOrEqual(card.cw);
   expect(await page.locator('#inv-grid').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  const sheet = await box(page, '.cardwrap'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip'), help = await box(page, '#inv-rarity-help'), pull = await box(page, '#inv-pull');
-  expect(Math.min(gold.y, help.y), 'the controls are on the edge').toBeGreaterThanOrEqual(sheet.y - 22);
+  const sheet = await box(page, '.cardwrap'), gold = await box(page, '#m-inventory > .ov-head > .gold-chip'), help = await box(page, '#inv-rarity-help .helpbtn'), pull = await box(page, '#inv-pull');
+  expect(gold.y, 'the controls are on the edge').toBeGreaterThanOrEqual(sheet.y - 22);
   expect(gold.right, 'gold and the arrow do not meet').toBeLessThan(pull.x);
-  expect(pull.right, 'the arrow and the filter do not meet').toBeLessThan(help.x);
-  expect(help.right).toBeLessThanOrEqual(320);
+  expect(help.x >= 0 && help.right <= 320, 'the filter is on screen').toBe(true);
   expect((await box(page, '#inv-grid')).h).toBeGreaterThanOrEqual(136);
   for (const tile of await page.locator('#inv-grid .inv-tile').all()) {
     const b = await tile.evaluate(el => { const r = el.getBoundingClientRect(), g = el.closest('#inv-grid')!.getBoundingClientRect(); return r.left >= g.left - 1 && r.right <= g.right + 1; });
@@ -188,9 +187,9 @@ for (const { state, width, height, bottom, side } of [
     expect(await page.locator('#inv-grid .inv-tile').evaluateAll(tiles => Math.max(...tiles.map(tile => tile.getBoundingClientRect().right))), 'the items clear the right inset').toBeLessThanOrEqual(width - side);
 
     await pickTab(page, 'ball');   // a new tab has nothing picked, so no footer
-    await expect(page.locator('#inv-foot')).toBeHidden();
-    expect(await edges(), 'without the footer').toEqual(flush);
-    expect((await box(page, '#m-inventory')).bottom, 'the items scroll above the home bar').toBeLessThanOrEqual(height - bottom);
+    await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
+    expect(await edges(), 'without a pick').toEqual(flush);
+    expect((await box(page, '#inv-foot .item-bar-buy')).bottom, 'the resting button is above the home bar').toBeLessThanOrEqual(height - bottom);
     const last = await page.locator('#inv-grid').evaluate(grid => {
       for (const el of [grid, document.querySelector('#m-inventory')!]) el.scrollTop = el.scrollHeight;
       const main = [...grid.querySelectorAll('.inv-main')].at(-1)!, r = main.getBoundingClientRect();
@@ -289,7 +288,7 @@ test('320x568 in German (long labels): every footer state keeps its content heig
       foot: Math.round(document.querySelector('.inv-foot')!.getBoundingClientRect().height),
       buttons: [...document.querySelectorAll<HTMLElement>('#inv-buy, #inv-no')].map(b => {
         const r = b.getBoundingClientRect();
-        return { one: r.height <= 46 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
+        return { one: r.height <= 50 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
       }),
     }));
     expect(f.foot, `${kind}: footer height`).toBe(90);

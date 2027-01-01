@@ -131,6 +131,8 @@ const homeCases: LibraryCase[] = [
         // A desktop has the signpost (#3083) in place of the event button.
         for (const id of ['m-event', 'm-sign-quests']) document.getElementById(id)!.focus();
         keyboard.menuAction('right');
+        // On a desktop the wobble with its pencil button (#3262) stands between the signpost and Again, so the way leads over it.
+        if (document.activeElement?.id === 'm-figure') keyboard.menuAction('down');
       });
       menuRoot().addEventListener('fixture-pad-down', () => keyboard.menuAction('down'));
       menuRoot().addEventListener('pointerdown', () => keyboard.noteInput('pointer'));

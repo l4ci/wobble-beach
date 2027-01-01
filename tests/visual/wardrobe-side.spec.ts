@@ -35,7 +35,7 @@ const measure = (page: Page) => page.evaluate(() => {
     more: nav.scrollHeight > nav.clientHeight + 1, cut: chips.filter(c => c.top < strip.bottom - 8 && c.bottom > strip.bottom + 8 || c.top < strip.top - 8 && c.bottom > strip.top + 8).length,
     chosenWhole: (r => r.top >= strip.top - 1 && r.bottom <= strip.bottom + 1)(nav.querySelector('.on')!.getBoundingClientRect()), sheetScrolls: el('#m-inventory').scrollHeight > el('#m-inventory').clientHeight + 1,
     pickedTop: picked ? picked.top - grid.top : null, pickedClear: picked ? end - picked.bottom : null, scroll: el('#inv-grid').scrollTop, stripTop: strip.top, stripEnd: strip.bottom,
-    onScreen: ['#inv-back', '.ov-head .gold-chip', '.rarity-filter-trigger', ...foot.height ? ['#inv-buy', '#inv-no'] : []].filter(q => !inner(q)),
+    onScreen: ['#inv-back', '.ov-head .gold-chip', '.rarity-filter-trigger', ...el('#inv-foot').classList.contains('idle') ? [] : ['#inv-buy', '#inv-no']].filter(q => !inner(q)),
   };
 });
 
@@ -69,7 +69,7 @@ for (const [width, height, idle, bar, all] of [[1280, 800, 8, 8, true], [1920, 1
     }
     await pickTab(page, 'head-top');
     await page.locator('#inv-grid .inv-main').nth(3).click();
-    await expect(page.locator('#inv-foot')).toBeVisible();
+    await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
     expect((await measure(page)).whole).toBeGreaterThanOrEqual(bar);
   });
 }
@@ -81,7 +81,7 @@ test('a notch on both sides and a home bar: equal gutters, and column and bar st
   // A browser cannot fake env(safe-area-inset-*); the game reads the insets from these tokens alone.
   await page.evaluate(([x, y]) => { const s = document.documentElement.style; s.setProperty('--safe-raw-left', `${x}px`); s.setProperty('--safe-raw-right', `${x}px`); s.setProperty('--safe-raw-bottom', `${y}px`); }, [side, low] as const);
   await page.locator('#inv-grid .inv-main').nth(3).click();
-  await expect(page.locator('#inv-foot')).toBeVisible();
+  await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
   await expect.poll(async () => (await measure(page)).stripEnd, { message: 'the column ends above the home bar' }).toBeLessThanOrEqual(390 - low);
   const m = await measure(page), edge = (q: string) => page.locator(q).evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; });
   const [left, between, right] = m.gutters as [number, number, number];
@@ -183,9 +183,9 @@ test('Cancel and Equip bring the list back to its place @desktop', async ({ page
     const { scroll } = await measure(page);
     const at = (await page.locator(`#inv-grid [data-part="${hit}"]`).boundingBox())!;
     await page.mouse.click(at.x + at.width / 2, at.y + 20);   // a locator click would scroll the half-hidden tile first
-    await expect(page.locator('#inv-foot')).toBeVisible();
+    await expect(page.locator('#inv-foot')).not.toHaveClass(/\bidle\b/);
     await page.click(end);
-    await expect(page.locator('#inv-foot')).toBeHidden();
+    await expect(page.locator('#inv-foot')).toHaveClass(/\bidle\b/);
     expect((await measure(page)).scroll, end).toBeCloseTo(scroll, 0);
   }
 });
@@ -233,7 +233,7 @@ test('the rarity filter and Back work beside the column @desktop', async ({ page
   await pickTab(page, 'head-top');
   const all = await page.locator('#inv-grid .inv-tile').count();
   await page.click('.rarity-filter-trigger');
-  const panel = page.locator('.ov-head .helppanel');
+  const panel = page.locator('#inv-foot .helppanel');
   const box = (await panel.boundingBox())!;
   expect(box.x >= 0 && box.x + box.width <= 844 && box.y >= 0, 'the filter is on screen').toBe(true);
   await panel.getByRole('switch', { checked: true }).first().click();
@@ -258,8 +258,8 @@ for (const locale of ['de-DE', 'en-US', 'es-ES', 'it-IT', 'pl-PL', 'fr-FR', 'tr-
         await pickTab(page, 'head-top');
         await page.locator('#inv-grid .locked .inv-main').first().click();
         const head = await page.evaluate(() => {
-          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], r('.rarity-filter-trigger'), r('#inv-back')], bar = [r('#inv-vbar'), r('#inv-no'), r('#inv-buy')];
-          return { head: order.slice(1).map((b, i) => Math.round(b.left - order[i]!.right - (ribbon.width && i < 2 ? 16 * ribbon.height / 44 : 0))), bar: bar.slice(1).map((b, i) => Math.round(b.left - bar[i]!.right)), strip: bar[0]!.width, end: r('#cardwrap').right - bar[2]!.right };
+          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], r('#inv-back')], bar = [r('#inv-vbar'), r('.rarity-filter-trigger'), r('#inv-no'), r('#inv-buy')];
+          return { head: order.slice(1).map((b, i) => Math.round(b.left - order[i]!.right - (ribbon.width && i < 2 ? 16 * ribbon.height / 44 : 0))), bar: bar.slice(1).map((b, i) => Math.round(b.left - bar[i]!.right)), strip: bar[0]!.width, end: r('#cardwrap').right - bar[3]!.right };
         });
         for (const gap of [...head.head, ...head.bar]) expect(gap, `${width}x${height} ${JSON.stringify(head)}`).toBeGreaterThanOrEqual(0);
         expect(head.end).toBeGreaterThan(0);

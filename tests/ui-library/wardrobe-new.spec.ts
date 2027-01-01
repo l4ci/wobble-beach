@@ -16,7 +16,7 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
     const gold = Number(await page.locator('#inv-gold').textContent());
     await yarn.locator('button').click();
     await expect(page.locator('#inv-buy')).toBeEnabled();
-    const price = Number((await page.locator('#inv-buy-price').textContent())!.replace(/\D/g, ''));
+    const price = Number((await page.locator('#inv-buy').textContent())!.replace(/\D/g, ''));
     expect(price).toBeGreaterThan(0);
     await expect(page.locator('#inv-gold')).toHaveText(String(gold));
     await page.locator('#inv-buy').click();

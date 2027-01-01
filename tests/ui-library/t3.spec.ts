@@ -273,9 +273,9 @@ test('onboarding: draft fields, random name and localized selects', async ({ pag
 
 test('wardrobe: close X, equip, locked preview with buy bar, focus return and cancel', async ({ page }) => {
   let frame = await openCase(page, 'wardrobe-owned', { query: '&verify=off' });
-  // #1122: the back action is the card's close X (first in the card, outside any footer row).
+  // #1122: the back action is the card's close X (first in the card, outside the footer row, which holds the filter and the buttons since #3262).
   await expect(frame.locator('#m-inventory > #inv-back.pclose')).toHaveCount(1);
-  await expect(frame.locator('#m-inventory .actions')).toHaveCount(0);
+  await expect(frame.locator('#m-inventory .actions #inv-back')).toHaveCount(0);
   await expect(frame.locator('#inv-grid .inv-tile.on').first()).toBeVisible();
   // PR484: a re-render keeps the grid scroll position (only meaningful when the grid actually scrolls).
   await frame.locator('#inv-grid').evaluate(grid => { grid.scrollTop = 60; });

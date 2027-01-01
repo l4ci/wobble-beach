@@ -54,7 +54,7 @@ test('buying an incomplete set charges once, retains its complete card and wears
   const frame = await open(page, 'wardrobe-sets-incomplete');
   const elf = frame.locator('.inv-set[data-set="elf"]');
   const gold = Number(await frame.locator('#inv-gold').textContent());
-  const price = Number((await frame.locator('#inv-foot .item-foot-price').textContent())!.replace(/\D/g, ''));
+  const price = Number((await frame.locator('#inv-buy').textContent())!.replace(/\D/g, ''));
   await expect(frame.locator('#inv-foot .set-part')).toHaveCount(2);
   await expect(frame.locator('#inv-foot .item-foot-save')).toBeVisible();
   await frame.locator('#inv-buy').click();
@@ -196,7 +196,7 @@ for (const viewport of ['320x568', '1280x800']) test(`outside their season only 
   await expect(frame.locator('.inv-set[data-set="snowman"]')).toHaveCount(0);
   await frame.locator('[data-wear-set="elf"]').click();
   await expect(frame.locator('.inv-set[data-set="elf"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#inv-foot')).toBeHidden();
+  await expect(frame.locator('#inv-foot')).toHaveClass(/\bidle\b/);
   expect(await frame.locator('#inv-grid').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
 
@@ -207,7 +207,7 @@ for (const zero of [false, true]) test(`set card and bar render ${zero ? 'zero' 
   if (zero) await frame.locator(`[data-buy-set="${id}"]`).click();
   await expect(frame.locator('#inv-foot')).toBeVisible();
   await expect(frame.locator('#inv-foot .item-foot-full, #inv-foot .item-foot-save')).toHaveCount(zero ? 0 : 2);
-  if (zero) await expect(frame.locator('#inv-foot .item-foot-price')).toHaveText('0 Gold');
+  if (zero) await expect(frame.locator('#inv-buy')).toContainText('0 Gold');
 });
 
 

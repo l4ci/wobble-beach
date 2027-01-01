@@ -602,12 +602,12 @@ for (const lang of ['de', 'en']) {
       if (state === 'owned') {
         await expect(tile).toBeVisible();
         await expect(tile).toHaveAttribute('aria-pressed', 'true');
-        await expect(frame.locator('#inv-foot')).toBeHidden();
+        await expect(frame.locator('#inv-foot')).toHaveClass(/\bidle\b/);
       } else {
         // Unowned seasonal items appear only on their wardrobe season tab (#2296).
         await expect(frame.locator('#inv-grid .inv-main[data-part="ball:logo"]')).toBeVisible();
         await expect(tile).toHaveCount(0);
-        await expect(frame.locator('#inv-foot')).toBeHidden();
+        await expect(frame.locator('#inv-foot')).toHaveClass(/\bidle\b/);
       }
     });
   }
