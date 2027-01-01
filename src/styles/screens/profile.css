@@ -90,13 +90,21 @@
 #m-account .ac-form[hidden]{display:none}
 #m-account .lc-form .prow label{flex:1 0 100%}
 #m-account .ac-form button{flex:1 0 100%}
-#m-account #account-legal{justify-content:center;text-align:center;margin-top:16px}
+#m-account #account-legal{justify-content:center;text-align:center;margin-top:12px}
+/* A short phone: the picture and the gaps give way, so the window does not scroll by a few pixels. */
+@media (max-height:600px){
+  #m-account :is(.ac-form,.lc-form .prow){margin:8px 0}
+  #m-account #account-legal{margin-top:2px}
+  #m-account .ac-hero{margin:0}
+}
 /* The two actions behind "Manage account" (#3260): one row each, as wide as the card. */
 .ac-manage .actions{margin:0;padding:10px 12px}
 .ac-manage .actions[hidden]{display:none}
 .ac-manage .actions .left{flex:1 1 100%}
 .ac-manage .actions .left > button{width:100%}
-#account-manage{margin-top:16px}
+#account-manage{margin-top:12px}
+/* The own picture is lower than on My profile: the account window is about the save, not the player. */
+#m-account .ac-own{--fig:88px;min-height:100px}
 #m-account :is(.ac-form input,.lc-form input){flex:1 1 200px;min-width:0;max-width:none}
 #account-vis > .strip-opt{flex-basis:0}
 @container app-viewport (max-width:360px){#account-vis > .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word}}

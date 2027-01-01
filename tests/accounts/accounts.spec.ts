@@ -122,6 +122,8 @@ test('223 deletion keeps local copies and disables other tabs and an offline bro
 
     await account(first);
     const beforeMail = mail.length;
+    await expect(first.locator('#account-manage-head')).toBeVisible();
+    await first.locator('#account-manage-head').click();
     await expect(first.locator('#account-del')).toBeVisible();
     await first.locator('#account-del').click();
     await first.locator('#account-del-go').click();
@@ -606,6 +608,7 @@ test('223 a lost deletion response cannot resume uploads after browser restart',
     await expect(page.locator('#m-profile1')).toContainText('Response lost');
     await account(page);
     const count = mail.length;
+    await page.locator('#account-manage-head').click();
     await page.locator('#account-del').click();
     await page.locator('#account-del-go').click();
     await expect.poll(() => mail.length).toBe(count + 1);
@@ -854,6 +857,7 @@ for (const reason of ['expiry', 'logout'] as const) {
 /** Asks for the sign-out code in the open Account window; the warning and the field are then up, nothing is ended. */
 async function askSignOutOthers(page: Page): Promise<string> {
   const count = signOutCodes.length;
+  await page.locator('#account-manage-head').click();
   await page.locator('#account-others').click();
   await page.locator('#account-others-go').click();
   await expect(page.locator('#account-others-warning')).toHaveText("You'll stay signed in here. Other devices may lose progress that hasn't synced. Offline devices will be signed out when they reconnect.");

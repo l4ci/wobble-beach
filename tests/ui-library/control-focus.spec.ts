@@ -4,10 +4,10 @@ import { openVerifiedFrame } from './verified-frame';
 test.describe.configure({ mode: 'parallel' });
 
 // #2234: every screen that rebuilds its controls after a pick keeps focus on the picked option by one rule (keepControlFocus).
-// Radio rows pick an off chip, which turns on; the Settings graphics row toggles, so an on chip turns off.
+// Radio rows pick an off option, which turns on; a row of chips that toggle would turn an on chip off.
 const screens = [
   ['match setup', 'setup-bot', 'regular-rules', '#c-sets', true],
-  ['settings', 'settings-default', 'tab-display', '#c-fx', false],
+  ['settings', 'settings-default', 'tab-display', '#c-graphics', true],
   ['tournament setup', 'tournament-setup', 'rules-standard', '#t-speed', true],
   ['online lobby', 'online-lobby', 'default', '#ol-speed', true],
 ] as const;
