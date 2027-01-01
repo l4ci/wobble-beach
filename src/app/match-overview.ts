@@ -20,7 +20,7 @@ export function matchOverview(app: AppState): MatchOverview {
     name: nameOf(app, i), color: s.match.blobs[i].color,
     difficulty: isBot(app, i) ? effectiveBotLevel(s) : null, skin: s.skins[i],
   });
-  return { participants: [participant(0), participant(1)], maxSets: effSets(app), speedFactor: speedFactor(app), custom: customRulesOn(app), customRules: effCustom(app), pointPlayed: pointPlayed(s.match), ...(team ? { team: true } : {}) };
+  return { participants: [participant(0), participant(1)], maxSets: effSets(app), speedFactor: speedFactor(app), custom: customRulesOn(app), customRules: effCustom(app), pointPlayed: pointPlayed(s.match), points: [s.match.score[0], s.match.score[1]], sets: [s.match.sets[0], s.match.sets[1]], ...(team ? { team: true } : {}) };
 }
 
 /**

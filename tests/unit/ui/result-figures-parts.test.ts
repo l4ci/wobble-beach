@@ -26,7 +26,7 @@ vi.mock('../../../src/render/skins/registry', async original => {
 
 const match = (left: string, right: string): MatchOverview => ({
   participants: [{ name: 'Lena', color: '#ff7a1a', difficulty: null, skin: { id: 'spiky', parts: [left] } }, { name: 'Tom', color: '#2f8cff', difficulty: null, skin: { id: 'spiky', parts: [right] } }],
-  maxSets: 1, speedFactor: 1, custom: false, customRules: null, pointPlayed: true,
+  maxSets: 1, speedFactor: 1, custom: false, customRules: null, pointPlayed: true, points: [7, 5], sets: [0, 0],
 });
 const DEFAULT_LOOK = [DEFAULT_SKIN_REF.id, ...DEFAULT_SKIN_REF.parts].join('+');
 const settle = () => new Promise(resolve => setImmediate(resolve));

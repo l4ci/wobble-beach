@@ -89,7 +89,8 @@ for (const [id, state, button] of [['pause-actions', 'resume', '#p-resume'], ['t
     await open(page, id, state);
     await everywhere(page, async size => {
       const [font, height] = await page.locator(button).evaluate((el: HTMLElement) => [Math.round(parseFloat(getComputedStyle(el).fontSize) * 100) / 100, el.offsetHeight] as const);
-      expect(font, size).toBe(15);   // Safari reports 14.999999px
+      // The pause card's "Continue" is the one large button of the small board (#3259): 22px display type, same heights.
+      expect(font, size).toBe(button === '#p-resume' ? 22 : 15);   // Safari reports 14.999999px
       if (size === '320x568') expect(height, size).toBeGreaterThanOrEqual(48);   // a long text may take two lines there
       else expect(height, size).toBe(size === '844x390' ? 40 : 48);   // the footer's main button (#3253), flat on a low window
     });

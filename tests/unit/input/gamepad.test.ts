@@ -653,3 +653,23 @@ describe('pad side claim (#2571)', () => {
     expect(session.g.fallback()).toBeNull();
   });
 });
+
+describe('gamepad on a result board (#3259)', () => {
+  it('sends directions and a fresh confirm to the board, never a button held from the match', () => {
+    const t = setup({ phase: 'over' });
+    let shown = false;
+    const resultBoard = vi.fn((_action?: string) => shown);
+    t.host.resultBoard = resultBoard;
+    const actions = () => resultBoard.mock.calls.filter(c => c.length).map(c => c[0]);
+    t.set([pad(0, 0, [0])]);
+    shown = true;
+    t.set([pad(0, 0, [0])]);
+    expect(actions()).toEqual([]);
+    t.set([pad(0)]); t.set([pad(0, 0, [13])]); t.set([pad(0)]); t.set([pad(0, 0, [0])]);
+    expect(actions()).toEqual(['down', 'confirm']);
+    expect(t.inputs[0].jump).toBe(false);
+    expect(t.menuAction).not.toHaveBeenCalled();
+    t.set([pad(0)]); t.set([pad(0, 0, [1])]); t.set([pad(0)]); t.set([pad(0, 0, [9])]);
+    expect(actions()).toEqual(['down', 'confirm']);
+  });
+});

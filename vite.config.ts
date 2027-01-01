@@ -82,6 +82,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/render/arenas/index.ts')) return { stage: 'arenas', name: 'illustrations' };
     // The styles of the late screens (#3046): every late screen waits for them.
     if (id.includes('/src/styles/late.css')) return { stage: 'screen', name: 'late styles' };
+    // The result boards' styles (#3259) load with the game view, before every match.
+    if (id.includes('/src/styles/result.css')) return { stage: 'game-view', name: 'result styles' };
     // The visitors of the old beach (#3046): loaded after the menu, for old replays and for the stand-in of late arena art.
     if (id.endsWith('/src/render/gimmicks/index.ts')) return { stage: 'arenas', name: 'old visitors' };
     if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };

@@ -46,7 +46,7 @@ const padLine = (side: 'left' | 'right', state: 'missing' | 'back' | 'unsure') =
 const overview = (patch: OverviewPatch) => (): void => {
   const { ctx, render } = cur();
   (ctx.query as Mutable<UiContext['query']>).matchOverview = { participants: patch.participants, maxSets: patch.maxSets ?? 3, speedFactor: patch.speedFactor ?? 1, custom: patch.custom ?? false,
-    pointPlayed: true, customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
+    pointPlayed: true, points: [7, 5], sets: [1, 0], customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
   ctx.session.mode = patch.mode ?? 'bot';
   setPadLoss([null, null]);
   render();
@@ -96,14 +96,14 @@ const pauseOverview: LibraryCase = {
 };
 const pauseActions: LibraryCase = {
   ...pauseMeta, ...decl('pause-actions'), title: 'Pause · resume, settings and leave labels',
-  description: `The pause board (#1204): the X resumes like Escape, the footer holds the red leave button left of Resume, the body lists Settings, Stats and Quests. The leave button is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
+  description: `The pause board (#1204, #3259): the X resumes like Escape; Continue comes first, then Settings, Stats and Quests as icon buttons and the quiet leave link. The link is labelled by what the player is doing: give up a running match, leave a finished one, end a bot-vs-bot watch. ${NOTE}`,
    obligations: [],
   capabilities: 'Real pause factory; clicks emit match.resume, settings.open, own.show and match.toMainMenu.',
   expectations: [
-    { state: 'give-up', selector: '.actions .left #p-main.danger', text: key('menu.pause.giveUp') },
+    { state: 'give-up', selector: '.pause-actions > #p-main.pause-quiet', text: key('menu.pause.giveUp') },
     { state: 'leave', selector: '#p-main', text: key('menu.pause.leave'), act: phaseAndMode('over', 'bot') },
     { state: 'end-game', selector: '#p-main', text: key('menu.pause.endGame'), act: phaseAndMode(null, 'bots') },
-    { state: 'resume', selector: '.actions #p-resume.primary', role: 'button', text: key('menu.pause.resume') },
+    { state: 'resume', selector: '.pause-actions > #p-resume.primary', role: 'button', text: key('menu.pause.resume') },
     { state: 'close', selector: '#m-pause .board > #p-close.pclose', role: 'button', text: key('menu.pause.resume') },
     { state: 'settings', selector: '#p-settings', role: 'button', text: key('menu.pause.settings') },
     { state: 'stats', selector: '#p-stats', role: 'button', text: key('menu.pause.stats') },
@@ -122,8 +122,8 @@ const pauseGiveUp: LibraryCase = {
     { state: 'confirm', selector: '#p-sure:not([hidden]) [data-om-sure-text]', text: key('screens.menu.openMatchSure'), absent: '#p-list:not([hidden]), #p-main:not([hidden])', act: askSure },
     { state: 'confirm', selector: '#p-sure [data-om-yes].danger-fill', role: 'button', text: key('menu.pause.giveUp') },
     { state: 'confirm', selector: '#p-sure [data-om-cancel]:focus', role: 'button', text: key('screens.common.cancel') },
-    { state: 'cancelled', selector: '.actions .left #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.querySelector<HTMLElement>('#p-sure [data-om-cancel]')!.click(); } },
-    { state: 'closed-x', selector: '.actions .left #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.getElementById('p-close')!.click(); } },
+    { state: 'cancelled', selector: '.pause-actions > #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.querySelector<HTMLElement>('#p-sure [data-om-cancel]')!.click(); } },
+    { state: 'closed-x', selector: '.pause-actions > #p-main:focus', absent: '#p-sure:not([hidden])', act: () => { askSure(); document.getElementById('p-close')!.click(); } },
   ],
   mount: fixture => mountPauseCase(fixture, {}),
 };
@@ -402,7 +402,7 @@ const openGameOver = (keyboard: boolean): void => {
 const overMeta = { group: 'Screens', owners: ['gameover'], sources: [src(`${U}game-over.ts`, 'mountGameOver / gameOverButtons / gameOverVisible', '#gameover'), src(`${C}award-presenter.ts`, 'createAwardPresenter / cardHtml', '.award')] } as const;
 const gameOverButtons: LibraryCase = {
   ...overMeta, ...decl('game-over-buttons'), title: 'Game over · result board and buttons per mode',
-  description: `The result board on the game overlay host (#1204): no X, the winner in the ribbon, the set score, and labelled buttons in the footer: Exit left and Neue Runde right for bot and local 2p, only "to the plan" for a tournament. No board for bot-vs-bot, online (online-end owns it) or while the game still runs. ${NOTE}`,
+  description: `The result board on the game overlay host (#1204, #3259): no X, the winner in the ribbon, both wobbles on the beach, the set score, the rewards, the folded match facts, and in the footer Exit as an icon left of Neue Runde for bot and local 2p, only "to the plan" for a tournament. No board for bot-vs-bot, online (online-end owns it) or while the game still runs. ${NOTE}`,
 
   obligations: ['The award cards over these buttons are shown by game-over-awards.'], capabilities: 'Real overlay factory; clicks emit round.new, match.exitToMenu and tournament.show.',
   expectations: [
@@ -411,7 +411,8 @@ const gameOverButtons: LibraryCase = {
     { state: 'bot', selector: '#gameover .board-foot > .left > #go-exit', text: key('screens.go.exit'), absent: '#gameover .pclose' },
     { state: 'bot', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Ada' }) },
     { state: 'bot', selector: '#gameover .go-score small', text: key('screens.go.setResults', { list: '15:12 · 9:15 · 15:13' }) },
-    { state: 'bot', selector: '#gameover .go-stats span:first-child', text: key('hud.stats.longest', { n: 4 }) },
+    { state: 'bot', selector: '#gameover .go-facts-toggle[aria-expanded="false"]', role: 'button', text: key('screens.go.facts'), absent: '#gameover .go-stats:not([hidden])' },
+    { state: 'facts-open', selector: '#gameover .go-stats span:first-child', text: key('hud.stats.longest', { n: 4 }), act: () => { setGameOver({ mode: 'bot' })(); document.querySelector<HTMLElement>('#gameover .go-facts-toggle[aria-expanded="false"]')?.click(); } },
     { state: 'loser-wins', selector: '#gameover-title', text: key('screens.go.winner', { name: 'Bo' }), act: setGameOver({ mode: 'bot', score: { sets: [0, 1], setScores: [[11, 15]], stats: { longest: 7, smashes: [0, 2], faults: [1, 0] }, result: { ...PLAYED, winner: 1 } } }) },
     { state: 'loser-wins', selector: '#gameover .go-sets', text: '0 : 1' },
     // #2162 AC-1: a one-set match shows its points as the large score, no set line.
@@ -492,7 +493,7 @@ const figures = (spec: GameOverSpec & { won: boolean; two?: boolean }) => async 
 const LONG = dressed(['Maximiliane-Sophie', 'Bartholomäus XXIII']);
 const gameOverFigures: LibraryCase = {
   ...overMeta, ...decl('game-over-figures'), title: 'Game over · both wobbles on the board',
-  description: `Both players stand on the top edge of the result board in what they wore (#2809): the winner large with the cheering face, the loser smaller with the sad face, both alike and neutral when nobody won. One-set matches with the real award cards. ${NOTE}`,
+  description: `Both players stand on the beach at the top of the result board in what they wore (#2809, #3259): the winner large with the cheering face, the loser smaller with the sad face, both alike and neutral when nobody won. One-set matches with the real award cards. ${NOTE}`,
   sources: [...overMeta.sources, src(`${C}result-figures.ts`, 'createResultFigures', '.board-figures'), { file: 'src/render/skins/item-image.ts', symbol: 'drawResultWobble' }],
   obligations: ['The hop and the breathing are CSS animations; with reduced motion the figures stand still.'],
   capabilities: 'Real overlay factory and the wobble renderer of the game.',

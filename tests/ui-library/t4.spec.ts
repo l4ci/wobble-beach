@@ -317,7 +317,7 @@ test('online end (#2783): Tab enters at Rematch and reaches Add friend last, tho
   // Enter from the page: a start on a button would give the same cycle for either order.
   await frame.locator('#oe-rematch').focus();   // the keyboard goes to the frame
   await page.frames().find(f => f.url().includes('frame.html'))!.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  for (const id of ['oe-rematch', 'oe-leave', 'oe-friend', 'oe-rematch']) { await page.keyboard.press('Tab'); await expect(frame.locator(`#${id}`)).toBeFocused(); }
+  for (const control of ['#oe-rematch', '#oe-leave', '#oe-friend', '.go-facts-toggle', '#oe-rematch']) { await page.keyboard.press('Tab'); await expect(frame.locator(control)).toBeFocused(); }
 });
 
 test('online end (#1661): asking for a rematch disables the button and the focus moves on to Leave', async ({ page }) => {
