@@ -111,7 +111,9 @@ const replayCases: LibraryCase[] = [
      [
       { state: 'ok', selector: '#replays-list article:not([data-unplayable]) [data-replay-open="r-ok"]' },
       { state: 'checksum', selector: '#replays-list article:nth-child(2)[data-unplayable] #rp-del-1' },
+      { state: 'checksum', selector: '#replays-list article:nth-child(2)[data-unplayable] .rp-gone', text: key('screens.replays.unplayable'), act: () => { document.querySelectorAll('#replays-list article')[1]?.scrollIntoView({ block: 'nearest' }); } },
       { state: 'invalid', selector: '#replays-list article:nth-child(3)[data-unplayable] #rp-del-2' },
+      { state: 'invalid', selector: '#replays-list article:nth-child(3)[data-unplayable] .rp-gone', text: key('screens.replays.unplayable'), act: () => { document.querySelectorAll('#replays-list article')[2]?.scrollIntoView({ block: 'nearest' }); } },
     ]),
   shareCase('replays-share-denied', 'ok', [
     { state: 'ask', selector: '#rp-share:not([hidden]) #rp-share-text', text: key('screens.replays.shareExplain'), absent: '#rp-share-made:not([hidden]), #replays-list:not([hidden])', act: askShare },

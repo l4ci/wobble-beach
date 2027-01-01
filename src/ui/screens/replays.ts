@@ -7,7 +7,7 @@ import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
-import { lazyRowLooks, rowLooks } from '../components/match-row';
+import { lazyRowLooks, nameWithFlag, rowLooks, subParts } from '../components/match-row';
 import { createPopupMenu, type PopupMenuEntry } from '../components/popup-menu';
 import { emptyState } from '../components/empty-state';
 import { confirmButtons, openConfirm, setupConfirm, resetConfirmIdle } from '../components/confirm';
@@ -121,7 +121,7 @@ function modeLabel(doc: ReplayDoc): string {
 /** One side's name with its flag (replays from before #1095 have none). */
 function sideName(doc: ReplayDoc, side: 0 | 1): string {
   const country = doc.countries?.[side];
-  return `${esc(doc.names[side])}${country ? `\u00a0${flagIcon(country as CountryCode)}` : ''}`;
+  return nameWithFlag(doc.names[side], country ? flagIcon(country as CountryCode) : '');
 }
 
 /** Both wobbles as they were worn: the winner is happy, the loser sad. A level result leaves both calm. */
@@ -143,9 +143,10 @@ const resultTag = (result: 'win' | 'loss' | null): string => result ? `<span cla
 /** `row`: a short row has no picture, so its line carries the score and the result. */
 function info(doc: ReplayDoc, playable: boolean, now: number, row = false): string {
   const vs = `<span class="rp-vs">${esc(t('screens.replays.vs'))}</span>`;
-  const when = playable ? `<time datetime="${new Date(doc.createdAt).toISOString()}">${esc(dayText(doc.createdAt, now))}</time> · ${esc(modeLabel(doc))}` : `<span class="rp-gone">${esc(t('screens.replays.unplayable'))}</span>`;
+  const when = playable ? [`<time datetime="${new Date(doc.createdAt).toISOString()}">${esc(dayText(doc.createdAt, now))}</time>`, ...modeLabel(doc).split(' · ').map(esc)]
+    : [`<span class="rp-gone">${esc(t('screens.replays.unplayable'))}</span>`];
   const result = resultTag(replayResult(doc));
-  const sub = row ? `${scoreHtml(doc)}${result ? ` ${result}` : ''} · ${when}` : when;
+  const sub = subParts(row ? [`${scoreHtml(doc)}${result ? ` ${result}` : ''}`, ...when] : when);
   return `<div class="rp-info"><b class="rp-title">${doc.rules.mode === 'bot' ? '' : `${sideName(doc, 0)} `}${vs} ${sideName(doc, 1)}</b><small class="rp-sub">${sub}</small></div>`;
 }
 const round = (attrs: string, label: string, icon: string): string => `<button type="button" class="rp-round" ${attrs} aria-label="${esc(label)}"><span>${icon}</span></button>`;
@@ -225,11 +226,13 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     tabRow(tabs, [{ id: 'live', label: t('watch.live'), count: list.running, controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
       id => { stopChoosing(); hideActions(); tab = id as WatchTab; renderLive(); });
   }
-  function renderLive(): void { renderTabs(); if (shownTab() === 'live') live?.render(); }
+  function renderLive(): void { renderTabs(); menu.place(); if (shownTab() === 'live') live?.render(); }
   let shown: string[] = [];
   let drawn = '', sharedCard = '';
   let figures: ResizeObserver | null = null, sharedFigures: ResizeObserver | null = null;
   const menu = createPopupMenu(el);
+  /** The replay whose "…" opened the menu last. */
+  let menuFor: string | null = null;
   let stopRows: (() => void) | null = null;
   /** The card whose Delete asks in place of its text, and its layer on the dismiss stack: Back closes it first. */
   let acting: number | null = null, leaveActing: (() => void) | null = null;
@@ -244,6 +247,8 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     hideActions();
     const id = shown[i]!, doc = ctx.replays.list().find(d => d.id === id);
     if (!doc) return;
+    // The player is on this replay: live matches that return must not change the tab under the menu.
+    stopChoosing(); tab = 'replays'; menuFor = id;
     menu.open($(`rp-more-${i}`), matchName(doc), replayMenu(doc, ctx.replays.share ? () => askShare(id) : null, () => askDelete(i)));
   }
   function hideActions(focus = false): void {
@@ -356,7 +361,6 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
   };
   function render(): void {
     applyI18n(el);
-    shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     if (!el.hidden) setCardTitle(t('menu.main.watch'));
     $('replays-notice').hidden = !ctx.replays.refused;
     $('replays-offline').hidden = !(ctx.replays.signedIn?.() && ctx.replays.source?.() === 'local');
@@ -370,12 +374,15 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     const html = replayList(docs, verdictOf, !!ctx.replays.open), profile = ctx.session.profile, colorEffects = ctx.query.features.skins;
     const looks: ResultFigure[] = docs.length ? docs.flatMap(doc => replayLooks(doc, colorEffects))
       : [{ skin: profile?.skin ?? DEFAULT_SKIN_REF, fill: COLORS[profile?.color ?? DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects }];
-    const key = JSON.stringify([html, looks]);
+    const key = JSON.stringify([html, looks]), before = shown;
     shown = docs.map(d => d.id);
     showShare();
     if (key === drawn) return;
     drawn = key;
-    menu.close(); leaveActing?.(); leaveActing = null; acting = null;   // the new markup starts with every card closed
+    // The new markup starts with every card closed; a menu or a question that was open hands the focus back to its replay's "…".
+    const held = menu.isOpen() ? menuFor : acting === null ? null : before[acting]!;
+    menu.close(); leaveActing?.(); leaveActing = null; acting = null;
+    before.forEach((_, i) => resetConfirmIdle(delId(i)));
     figures?.disconnect(); stopRows?.();
     $('replays-list').innerHTML = html;
     // The large card takes the first two looks (or the empty list its one), the rows the pairs behind them.
@@ -384,17 +391,25 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     const pairs = docs.map((_, i) => looks.slice(2 * i, 2 * i + 2));
     stopRows = lazyRowLooks($('replays-list'), large ? pairs.slice(1) : pairs);
     shown.forEach((id, i) => setupConfirm(delId(i), 'screens.replays.deleteGo', () => {
+      // The row is itself again while the server answers: never a lone Delete without its Cancel.
+      if (acting === i) hideActions(true);
       const finish = (removed: boolean): void => { if (!removed) toast(t('screens.replays.deleteFailed')); render(); };
       const result = ctx.replays.remove(id);
       if (typeof result === 'boolean') finish(result);
       else void result.then(finish, () => finish(false));
     }, { onCancel: () => { if (acting === i) hideActions(true); else $(delId(i)).focus(); }, onToggle: asking => { if (asking) $(`${delId(i)}-cancel`).focus(); } }));
+    if (held === null || el.hidden) return;
+    const i = shown.indexOf(held);
+    const dots = i < 0 || verdictOf(docs[i]!) !== 'ok' ? null : $(`rp-more-${i}`);
+    (dots ?? $('replays-list').querySelector<HTMLElement>('button:not([hidden])') ?? $('m-replays-back')).focus({ preventScroll: true });
   }
   function open(on?: WatchTab): void {
     stopChoosing();
     live?.reorder();
     ctx.router.show(REPLAYS_DEF.id);
     hideActions();
+    // A question on an old replay that was left open does not meet the player again.
+    shown.forEach((_, i) => resetConfirmIdle(delId(i)));
     asked = null; copyStatus = null;
     offStack();
     const from = on === undefined || on === openedFrom?.tab ? openedFrom : null;

@@ -36,9 +36,14 @@
 .rp-row .live-count svg{width:15px;height:15px}
 .rp-info{flex:1 1 0;min-width:0}
 .rp-title{display:block;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.rp-keep{display:inline-block;max-width:100%}
+/* The small line: each part stays whole. Its dot stands in the padding before it, so at the start of a line it is cut off. */
+.rp-parts{display:flex;flex-wrap:wrap;align-items:center;margin-left:-12px}
+.rp-parts > span{position:relative;max-width:100%;box-sizing:border-box;padding-left:12px}
+.rp-parts > span::before{content:'\00b7';position:absolute;left:4px}
 .rp-vs{font-weight:500;color:var(--text-hint)}
 .rp-title .flag-icon{display:inline-block;width:1.2em;vertical-align:-.15em}
-.rp-sub{display:block;margin-top:2px;font-size:13px;line-height:1.25;color:var(--text-hint);overflow-wrap:anywhere}
+.rp-sub{display:block;overflow:hidden;margin-top:2px;font-size:13px;line-height:1.25;color:var(--text-hint);overflow-wrap:anywhere}
 /* A 34px disc in a 44px button: the touch target of #2014. */
 .rp-round{flex:none;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);cursor:pointer}
 .rp-round span{display:grid;place-items:center;box-sizing:border-box;width:var(--ctl-h);height:var(--ctl-h);border:2px solid var(--ink);border-radius:50%;background:#fff}
@@ -73,7 +78,7 @@
 }
 @media (max-width:360px){
   /* The names need the room: smaller slots that overlap more. */
-  .rp-two{margin-right:0}
+  .rp-two{margin-right:6px}
   .rp-two .fr-avatar{width:32px;height:32px}
   .rp-two .fr-avatar+.fr-avatar{margin-left:-16px}
   .rp-row .rp-foot{gap:2px;padding:6px 4px 6px 6px}

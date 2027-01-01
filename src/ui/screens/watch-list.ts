@@ -7,7 +7,7 @@ import type { ResultFigure } from '../../render/skins/item-image';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
 import { emptyKey, emptyState, paintEmptyStates } from '../components/empty-state';
 import { liveCount, liveScore, setLiveCount } from '../components/live-count';
-import { lazyRowLooks, rowLooks } from '../components/match-row';
+import { lazyRowLooks, nameWithFlag, rowLooks, subParts } from '../components/match-row';
 import { onlineCardModel } from '../components/online-card';
 import { flagIcon } from '../components/participant-mark';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
@@ -33,13 +33,13 @@ export const watchFigures = (looks: readonly WatchLook[], colorEffects: boolean,
   face: winner === null ? 'neutral' : winner === side ? 'cheer' : 'lost',
 }));
 
-const nameOf = ({ name, country }: WatchLook): string => `${esc(name)}\u00a0${flagIcon(flagCode(country))}`;
+const nameOf = ({ name, country }: WatchLook): string => nameWithFlag(name, flagIcon(flagCode(country)));
 /** The parts of a card that stay for the whole match. The first match has the large picture, every other one is a short row (#3261). */
 function cardHtml(m: WatchMatch, large: boolean): string {
   const [a, b] = m.looks, names = `${a.name} ${t('screens.replays.vs')} ${b.name}`;
   const title = `<b class="rp-title">${nameOf(a)} <span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${nameOf(b)}</b>`;
   const info = large ? `<div class="rp-info">${title}<small class="rp-sub"><span class="rp-kind">${esc(watchKind(m))}</span></small></div>`
-    : `<div class="rp-info">${title}<small class="rp-sub"><span class="rp-score"></span> · <span class="rp-kind">${esc(watchKind(m))}</span> · ${liveCount(m.viewers)}</small></div>`;
+    : `<div class="rp-info">${title}<small class="rp-sub">${subParts(['<span class="rp-score"></span>', `<span class="rp-kind">${esc(watchKind(m))}</span>`, liveCount(m.viewers)])}</small></div>`;
   const buttons = `<button type="button" class="rp-round" data-live-open="${esc(m.id)}" aria-label="${esc(`${t('watch.open')}: ${names}`)}"><span>${PLAY_ICON}</span></button>
       <button type="button" class="btn" data-live-full aria-label="${esc(`${t('watch.full')}: ${names}`)}">${esc(t('watch.full'))}</button>`;
   const picture = large ? beachPicture({ frame: 'card', sky: 'online', figures: 2, className: 'rp-pic live-pic', content: `${liveCount(m.viewers)}<span class="rp-score"></span>` }) : '';
@@ -57,13 +57,12 @@ export function liveLine({ state, matches }: Pick<LiveMatchesView, 'state' | 'ma
 }
 
 /**
- * The order on show after a new answer. Matches that were there keep their places among each other, so new viewer numbers move no
- * row; a new one takes the place the server gave it.
+ * The order on show after a new answer. Matches that were there keep their places and a new one goes below them, so nothing moves
+ * under a finger: new viewer numbers reorder the server's answer, not the list. The large match stays large until it ends.
  */
 export function keepOrder(shown: readonly string[], answer: readonly string[]): string[] {
   const order = shown.filter(id => answer.includes(id));
-  answer.forEach((id, i) => { if (!order.includes(id)) order.splice(i, 0, id); });
-  return order;
+  return [...order, ...answer.filter(id => !order.includes(id))];
 }
 
 /** The slice of `UiContext` this tab reads; wiring passes the full context. */
@@ -83,7 +82,7 @@ export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (i
   const grid = $('wl-grid'), none = $('wl-none');
   let drawn = '';
   const cards = new Map<string, { el: HTMLElement; html: string; stop(): void }>();
-  /** `keepOrder`: viewer counts reorder the server's answer, and no row may jump. */
+  /** The order on show, see `keepOrder`. */
   let order: string[] = [];
 
   function card(m: WatchMatch, large: boolean): HTMLElement {

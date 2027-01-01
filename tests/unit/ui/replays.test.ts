@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { visibleFeatures } from '../../../src/profile/features';
 const menuEntries: PopupMenuEntry[] = [];
+const menuState = vi.hoisted(() => ({ open: false }));
 vi.mock('../../../src/ui/components/popup-menu', () => ({
-  createPopupMenu: () => ({ open: (_opener: unknown, _label: string, entries: PopupMenuEntry[]) => { menuEntries.splice(0, menuEntries.length, ...entries); }, place: () => {}, close: () => {} }),
+  createPopupMenu: () => ({ open: (_opener: unknown, _label: string, entries: PopupMenuEntry[]) => { menuState.open = true; menuEntries.splice(0, menuEntries.length, ...entries); }, place: () => {}, close: () => { menuState.open = false; }, isOpen: () => menuState.open }),
 }));
 import type { PopupMenuEntry } from '../../../src/ui/components/popup-menu';
-function runEntry(id: string): void { const entry = menuEntries.find(e => e.id === id); if (entry && 'run' in entry) entry.run(); }
+function runEntry(id: string): void { const entry = menuEntries.find(e => e.id === id); menuState.open = false; if (entry && 'run' in entry) entry.run(); }
 import { mountReplays, replayList, replayLooks, replayOrder, replayResult, replayScore, replayWinner } from '../../../src/ui/screens/replays';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
@@ -376,14 +377,14 @@ describe('a card tells the result at a glance (#2612, #2883)', () => {
   it('shows the bot level, the flag of a side and the round of a tournament match', () => {
     setLang('en');
     const level = replayList([match('bot', [2, 0], [15, 8], { rules: { mode: 'bot', setsMode: 3, level: 2 } as ReplayDoc['rules'] })]);
-    expect(level).toContain('Vs Bot · Hard');
+    expect(level).toContain('<span>Vs Bot</span> <span>Hard</span>');
     const flag = replayList([match('online', [2, 0], [15, 8], { countries: ['DE', null] })]);
     expect(flag).toContain('data-icon="flag:DE"');
-    expect(replayList([match('tournament', [2, 0], [15, 8], { tournament: { round: 'Final', matchIndex: 0 } })])).toContain('Tournament · Final<');
-    expect(replayList([match('2p', [1, 0], [15, 8], {})])).toContain('1v1<');
+    expect(replayList([match('tournament', [2, 0], [15, 8], { tournament: { round: 'Final', matchIndex: 0 } })])).toContain('<span>Tournament</span> <span>Final</span>');
+    expect(replayList([match('2p', [1, 0], [15, 8], {})])).toContain('<span>1v1</span></span>');
     const mate = { color: ['#fff', '#fff'], skin: { id: 'bumps', parts: [] } }, mates = { mates: [mate, mate] } as never;   // two against two (#3000)
-    for (const mode of ['bot', '2p'] as const) expect(replayList([match(mode, [1, 0], [15, 8], mates)])).toContain(' · 2v2<');
-    expect(replayList([match('online', [1, 0], [15, 8], mates)])).toContain('Online · 2v2<');
+    for (const mode of ['bot', '2p'] as const) expect(replayList([match(mode, [1, 0], [15, 8], mates)])).toContain('<span>2v2</span></span>');
+    expect(replayList([match('online', [1, 0], [15, 8], mates)])).toContain('<span>Online</span> <span>2v2</span>');
   });
   it('2883 says today and yesterday with the time, else the date, without headings, and puts replays that cannot play last', () => {
     setLang('en');
@@ -456,5 +457,60 @@ describe('Share and Delete behind the "…" button (#2883)', () => {
     pick(0, 'share');
     expect(d.get('rp-share').hidden).toBe(false); expect(shown()).toEqual(['foot', 'foot']);
     expect(dismissStack.back()).toBe(true); expect(d.get('rp-share').hidden).toBe(true); expect(dismissStack.back()).toBe(false);
+  });
+});
+
+describe('the large card and a redraw (#3261)', () => {
+  const classes = (html: string): string[] => [...html.matchAll(/<article class="([^"]+)"/g)].map(m => m[1]!);
+  it('gives the newest playable replay the picture and every other one a row', () => {
+    const docs = [doc('old', 3, 'Old'), doc('mid', 2, 'Mid'), doc('new', 1, 'New')];
+    const html = replayList(docs, d => d.id === 'old' ? 'checksum' : 'ok', true);
+    expect(classes(html)).toEqual(['rp-card', 'rp-card rp-row', 'rp-card rp-row']);
+    expect(html.match(/class="beach /g)).toHaveLength(1);
+    expect(html.indexOf('data-replay-open="mid"')).toBeLessThan(html.indexOf('rp-row'));
+  });
+  it('has rows only when no replay can play any more', () => {
+    const html = replayList([doc('a', 2, 'A'), doc('b', 1, 'B')], () => 'checksum');
+    expect(classes(html)).toEqual(['rp-card rp-row', 'rp-card rp-row']);
+    expect(html).not.toContain('class="beach ');
+  });
+  it('keeps a flag with the last word of its name', () => {
+    const html = replayList([{ ...doc('a', 1, 'Big Sunny'), countries: ['DE', 'PL'] }]);
+    expect(html).toMatch(/Big <span class="rp-keep">Sunny\u00a0</);
+  });
+  function open() {
+    const d = dom(), c = context(); let docs = [doc('a', 2, 'Alpha'), doc('b', 1, 'Beta')];
+    c.ctx.replays = { list: () => docs, verify: () => 'ok', remove: () => true, share: async () => '' };
+    const screen = mountReplays(d.root, c.ctx);
+    screen.open(); d.get('m-replays').hidden = false;
+    for (const i of [0, 1]) { d.get(`rp-foot-${i}`).hidden = false; d.get(`rp-acts-${i}`).hidden = true; }
+    const dots = (i: number) => { const focus = vi.fn(); d.get(`rp-more-${i}`).focus = focus; return focus; };
+    const more = (i: number) => d.get('replays-list').fire('click', { target: { closest: (selector: string) => selector === '[data-replay-more]' ? { dataset: { replayMore: String(i) } } : null } });
+    /** A newer replay arrives: the markup changes and the known ones move down. */
+    const arrives = () => { docs = [doc('n', 3, 'New'), ...docs]; screen.render(); };
+    return { d, screen, more, dots, arrives };
+  }
+  it('keeps an open Delete question while the list is not drawn again', () => {
+    const { d, screen, more } = open();
+    more(0); runEntry('delete');
+    screen.render();
+    expect(d.get('rp-acts-0').hidden).toBe(false); expect(d.get('rp-foot-0').hidden).toBe(true);
+    expect(d.get('rp-del-0-cancel').hidden).toBe(false); expect(d.get('rp-del-0').hidden).toBe(true);
+    expect(dismissStack.back(), 'the question is still a layer').toBe(true);
+  });
+  it('gives the focus to the dots of the same replay when a redraw closes its question', () => {
+    const { d, more, dots, arrives } = open(), focus = dots(1);
+    more(0); runEntry('delete');
+    arrives();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(d.get('rp-del-0').hidden).toBe(false);
+    expect(dismissStack.back()).toBe(false);
+  });
+  it('gives the focus to the dots of the same replay when a redraw closes its menu', () => {
+    const { more, dots, arrives } = open(), focus = dots(2);
+    more(1);
+    arrives();
+    expect(menuState.open).toBe(false);
+    expect(focus).toHaveBeenCalledOnce();
   });
 });
