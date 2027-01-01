@@ -219,4 +219,5 @@ export const frScreens = {
   "screens.challenge.choosingTeam": "Vous deux et deux bots. Vous choisissez les côtés ensemble dans le salon.",
   "screens.challenge.incomingTeam": "2 contre 2 avec {name}\u202f?",
   "screens.challenge.teamUnavailable": "Le 2 contre 2 avec {name} n'est pas possible pour le moment. Son jeu doit peut-être être rechargé.",
+  "screens.challenge.teamNotNow": "Le 2 contre 2 avec {name} n'est pas possible pour le moment.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

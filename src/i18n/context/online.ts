@@ -45,6 +45,7 @@ export const ctxOnline = {
   'online.status.hostToldDetail': 'Second line under it: the host was told that somebody waits.',
   'online.status.room': 'Status line showing the room. {code} is the short room code, keep as is. Keep under 20 characters.',
   'online.status.found': 'Status line when matchmaking found an opponent. Keep under 24 characters.',
+  'online.status.joined': 'Toast when somebody joins the room of a host who is on another screen; the game returns to the room. Under 40 characters.',
   'online.status.waitStart': 'Status line for the guest: the host must start the match. {name} is the host\'s player/cosmetic name. Keep under 40 characters.',
   'online.status.vs': 'Small word between the two player names in the lobby ("A vs B"). Keep under 4 characters.',
   'online.status.reload': 'Button (uppercase) shown after a version mismatch; reloads the page. Keep under 14 characters.',

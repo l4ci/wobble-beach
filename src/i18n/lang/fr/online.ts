@@ -46,6 +46,7 @@ export const frOnline = {
   'online.status.hostToldDetail': "L’hôte a reçu un message.",
   "online.status.room": "Salon {code}",
   "online.status.found": "Match trouvé",
+  "online.status.joined": "Quelqu’un a rejoint ton salon",
   "online.status.waitStart": "En attendant que {name} lance le match",
   "online.status.vs": "contre",
   "online.status.reload": "Recharger",

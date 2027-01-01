@@ -46,6 +46,7 @@ export const trOnline = {
   'online.status.hostToldDetail': "Ev sahibine mesaj gönderdik.",
   "online.status.room": "Oda {code}",
   "online.status.found": "Maç bulundu",
+  "online.status.joined": "Biri odana katıldı",
   "online.status.waitStart": "Başlatması bekleniyor: {name}",
   "online.status.vs": "vs",
   "online.status.reload": "Yenile",

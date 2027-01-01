@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NEWS, newestFirst } from '../../../src/data/news';
-import { addressRoom, type AccountLinks, createDestinations, initDestinations, replayViewerUrl, stepDestination, type DestinationState, type NavEffect, type NavEvent, type NavFacts } from '../../../src/app/navigation/destinations';
+import { addressRoom, type AccountLinks, createDestinations, initDestinations, replayViewerUrl, roomCallsHost, stepDestination, type DestinationState, type NavEffect, type NavEvent, type NavFacts } from '../../../src/app/navigation/destinations';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 
 const NONE: AccountLinks = { login: null, deletion: null, hint: null };
@@ -350,5 +350,22 @@ describe('dispatch', () => {
     });
     expect(seen).toEqual(['leave-room', 'clear-room-address', 'history-back']);
     expect(d.view.discardRoomOnBack).toBe(false);
+  });
+});
+
+describe('3248 somebody joins while the host looks elsewhere', () => {
+  const conn = (over: object = {}) => ({ phase: 'found', role: 'host', code: 'ABCD', quick: false, ...over }) as Parameters<typeof roomCallsHost>[1];
+  it('calls the host back from the friends list, a profile and Settings, once', () => {
+    for (const screen of ['m-friends', 'm-player', 'm-settings']) expect(roomCallsHost('waiting', conn(), screen), screen).toBe(true);
+    expect(roomCallsHost('found', conn(), 'm-friends')).toBe(false);
+    expect(roomCallsHost('waiting', conn(), 'm-online-status')).toBe(false);
+    expect(roomCallsHost('waiting', conn({ role: 'guest' }), 'm-friends')).toBe(false);
+    expect(roomCallsHost('waiting', conn({ quick: true }), 'm-friends')).toBe(false);
+  });
+
+  it('keeps a code room open on a profile from the friends list, and ends a search there', () => {
+    const leaves = (quick: boolean) => step(state(), apply(at('#/p/AbCdEfGhIjKlMnOpQrStUv')), { conn: { phase: 'waiting', code: 'ABCD', quick } }).effects.some(e => e.do === 'leave-room');
+    expect(leaves(false)).toBe(false);
+    expect(leaves(true)).toBe(true);
   });
 });

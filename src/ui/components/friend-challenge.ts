@@ -26,10 +26,11 @@ export const CHALLENGE_MESSAGE: Record<Exclude<ChallengeView['state'], 'idle'>, 
 };
 
 /** What a challenge in this state says; two against two has its own words for the offer and for "not possible". */
-export function challengeMessage(view: ChallengeView): string {
+export function challengeMessage(view: ChallengeView, canTeam: boolean): string {
   if (view.state === 'idle') return '';
   const team = view.rules?.team && (view.state === 'incoming' || view.state === 'unavailable');
-  return t(team ? view.state === 'incoming' ? 'screens.challenge.incomingTeam' : 'screens.challenge.teamUnavailable' : CHALLENGE_MESSAGE[view.state], { name: view.name });
+  // Only a server or game without two against two is sure to need a reload; any other refusal can have another cause.
+  return t(team ? view.state === 'incoming' ? 'screens.challenge.incomingTeam' : canTeam ? 'screens.challenge.teamNotNow' : 'screens.challenge.teamUnavailable' : CHALLENGE_MESSAGE[view.state], { name: view.name });
 }
 
 /** Mount once under #menu. Countdown renders keep buttons mounted and never move the player's focus. */
@@ -162,7 +163,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     if (view.state === 'idle' || view.invited !== undefined) { hide(true); return; }
     write('fc-title', t('screens.challenge.title'));
     const pickTeam = view.state === 'choosing' && team;
-    write('fc-message', pickTeam ? t('screens.challenge.choosingTeam', { name: view.name }) : challengeMessage(view));
+    write('fc-message', pickTeam ? t('screens.challenge.choosingTeam', { name: view.name }) : challengeMessage(view, challenges.canTeam()));
     q('fc-format').hidden = view.state !== 'choosing';
     if (view.state === 'choosing') choiceStrip(q('fc-format'), [{ value: false, label: t('screens.challenge.single') }, { value: true, label: t('menu.mode.2v2') }], team, next => {
       team = next; keepControlFocus(host, render);

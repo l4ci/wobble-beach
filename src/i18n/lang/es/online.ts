@@ -46,6 +46,7 @@ export const esOnline = {
   'online.status.hostToldDetail': "Hemos avisado al anfitrión.",
   'online.status.room': 'Sala {code}',
   'online.status.found': 'Partido encontrado',
+  'online.status.joined': 'Alguien ha entrado en tu sala',
   'online.status.waitStart': 'Esperando a que {name} empiece',
   'online.status.vs': 'vs',
   'online.status.reload': 'Recargar',

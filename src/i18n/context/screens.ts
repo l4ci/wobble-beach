@@ -242,4 +242,5 @@ export const ctxScreens = {
   "screens.challenge.choosingTeam": "Friend challenge chooser with 2v2 picked: who plays and where the sides are chosen. Under 90 characters.",
   "screens.challenge.incomingTeam": "Prompt the friend sees before accepting an invitation to two against two. Keep the placeholder; {name} is the player who invites.",
   "screens.challenge.teamUnavailable": "Shown when a 2v2 invitation cannot be sent because the server or the friend's game is older. {name} is the friend. Under 100 characters.",
+  "screens.challenge.teamNotNow": "Shown when a 2v2 invitation was refused for an unknown reason. {name} is the friend. Under 100 characters.",
 } as const satisfies Record<keyof typeof deScreens, string>;

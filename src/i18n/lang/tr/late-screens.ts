@@ -359,6 +359,7 @@ export const trLateScreens = {
   "screens.inv.subcategories": "Alt kategoriler",
   "screens.challenge.action": "Meydan oku",
   "screens.roomFriends.empty": "Henüz arkadaşın yok. Buradan davet etmek için arkadaş ekle.",
+  "screens.roomFriends.ended": "Davet sona erdi",
   "screens.roomFriends.invite": "Davet et",
   "screens.roomFriends.invited": "Davet edildi, bekleniyor",
   "screens.roomFriends.offlineInvite": "Mesaj alır",

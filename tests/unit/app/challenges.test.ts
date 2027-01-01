@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { encodeChallengeRules, type ChallengeClientMsg } from '@wobble/shared/protocol';
 import { QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
-import { createChallenges, waitingRoom, type WaitingRoom } from '../../../src/app/challenges';
+import { challengeBlocks, createChallenges, roomTaken, waitingRoom, type WaitingRoom } from '../../../src/app/challenges';
 import { teamRoomRules } from '../../../src/game/team-match';
 import { guestHandshake, hostHandshake } from '../../../src/net/handshake';
 import { fakeLink } from '../net/fake-channel';
@@ -451,5 +451,40 @@ describe('3210 invites to a friend whose game is closed', () => {
     t.service.receive({ t: 'challenge-ended', id: 'offer-1', reason: 'cancelled' });
     t.load(); t.advance(1_000);
     expect(t.service.view().state).toBe('idle');
+  });
+});
+
+describe('3248 a challenge and the own room', () => {
+  const guestSits = (taken: { value: boolean }) => {
+    const view: FriendsView = { status: 'ready', reply: { friends: [{ publicId: ID, name: 'Ada', country: 'DE', level: 2, look: null, score: { won: 0, lost: 0 } }], incoming: [], outgoing: [], allowRequests: true, showStatus: true }, pending: [], presence: { [ID]: 'online' } };
+    const sent: ChallengeClientMsg[] = [], start = vi.fn();
+    const service = createChallenges({ friends: () => view, signedIn: () => true, visible: () => true, inMatch: () => false, now: () => 100, send: m => { sent.push(m); return true; }, changed: () => {}, start, occupied: () => taken.value });
+    service.connected(true);
+    return { service, sent, start };
+  };
+
+  it('offers none from the friends list while a guest is in the room, and cancels an open one', () => {
+    const taken = { value: false }, r = guestSits(taken);
+    r.service.send(ID); r.service.confirm(QUICK_RULES);
+    r.service.receive({ t: 'challenge-pending', id: 'send-1', publicId: ID, expiresAt: 1_020_000, serverTime: 1_000_000 });
+    taken.value = true;
+    r.service.update();
+    expect(r.sent.at(-1)).toEqual({ t: 'challenge-cancel', id: 'send-1' });
+    r.service.receive({ t: 'challenge-accepted', id: 'send-1', code: 'WXYZ', role: 'host', seat: 'seat' });
+    expect(r.start).not.toHaveBeenCalled();
+    expect(r.service.canChallenge(ID)).toBe(false);
+  });
+
+  it('finds the room taken only for a code room with a guest or one on the way', () => {
+    const view = (conn: object) => ({ conn: { phase: 'waiting', quick: false, arriving: false, ...conn } }) as unknown as Parameters<typeof roomTaken>[0];
+    for (const conn of [{ arriving: true }, { phase: 'connecting' }, { phase: 'found' }]) expect(roomTaken(view(conn)), JSON.stringify(conn)).toBe(true);
+    for (const conn of [{}, { phase: 'idle' }, { phase: 'found', quick: true }]) expect(roomTaken(view(conn)), JSON.stringify(conn)).toBe(false);
+  });
+
+  it('lets an old answer in a room row hold back nothing', () => {
+    expect(challengeBlocks({ state: 'declined', name: 'Ada', seconds: 0, invited: ID })).toBe(false);
+    expect(challengeBlocks({ state: 'waiting', name: 'Ada', seconds: 9, invited: ID })).toBe(true);
+    expect(challengeBlocks({ state: 'declined', name: 'Ada', seconds: 0 })).toBe(true);
+    expect(challengeBlocks({ state: 'idle', name: '', seconds: 0 })).toBe(false);
   });
 });

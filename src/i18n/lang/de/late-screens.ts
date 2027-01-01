@@ -354,6 +354,7 @@ export const deLateScreens = {
   'screens.inv.subcategories': "Unterkategorien",
   "screens.challenge.action": "Herausfordern",
   "screens.roomFriends.empty": "Noch keine Freunde. Füge Freunde hinzu, um sie hier einzuladen.",
+  "screens.roomFriends.ended": "Einladung beendet",
   "screens.roomFriends.invite": "Einladen",
   "screens.roomFriends.invited": "Eingeladen, warte",
   "screens.roomFriends.offlineInvite": "Bekommt Nachricht",

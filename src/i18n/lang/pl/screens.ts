@@ -237,4 +237,5 @@ export const plScreens = {
   "screens.challenge.choosingTeam": "Wy dwoje i dwa boty. Strony wybieracie razem w pokoju.",
   "screens.challenge.incomingTeam": "2 na 2 z graczem {name}?",
   "screens.challenge.teamUnavailable": "2 na 2 z graczem {name} nie jest teraz możliwe. Może trzeba tam odświeżyć grę.",
+  "screens.challenge.teamNotNow": "2 na 2 z graczem {name} nie jest teraz możliwe.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

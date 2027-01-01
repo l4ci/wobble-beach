@@ -359,6 +359,7 @@ export const enLateScreens = {
   'screens.inv.subcategories': "Subcategories",
   "screens.challenge.action": "Challenge",
   "screens.roomFriends.empty": "No friends yet. Add friends to invite them here.",
+  "screens.roomFriends.ended": "Invitation ended",
   "screens.roomFriends.invite": "Invite",
   "screens.roomFriends.invited": "Invited, waiting",
   "screens.roomFriends.offlineInvite": "Gets a message",

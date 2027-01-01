@@ -48,6 +48,7 @@ export const enOnline = {
   'online.status.hostToldDetail': "We sent the host a message.",
   'online.status.room': 'Room {code}',
   'online.status.found': 'Match found',
+  'online.status.joined': 'Somebody joined your room',
   'online.status.waitStart': 'Waiting for {name} to start',
   'online.status.vs': 'vs',
   'online.status.reload': 'Reload',

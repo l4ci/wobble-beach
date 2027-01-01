@@ -359,6 +359,7 @@ export const frLateScreens = {
   "screens.inv.subcategories": "Sous-catégories",
   "screens.challenge.action": "Défier",
   "screens.roomFriends.empty": "Pas encore d'amis. Ajoute des amis pour les inviter ici.",
+  "screens.roomFriends.ended": "Invitation terminée",
   "screens.roomFriends.invite": "Inviter",
   "screens.roomFriends.invited": "Invité, en attente",
   "screens.roomFriends.offlineInvite": "Sera prévenu",

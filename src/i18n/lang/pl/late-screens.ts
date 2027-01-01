@@ -359,6 +359,7 @@ export const plLateScreens = {
   'screens.inv.subcategories': "Podkategorie",
   "screens.challenge.action": "Wyzwij",
   "screens.roomFriends.empty": "Nie masz jeszcze znajomych. Dodaj ich, by zaprosić ich tutaj.",
+  "screens.roomFriends.ended": "Zaproszenie zakończone",
   "screens.roomFriends.invite": "Zaproś",
   "screens.roomFriends.invited": "Zaproszono, czekamy",
   "screens.roomFriends.offlineInvite": "Dostanie wiadomość",

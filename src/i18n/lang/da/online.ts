@@ -46,6 +46,7 @@ export const daOnline = {
   'online.status.hostToldDetail': "Værten har fået besked.",
   'online.status.room': "Rum {code}",
   'online.status.found': "Kamp fundet",
+  'online.status.joined': 'Nogen er kommet ind i dit rum',
   'online.status.waitStart': "Venter på, at {name} starter",
   'online.status.vs': "vs",
   'online.status.reload': "Genindlæs",

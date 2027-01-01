@@ -77,7 +77,7 @@ export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): Room
     const stateOf = (p: Friend): PresenceState => v.presence?.[p.publicId] ?? 'offline';
     const rank = (p: Friend): number => PRESENCE_ORDER.indexOf(stateOf(p)) * 2 + (p.offlineInvite ? 0 : 1);
     const players = reply.friends.slice().sort((a, b) => rank(a) - rank(b));
-    const answer = view.invited !== undefined && !OPEN.has(view.state) && view.state !== 'accepted' && view.state !== 'idle' ? status(challengeMessage(view)) : '';
+    const answer = view.invited !== undefined && !OPEN.has(view.state) && view.state !== 'accepted' && view.state !== 'idle' ? status(view.state === 'cancelled' ? t('screens.roomFriends.ended') : challengeMessage(view, challenges.canTeam())) : '';
     const head = t('menu.online.friend');
     return {
       html: sectionHeading({ html: esc(head) }, { level: 3, className: 'fr-head' }) + answer
@@ -88,20 +88,28 @@ export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): Room
 
   function draw(on: boolean, forTeam: boolean): void {
     team = forTeam;
+    const focused = root.contains(document.activeElement) ? document.activeElement!.id : '';
     const challenges = ctx.challenges, cloud = ctx.cloud, friends = cloud?.friends;
     root.hidden = !on || !challenges || !friends;
-    if (!on || !challenges || !cloud || !friends) { shown = null; root.innerHTML = ''; return; }
+    if (!on || !challenges || !cloud || !friends) { shown = null; root.innerHTML = ''; keepFocus(focused); return; }
     if (cloud.account.view.session && !friends.view().reply) friends.poll();
     const { html, players } = markup(friends.view(), challenges);
     // Identical markup keeps its nodes (and its drawn wobbles): the board renders with every step of the connection.
     if (shown === html) return;
     shown = html;
-    const focused = root.contains(document.activeElement) ? document.activeElement!.id : '';
     root.innerHTML = html;
     applyI18n(root);
     drawFriendLooks(root, players);
     paintEmptyStates(root, ctx.session.profile, ctx.colorEffects?.() ?? true);
-    if (focused) (document.getElementById(focused) as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    keepFocus(focused);
+  }
+
+  /** The focus stays on its button; when that one went or is disabled, as in the friends list: the first button that works, else Start or Back. */
+  function keepFocus(id: string): void {
+    if (!id) return;
+    const usable = (node: HTMLElement | null): node is HTMLElement => !!node && !node.hidden && !(node as HTMLButtonElement).disabled;
+    const next = [document.getElementById(id), root.querySelector<HTMLElement>('button:not(:disabled)'), document.getElementById('os-start'), document.getElementById('os-back')].find(usable);
+    next?.focus({ preventScroll: true });
   }
 
   root.addEventListener('click', event => {

@@ -146,10 +146,16 @@ const backFromQuests = (from: string | null, path: string): boolean => from === 
 
 /** Navigating away from a pre-match room closes its connection; Settings, Account, Quests and the room's own pages keep it. */
 function leavesRoomOnNavigation(f: NavFacts, path: string, sameRoom: boolean): boolean {
-  // The friends list of a code room leads to the friends screen to find a friend (#3248).
-  if (path === screenMeta('m-friends').path && !f.conn.quick) return false;
+  // The friends list of a code room leads to the friends screen to find a friend, and a name there to its profile (#3248).
+  if ((path === screenMeta('m-friends').path || path.startsWith('/p/')) && !f.conn.quick) return false;
   return f.conn.phase !== 'idle' && !f.bracketMatch && !f.runnerLive && !KEEPS_ROOM.includes(path) && !(sameRoom && (path === '/play/online' || !path)) && !backFromQuests(f.visible, path);
 }
+
+/** Screens that a code room stays open behind (#3248). */
+const OVER_ROOM: readonly (string | null)[] = ['m-friends', 'm-player', 'm-settings'];
+/** Somebody just joined the room of a host who looks elsewhere: back to the board, where a team match is started. */
+export const roomCallsHost = (before: Conn['phase'], conn: Conn & Pick<OnlineView['conn'], 'role'>, visible: string | null): boolean =>
+  before !== 'found' && conn.phase === 'found' && conn.role === 'host' && !conn.quick && OVER_ROOM.includes(visible);
 
 /** Where the X of the profile editor and of the Account window goes, in rule order: a deferred link destination, onboarding, Settings (a Settings target or a live match), else the opener. */
 function profileCloseTarget(s: DestinationState, f: NavFacts): 'destination' | 'onboarding' | 'settings' | 'opener' {

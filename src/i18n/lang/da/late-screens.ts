@@ -359,6 +359,7 @@ export const daLateScreens = {
   'screens.inv.subcategories': "Underkategorier",
   "screens.challenge.action": "Udfordr",
   "screens.roomFriends.empty": "Ingen venner endnu. Tilføj venner for at invitere dem her.",
+  "screens.roomFriends.ended": "Invitationen er slut",
   "screens.roomFriends.invite": "Invitér",
   "screens.roomFriends.invited": "Inviteret, venter",
   "screens.roomFriends.offlineInvite": "Får besked",

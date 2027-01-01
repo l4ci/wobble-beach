@@ -219,4 +219,5 @@ export const trScreens = {
   "screens.challenge.choosingTeam": "İkiniz ve iki bot. Tarafları odada birlikte seçersiniz.",
   "screens.challenge.incomingTeam": "{name} ile 2’ye 2?",
   "screens.challenge.teamUnavailable": "{name} ile 2’ye 2 şu an mümkün değil. Oyununu yeniden yüklemesi gerekebilir.",
+  "screens.challenge.teamNotNow": "{name} ile 2’ye 2 şu an mümkün değil.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

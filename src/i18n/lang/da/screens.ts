@@ -219,4 +219,5 @@ export const daScreens = {
   "screens.challenge.choosingTeam": "I to og to botter. I vælger sider sammen i rummet.",
   "screens.challenge.incomingTeam": "2 mod 2 med {name}?",
   "screens.challenge.teamUnavailable": "2 mod 2 med {name} er ikke muligt lige nu. Spillet skal måske genindlæses dér.",
+  "screens.challenge.teamNotNow": "2 mod 2 med {name} er ikke muligt lige nu.",
 } as const satisfies Record<keyof typeof deScreens, Msg>;

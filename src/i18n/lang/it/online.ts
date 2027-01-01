@@ -45,6 +45,7 @@ export const itOnline = {
   'online.status.hostToldDetail': "Abbiamo avvisato l’host.",
   'online.status.room': 'Stanza {code}',
   'online.status.found': 'Partita trovata',
+  'online.status.joined': 'Qualcuno è entrato nella tua stanza',
   'online.status.waitStart': 'Aspetto che {name} inizi',
   'online.status.vs': 'vs',
   'online.status.reload': 'Ricarica',

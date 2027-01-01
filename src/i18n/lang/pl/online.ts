@@ -48,6 +48,7 @@ export const plOnline = {
   'online.status.hostToldDetail': "Gospodarz dostał wiadomość.",
   'online.status.room': "Pokój {code}",
   'online.status.found': "Znaleziono mecz",
+  'online.status.joined': 'Ktoś dołączył do twojego pokoju',
   'online.status.waitStart': "Oczekiwanie, aż {name} rozpocznie",
   'online.status.vs': "kontra",
   'online.status.reload': "Odśwież",

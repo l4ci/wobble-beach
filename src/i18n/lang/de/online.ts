@@ -47,6 +47,7 @@ export const deOnline = {
   'online.status.hostToldDetail': "Der Host bekam eine Nachricht.",
   'online.status.room': 'Raum {code}',
   'online.status.found': 'Match gefunden',
+  'online.status.joined': 'Jemand ist in deinem Raum',
   'online.status.waitStart': 'Warte auf den Start durch {name}',
   'online.status.vs': 'vs',
   'online.status.reload': 'Neu laden',
