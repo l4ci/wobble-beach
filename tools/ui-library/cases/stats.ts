@@ -189,7 +189,7 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', {}, stats => { Object.assign(stats, newProfileStats()); }),
   },
   {
-    ...numbersMeta, ...decl('stats-stats'), title: 'My profile · statistics', description: `The numbers under the picture (#3076): a card with wins and losses, the bar between them and the win rate, matches, best streak and time played; then number tiles for points and rallies and for the wins by opponent. The tiles have no lower edge, because nobody can tap them. Over a paused match the bottom row is away. ${NOTE}`,
+    ...numbersMeta, ...decl('stats-stats'), title: 'My profile · statistics', description: `The numbers under the picture (#3076): a card with wins and losses, the bar between them and the win rate, matches, best streak and time played; then two tabs (#3258): the large highlights (smashes, longest rally, online wins), and all number tiles for points and rallies and for the wins by opponent. The tiles have no lower edge, because nobody can tap them. Over a paused match the bottom row is away. ${NOTE}`,
     obligations: ['Name, level, rank and the bottom row are shown by own-profile; the achievements by the Goals cases.'], expectations: [
       { state: 'stats', selector: '#m-me #pf-stats .st-highlights .st-tile', absent: '#pf-stats canvas, #pf-stats svg' },
       { state: 'highlights', selector: '.st-highlights > [data-stat="smashes"] + [data-stat="rally"] + [data-stat="online"]', also: '#st-tab-highlights[aria-selected="true"]', act: pickTab('highlights') },

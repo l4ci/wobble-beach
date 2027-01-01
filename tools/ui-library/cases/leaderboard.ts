@@ -389,14 +389,14 @@ const ownModesCase: LibraryCase = {
 };
 const ownCase: LibraryCase = {
   ...decl('own-profile'), title: 'My profile · every state', group: 'Screens', owners: ['m-me'],
-  description: 'The active player (#2888), opened from the menu under the home profile button: the beach with the wobble in the equipped look, name with flag, level, leaderboard rank and the XP bar, then the statistics (#3076, every state in stats-stats, stats-empty and stats-numbers) and Public profile and Edit in the bottom row. Public profile is only there for the profile a signed-in account shows. An inactive player reads why there is no rank. Purist: name and flag only.',
+  description: 'The active player (#2888), opened from the menu under the home profile button: the beach with the wobble in the equipped look, name with flag, level, leaderboard rank and the XP bar, then the statistics (#3076, every state in stats-stats, stats-empty and stats-numbers) Edit as a pencil on the picture, and Share link and Public profile in the bottom row, both only for the profile a signed-in account shows (#3258). An inactive player reads why there is no rank. Purist: name and flag only.',
   sources: [{ file: 'src/ui/screens/own-profile.ts', symbol: 'mountOwnProfile / ownHeroHtml', selector: '#m-me' }, { file: 'src/ui/components/profile-rank.ts', symbol: 'profileRank / rankLabel', selector: '.me-rank' }],
   obligations: ['Which profile has a public page is covered by tests/unit/ui/own-profile.test.ts; the #/me route and the former address of the statistics by tests/unit/app/screen-routes.test.ts.'],
   capabilities: 'Real screen factory, the game\'s wobble renderer, flags and close X; account, board and leaderboard ports are the fixture ones, the actions are emitted as events.',
   expectations: [
     { state: 'public', selector: '#m-me .me-name', text: () => own!.model.ctx.session.profile!.name, also: '#m-me .me-hero canvas[data-ready]' },
     { state: 'public', selector: '#m-me .me-rank', text: key('screens.profile.rank', { rank: 3 }), also: '#m-me .me-xp', absent: '#m-me .pcard' },
-    { state: 'public', selector: '#me-edit', role: 'button', text: key('screens.ownProfile.edit') },
+    { state: 'public', selector: '#me-top #me-edit:not([hidden])', role: 'button', attribute: ['aria-label', key('screens.ownProfile.edit')] },
     { state: 'public', selector: '#pf-stats .st-tile', absent: '#me-stats' },
     { state: 'public', selector: '#me-share:not([hidden])', role: 'button', text: key('screens.ownProfile.share') },
     { state: 'public', selector: '#me-public:not([hidden])', role: 'button', text: key('screens.ownProfile.public') },
