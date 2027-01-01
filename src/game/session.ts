@@ -1,7 +1,8 @@
 import { playtestLevel } from './playtest';
 import { peopleSide } from '../config/team';
 import { paintTeam, replayMates, teamMatch } from './team-match';
-import { offRecord, runMatch, runOutcome, type RunOutcome } from './run-match';
+import { runMatch, runOutcome, type RunOutcome } from './run-match';
+import { isTicketMode, offRecord, takesTicket } from './match-counts';
 import { matchArena } from '../config/arenas';
 import { DEFAULT_BALL, equippedBall, legacyBallIndex } from '../data/balls';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -97,10 +98,6 @@ export interface SessionDeps {
   /** A match of a Bonus Run ended or was given up (#2976): the run stores it before the open match goes. */
   runEnded?(outcome: RunOutcome): void;
 }
-
-/** The modes whose local matches play on a server ticket (#1346): against a bot, between two players, in a tournament. Never bot-vs-bot, the attract match or online. */
-export type TicketMode = 'bot' | '2p' | 'tournament';
-export const isTicketMode = (m: R.GameMode): m is TicketMode => m === 'bot' || m === '2p' || m === 'tournament';
 
 /** What the server fixed for a match: the seed and the scene frame it starts on. */
 export interface MatchTicketGrant { id: string; seed: number; initialFrame: number; weekendFactor?: number }
@@ -255,7 +252,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   resetFaces(s.faces); resetFaces(s.mateFaces);
   resetCamera(s.camera);   // no wardrobe zoom (and no tween back) in a match
   // Reset sim leftovers in place; retain the scene clock and record its starting frame.
-  const ticket = isTicketMode(s.mode) && !s.attract && !team ? deps.ticket ?? null : null;   // only a local bot, 2p or tournament match plays on a server ticket (#1346)
+  const ticket = takesTicket(s) ? deps.ticket ?? null : null;
   if (s.mode === 'tournament' && tour.cur) { if (ticket) tour.cur.m.ticketId = ticket.id; else delete tour.cur.m.ticketId; }   // the podium registration lists it
   const initialFrame = ticket ? ticket.initialFrame : s.match.frame;
   resetMatchInPlace(s.match);

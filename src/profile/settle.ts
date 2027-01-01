@@ -102,13 +102,13 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  * `ctx.firstWinGold` false suppresses the profile-wide bonus when its server receipt is already paid.
  * `ctx.unpaid` true (an unverified bot match of a signed-in player, #2443): count nothing. No stats, so no achievement progress,
  * and no rewards, reward streak or career progression, the same as the server, which credits only verified matches.
- * `ctx.playtest` true (#2982, and a match of a Bonus Run, #2976): gold and XP as usual, no stats, streak, first-win bonus or career step.
+ * `ctx.offRecord` true (a playtest, #2982, a match of a Bonus Run, #2976, or a team match of two against two, #3000): gold and XP as usual, no stats, streak, first-win bonus or career step.
  * The gold raises the lifetime gold, so `goldearned` moves. With `ctx.run`, the rules of the run match, it also moves the records of `recordRunSide` (#3099).
  * `ctx.careerProgress` false: hold the step until a verified win is confirmed.
  * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
  */
-export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; careerProgress?: boolean; firstWinGold?: boolean; unpaid?: boolean; playtest?: boolean; run?: RunRules }): Settlement {
-  const mode = modeOf(o), counts = !ctx.playtest, streaming = counts && streakEligible(mode, o.full);
+export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; weekendFactor?: number; career?: string; careerName?: string; careerGold?: boolean; careerProgress?: boolean; firstWinGold?: boolean; unpaid?: boolean; offRecord?: boolean; run?: RunRules }): Settlement {
+  const mode = modeOf(o), counts = !ctx.offRecord, streaming = counts && streakEligible(mode, o.full);
   const winner = winnerOf(o), won = winner === o.side;
 
   const { result, unlocks } = mutateWithUnlocks(

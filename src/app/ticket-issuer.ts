@@ -3,7 +3,7 @@ import { samePlayRules, type RuleInputs } from '../config/rules';
 import type { RunRules } from '../config/run-bonuses';
 import { CLASSIC_PAIR } from '../config/bot-personality';
 import { personalityField, samePersonality, type PersonalityPair } from '../game/match-rules';
-import type { TicketMode } from '../game/session';
+import type { TicketMode } from '../game/match-counts';
 import { CANONICAL_VERSION } from '../profile/canonical-match';
 import { TICKETS_OFF_MS, type ForProfile, type Reply, type SeatTimers, type TicketClient } from './online/match-ticket';
 
