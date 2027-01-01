@@ -104,7 +104,8 @@ test.describe('main menu reroll targets @desktop', () => {
   test('the pencil and Enter open the wardrobe without a new colour; sideways a quick second tap keeps it open', async ({ page }) => {
     await boot(page, { colorRandom: true });
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.evaluate(() => window.__tick(5));
+    // The menu takes the new size with a later resize event, which a single tick can miss.
+    await expect.poll(() => page.evaluate(() => { window.__tick(5); return document.getElementById('menu')!.offsetWidth; })).toBe(844);
     const first = (await stored(page)).color;
     for (const open of [() => page.click('#m-figure > span'), async () => { await page.focus('#m-figure'); await page.keyboard.press('Enter'); }]) {
       await open();

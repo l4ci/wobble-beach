@@ -49,3 +49,8 @@
     #m-inventory .rarity-filter-trigger[aria-expanded=true]{background-color:var(--sun)}
   }
   @media (prefers-reduced-motion:reduce){.inv-pull svg{transition:none}}
+  /* Footer heights (#3253): the shared footer rule gives the button its height. Beside colours the button, which names the price
+     (#3262), is narrow with two lines, and a Cancel that only holds its place gives it to them. */
+  @media (min-height:451px){.cardwrap > .cv > .item-bar{--item-bar-row:48px}}
+  .cv > .has-strip > .actions .primary{min-width:0;max-width:7.5em;padding-inline:8px;line-height:1.1}
+  .has-strip .item-bar-cancel[style]{display:none}

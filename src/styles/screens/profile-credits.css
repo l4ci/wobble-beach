@@ -202,16 +202,6 @@
   @container app-viewport (max-width:700px){.item-bar .item-bar-row button{padding-inline:12px}}   /* room for the colour swatches beside two buttons */
   .item-bar .item-bar-row button:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .item-bar .item-bar-row button.primary{background:linear-gradient(#ffe45c,#ffc61a)}
-  /* Footer heights (#3253): Cancel is an icon, the Buy button as high. Beside colours the button, which names the price (#3262), is
-     narrow with two lines, and a Cancel that only holds its place gives it to them. */
-  .cardwrap > .cv > .item-bar{--item-bar-row:48px}
-  .item-bar .item-bar-row button.primary{--ctl-h:48px;min-height:var(--ctl-h)}
-  .item-bar.has-strip .item-bar-row button.primary{max-width:7.5em;padding-inline:8px;line-height:1.1;text-wrap:balance}
-  .item-bar.has-strip .item-bar-cancel[style]{display:none}
-  @media (max-height:450px){
-    .cardwrap > .cv > .item-bar{--item-bar-row:44px}
-    .item-bar .item-bar-row button.primary{--ctl-h:40px}
-  }
   .item-bar .item-bar-row button:disabled{opacity:.55;cursor:default}
 
 
