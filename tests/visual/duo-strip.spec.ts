@@ -89,7 +89,8 @@ test.describe('iPhone Duo strip (#3264)', () => {
       await page.mouse.up();
       const to = await box(page, jump);
       expect(to.x + to.width).toBeGreaterThan(STRIP_LEFT);
-      expect(to.y).toBeGreaterThanOrEqual(STRIP_TOP - 1);
+      // The ring of a selected control reaches 3 px over its tap area.
+      expect(to.y).toBeGreaterThanOrEqual(STRIP_TOP - 4);
     }
   });
 
