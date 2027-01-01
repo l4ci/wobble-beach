@@ -172,14 +172,14 @@
      components/foot-bar.css); the colour strip takes the whole width above them. */
   .cardwrap > .cv > .item-bar{display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto var(--item-bar-row)}
   .cardwrap > .cv > .item-bar:not(:has(.item-bar-cancel)){grid-template-columns:auto minmax(0,1fr)}
-  .cardwrap > .cv > .item-bar.has-strip{grid-template-rows:auto var(--item-bar-row) var(--item-bar-row)}
+  .cardwrap > .cv > .item-bar.has-strip{grid-template-columns:auto minmax(0,1fr) auto auto}
+  .cardwrap > .cv > .item-bar.has-strip:not(:has(.item-bar-cancel)){grid-template-columns:auto minmax(0,1fr) auto}
   .item-bar > .rarity-help{display:flex;grid-area:2/1}
-  .item-bar > .item-bar-strip{grid-area:2/1/3/-1}
+  .item-bar > .item-bar-strip{grid-area:2/2}
   /* Under colours a Cancel that only holds its place (a worn part) gives it to the main button. */
   .item-bar.has-strip .item-bar-cancel[style]{display:none}
   .item-bar > .item-bar-row{grid-area:1/1/3/-1;display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;gap:inherit;min-height:0;margin:0;pointer-events:none}
   .item-bar > .item-bar-row > *{pointer-events:auto}
-  .item-bar.has-strip > .item-bar-row{grid-row:1/4}
   /* Without subgrid (Chromium 105-116, Safari 15.4-15.6) the row hands its line and buttons to the bar's grid: same places,
      but no box of its own (#1657). */
   @supports not (grid-template-columns:subgrid){
@@ -205,7 +205,15 @@
   .item-bar .item-bar-row button{flex:none;box-sizing:border-box;min-height:var(--menu-ctl-h);max-width:none;transition:transform .08s,box-shadow .08s;font:inherit;font-weight:700;font-size:15px;padding:0 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
   .item-bar .item-bar-buy{grid-area:2/-2}
   .item-bar .item-bar-cancel{grid-area:2/-3}
-  .item-bar.has-strip :is(.rarity-help,.item-bar-buy,.item-bar-cancel){grid-row:3}
+  /* Upright the colours have their own line above the buttons (#3262). Sideways they stay in the button row: a second line costs items. */
+  @media (orientation:portrait){
+    .cardwrap > .cv > .item-bar.has-strip{grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto var(--item-bar-row) var(--item-bar-row)}
+    .cardwrap > .cv > .item-bar.has-strip:not(:has(.item-bar-cancel)){grid-template-columns:auto minmax(0,1fr)}
+    .item-bar.has-strip > .item-bar-strip{grid-area:2/1/3/-1}
+    .item-bar.has-strip > .item-bar-row{grid-row:1/4}
+    .item-bar.has-strip :is(.rarity-help,.item-bar-buy,.item-bar-cancel){grid-row:3}
+  }
+  @media (orientation:landscape){.item-bar.has-strip .item-bar-row button.primary{max-width:9.5em;padding-inline:10px;line-height:1.1;text-wrap:balance}}
   @container app-viewport (max-width:700px){.item-bar .item-bar-row button{padding-inline:12px}}   /* room for the label beside filter and Cancel */
   .item-bar .item-bar-row button:is(:active,.pressed){transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
   .item-bar .item-bar-row button.primary{--ctl-h:48px;min-height:var(--ctl-h);background:linear-gradient(#ffe45c,#ffc61a)}

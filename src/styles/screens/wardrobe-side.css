@@ -32,3 +32,12 @@
     #m-inventory .own-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
   @media (orientation:landscape) and (max-width:640px){#m-inventory .item-bar.own-bar .item-bar-row button{padding-inline:6px}}
+  /* A low window (#3262) has no row to spare: the filter stands beside the gold's line, left of X, and nothing chosen needs no footer. */
+  @media (orientation:landscape) and (max-height:450px){
+    #m-inventory > .inv-foot{position:static}
+    #m-inventory > .inv-foot > .rarity-help{position:absolute;z-index:2;top:-20px;right:calc(52px + var(--safe-area-right))}
+    #m-inventory > .inv-foot .rarity-help .helppanel{left:auto;right:0}
+    #m-inventory > .inv-foot > .item-bar-strip{grid-column:1/3}
+    #m-inventory > .inv-foot.idle:not([hidden]){display:contents}
+    #m-inventory > .inv-foot.idle > .item-bar-row{display:none}
+  }

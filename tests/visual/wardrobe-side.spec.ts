@@ -209,7 +209,7 @@ test('keys: one press is one category; right goes to the items, left comes back 
   for (let i = 0; i < 4 && !await page.locator('#inv-cats :focus').count(); i++) await page.keyboard.press('ArrowLeft');
   await expect(button(page, 'eyes')).toBeFocused();
   await page.keyboard.press('Home'); await page.keyboard.press('ArrowUp');
-  await expect(page.locator('.ov-head :focus, #inv-back:focus'), 'up from the first button reaches the controls on the edge').toHaveCount(1);
+  await expect(page.locator('.ov-head :focus, #inv-back:focus, .rarity-filter-trigger:focus'), 'up from the first button reaches the controls on the edge').toHaveCount(1);
   await expect(chosen(page)).toHaveAttribute('data-chip', 'featured');
 });
 
@@ -258,7 +258,8 @@ for (const locale of ['de-DE', 'en-US', 'es-ES', 'it-IT', 'pl-PL', 'fr-FR', 'tr-
         await pickTab(page, 'head-top');
         await page.locator('#inv-grid .locked .inv-main').first().click();
         const head = await page.evaluate(() => {
-          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], r('#inv-back')], strip = r('#inv-vbar'), buy = r('#inv-buy'), /* a narrow side panel gives the colours their own line (#3262) */ bar = [r('.rarity-filter-trigger'), ...strip.bottom > buy.top ? [strip] : [], r('#inv-no'), buy];
+          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ filter = r('.rarity-filter-trigger'), buy = r('#inv-buy'), /* the filter stands in the button row, or on a low window on the top line (#3262) */ low = filter.bottom <= buy.top,
+            order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], ...low ? [filter] : [], r('#inv-back')], bar = [...low ? [] : [filter], r('#inv-vbar'), r('#inv-no'), buy].filter(b => b.width);
           return { head: order.slice(1).map((b, i) => Math.round(b.left - order[i]!.right - (ribbon.width && i < 2 ? 16 * ribbon.height / 44 : 0))), bar: bar.slice(1).map((b, i) => Math.round(b.left - bar[i]!.right)), end: r('#cardwrap').right - buy.right };
         });
         for (const gap of [...head.head, ...head.bar]) expect(gap, `${width}x${height} ${JSON.stringify(head)}`).toBeGreaterThanOrEqual(0);
