@@ -11,13 +11,13 @@ const cos = (name: string): Cosmetics => ({ name, color: 'Orange', skin: { id: '
 const team = (seats: Seats, level = 1): TeamRules => ({ v: 1, bots: [0, 1, 2, 3].map(p => !(seats as number[]).includes(p)) as unknown as TeamRules['bots'], online: { seats, level } });
 const rules = (seats: Seats = [0, 1], level = 1): RuleInputs => ({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: team(seats, level) });
 
-function setup(o: { guestBuild?: string; expectRules?: RuleInputs; tamper?: (m: NetMsg, from: 0 | 1) => NetMsg } = {}) {
+function setup(o: { guestBuild?: string; expectRules?: RuleInputs; hostLineUp?: boolean; tamper?: (m: NetMsg, from: 0 | 1) => NetMsg } = {}) {
   const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, ...(o.tamper ? { tamper: o.tamper } : {}) });
   let clock = 0;
   const seen: { host: TeamRules[]; guest: TeamRules[] } = { host: [], guest: [] }, sent: NetMsg[] = [];
   const base = link.ends[1], guestEnd = { ...base, send: (m: NetMsg) => { sent.push(m); base.send(m); } };
   const host = hostHandshake({ channel: link.ends[0], build: 'aaa', rules: rules(), seed: 5, daytime: 'noon', seasons: [], cosmetics: cos('Hosti'), now: () => clock, onTeam: t => { seen.host.push(t); } });
-  const guest = guestHandshake({ channel: guestEnd, build: o.guestBuild ?? 'aaa', cosmetics: cos('Gasti'), now: () => clock, onTeam: t => { seen.guest.push(t); }, ...(o.expectRules ? { expectRules: o.expectRules } : {}) });
+  const guest = guestHandshake({ channel: guestEnd, build: o.guestBuild ?? 'aaa', cosmetics: cos('Gasti'), now: () => clock, onTeam: t => { seen.guest.push(t); }, ...(o.expectRules ? { expectRules: o.expectRules } : {}), ...(o.hostLineUp ? { hostLineUp: true } : {}) });
   const errors: unknown[] = [];
   for (const p of [host.result, guest.preview, guest.started]) p.catch(e => { errors.push(e); });
   const pump = async (n = 20) => { for (let i = 0; i < n; i++) { clock += 50; link.advance(); await Promise.resolve(); await Promise.resolve(); } };
@@ -41,6 +41,19 @@ describe('the line-up of an online match of two against two (#3000)', () => {
     };
     for (const [why, value] of Object.entries(bad)) expect(parseRules({ ...rules(), team: value }), why).toBeNull();
     for (const other of [{ moves: undefined }, { turbo: true }, { setsMode: 3 as const }, { custom: { ...CUSTOM_DEFAULT, on: true } }]) expect(parseRules({ ...rules(), ...other }), JSON.stringify(other)).toBeNull();
+  });
+
+  it('3248 a guest of an invitation takes the line-up the host has by now, and nothing but two against two', async () => {
+    const changed = setup({ expectRules: rules([2, 0], 0), hostLineUp: true });
+    await changed.pump();
+    expect(changed.errors).toEqual([]);
+    expect((await changed.guest.preview).rules).toEqual(rules([0, 1], 1));
+    const strict = setup({ expectRules: rules([2, 0], 0) });
+    await strict.pump();
+    expect(strict.errors).not.toEqual([]);
+    const single = setup({ expectRules: rules([2, 0]), hostLineUp: true, tamper: (m, from) => from === 0 && m.t === 'hello' ? { ...m, rules: QUICK_RULES } : m });
+    await single.pump();
+    expect(single.errors).not.toEqual([]);
   });
 
   it('counts in the comparison of rules', () => {

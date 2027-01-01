@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, decodeChallengeRules, encodeChallengeRules, isChallengeRulesCode, type ChallengeRules } from '@wobble/shared/protocol';
+import { CUSTOM_DEFAULT, CUSTOM_FIELDS, CUSTOM_KEYS, decodeChallengeRules, decodeTeamChallenge, encodeChallengeRules, encodeTeamChallenge, isChallengeRulesCode, isChallengeSendCode, type ChallengeRules } from '@wobble/shared/protocol';
 
 const standard = (): ChallengeRules => ({ custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 });
 const roundtrip = (rules: ChallengeRules) => {
@@ -76,5 +76,24 @@ describe('compact challenge rules', () => {
       expect(encodeChallengeRules(standard())).toBeNull();
       expect(decodeChallengeRules(code)).toBeNull();
     } finally { choices.splice(0, choices.length, ...original); }
+  });
+});
+
+describe('3248 two against two', () => {
+  it('carries the places of host and guest and the level of the bots', () => {
+    expect(encodeTeamChallenge({ seats: [2, 0], level: 1 })).toBe('3201');
+    for (const host of [0, 1, 2, 3]) for (const guest of [0, 1, 2, 3]) for (const level of [0, 1, 2]) {
+      const line = { seats: [host, guest] as const, level };
+      if (host === guest) expect(encodeTeamChallenge(line)).toBeNull();
+      else expect(decodeTeamChallenge(encodeTeamChallenge(line))).toEqual(line);
+    }
+    for (const bad of ['', '3', '320', '32011', '3221', '3401', '3203', '4201', ' 3201', 3201, null]) expect(decodeTeamChallenge(bad), String(bad)).toBeNull();
+  });
+
+  it('is a code of a challenge only: a tournament and an older game refuse it', () => {
+    expect(isChallengeRulesCode('3201')).toBe(false);
+    expect(decodeChallengeRules('3201')).toBeNull();
+    expect(isChallengeSendCode('3201')).toBe(true);
+    expect(isChallengeSendCode(encodeChallengeRules(standard()))).toBe(true);
   });
 });

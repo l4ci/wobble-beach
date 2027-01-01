@@ -211,6 +211,8 @@ export interface GuestOptions {
   /** Quick match and rematch: the only rules this guest accepts; any other hello is rejected as `invalid`. Code rooms leave it unset. */
   expectRules?: RuleInputs;
   expectPlaylist?: EventPlaylist;
+  /** `expectRules` binds everything but the line-up of two against two: the host of an invitation may have changed it since (#3248). */
+  hostLineUp?: boolean;
   /** The line-up of a match of two against two changed (#3000), by either player. */
   onTeam?(team: TeamRules): void;
   /** Monotonic milliseconds, for the limit of line-ups shown per second; without it the limit counts the whole handshake. */
@@ -249,7 +251,9 @@ export function guestHandshake(o: GuestOptions): HandshakeGuest {
       const v = validateHello(msg, o.build);
       if (!v.ok) { o.channel.send({ t: 'reject', reason: v.reason }); fail(v.reason); return; }
       if (o.expectPlaylist ? !sameEventPlaylist(o.expectPlaylist, v.preview.playlist) : v.preview.playlist !== undefined) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
-      if (o.expectRules && !sameRules(v.preview.rules, hostNumbers(o.expectRules, v.preview.rules))) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
+      const { team } = v.preview.rules;
+      const expected = o.expectRules && (o.hostLineUp && o.expectRules.team && team ? { ...o.expectRules, team } : o.expectRules);
+      if (expected && !sameRules(v.preview.rules, hostNumbers(expected, v.preview.rules))) { o.channel.send({ t: 'reject', reason: 'invalid' }); fail('invalid'); return; }
       const seen = accepted = v.preview;
       const welcome = () => {
         if (done || closed) return;

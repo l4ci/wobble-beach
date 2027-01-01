@@ -57,6 +57,6 @@ describe('2327 presence and the board entry', () => {
     expect(r.board.published()).toBe(true);
     expect(r.passes()).toHaveLength(2);
     r.opens.forEach(f => f());
-    expect(r.sent).toEqual([{ t: 'hello', pass: 'pass-1' }]);
+    expect(r.sent).toEqual([{ t: 'hello', pass: 'pass-1', team: true }]);
   });
 });

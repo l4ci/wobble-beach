@@ -939,6 +939,13 @@ describe('2581 onNegotiating: when the negotiation with the other side begins', 
     sig.emit({ t: 'peer-joined' }); await flush();
     expect(marks).toEqual([t0 + 60_000, t0 + 65_000]);
   });
+  it('3248 a host is told when the guest it negotiates with leaves before the link is open', async () => {
+    const sig = fakeSignaling(), said: string[] = [];
+    track(connectPeer({ signaling: sig, iceServers: ICE, timeoutMs: 600_000, role: 'host', onNegotiating: () => said.push('here'), onPeerGone: () => said.push('gone') }));
+    sig.emit({ t: 'room', code: 'ABCD' }); sig.emit({ t: 'peer-joined' }); await flush();
+    sig.emit({ t: 'peer-left' }); await flush();
+    expect(said).toEqual(['here', 'gone']);
+  });
   it('a guest is told when the host answered the join', async () => {
     const sig = fakeSignaling(), marks: number[] = [];
     track(start(sig, { role: 'guest', code: 'ABCD', onNegotiating: () => marks.push(Date.now()) }));

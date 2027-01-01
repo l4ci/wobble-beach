@@ -108,3 +108,15 @@ export const PUSH_COPY: Record<Lang, Record<PushType, readonly [title: string, b
     test: ['Wobble Beach', 'Notifikationer virker.'],
   },
 };
+
+/** The 'invite' message for two against two (#3248). */
+export const PUSH_TEAM_INVITE: Record<Lang, readonly [title: string, body: string]> = {
+  de: ['2 gegen 2 mit Freunden', '{name} lädt dich zu 2 gegen 2 ein.'],
+  en: ['2v2 with friends', '{name} invites you to 2v2.'],
+  es: ['2 contra 2 con amigos', '{name} te invita a un 2 contra 2.'],
+  it: ['2 contro 2 tra amici', '{name} ti invita a un 2 contro 2.'],
+  pl: ['2 na 2 ze znajomymi', '{name} zaprasza cię na 2 na 2.'],
+  fr: ['2 contre 2 entre amis', '{name} t’invite à un 2 contre 2.'],
+  tr: ['Arkadaşlarla 2’ye 2', '{name} seni 2’ye 2 oynamaya davet ediyor.'],
+  da: ['2 mod 2 med venner', '{name} inviterer dig til 2 mod 2.'],
+};

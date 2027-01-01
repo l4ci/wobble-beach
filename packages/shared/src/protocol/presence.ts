@@ -1,5 +1,5 @@
 import { bool, exact, int, lit, nullable, obj, opt, pattern, str, tagged, variant, wireId, type Check } from './check';
-import { isChallengeRulesCode } from '../challenge-rules';
+import { isChallengeRulesCode, isChallengeSendCode } from '../challenge-rules';
 import { isPublicId } from './profile';
 import { TOUR_PLACES, type TourPlaces } from './tournament-room';
 
@@ -39,7 +39,12 @@ export type ChallengeServerMsg =
   | { t: 'challenge-offer'; id: string; publicId: string; expiresAt: number; serverTime: number; rules?: string }
   | { t: 'challenge-accepted'; id: string; code: string; role: 'host' | 'guest'; seat: string }
   | { t: 'challenge-ended'; id: string; reason: 'declined' | 'no-answer' | 'offline' | 'busy' | 'cancelled' | 'unavailable' }
-  | { t: 'challenge-error'; reason: 'unavailable' | 'pending' | 'rate-limited' | 'busy' };
+  | { t: 'challenge-error'; reason: 'unavailable' | 'pending' | 'rate-limited' | 'busy' }
+  /**
+   * This server knows invitations to two against two (#3248); once after a good `hello`. The client sends a team code only after it:
+   * an older server closes the socket on a code it does not know.
+   */
+  | { t: 'challenge-teams' };
 
 /**
  * Friends invited to a tournament between devices (#2892). The client sends none of these before `tour-invites`: an older server closes
@@ -63,17 +68,18 @@ const tourToken = pattern(/^[A-Za-z0-9_-]{22}$/);
  * reports a match of any mode starting (`match`) or ending (`online`).
  */
 export type PresenceClientMsg = ChallengeClientMsg | TourInviteClientMsg
-  | { t: 'hello'; pass: string }
+  /** `team`: this tab reads an invitation to two against two (#3248). An older game drops such an offer unread, so it gets none. */
+  | { t: 'hello'; pass: string; team?: true }
   | { t: 'state'; state: Exclude<PresenceState, 'offline'> }
   /** This account plays on the seat that got `key` with `watch` on the signaling socket (#2895), so its status switch decides whether the match is listed. */
   | { t: 'watch-seat'; key: string };
 const PRESENCE_CLIENT_MSG: Check<PresenceClientMsg> = tagged<PresenceClientMsg, 't'>('t', {
-  'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId, rules: opt(isChallengeRulesCode) }),
+  'challenge-send': exact({ t: lit('challenge-send'), publicId: isPublicId, rules: opt(isChallengeSendCode) }),
   'challenge-answer': exact({ t: lit('challenge-answer'), id: wireId, accept: bool }),
   'challenge-cancel': exact({ t: lit('challenge-cancel'), id: wireId }),
   'tour-invite': exact({ t: lit('tour-invite'), publicId: isPublicId, room: tourToken }),
   'tour-decline': exact({ t: lit('tour-decline'), publicId: isPublicId }),
-  hello: variant({ pass: str(1, 64) }),
+  hello: variant({ pass: str(1, 64), team: opt(lit(true)) }),
   state: variant({ state: lit('online', 'match') }),
   'watch-seat': variant({ key: str(1, 64) }),
 });
@@ -96,10 +102,11 @@ export type PresenceServerMsg = ChallengeServerMsg | TourInviteServerMsg
   | { t: 'friends-changed' };
 const PRESENCE_SERVER_MSG: Check<PresenceServerMsg> = tagged<PresenceServerMsg, 't'>('t', {
   'challenge-pending': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0) }),
-  'challenge-offer': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0), rules: opt(isChallengeRulesCode) }),
+  'challenge-offer': variant({ id: wireId, publicId: isPublicId, expiresAt: int(0), serverTime: int(0), rules: opt(isChallengeSendCode) }),
   'challenge-accepted': variant({ id: wireId, code: pattern(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/), role: lit('host', 'guest'), seat: wireId }),
   'challenge-ended': variant({ id: wireId, reason: lit('declined', 'no-answer', 'offline', 'busy', 'cancelled', 'unavailable') }),
   'challenge-error': variant({ reason: lit('unavailable', 'pending', 'rate-limited', 'busy') }),
+  'challenge-teams': variant({}),
   'tour-invites': variant({}),
   'tour-offer': variant({ publicId: isPublicId, room: tourToken, places: lit(...TOUR_PLACES), taken: int(1, 16), rules: isChallengeRulesCode }),
   'tour-invite-error': variant({ publicId: isPublicId, reason: lit('offline', 'busy', 'rate-limited', 'unavailable') }),

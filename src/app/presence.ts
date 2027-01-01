@@ -164,7 +164,7 @@ export function createPresence(deps: PresenceDeps): PresenceService {
       const log = readLog(deps.kv, deps.now());
       if (log.fails || log.next) save({ ...log, fails: 0, next: 0 });
       deps.friends.clearPresence();
-      s.send({ t: 'hello', pass });
+      s.send({ t: 'hello', pass, team: true });
       if (inMatch) s.send({ t: 'state', state: 'match' });
       connection(true);
       nameSeat();
