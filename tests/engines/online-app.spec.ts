@@ -2038,6 +2038,8 @@ test('URL navigation history offers an inactive code without joining; deliberate
   }, code);
   await shown(b.page, '#m-online');
   await expect(b.page.locator('#ol-code')).toHaveValue(code);
+  await expect(b.page.locator('#ol-code'), 'the link opens "Enter code"').toBeVisible();
+  await expect(b.page.locator('#ol-tab-join')).toHaveAttribute('aria-selected', 'true');
   await expect(a.page.locator('#os-title')).toHaveText('Warte auf Gegner');
   await b.page.click('#ol-join');
   // WebRTC handshake between two fresh contexts; the default 5 s runs out under load.

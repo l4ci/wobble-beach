@@ -51,6 +51,8 @@ let back: OnlineReturnState | null = null;
 const OPEN: CupList = { state: 'ready', rooms: [], canOpen: true, profile: true, friendsSee: true };
 let rooms: CupList = OPEN;
 let show: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
+/** The service changes and the screen has not drawn it yet. */
+let behind: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
 
 /** A controlled port: what the player asks for is emitted. The clock stands still, so a countdown keeps its number. */
 async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvitesUi, list = OPEN): Promise<void> {
@@ -60,13 +62,16 @@ async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvit
   rooms = list;
   const port: CupUi = {
     view: () => shown, now: () => 0, list: () => rooms, refresh: force => { if (force) emit('refresh')(); }, go: emit('go'), create: emit('create'), join: emit('join'), change: emit('change'), kick: emit('kick'), ban: emit('ban'), start: emit('start'),
-    ready: emit('ready'), watch: emit('watch'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
+    ready: emit('ready'), watch: emit('watch'),
+    // Marked on the page as well: a state act drops its events, and a spec must see that no late answer left.
+    leave: () => { document.body.dataset.cupLeft = ''; emit('leave')(); }, retry: emit('retry'), back: emit('back'), open: emit('open'),
   };
   svc.ctx.cup = port;
   if (invites) svc.ctx.invites = { ...invites, invite: emit('invite') };
   back = null;
   svc.ctx.openMatch = { view: () => null, now: () => 0, continue() {}, giveUp() {}, online: () => ({ view: () => back && { ...back, texts: onlineReturnTexts(back) }, go: emit('back-in-match'), dismiss: emit('give-match-up') }) };
   const handle = mountCup(cardRoot(), svc.ctx);
+  behind = next => { shown = next; };
   show = next => { shown = next; handle.render(); };
   svc.ctx.router.register(handle.def, handle.el); handle.open();
   document.getElementById('menubtn')!.classList.add('hidden');
@@ -199,6 +204,10 @@ export const catalogCases: LibraryCase[] = [
     { state: 'reconnecting', selector: '#cup-link:not([hidden])', text: key('cup.reconnect'), act: () => show({ ...room(5), linked: false }) },
     { state: 'public-room', selector: '.cup-head .pill', text: key('cup.public'), act: () => { const v = room(5); show({ ...v, settings: { ...v.settings, open: true } }); } },
     { state: 'leave-asked', selector: '#cup-foot [data-act="leave"].danger-fill', text: key('cup.leave'), act: () => { show(room(5)); click('[data-act="ask"]'); } },
+    // The host starts while a guest reads "Really leave?": the question ends, and "Give up" is asked anew.
+    { state: 'leave-asked-started', selector: '#cup-foot [data-act="ask"].danger', text: key('cup.giveUp'), absent: '#cup-foot .danger-fill', act: () => { show(room(5)); click('[data-act="ask"]'); show(running([])); } },
+    // The same, with the answer tapped before the screen drew the start.
+    { state: 'leave-answered-late', selector: '#cup-foot [data-act="ask"].danger', text: key('cup.giveUp'), absent: '#cup-foot .danger-fill', act: () => { show(room(5)); click('[data-act="ask"]'); behind(running([])); click('[data-act="leave"]'); } },
     { state: 'editing', selector: '#cup-foot [data-act="save"].primary', text: key('cup.save'), act: () => { show(room(5)); click('[data-act="change"]'); } },
   ]),
   cupCase('cup-room-guest', 'room of a player', 'The same room without the tools of the host: it says who starts the tournament.', () => room(6, 3), [

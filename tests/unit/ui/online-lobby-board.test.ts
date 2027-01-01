@@ -7,14 +7,14 @@ vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 
 afterEach(() => vi.unstubAllGlobals());
 
-function mount() {
+function mount(onShown = vi.fn()) {
   const { root, get, markup } = elementDom({ ids: ['m-title', 'm-sub'] });
   const show = vi.fn(), to = vi.fn();
-  mountOnlineLobby(root, {
-    router: { show }, home: { to }, actions: { online: { host: vi.fn(), join: vi.fn() } },
+  const handle = mountOnlineLobby(root, {
+    router: { show, onShown }, home: { to }, actions: { online: { host: vi.fn(), join: vi.fn() } },
     screens: { onlineStatus: { open: vi.fn() } }, session: { profile: null, purist: false },
   } as unknown as OnlineLobbyPorts);
-  return { get, markup: markup(), show, to };
+  return { handle, get, markup: markup(), show, to };
 }
 
 it('uses the registered back action for the board X and returns to Play', () => {
@@ -36,4 +36,17 @@ it('does not join on the Enter that commits an IME composition', () => {
   expect(click).not.toHaveBeenCalled();
   code.listeners.get('keydown')!({ key: 'Enter', isComposing: false });
   expect(click).toHaveBeenCalledOnce();
+});
+
+it('opens "Enter code" for a link and starts the next visit from Home or Play on "Create room" (#3257)', () => {
+  const onShown = vi.fn();
+  const { handle, get } = mount(onShown);
+  const shown = (id: string): void => { for (const [fn] of onShown.mock.calls) fn(id); handle.render(); };
+  handle.showJoin();
+  expect([get('ol-create-card').hidden, get('ol-join-card').hidden]).toEqual([true, false]);
+  shown('m-online-status');
+  shown('m-settings');
+  expect(get('ol-join-card').hidden, 'back from a room or from Settings').toBe(false);
+  shown('m-sub');
+  expect([get('ol-create-card').hidden, get('ol-join-card').hidden]).toEqual([false, true]);
 });

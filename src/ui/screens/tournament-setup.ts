@@ -131,7 +131,8 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
   const editor = mountModalPopup({ pop: $('t-player-pop'), host: el, opener: $('t-players'), closeButton: $('t-player-close'), heir: () => tiles.at(picked) });
   const tiles = mountPlayerTiles($('t-players'), {
     pick: (i, tile) => { picked = i; drawEditor(); editor.open(tile); },
-    add: () => addTourPlayer(),
+    // The focus stays on the dashed tile, so that the next press adds the next player.
+    add: () => { const held = document.activeElement?.id === 't-add'; addTourPlayer(); if (held) $('t-add').focus(); },
   });
   /** Picks and profile changes rebuild the controls; keep keyboard/pad focus on the same control. */
   function renderTourSetup(): void { keepControlFocus(el, drawTourSetup); }
@@ -174,14 +175,14 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
     return effectiveDevice(pl.device, ctx.query.tiltDenied);
   }
   function drawPlayers(): void {
-    const rnd = tourRandomColors(tour.players, poolOf), skinsOn = visibleFeatures(s).skins;
+    const skinsOn = visibleFeatures(s).skins;
     tiles.draw(tour.players.map((pl, i) => {
       const device = settle(pl), mark = deviceIcon(device), p = ctx.query.profileById(pl.profileId);
       const own = !!p && p.id === s.profile?.id;
       const note = own ? esc(t('menu.you')) : `${mark ? `<span class="inline-icon">${icon(mark.id, mark.registry)}</span>` : ''}${esc(DEV_LABEL[device])}`;
       return {
         name: pl.name,
-        note: (rnd ? `<span class="inline-icon" title="${esc(t('menu.tsetup.colorsRandom'))}">${icon('mark:dice', marks)}</span>` : '') + note,
+        note,
         figure: { skin: (skinsOn && p?.skin) || defaultSkinRef(), fill: COLORS[pl.color][0], face: 'neutral' as const, side: 0 as const, colorEffects: skinsOn },
         label: `${t('menu.playerN', { n: i + 1 })}: ${pl.name}, ${t('screens.slot.edit')}`,
       };

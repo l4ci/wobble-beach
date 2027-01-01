@@ -7,7 +7,7 @@ export const order = 38;
 export const caseDecls = [
   kase('cup-list', 'rooms', 'friend', 'full', 'own-room', 'empty', 'loading', 'error', 'stale', 'refused'),
   kase('cup-new', 'form', 'not-known', 'link-only', 'no-profile', 'public', 'not-known-public', 'guest-form', 'full-size', 'custom'),
-  kase('cup-room-host', 'room', 'picked', 'start-early', 'too-few', 'away', 'reconnecting', 'public-room', 'leave-asked', 'editing'),
+  kase('cup-room-host', 'room', 'picked', 'start-early', 'too-few', 'away', 'reconnecting', 'public-room', 'leave-asked', 'leave-asked-started', 'leave-answered-late', 'editing'),
   kase('cup-room-guest', 'guest', 'no-watching'),
   kase('cup-invite', 'online', 'invited', 'in-match', 'error', 'nobody', 'room-button'),
   kase('tour-offer', 'offer', 'offer-custom'),

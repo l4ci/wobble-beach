@@ -48,7 +48,7 @@ export const isCompleteCode = (code: string): boolean => code.length === ROOM_CO
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineLobbyPorts {
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'online'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
@@ -64,6 +64,8 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   const code = $<HTMLInputElement>('ol-code'), join = $<HTMLButtonElement>('ol-join');
   const custom = rules.custom;
 
+  // A visit from Home or Play starts on "Create room"; the way back from a room or from Settings keeps the tab.
+  ctx.router.onShown(id => { if (id === 'm-step1' || id === 'm-sub') tab = 'create'; });
   const drawRules = mountRuleControls('ol-', 'olcu-', rules, render);
   const drawSpectators = ctx.spectators?.mountRow($('ol-rows-end'), render);
   // Two ways, one at a time (#3257). The tab is a choice of this visit and is stored nowhere.

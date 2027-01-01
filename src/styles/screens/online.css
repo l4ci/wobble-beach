@@ -14,7 +14,7 @@
     #menu:has(#m-online:not([hidden])) .cardwrap{width:min(700px,100%)}
     #ol-create-card{position:relative;padding-right:172px}
     #ol-create-card .ol-team{position:absolute;right:0;top:0;width:164px}
-    #m-online #ol-create-card .card-row{min-height:44px;padding-block:0}
+    #m-online #ol-create-card .card-row{min-height:56px;padding-block:6px 10px}
     #m-online #ol-tabs .tabrow{margin-bottom:0}
     #m-online .ol-go{margin-top:0;padding-top:4px}
   }
