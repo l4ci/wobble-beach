@@ -75,12 +75,11 @@ interface Entry {
 }
 const instances = (state: QuestState): QuestInstance[] => [state.daily, state.weekly, ...state.archived].flatMap(p => p.quests);
 /** What a claim pays and announces: a quest, or the daily bonus (#3256), which has no quest type. */
-type Reward = { id: string; gold: number; receipt?: string; typeId?: QuestTypeId };
+type Reward = { id: string; gold: number; receipt?: string | undefined; typeId?: QuestTypeId };
 /** Every paid reward of a state, by its receipt. */
 const paid = (state: QuestState | undefined): Reward[] => {
-  if (!state) return [];
-  const bonuses = [state.daily, ...state.archived].flatMap(p => dailyBonus(p) ?? []);
-  return [...instances(state), ...bonuses].filter(r => r.receipt !== undefined);
+  const all: (Reward | null)[] = state ? [...instances(state), dailyBonus(state.daily)] : [];
+  return all.filter((r): r is Reward => !!r?.receipt);
 };
 const claimable = (state: QuestState, now: number): QuestInstance[] => [...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now));
 /** The one shape of a quest announcement, for the local count and the server's state alike. */

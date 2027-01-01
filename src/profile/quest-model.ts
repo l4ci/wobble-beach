@@ -191,18 +191,14 @@ export function claimQuest(previous: QuestState, instanceId: string, now: number
     ...(previous.weekly.key === calendar.week ? previous.weekly.quests : []),
   ];
   const bonus = previous.daily.key === calendar.day ? dailyBonus(previous.daily) : null;
-  if (bonus?.id === instanceId) {
-    if (!bonus.claimable) return { state: previous, gold: 0 };
-    const daily = { ...copyPeriod(previous.daily), bonus: `quest:${bonus.id}` };
-    return { state: { ...previous, daily, weekly: copyPeriod(previous.weekly), archived: previous.archived.map(copyPeriod) }, gold: bonus.gold };
-  }
-  const q = current.find(quest => quest.id === instanceId);
+  const q = bonus?.id === instanceId ? bonus : current.find(quest => quest.id === instanceId);
   // A W15 quest ends with its event (#1586), which can be before its period does.
-  if (!q || !questClaimable(q, now)) return { state: previous, gold: 0 };
+  if (!q || !('claimable' in q ? q.claimable : questClaimable(q, now))) return { state: previous, gold: 0 };
   const state: QuestState = { ...previous, daily: copyPeriod(previous.daily), weekly: copyPeriod(previous.weekly), archived: previous.archived.map(copyPeriod) };
-  const paid = [...state.daily.quests, ...state.weekly.quests].find(quest => quest.id === instanceId)!;
-  paid.receipt = `quest:${paid.id}`;
-  return { state, gold: paid.gold };
+  const receipt = `quest:${instanceId}`;
+  if (q === bonus) state.daily.bonus = receipt;
+  else [...state.daily.quests, ...state.weekly.quests].find(quest => quest.id === instanceId)!.receipt = receipt;
+  return { state, gold: q.gold };
 }
 
 export function settleQuestMatch(previous: QuestState, capture: QuestMatchCapture, result: QuestMatchResult, opts: QuestPayOptions = {}): QuestReduction {

@@ -92,11 +92,11 @@ export function questLineRow(q: QuestInstance, pending: readonly string[], savin
 /** The bonus for all quests of a day (#3256) in its phases; the same receipt rules as a quest row. */
 function bonusParts(bonus: DailyBonus, pending: readonly string[], offline: boolean): { phase: string; line: string; button: string } {
   const phase = bonus.receipt ? pending.includes(bonus.receipt) ? 'complete-pending' : 'credited' : bonus.claimable ? 'claimable' : 'open';
-  const text = phase === 'credited' ? `${QUEST_CHECK}<span>${esc(t('quests.credited', { n: bonus.gold }))}</span>`
-    : phase === 'complete-pending' ? `${questSavingMark('clock')}<span>${esc(t('quests.pending'))}</span>`
-    : `${GOLD_COIN}<span>${esc(t('quests.bonus', { n: bonus.gold }))}</span>`;
-  const note = phase === 'claimable' && offline ? `<span class="quest-note" aria-hidden="true">${esc(t('screens.shop.needsConnection'))}</span>` : '';
-  return { phase, line: `<span class="quest-bonus">${text}</span>${note}`, button: phase === 'claimable' ? claimButton(bonus, t('quests.bonusClaimAria', { n: bonus.gold }), offline) : '' };
+  const [mark, text] = phase === 'credited' ? [QUEST_CHECK, t('quests.credited', { n: bonus.gold })]
+    : phase === 'complete-pending' ? [questSavingMark(), t('quests.pending')] : [GOLD_COIN, t('quests.bonus', { n: bonus.gold })];
+  const claim = phase === 'claimable';
+  const note = claim && offline ? `<span class="quest-note" aria-hidden="true">${esc(t('screens.shop.needsConnection'))}</span>` : '';
+  return { phase, line: `<span class="quest-bonus">${mark}<span>${esc(text)}</span></span>${note}`, button: claim ? claimButton(bonus, t('quests.bonusClaimAria', { n: bonus.gold }), offline) : '' };
 }
 /** How many quests of the period are done. Under the quests of a day, the bonus for all of them. */
 function summary(list: QuestPeriod, pending: readonly string[], offline: boolean): string {

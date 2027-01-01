@@ -117,14 +117,13 @@ export function questClaimable(q: QuestInstance, now: number): boolean {
 export const DAILY_BONUS_GOLD = 30;
 /**
  * The bonus of a daily list (#3256), claimed as a quest is: its id is that of the day's quests with the slot `Z`, its receipt is
- * stored on the list. `done` counts finished quests; the bonus is claimable once all are and it has no receipt.
+ * stored on the list. It is claimable once every quest is finished and it has no receipt.
  */
-export interface DailyBonus { id: string; gold: number; done: number; total: number; receipt: string | undefined; claimable: boolean }
+export interface DailyBonus { id: string; gold: number; receipt: string | undefined; claimable: boolean }
 export function dailyBonus(list: QuestPeriod): DailyBonus | null {
   const first = list.quests[0];
   if (list.kind !== 'daily' || !first) return null;
-  const done = list.quests.filter(q => q.receipt !== undefined || q.progress >= q.target).length, total = list.quests.length;
-  return { id: `${first.id.slice(0, first.id.lastIndexOf(':'))}:Z`, gold: DAILY_BONUS_GOLD, done, total, receipt: list.bonus, claimable: done === total && list.bonus === undefined };
+  return { id: first.id.replace(/\w$/, 'Z'), gold: DAILY_BONUS_GOLD, receipt: list.bonus, claimable: !list.bonus && list.quests.every(q => q.receipt || q.progress >= q.target) };
 }
 export const QUEST_MODIFIERS = [
   ['gravity', 1.4],
