@@ -24,13 +24,13 @@ for (const mode of ['bot', '2p', 'tournament'] as const) test(`local result boar
   await page.keyboard.press('Shift');
   await phase(mode, 'over');
   const first = mode === 'tournament' ? '#go-plan' : '#go-new';
-  const last = mode === 'tournament' ? '#go-plan' : '#go-exit';
+  // The footer's buttons first, the folded match facts of the body last (#3259).
+  const ring = mode === 'tournament' ? [first, '.go-facts-toggle'] : [first, '#go-exit', '.go-facts-toggle'];
   await expect(frame.locator(first)).toBeFocused();
-  await page.keyboard.press('Shift+Tab'); await expect(frame.locator(last)).toBeFocused();
+  await page.keyboard.press('Shift+Tab'); await expect(frame.locator(ring.at(-1)!)).toBeFocused();
   await page.keyboard.press('Tab'); await expect(frame.locator(first)).toBeFocused();
-  if (mode !== 'tournament') {
-    await page.keyboard.press('Tab'); await expect(frame.locator(last)).toBeFocused();
-    await page.keyboard.press('Tab'); await expect(frame.locator(first)).toBeFocused();
+  for (const next of [...ring.slice(1), first]) {
+    await page.keyboard.press('Tab'); await expect(frame.locator(next)).toBeFocused();
   }
   await fixture.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press('Tab'); await expect(frame.locator(first)).toBeFocused();
@@ -58,8 +58,8 @@ test('local result board #2240: Tab includes the production toolbar and yields t
     mountAppControls(document.body, { actions: { showSettings() {} } }).update({ visible: true });
   });
   await page.keyboard.press('Shift'); await phase('bot', 'over');
-  for (const id of ['go-exit', 'menubtn', 'settings-button', 'go-new']) {
-    await page.keyboard.press('Tab'); await expect(frame.locator(`#${id}`)).toBeFocused();
+  for (const control of ['#go-exit', '.go-facts-toggle', '#menubtn', '#settings-button', '#go-new']) {
+    await page.keyboard.press('Tab'); await expect(frame.locator(control)).toBeFocused();
   }
   await page.keyboard.press('Shift+Tab'); await expect(frame.locator('#settings-button')).toBeFocused();
   // Dispatch a cancelable Tab to observe whether the board claims it, without browser navigation moving focus.

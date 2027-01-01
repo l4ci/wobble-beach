@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '../support/test';
 
 // Chromium only: layout facts and computed animation styles; the visual scenarios compare the boards in WebKit too.
-/** #2809: both wobbles on the top edge of the result boards. One frame per declared state, at the size of the device. */
+/** #2809, #3259: both wobbles on the beach at the top of the result boards. One frame per declared state, at the size of the device. */
 const SIZES = [[1280, 800], [1280, 600], [1024, 500], [844, 390], [390, 844]] as const;
 const CASES = {
   'game-over-figures': ['clear-win', 'close-win', 'loss', 'long-names', 'no-winner', 'purist'],
@@ -12,15 +12,16 @@ async function open(page: Page, id: string, state: string): Promise<void> {
   await page.goto(`/tools/ui-library/frame.html?case=${id}&state=${state}`);
   await expect(page.locator('.board-figure[data-ready]')).toHaveCount(2);
 }
-/** Layout boxes, free of the running animations: figure heights, the top of the taller one and what the body scrolls. */
+/** Layout boxes, free of the running animations: figure heights, what sticks out of the picture, the board and what its body scrolls. */
 const measure = (page: Page) => page.evaluate(() => {
   const board = document.querySelector<HTMLElement>('.board:has(.board-figure)')!, body = board.querySelector<HTMLElement>('.board-body')!;
-  const heights = [...board.querySelectorAll<HTMLElement>('.board-figure')].map(f => f.offsetHeight);
-  return { heights, top: board.offsetTop - Math.max(...heights), bottom: innerHeight - board.offsetTop - board.offsetHeight, scroll: body.scrollHeight - body.clientHeight };
+  const stage = board.querySelector<HTMLElement>('.go-stage')!, figures = [...board.querySelectorAll<HTMLElement>('.board-figure')];
+  const outside = figures.filter(f => f.offsetTop < 0 || f.offsetTop + f.offsetHeight > stage.clientHeight || f.offsetLeft < 0 || f.offsetLeft + f.offsetWidth > stage.clientWidth).length;
+  return { heights: figures.map(f => f.offsetHeight), outside, top: board.offsetTop, bottom: innerHeight - board.offsetTop - board.offsetHeight, scroll: body.scrollHeight - body.clientHeight };
 });
 
 for (const [id, states] of Object.entries(CASES)) for (const state of states) {
-  test(`${id} ${state}: the figures fit above the board and its body does not scroll`, async ({ page }) => {
+  test(`${id} ${state}: the figures stand inside the picture and the board body does not scroll`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, id, state);
     for (const [width, height] of SIZES) {
@@ -28,9 +29,10 @@ for (const [id, states] of Object.entries(CASES)) for (const state of states) {
       // The case renders its board on resize; two frames later the event has run.
       await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const m = await measure(page);
-      console.log(`${id} ${state} ${width}x${height} figures ${m.heights.join('/')} top ${m.top} scroll ${m.scroll}`);
+      console.log(`${id} ${state} ${width}x${height} figures ${m.heights.join('/')} outside ${m.outside} scroll ${m.scroll}`);
       expect.soft(m.scroll, `${width}x${height} body scroll`).toBe(0);
-      expect.soft(m.top, `${width}x${height} figure top`).toBeGreaterThanOrEqual(0);
+      expect.soft(m.outside, `${width}x${height} figures outside the picture`).toBe(0);
+      expect.soft(m.top, `${width}x${height} board top`).toBeGreaterThanOrEqual(0);
       expect.soft(m.bottom, `${width}x${height} board bottom`).toBeGreaterThanOrEqual(0);
     }
   });

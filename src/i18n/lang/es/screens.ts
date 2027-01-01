@@ -185,6 +185,7 @@ export const esScreens = {
   'screens.go.endedEarly': 'Partido terminado antes de tiempo',
   'screens.go.gaveUp': '{name} se ha rendido',
   'screens.go.setResults': 'Sets · {list}',
+  'screens.go.facts': 'Datos del partido',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} de oro',
   "screens.go.firstWinGold": "Primera victoria: +{n} de oro",
