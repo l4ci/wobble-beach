@@ -290,6 +290,8 @@ const openWith = (answer: PublicProfileRead | null) => async (): Promise<void> =
   player.answer = answer; player.handle.open(PID.Ada);
   await player.last; await Promise.resolve();
 };
+/** The wobble of a card is drawn once its size is known: wait for it. */
+const drawnOnCard = async (): Promise<void> => { while (!document.querySelector('#pl-body .beach-figure canvas[data-ready]')) await new Promise(done => requestAnimationFrame(done)); };
 async function mountPlayerCase(fixture: FixtureContext): Promise<void> {
   const [{ mountPlayer }, model] = await Promise.all([import('../../../src/ui/screens/player'), screenModel(fixture, {})]);
   const state = { answer: { state: 'public', profile: PLAYER_PROFILE } as PublicProfileRead | null, last: Promise.resolve() as Promise<unknown>, handle: { open: (_id: string) => {} } };
@@ -331,7 +333,7 @@ const playerCase: LibraryCase = {
     { state: 'public', selector: '#pl-back.pclose', role: 'button', absent: '.pcard-retry' },
     { state: 'no-outfit', selector: '#m-player .me-hero .me-name', text: 'Ada', also: '#m-player .me-hero > .beach-figure canvas[data-ready]', act: openWith({ state: 'public', profile: { ...PLAYER_PROFILE, look: null } }) },
     { state: 'long-name', selector: '#m-player .me-name', text: LONG_PROFILE.name, also: '#m-player .pcard-h2h', act: openWith({ state: 'public', profile: LONG_PROFILE }) },
-    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#m-player .me-tag', act: openWith({ state: 'friends-only', name: 'Ada', canRequest: false }) },
+    { state: 'private', selector: '#m-player .pcard[data-state="private"] .pcard-status', text: key('screens.publicProfile.private'), absent: '#m-player .me-tag', act: async () => { await openWith({ state: 'friends-only', name: 'Ada', canRequest: false })(); await drawnOnCard(); } },
     { state: 'private', selector: '#m-player .pcard[data-state="private"] .beach-figure canvas[data-ready]' },
     { state: 'private', selector: '#m-player .pcard[data-state="private"] .me-name', text: 'Ada' },
     { state: 'not-found', selector: '#m-player .pcard[data-state="not-found"] .pcard-status', text: key('screens.publicProfile.notFound'), absent: '.pcard-retry', act: openWith({ state: 'not-found' }) },
