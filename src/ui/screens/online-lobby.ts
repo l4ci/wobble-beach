@@ -20,8 +20,7 @@ const HTML = `<div id="m-online" class="cv menu-style" hidden>
       <div class="olcard" id="ol-create-card">
         ${sectionHeading('online.create.title')}
         ${ruleControlsHtml('ol-', 'olcu-')}
-        <div class="ol-go" id="ol-go">${resetButtonHtml('olcu-')}<button class="btn primary" id="ol-create" data-i18n="online.create.go"></button></div>
-        <button class="btn ol-team" id="ol-team" data-i18n="online.create.team"></button>
+        <div class="ol-go" id="ol-go">${resetButtonHtml('olcu-')}<button class="btn" id="ol-team" data-i18n="online.create.team"></button><button class="btn primary" id="ol-create" data-i18n="online.create.go"></button></div>
       </div>
       <div class="olcard" id="ol-join-card">
         ${sectionHeading('online.join.title')}
