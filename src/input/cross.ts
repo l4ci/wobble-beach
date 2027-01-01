@@ -18,3 +18,23 @@ export function crossRead(x: number, y: number, k: number, was: Pick<CrossState,
     left, right, up: -uy > (was.up ? OFF : ON), down: uy > (was.down ? OFF : ON),
   };
 }
+
+/** Whether the next down counts as a press of its own (two presses dive). */
+export interface DownArm { armed: boolean; side: number }
+export const newDownArm = (): DownArm => ({ armed: true, side: 0 });
+/** Half the cross and the 10px beside it. */
+const REACH = 88;
+
+/**
+ * One finger move over the cross. A new press needs the finger to have left down into the neutral middle or off the cross;
+ * a way through a side arrow is none. A slide from one lower corner over the middle to the other is none either.
+ */
+export function crossDownStep(arm: DownArm, state: CrossState, x: number, y: number, k: number): { arm: DownArm; press: boolean } {
+  const side = Math.sign(state.axis);
+  if (state.down) {
+    const across = side !== 0 && side === -arm.side;
+    return { arm: { armed: false, side: side || arm.side }, press: arm.armed && !across };
+  }
+  const free = state === CROSS_IDLE || Math.max(Math.abs(x), Math.abs(y)) / k > REACH;
+  return { arm: { armed: arm.armed || free, side: arm.side }, press: false };
+}

@@ -30,14 +30,14 @@ it('the down arrow of the cross crouches, twice dives, and free court is no spik
   const listeners = new Map<string, ((e: unknown) => void)[]>();
   vi.stubGlobal('addEventListener', (name: string, cb: (e: unknown) => void) => listeners.set(name, [...listeners.get(name) ?? [], cb]));
   const emit = (name: string, id: number) => listeners.get(name)?.forEach(cb => cb({ pointerType: 'touch', pointerId: id, clientX: 10, clientY: 10, target: null, timeStamp: 0 }));
-  const side = { stickId: null as number | null, cross: true, down: false };
+  const side = { stickId: null as number | null, cross: true, down: false, downs: 0 };
   const touch = [{ jump: true, jumpPressed: false }, {}];
   const core = {
     host: { bindings: () => cloneBindings(DEFAULT_BINDINGS), menuOpen: () => false, touchJump: () => 'stick', env: { twoHumans: () => false } },
     sources: { touch }, sides: [side, { stickId: null }], places: { hit: () => null },
   } as unknown as InputCore;
   const moves = attachMoves(core, () => true), frame = () => moves.sample([IDLE, IDLE])[0];
-  const down = () => { Object.assign(side, { stickId: 1, down: true }); emit('pointerdown', 1); };
+  const down = () => { Object.assign(side, { stickId: 1, down: true, downs: side.downs + 1 }); emit('pointerdown', 1); };
   const up = () => { Object.assign(side, { stickId: null, down: false }); emit('pointerup', 1); };
   down(); expect(frame()).toMatchObject({ crouch: true });
   expect(frame().dive).toBeUndefined();

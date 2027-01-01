@@ -63,8 +63,16 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
   addEventListener('blur', clear);
 
   // ---------- Touch: the down arrow of the cross (#3247), or the lower half of the stick of two people ----------
-  /** Follows what the cross holds; a second press within the time dives, as with a key. */
-  const crossDown = (): void => { core.sides.forEach((from, i) => { if (from.down) press(sides[i]!, 'cross'); else release(sides[i]!, 'cross'); }); };
+  /** Follows what the cross holds. Only a press the cross counts (`crossDownStep`) can be the second one of a dive. */
+  const counted = [0, 0];
+  const crossDown = (): void => {
+    core.sides.forEach((from, i) => {
+      const s = sides[i]!;
+      if (!from.down) { release(s, 'cross'); return; }
+      if (from.downs !== counted[i] && !s.spent.has('cross')) { counted[i] = from.downs!; s.hits++; }
+      if (!s.spent.has('cross')) s.down.add('cross');
+    });
+  };
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, crossDown);
   const stickMode = (): boolean => host.touchJump() === 'stick';
   addEventListener('pointerdown', e => {

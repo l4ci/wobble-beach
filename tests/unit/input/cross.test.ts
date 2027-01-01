@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { crossRead, CROSS_IDLE } from '../../../src/input/cross';
+import { crossDownStep, crossRead, CROSS_IDLE, newDownArm } from '../../../src/input/cross';
 
 it('reads arrows, diagonals and the neutral middle (#3247)', () => {
   expect(crossRead(5, 5, 1)).toBe(CROSS_IDLE);
@@ -17,4 +17,27 @@ it('scales with the size of the cross', () => {
 it('holds up and down a little past the border, so a thumb there does not press twice', () => {
   const at = (was: boolean) => crossRead(50, -17, 1, { up: was, down: false }).up;
   expect([at(false), at(true)]).toEqual([false, true]);
+});
+
+/** Presses that count on a path of finger positions from the middle of a cross at 100 %. */
+function presses(path: readonly (readonly [number, number])[]): number {
+  let arm = newDownArm(), state = CROSS_IDLE, n = 0;
+  for (const [x, y] of path) {
+    state = crossRead(x, y, 1, state);
+    const step = crossDownStep(arm, state, x, y, 1);
+    arm = step.arm; if (step.press) n++;
+  }
+  return n;
+}
+
+it('counts no second press on a slide from one lower corner through the middle to the other', () => {
+  expect(presses([[-45, 45], [-20, 30], [0, 25], [20, 30], [45, 45]])).toBe(1);
+  expect(presses([[-45, 45], [-25, 25], [0, 0], [25, 25], [45, 45]])).toBe(1);
+});
+
+it('counts a press again after the neutral middle or off the cross, not after a side arrow', () => {
+  expect(presses([[0, 50], [0, 0], [0, 50]])).toBe(2);
+  expect(presses([[45, 45], [0, 0], [45, 45]])).toBe(2);
+  expect(presses([[0, 50], [130, 0], [0, 50]])).toBe(2);
+  expect(presses([[45, 45], [60, 0], [45, 45]])).toBe(1);
 });

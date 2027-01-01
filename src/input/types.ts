@@ -100,6 +100,8 @@ export interface SceneClick {
 export interface Side {
   /** The held control is the cross (#3247), at size `k`, with these arrows up or down. */
   cross?: boolean; k?: number; down?: boolean;
+  /** Counts the presses of the down arrow that may dive, so one more than before is a new one. */
+  downs?: number;
   stickId: number | null; ox: number; oy: number; jumpArmed: boolean; stickHeld: boolean; extra: Set<number | string>; downT: number; downX: number; downY: number; moved: boolean; dragId: number | null }
 export function mkSide(): Side { return { stickId: null, ox: 0, oy: 0, jumpArmed: true, stickHeld: false, extra: new Set(), downT: 0, downX: 0, downY: 0, moved: false, dragId: null }; }
 

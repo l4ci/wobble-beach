@@ -1,5 +1,5 @@
 import { clientToCanvas } from '../render/view';
-import { crossRead, CROSS_IDLE, type CrossState } from './cross';
+import { crossDownStep, crossRead, CROSS_IDLE, newDownArm, type CrossState } from './cross';
 import { stickAxis } from './gamepad';
 import { sourceInputs, type InputCore } from './types';
 
@@ -24,6 +24,7 @@ export function createSticks(core: InputCore) {
   const crossMode = (): boolean => host.touchJump() === 'stick' && !host.env.twoHumans();
   /** What the arrows of the cross hold per side, and the lit arrows. */
   const held: [CrossState, CrossState] = [CROSS_IDLE, CROSS_IDLE];
+  const arms = [newDownArm(), newDownArm()];
   function light(si: number, state: CrossState): void {
     held[si] = state; sides[si].down = state.down;
     const list = sticks[si].classList;
@@ -51,6 +52,9 @@ export function createSticks(core: InputCore) {
     }
     const state = crossRead(e.clientX - sd.ox, e.clientY - sd.oy, k, held[si]);
     inputs[si].axis = state.axis;
+    const down = crossDownStep(arms[si]!, state, e.clientX - sd.ox, e.clientY - sd.oy, k);
+    arms[si] = down.arm;
+    if (down.press) sd.downs = (sd.downs ?? 0) + 1;
     light(si, state);
     jumpHold(si, state.up, state.up && !sd.stickHeld, e);
   }
@@ -89,6 +93,7 @@ export function createSticks(core: InputCore) {
     const fixed = fixedLayout();
     if (si === 0) placed = !fixed;
     sd.cross = crossMode(); sd.k = 1;
+    arms[si] = newDownArm();
     light(si, CROSS_IDLE);
     if (fixed) { sticks[si].style.left = ''; sticks[si].style.top = ''; }   // the CSS anchor applies; remove stale coordinates from floating mode
     else {
