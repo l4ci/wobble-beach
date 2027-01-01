@@ -199,9 +199,9 @@ export const stats: LibraryCase[] = [
   {
     ...numbersMeta, ...decl('stats-empty'), title: 'My profile · before the first match', description: `A player without a match sees every number as zero, and above them one line and the way to the Play menu (#3076). Over a paused match there is no button. ${NOTE}`,
     obligations: [], expectations: [
-      { state: 'empty', selector: '#pf-stats .menu-card .rl', text: () => t('screens.stats.emptyTitle'), also: '#pf-stats #st-play', act: numbers({}) },
+      { state: 'empty', selector: '#pf-stats .empty-title', text: () => t('screens.stats.emptyTitle'), also: '#pf-stats #st-play', act: numbers({}) },
       { state: 'empty', selector: '#pf-stats [data-stat="points"] b', text: '0 : 0' },
-      { state: 'empty-pause', selector: '#pf-stats .menu-card .rl', text: () => t('screens.stats.emptyTitle'), absent: '#st-play', act: numbers({}, 'pause') },
+      { state: 'empty-pause', selector: '#pf-stats .empty-title', text: () => t('screens.stats.emptyTitle'), absent: '#st-play', act: numbers({}, 'pause') },
     ], mount: fixture => mountNumbers(fixture, {}),
   },
   {
