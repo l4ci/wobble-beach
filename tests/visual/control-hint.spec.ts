@@ -115,16 +115,11 @@ for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, 
       await expect(page.locator('.jumpfx')).not.toHaveCount(0);
     } else {
       await expect(page.locator('#hintR')).toBeHidden();
-      const motion = await page.locator('.ghostknob').evaluate(el => {
-        const animation = el.getAnimations()[0];
-        animation.currentTime = 0;
-        const initial = el.getBoundingClientRect();
-        animation.currentTime = 1200;
-        const up = el.getBoundingClientRect();
-        return { initial: { x: initial.x, y: initial.y }, up: { x: up.x, y: up.y } };
-      });
-      expect(motion.up.y).toBeLessThan(motion.initial.y);
-      expect(motion.up.x).toBe(motion.initial.x);
+      // The stick jump is a cross: its up arrow and the caption say how to jump; a bot match allows no crouch.
+      await expect(page.locator('.ghoststick .crossart .u')).toBeVisible();
+      await expect(page.locator('.ghoststick .crossart .d')).toBeHidden();
+      await expect(page.locator('.ghostknob')).toBeHidden();
+      await expect(page.locator('#hintL .tjs')).toHaveText('Oben = Springen');
     }
     expect(await page.locator('.ghoststick').evaluate(el => {
       const r = el.getBoundingClientRect();
