@@ -14,3 +14,5 @@
 .ptile.add:is(:active,.pressed){background:#fff}
 @media (hover:hover){.ptile:hover{background:var(--panel-light)}}
 @media (min-width:640px){.ptiles{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}}
+/* Reduced motion (#1896): here and not in motion.css, which loads before this sheet. */
+@media (prefers-reduced-motion:reduce){.ptile{transition:none}}
