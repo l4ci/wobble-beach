@@ -88,7 +88,7 @@
   /* The picture (#2809): side 0 left and side 1 right, the winner large, the loser small, both alike when nobody won. */
   :is(#gameover,#online-end) .go-stage{height:clamp(104px,calc(22 * var(--vh)),210px);margin:0 0 var(--space-3);border:3px solid var(--ink);border-radius:var(--card-corner)}
   :is(#gameover,#online-end) .board-figures{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:12%;padding-bottom:3%;box-sizing:border-box;pointer-events:none}
-  :is(#gameover,#online-end) .go-stage .board-figure{position:static;inset:auto;display:block;width:auto;aspect-ratio:128/140;height:74%;transform-origin:50% 100%}
+  :is(#gameover,#online-end) .go-stage .board-figure{position:static;inset:auto;display:block;width:auto;aspect-ratio:128/140;height:74%;max-width:44%;object-fit:contain;object-position:50% 100%;transform-origin:50% 100%}
   :is(#gameover,#online-end) .go-stage .board-figure[data-place=winner]{height:86%;animation:figure-hop 1.3s ease-in-out 3}
   :is(#gameover,#online-end) .go-stage .board-figure[data-place=loser]{height:56%;animation:figure-sigh 3.2s ease-in-out infinite}
   @keyframes figure-hop{0%,50%,100%{transform:none}10%{transform:scale(1.05,.93)}28%{transform:translateY(-7%) scale(.98,1.03)}44%{transform:scale(1.04,.95)}}
@@ -155,7 +155,6 @@
     #online-end .board-body:has(> #oe-rating:not([hidden])):has(.award) > .go-stage{grid-column:1}
     #online-end .board-body:has(> #oe-rating:not([hidden])):has(.award) > #oe-rating{grid-column:2;margin:0}
     #online-end .board-body:has(> #oe-rating:not([hidden])):has(.award) > .awards{grid-column:3}
-    #online-end .board-body:has(> #oe-rating:not([hidden])):has(.award) .board-figures{gap:2%}
     /* Two reward cards need the width: a wider board, a narrower picture, smaller card lines. */
     #gameover.twoawards > .board{--board-w:820px}
     #gameover.twoawards .board-body{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
@@ -167,7 +166,7 @@
     #gameover.twoawards .go-facts{margin-top:2px}
     #gameover.twoawards .award :is(.awline,.awslot){line-height:1.05}
     #gameover.twoawards .award .plus{font-size:18px;line-height:1}
-    #gameover.twoawards .board-figures{gap:2%}
+    #gameover.twoawards .board-figures{gap:4%}
     #gameover.twoawards .go-stage .board-figure[data-place]{height:64%}
     #gameover.twoawards .go-stage .board-figure[data-place=winner]{height:74%}
     :is(#gameover,#online-end) .board-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-content:start;column-gap:14px;padding-bottom:var(--space-2)}
