@@ -8,15 +8,16 @@ const FIGURES = '<div class="board-figures" aria-hidden="true"><canvas class="bo
  * the folded match facts. `notes` stands between the score and the rewards, `before` above the score and `after` behind the rewards.
  * The notice row stays first under the score (`createScoreFloor`).
  */
-export function resultBodyHtml({ before = '', notes = '', after = '' }: { before?: string; notes?: string; after?: string }): string {
+export function resultBodyHtml({ before = '', notes = '', after = '', hidden = false }: { before?: string; notes?: string; after?: string; hidden?: boolean }): string {
+  const off = hidden ? ' hidden' : '';
   return `${beachPicture({ frame: 'wide', sky: 'local', className: 'go-stage', content: FIGURES })}
       ${before}
-      <div class="go-score"></div>
+      <div class="go-score"${off}></div>
       <div class="go-notice" hidden></div>
       ${notes}
       <div class="awards"></div>
       ${after}
-      <div class="go-facts"><button type="button" class="go-facts-toggle" aria-expanded="false" data-i18n="screens.go.facts"></button><p class="go-stats" hidden></p></div>`;
+      <div class="go-facts"${off}><button type="button" class="go-facts-toggle" aria-expanded="false" data-i18n="screens.go.facts"></button><p class="go-stats" hidden></p></div>`;
 }
 
 /** The fold of the match facts. Returns the reset for a new result: closed, and gone when there are no facts. */

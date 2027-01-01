@@ -143,7 +143,7 @@ export function onlineEndFriend(signedIn: boolean, publicId: string | null, outc
 // room first, the first Tab stop); CSS places Leave on the left (`.left`, as on the result board).
 const HTML = boardHtml({
   id: 'online-end', titleKey: 'online.end.title.void',
-  body: resultBodyHtml({
+  body: resultBodyHtml({ hidden: true,   /* until a match played out fills the score and facts */
     before: '<p class="oe-mode" id="oe-mode" hidden></p>',
     notes: `<p class="onote" id="oe-note" hidden></p>
       <div class="oe-event" hidden><p class="oe-event-name"></p><div class="rule-pills"></div></div>
@@ -197,7 +197,7 @@ export function mountOnlineEnd(ctx: OnlineEndPorts): ScreenHandle {
   /** The opponent the Add friend state belongs to; a new opponent starts over. */
   let friendFor: string | null = null, friendOutcome: FriendActionResult | 'busy' | null = null, shownFriend = '';
   const perf = el.querySelector<HTMLElement>('#oe-perf')!;
-  let shownTitle = '', shownScore: string | null = null, shownEvent = '';   // null: the first render always hides what was not played
+  let shownTitle = '', shownScore = '', shownEvent = '';
   /** The rating of this end board already told the leaderboard service (#2588); closing the board starts the next match over. */
   let rankedMarked = false;
   let shownPlaylist: WeeklyEventDescriptor | null = null;
