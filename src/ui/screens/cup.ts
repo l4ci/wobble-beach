@@ -70,6 +70,9 @@ type Act = 'open' | 'save' | 'cancel' | 'change' | 'share' | 'start' | 'leave' |
 
 const button = (act: Act, key: TextKey, className = '', params = {}, disabled = false): string =>
   `<button type="button" class="btn${className && ` ${className}`}" data-act="${act}"${disabled ? ' disabled' : ''}>${esc(t(key, params))}</button>`;
+/** A side action of the foot: an icon button beside the main one, with its words as name and title (components/foot-bar.css). */
+const side = (act: Act, key: TextKey, icon: string): string =>
+  `<button type="button" class="btn" data-act="${act}" data-foot-icon="${icon}" title="${esc(t(key))}">${esc(t(key))}</button>`;
 /** Where a countdown stands in a text; its digits change without the text around them. */
 const TIME = '\u0001', withTime = (text: string): string => esc(text).replace(TIME, '<span class="cup-time"></span>');
 const REASONS: Record<NonNullable<CupView['reason']>, TextKey> = {
@@ -142,7 +145,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     else writeMain(`<p class="cup-note" role="status">${esc(t(state === 'failed' ? 'cup.offline' : 'cup.connecting'))}</p>`, []);
     refocus(main, held);
     // Below the rooms the note would be out of sight on a small screen; the foot always shows.
-    writeFoot(`${say && (cards.length || state !== 'failed') ? `<p role="status">${esc(say)}</p>` : ''}${state === 'failed' ? `<span class="left">${button('reload', 'cup.rejoin')}</span>` : ''}${button('create', 'cup.create', 'primary')}`);
+    writeFoot(`${say && (cards.length || state !== 'failed') ? `<p role="status">${esc(say)}</p>` : ''}${state === 'failed' ? `<span class="left">${side('reload', 'cup.rejoin', 'reload')}</span>` : ''}${button('create', 'cup.create', 'primary')}`);
   }
 
   function drawRoom(v: CupView): void {
@@ -161,7 +164,8 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     const say = !host ? t('cup.waitHost', { name: v.players.find(p => p.host)?.look.name ?? '' }) : canStart(v) ? '' : t('cup.needMore');
     main.querySelector('.cup-note')!.textContent = [say, v.players.some(p => p.guest) ? t('cup.guestPay') : ''].filter(Boolean).join(' ');
     refocus(main, held);
-    writeFoot(`<span class="left">${button('leave', 'cup.leave')}</span>${ctx.invites?.canInvite() ? button('invite', 'cup.invite') : ''}${button('share', 'cup.share')}${host ? button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : ''}`);
+    // A guest has no start: sharing the room is then the main action.
+    writeFoot(`<span class="left">${side('leave', 'cup.leave', 'exit')}</span>${ctx.invites?.canInvite() ? side('invite', 'cup.invite', 'invite') : ''}${host ? side('share', 'cup.share', 'share') + button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : button('share', 'cup.share', 'primary')}`);
   }
 
   /** The friends who are online, each with the way to ask them; the others get the link. */
@@ -174,7 +178,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
       friends.flatMap(f => (f.look ? [figure({ ...f.look, skin: { id: f.look.skin, parts: f.look.parts } })] : [])));
     refocus(main, held);
     // In the foot, which never scrolls away.
-    writeFoot(`${problem ? `<p role="status">${esc(t(INVITE_ERRORS[problem.reason], { name: problem.name }))}</p>` : ''}<span class="left">${button('share', 'cup.share')}</span>${button('invited', 'screens.profile.done')}`);
+    writeFoot(`${problem ? `<p role="status">${esc(t(INVITE_ERRORS[problem.reason], { name: problem.name }))}</p>` : ''}<span class="left">${side('share', 'cup.share', 'share')}</span>${button('invited', 'screens.profile.done', 'primary')}`);
   }
 
   function turnBox(v: CupView, turn: CupTurn): { html: string; looks: ResultFigure[]; gone?: boolean } {
@@ -254,7 +258,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     const rows = cupTable(tour, v.matches).map(r => `<tr><td><i class="dot" style="background:${COLORS[tour.players[r.player]!.color][0]}"></i>${esc(tour.players[r.player]!.name)}</td>${cell(r.games)}${cell(r.wins)}${sets === 1 ? cell(r.points) : ''}</tr>`);
     const head = (['menu.tour.col.player', 'menu.tour.col.games', 'menu.tour.col.wins', ...(sets === 1 ? ['menu.tour.col.points' as const] : [])] as const).map(k => `<th>${esc(t(k))}</th>`).join('');
     writeMain(`<h2 class="section-head">${esc(t('menu.tour.stats'))}</h2><div class="statscroll"><table class="stats"><tr>${head}</tr>${rows.join('')}</table></div><div class="cup-bracket">${bracketHtml(tour, { next: null, foot: m => { const r = v.matches[tour.order.indexOf(m)]; return r?.how === 'played' ? `<span class="match-score">${(sets > 1 ? r.sets : r.score).join(':')}</span>` : ''; } })}</div>`, []);
-    writeFoot(`<span class="left">${button('menu', 'cup.menu')}</span>${button('new', 'cup.new', 'primary')}`);
+    writeFoot(`<span class="left">${side('menu', 'cup.menu', 'home')}</span>${button('new', 'cup.new', 'primary')}`);
   }
 
   /** The key of the focused control under `host`, so that new markup hands the focus on. */
@@ -299,7 +303,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     $('cup-link').hidden = making || listing || v.linked || (v.phase !== 'room' && v.phase !== 'running');
     if (v.phase !== 'over') { showPodium([], false); setPrize(null); }
     // The foot first: the rules draw their reset button in it.
-    if (making) { writeFoot(`${editing ? `<span class="left">${button('cancel', 'screens.common.cancel')}</span>` : ''}${resetButtonHtml('cupcu-')}${editing ? button('save', 'cup.save', 'primary') : button('open', 'cup.openRoom', 'primary')}`); drawForm(); return; }
+    if (making) { writeFoot(`${editing ? `<span class="left">${side('cancel', 'screens.common.cancel', 'cancel')}</span>` : ''}${resetButtonHtml('cupcu-')}${editing ? button('save', 'cup.save', 'primary') : button('open', 'cup.openRoom', 'primary')}`); drawForm(); return; }
     if (listing) { drawList(v); return; }
     if (inviting && invites) { drawInvites(invites); return; }
     switch (v.phase) {
@@ -310,7 +314,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
       case 'ended':
         writeTop('', []);
         writeMain(`<div class="cup-ended"><h3>${esc(t('cup.endTitle'))}</h3><p>${esc(t(REASONS[v.reason ?? 'offline']))}</p></div>`, []);
-        writeFoot(`<span class="left">${button('menu', 'cup.menu')}</span>${NO_RETRY.includes(v.reason) ? button('new', 'cup.create', 'primary') : button('retry', 'cup.rejoin', 'primary')}`);
+        writeFoot(`<span class="left">${side('menu', 'cup.menu', 'home')}</span>${NO_RETRY.includes(v.reason) ? button('new', 'cup.create', 'primary') : button('retry', 'cup.rejoin', 'primary')}`);
     }
     tick();
   }

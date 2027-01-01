@@ -54,7 +54,7 @@ for (const how of ['button', 'Escape'] as const) {
     const button = page.locator('#menubtn');
     // One X on the pause (#1204): the board's X resumes, the menu button steps aside.
     await expect(button).toBeHidden();
-    await expect(page.locator('#p-close').and(page.getByRole('button', { name: 'RESUME' }))).toBeVisible();
+    await expect(page.locator('#p-close').and(page.getByRole('button', { name: 'Resume' }))).toBeVisible();
     await expect(page.locator('#settings-button')).toBeHidden();
     if (how === 'button') await page.click('#p-close'); else await page.keyboard.press('Escape');
     await expect(page.locator('#menu')).toHaveClass(/hidden/);
@@ -162,7 +162,7 @@ test('the X is named Back while Settings is open and returns to the pause list @
   await page.click('#menubtn');
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);
   await expect(page.locator('#menubtn')).toBeHidden();
-  await expect(page.locator('#p-close').and(page.getByRole('button', { name: 'RESUME' }))).toBeVisible();
+  await expect(page.locator('#p-close').and(page.getByRole('button', { name: 'Resume' }))).toBeVisible();
 });
 
 // #3074: Settings hides the logo and leaves no room for it, from the home screen and from the pause list.

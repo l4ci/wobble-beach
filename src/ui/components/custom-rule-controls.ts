@@ -70,7 +70,7 @@ export function customRuleRowsHtml(prefix: string): string {
 }
 
 /** The reset button (#1965) for the bottom row of the screen, left of its main button. */
-export const resetButtonHtml = (prefix: string): string => `<button type="button" class="btn" id="reset-${prefix}" hidden></button>`;
+export const resetButtonHtml = (prefix: string): string => `<button type="button" class="btn" id="reset-${prefix}" data-foot-icon="reset" hidden></button>`;
 
 /** Shows or hides the custom rules together with their reset button, which stands apart from them. */
 export function showCustomRules(prefix: string, on: boolean): void {
@@ -164,6 +164,7 @@ function renderReset(prefix: string, rules: CustomRules, locked: boolean, onChan
   resetTargets.set(button, { rules, onChange });
   button.textContent = t('menu.setup.reset');
   button.setAttribute('aria-label', t('menu.setup.resetRules'));
+  button.title = t('menu.setup.resetRules');
   button.disabled = locked || customRulesAreDefault(rules);
 }
 

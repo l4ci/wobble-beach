@@ -97,13 +97,6 @@
   /* The board sits outside #menu, so the footer takes the menu's button font itself (as #gameover, #1578). */
   #online-end .board-foot{align-items:center;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   #online-end .board-foot > .left{order:-1}
-  /* A phone in portrait has no room for Leave beside a long label ("Neuen Raum erstellen", "En attente de l'adversaire …"):
-     the footer stacks, one full-width button per row, the primary on top, so no row wraps in any language (#1624). */
-  @container app-viewport (max-width:480px){
-    #online-end .board-foot{flex-direction:column;align-items:stretch}
-    #online-end .board-foot > .left{order:1;margin-right:0}
-    #online-end .board-foot > .left > .btn{flex:1 1 auto}
-  }
   #online-end .onote{margin:0 0 var(--space-3);padding:8px 12px;border-radius:var(--card-corner);background:rgba(255,255,255,.55);border:3px solid var(--ink);font:600 14px/1.4 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
   /* A weekly event names itself and its full rules before the explicit rematch (rule pills, as on the online status). */
   #online-end .oe-event{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 0 var(--space-3)}

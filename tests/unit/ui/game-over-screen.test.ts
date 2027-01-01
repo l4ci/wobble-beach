@@ -23,7 +23,7 @@ function mount(phase: string, mode: GameOverPorts['session']['mode']) {
   stubDocument({ ...(document as object), documentElement, addEventListener() {}, createElement: () => {
     if (created++ === 0) return left;   // the footer's left group comes first, then one element per button
     const l: Record<string, () => void> = {};
-    return { id: '', type: '', textContent: '', className: '', addEventListener: (n: string, f: () => void) => { l[n] = f; }, click: () => l.click!() };
+    return { id: '', type: '', textContent: '', className: '', setAttribute() {}, addEventListener: (n: string, f: () => void) => { l[n] = f; }, click: () => l.click!() };
   } });
   const actions = { newRound: vi.fn(), exitToMenu: vi.fn(), showTournament: vi.fn() };
   const ctx: GameOverPorts = { actions, query: { phase, features: { progression: false } as never,

@@ -38,7 +38,7 @@ const HTML = boardHtml({
         </section>
         ${giveUpConfirmHtml('p-sure')}
       </div>`,
-  foot: `<div class="left"><button id="p-main" class="danger" type="button"></button></div>
+  foot: `<div class="left"><button id="p-main" class="danger" type="button" data-foot-icon="exit"></button></div>
         <button id="p-resume" class="primary" type="button" data-i18n="menu.pause.resume"></button>`,
 });
 
@@ -89,7 +89,9 @@ export interface PausePorts {
 /** Mounts the pause as a narrow board on the game overlay host in #menu (#1204): own ribbon, the X (= resume), footer. */
 export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
-  applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode, true);
+  /** The side action of the foot is an icon button: its words are its name and title. */
+  const setMain = (text: string): void => { $('p-main').textContent = $('p-main').title = text; };
+  applyI18n(el); setMain(pauseMainLabel('play', ctx.session.mode, true));
   // A question takes the place of the list and closes with the pause: a tournament asks which of its two players gives up (#2410),
   // a match against a bot (free, career, weekly event) asks once whether to give up (#2734).
   let asking: 'who' | 'sure' | null = null;
@@ -132,7 +134,7 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
       // Purist mode hides achievements and stats wherever the main menu does.
       $('p-stats').hidden = !ctx.query.features.achievements;
       $('p-quests').hidden = !ctx.query.features.quests;
-      $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode, ctx.session.mode !== 'online' || ctx.query.online.connectionAlive);
+      setMain(pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode, ctx.session.mode !== 'online' || ctx.query.online.connectionAlive));
       $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
       ctx.query.matchOverview.participants.forEach((p, seat) => { $(`p-who-${seat}`).textContent = p.name; });
       $('p-who').hidden = asking !== 'who'; sure.render();

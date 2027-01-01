@@ -23,7 +23,7 @@ import { t } from '../../i18n';
 const HTML = `<div id="m-profile" class="cv menu-style" hidden>
       ${profileFormHtml('pf', '<p class="pf-note" id="pf-country-lock" hidden></p>')}
       <div class="actions">
-        <span class="left" id="pf-delgrp">${dangerAsk('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo')}</span>
+        <span class="left" id="pf-delgrp">${dangerAsk('pf-del', 'screens.profile.delete', 'screens.profile.deleteText', 'screens.profile.deleteGo', 'trash')}</span>
         <button class="btn primary" id="pf-done" type="button" data-i18n="screens.profile.done"></button>
       </div>
       ${closeButton('pf-back', 'screens.common.close')}

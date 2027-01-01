@@ -38,7 +38,7 @@ export const deMenu = {
   'menu.main.tagline.abs': '100 % Wobble, 0 % Sixpack',
   'menu.main.accountNudge.saveProgress': 'Bewahre deinen Fortschritt: Erstelle ein Konto!',
   'menu.main.profile': 'Profil',
-  'menu.main.play': 'SPIELEN',
+  'menu.main.play': 'Spielen',
   'menu.main.nav': 'Hauptmenü',
   'menu.main.quickBot': 'Gegen Bot',
   'menu.main.again': 'Nochmal: {mode}',
@@ -107,8 +107,8 @@ export const deMenu = {
   'menu.setup.bot': 'Bot',
   'menu.setup.players': 'Spieler',
   'menu.setup.colors': 'Farben',
-  'menu.setup.kickoff': 'SPIELEN',
-  'menu.setup.resume': 'WEITER',
+  'menu.setup.kickoff': 'Spielen',
+  'menu.setup.resume': 'Weiter',
   'menu.setup.header': 'MATCH-SETUP',
   'menu.setup.headerPause': 'MATCH-SETUP · PAUSE',
   'menu.setup.lockedHint': 'Regeln lassen sich im laufenden Match nicht ändern.',
@@ -144,7 +144,7 @@ export const deMenu = {
 
   // pause
   'menu.pause.title': 'PAUSE',
-  'menu.pause.resume': 'WEITER',
+  'menu.pause.resume': 'Weiter',
   'menu.pause.settings': 'Einstellungen',
   'menu.pause.stats': 'Statistik',
   'menu.pause.giveUp': 'Aufgeben',

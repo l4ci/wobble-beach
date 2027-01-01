@@ -33,6 +33,7 @@ export const obligations: readonly Obligation[] = [
   at(I, 'state:TourInviteFriend.state.online', 'friend in the list', ['online', 'invited'], ['cup-invite']), at(I, 'state:TourInviteFriend.state.match', 'friend in the list', ['in-match'], ['cup-invite']),
   at(O, 'ui-module', 'a friend invites to a tournament', ['offer', 'offer-custom'], ['tour-offer']),
   at(O, 'control:button#to-accept', 'join the tournament', ['offer'], ['tour-offer']), at(O, 'control:button#to-decline', 'decline the invitation', ['offer'], ['tour-offer']),
+  at(S, 'control:button.btn@5', 'side actions of the foot as icon buttons (#3253)', ['form', 'room', 'guest', 'podium', 'kicked', 'online'], ['cup-new', 'cup-room-host', 'cup-room-guest', 'cup-end', 'cup-ended', 'cup-invite']),
   at(S, 'control:button.btn@4', 'Watch in a running match of the bracket', ['running', 'full'], ['cup-run-watch']),
   at(S, 'control:button.cup-place', 'a player the host may choose', ['room', 'picked'], ['cup-room-host']),
   at(T, 'state:CupMatch.st.wait', 'state of a match', ['wait'], ['cup-run-wait']), at(T, 'state:CupMatch.st.ready', 'state of a match', ['ready'], ['cup-run-ready']),

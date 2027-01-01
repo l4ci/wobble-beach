@@ -154,7 +154,7 @@ const HTML = boardHtml({
       <div id="oe-perf" hidden></div>`,
   foot: `<button type="button" class="btn primary" id="oe-rematch"></button>
       <button type="button" class="btn primary" id="oe-newroom" data-i18n="online.end.newRoom" hidden></button>
-      <div class="left"><button type="button" class="btn" id="oe-leave" data-i18n="online.end.leave"></button></div>`,
+      <div class="left"><button type="button" class="btn" id="oe-leave" data-foot-icon="exit" data-i18n="online.end.leave" data-i18n-title="online.end.leave"></button></div>`,
 });
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */

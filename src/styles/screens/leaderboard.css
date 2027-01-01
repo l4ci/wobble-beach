@@ -128,3 +128,5 @@
   }
 
   /* The provisional "?" mark; also the rating row of the ranked end screen (components/rating-change.css, #1424). */
+/* The foot rule (#3253): where the own rank and the button do not fit side by side, the button takes a line of its own. */
+@media (max-width:420px){#lb-foot{flex-wrap:wrap}#lb-foot .btn{flex:1 1 100%;min-height:48px}}

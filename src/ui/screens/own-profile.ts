@@ -22,8 +22,8 @@ const HTML = `<div id="m-me" class="cv menu-style" hidden>
   <div id="me-body"></div>
   <div id="pf-stats"></div>
   <div class="actions" id="me-actions">
-    <button class="btn" id="me-public" type="button" data-i18n="screens.ownProfile.public" hidden></button>
-    <button class="btn" id="me-edit" type="button" data-i18n="screens.ownProfile.edit"></button>
+    <button class="btn" id="me-public" type="button" data-foot-icon="eye" data-i18n="screens.ownProfile.public" data-i18n-title="screens.ownProfile.public" hidden></button>
+    <button class="btn primary" id="me-edit" type="button" data-i18n="screens.ownProfile.edit"></button>
   </div>
   ${closeButton('me-back', 'screens.common.close')}
 </div>`;

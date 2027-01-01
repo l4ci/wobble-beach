@@ -66,7 +66,7 @@ describe('fallback tables on a miss (#2090)', () => {
       const redraw = vi.fn();
       i18n.onLangChange(redraw);
       expect(i18n.t(KEY)).toBe(KEY);
-      await vi.waitFor(() => expect(i18n.t(KEY)).toMatch(/^PLAY$/));
+      await vi.waitFor(() => expect(i18n.t(KEY)).toMatch(/^Play$/));
       expect(redraw).toHaveBeenCalledWith('pl');
     } finally { vi.doUnmock(PL); }
   });

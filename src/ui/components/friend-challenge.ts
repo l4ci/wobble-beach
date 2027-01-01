@@ -37,7 +37,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
       <div id="fc-editor">${ruleControlsHtml('fc-rule-', 'fccu-')}</div>
       <div id="fc-rules" class="fc-rules rule-pills"></div><p id="fc-unranked"></p><p id="fc-countdown" aria-live="off"></p></div>
     <div class="actions board-foot">${resetButtonHtml('fccu-')}<button type="button" class="btn primary" id="fc-send"></button><button type="button" class="btn primary" id="fc-accept"></button>
-      <button type="button" class="btn" id="fc-decline"></button><button type="button" class="btn" id="fc-cancel"></button>
+      <button type="button" class="btn" id="fc-decline"></button><button type="button" class="btn" id="fc-cancel" data-foot-icon="cancel"></button>
       <button type="button" class="btn" id="fc-dismiss"></button></div></section>`;
   root.append(host);
   const q = <T extends HTMLElement = HTMLElement>(id: string): T => host.querySelector<T>(`#${id}`)!;
@@ -162,7 +162,7 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
     write('fc-send', t('screens.challenge.send'));
     send.hidden = view.state !== 'choosing';
     write('fc-accept', t('screens.friends.accept')); write('fc-decline', t('screens.friends.decline'));
-    write('fc-cancel', t('screens.common.cancel')); write('fc-dismiss', t('screens.common.close'));
+    write('fc-cancel', t('screens.common.cancel')); cancel.title = t('screens.common.cancel'); write('fc-dismiss', t('screens.common.close'));
     accept.hidden = decline.hidden = view.state !== 'incoming';
     accept.disabled = view.seconds <= 0 || now() < guardUntil;
     cancel.hidden = view.state !== 'waiting' && view.state !== 'choosing';
