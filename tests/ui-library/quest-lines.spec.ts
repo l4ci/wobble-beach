@@ -38,8 +38,8 @@ for (const id of ['quests-daily-in-progress-mobile', 'quests-daily-claimable-mob
     const facts = await measure(frame), k = await menuScale(frame);
     expect(facts.length).toBeGreaterThan(0);
     for (const f of facts) {
-      // The row sizes of the calm list (#3179), times the menu factor (#2725); a finished row is lower.
-      if (f.lines === 1) expectPx(f.line, f.quiet ? 54 : 76, k, f.text);
+      // The card sizes of the calm list (#3179, #3255), times the menu factor (#2725); a finished card is lower.
+      if (f.lines === 1) expectPx(f.line, f.quiet ? 61 : 73, k, f.text);
       expect(f.barUnder, f.text).toBe(true);
       expect(f.goldRight, f.text).toBe(true);
       expect(f.outside).toBe(false);
@@ -55,8 +55,8 @@ const scaleOf = (frame: ReturnType<Page['frameLocator']>): Promise<Scale> => fra
   const font = (s: string) => parseFloat(getComputedStyle(card.querySelector(s)!).fontSize) * z, height = (s: string) => card.querySelector(s)!.getBoundingClientRect().height;
   return { width: card.closest('#cardwrap')!.getBoundingClientRect().width, tab: font('[role=tab]'), name: font('.quest-name'), count: font('.quest-count'), bar: height('.quest-progress'), gold: font('.quest-gold'), help: height('.quest-info'), reset: font('.quest-reset') };
 });
-// The sizes at factor 1: name 17px, numbers 18px, bar 14px, gold 23px, help mark 18px, tabs 15px, reset line 14px, card 720px.
-const BASE = { name: 17, count: 18, bar: 14, gold: 23, help: 18, tab: 15, reset: 14, width: 720 } as const;
+// The sizes at factor 1: name 17px, count 15px, bar 16px, gold 20px, "?" 32px, tabs 15px, reset line 14px, card 720px.
+const BASE = { name: 17, count: 15, bar: 16, gold: 20, help: 32, tab: 15, reset: 14, width: 720 } as const;
 test('desktop: the quest screen takes the menu factor and matches the achievements tab', async ({ page }) => {
   await page.setViewportSize({ width: 2700, height: 1600 });
   for (const [viewport, factor] of [['1280x800', 1.2], ['1920x1080', 1.48], ['2560x1440', 1.8]] as const) {

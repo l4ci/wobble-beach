@@ -5,7 +5,7 @@ import type { ScreenHandle } from './types';
 import { closeButton, closeLabel } from '../components/close-button';
 import { insertCard, setCardTitle } from './types';
 import { mountQuestList } from '../components/quests';
-import { ACHIEVEMENT_LIST_HTML, mountAchievementList, type AchievementListPorts } from '../components/achievement-list';
+import { ACHIEVEMENT_CLAIM_ALL_HTML, ACHIEVEMENT_LIST_HTML, mountAchievementList, type AchievementListPorts } from '../components/achievement-list';
 import { GOALS_TABS, goalClaims, openingTab, type GoalClaims, type GoalsTab } from '../components/goal-claims';
 import { tabHead } from '../components/setting-card';
 import { tabRow } from '../components/tab-row';
@@ -24,6 +24,10 @@ const HTML = `<div id="m-quests-screen" class="cv menu-style" hidden>
       <div id="goals-ach" role="tabpanel" aria-labelledby="goals-tab-ach" hidden>
         ${ACHIEVEMENT_LIST_HTML}
       </div>
+      <div class="actions" id="goals-foot">
+        <button type="button" class="btn primary" id="quest-play" data-i18n="quests.playNow"></button>
+        ${ACHIEVEMENT_CLAIM_ALL_HTML}
+      </div>
       ${closeButton('quest-close', 'screens.common.close')}
     </div>`;
 
@@ -38,7 +42,7 @@ export interface QuestsHandle extends ScreenHandle {
   /** Focus on the control that opened Goals last, for a route back; on `entry` when that control is gone or hidden (#3083). */
   focusOpener(entry: HTMLElement): void;
 }
-export interface QuestsPorts extends QuestPorts, AchievementListPorts { session: QuestPorts['session'] & AchievementListPorts['session']; query: QuestPorts['query']; cloud?: QuestPorts['cloud']; router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title'> }
+export interface QuestsPorts extends QuestPorts, AchievementListPorts { session: QuestPorts['session'] & AchievementListPorts['session']; query: QuestPorts['query']; cloud?: QuestPorts['cloud']; router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title' | 'to'> }
 
 /** Goals (#3085): the quests of today and of this week, and the achievements, on three tabs. Its own route returns to the menu or pause entry that opened it. */
 export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
@@ -56,7 +60,7 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   /** The achievements start a new opening when their tab is first shown, not when Goals opens: the reset drops the tiers the numbers read. */
   let achievementsOpened = false;
   const selected = (): Profile | null => profiles().find(p => p.id === selectedId) ?? null;
-  const achievements = mountAchievementList(ctx, { profile: selected, pause: () => from === 'pause', repaint: () => render() });
+  const achievements = mountAchievementList(ctx, { profile: selected, pause: () => from === 'pause', activeId: () => ctx.session.profile?.id ?? null, repaint: () => render() });
   // A reply lands, possibly read for the home screen: repaint the open screen.
   ctx.achievementRewards?.subscribe(() => render());
 
@@ -125,9 +129,18 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       $('quest-content').setAttribute('aria-labelledby', `goals-tab-${tab}`);
       list.setPeriod(tab);
       list.render();
+      $('pf-claimall').hidden = true;
     }
+    // "Play now" leads to the Play panel, which a paused match has no way to; the footer goes when it holds no button.
+    $('quest-play').hidden = tab === 'ach' || from === 'pause';
+    $('goals-foot').hidden = $('quest-play').hidden && $('pf-claimall').hidden;
   }
   $('quest-close').addEventListener('click', close);
+  $('quest-play').addEventListener('click', () => {
+    if (from === 'pause') return;
+    leave();
+    ctx.home.to('m-sub');
+  });
   participants.addEventListener('change', event => {
     selectedId = (event.target as HTMLSelectElement).value;
     achievementsOpened = false;
