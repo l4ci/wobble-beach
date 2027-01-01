@@ -34,14 +34,14 @@
     .inv-foot .inv-sw.dim::before,.inv-foot .inv-sw.dim::after{inset:2px 8px 14px}
     .inv-foot .vsw small{position:relative;margin-top:-14px;pointer-events:none}
   }
-  /* The iPhone Duo reports its bar at the top right (84 x 166 px) as a right safe area over the full height (#3235). The sheet starts below
-     the bar, so it takes the full width. Pulled up, its two top rows stand beside the bar. */
+  /* The iPhone Duo reports its bar at the top right (84 px wide) as a right safe area over the full height (#3235). Its system keeps
+     every tap in that strip down to about 256 px (#3263): the two top rows stand beside it, and only the lowered sheet takes the full width. */
   @media (orientation:portrait){
-    #menu:has(#m-inventory:not([hidden])) .cardwrap{--safe-area-right:0px;--bar-right:calc(var(--safe-raw-right) / var(--ui-scale,1))}
-    #m-inventory.inv-tall > .ov-head{padding-right:calc(60px + var(--bar-right))}
-    #m-inventory.inv-tall .inv-pull{left:calc(50% - var(--bar-right) / 2)}
-    #menu:has(#m-inventory.inv-tall:not([hidden])) .cardwrap .pclose{right:calc(8px + var(--bar-right))}
-    #m-inventory.inv-tall > .cat-nav{margin-right:calc(var(--bar-right) - var(--inv-pad))}
+    #menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap{--safe-area-right:0px;--bar-right:calc(var(--safe-raw-right) / var(--ui-scale,1))}
+    #m-inventory:not(.inv-tall) > .ov-head{padding-right:calc(60px + var(--bar-right))}
+    #m-inventory:not(.inv-tall) .inv-pull{left:calc(50% - var(--bar-right) / 2)}
+    #menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap .pclose{right:calc(8px + var(--bar-right))}
+    #m-inventory:not(.inv-tall) > .cat-nav{margin-right:calc(var(--bar-right) - var(--inv-pad))}
   }
   /* A phone shows the filter as a funnel; its name stays as the button's text. */
   @media (orientation:portrait) and (max-width:599px){
