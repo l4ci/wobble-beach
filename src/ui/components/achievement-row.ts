@@ -53,7 +53,10 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const settled = opts.rewardTier == null ? tier : Math.max(opts.rewardTier, achClaimed(ac, st));
   const waits = opts.gold && tier > settled && payableTier != null && settled < payableTier;
   const noGold = opts.gold && !waits && (tier > settled || (!maxed && (nextClaimed || (payableTier != null && tier + 1 > payableTier))));
-  const pending = waits ? laterGold(ac.id) : opts.gold && opts.claim && opts.rewardTier === null && tier > achClaimed(ac, st) ? t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.checking') : '';
+  // The server's levels are unknown: a reached level has no button, and the closed row says why.
+  const unknown = opts.gold && opts.claim && opts.rewardTier === null && tier > achClaimed(ac, st)
+    ? `<span class="ach-reward-pending">${esc(t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.checking'))}</span>` : '';
+  const pending = waits ? laterGold(ac.id) : '';
   const rewardNote = noGold ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span></span>`
     : pending ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(pending)}</span></span>` : '';
   // Prefer the break before the next tier; oversized phrases can still wrap inside the column (#1897).
@@ -66,5 +69,5 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   // Every tier reached: the count takes the place of the bar and the row is quiet.
   const line = maxed ? `<small>${esc(progress)}</small>` : `<span class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></span>`;
   const more = `ach-more-${ac.id}`, name = `ach-name-${ac.id}`;
-  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : maxed ? ' is-max' : ''}" data-ach="${ac.id}"><div class="ach-main"><button type="button" class="ach-hit" data-ach-toggle="${ac.id}" aria-expanded="false" aria-controls="${more}" aria-labelledby="${name}"></button><div class="ach-txt"><b id="${name}">${esc(title)}${stars}</b>${line}</div>${end}</div><div class="ach-more" id="${more}" hidden><span class="aic">${achievementGlyph(ac.id)}</span><div><small>${progressPart}${tierPart}</small>${!maxed && ac.notInRun ? `<small class="ach-run">${esc(t('screens.ach.notInRun'))}</small>` : ''}</div></div></div>`;
+  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : maxed ? ' is-max' : ''}" data-ach="${ac.id}"><div class="ach-main"><button type="button" class="ach-hit" data-ach-toggle="${ac.id}" aria-expanded="false" aria-controls="${more}" aria-labelledby="${name}"></button><div class="ach-txt"><b id="${name}">${esc(title)}${stars}</b>${line}${unknown}</div>${end}</div><div class="ach-more" id="${more}" hidden><span class="aic">${achievementGlyph(ac.id)}</span><div><small>${progressPart}${tierPart}</small>${!maxed && ac.notInRun ? `<small class="ach-run">${esc(t('screens.ach.notInRun'))}</small>` : ''}</div></div></div>`;
 }

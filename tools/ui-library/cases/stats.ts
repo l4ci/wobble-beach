@@ -131,17 +131,17 @@ export const stats: LibraryCase[] = [
   },
   {
     ...meta, ...decl('stats-achievement-claim'), title: 'Goals · achievement rewards to claim',
-    description: `#1406: a row with unclaimed tiers (wins: tiers 1 and 2 of 4) shows a compact claim button, coin and amount, in place of the mark; its accessible name says "claim N gold for <name>". The compact size keeps a phone row's title whole. The progress line names the next tier's gold with a small coin. A hidden achievement only the game can report (sun) pays 25 (#2937). A claim pays through the real profile function and the row turns back to its mark; a focused button hands focus to the next claim. Opened from the pause list the stats are a running preview: no claim buttons. ${NOTE}`,
+    description: `#1406: a row with unclaimed tiers (wins: tiers 1 and 2 of 4) shows a compact claim button, coin and amount, in place of the share of the next level; its accessible name says "claim N gold for <name>". The compact size keeps a phone row's title whole. The progress line names the next tier's gold with a small coin. A hidden achievement only the game can report (sun) pays 25 (#2937). A claim pays through the real profile function and the row turns back to its mark; a focused button hands focus to the next claim. Opened from the pause list the stats are a running preview: no claim buttons. ${NOTE}`,
 
     obligations: ['The unlock toast with its reward line and the claim toast are shown by feedback-toast; the open-claim badge on the home entry by home-ach-claims.'],
     expectations: [
       { state: 'row-claimable', selector: '#pf-ach .achr.claimable[data-ach="wins"] button.ach-claim[data-claim="wins"][aria-label] .gold-icon + span', text: '70' },
       { state: 'tier-gold', selector: '#pf-ach .achr[data-ach="wins"] small .ach-gold:has(.gold-icon)', text: '+100' },
       { state: 'reported-gold', selector: '#pf-ach .achr.claimable[data-ach="sun"] button[data-claim="sun"] .gold-icon + span', text: '25' },
-      { state: 'claimed', selector: '#pf-ach .achr:not(.claimable)[data-ach="wins"] .mark[aria-label]', absent: '#pf-ach [data-claim="wins"]', act: () => click('#pf-ach button[data-claim="wins"]') },
+      { state: 'claimed', selector: '#pf-ach .achr:not(.claimable)[data-ach="wins"] .ach-pct', absent: '#pf-ach [data-claim="wins"]', act: () => click('#pf-ach button[data-claim="wins"]') },
       // Touches, not wins: a state's act may run after the claimed state's. Either way the next claim in list order is smashes.
       { state: 'claim-focus', selector: '#pf-ach button[data-claim="smashes"]', focused: true, absent: '#pf-ach [data-claim="touches"]', act: () => { document.querySelector<HTMLButtonElement>('#pf-ach button[data-claim="touches"]')!.focus(); click('#pf-ach button[data-claim="touches"]'); } },
-      { state: 'pause-no-claim', selector: '#pf-ach .achr[data-ach="wins"] .mark', absent: '#pf-ach .ach-claim', act: reopen('pause') },
+      { state: 'pause-no-claim', selector: '#pf-ach .achr[data-ach="wins"] .ach-pct', absent: '#pf-ach .ach-claim', act: reopen('pause') },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', { openClaims: true }, stats => { stats.goldEarned = 600; stats.secret = { ...stats.secret, sun: 10 }; }),
   },
   {
@@ -155,8 +155,8 @@ export const stats: LibraryCase[] = [
       { state: 'next-tier-paid', selector: '#pf-ach [data-ach="wins"] .ach-gold', text: '+100' },
       { state: 'next-tier-unpaid', selector: '#pf-ach [data-ach="replays"] .ach-no-gold', text: () => t('screens.ach.noGold'), absent: '#pf-ach [data-ach="replays"] :is(.ach-gold, .ach-claim)' },
       { state: 'reward-offline', selector: '#pf-ach [data-ach="wins"] .ach-gold', text: '+100', also: '#pf-ach [data-ach="wins"] .ach-claim:disabled', act: () => showKnownRewards!(true) },
-      { state: 'reward-pending', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.ach.checking'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(false) },
-      { state: 'reward-pending-offline', selector: '#pf-ach [data-ach="wins"] .ach-reward-pending', text: () => t('screens.shop.needsConnection'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(true) },
+      { state: 'reward-pending', selector: '#pf-ach [data-ach="wins"] .ach-main .ach-txt .ach-reward-pending', text: () => t('screens.ach.checking'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(false) },
+      { state: 'reward-pending-offline', selector: '#pf-ach [data-ach="wins"] .ach-main .ach-txt .ach-reward-pending', text: () => t('screens.shop.needsConnection'), absent: '#pf-ach [data-ach="wins"] :is(.ach-claim, .ach-no-gold)', also: '#pf-ach .achr:not(.locked)[data-ach="wins"] .mark', act: () => showPendingRewards!(true) },
     ], mount: fixture => mountStatsScreen(fixture, 'menu', { openClaims: true }, stats => { stats.wins = 20; stats.longestRally = 100; stats.goldEarned = 600; stats.secret = { ...stats.secret, replays: 1 }; stats.achClaims = { ...stats.achClaims, replays: 1 }; }, false, { tiers: { ...COUNTED_ONCE, comebacks: 0, clean: 0, tours: 0 }, payableTiers: ALL_PAYABLE, reported: { replays: 1 }, counts: { rally: 12, goldearned: 700 }, claimed: { rally: 2, replays: 1 } }),
   },
   {

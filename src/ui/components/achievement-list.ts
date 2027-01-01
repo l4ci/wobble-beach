@@ -3,8 +3,8 @@ import type { ProfileActions, SessionQuery, SessionView, UiContext } from '../co
 import type { EconomyPorts } from '../contracts/economy';
 import { ACH, ownedCounts, type AchievementDef } from '../../data/achievements';
 import type { ProfileStats } from '../../config/types';
-import { achOpenGold, achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
-import type { JoinedRewards } from '../../profile/server-achievements';
+import { achClaimed, achOpenGold, achTier, filterAchievements, recentFirst, type AchFilter } from '../../profile/achievements';
+import { serverMeasured, type JoinedRewards } from '../../profile/server-achievements';
 import { asServerCounts } from '../../profile/server-counts';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { t } from '../../i18n';
@@ -56,6 +56,13 @@ export function mountAchievementList(ctx: AchievementListPorts, options: Achieve
   let openRow: string | null = null;
   /** A claim is on its way: a second press asks for nothing, so no reward is requested twice. */
   let claiming = false;
+  /** "Claim all" is on its way: its button and those of the rows say so. */
+  let running = false;
+  /** Marked, not disabled: a disabled button drops keyboard focus. */
+  function markRunning(): void {
+    $('pf-claimall').setAttribute('aria-disabled', String(running));
+    if (running) for (const button of claims()) button.setAttribute('aria-disabled', 'true');
+  }
   /** The shared server tiers (#1950): undefined while the economy is local, null while unknown. */
   const rewardTiers = (id: string): JoinedRewards | null | undefined => ctx.achievementRewards?.tiers(id);
   const filterSel = $<HTMLSelectElement>('pf-achfilter');
@@ -143,10 +150,12 @@ export function mountAchievementList(ctx: AchievementListPorts, options: Achieve
     button.disabled = opts.offline;
     if (n) button.textContent = t('screens.ach.claimAll', { n });
     $('pf-claimnote').hidden = !(n && opts.offline);
+    markRunning();
   }
   /**
    * Claims every open reward, one after the other: the economy takes one command at a time. Each goes the way of the row's
-   * button. A claim the server did not answer stays open and keeps its request, so the next press books it once.
+   * button. The first claim that is not booked ends the run, with the one notice of that claim; it stays open and keeps its
+   * request, so the next press books it once.
    */
   async function claimAll(): Promise<void> {
     const profile = options.profile(), actions = ctx.profileActions;
@@ -155,20 +164,32 @@ export function mountAchievementList(ctx: AchievementListPorts, options: Achieve
     if (!st) return;
     const owned = ownedCounts(profile.inventory);
     // The tiers of the press: a claim can drop the server reply while the others still wait.
-    const queue = openRewards(st, owned, tiers).map(ac => ({ id: ac.id, tier: tiers === undefined ? undefined : tiers?.tiers[ac.id] ?? 0 }));
-    const hadFocus = document.activeElement === $('pf-claimall');
-    claiming = true;
+    const queue = openRewards(st, owned, tiers).map(ac => ({ ac, tier: tiers === undefined ? undefined : tiers?.tiers[ac.id] ?? 0 }));
+    /** The economy records the claimed tier only for what is booked, and asks nothing where this device has not reached it. */
+    const booked = (ac: AchievementDef, tier: number | undefined): boolean => {
+      const stored = ctx.session.stats[profile.id];
+      if (!stored) return false;
+      const here = achTier(ac, stored, owned);
+      const reached = tier === undefined ? here : serverMeasured(ac.id) ? tier : Math.min(here, tier);
+      return achClaimed(ac, stored) >= reached;
+    };
+    const button = $('pf-claimall'), hadFocus = document.activeElement === button;
+    claiming = running = true;
+    markRunning();
     try {
-      for (const { id, tier } of queue) {
-        if (options.activeId() !== profile.id || ctx.cloud?.economy?.mode?.(profile.id) === 'offline') break;
-        const paid = actions.claimAchievement(id, tier);
-        if (typeof paid !== 'number') await paid;
-        options.repaint();
+      for (const { ac, tier } of queue) {
+        if (options.activeId() !== profile.id) break;
+        const paid = actions.claimAchievement(ac.id, tier);
+        // A local claim answers at once and is painted with the others at the end.
+        if (typeof paid !== 'number') { await paid; options.repaint(); }
+        if (!booked(ac, tier)) break;
       }
     } finally {
-      claiming = false;
+      claiming = running = false;
       options.repaint();
-      if (hadFocus && $('pf-claimall').hidden) filterSel.focus();
+      // Only a focus that stayed on the pressed button, or on nothing, moves on with the button gone.
+      const focused = document.activeElement;
+      if (hadFocus && button.hidden && (!focused || focused === button || focused === document.body)) filterSel.focus();
     }
   }
   $('pf-claimall').addEventListener('click', () => { void claimAll(); });

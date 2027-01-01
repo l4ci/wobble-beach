@@ -124,6 +124,9 @@ describe('1485 server reward eligibility', () => {
       const html = achievementRow(ach('wins'), stats({ wins: 20 }), owned, { ...ON, rewardTier: null, payableTier: null, offline });
       const note = t(offline ? 'screens.shop.needsConnection' : 'screens.ach.checking');
       expect(html).toContain(`<span class="ach-reward-pending">${note}</span>`);
+      // In the closed row, not only behind a press (#3255).
+      expect(html.indexOf('ach-reward-pending')).toBeLessThan(html.indexOf('class="ach-more"'));
+      expect(html.match(/ach-reward-pending/g)).toHaveLength(1);
       expect(html).not.toContain('data-claim=');
       expect(html).not.toContain('ach-no-gold');
       expect(html).not.toContain('ach-gold');

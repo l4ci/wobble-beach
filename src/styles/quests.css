@@ -20,7 +20,7 @@
 /* One card per quest (#3255). */
 :root{--quest-red:#e63946}
 .quest-lines{gap:8px}
-.quest-line{padding:0;border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner)}
+.quest-line{isolation:isolate;padding:0;border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner)}
 .quest-line:last-child{border-bottom:var(--edge-w) solid var(--ink)}
 .quest-ico{flex:none;width:24px;height:24px;display:grid;place-items:center}
 .quest-ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -51,7 +51,7 @@
 .quest-count{grid-area:count;font:600 .9375rem/1.2 Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#5c5648}
 .quest-body :is(.quest-note,.quest-event-ends){grid-column:2/-1;margin:3px 0 0;font:600 var(--text-smaller)/1.2 Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;color:#5c5648}
 .quest-main>:is(.quest-gold,.quest-claim){grid-area:end;justify-self:end;min-width:112px}
-.quest-gold{display:inline-flex;align-items:center;justify-content:center;gap:5px;box-sizing:border-box;padding:4px 12px 4px 7px;border:2.5px solid var(--ink);border-radius:99px;background:#fff;font:700 1.25rem/1 Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;color:var(--gold-text);white-space:nowrap}
+.quest-gold{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:700 1.25rem/1 Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;color:var(--gold-text);white-space:nowrap}
 .quest-gold .gold-icon{flex:none;width:26px;height:26px;color:var(--ink)}
 /* One width for every amount up to +150, so the coins of a list stand in one column (#3224). */
 .quest-amount{min-width:2.4em}
@@ -63,7 +63,6 @@
 .quest-main>.quest-claim:disabled{background:#e9dfc4;color:#5f5848;border-color:#8d8470;box-shadow:none;cursor:default}
 /* Finished, saving and ended: one quiet colour for the whole card, the "?" included, and lower. */
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) :is(.quest-name,.quest-count,.quest-gold,.quest-info,.quest-note){color:var(--quiet)}
-.quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-gold{border-color:transparent;background:transparent}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-info{border-color:#8f856f;box-shadow:none}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-name{font-weight:500}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-main{min-height:3.5rem;padding-block:6px}
@@ -96,7 +95,7 @@
 .quest-name{font-size:1rem}
 .quest-info{--ctl-h:28px;--ctl-font:.9375rem}
 .quest-main>:is(.quest-gold,.quest-claim){min-width:64px}
-.quest-gold{gap:4px;padding:3px 8px 3px 4px;font-size:1.0625rem}
+.quest-gold{gap:4px;font-size:1.0625rem}
 .quest-gold .gold-icon{width:22px;height:22px}
 .quest-main>.quest-claim{--ctl-h:44px;padding:0 9px 0 6px;gap:4px}
 .quest-main .quest-claim-word{display:none}
@@ -125,9 +124,15 @@
 .quest-footer{margin-top:6px}
 }
 @media(max-height:660px){
+/* A small phone: no picture, the sum's words beside its bar, less room around the lines. */
 .quest-lines{gap:4px}
+.quest-main{padding-block:2px}
 .quest-sum{margin-top:4px;padding-block:3px}
 .quest-sum .quest-sum-pic{display:none}
+.quest-sum-text{flex-direction:row;align-items:center}
+.quest-sum-bar{flex:1}
+.quest-footer{margin-top:2px}
+.quest-footer p{margin-top:2px}
 }
 @media(max-height:500px){
 /* A short window: the lines under the list share one row, so three quests fit without a scroll. */
@@ -141,8 +146,6 @@
 .quest-main>.quest-claim{--ctl-h:44px}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-main{min-height:2.75rem;padding-block:2px}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-dot{margin:0 3px}
-.quest-sum-text{flex-direction:row;align-items:center}
-.quest-sum-bar{flex:1}
 }
 /* The three names stay whole on the narrowest phones (#3085). */
 @media(max-width:480px){#goals-tabs{margin-top:10px}}
