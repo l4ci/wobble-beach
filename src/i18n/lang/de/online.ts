@@ -22,6 +22,7 @@ export const deOnline = {
   'online.join.codePlaceholder': 'Code',
   'online.join.codeAria': 'Raum-Code',
   'online.join.go': 'Beitreten',
+  'online.join.lead': 'Gib den Code ein, den du bekommen hast.',
   // ----- Status -----
   'online.status.searching': 'Suche Gegner …',
   'online.status.rankedSearching': 'Suche einen Ranked-Gegner …',

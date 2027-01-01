@@ -22,6 +22,7 @@ export const daOnline = {
   'online.join.codePlaceholder': "Kode",
   'online.join.codeAria': "Rumkode",
   'online.join.go': "Kom med",
+  'online.join.lead': 'Skriv den kode, du har fået.',
   'online.status.searching': "Leder efter modstander …",
   'online.status.rankedSearching': 'Leder efter Ranked-modstander …',
   'online.status.rankedSearchingIn': 'Leder efter Ranked {mode}-modstander …',

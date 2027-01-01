@@ -21,6 +21,7 @@ export const itOnline = {
   'online.join.codePlaceholder': 'Codice',
   'online.join.codeAria': 'Codice stanza',
   'online.join.go': 'Entra',
+  'online.join.lead': 'Scrivi il codice che hai ricevuto.',
   'online.status.searching': 'Cerco un avversario …',
   'online.status.rankedSearching': 'Cerco un avversario Ranked …',
   'online.status.rankedSearchingIn': 'Cerco un avversario Ranked {mode} …',

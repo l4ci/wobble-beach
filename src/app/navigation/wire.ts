@@ -161,7 +161,7 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'drop-online-service': h.online.service?.leave(); return;
     case 'main-menu': h.session.toMainMenu(); return;
     case 'open-replay': h.openSharedReplay(fx.doc); return;
-    case 'fill-room-code': ($('ol-code') as HTMLInputElement).value = fx.code; h.onlineLobby.render(); return;
+    case 'fill-room-code': ($('ol-code') as HTMLInputElement).value = fx.code; h.onlineLobby.showJoin(); h.onlineLobby.render(); return;
     case 'notice': toast(t(fx.key)); return;
     case 'drop-first-match': S.firstMatch = null; return;
     case 'show-start': h.menu.openMenu('start'); h.session.announce(); return;

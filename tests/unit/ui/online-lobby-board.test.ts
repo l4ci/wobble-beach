@@ -12,7 +12,7 @@ function mount() {
   const show = vi.fn(), to = vi.fn();
   mountOnlineLobby(root, {
     router: { show }, home: { to }, actions: { online: { host: vi.fn(), join: vi.fn() } },
-    screens: { onlineStatus: { open: vi.fn() } },
+    screens: { onlineStatus: { open: vi.fn() } }, session: { profile: null, purist: false },
   } as unknown as OnlineLobbyPorts);
   return { get, markup: markup(), show, to };
 }

@@ -21,6 +21,7 @@ export const ctxOnline = {
   'online.join.codePlaceholder': 'Placeholder inside the room-code input field. One word, keep under 8 characters.',
   'online.join.codeAria': 'Screen-reader label (aria-label) of the room-code input; not visible. Keep under 24 characters.',
   'online.join.go': 'Button (uppercase) that joins the room with the typed code. Keep under 14 characters.',
+  'online.join.lead': 'Line above the code field on the Join tab of the online lobby. Keep under 50 characters.',
   'online.status.searching': 'Status line while matchmaking looks for an opponent. Trailing ellipsis stays. Keep under 25 characters.',
   'online.status.rankedSearching': 'Status line while the Ranked search waits for an opponent. Trailing ellipsis stays. Keep under 36 characters.',
   'online.status.rankedSearchingIn': 'Status line while the Ranked search waits, on a server with both ranked modes; {mode} is "Classic" or "Turbo", kept in every language. Trailing ellipsis stays. Keep under 44 characters.',

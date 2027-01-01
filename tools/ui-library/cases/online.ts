@@ -42,8 +42,8 @@ const setConn = (conn: Conn, rest: Record<string, unknown> = {}) => (): void => 
 
 // ---------------------------------------------------------------- Lobby
 const lobby: LibraryCase = {
-  ...decl('online-lobby'), title: 'Online lobby · rules and join code', group: 'Screens',
-  description: `Create-with-rules and join-by-code cards (Quick-Match, Ranked and the leaderboard live on the Online card of the play screen); custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
+  ...decl('online-lobby'), title: 'Online lobby · Create and Join', group: 'Screens',
+  description: `Two tabs (#3257): Create with the rules, and Join with the code field (Quick-Match, Ranked and the leaderboard live on the Online card of the play screen); custom rules reveal the editor and no longer show a no-rewards notice (custom matches are rewarded); the join button needs a complete code. ${NOTE}`,
   sources: [src('online-lobby.ts', 'mountOnlineLobby / normalizeCode', '#m-online'), { file: 'src/ui/components/rule-controls.ts', symbol: 'ruleControlsHtml / mountRuleControls', selector: '#ol-rules, #ol-speed, #ol-sets, #ol-custom' }], owners: ['m-online'],
    obligations,
   capabilities: 'Real lobby factory; typing and Enter are native.',
@@ -51,10 +51,12 @@ const lobby: LibraryCase = {
     { state: 'default', selector: '#cardwrap #m-online.cv > #ol-back.pclose' },
     { state: 'default', selector: '#ol-sets .strip-opt:nth-child(3)' },
     { state: 'default', selector: '#ol-create-card #ol-create', absent: '#ol-quick, #ol-ranked, #ol-leaderboard' },
-    { state: 'join-disabled', selector: '#ol-join:disabled' },
+    { state: 'default', selector: '#ol-tabs #ol-tab-create[aria-selected=true]', text: key('online.create.title'), act: createTab },
+    { state: 'join-tab', selector: '#ol-join-card:not([hidden]) #ol-lead', text: key('online.join.lead'), act: joinTab },
+    { state: 'join-disabled', selector: '#ol-join:disabled', act: joinTab },
     { state: 'custom-rules', selector: '#ol-custom:not([hidden]) .row .inline-icon svg[aria-hidden="true"]', act: customOn },
     { state: 'no-rewards-notice', selector: '#ol-custom:not([hidden])', absent: '#ol-rewards', act: customOn },
-    { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
+    { state: 'join-ready', selector: '#ol-join:not(:disabled)', act: () => { joinTab(); const input = document.getElementById('ol-code') as HTMLInputElement; input.value = CODE.toLowerCase(); input.dispatchEvent(new Event('input', { bubbles: true })); } },
   ],
   mount: fixture => mountLobby(fixture, { none: () => false, choose() {} }),
 };
@@ -82,7 +84,10 @@ const lobbySpectators: LibraryCase = {
     return mountLobby(fixture, { none: () => closed, choose: none => { closed = none; fixture.emit({ name: 'spectators.choose', value: none ? 'none' : 'friends' }); } });
   },
 };
+function createTab(): void { document.getElementById('ol-tab-create')!.click(); }
+function joinTab(): void { document.getElementById('ol-tab-join')!.click(); }
 function customOn(): void {
+  createTab();
   const custom = document.querySelectorAll<HTMLButtonElement>('#ol-rules button')[1];
   if (!custom.classList.contains('on')) custom.click();
 }
