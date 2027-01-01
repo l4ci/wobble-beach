@@ -136,7 +136,7 @@ test('a short loss of the connection leads back to the tab the player had (#3081
 test('what the player opens on a replay without a connection stays when it returns (#3081) @desktop', async ({ page, context }) => {
   const saved = savedReplays();
   await boot(page, { saved }); await openWatch(page);
-  await context.setOffline(true); await page.click('#rp-more-0'); await expect(page.locator('#rp-acts-0')).toBeVisible();
+  await context.setOffline(true); await page.click('#rp-more-0'); await page.click('.popup-menu [data-entry="delete"]'); await expect(page.locator('#rp-acts-0')).toBeVisible();
   await context.setOffline(false); await expect(page.locator('#watch-tab-live .tab-count')).toHaveText('3'); await expect(page.locator('#rp-acts-0')).toBeVisible();
 });
 

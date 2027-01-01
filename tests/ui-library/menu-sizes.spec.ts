@@ -38,7 +38,7 @@ const faults = (page: Page) => page.evaluate(() => {
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.menu-card,.stat,.award,.achr,.rp-card,.cup-place,.cup-pick,.open-match,.tm-plate,.br-card,.slot,.sc-card,.rating,.olcard')])) {
     if (!shown(el)) continue;
     const css = getComputedStyle(el), edge = /\) 0px [1-9]\d*px 0px 0px/.test(css.boxShadow);
-    const opens = !!el.closest('button,a') || el.matches('#replays-list .rp-card:not([data-unplayable])') || !!el.querySelector('.live-pic');
+    const opens = !!el.closest('button,a') || el.matches('#replays-list .rp-card:not([data-unplayable])') || !!el.querySelector('.live-pic') || el.matches('.rp-row[data-live]');
     if (css.borderTopLeftRadius !== '16px') out.push(`${name(el)} has ${css.borderTopLeftRadius} corners`);
     if (edge !== opens) out.push(`${name(el)} ${edge ? 'has a lower edge' : 'has no lower edge'}`);
   }

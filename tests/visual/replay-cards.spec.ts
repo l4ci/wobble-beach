@@ -33,7 +33,10 @@ async function openReplays(page: Page, lang: string, replays = REPLAYS): Promise
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   await expect(page.locator('#replays-list article')).toHaveCount(Object.keys(replays).length ? 5 : 0);
   await expect(page.locator('#replays-list .beach').first()).toBeVisible();
+  // A row draws its two figures once it comes into view.
+  for (const row of await page.locator('#replays-list .rp-two').all()) await row.scrollIntoViewIfNeeded();
   await expect(page.locator('#replays-list canvas:not([data-ready])')).toHaveCount(0);
+  await page.locator('#replays-list article').first().evaluate(el => el.scrollIntoView({ block: 'end' }));
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -82,12 +85,12 @@ for (const lang of LANGS) {
     };
     await check('list');
     await page.click('#rp-more-0'); await check('actions');
-    await page.click('#rp-del-0'); await page.click('#rp-del-4'); await check('delete');
+    await page.click('.popup-menu [data-entry="delete"]'); await page.click('#rp-del-4'); await check('delete');
     const picture = page.locator('#replays-list .rp-pic').first();
     await expect(picture).toHaveCSS('cursor', 'auto');
     await picture.click(); await expect(page.locator('#m-replays'), 'the picture does not play while Delete asks').toBeVisible();
     await expect(page.locator('#rp-del-0-go')).toBeVisible();
-    await page.click('#rp-del-0-cancel'); await page.click('#rp-more-1'); await page.click('[data-replay-share="loss"]');
+    await page.click('#rp-del-0-cancel'); await page.click('#rp-more-1'); await page.click('.popup-menu [data-entry="share"]');
     await check('share question');
     // This build has no server to publish to: show the panel as it is once the link exists.
     await page.evaluate(() => {

@@ -7,6 +7,7 @@ import type { ResultFigure } from '../../render/skins/item-image';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
 import { emptyKey, emptyState, paintEmptyStates } from '../components/empty-state';
 import { liveCount, liveScore, setLiveCount } from '../components/live-count';
+import { lazyRowLooks, rowLooks } from '../components/match-row';
 import { onlineCardModel } from '../components/online-card';
 import { flagIcon } from '../components/participant-mark';
 import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
@@ -33,13 +34,17 @@ export const watchFigures = (looks: readonly WatchLook[], colorEffects: boolean,
 }));
 
 const nameOf = ({ name, country }: WatchLook): string => `${esc(name)} ${flagIcon(flagCode(country))}`;
-/** The parts of a card that stay for the whole match. */
-function cardHtml(m: WatchMatch): string {
+/** The parts of a card that stay for the whole match. The first match has the large picture, every other one is a short row (#3261). */
+function cardHtml(m: WatchMatch, large: boolean): string {
   const [a, b] = m.looks, names = `${a.name} ${t('screens.replays.vs')} ${b.name}`;
-  return `${beachPicture({ frame: 'card', sky: 'online', figures: 2, className: 'rp-pic live-pic', content: `${liveCount(m.viewers)}<span class="rp-score"></span>` })}
-    <div class="rp-foot"><div class="rp-info"><b class="rp-title">${nameOf(a)} <span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${nameOf(b)}</b><small class="rp-sub">${esc(watchKind(m))}</small></div>
-      <button type="button" class="rp-round" data-live-open="${esc(m.id)}" aria-label="${esc(`${t('watch.open')}: ${names}`)}"><span>${PLAY_ICON}</span></button>
-      <button type="button" class="btn" data-live-full aria-label="${esc(`${t('watch.full')}: ${names}`)}">${esc(t('watch.full'))}</button></div>`;
+  const title = `<b class="rp-title">${nameOf(a)} <span class="rp-vs">${esc(t('screens.replays.vs'))}</span> ${nameOf(b)}</b>`;
+  const info = large ? `<div class="rp-info">${title}<small class="rp-sub"><span class="rp-kind">${esc(watchKind(m))}</span></small></div>`
+    : `<div class="rp-info">${title}<small class="rp-sub"><span class="rp-score"></span> · <span class="rp-kind">${esc(watchKind(m))}</span> · ${liveCount(m.viewers)}</small></div>`;
+  const buttons = `<button type="button" class="rp-round" data-live-open="${esc(m.id)}" aria-label="${esc(`${t('watch.open')}: ${names}`)}"><span>${PLAY_ICON}</span></button>
+      <button type="button" class="btn" data-live-full aria-label="${esc(`${t('watch.full')}: ${names}`)}">${esc(t('watch.full'))}</button>`;
+  const picture = large ? beachPicture({ frame: 'card', sky: 'online', figures: 2, className: 'rp-pic live-pic', content: `${liveCount(m.viewers)}<span class="rp-score"></span>` }) : '';
+  return `${picture}<div class="rp-foot">${large ? '' : rowLooks()}${info}
+      ${buttons}</div>`;
 }
 
 type LineAction = 'quick' | 'retry';
@@ -49,6 +54,16 @@ export function liveLine({ state, matches }: Pick<LiveMatchesView, 'state' | 'ma
   if (state === 'loading') return { title: 'watch.loading' };
   if (state !== 'ready') return { title: 'watch.failed', text: 'watch.failedText', action: 'retry' };
   return matches.length ? null : { title: 'watch.none', text: 'watch.noneText', action: 'quick' };
+}
+
+/**
+ * The order on show after a new answer. Matches that were there keep their places among each other, so new viewer numbers move no
+ * row; a new one takes the place the server gave it.
+ */
+export function keepOrder(shown: readonly string[], answer: readonly string[]): string[] {
+  const order = shown.filter(id => answer.includes(id));
+  answer.forEach((id, i) => { if (!order.includes(id)) order.splice(i, 0, id); });
+  return order;
 }
 
 /** The slice of `UiContext` this tab reads; wiring passes the full context. */
@@ -64,25 +79,33 @@ export interface LivePanelPorts {
  * The running matches a player may watch (#2895). They refresh while Watch shows: a card keeps its nodes, only its numbers change.
  * `opens`: a match opens, so Back can return to its card.
  */
-export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (id: string) => void): { render(): void } {
+export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (id: string) => void): { render(): void; /** The next render takes the server's order again. */ reorder(): void } {
   const grid = $('wl-grid'), none = $('wl-none');
   let drawn = '';
-  const cards = new Map<string, { el: HTMLElement; html: string; figures: ResizeObserver | null }>();
+  const cards = new Map<string, { el: HTMLElement; html: string; stop(): void }>();
+  /** `keepOrder`: viewer counts reorder the server's answer, and no row may jump. */
+  let order: string[] = [];
 
-  function card(m: WatchMatch): HTMLElement {
-    const html = cardHtml({ ...m, viewers: 0 }), known = cards.get(m.id);
+  function card(m: WatchMatch, large: boolean): HTMLElement {
+    const html = cardHtml({ ...m, viewers: 0 }, large), known = cards.get(m.id);
     if (known?.html === html) return known.el;
-    known?.figures?.disconnect(); known?.el.remove();
+    known?.stop();
     const node = document.createElement('article');
-    node.className = 'rp-card'; node.dataset.live = m.id; node.innerHTML = html;
-    cards.set(m.id, { el: node, html, figures: paintBeachPictures(node, watchFigures(m.looks, ctx.query.features.skins)) });
+    node.className = large ? 'rp-card' : 'rp-card rp-row'; node.dataset.live = m.id; node.innerHTML = html;
+    if (known) known.el.replaceWith(node);
+    const figures = watchFigures(m.looks, ctx.query.features.skins);
+    let stop: () => void;
+    if (large) { const painted = paintBeachPictures(node, figures); stop = () => painted?.disconnect(); }
+    else stop = lazyRowLooks(node, [figures]);
+    cards.set(m.id, { el: node, html, stop });
     return node;
   }
   function renderCards(matches: readonly WatchMatch[]): void {
-    const running = new Set(matches.map(m => m.id));
-    for (const [id, known] of cards) if (!running.has(id)) { known.figures?.disconnect(); known.el.remove(); cards.delete(id); }
-    matches.forEach((m, i) => {
-      const node = card(m), score = m.score.join(':');
+    const running = new Map(matches.map(m => [m.id, m]));
+    for (const [id, known] of cards) if (!running.has(id)) { known.stop(); known.el.remove(); cards.delete(id); }
+    order = keepOrder(order, matches.map(m => m.id));
+    order.forEach((id, i) => {
+      const m = running.get(id)!, node = card(m, i === 0), score = m.score.join(':');
       if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] ?? null);
       setLiveCount(node.querySelector<HTMLElement>('.live-count')!, m.viewers);
       const points = node.querySelector<HTMLElement>('.rp-score')!;
@@ -101,15 +124,19 @@ export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (i
   }
   function render(): void {
     const { matches, full } = live.list, line = liveLine(live.list), some = line === null;
-    // What had the focus may go with its match or its line: the close button takes it then.
-    const held = $('wl-live').contains(document.activeElement);
+    // What had the focus may go with its match or its line: the close button takes it then. A card built anew (it moved up to the
+    // large picture) or a match that just filled up keeps it on its own button.
+    const held = $('wl-live').contains(document.activeElement), id = document.activeElement?.closest<HTMLElement>('[data-live]')?.dataset.live;
     $('wl-full').hidden = !(full && some);
     grid.hidden = !some; none.hidden = some;
     renderCards(some ? matches : []);
     const html = line ? lineHtml(line) : '';
     const key = emptyKey(html, ctx.session.profile, ctx.query.features.skins);
     if (key !== drawn) { drawn = key; none.innerHTML = html; paintEmptyStates(none, ctx.session.profile, ctx.query.features.skins); }
-    if (held && !$('wl-live').contains(document.activeElement)) $('m-replays-back').focus({ preventScroll: true });
+    if (!held) return;
+    const button = id === undefined ? null : cards.get(id)?.el.querySelector<HTMLElement>('button:not([hidden])');
+    if (button && (!$('wl-live').contains(document.activeElement) || document.activeElement?.closest('[hidden]'))) button.focus({ preventScroll: true });
+    else if (!$('wl-live').contains(document.activeElement)) $('m-replays-back').focus({ preventScroll: true });
   }
   grid.addEventListener('click', e => {
     const id = closestTarget(e, '[data-live]')?.dataset.live, match = live.list.matches.find(m => m.id === id);
@@ -122,5 +149,5 @@ export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (i
     if (closestTarget(e, '#wl-retry')) live.retry();
     else if (closestTarget(e, '#wl-quick')) { ctx.actions.online.quick(); ctx.screens.onlineStatus.open('play'); }
   });
-  return { render };
+  return { render, reorder: () => { order = []; } };
 }

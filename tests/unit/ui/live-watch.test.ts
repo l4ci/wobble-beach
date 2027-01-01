@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WatchLook } from '@wobble/shared/protocol';
 import { setLang } from '../../../src/i18n';
-import { liveLine } from '../../../src/ui/screens/watch-list';
+import { liveLine, keepOrder } from '../../../src/ui/screens/watch-list';
 import { watchTab } from '../../../src/ui/screens/replays';
 import { watchEnd } from '../../../src/ui/screens/watch-view';
 
@@ -37,4 +37,10 @@ describe('what live watching says (#2895)', () => {
     expect(watchEnd({ phase: 'over', looks, rematch: true, winner: 1 })).toMatchObject({ title: 'Ben gewinnt!', text: again });
     expect(watchEnd({ phase: 'over', looks, rematch: true, winner: null })).toMatchObject({ title: 'Match beendet', text: `Das Match endete vorzeitig. ${again}` });
   });
+});
+
+it('new numbers move no row: known matches keep their order, a new one takes its place from the server (#3261)', () => {
+  expect(keepOrder([], ['a', 'b'])).toEqual(['a', 'b']);
+  expect(keepOrder(['a', 'b', 'c'], ['c', 'a', 'b'])).toEqual(['a', 'b', 'c']);
+  expect(keepOrder(['a', 'b', 'c'], ['n', 'c', 'a'])).toEqual(['n', 'a', 'c']);
 });

@@ -1,11 +1,11 @@
-/* Replays (#2883): one card per match. The picture shows both wobbles as they were worn and the score; below it stand the names with
-   the date, the Play button and "…", which puts Share and Delete in place of the text. The empty list is the
-   shared empty state. */
+/* Watch (#2883, #3261): the first match is a large card, its picture with both wobbles as they were worn and the score; every other
+   one is a short row with two small figures. "…" opens Share and Delete. The empty list is the shared empty state. */
 .rp-note{margin:0 0 12px;padding:9px 14px;border:2px solid var(--ink);border-radius:var(--card-corner);background:#fff;color:var(--ink);font-size:15px;font-weight:600;line-height:1.35}
-.rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.rp-grid > .rp-card:not(.rp-row){grid-column:1/-1}
 .rp-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:3px solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink)}
-/* The picture of a replay or a live match opens it, so the card has the lower edge (rule 8). */
-#replays-list .rp-card:not([data-unplayable]),.rp-card:has(.live-pic){box-shadow:0 4px 0 var(--ink)}
+/* A replay or a live match that opens has the lower edge (rule 8). */
+#replays-list .rp-card:not([data-unplayable]),.rp-card:has(.live-pic),.rp-row[data-live]{box-shadow:0 4px 0 var(--ink)}
 .rp-pic{--fig:92px;flex:none;height:112px;border-bottom:2px solid var(--ink)}
 #replays-list .rp-card:not([data-unplayable],:has(.replay-delete[hidden])) .rp-pic{cursor:pointer}
 /* The backdrop is the first child, the wobbles are the second and the third. */
@@ -19,6 +19,20 @@
 .rp-tag.loss{background:#c9331f}
 .rp-foot,.rp-acts{display:flex;flex:1;align-items:center;gap:6px;box-sizing:border-box;min-height:56px;padding:6px 8px 6px 12px}
 .rp-acts{flex-wrap:wrap;gap:8px;padding:6px 8px 6px 10px}
+.rp-row{justify-content:center;align-self:stretch;border-width:2px}
+.rp-row .rp-foot{gap:4px;padding-left:8px}
+/* Whole pixels: a fraction per row adds up to a fraction of the scroll range. */
+.rp-row .rp-title{line-height:20px}
+.rp-row .rp-sub{line-height:17px}
+.rp-two{display:flex;flex:none;margin-right:4px}
+.rp-two .fr-avatar{width:40px;height:40px;background:#fff}
+.rp-two .fr-avatar+.fr-avatar{margin-left:-12px}
+.rp-two .fr-look{object-fit:contain}
+#replays-list .rp-row:not([data-unplayable]) :is(.rp-two,.rp-info),.rp-row[data-live]{cursor:pointer}
+.rp-row .rp-score{position:static;font-family:inherit;font-size:14px;font-weight:700;line-height:1.25;color:var(--ink);-webkit-text-stroke:0;text-shadow:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+.rp-row .rp-tag{position:static;display:inline-block;transform:none;vertical-align:1px}
+.rp-row .live-count{font-size:13px;gap:3px;vertical-align:-2px}
+.rp-row .live-count svg{width:15px;height:15px}
 .rp-info{flex:1 1 0;min-width:0}
 .rp-title{display:block;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
 .rp-vs{font-weight:500;color:var(--text-hint)}
@@ -33,17 +47,18 @@
 .rp-round:is([data-replay-open],[data-live-open]):is(:active,.pressed) span{box-shadow:none}
 .rp-card .btn{padding-inline:10px;font-size:15px;white-space:nowrap}
 .rp-acts .btn{flex:1 1 auto}
+.rp-round[data-replay-more] span{border-color:transparent;background:none}
 .rp-card .btn:disabled{opacity:.45;cursor:default}
 /* While Delete asks, only its two buttons show (the shared confirm hides the Delete button). */
 .rp-foot:has(.replay-delete[hidden]) .btn{flex:1 1 auto}
-.rp-foot[hidden],.rp-acts[hidden],:is(.rp-foot,.rp-acts):has(.replay-delete[hidden]) :is(.rp-info,.rp-round,[data-replay-share]){display:none}
-.rp-card[data-unplayable] .rp-pic{filter:grayscale(1);opacity:.6}
+.rp-foot[hidden],.rp-acts[hidden],:is(.rp-foot,.rp-acts):has(.replay-delete[hidden]) :is(.rp-info,.rp-round,.rp-two){display:none}
+.rp-card[data-unplayable] :is(.rp-pic,.rp-two){filter:grayscale(1);opacity:.6}
 .rp-keeps{margin:16px 0 0;font-size:14px;color:var(--text-hint);text-align:center}
 .rp-keeps.full{font-weight:700;color:var(--ink)}
 /* Share (#2644): the card and the question take the list's place; after the yes the link takes the place of the question. */
 #replays-list[hidden],.rp-keeps[hidden],.rp-share[hidden]{display:none}
 .rp-share{display:flex;flex-direction:column;gap:14px;color:var(--ink)}
-.rp-share .rp-card{width:100%;max-width:360px;box-sizing:border-box;margin:0 auto}
+.rp-share .rp-card{max-width:360px;margin:0 auto}
 .rp-share-side{box-sizing:border-box;width:100%;max-width:520px;margin:0 auto;text-align:center}
 .rp-share-title{margin:0 0 6px;font:400 22px/1.15 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
 .rp-share-text{margin:0 0 12px;font-size:15px;line-height:1.4}

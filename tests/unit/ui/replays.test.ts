@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountMainMenu } from '../../../src/ui/screens/main-menu';
 import { visibleFeatures } from '../../../src/profile/features';
+const menuEntries: PopupMenuEntry[] = [];
+vi.mock('../../../src/ui/components/popup-menu', () => ({
+  createPopupMenu: () => ({ open: (_opener: unknown, _label: string, entries: PopupMenuEntry[]) => { menuEntries.splice(0, menuEntries.length, ...entries); }, place: () => {}, close: () => {} }),
+}));
+import type { PopupMenuEntry } from '../../../src/ui/components/popup-menu';
+function runEntry(id: string): void { const entry = menuEntries.find(e => e.id === id); if (entry && 'run' in entry) entry.run(); }
 import { mountReplays, replayList, replayLooks, replayOrder, replayResult, replayScore, replayWinner } from '../../../src/ui/screens/replays';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { backStep } from '../../../src/ui/menu-nav';
@@ -57,7 +63,7 @@ const NOW = Date.parse('2026-11-19T12:00:00Z');
 it.each(['de', 'en'] as const)('lists newest first with the date, mode, names and the set score in %s', lang => {
   setLang(lang);
   const docs = [doc('older', Date.UTC(2026, 10, 1), 'Older'), doc('newer', Date.UTC(2026, 10, 4), '<Newer>')];
-  const html = replayList(docs, () => 'ok', false, false, NOW);
+  const html = replayList(docs, () => 'ok', false, NOW);
   expect(html.indexOf('&lt;Newer&gt;')).toBeLessThan(html.indexOf('Older'));
   expect(html).toContain(`<time datetime="2026-11-04T00:00:00.000Z">${new Date(docs[1].createdAt).toLocaleDateString(lang, { dateStyle: 'medium' })}</time>`);
   expect(html).toContain(lang === 'de' ? 'Gegen Bot' : 'Vs Bot');
@@ -198,18 +204,23 @@ it('waits for a confirmed account deletion before rendering the updated list', a
 
 describe('share a replay (#383)', () => {
   it('offers Share for playable entries', () => {
-    expect(replayList([doc('good', 1, 'Good')], () => 'ok', true, true)).toContain('data-replay-share="good"');
-    expect(replayList([doc('bad', 1, 'Bad')], () => 'checksum', true, true)).not.toContain('data-replay-share');
+    const d = dom(), c = context();
+    c.ctx.replays = { list: () => [doc('good', 2, 'Good')], verify: () => 'ok', remove: () => true, share: async () => '' };
+    mountReplays(d.root, c.ctx);
+    d.get('replays-list').fire('click', moreClick);
+    expect(menuEntries.map(e => e.id)).toEqual(['share', 'delete']);
+    expect(replayList([doc('bad', 1, 'Bad')], () => 'checksum', true)).not.toContain('data-replay-more');
   });
   const LINK = 'https://wobble-beach.gg/#replay=secret';
   beforeEach(() => { vi.mocked(toast).mockClear(); });
-  const shareClick = { target: { closest: (selector: string) => selector === '[data-replay-share]' ? { dataset: { replayShare: 'good' } } : null } };
+  const moreClick = { target: { closest: (selector: string) => selector === '[data-replay-more]' ? { dataset: { replayMore: '0' } } : null } };
   function sharing(share: (id: string) => Promise<string>, writeText: (text: string) => Promise<void>) {
     const d = dom(), c = context();
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     c.ctx.replays = { list: () => [doc('good', 1, 'Good')], verify: () => 'ok', remove: () => true, share };
     const screen = mountReplays(d.root, c.ctx);
-    return { d, c, screen, ask: () => d.get('replays-list').fire('click', shareClick) };
+    const ask = (): void => { d.get('replays-list').fire('click', moreClick); runEntry('share'); };
+    return { d, c, screen, ask };
   }
   it('2644 asks first: Share opens the panel in place of the list and publishes nothing, Cancel closes it', () => {
     const share = vi.fn(async () => LINK), writeText = vi.fn().mockResolvedValue(undefined);
@@ -277,7 +288,7 @@ describe('share a replay (#383)', () => {
     vi.stubGlobal('navigator', {});
     c.ctx.replays = { list: () => [doc('good', 1, 'Good')], verify: () => 'ok', remove: () => true, share };
     mountReplays(d.root, c.ctx);
-    d.get('replays-list').fire('click', shareClick); d.get('rp-share-go').fire('click');
+    d.get('replays-list').fire('click', moreClick); runEntry('share'); d.get('rp-share-go').fire('click');
     await vi.waitFor(() => expect(d.get('rp-share-status').textContent).toBe('Der Link existiert, wurde aber nicht kopiert. Markiere ihn oder versuche es erneut.'));
     expect(d.get('rp-share-link').textContent).toBe(LINK); expect(toast).not.toHaveBeenCalled();
   });
@@ -378,7 +389,7 @@ describe('a card tells the result at a glance (#2612, #2883)', () => {
     setLang('en');
     const day = (id: string, daysAgo: number) => doc(id, NOW - daysAgo * 86_400_000, id);
     const docs = [day('today', 0), day('yesterday', 1), day('last-week', 6), day('old', 0)];
-    const html = replayList(docs, d => d.id === 'old' ? 'checksum' : 'ok', true, true, NOW);
+    const html = replayList(docs, d => d.id === 'old' ? 'checksum' : 'ok', true, NOW);
     const clock = new Date(NOW).toLocaleTimeString('en', { timeStyle: 'short' });
     expect([...html.matchAll(/<time [^>]*>([^<]*)</g)].map(m => m[1])).toEqual([`Today ${clock}`, `Yesterday ${clock}`, 'Nov 13, 2026']);
     expect(html).not.toContain('<h3');
@@ -406,39 +417,43 @@ describe('Share and Delete behind the "…" button (#2883)', () => {
     // The markup of the list is a string here: give the nodes the state it starts with.
     for (const i of [0, 1]) { d.get(`rp-foot-${i}`).hidden = false; d.get(`rp-acts-${i}`).hidden = true; }
     const press = (key: string, value: string) => d.get('replays-list').fire('click', at(key, value));
+    /** "…" of card `i`, then the entry of its menu. */
+    const pick = (i: number, entry: 'share' | 'delete'): void => { press('more', String(i)); runEntry(entry); };
     const shown = () => [0, 1].map(i => d.get(`rp-acts-${i}`).hidden ? (d.get(`rp-foot-${i}`).hidden ? 'none' : 'foot') : 'acts');
-    return { d, press, shown };
+    return { d, press, pick, shown };
   }
   it('starts closed and names both actions in words', () => {
-    const { d } = open(), html = d.get('replays-list').innerHTML;
+    const { d, press } = open(), html = d.get('replays-list').innerHTML;
     expect(html.match(/id="rp-acts-\d" hidden/g)).toHaveLength(2);
-    expect(html).toMatch(/data-replay-share="a">Teilen<\/button>/);
+    press('more', '0');
+    expect(menuEntries.map(e => [e.id, e.label, !!e.danger])).toEqual([['share', 'Teilen', false], ['delete', 'Löschen', true]]);
     expect(html).toMatch(/id="rp-del-0" class="btn danger replay-delete">Löschen<\/button>/);
   });
-  it('opens one card at a time; X, Back and the cancelled question close it', () => {
-    const { d, press, shown } = open();
-    press('more', '0'); expect(shown()).toEqual(['acts', 'foot']);
-    press('more', '1'); expect(shown()).toEqual(['foot', 'acts']);
-    press('less', '1'); expect(shown()).toEqual(['foot', 'foot']);
+  it('asks in place of one match at a time; Back and the cancelled question close it', () => {
+    const { d, press, pick, shown } = open();
+    press('more', '0'); expect(shown(), 'the menu alone changes no card').toEqual(['foot', 'foot']);
+    pick(0, 'delete'); expect(shown()).toEqual(['acts', 'foot']);
+    expect(d.get('rp-del-0-go').hidden, 'delete asks first').toBe(false);
+    pick(1, 'delete'); expect(shown()).toEqual(['foot', 'acts']);
+    expect(dismissStack.back()).toBe(true); expect(shown()).toEqual(['foot', 'foot']);
     expect(dismissStack.back(), 'nothing left to close').toBe(false);
-    press('more', '0'); expect(dismissStack.back()).toBe(true); expect(shown()).toEqual(['foot', 'foot']);
-    press('more', '0'); d.get('rp-del-0').fire('click'); d.get('rp-del-0-cancel').fire('click');
+    pick(0, 'delete'); d.get('rp-del-0-cancel').fire('click');
     expect(shown()).toEqual(['foot', 'foot']); expect(dismissStack.back()).toBe(false);
   });
-  it('a click on the picture plays, but not while Delete asks', () => {
-    const { d, press } = open(), play = vi.fn();
+  it('a click on the picture or on a row plays, but not while Delete asks', () => {
+    const { d, pick } = open(), play = vi.fn();
     const card = { querySelector: (selector: string) => selector === '.replay-delete[hidden]' ? (d.get('rp-del-0').hidden ? {} : null) : { click: play } };
-    const picture = { target: { closest: (selector: string) => selector === '.rp-pic' ? { parentElement: card } : null } };
+    const picture = { target: { closest: (selector: string) => selector === '.rp-pic,.rp-two,.rp-row .rp-info' ? { closest: () => card } : null } };
     d.get('rp-del-0').hidden = false;
     d.get('replays-list').fire('click', picture); expect(play).toHaveBeenCalledTimes(1);
-    press('more', '0'); d.get('rp-del-0').fire('click');
+    pick(0, 'delete');
     d.get('replays-list').fire('click', picture); expect(play, 'the question is open').toHaveBeenCalledTimes(1);
     d.get('rp-del-0-cancel').fire('click');
     d.get('replays-list').fire('click', picture); expect(play).toHaveBeenCalledTimes(2);
   });
   it('Share closes the actions, so the list is as before when the question closes', () => {
-    const { d, press, shown } = open();
-    press('more', '0'); press('share', 'a');
+    const { d, pick, shown } = open();
+    pick(0, 'share');
     expect(d.get('rp-share').hidden).toBe(false); expect(shown()).toEqual(['foot', 'foot']);
     expect(dismissStack.back()).toBe(true); expect(d.get('rp-share').hidden).toBe(true); expect(dismissStack.back()).toBe(false);
   });
