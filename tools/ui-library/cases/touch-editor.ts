@@ -75,7 +75,7 @@ const settingsArrange: LibraryCase = {
     const model = settingsFixture(fixture, 'default');
     // The row follows the stored settings: fixed controls and no auto-hide open the editor.
     model.ctx.session.touchFixed = state === 'ready';
-    const ctx = { ...model.ctx, hasCoarse: true, query: { ...model.ctx.query, twoHumans: () => false, inputSelection: () => ({ ...model.ctx.query.inputSelection(), inputs: ['touch' as const] }) } };
+    const ctx = { ...model.ctx, hasCoarse: true, query: { ...model.ctx.query, twoHumans: () => false, inputSelection: () => ['touch' as const] } };
     const settings = mountSettings(fixture.card, ctx, undefined, settingsBindings, undefined, { open: () => fixture.emit({ name: 'touch.open' }) });
     ctx.router.register(settings.def, settings.el);
     settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });

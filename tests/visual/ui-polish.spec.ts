@@ -253,7 +253,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
 test('toast exit and touch feedback remain subtle and reduced motion hides the ring @desktop @mobile', async ({ page }) => {
   const metrics = await page.evaluate(() => {
     const toast = document.getElementById('toast')!, s = getComputedStyle(toast);
-    const jump = document.querySelector<HTMLElement>('.jumpbtn')!;
+    const jump = document.querySelector<HTMLElement>('#jumpbtn')!;
     jump.style.display = 'block'; jump.parentElement!.style.display = 'block';
     jump.classList.add('pressed');
     for (const a of jump.getAnimations()) a.finish();

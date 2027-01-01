@@ -42,9 +42,9 @@ async function drag(page: Page, el: Locator, x: number, y: number): Promise<void
   await page.mouse.move(x, y, { steps: 5 });
   await page.mouse.up();
 }
-const near = (actual: { x: number; y: number }, expected: { x: number; y: number }): void => {
-  expect(Math.abs(actual.x - expected.x)).toBeLessThan(3);
-  expect(Math.abs(actual.y - expected.y)).toBeLessThan(3);
+/** A turn of the phone and a reload place the controls one frame later. */
+const near = async (el: Locator, expected: { x: number; y: number }): Promise<void> => {
+  await expect.poll(async () => { const at = await centre(el); return Math.max(Math.abs(at.x - expected.x), Math.abs(at.y - expected.y)); }).toBeLessThan(3);
 };
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.touchLayout.v1') ?? 'null'));
 
@@ -56,7 +56,7 @@ test('a control is dragged, resized and refused on another one @mobile', async (
   await expect(copy(page, 'cross')).toBeHidden();
 
   await drag(page, jump, 300, 500);
-  near(await centre(jump), { x: 300, y: 500 });
+  await near(jump, { x: 300, y: 500 });
   await expect(page.locator('#te-tag')).toBeVisible();
 
   const width = (await jump.boundingBox())!.width;
@@ -68,7 +68,7 @@ test('a control is dragged, resized and refused on another one @mobile', async (
   const placed = await centre(jump), stick = await centre(copy(page, 'stick'));
   await drag(page, jump, stick.x, stick.y);
   await expect(page.locator('#te-toast')).toHaveClass(/on/);
-  near(await centre(jump), placed);
+  await near(jump, placed);
   expect(await centre(jump)).not.toEqual(standard);
 });
 
@@ -78,11 +78,11 @@ test('mirror swaps the sides, reset restores, cancel saves nothing @mobile', asy
   const stick = copy(page, 'stick'), jump = copy(page, 'jump');
   const before = { stick: await centre(stick), jump: await centre(jump) };
   await page.click('#te-mirror');
-  near(await centre(stick), { x: UPRIGHT.width - before.stick.x, y: before.stick.y });
-  near(await centre(jump), { x: UPRIGHT.width - before.jump.x, y: before.jump.y });
+  await near(stick, { x: UPRIGHT.width - before.stick.x, y: before.stick.y });
+  await near(jump, { x: UPRIGHT.width - before.jump.x, y: before.jump.y });
   await page.click('#te-reset');
-  near(await centre(stick), before.stick);
-  near(await centre(jump), before.jump);
+  await near(stick, before.stick);
+  await near(jump, before.jump);
   await drag(page, jump, 300, 500);
   await page.click('#te-cancel');
   await expect(page.locator('#m-settings')).toBeVisible();
@@ -114,16 +114,18 @@ test('Done keeps upright and sideways apart, over a reload and in the match @mob
   const sideways = await centre(copy(page, 'jump'));
   await drag(page, copy(page, 'jump'), 700, 200);
   await page.setViewportSize(UPRIGHT);
-  near(await centre(copy(page, 'jump')), { x: 300, y: 500 });
+  await near(copy(page, 'jump'), { x: 300, y: 500 });
   await page.click('#te-done');
   expect(Object.keys((await stored(page)).portrait)).toEqual(['jump']);
   expect(Object.keys((await stored(page)).landscape)).toEqual(['jump']);
   expect(sideways).not.toEqual({ x: 700, y: 200 });
 
+  // A reload stays on the open screen: leave the settings first.
+  await page.click('#m-settings-back');
   await page.reload();
   await expectBooted(page);
   await openEditor(page);
-  near(await centre(copy(page, 'jump')), { x: 300, y: 500 });
+  await near(copy(page, 'jump'), { x: 300, y: 500 });
   await page.click('#te-cancel');
   await page.click('#m-settings-back');
   await openPlay(page);
@@ -131,7 +133,7 @@ test('Done keeps upright and sideways apart, over a reload and in the match @mob
   await page.click('#m-play');
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
   await expect(page.locator('#jumpbtn')).toBeVisible();
-  near(await centre(page.locator('#jumpbtn')), { x: 300, y: 500 });
+  await near(page.locator('#jumpbtn'), { x: 300, y: 500 });
 });
 
 test('stick mode "cross" arranges the cross, without a jump button @mobile', async ({ page }) => {
@@ -141,7 +143,7 @@ test('stick mode "cross" arranges the cross, without a jump button @mobile', asy
   await expect(copy(page, 'stick')).toBeHidden();
   await expect(copy(page, 'jump')).toBeHidden();
   await drag(page, copy(page, 'cross'), 200, 500);
-  near(await centre(copy(page, 'cross')), { x: 200, y: 500 });
+  await near(copy(page, 'cross'), { x: 200, y: 500 });
 });
 
 test('with floating controls the entry is off and says why @mobile', async ({ page }) => {
