@@ -19,7 +19,7 @@
 #fr-retry{margin:4px 0 8px}
 .fr-pitch{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 #fr-signin{margin:4px 0 8px}
-.fr-head{margin:12px 0 0;color:var(--ink);font-size:14px;font-weight:700}
+.section-head.fr-head{margin:14px 0 0}
 .fr-avatar{display:block;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--panel-light);border:2px solid var(--panel-line);box-sizing:border-box}
 /* base.css fixes every canvas over the screen (the court): the look is a static picture inside the frame that hands touch on (#2493). */
 .fr-look{position:static;display:block;width:100%;height:100%;touch-action:auto}

@@ -113,7 +113,7 @@ describe('2326 friends body', () => {
   it('2327 friends are grouped Online, In a match, Offline, each row with its status dot; empty groups are left out', () => {
     const r = reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] });
     const html = friendsBody({ ...ready(r), presence: { [C]: 'online', [A]: 'match' } }, 'friends');
-    const heads = [...html.matchAll(/<h3 class="fr-head">([^<]*)<\/h3>/g)].map(m => m[1]);
+    const heads = [...html.matchAll(/<h3 class="section-head fr-head">([^<]*)<\/h3>/g)].map(m => m[1]);
     expect(heads).toEqual([t('screens.friends.groupOnline'), t('screens.friends.groupMatch'), t('screens.friends.groupOffline')]);
     expect(html.indexOf('>Cy<')).toBeLessThan(html.indexOf('>Ada<'));
     expect(html.indexOf('>Ada<')).toBeLessThan(html.indexOf('>Bo<'));
@@ -121,7 +121,7 @@ describe('2326 friends body', () => {
     expect(html).toContain(`<span class="fr-dot fr-dot-offline" role="img" aria-label="${t('screens.friends.groupOffline')}"></span>`);
     // Without presence (no connection, or an older server) everyone reads offline.
     const plain = friendsBody(ready(r), 'friends');
-    expect([...plain.matchAll(/<h3 class="fr-head">/g)]).toHaveLength(1);
+    expect([...plain.matchAll(/<h3 class="section-head fr-head">/g)]).toHaveLength(1);
     expect(plain).toContain(t('screens.friends.groupOffline'));
     // Requests carry no dot.
     expect(friendsBody({ ...ready(reply({ incoming: [{ player: p('Ada', A), at: 1 }] })), presence: { [A]: 'online' } }, 'requests')).not.toContain('fr-dot');

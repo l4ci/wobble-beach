@@ -3,7 +3,7 @@
   .ref-intro + .invite-row{margin:0 0 4px;border-top:0;padding-top:0}
   .ref-status,.ref-empty{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
   .ref-retry{margin:4px 0 8px}
-  .ref-title{margin:12px 0 6px;font-size:16px;color:var(--ink)}
+  .section-head.ref-title{margin:12px 0 6px}
   .ref-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
   .ref-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'name state' 'date games';align-items:center;gap:2px 12px;padding:6px 10px;border-radius:12px;color:var(--ink);font-size:14px}
   .ref-row:nth-child(odd){background:rgba(29,35,64,.06)}

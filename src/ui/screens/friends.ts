@@ -25,6 +25,7 @@ import { applyI18n } from '../i18n-dom';
 import { t, type TextKey } from '../../i18n';
 import { FRIENDS_DEF, PLAYER_DEF } from './defs';
 import { drawProfileWobble } from '../../render/skins/item-image';
+import { sectionHeading } from '../components/setting-card';
 
 const SEARCH_ICON = '<svg class="fr-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6 6"/></svg>';
 const CLEAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>';
@@ -119,7 +120,7 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
   if (!reply) return head;
   const busy = (id: string): boolean => view.pending.includes(id);
   const list = (label: TextKey, rows: string[]) => `<ol class="lb-list fr-list" data-pad-rows aria-label="${esc(t(label))}">${rows.join('')}</ol>`;
-  const section = (key: TextKey, rows: string[]) => rows.length ? `<h3 class="fr-head">${esc(t(key))}</h3>${list(key, rows)}` : '';
+  const section = (key: TextKey, rows: string[]) => rows.length ? `${sectionHeading({ html: esc(t(key)) }, { level: 3, className: 'fr-head' })}${list(key, rows)}` : '';
   if (tab === 'friends') {
     if (reply.friends.length === 0) return head + empty('chest', 'empty.friends.title', 'screens.friends.empty',
       canInvite ? `<button class="btn primary" id="fr-invite-open" type="button">${esc(t('screens.friends.inviteAction'))}</button>` : find());
@@ -157,7 +158,7 @@ export function searchBody(s: PlayerSearchView, pending: readonly string[]): str
   }
   if (!s.players.length) return line(s.status === 'loading' ? 'screens.friends.search.loading' : 'screens.friends.search.none');
   const head = esc(t('screens.friends.search.results'));
-  return `<h3 class="fr-head">${head}</h3><ol class="lb-list fr-list fr-found" data-pad-rows aria-label="${head}">${s.players.map(r => friendRow(r.player, searchAction(r, pending.includes(r.player.publicId)))).join('')}</ol>`;
+  return `${sectionHeading({ html: head }, { level: 3, className: 'fr-head' })}<ol class="lb-list fr-list fr-found" data-pad-rows aria-label="${head}">${s.players.map(r => friendRow(r.player, searchAction(r, pending.includes(r.player.publicId)))).join('')}</ol>`;
 }
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
