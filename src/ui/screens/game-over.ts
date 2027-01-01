@@ -94,12 +94,11 @@ export function createScoreFloor(): (score: HTMLElement | null, row?: HTMLElemen
     const need = row ? noticeHeight() : 0;
     if (!row || !(need > 0)) { closeRow(); publish(`${layoutBottom(score) + 8}px`); return; }
     const board = row.closest<HTMLElement>('.board'), body = row.parentElement;
-    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}|${board?.parentElement?.style?.getPropertyValue('--figure-free') ?? ''}`;
+    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}`;
     if (key() !== measured) {
       // Measure the board without the row, then with it: the difference in its bottom edge is what the row pushed down.
       row.hidden = true;
       if (board) { board.style.maxHeight = ''; board.style.translate = ''; }
-      // The board's own top margin is the room of the result figures (#2809).
       const host = board?.parentElement, px = (value: string): number => parseFloat(value) || 0;
       const roof = host && board ? px(getComputedStyle(host).paddingTop) + px(getComputedStyle(board).marginTop) : 0;
       const bottom = board ? board.offsetTop + board.offsetHeight : 0;

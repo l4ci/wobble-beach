@@ -73,7 +73,7 @@ export function overviewHtml(view: MatchOverview): string {
   const { label: speedLabel, icon: speedIcon } = ruleLabel(speedKey);
   const speed = view.customRules ? `${speedLabel} · ${view.speedFactor}×` : speedLabel;
   const row = (label: string, value: string, drawing?: ChipOption<unknown>['icon'], custom = false) => `<div${custom ? ' class="pause-custom"' : ''}><dt>${esc(label)}</dt><dd>${drawing ? `<span class="inline-icon">${icon(drawing.id, drawing.registry)}</span> ` : ''}${esc(value)}</dd></div>`;
-  return `<div class="pause-participants">${names[0]}<span class="pause-score">${view.points[0]} : ${view.points[1]}</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), speed, speedIcon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon, true)).join('') : ''}</dl>`;
+  return `<div class="pause-participants">${names[0]}<span class="pause-score">${view.points[0]} : ${view.points[1]}${view.maxSets > 1 ? `<small>${esc(t('screens.go.setResults', { list: `${view.sets[0]}:${view.sets[1]}` }))}</small>` : ''}</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), speed, speedIcon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon, true)).join('') : ''}</dl>`;
 }
 
 /** #2573: one line per side that lost its pad in a local match, each in its own span. Empty when no side did. */

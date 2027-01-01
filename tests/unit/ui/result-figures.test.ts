@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const overview: MatchOverview = {
   participants: [{ name: 'Lena', color: '#ff7a1a', difficulty: null, skin: { id: 'spiky', parts: ['crown'] } }, { name: 'Tom', color: '#2f8cff', difficulty: null, skin: { id: 'bumps', parts: ['cap'] } }],
-  maxSets: 1, speedFactor: 1, custom: false, customRules: null, pointPlayed: true, points: [7, 5],
+  maxSets: 1, speedFactor: 1, custom: false, customRules: null, pointPlayed: true, points: [7, 5], sets: [0, 0],
 };
 function host() {
   const canvases = [{ dataset: {} as Record<string, string>, offsetHeight: 100 }, { dataset: {} as Record<string, string>, offsetHeight: 60 }];

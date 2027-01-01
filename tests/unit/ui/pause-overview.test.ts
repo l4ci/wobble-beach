@@ -29,7 +29,7 @@ function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePo
   const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom }, actions, padClaim: { lost: () => lost },
     query: { features: { achievements: !purist }, online: { connectionAlive: linkUp }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
-      maxSets: 5, speedFactor: 1.25, custom: true, customRules: null, pointPlayed: true, points: [7, 5],
+      maxSets: 5, speedFactor: 1.25, custom: true, customRules: null, pointPlayed: true, points: [7, 5], sets: [0, 0],
     } },
   });
   const screen = mountPause(root as unknown as HTMLElement, ctx);
@@ -300,8 +300,11 @@ describe('give up', () => {
   });
 });
 
-it('shows both players with the points of the set being played (#3259)', () => {
-  expect(overviewHtml(fixture().ctx.query.matchOverview)).toContain('<span class="pause-score">7 : 5</span>');
+it('shows both players with the points of the set being played, and the sets of a longer match (#3259)', () => {
+  const view = fixture().ctx.query.matchOverview;
+  expect(overviewHtml({ ...view, maxSets: 1 })).toContain('<span class="pause-score">7 : 5</span>');
+  setLang('de');
+  expect(overviewHtml({ ...view, maxSets: 3, sets: [1, 0] })).toContain('<span class="pause-score">7 : 5<small>Sätze · 1:0</small></span>');
 });
 it('translates facts each render without changing names or labelling Custom as Turbo', () => {
   const f = fixture();

@@ -1,4 +1,5 @@
 import { teamPad } from '../team-load';
+import { resultBoardPad } from '../../ui/board-focus';
 import { pointerBlobX, teamMatch } from '../../game/team-match';
 import { ownBodyK } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
@@ -76,6 +77,7 @@ export function buildInput(h: InputInputs): InputGroup {
     startOrRestart: session.startOrRestart,
     escape: inputActions.escape,
     menuKey: menu.menuKey,
+    resultBoard: resultBoardPad,
     // While waiting, only Back and confirmation of the revealed Cancel control can act.
     menuAction: action => {
       if (session.starting()) {

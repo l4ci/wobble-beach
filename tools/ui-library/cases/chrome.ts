@@ -46,7 +46,7 @@ const padLine = (side: 'left' | 'right', state: 'missing' | 'back' | 'unsure') =
 const overview = (patch: OverviewPatch) => (): void => {
   const { ctx, render } = cur();
   (ctx.query as Mutable<UiContext['query']>).matchOverview = { participants: patch.participants, maxSets: patch.maxSets ?? 3, speedFactor: patch.speedFactor ?? 1, custom: patch.custom ?? false,
-    pointPlayed: true, points: [7, 5], customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
+    pointPlayed: true, points: [7, 5], sets: [1, 0], customRules: patch.custom ? { ...CUSTOM_DEFAULT, on: true, speed: patch.speedFactor ?? 1, points: 21, deuce: false, gravity: .7, ball: 1.6, touches: 99 } : null };
   ctx.session.mode = patch.mode ?? 'bot';
   setPadLoss([null, null]);
   render();
