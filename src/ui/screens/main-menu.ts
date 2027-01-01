@@ -114,7 +114,7 @@ const HTML = `<div id="m-brand" hidden>
     </div>
     <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
     ${SIGN_HTML}
-    <button type="button" class="home-figure fly d1" id="m-figure" data-i18n-aria-label="menu.main.figure" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></span></button>
+    <button type="button" class="home-figure fly d1" id="m-figure" data-i18n-aria-label="menu.main.wardrobe" hidden><span aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></span></button>
     <div class="home-quick fly d1">
       <button type="button" class="event-chip" id="m-event" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small>· <span class="event-chip-title"><span id="m-event-title"></span> · </span>${timeLeftHtml('id="m-event-time"')}</small></span></button>
       <button type="button" class="again" id="m-again" hidden>${AGAIN_ICON}<span id="m-again-text"></span></button>
@@ -569,20 +569,19 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     ctx.actions.openInventory();
   }
   $('m-inv1').addEventListener('click', openWardrobe);
-  /** Sideways a tap beside the panel closes the wardrobe, and the figure's place is beside it: a quick second tap there is not one. */
-  function guardSecondTap(box: DOMRect): void {
-    const guard = (p: PointerEvent): void => {
-      if (p.clientX >= box.left && p.clientX <= box.right && p.clientY >= box.top && p.clientY <= box.bottom) p.stopPropagation();
-    };
-    window.addEventListener('pointerdown', guard, true);   // before the wardrobe's own listener on the document
-    setTimeout(() => window.removeEventListener('pointerdown', guard, true), 500);
+  /** Sideways a tap beside the panel closes the wardrobe, and the figure's place is beside it: a quick second tap there is not one.
+      The wardrobe listens on the document, so the window stops the event first. */
+  function guardSecondTap(): void {
+    const stop = (p: Event): void => p.stopPropagation();
+    window.addEventListener('pointerdown', stop, true);
+    setTimeout(() => window.removeEventListener('pointerdown', stop, true), 500);
   }
   // The wobble on the beach (#3262). A tap on the figure itself still picks a new Random colour (#577), which the wardrobe then shows;
   // the pencil, Enter and the gamepad (a click without a pointer, `detail` 0) only open.
   $('m-figure').addEventListener('click', e => {
     const tapped = e.detail > 0 && !(e.target as Element).closest('span');
     if (tapped && ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color');
-    if (tapped && innerWidth > innerHeight) guardSecondTap($('m-figure').getBoundingClientRect());
+    if (tapped && innerWidth > innerHeight) guardSecondTap();
     el.dataset.returnFocus = 'm-figure'; openWardrobe();
   });
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab

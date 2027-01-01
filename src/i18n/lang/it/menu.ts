@@ -46,7 +46,6 @@ export const itMenu = {
   'menu.main.inventory': 'Guardaroba',
   'menu.main.wardrobe': 'Guardaroba',
   'menu.main.inventoryLockedTitle': 'Guardaroba: prima crea un profilo',
-  'menu.main.figure': 'Il tuo wobble: apri il guardaroba',
   'menu.main.inventoryLockedToast': 'Guardaroba: prima crea un profilo.',
   'menu.main.watch': 'Guarda',
   'menu.main.ranking': 'Classifica',

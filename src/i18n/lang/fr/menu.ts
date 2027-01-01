@@ -46,7 +46,6 @@ export const frMenu = {
   "menu.main.inventory": "Vestiaire",
   "menu.main.wardrobe": "Vestiaire",
   "menu.main.inventoryLockedTitle": "Vestiaire : crée d’abord un profil",
-  'menu.main.figure': 'Ton wobble : ouvrir le vestiaire',
   "menu.main.inventoryLockedToast": "Vestiaire : crée d’abord un profil.",
   "menu.main.watch": "Regarder",
   'menu.main.ranking': 'Classement',
