@@ -74,12 +74,18 @@ export function distanceTo(x: number, y: number, drawn: Pick<Target<unknown>, 'b
   return Math.min(...parts(drawn).map(p => Math.max(0, Math.hypot(Math.max(0, Math.abs(x - p.cx) - p.w / 2), Math.max(0, Math.abs(y - p.cy) - p.h / 2)) - p.r)));
 }
 
-/** The nearest target within the slop, else null. */
+/** Distance from a point to a box, 0 inside. */
+const toBox = (x: number, y: number, { left, top, width, height }: Box): number => Math.hypot(Math.max(0, left - x, x - left - width), Math.max(0, top - y, y - top - height));
+
+/**
+ * The owner of a tap: the control on which it lies, else the nearest within the slop, else null. The cross takes taps in
+ * its whole square, so a corner is its diagonal; how near it is counts from its arms, so a button in that corner wins.
+ */
 export function pickTarget<T>(x: number, y: number, targets: readonly Target<T>[]): T | null {
-  let best: T | null = null, dist = TOUCH_SLOP;
+  let best: T | null = null, dist = Infinity;
   for (const target of targets) {
     const d = distanceTo(x, y, target);
-    if (d <= dist) { best = target.as; dist = d; }
+    if (d <= dist && (target.shape === 'cross' ? toBox(x, y, target.box) : d) <= TOUCH_SLOP) { best = target.as; dist = d; }
   }
   return best;
 }

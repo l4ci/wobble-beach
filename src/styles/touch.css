@@ -72,7 +72,6 @@
   /* Own places of the controls (#3247): the centre, the size and the visibility come from `input/touch-places.ts`. */
   .tp-placed{left:var(--tp-x)!important;top:var(--tp-y)!important;right:auto!important;bottom:auto!important;margin:0!important;translate:-50% -50%;scale:var(--tp-k);opacity:var(--tp-o)}
   /* Only a control itself takes a tap: 10px around the round buttons, which take their own (`crouchbtn` has it already). */
-  .touch-places .reactbtn::before{content:"";position:absolute;inset:-12px;border-radius:50%}
   .ghostknob{position:absolute;top:50%;left:50%;width:var(--knob-size);height:var(--knob-size);margin:calc(var(--knob-size) / -2) 0 0 calc(var(--knob-size) / -2);border-radius:50%;background:rgba(255,255,255,.6);animation:knob 1.6s ease-in-out infinite}
   @keyframes knob{0%,100%{left:50%}25%{left:calc(50% - 40px)}75%{left:calc(50% + 40px)}}
   .ghostjump{width:var(--jump-size);height:var(--jump-size);border-radius:50%;border:2px dashed rgba(255,255,255,.7);background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:34px;animation:tap 1.6s ease-in-out infinite}

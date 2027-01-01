@@ -50,7 +50,7 @@ export function createSticks(core: InputCore) {
         sticks[si].style.left = point.x + 'px'; sticks[si].style.top = point.y + 'px';
       }
     }
-    const state = crossRead(e.clientX - sd.ox, e.clientY - sd.oy, k, held[si]);
+    const state = crossRead(e.clientX - sd.ox, e.clientY - sd.oy, k, held[si], !core.places?.active());
     inputs[si].axis = state.axis;
     const down = crossDownStep(arms[si]!, state, e.clientX - sd.ox, e.clientY - sd.oy, k);
     arms[si] = down.arm;

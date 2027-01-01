@@ -39,12 +39,20 @@ export const encodeTouchLayout = (layout: TouchLayout): string => JSON.stringify
 export interface TouchLayoutStore {
   /** The same object until the next `save`. */
   load(): TouchLayout;
-  save(layout: TouchLayout): void;
+  /** False when the device refuses the write; the arrangement still holds for this session. */
+  save(layout: TouchLayout): boolean;
 }
 export function createTouchLayoutStore(kv: Pick<KeyValueStore, 'get' | 'set'>): TouchLayoutStore {
   let held: TouchLayout | null = null;
   return {
-    load: () => held ??= decodeTouchLayout(kv.get(KEYS.touchLayout)),
-    save(layout) { held = layout; kv.set(KEYS.touchLayout, encodeTouchLayout(layout)); },
+    // Site storage may be blocked or full: the input reads this every frame, so a failed read means the standard places.
+    load() {
+      if (!held) try { held = decodeTouchLayout(kv.get(KEYS.touchLayout)); } catch { held = emptyTouchLayout(); }
+      return held;
+    },
+    save(layout) {
+      held = layout;
+      try { kv.set(KEYS.touchLayout, encodeTouchLayout(layout)); return true; } catch { return false; }
+    },
   };
 }

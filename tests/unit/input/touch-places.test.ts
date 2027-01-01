@@ -24,7 +24,8 @@ function element(size: number, standard: () => { x: number; y: number }, shownBy
 
 function setup(layout: TouchLayout, width = 844, height = 390, jump: 'button' | 'stick' = 'button', shown = true) {
   vi.stubGlobal('innerWidth', width); vi.stubGlobal('innerHeight', height);
-  vi.stubGlobal('addEventListener', () => {});
+  const heard: Record<string, () => void> = {};
+  vi.stubGlobal('addEventListener', (type: string, run: () => void) => { heard[type] = run; });
   vi.stubGlobal('getComputedStyle', () => ({}));
   const els: Record<string, ReturnType<typeof element>> = { stick: element(170, () => ({ x: 109, y: innerHeight - 66 })), jumpbtn: element(90, () => ({ x: innerWidth - 69, y: innerHeight - 69 })) };
   els.crouchbtn = element(68, () => ({ x: innerWidth - 168, y: innerHeight - 58 }), 'show');
@@ -33,7 +34,7 @@ function setup(layout: TouchLayout, width = 844, height = 390, jump: 'button' | 
   const host = { env: { devs: ['touch', 'touch'], isBot: (i: number) => i === 1, twoHumans: () => false }, touchLayout: () => ({ fixed: true, autoHide: false }), touchJump: () => jump, touchPlaces: () => layout } as unknown as InputHost;
   const places = createTouchPlaces(host);
   places.sync();
-  return { places, els, placed: () => Object.keys(els).filter(id => els[id]!.classes.has('tp-placed')) };
+  return { places, els, heard, placed: () => Object.keys(els).filter(id => els[id]!.classes.has('tp-placed')) };
 }
 
 const at = (x: number, y: number) => ({ h: 'r' as const, v: 'b' as const, x, y, s: 100, o: 100 });
@@ -82,4 +83,27 @@ describe('taps before the controls are shown, as under the start hint (#3247)', 
   it('has no jump button with the cross', () => {
     expect(setup(empty, 844, 390, 'stick', false).places.hit(775, 321)).toBeNull();
   });
+});
+
+describe('the owner of a tap (#3247)', () => {
+  it('also names Crouch, with 10px beside it, only while it is shown', () => {
+    const t = setup({ landscape: {}, portrait: {} });
+    expect(t.places.owner(676, 332)).toBeNull();
+    t.els.crouchbtn!.classes.add('show');
+    expect(t.places.owner(676, 332)).toBe('crouch');
+    expect(t.places.owner(633, 332)).toBe('crouch');
+    expect(t.places.hit(676, 332)).toBeNull();
+    expect(t.places.owner(775, 321)).toBe('jump');
+  });
+});
+
+it('reads the safe areas again after a half turn, which resizes nothing (#3247)', () => {
+  const layout: TouchLayout = { landscape: { jump: at(300, 100) }, portrait: {} };
+  const t = setup(layout);
+  t.els.jumpbtn!.classes.delete('tp-placed');
+  t.places.sync();
+  expect(t.placed()).toEqual([]);
+  t.heard.orientationchange!();
+  t.places.sync();
+  expect(t.placed()).toEqual(['jumpbtn']);
 });

@@ -106,11 +106,14 @@ export interface Side {
 export function mkSide(): Side { return { stickId: null, ox: 0, oy: 0, jumpArmed: true, stickHeld: false, extra: new Set(), downT: 0, downX: 0, downY: 0, moved: false, dragId: null }; }
 
 /** Where a tap counts and where the controls stand (#3247), see `touch-places.ts`. */
+export type TouchOwner = 'move' | 'jump' | 'crouch' | 'react';
 export interface TouchPlaces {
   /** Only a control itself takes a tap. */
   active(): boolean;
   /** The control at a point in client px; undefined while the wide areas apply. */
   hit(x: number, y: number): ControlHit | undefined;
+  /** The same with Crouch and Reactions: the control a tap belongs to. */
+  owner(x: number, y: number): TouchOwner | null | undefined;
   /** Puts the saved places on the controls; cheap when nothing changed. */
   sync(): void;
 }

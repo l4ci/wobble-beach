@@ -39,3 +39,18 @@ describe('saved places of the touch controls (#3247)', () => {
     expect(store.load().landscape.jump).toEqual(jump);
   });
 });
+
+describe('blocked or full site storage (#3247)', () => {
+  const blocked = (): never => { throw new DOMException('blocked', 'SecurityError'); };
+
+  it('gives the standard places when reading fails', () => {
+    expect(createTouchLayoutStore({ get: blocked, set: blocked }).load()).toEqual(emptyTouchLayout());
+  });
+
+  it('says so when saving fails, and keeps the arrangement for this session', () => {
+    const store = createTouchLayoutStore({ get: () => null, set: blocked });
+    const layout = { landscape: { jump }, portrait: {} };
+    expect(store.save(layout)).toBe(false);
+    expect(store.load()).toBe(layout);
+  });
+});

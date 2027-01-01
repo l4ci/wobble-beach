@@ -7,15 +7,17 @@ const DEAD = 14;
 const ON = 0.38, OFF = 0.28;
 /** Run speed: from this share at the first touch of a side arrow to full at this many px. */
 const SLOWEST = 0.4, FULL = 46;
+/** A cross under the finger jumps only this far up, as the floating stick did, so the start of a run never jumps. */
+const JUMP_AT = 30.6, JUMP_KEPT = 15.3;
 
 /** `was` holds up and down a little longer, so a thumb at the border does not press twice. */
-export function crossRead(x: number, y: number, k: number, was: Pick<CrossState, 'up' | 'down'> = CROSS_IDLE): CrossState {
+export function crossRead(x: number, y: number, k: number, was: Pick<CrossState, 'up' | 'down'> = CROSS_IDLE, floating = false): CrossState {
   const dx = x / k, dy = y / k, r = Math.hypot(dx, dy);
   if (r < DEAD) return CROSS_IDLE;
   const ux = dx / r, uy = dy / r, left = ux < -ON, right = ux > ON;
   return {
     axis: left || right ? Math.sign(dx) * Math.min(1, Math.max(SLOWEST, Math.abs(dx) / FULL)) : 0,
-    left, right, up: -uy > (was.up ? OFF : ON), down: uy > (was.down ? OFF : ON),
+    left, right, up: -uy > (was.up ? OFF : ON) && (!floating || -dy > (was.up ? JUMP_KEPT : JUMP_AT)), down: uy > (was.down ? OFF : ON),
   };
 }
 

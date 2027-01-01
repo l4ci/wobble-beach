@@ -1,7 +1,6 @@
 import { pickTarget, placeCentre, screenShape, tooClose, type Screen, type Target, type TouchControl, type TouchLayout, type TouchPlace } from '../config/touch-layout';
 import { usesSource } from './devices';
-import type { ControlHit } from './pointer-model';
-import type { InputHost, TouchPlaces } from './types';
+import type { InputHost, TouchOwner, TouchPlaces } from './types';
 
 /** The safe areas in CSS px; a probe, because `env()` has no script API. */
 export function readInsets(): Screen['inset'] {
@@ -36,13 +35,14 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
     for (const name of changed) el.classList.toggle(name, !shown[name]);
     return box?.width ? box : undefined;
   }
-  function target(id: string, shape: Target<ControlHit>['shape'], as: ControlHit): Target<ControlHit>[] {
+  function target(id: string, shape: Target<TouchOwner>['shape'], as: TouchOwner): Target<TouchOwner>[] {
     const box = boxOf(id);
     return box ? [{ as, shape, box }] : [];
   }
 
   let applied = '', appliedLayout: TouchLayout | undefined;
-  addEventListener('resize', () => { applied = ''; });
+  // A half turn changes the safe areas and resizes nothing.
+  for (const type of ['resize', 'orientationchange']) addEventListener(type, () => { applied = ''; });
 
   /** The controls of this mode that can have a place of their own, with the element that draws each. The cross has no jump button. */
   const controls = (): [TouchControl, string][] => [[cross() ? 'cross' : 'stick', 'stick'], ...(cross() ? [] : [['jump', 'jumpbtn'] as [TouchControl, string]]), ['crouch', 'crouchbtn'], ['react', 'react-btn']];
@@ -101,13 +101,22 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
     apply(layout);
   }
 
+  function owner(x: number, y: number): TouchOwner | null | undefined {
+    if (!active()) return undefined;
+    sync();   // the saved places stand before the first frame too
+    return pickTarget(x, y, [
+      ...(cross() ? target('stick', 'cross', 'move') : [...target('stick', 'capsule', 'move'), ...target('jumpbtn', 'capsule', 'jump')]),
+      ...target('crouchbtn', 'capsule', 'crouch'), ...target('react-btn', 'capsule', 'react'),
+    ]);
+  }
+
   return {
     active,
     sync,
+    owner,
     hit(x, y) {
-      if (!active()) return undefined;
-      sync();   // the saved places stand before the first frame too
-      return pickTarget(x, y, cross() ? target('stick', 'cross', 'move') : [...target('stick', 'capsule', 'move'), ...target('jumpbtn', 'capsule', 'jump')]);
+      const own = owner(x, y);
+      return own === 'crouch' || own === 'react' ? null : own;
     },
   };
 }

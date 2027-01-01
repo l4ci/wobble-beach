@@ -41,3 +41,11 @@ it('counts a press again after the neutral middle or off the cross, not after a 
   expect(presses([[0, 50], [130, 0], [0, 50]])).toBe(2);
   expect(presses([[45, 45], [60, 0], [45, 45]])).toBe(1);
 });
+
+it('does not jump at the start of a run with the floating cross (#3247)', () => {
+  expect(crossRead(10, -11, 1, CROSS_IDLE, true).up).toBe(false);
+  expect(crossRead(40, -29, 1, CROSS_IDLE, true).up).toBe(false);
+  expect(crossRead(0, -31, 1, CROSS_IDLE, true).up).toBe(true);
+  expect(crossRead(0, -16, 1, { up: true, down: false }, true).up).toBe(true);
+  expect(crossRead(0, -15, 1, { up: true, down: false }, true).up).toBe(false);
+});
