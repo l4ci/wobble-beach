@@ -7,6 +7,8 @@
 #settings-bindings-warn{margin-top:var(--space-3)}
 /* The three answers about the graphics stay whole words on a narrow phone (#3260). */
 #c-graphics > .strip-opt{flex-basis:min-content;min-width:min-content;padding-inline:4px;overflow-wrap:normal}
+/* Large text: the three answers stand under each other. */
+@container (max-width:15.5rem){#c-graphics{flex-direction:column} #c-graphics > .strip-opt,#c-graphics > .strip-opt:is(:first-child,:last-child){min-width:0;border-radius:0;overflow-wrap:break-word} #c-graphics > .strip-opt + .strip-opt{border-left:0;border-top:2px solid var(--ink)}}
 /* Five words on one line at 320 px: French "Commandes" is a pixel wider than its fifth of the row. */
 @media(max-width:359px){#settings-tabs [role=tab]{letter-spacing:-.15px}}
 /* A phone about 640 px high: tighter rows, so the Display and Alerts tabs do not scroll by a few pixels. */

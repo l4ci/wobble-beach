@@ -685,7 +685,7 @@ test('settings: Display asks one question about the graphics and names the switc
   await page.screenshot({ path: info.outputPath('display-default.png') });
   await expect(page.locator('#c-graphics button')).toHaveText(['Voll', 'Reduziert', 'Eigene Wahl']);
   await expect(page.locator('#settings-fx')).toBeHidden();
-  await expect(page.locator('#s-display .card-row:visible .rl')).toHaveText(['Grafik', 'Vollbild', 'Bildschirmwackeln', 'Gimmicks', 'Leistungsanzeige', 'Letztes Online-Match', 'Zoomstufe']);
+  await expect(page.locator('#s-display .card-row:not(#settings-fx *) .rl')).toHaveText(['Grafik', 'Vollbild', 'Bildschirmwackeln', 'Gimmicks', 'Leistungsanzeige', 'Letztes Online-Match', 'Zoomstufe']);
   await expect(page.locator('[data-i18n="screens.settings.extras"]')).toHaveCount(0);
   await expect(page.getByRole('switch', { name: 'Gimmicks' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Leistungsanzeige' })).toBeVisible();
