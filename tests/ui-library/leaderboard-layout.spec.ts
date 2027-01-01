@@ -38,11 +38,14 @@ const faults = (page: Page) => page.evaluate(() => {
   const stage = card.querySelector('.lb-stage');
   if (stage) {
     const s = stage.getBoundingClientRect(), edge = parseFloat(getComputedStyle(stage).borderLeftWidth) + 1;
-    const marks = all('.lb-pole, .lb-pole .flag-icon, .lb-step .beach-figure > canvas, .lb-plate');
+    const marks = all('.lb-step .beach-figure > canvas, .lb-plate, .lb-plate .flag-icon'), plates = all('.lb-plate');
     for (const el of marks) { const r = el instanceof HTMLCanvasElement ? painted(el) : el.getBoundingClientRect(); if (r.left < s.left + edge || r.right > s.right - edge || r.top < s.top + edge || r.bottom > s.bottom - edge) out.push(`${el.className || 'wobble'} touches the edge of the picture`); }
-    // A flag hangs beside its own pole and off every other step.
-    const steps = all('.lb-step');
-    for (const step of steps) for (const flag of step.querySelectorAll('.flag-icon')) for (const other of steps) if (other !== step && touch(flag.getBoundingClientRect(), other.getBoundingClientRect(), 1)) out.push(`a flag hangs over ${name(other)}`);
+    // Without the marks the checks around them would say nothing.
+    if (!all('.lb-step .beach-figure > canvas').length) out.push('no wobble on the podium');
+    const flags = all('.lb-plate .flag-icon');
+    if (!flags.length) out.push('no flag on a plate');
+    // A flag stays on its own plate and off every other one.
+    for (const flag of flags) for (const plate of plates) if (!plate.contains(flag) && touch(flag.getBoundingClientRect(), plate.getBoundingClientRect(), 1)) out.push(`a flag touches the plate "${plate.textContent}"`);
   }
   for (const area of all('.lb-split, .lb-board, #lb-body')) if (area.scrollWidth > area.clientWidth) out.push(`${name(area).slice(0, 20)} scrolls sideways`);
   return [...new Set(out)];

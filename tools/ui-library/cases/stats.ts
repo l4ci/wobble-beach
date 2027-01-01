@@ -63,6 +63,8 @@ async function mountNumbers(fixture: FixtureContext, values: Partial<ProfileStat
   own = { handle, stats: session.stats[profile.id] };
   await numbers(values)();
 }
+/** Opens a tab of the numbers the way a player does. */
+const pickTab = (tab: 'highlights' | 'all') => (): void => { document.getElementById(`st-tab-${tab}`)!.click(); };
 /** Picks a filter option the way a player does: the value changes, then the select fires `change`. */
 const pickFilter = (value: string) => (): void => {
   const sel = document.getElementById('pf-achfilter') as HTMLSelectElement;
@@ -187,21 +189,22 @@ export const stats: LibraryCase[] = [
     ], mount: fixture => mountStatsScreen(fixture, 'menu', {}, stats => { Object.assign(stats, newProfileStats()); }),
   },
   {
-    ...numbersMeta, ...decl('stats-stats'), title: 'My profile · statistics', description: `The numbers under the picture (#3076): a card with wins and losses, the bar between them and the win rate, matches, best streak and time played; then number tiles for points and rallies and for the wins by opponent. The tiles have no lower edge, because nobody can tap them. Over a paused match the bottom row is away. ${NOTE}`,
+    ...numbersMeta, ...decl('stats-stats'), title: 'My profile · statistics', description: `The numbers under the picture (#3076): a card with wins and losses, the bar between them and the win rate, matches, best streak and time played; then two tabs (#3258): the large highlights (smashes, longest rally, online wins), and all number tiles for points and rallies and for the wins by opponent. The tiles have no lower edge, because nobody can tap them. Over a paused match the bottom row is away. ${NOTE}`,
     obligations: ['Name, level, rank and the bottom row are shown by own-profile; the achievements by the Goals cases.'], expectations: [
-      { state: 'stats', selector: '#m-me #pf-stats .st-tile', absent: '#pf-stats canvas, #pf-stats svg' },
+      { state: 'stats', selector: '#m-me #pf-stats .st-highlights .st-tile', absent: '#pf-stats canvas, #pf-stats svg' },
+      { state: 'highlights', selector: '.st-highlights > [data-stat="smashes"] + [data-stat="rally"] + [data-stat="online"]', also: '#st-tab-highlights[aria-selected="true"]', act: pickTab('highlights') },
       { state: 'wins', selector: '.st-result [data-stat="wins"] + [data-stat="losses"]', also: '.st-result + .st-bar i' },
       { state: 'facts', selector: '.st-facts [data-stat="rate"] + [data-stat="games"] + [data-stat="streak"] + [data-stat="time"]' },
-      { state: 'play', selector: '[data-stat="points"] + [data-stat="smashes"] + [data-stat="rally"] + [data-stat="touches"]', absent: '#pf-stats :is([data-stat="gold"],[data-stat="faults"])' },
-      { state: 'opponents', selector: '.st-opponents > [data-stat="botEasy"] + [data-stat="botMedium"] + [data-stat="botHard"] + [data-stat="online"] + [data-stat="tournaments"]' },
-      { state: 'pause', selector: '#m-me #pf-stats .st-tile', absent: '#me-actions:not([hidden])', act: numbers(PLAYED, 'pause') },
+      { state: 'play', selector: '[data-stat="points"] + [data-stat="smashes"] + [data-stat="rally"] + [data-stat="touches"]', absent: '#pf-stats :is([data-stat="gold"],[data-stat="faults"])', act: pickTab('all') },
+      { state: 'opponents', selector: '.st-opponents > [data-stat="botEasy"] + [data-stat="botMedium"] + [data-stat="botHard"] + [data-stat="online"] + [data-stat="tournaments"]', act: pickTab('all') },
+      { state: 'pause', selector: '#m-me #pf-stats .st-record', absent: '#me-actions:not([hidden])', act: numbers(PLAYED, 'pause') },
     ], mount: fixture => mountNumbers(fixture, PLAYED),
   },
   {
-    ...numbersMeta, ...decl('stats-empty'), title: 'My profile · before the first match', description: `A player without a match sees every number as zero, and above them one line and the way to the Play menu (#3076). Over a paused match there is no button. ${NOTE}`,
+    ...numbersMeta, ...decl('stats-empty'), title: 'My profile · before the first match', description: `A player without a match sees no numbers, only one line and the way to the Play menu (#3076, #3258). Over a paused match there is no button. ${NOTE}`,
     obligations: [], expectations: [
       { state: 'empty', selector: '#pf-stats .empty-title', text: () => t('screens.stats.emptyTitle'), also: '#pf-stats #st-play', act: numbers({}) },
-      { state: 'empty', selector: '#pf-stats [data-stat="points"] b', text: '0 : 0' },
+      { state: 'empty', selector: '#pf-stats .empty-state', absent: '#pf-stats :is([data-stat], .st-tabs)' },
       { state: 'empty-pause', selector: '#pf-stats .empty-title', text: () => t('screens.stats.emptyTitle'), absent: '#st-play', act: numbers({}, 'pause') },
     ], mount: fixture => mountNumbers(fixture, {}),
   },
@@ -233,7 +236,7 @@ export const stats: LibraryCase[] = [
   {
     ...numbersMeta, ...decl('stats-purist'), title: 'My profile · statistics in Purist mode', description: `Purist keeps every number of the statistics; level, rank and XP are away (own-profile, state purist). ${NOTE}`,
     obligations: [], expectations: [
-      { state: 'every-number', selector: '.st-opponents [data-stat="tournaments"]', also: '.st-record [data-stat="time"]', absent: '#m-me :is(.me-tag, .me-xp)' },
+      { state: 'every-number', selector: '.st-opponents [data-stat="tournaments"]', also: '.st-record [data-stat="time"]', absent: '#m-me :is(.me-tag, .me-xp)', act: pickTab('all') },
     ], mount: fixture => mountNumbers(fixture, PLAYED, { purist: true }),
   },
   {

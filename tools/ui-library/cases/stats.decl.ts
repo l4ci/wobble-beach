@@ -5,7 +5,7 @@ import { caseDeclaration, kase } from '../case-declaration.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 12;
 export const caseDecls = [
-  kase('stats-stats', 'stats', 'wins', 'facts', 'play', 'opponents', 'pause'),
+  kase('stats-stats', 'stats', 'wins', 'facts', 'highlights', 'play', 'opponents', 'pause'),
   kase('stats-empty', 'empty', 'empty-pause'),
   kase('stats-numbers', 'high', 'no-result', 'only-wins', 'only-losses'),
   kase('stats-achievements', 'achievements', 'claim-all', 'order-claimable', 'order-progress', 'order-complete', 'order-untouched', 'order-undiscovered'),
@@ -26,6 +26,8 @@ export const decl = caseDeclaration(caseDecls);
 export const obligations: readonly Obligation[] = [
   at(`${C}achievement-list.ts`, 'ui-module', 'achievement list', ['achievements'], ['stats-achievements']),
   at(`${C}stats-overview.ts`, 'ui-module', 'component module', ['wins', 'facts', 'play', 'opponents', 'empty', 'high'], ['stats-stats', 'stats-empty', 'stats-numbers']),
+  at(`${C}stats-overview.ts`, 'state:NumbersTab.highlights', 'the highlight tiles', ['highlights'], ['stats-stats']),
+  at(`${C}stats-overview.ts`, 'state:NumbersTab.all', 'every number', ['play', 'opponents'], ['stats-stats']),
   at(`${C}stats-overview.ts`, 'control:button#st-play', 'way to the Play menu', ['empty', 'empty-pause'], ['stats-empty']),
   at(`${C}achievement-row.ts`, 'ui-module', 'achievement row', ['row-locked', 'row-in-progress', 'row-done', 'row-not-in-run'], ['stats-achievement-rows']),
   // #1406, #2937: the claim button, the tier amounts and the smaller amounts of what only the game can report.

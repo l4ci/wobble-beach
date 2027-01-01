@@ -25,7 +25,7 @@ screen fragments. Screen fragments describe app navigation, not indexable pages.
 | `#/play/online` | Online lobby; never creates a room or starts matchmaking by history |
 | `#/play/online/status` | Current waiting, connected or failed connection; otherwise lobby |
 | `#/settings` | Settings using its existing screen/pause/result/tournament return transaction |
-| `#/me` | My profile with all statistics from local data, opened from the profile menu: Edit, Public profile for a signed-in account that shows this profile. Over a paused match it has no buttons |
+| `#/me` | My profile with all statistics from local data, opened from the profile menu: Edit; Share link and Public profile for a signed-in account that shows this profile (no Share link while the profile is private). Over a paused match it has no buttons |
 | `#/profile` | Editor of the active profile: name, country, delete |
 | `#/profile/new` | New profile: a suggestion that exists only after Create |
 | `#/profile/stats` | Former address of the statistics; opens My profile (`#/me`) |

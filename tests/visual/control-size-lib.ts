@@ -34,6 +34,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.sign-board', reason: 'boards of the signpost on the desktop home (#3083): two lines of text on a plank, larger than the 32px control' },
   { selector: '.week-flag', reason: 'flag of a holiday or a theme week on the home (#2950, #3142): a ball over a name and the time left, larger than the 32px control' },
   { selector: '.pm-row, .pm-account', reason: 'rows of the profile menu (#2888): rows with a figure or an icon, not menu controls' },
+  { selector: '#me-top > .me-edit', reason: 'round pencil on the picture of the own profile (#3258): an icon of 44px for a finger, no menu row' },
   { selector: '#inv-cats.cat-nav > .chip', reason: 'category row or column of the wardrobe (#2934): icon-over-label buttons of at least 44px like the home bottom bar; sizes and spacing checked by wardrobe-upright.spec.ts and wardrobe-side.spec.ts' },
   { selector: '.ot-cat', reason: 'achievement category tiles are tiles, not controls: 44px (decision D1)' },
   { selector: '#m-news-playtest', reason: 'the way into the playtest (#2982) is one wide banner above the news posts, a card and not a control' },

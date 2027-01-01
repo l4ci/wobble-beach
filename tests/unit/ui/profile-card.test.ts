@@ -55,13 +55,13 @@ describe('3138 profileCard', () => {
     expect(stat(html, 'losses')).toMatch(/^0 /);
     expect(stat(html, 'rate')).toBe(t('screens.stats.won', { pct: 0 }));
   });
-  it('puts a wobble on the sand only for a published outfit; the picture is in every state', () => {
-    expect(card()).toContain('class="beach-figure"');
-    for (const html of [card({ look: null }), ...OTHERS.map(profileCard)]) {
-      expect(html).toContain('class="beach me-hero pcard-hero"');
-      expect(html).not.toContain('beach-figure');
+  it('puts a wobble on the sand for a player, with and without an outfit, and for a private one (#3258); the picture is in every state', () => {
+    for (const html of [card(), card({ look: null }), profileCard({ state: 'private', name: 'Bo' })]) expect(html.match(/class="beach-figure"/g)).toHaveLength(1);
+    for (const model of OTHERS.filter(m => m.state !== 'private')) expect(profileCard(model), model.state).not.toContain('beach-figure');
+    for (const model of OTHERS) {
+      expect(profileCard(model), model.state).toContain('class="beach me-hero pcard-hero"');
+      expect(profileCard(model), model.state).not.toMatch(/data-stat=|me-tag/);
     }
-    for (const model of OTHERS) expect(profileCard(model), model.state).not.toMatch(/data-stat=|me-tag/);
   });
   it('marks a provisional rating and says when there is no rank; no rating label without a rating', () => {
     const html = card({ rank: null, provisional: true, rating: 1500 });

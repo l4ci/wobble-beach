@@ -28,13 +28,31 @@
     .st-opponents .st-tile{grid-column:span 2}
     .st-opponents .st-tile:nth-child(n+4){grid-column:span 3}
   }
+/* The numbers under the picture of both profiles (#3258): the highlights are large tiles in one row, "All numbers" is one tab away. */
+.st-tabs,.st-highlights{margin-top:var(--space-3)}
+.st-tiles.st-highlights{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.st-highlights .st-tile{padding-block:12px 10px}
+.st-highlights .st-tile b{font-size:min(1.75rem,calc(96 * var(--cqw) / (var(--n,1) * .64)))}
+/* A short upright phone: closer together, so that the highlights fit or scroll by a clear amount. */
+@media (max-height:700px) and (min-height:451px){
+  .st-tabs,.st-highlights,#pf-stats > .menu-card{margin-top:var(--space-2)}
+  #pf-stats .st-highlights .st-tile{padding-block:8px 7px}
+  #pf-stats .st-record{gap:5px;padding-block:7px 8px}
+}
+/* The pencil of My profile sits in the top corner of the picture; a long name and the labels wrap before it. Its selector outranks the
+   `position:relative` of touch-hit.css. */
+#me-top{position:relative}
+#me-top > .btn.me-edit{position:absolute;right:8px;top:8px;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%}
+#me-top > .btn.me-edit[hidden]{display:none}
+#me-top .me-edit svg{width:22px;height:22px}
+#me-top:has(> .me-edit:not([hidden])) :is(.me-name,.me-tags){padding-right:38px}
 /* The hero card stands over the empty statistics (#3254): on a short screen the shared empty state is lower here, so its button
    stays over the footer. Sideways the words get the wider column, the sentence one line. */
 @media (max-height:700px){
   #pf-stats div.empty-state.empty-state{--u:.75px}
 }
 @media (max-height:450px){
-  #pf-stats div.empty-state.empty-state{--u:.45px;grid-template-columns:minmax(0,1fr) minmax(0,3fr);margin:0}
+  #pf-stats div.empty-state.empty-state{--u:.45px;grid-template-columns:minmax(0,1fr) minmax(0,3fr);margin:6px 0 0}
   #pf-stats div.empty-state .empty-title{margin:0;font-size:16px}
   #pf-stats div.empty-state p{font-size:13px;line-height:1.25}
   #pf-stats div.empty-state .empty-action{margin-top:4px;padding-top:4px}
