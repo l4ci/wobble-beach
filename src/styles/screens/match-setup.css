@@ -33,7 +33,7 @@
   #m-step2 .vsx{font:400 20px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--p-text);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
   #m-step2 .menu-card + .menu-card{margin-top:10px}
   /* A card without a shown row, such as Rules and bot level in a tournament match, does not stand there empty. */
-  #m-step2 .menu-card:not(:has(> .row:not([hidden]),> .arena-rows)){display:none}
+  #m-step2 .menu-card:not(.fold-head,:has(> .row:not([hidden]),> .arena-rows)){display:none}
   #m-step2 .who{display:flex;flex:0 1 auto;align-items:center;gap:var(--ctl-gap);min-width:0;margin-left:auto}
   #m-step2 .who .btn{flex:none}
   #m-step2 .who input{box-sizing:border-box;flex:0 1 14rem;min-width:0;height:var(--ctl-h);padding:0 var(--ctl-pad);border:var(--edge-w) solid var(--edge);border-radius:var(--radius-pill);background:var(--surface-fill);color:var(--ink);font:700 16px Fredoka,"Fredoka Fallback",sans-serif}
@@ -74,3 +74,7 @@
 @media(min-width:760px){
   #m-tour .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* The folded rules of a match (#3257). */
+#m-step2 .sect > .fold{margin-top:10px}
+#m-step2 .fold-head{margin-bottom:4px}
+#m-step2 .fold-body > .menu-card:first-child{margin-top:0}

@@ -80,3 +80,16 @@ export function tourRuleLine(rules: ChallengeRules): string {
 /** The rules of a tournament room: every Custom rule, or the length and the speed. */
 export const tourRulePills = (rules: ChallengeRules): string =>
   rulePills(rules.custom.on ? customRulePills(rules.custom) : [{ label: matchLengthLabel(rules.setsMode) }, { label: t(rules.turbo ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal') }]);
+
+/**
+ * The rules that apply now in one line, for a folded rules block (#3257): length and speed, or for Custom its length, its points
+ * and every rule that differs from Standard.
+ */
+export function rulesLine(r: Pick<RuleInputs, 'turbo' | 'setsMode' | 'custom'>): string {
+  const c = r.custom;
+  if (!c.on) return [matchLengthLabel(r.setsMode), t(r.turbo ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal')].join(' · ');
+  // A golden point has no target score; it is named among the changes.
+  const base = [matchLengthLabel(c.sets), ...(c.golden ? [] : [t('menu.setup.to', { n: c.points })])];
+  const changed = customRulePills(c).filter(p => p.changed && !base.includes(p.label)).map(p => p.label);
+  return [t('menu.setup.custom'), ...base, ...changed].join(' · ');
+}

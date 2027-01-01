@@ -549,8 +549,11 @@ const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof
 const setup = (id: string, title: string, description: string, options: ScreenOptions, expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], expectations,
   obligations, capabilities: 'Real match-setup factory, chips and dropdowns; session mutations stay in the fixture session.',
-  mount: fixture => mountSetup(fixture, options),
+  // Cases about the rules open the folded line (#3257); the others show the screen as a player meets it.
+  mount: fixture => mountSetup(fixture, options, options.custom || options.paused || options.mode === 'tournament' ? openMatchRules : undefined),
 });
+const openMatchRules = (): void => { const head = document.querySelector<HTMLButtonElement>('#m-rules-head[aria-expanded=false]'); head?.click(); };
+const foldMatchRules = (): void => { document.querySelector<HTMLButtonElement>('#m-rules-head[aria-expanded=true]')?.click(); };
 /** Two pad model names (#2571): a long real-world id and a short one. */
 const PAD_NAMES = ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'DualSense Wireless Controller'] as const;
 /** The fixture pad claim: `cancel` and `claim` act as B and as a press on the first pad of a running claim. */
@@ -591,13 +594,14 @@ const setupCases: LibraryCase[] = [
      [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'bot', selector: '#m-vs [data-icon="achievement:robot"] > svg' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' }, { state: 'profile-slot', selector: '#pf-chip1 .flag-icon img[alt]:not([alt=""])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
-      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary:not(.big)' },
+      { state: 'rules-folded', selector: '#m-rules-head[aria-expanded=false]', also: '#m-court .setup-court .beach-figure > canvas', act: foldMatchRules },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets:not([hidden])', act: openMatchRules }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary:not(.big)' },
       { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
       // #1815: no personality row; every bot match draws one at random and never shows it.
       { state: 'bot', selector: '#m-step2 #r-diff', absent: '#r-pers, #c-pers, #m-pers-hint' },
     ]),
   setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, [{ state: 'bots', selector: '#m-vs.bot-vs' },
-      { state: 'custom-on', selector: '#cu-points [role=combobox]', also: '#c-rules', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); } }]),
+      { state: 'custom-on', selector: '#cu-points [role=combobox]', also: '#c-rules', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); openMatchRules(); } }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
      [
       { state: 'input-dropdown', selector: '#m-slots .dd-btn[role=combobox]' },
@@ -625,6 +629,7 @@ const setupCases: LibraryCase[] = [
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two or three options are a joined strip, on and off is a switch, and Reset stands in the bottom row.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
+      { state: 'rules-summary', selector: '#m-rules-head[aria-expanded=false] #m-rules-sub', text: () => [t('menu.setup.custom'), t('menu.setup.bo3')].join(' · '), act: foldMatchRules },
       { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
       { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
       { state: 'special-tab', selector: '#panel-cu-special:not([hidden]) #cu-speedup', act: () => document.getElementById('tab-cu-special')!.click() },

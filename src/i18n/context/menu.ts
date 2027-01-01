@@ -87,7 +87,6 @@ export const ctxMenu = {
   'menu.online.retry': 'Button on the Online card under the unreachable/offline status line: checks the connection again and enables the buttons. Normal case, not uppercase. Keep under 20 characters.',
 
   // match setup
-  'menu.setup.game': 'Heading of the match section of match setup (sets, speed, points). Keep under 16 characters.',
   'menu.setup.rules': 'Heading of the rules section of match setup. Keep under 16 characters.',
   'menu.setup.resetRules': 'Accessible name of the reset button of the Custom rules: sets every rule back to its standard value (Custom stays on). Starts with or contains the text of menu.setup.reset. Keep under 26 characters.',
   'menu.setup.reset': 'Short text of the reset button in the bottom row, left of the play button: sets the Custom rules back to standard. Must be contained in menu.setup.resetRules. Keep under 14 characters.',

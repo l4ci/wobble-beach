@@ -1,0 +1,14 @@
+/* A folded card (src/ui/components/fold.ts, #3260). */
+.fold + .fold{margin-top:var(--space-3)}
+.fold[hidden]{display:none}
+.fold-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:54px;margin:0 0 4px;padding:8px 12px;font:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
+.fold-head:is(:active,.pressed){transform:translateY(2px);box-shadow:0 2px 0 var(--ink)}
+.fold-head[hidden]{display:none}
+.fold-text{display:grid;gap:3px;min-width:0;overflow-wrap:break-word}
+.fold-title{font:600 1rem/1.25 Fredoka,"Fredoka Fallback",sans-serif}
+.fold-text small{font-size:var(--text-small);font-weight:500;line-height:1.35;color:var(--text-hint)}
+.fold-text small.fold-note{font-weight:700;color:var(--ink)}
+.fold-mark{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.fold-head[aria-expanded=true] .fold-mark{transform:rotate(180deg)}
+.fold-body{margin-top:var(--space-2)}
+@media (hover:hover){.fold-head:hover{background:#fff}}
