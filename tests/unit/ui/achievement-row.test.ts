@@ -24,12 +24,12 @@ describe('1406 achievement row: claim button and tier gold', () => {
     expect(html).not.toContain('class="mark"');
   });
 
-  it('the progress line names the next tier gold; a claimed row keeps its check mark', () => {
+  it('the progress line names the next tier gold; a claimed row shows the share of the next level', () => {
     const html = achievementRow(ach('wins'), stats({ wins: 20, achClaims: { wins: 2 } }), owned, ON);
     expect(html).toContain(`<span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+100</span>`);
     expect(html).toContain(`<span class="sr-only">${t('screens.common.gold', { n: 100 })}</span>`);
     expect(html).not.toContain('ach-claim');
-    expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
+    expect(html).toContain('class="ach-pct"');
   });
 
   it('goldearned pays like every other achievement (#2937)', () => {
@@ -127,7 +127,7 @@ describe('1485 server reward eligibility', () => {
       expect(html).not.toContain('data-claim=');
       expect(html).not.toContain('ach-no-gold');
       expect(html).not.toContain('ach-gold');
-      expect(html).toContain(`aria-label="${t('screens.ach.markDone')}"`);
+      expect(html).toContain('class="ach-pct"');
     });
   }
   it('checks nothing on a claimed or a locked row while the answer is unknown (#2937)', () => {

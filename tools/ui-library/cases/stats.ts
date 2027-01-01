@@ -98,10 +98,11 @@ export const stats: LibraryCase[] = [
   {
     ...meta, ...decl('stats-achievement-rows'), title: 'Goals · achievement rows', description: `The three row states of the Achievements tab: locked (dashed, lock mark), in progress (tier dots, bar, check mark) and done (all tiers, no bar, check mark). Arena discoveries show progress toward the next tier and reveal the four hidden achievements. ${NOTE}`,
      obligations: ['The tab chip and the surrounding panel are shown by stats-achievements.'], expectations: [
-      { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .mark svg.lk', absent: '#pf-ach .achr.locked[data-ach="replays"] .pips i.on' },
+      { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .ach-pct', absent: '#pf-ach .achr.locked[data-ach="replays"] .pips i.on' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar' },
       { state: 'row-not-in-run', selector: '#pf-ach [data-ach="bothard"] .ach-run', text: () => t('screens.ach.notInRun'), absent: '#pf-ach [data-ach="wins"] .ach-run' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pips i.on' },
+      { state: 'row-open', act: () => { document.querySelector<HTMLElement>('#pf-ach [data-ach-toggle="wins"][aria-expanded="false"]')?.click(); }, selector: '#pf-ach [data-ach="wins"] .ach-more:not([hidden]) .ach-glyph' },
       { state: 'row-done', selector: '#pf-ach .achr:not(.locked)[data-ach="games"] .mark[aria-label]', absent: '#pf-ach .achr[data-ach="games"] .pbar' },
       ...['arenas', 'coconuts', 'lanterns'].map(id => ({
         state: 'row-discoveries', selector: `#pf-ach [data-ach="${id}"]:not(.locked) .pbar`,
@@ -218,6 +219,7 @@ export const stats: LibraryCase[] = [
      obligations: ['Every achievement definition itself is catalogued by registry-achievements.'], expectations: [
       { state: 'achievements', selector: '#m-quests-screen #pf-ach .achr', also: '#goals-tab-ach[aria-selected="true"]' },
       { state: 'achievements', selector: '#pf-ach .achr small .ach-part' },
+      { state: 'claim-all', selector: '#goals-foot #pf-claimall:not([hidden])' },
       { state: 'order-claimable', act: reopen('menu'), selector: '#pf-ach [data-ach="wins"].claimable' },
       { state: 'order-progress', act: reopen('menu'), selector: '#pf-ach [data-ach="points"] .pbar' },
       { state: 'order-complete', act: reopen('menu'), selector: '#pf-ach [data-ach="games"] .mark', absent: '#pf-ach [data-ach="games"] .pbar' },

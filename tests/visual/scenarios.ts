@@ -725,7 +725,7 @@ export const SCENARIOS: Scenario[] = [
       await expect(rally).not.toHaveClass(/locked/);
       await expect(rally.locator('.pips .on')).toHaveCount(2);
       await expect(rally.locator('.ach-reward-pending')).toHaveText('Schaff es noch einmal für das Gold');
-      await expect(rally.locator('button')).toHaveCount(0);
+      await expect(rally.locator('button.ach-claim')).toHaveCount(0);
       await expectWholeTitles(page);
     },
   })),

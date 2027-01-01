@@ -14,51 +14,54 @@
   /* Achievement rows (#1143): sizes from docs/design/2026-11-15-overlay-screens.html, rows only, no buttons, chips, tabs or inputs */
   /* Header of the achievements tab (#1235): filter left, tier counter right; ribbon and tab name the screen. */
   .ach-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;margin:0 0 var(--space-3)}
+  .ach-head>#pf-achfilter{flex:0 1 11rem;min-width:0;margin-left:auto}
   #pf-achcount{color:var(--text-hint);font:600 16px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
   .ach-empty{margin:var(--space-3) 0;text-align:center;color:var(--text-hint);font:600 15px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
-  .achlist{--ach-ico:44px;--pip:9px;--bar-h:10px;display:grid;grid-template-columns:1fr;gap:var(--space-3)}
-  .achr{display:grid;grid-template-columns:var(--ach-ico) minmax(0,1fr) auto;gap:var(--space-3);align-items:start;padding:var(--space-3);background:var(--panel-light);border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner)}
-  .achr .aic{width:var(--ach-ico);height:var(--ach-ico);display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#fff}
-  .achr .ach-glyph{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  /* One card per achievement (#3255), two lines: the name with its stars and the bar; the share, the claim or a check on the right.
+     The whole card opens its detail. A gold to collect is yellow, a finished row is quiet (#3179). */
+  .achlist{--ach-ico:40px;--pip:14px;display:flex;flex-direction:column;gap:8px}
+  .achlist[hidden]{display:none}
+  .achr{flex:none;background:var(--panel-light);border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner)}
+  .achr.claimable{background:var(--wait-bg)}
+  .achr.is-max{background:var(--quiet-bg)}
+  .achr.is-max :is(b,small){color:var(--quiet)}
+  .achr.is-max b{font-weight:600}
+  .achr .ach-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-3);align-items:center;min-height:3.75rem;box-sizing:border-box;padding:7px 12px}
+  .achr.is-hidden .ach-main{grid-template-columns:var(--ach-ico) minmax(0,1fr) auto}
+  .achr .ach-main>.ach-hit{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:inherit;background:transparent;box-shadow:none;cursor:pointer}
+  #menu .cv .ach-hit:focus-visible,#menu.kb .cv .ach-hit:focus{outline:3px solid var(--focus);outline-offset:-5px}
+  @media(hover:hover){.achr .ach-main>.ach-hit:hover{background:rgba(29,35,64,.045)}}
+  .achr .ach-main>:not(.ach-hit){position:relative;z-index:1;pointer-events:none}
+  .achr .ach-main>.ach-claim{pointer-events:auto}
+  .achr .aic{flex:none;width:var(--ach-ico);height:var(--ach-ico);display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#fff}
+  .achr.is-hidden .aic{opacity:.5;filter:grayscale(1)}
+  .achr .ach-glyph{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .achr .ach-txt{min-width:0;overflow-wrap:anywhere}
-  .achr b{display:block;font:700 15px/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+  .achr b{display:block;font:700 1.0625rem/1.2 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+  .achr.is-hidden b{color:var(--text-hint)}
   .achr small{display:block;margin-top:2px;color:var(--text-hint);font:600 var(--text-smaller)/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-  .achr .pips{display:inline-flex;gap:3px;margin-left:var(--space-2);vertical-align:1px}
-  .achr .pips i{width:var(--pip);height:var(--pip);box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:transparent}
-  .achr .pips i.on{background:var(--sun)}
-  .achr .pbar{height:var(--bar-h);margin-top:6px;box-sizing:border-box;border:2px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
+  /* The tiers as stars, filled once reached. */
+  .achr .pips{display:inline-flex;gap:1px;margin-left:var(--space-2);vertical-align:-1px}
+  .achr .pips i{width:var(--pip);height:var(--pip);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.2l-3.9 2.2.9-4.4-3.3-3 4.4-.5z' fill='none' stroke='%23c47f00' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+  .achr .pips i.on{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.2l-3.9 2.2.9-4.4-3.3-3 4.4-.5z' fill='%23f0a000' stroke='%23c47f00' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  .achr .pbar{display:block;height:12px;margin-top:6px;box-sizing:border-box;border:2.5px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}
   .achr .pbar i{display:block;height:100%;background:var(--sun);border-right:2px solid var(--ink);border-radius:99px}
   .achr .pbar i[style*="width:0%"]{border-right:0}
-  .achr .mark{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:var(--sun);color:var(--ink)}
+  .achr .ach-pct{min-width:3.2em;text-align:right;color:var(--text-hint);font:600 var(--text-smaller)/1 Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .achr .mark{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:#cfe6c9;color:#3c6148}
   .achr .mark svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-  .achr.locked{background:rgba(255,255,255,.28);border-style:dashed;border-color:rgba(29,35,64,.5)}
-  .achr.locked .aic{opacity:.5;filter:grayscale(1)}
-  .achr.locked b{color:var(--text-hint)}
-  .achr.locked .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
-  .achr.locked .pbar{border-color:rgba(29,35,64,.5)}
-  /* In the card of Goals (#3085) an achievement is a row with a line above it, not a card of its own. */
-  .achlist.menu-card{gap:0}
-  .achlist[hidden]{display:none}
-  .menu-card > .achr{border:0;border-radius:0;box-shadow:0 -2px 0 var(--card-line);padding:10px 12px}
-  @container (width < 17rem){.menu-card > .achr{gap:8px;padding-inline:8px}}   /* a 320px phone: no name breaks inside a word */
-  .menu-card > .achr.locked{background:none}
-  /* The sizes of the quest rows (#3179): a gold to collect is yellow, a maxed row is quiet. */
-  .menu-card > .achr .pbar{height:14px;border-width:2.5px}
-  .menu-card > .achr b{font-size:1.0625rem}
-  .menu-card > .achr .ach-glyph{width:26px;height:26px}
-  .menu-card > .achr .mark{width:26px;height:26px}
-  .menu-card > .achr .ach-claim{--ctl-h:44px;border-width:3px;padding:0 13px 0 8px;gap:5px;font-size:1.1875rem}
-  .menu-card > .achr .ach-claim .gold-icon{width:26px;height:26px}
-  .menu-card > .achr.claimable{background:var(--wait-bg)}
-  .menu-card > .achr.is-max{background:var(--quiet-bg);align-items:center}
-  .menu-card > .achr.is-max :is(b,small){color:var(--quiet)}
-  .menu-card > .achr.is-max b{font-weight:600}
-  .menu-card > .achr.is-max .aic{border-color:#8f856f;background:#f8f0db}
-  .menu-card > .achr.is-max .ach-glyph{opacity:.7}
-  .menu-card > .achr.is-max .mark{border-color:#8f856f;background:#cfe6c9;color:#3c6148}
-  @container (width < 17rem){.menu-card > .achr .ach-claim{padding:0 8px 0 5px;gap:3px;font-size:1rem}.menu-card > .achr .ach-claim .gold-icon{width:22px;height:22px}}
+  .achr.is-hidden .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
+  .achr .ach-more{display:flex;align-items:flex-start;gap:10px;padding:8px 12px 10px;border-top:2px solid var(--card-line)}
+  .achr .ach-more[hidden]{display:none}
+  .achr .ach-more>div{min-width:0;overflow-wrap:anywhere}
+  .achr .ach-more small{color:var(--ink);font-size:.9375rem}
+  .achr.is-max .ach-more small{color:var(--quiet)}
+  .achr .ach-claim{--ctl-h:44px;border-width:3px;padding:0 13px 0 8px;gap:5px;font-size:1.1875rem}
+  .achr .ach-claim .gold-icon{width:26px;height:26px}
+  @container (width < 17rem){.achr .ach-main{gap:8px;padding-inline:8px}.achr .ach-claim{padding:0 8px 0 5px;gap:3px;font-size:1rem}.achr .ach-claim .gold-icon{width:22px;height:22px}}
+  .ach-offline{margin:var(--space-3) 0 0;text-align:center;color:var(--text-hint);font:600 var(--text-smaller)/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+  #goals-foot[hidden]{display:none}
   /* Claim button (#1406): takes the mark's place on a row with gold to claim; a compact 32px control (coin and amount) so a phone row keeps the title whole. */
-  .achr.claimable{align-items:center}
   .ach-claim{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:var(--ctl-h);padding:0 10px 0 5px;border:var(--edge-w) solid var(--ink);border-radius:var(--radius-pill);background:var(--sun);color:var(--ink);font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 0 var(--ink);cursor:pointer;transition:transform .1s ease-out,box-shadow .1s ease-out}
   .ach-claim .gold-icon{flex:none;width:20px;height:20px}
   /* Tier gold on the progress line: amount and a small coin, no word, so the line does not grow. */

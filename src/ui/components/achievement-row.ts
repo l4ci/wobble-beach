@@ -1,7 +1,7 @@
 import type { AchievementDef, OwnedCounts } from '../../data/achievements';
 import type { ProfileStats } from '../../config/types';
 import { achClaimed, achOpenGold, achTier, achTierGold } from '../../profile/achievements';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
 import { achievementGlyph, ACH_QUESTION } from './achievement-icons';
 import { GOLD_COIN } from './gold-chip';
@@ -17,21 +17,20 @@ const NOT_BY_PLAYING: readonly string[] = ['wardrobe', 'sets', 'invites'];
 const laterGold = (id: string): string => NOT_BY_PLAYING.includes(id) ? '' : t(AGAIN.includes(id) ? 'screens.ach.goldAgain' : 'screens.ach.goldKeepPlaying');
 
 /**
- * One achievement row of the approved mockup: glyph circle, tier title with tier dots, name and progress line,
- * progress bar, and a mark on the right. The mark is a check (a tier reached) or a lock (nothing yet) and carries
- * its own label, so a reached row never relies on colour alone. A hidden, undiscovered row shows a question mark.
- * Returns markup; the caller sets it inside a `.achlist`.
+ * One achievement row (#3255): two lines, the name with its tier stars and the progress bar, and on the right the share of the
+ * next level, the claim button, or a check once every tier is reached. A press on the row opens what is behind it: the glyph,
+ * the achievement, its count, the next level and its reward. A hidden, undiscovered row only says that it exists.
+ * Returns markup; the caller puts it inside a `.achlist` and opens the detail.
  *
- * With `gold` (progression visible, #1406) the progress line names the next tier's gold, and a row with unclaimed
- * tiers shows a claim button in place of the mark when `claim` is set too (not from the pause list, whose stats are
- * a running preview). The button is compact (coin and amount, so a phone row keeps its title whole); its aria-label
- * carries the full wording. It has `data-claim` with the achievement id; the screen delegates the click.
+ * With `gold` (progression visible, #1406) the detail names the next tier's gold, and a row with unclaimed tiers shows a
+ * claim button when `claim` is set too (not from the pause list, whose stats are a running preview). It has `data-claim`
+ * with the achievement id; the list delegates the click.
  */
 export interface AchievementRowOpts { gold?: boolean; claim?: boolean; /** Server reached tier; undefined for local rewards, null while unknown. */ rewardTier?: number | null; /** Highest tier the server can pay once reached; independent of its current progress. */ payableTier?: number | null; /** Tier up to which a reported achievement pays its amount of before #2937. */ keptTier?: number; /** The server pays this profile and cannot be reached (#1346): the claim button stays, disabled, and says why. */ offline?: boolean }
 export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: OwnedCounts, opts: AchievementRowOpts = {}): string {
   const tier = achTier(ac, st, owned), tiers = ac.tiers, maxed = tier >= tiers.length;
   if (ac.hidden && tier === 0) {
-    return `<div class="achr locked" data-ach="${ac.id}"><span class="aic">${ACH_QUESTION}</span><div class="ach-txt"><b>${t('screens.ach.hiddenTitle')}</b><small>${t('screens.ach.hiddenSub')}</small></div><span class="mark" role="img" aria-label="${t('screens.ach.markLocked')}">${LOCK}</span></div>`;
+    return `<div class="achr locked is-hidden" data-ach="${ac.id}"><div class="ach-main"><span class="aic">${ACH_QUESTION}</span><div class="ach-txt"><b>${t('screens.ach.hiddenTitle')}</b><small>${t('screens.ach.hiddenSub')}</small></div><span class="mark" role="img" aria-label="${t('screens.ach.markLocked')}">${LOCK}</span></div></div>`;
   }
   const v = ac.val(st, owned), f = ac.fmt ?? ((x: number) => x);
   const last = tiers[tiers.length - 1], next = tiers[tier] ?? last, prev = tier > 0 ? tiers[tier - 1] : undefined;
@@ -45,10 +44,9 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const progress = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)}`;
   // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
   const tierGold = nextGold > 0 ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+${nextGold}</span><span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span></span>` : '';
-  const dots = tiers.length > 1
+  const stars = tiers.length > 1
     ? `<span class="pips" role="img" aria-label="${t('screens.ach.tierOf', { n: tier, total: tiers.length })}">${tiers.map((_, k) => `<i${k < tier ? ' class="on"' : ''}></i>`).join('')}</span>`
     : '';
-  const bar = maxed ? '' : `<div class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></div>`;
   const reached = tier > 0;
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier, opts.keptTier) : 0;
   // Tiers unlocked here that are neither claimed nor reached on the server: their gold comes when its count gets there, or never (#2937).
@@ -63,6 +61,10 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const tierPart = maxed ? '' : ` <span class="ach-part"><span class="ach-piece">→ <span class="ach-tier-name">${esc(next?.[1] ?? '')}</span></span>${tierGold}${rewardNote}</span>`;
   const end = open > 0
     ? `<button type="button" class="ach-claim" data-claim="${ac.id}"${opts.offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }) + (opts.offline ? `. ${t('screens.shop.needsConnection')}` : ''))}">${GOLD_COIN}<span aria-hidden="true">${open}</span></button>`
-    : `<span class="mark" role="img" aria-label="${t(reached ? 'screens.ach.markDone' : 'screens.ach.markLocked')}">${reached ? CHECK : LOCK}</span>`;
-  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : maxed ? ' is-max' : ''}" data-ach="${ac.id}"><span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b>${esc(title)}${dots}</b><small>${progressPart}${tierPart}</small>${!maxed && ac.notInRun ? `<small class="ach-run">${esc(t('screens.ach.notInRun'))}</small>` : ''}${bar}</div>${end}</div>`;
+    : maxed ? `<span class="mark" role="img" aria-label="${t('screens.ach.markDone')}">${CHECK}</span>`
+    : `<span class="ach-pct" aria-hidden="true">${esc((pct / 100).toLocaleString(getLang(), { style: 'percent', maximumFractionDigits: 0 }))}</span>`;
+  // Every tier reached: the count takes the place of the bar and the row is quiet.
+  const line = maxed ? `<small>${esc(progress)}</small>` : `<span class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></span>`;
+  const more = `ach-more-${ac.id}`, name = `ach-name-${ac.id}`;
+  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : maxed ? ' is-max' : ''}" data-ach="${ac.id}"><div class="ach-main"><button type="button" class="ach-hit" data-ach-toggle="${ac.id}" aria-expanded="false" aria-controls="${more}" aria-labelledby="${name}"></button><div class="ach-txt"><b id="${name}">${esc(title)}${stars}</b>${line}</div>${end}</div><div class="ach-more" id="${more}" hidden><span class="aic">${achievementGlyph(ac.id)}</span><div><small>${progressPart}${tierPart}</small>${!maxed && ac.notInRun ? `<small class="ach-run">${esc(t('screens.ach.notInRun'))}</small>` : ''}</div></div></div>`;
 }
