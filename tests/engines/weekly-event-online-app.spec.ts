@@ -9,6 +9,13 @@ import { closeOpenedPages, openApp } from './online-player';
 
 test.afterEach(closeOpenedPages);
 
+/** The words of the setup for a changed rule (#3280). */
+const RULE_WORDS: Record<'speed' | 'gravity' | 'ball', Record<number, string>> = {
+  speed: { 0.75: 'Tempo: Langsam', 1.25: 'Tempo: Turbo', 1.5: 'Tempo: Hyper' },
+  gravity: { 0.7: 'Schwerkraft: Mond', 1.4: 'Schwerkraft: Jupiter' },
+  ball: { 0.7: 'Ballgröße: Mini', 1.6: 'Ballgröße: Riesig' },
+};
+
 /** Capture the real peer hello without replacing WebSocket, RTC, app ports, or the server. */
 async function openEventApp(browser: Browser, name: string) {
   const messages: Record<string, unknown>[] = [];
@@ -61,7 +68,7 @@ async function assertRealEvent(a: Awaited<ReturnType<typeof openEventApp>>, b: A
     const changed = (Object.keys(CUSTOM_DEFAULT) as (keyof typeof CUSTOM_DEFAULT)[]).filter(k => k !== 'on' && event.rules[k] !== CUSTOM_DEFAULT[k]);
     expect(changed.length).toBeGreaterThan(0);
     await expect(peer.page.locator('#os-rules .pill')).toHaveCount(changed.length);
-    for (const n of [event.rules.speed, event.rules.gravity, event.rules.ball]) if (n !== 1) await expect(peer.page.locator('#os-rules')).toContainText(`×${n}`);
+    for (const rule of ['speed', 'gravity', 'ball'] as const) if (event.rules[rule] !== 1) await expect(peer.page.locator('#os-rules')).toContainText(RULE_WORDS[rule][event.rules[rule]]!);
     const hello = await peer.page.evaluate(() => JSON.parse(document.documentElement.dataset.eventHello ?? 'null'));
     expect(hello).toMatchObject({ t: 'hello', playlist: { kind: 'event', catalogVersion: event.catalogVersion, weekId: event.weekId, eventId: event.eventId }, rules: eventRuleInputs(event, 'online') });
     expect(hello.rules).toEqual(eventRuleInputs(event, 'online'));

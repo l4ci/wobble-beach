@@ -22,7 +22,7 @@ it('shows the current full event rules for explicit post-expiry rematch consent'
   expect(model.event?.name).toBe(t(next.nameKey));
   const rules = model.event?.rules.join(' · ') ?? '';
   expect(rules).toContain('15');
-  expect(rules).toContain(String(next.rules.gravity));
+  expect(rules).toContain('Gravity: Moon');
 });
 it('keeps ordinary and running captured-event names stable across rollover', () => {
   expect(endModel('online', view(), event.endsAt - 1).rematchLabel).toBe('Rematch');
