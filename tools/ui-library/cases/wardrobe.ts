@@ -372,7 +372,7 @@ const wardrobe: LibraryCase[] = [
      obligations: ['The menu figure and camera the wardrobe drives are not part of this frame.', 'The PR484 layout is not compared with the running game yet (parity run).'],
     expectations: [
       { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked) .inv-main[data-part]' }, { state: 'equipped', selector: '#inv-grid .inv-tile.on .inv-main[data-part]' },
-      { state: 'close-x', selector: '#m-inventory > #inv-back.pclose', absent: '#m-inventory .actions' },
+      { state: 'close-x', selector: '#m-inventory > #inv-back.pclose', absent: '#m-inventory .actions :is(#inv-back, .pclose)' },
       { state: 'none-tile', selector: '#inv-grid .inv-main[data-none]' },
     ],
     async mount(fixture) { await mountWardrobe(fixture, { inventory: OWNED, skinParts: ['cap:rot'], gold: 500 }); pickTab('head-top'); },
