@@ -581,8 +581,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           if (r.report) r.report.negotiated = d.now();
           // A ranked opponent is there: no offer on the card may drop them while the link opens, and a rated search has no second try.
           if (c.quick && c.policy.rated) { stopSearchTicker(); match.conn.apply({ type: 'connecting' }); }
+          // A guest is there: the room is taken, also while the card still shows the wait (#3248).
+          else if (c.role === 'host') match.conn.apply({ type: 'arriving', on: true });
         });
       },
+      onPeerGone: () => g.run(() => { match.conn.apply({ type: 'arriving', on: false }); }),
       onHostAway: on => g.run(() => { match.conn.apply({ type: 'hostAway', on }); }),
       turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
     };
