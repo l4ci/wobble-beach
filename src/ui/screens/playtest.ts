@@ -43,7 +43,7 @@ const HTML = `<div id="m-playtest" class="cv" hidden>
 export interface PlaytestScreenPorts {
   router: Pick<ScreenRouter, 'show' | 'visible' | 'onShown'>;
   actions: Pick<UiActions, 'openNews'>;
-  session: Controls & Pick<SessionView, 'level' | 'inputPreferences' | 'profile' | 'playtestNumbers'>;
+  session: Controls & Pick<SessionView, 'level' | 'mode' | 'inputPreferences' | 'profile' | 'playtestNumbers'>;
   playtest?: PlaytestPorts;
 }
 
@@ -60,7 +60,7 @@ export function mountPlaytest(root: HTMLElement, ctx: PlaytestScreenPorts): Scre
     for (const move of PLAYTEST_MOVES) {
       const row = $(`pt-${move}`), how: TextKey = `playtest.${move}How`;
       row.querySelector('.pt-how')!.textContent = t(how, { seconds: cooldown / TICK_HZ });
-      for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump }));
+      for (const d of DEVICES) row.querySelector(`[data-device=${d}] span:last-child`)!.innerHTML = esc(controlText(move, d, { bindings: ctx.session.bindings, touchJump, two: ctx.session.mode === '2p' }));
     }
     chips($('pt-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), port?.level() ?? ctx.session.level, v => { port?.pickLevel(v); render(); });
     $('pt-quick').hidden = $('pt-friend').hidden = !port?.online || !port.feedback?.playsOnline();
