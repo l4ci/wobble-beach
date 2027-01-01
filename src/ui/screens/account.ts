@@ -172,6 +172,14 @@ export function accountDeleteModel(view: AccountView, opened: boolean): AccountD
   return { visible, open, stage: 'request', text: t('account.delete.text'), goLabel: t('account.delete.request') };
 }
 
+/** The deletion in a few words, for the closed "Manage account" line (#3260). */
+function deletionNote(del: AccountDeleteModel): string | null {
+  if (del.stage === 'sent') return t('account.manage.mail');
+  // Waiting for the last press; a failed try says why instead.
+  if (del.stage === 'final') return del.text === t('account.delete.finalText') ? t('account.manage.confirm') : del.text;
+  return del.stage === 'request' ? null : del.text;
+}
+
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface AccountPorts extends ProfileVisibilityPorts {
   router: Pick<ScreenRouter, 'show'>;
@@ -188,7 +196,7 @@ export interface AccountPorts extends ProfileVisibilityPorts {
 export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () => void): AccountHandle {
   const el = insertCard(root, ACCOUNT_DEF.id, HTML);
   const s = ctx.session, visibility = mountProfileVisibility(ctx), hero = beachPart($('account-hero'));
-  const manage = mountFold('account-manage');
+  const manage = mountFold('account-manage', 'account.manage.sub');
   /** The player of the picture and the tag: the profile the account shows, else the active one. */
   const player = () => {
     const id = ctx.cloud?.board.view().boardProfileId;
@@ -244,7 +252,7 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
     $('account-del-cancel').hidden = del.stage === 'deleted';
     // The two actions that end something stay folded (#3260). A step under way opens them; a guest who still has one sees it directly.
     $('account-manage').hidden = $('account-others-row').hidden && $('account-deletion').hidden;
-    manage.render({ bare: !account.view.session, due: del.open || !$('account-others-box').hidden });
+    manage.render({ bare: !account.view.session, due: del.open || !$('account-others-box').hidden, note: deletionNote(del) ?? others.note() });
     if (del.open) { if ($('account-del-box').hidden) openConfirm('account-del'); }
     else if (!$('account-del-box').hidden) resetConfirmIdle('account-del');
     else $('account-del').hidden = false;

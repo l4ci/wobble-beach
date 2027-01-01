@@ -10,7 +10,7 @@ export const caseDecls = [
   kase('account-sign-out-refused', 'save-choice-pending'),
   kase('account-sign-out-unsent', 'unsent-changes'),
   kase('account-code', 'code-field', 'code-wrong', 'code-locked', 'code-busy'),
-  kase('account-session', 'anonymous', 'player', 'tagged', 'tagged-chosen', 'admin', 'disabled', 'invalid-link-form'),
+  kase('account-session', 'anonymous', 'player', 'tagged', 'tagged-chosen', 'admin', 'disabled', 'invalid-link-form', 'deletion-waiting', 'deletion-noted'),
   kase('account-form', 'send', 'resend', 'hidden'),
   kase('account-confirmation', 'pending-confirmation'),
   kase('account-busy', 'busy'),

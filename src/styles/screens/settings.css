@@ -12,4 +12,4 @@
 /* Five words on one line at 320 px: French "Commandes" is a pixel wider than its fifth of the row. */
 @media(max-width:359px){#settings-tabs [role=tab]{letter-spacing:-.15px}}
 /* A phone about 640 px high: tighter rows, so the Display and Alerts tabs do not scroll by a few pixels. */
-@media (max-height:660px){#s-display .card-row{min-height:50px;padding-block:5px} #al-choices .fold-head{min-height:48px;padding-block:4px} #al-choices .al-gap{margin-top:6px} #al-choices .al-center{margin-top:4px}}
+@media (max-height:660px){#s-display .card-row{min-height:50px;padding-block:5px} #al-choices .fold-head{min-height:46px;margin-bottom:2px;padding-block:1px} #al-choices .fold + .fold{margin-top:6px} #al-choices .al-gap{margin-top:4px} #al-choices .al-center{margin-top:4px}}

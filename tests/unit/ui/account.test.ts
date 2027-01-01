@@ -305,6 +305,22 @@ describe('account window sections (#2888)', () => {
     expect(hero(signedIn, saveView('ready'))).toBe(true);
     expect(hero({ ...signedIn, pendingConfirmation: true }, saveView('ready'))).toBe(false);
   });
+  const fold = (view: AccountView) => {
+    const d = dom(), c = context(view, { view: saveView('ready') });
+    mountAccount(d.root, c.ctx).render();
+    return { all: !d.get('account-manage').hidden, title: !d.get('account-manage-head').hidden, open: !d.get('account-manage-body').hidden };
+  };
+  it('keeps "Manage account" closed until a step is under way, then opens it by itself (#3260)', () => {
+    expect(fold(signedIn)).toEqual({ all: true, title: true, open: false });
+    expect(fold({ ...signedIn, deletionStatus: 'sent' })).toEqual({ all: true, title: true, open: true });
+    expect(fold({ ...signedIn, signOutOthers: { stage: 'code', problem: null } })).toEqual({ all: true, title: true, open: true });
+  });
+  it('shows a guest with a pending deletion the box itself, without a fold line', () => {
+    expect(fold({ ...guest, pendingDeletion: true })).toEqual({ all: true, title: false, open: true });
+  });
+  it('shows nothing of the fold to a guest with nothing to finish', () => {
+    expect(fold(guest).all).toBe(false);
+  });
   it('an idle guest has no status line and no empty panel; a status brings it back', () => {
     const d = dom(), c = context(guest), tab = mountAccount(d.root, c.ctx);
     tab.render();

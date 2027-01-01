@@ -312,9 +312,9 @@ describe('settings tabs (#1101)', () => {
 
 
 describe('Display grouping (#1625)', () => {
-  function mount(purist = false, gimmicks = true) {
+  function mount(purist = false, gimmicks = true, effects: Partial<Record<'clouds' | 'sun' | 'sea' | 'shadows' | 'particles', boolean>> = {}) {
     const d = dom(), saveSettings = vi.fn();
-    const fx = { gimmicks, clouds: true, sun: false, sea: true, shadows: false, particles: true, fps: false, screenShake: true };
+    const fx = { gimmicks, clouds: true, sun: false, sea: true, shadows: false, particles: true, fps: false, screenShake: true, ...effects };
     const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, fx, profile: null, purist };
     const ctx = fakePorts<SettingsPorts>({ hasFine: true, hasCoarse: false, hasTilt: false, session,
       query: { get features() { return { gimmicks: !session.purist }; }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
@@ -354,11 +354,23 @@ describe('Display grouping (#1625)', () => {
     expect(f.fx).toEqual({ ...before, ...Object.fromEntries(FIVE.map(k => [k, on])) });
     expect(f.saveSettings).toHaveBeenCalledTimes(1);
     expect(f.d.get('settings-fx').hidden).toBe(true);
-    // The own choice opens the switches without a change, and they stay open while all five agree.
-    f.buttons('c-graphics')[2].click();
-    expect(f.d.get('settings-fx').hidden).toBe(false);
-    expect(pressed(f)).toEqual([false, false, true]);
-    expect(f.saveSettings).toHaveBeenCalledTimes(1);
+  });
+  it('brings the own mix back after Full or Reduced, also after the settings were closed', () => {
+    const f = mount(), mix = { ...f.fx };
+    for (const index of [0, 1]) {
+      f.buttons('c-graphics')[index].click();
+      f.screen.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });
+      f.buttons('c-graphics')[2].click();
+      expect(f.fx).toEqual(mix);
+      expect(f.d.get('settings-fx').hidden).toBe(false);
+    }
+    expect(f.saveSettings).toHaveBeenCalledTimes(4);
+  });
+  it('opens the switches without a change where there was never a mix', () => {
+    const g = mount(false, true, { sun: true, shadows: true });
+    g.buttons('c-graphics')[2].click();
+    expect(g.d.get('settings-fx').hidden).toBe(false);
+    expect(g.saveSettings).not.toHaveBeenCalled();
   });
   it('lets every switch change only its own flag and save', () => {
     const f = mount();

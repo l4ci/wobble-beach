@@ -183,6 +183,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   /** "Own choice" was picked for the graphics: the single effects stay open, also while they are all on or all off. */
   let ownGraphics = false;
   /**
+   * The player's last mix of effects, so "Own choice" brings it back after "Full" or "Reduced". The stored settings hold only the
+   * effects in force, so the mix lives as long as the app is open.
+   */
+  let ownMix: boolean[] | null = null;
+  /**
    * Pad side claim (#2571) on the Input tab: the saved model name per side and the control that claims again. Hidden over
    * a match, where a pad keeps its side to the end. `claiming` turns false when the claim ends, also silently once the tab is gone.
    */
@@ -399,14 +404,18 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   }
   /** One question, three answers (#3260). Opening the tab writes nothing: the answer is read from the stored effects. */
   function renderGraphics(fx: FxFlags): void {
-    const stored = graphicsOf(fx), shown: Graphics = ownGraphics ? 'custom' : stored;
+    const stored = graphicsOf(fx);
+    if (stored === 'custom') ownMix = GRAPHICS.map(k => fx[k]);
+    const shown: Graphics = ownGraphics ? 'custom' : stored;
     choiceStrip<Graphics>($('c-graphics'), [
       { value: 'full', label: t('screens.settings.graphics.full') },
       { value: 'reduced', label: t('screens.settings.graphics.reduced') },
       { value: 'custom', label: t('screens.settings.graphics.custom') },
     ], shown, value => {
+      const now = graphicsOf(fx);
+      const next = value !== 'custom' ? value !== now && GRAPHICS.map(() => value === 'full') : !ownGraphics && now !== 'custom' && ownMix;
       ownGraphics = value === 'custom';
-      if (value !== 'custom' && value !== graphicsOf(fx)) { for (const k of GRAPHICS) fx[k] = value === 'full'; a.saveSettings(); }
+      if (next) { GRAPHICS.forEach((k, i) => { fx[k] = next[i]; }); a.saveSettings(); }
       renderSettingsKeepingPlace();
     }, 'l-graphics');
     const line = $('settings-graphics-note');

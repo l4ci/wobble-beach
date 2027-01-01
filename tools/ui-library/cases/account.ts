@@ -117,6 +117,12 @@ const accountCases: LibraryCase[] = [
       { state: 'admin', selector: '#account-identity', text: () => t('account.identity.signedIn', { email: EMAIL }) + t('account.identity.adminSuffix'), act: setView({ session: { ...PLAYER, isAdmin: true }, status: 'idle' }) },
       { state: 'disabled', selector: '#account-email:disabled', act: setView({ session: null, enabled: false, status: 'unavailable' }) },
       { state: 'invalid-link-form', selector: '#account-form:not([hidden]) #account-send', text: key('account.resend'), act: setView({ session: PLAYER, enabled: true, status: 'invalid-link' }) },
+      // A deletion under way opens "Manage account" by itself; closed by the player, its line says what waits (#3260).
+      { state: 'deletion-waiting', selector: '#account-manage-head[aria-expanded=true]', also: '#account-del-go', act: setView({ session: PLAYER, status: 'idle', pendingDeletion: true }) },
+      { state: 'deletion-noted', selector: '#account-manage-sub.fold-note', text: key('account.manage.confirm'), act: () => {
+        setView({ session: PLAYER, status: 'idle', pendingDeletion: true })();
+        if (document.querySelector('#account-manage-head')?.getAttribute('aria-expanded') === 'true') click('#account-manage-head');
+      } },
     ]),
   account('account-form', 'Account · e-mail form modes', 'KontoModel.form: send for a guest, resend after a request, hidden once signed in.', { account: 'signed-out' },
      [

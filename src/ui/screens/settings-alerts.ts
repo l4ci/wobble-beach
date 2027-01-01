@@ -20,7 +20,7 @@ const FRIENDS: readonly Row[] = [
   ['friend', 'alerts.request', 'alerts.request.note'],
 ];
 const TOURNAMENTS: readonly Row[] = [
-  ['tournament', 'alerts.tournament', 'alerts.tournament.note'],
+  ['tournament', 'alerts.tournament.row', 'alerts.tournament.note'],
 ];
 const REMINDERS: readonly Row[] = [
   ['quests', 'alerts.quests', 'alerts.quests.note'],
@@ -81,12 +81,13 @@ export function mountSettingsAlerts(host: HTMLElement, ui: AlertsUi): SettingsAl
   host.innerHTML = HTML;
   mountHelpTip($('h-al-main'), { label: 'alerts.mainQuestion', text: 'alerts.mainHelp' });
   applyI18n(host);
-  const folds = GROUPS.map(([id]) => mountFold(id));
+  const folds = GROUPS.map(([id, , sub]) => mountFold(id, sub));
   for (const id of ['al-steps-signin', 'al-signin']) $(id).addEventListener('click', () => ui.signIn());
   $('al-test').addEventListener('click', () => ui.test());
   return {
     fold() { for (const f of folds) f.reset(); },
     render(canSignIn) {
+      for (const f of folds) f.render();
       const v = ui.view(), s = v.state;
       const text = LINE[s];
       $('al-steps').hidden = s !== 'home-screen';
