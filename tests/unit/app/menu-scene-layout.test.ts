@@ -23,7 +23,7 @@ beforeEach(() => {
   box = { width: 800, height: 600, left: 0, top: 0 };
   FakeResizeObserver.all = [];
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
-  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [] };
+  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [], style: { getPropertyValue: () => '', setProperty: () => {}, removeProperty: () => {} } };
   vi.stubGlobal('document', { addEventListener: () => {}, querySelector: () => empty });
   canvas = makeCanvas();
 });
@@ -108,7 +108,7 @@ describe('wardrobe viewport (#1122)', () => {
 describe('menu scene layout home stage', () => {
   /** A DOM stub whose quick row has the given rect; every other element is empty. */
   const stubDom = (quick: { top: number; bottom: number }) => {
-    const el = (r: { left: number; top: number; right: number; bottom: number }) => ({ getBoundingClientRect: () => r, getAnimations: () => [] });
+    const el = (r: { left: number; top: number; right: number; bottom: number }) => ({ getBoundingClientRect: () => r, getAnimations: () => [], style: { getPropertyValue: () => '', setProperty: () => {}, removeProperty: () => {} } });
     const empty = el({ left: 0, top: 0, right: 0, bottom: 0 });
     vi.stubGlobal('document', { addEventListener: () => {}, querySelector: (s: string) => s === '#m-step1 .home-quick' ? el({ left: 0, top: quick.top, right: 800, bottom: quick.bottom }) : empty });
   };
@@ -132,7 +132,7 @@ describe('menu scene layout home stage', () => {
 
 it('measures the real home stage while a card hides Home, then restores visibility', () => {
   const home = { hidden: true }, brandHost = { hidden: true };
-  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [] };
+  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [], style: { getPropertyValue: () => '', setProperty: () => {}, removeProperty: () => {} } };
   const parts: Record<string, unknown> = {
     '#m-step1': home, '#m-brand': brandHost, '#menu': empty,
     '#m-brand .menu-brand': { getBoundingClientRect: () => ({ left: 0, top: 30, right: 800, bottom: brandHost.hidden ? 30 : 170 }) },
@@ -153,7 +153,7 @@ it('reads a hidden home once per layout, so menu frames wake no hidden observer 
     return { get hidden() { return hidden; }, set hidden(v: boolean) { writes.push(`${name}=${v}`); hidden = v; } };
   };
   const home = host('home'), brandHost = host('brand');
-  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [] };
+  const empty = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0 }), getAnimations: () => [], style: { getPropertyValue: () => '', setProperty: () => {}, removeProperty: () => {} } };
   const parts: Record<string, unknown> = {
     '#m-step1': home, '#m-brand': brandHost, '#menu': empty,
     '#m-brand .menu-brand': { getBoundingClientRect: () => ({ left: 0, top: 30, right: 800, bottom: brandHost.hidden ? 30 : 170 }) },

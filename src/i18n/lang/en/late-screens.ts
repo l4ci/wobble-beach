@@ -354,6 +354,7 @@ export const enLateScreens = {
   'screens.shop.endsIn': 'Ends in {time}',
   "screens.shop.earning": "Earn gold from matches, quests and first wins in career. +{n} gold once for your first completed win against a bot or online.",
   'screens.shop.buy': 'Buy',
+  'screens.shop.buyFor': 'Buy for {n} gold',
   'screens.shop.colors': 'Choose colour',
   'screens.shop.buying': "Buying…",
   'screens.inv.back': '← Back',

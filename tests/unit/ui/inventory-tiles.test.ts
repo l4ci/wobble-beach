@@ -476,12 +476,12 @@ describe('preview Buy on a profile the server owns', () => {
   };
   it('local: Buy reads and works as before', () => {
     const { buy } = buyAfterTap();
-    expect(buy.label).toBe(t('screens.shop.buy'));
+    expect(buy.label).toBe(t('screens.shop.buyFor', { n: priceOf('cap:rot') }));
     expect(buy.disabled).toBe(false);
   });
   it('live and buyable: enabled', () => {
     const { buy } = buyAfterTap({ mode: 'live' });
-    expect(buy.label).toBe(t('screens.shop.buy'));
+    expect(buy.label).toBe(t('screens.shop.buyFor', { n: priceOf('cap:rot') }));
     expect(buy.disabled).toBe(false);
   });
   it('live: the price check uses the server gold', () => {
@@ -537,7 +537,7 @@ describe('preview Buy on a profile the server owns', () => {
     expect(m.equip).not.toHaveBeenCalled();
     expect(m.clearPreview).not.toHaveBeenCalled();
     expect(m.screen.previewBall ?? null).toBeNull();
-    expect(m.bar().label).toBe(t('screens.shop.buy'));   // the new trial is still the selected item
+    expect(m.bar().label).toBe(t('screens.shop.buyFor', { n: priceOf('cap:rot') }));   // the new trial is still the selected item
   });
 });
 
@@ -549,7 +549,7 @@ it('New uses wardrobe tiles to try and buy an unowned release item (#2296)', () 
   expect(m.cats.innerHTML).toMatch(/class="chip on"[^>]*data-chip="featured"/);
   const tile = tilesFor('featured', { skin: bare, inventory: ['bumps'] }).find(t => t.id === item.id || t.swatches.some(s => s.id === item.id))!;
   m.tap(tile.part);
-  expect(m.bar()).toMatchObject({ label: 'Kaufen', disabled: false });
+  expect(m.bar()).toMatchObject({ label: t('screens.shop.buyFor', { n: item.price }), disabled: false });
   m.buyItem.mockReturnValue(true);
   m.buy();
   expect(m.buyItem).toHaveBeenCalledWith(item.id);
@@ -724,7 +724,7 @@ it('Sets selects an incomplete set in the canonical purchase bar and keeps compl
   m.screen.show({ tab: 'sets' });
   expect(m.grid.innerHTML).toContain('data-buy-set="chef"');
   m.tapSet('chef');
-  expect(m.bar()).toMatchObject({ label: 'Kaufen', disabled: false });
+  expect(m.bar()).toMatchObject({ label: t('screens.shop.buyFor', { n: setOffer(['bumps'], chef, []).price }), disabled: false });
   buySet.mockImplementation(() => { m.profile.inventory.push(...chef.items); return true; });
   m.buy();
   expect(buySet).toHaveBeenCalledWith('chef');
@@ -996,7 +996,7 @@ describe('a purchase answer belongs to the selection that started it (#2714)', (
     m.tap('cap'); m.buy(); m.tap('tophat');
     await m.answer();
     expect(m.figure()).toEqual(['tophat']);
-    expect(m.bar()).toMatchObject({ label: t('screens.shop.buy'), disabled: false });
+    expect(m.bar()).toMatchObject({ label: t('screens.shop.buyFor', { n: priceOf('tophat') }), disabled: false });
     expect(m.focused).toEqual([]);
     m.buy();
     expect(m.buyItem).toHaveBeenLastCalledWith('tophat');

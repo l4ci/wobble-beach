@@ -12,8 +12,8 @@ for (const [width, height] of [[1280, 800], [390, 844]] as const) {
       const button = page.locator(`.inv-main[data-part="${id}"]`);
       await expect(button.locator('..')).toHaveAttribute('data-rarity', 'pebble');
       await button.click();
-      await expect(page.locator('#inv-foot .rarity-pill')).toHaveAccessibleName('Kiesel');
-      await expect(page.locator('#inv-foot .item-foot-price')).toContainText('60');
+      await expect(page.locator('#inv-buy-name .rarity-pill')).toHaveAccessibleName('Kiesel');
+      await expect(page.locator('#inv-buy')).toContainText('60');
     }
   });
 
@@ -31,7 +31,7 @@ for (const [id, full, price, saving] of [['chef', 190, 152, 38], ['tourist', 260
     await expect(card.locator('.inv-set-prices s')).toHaveText(`${full} Gold`);
     await expect(card.locator('.inv-set-prices > span')).toContainText(String(price));
     await card.locator('button[data-buy-set]').click();
-    await expect(page.locator('#inv-foot .item-foot-price')).toContainText(String(price));
+    await expect(page.locator('#inv-buy')).toContainText(String(price));
     await expect(page.locator('#inv-foot .item-foot-save')).toContainText(String(saving));
   });
 }

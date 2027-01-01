@@ -72,7 +72,9 @@ for (const [width, height, idle, bar, pulled] of [[390, 844, 9, 6, 12], [390, 66
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
     }
     // The filter and the buttons of the bar have the common 40px; touch-hit-areas.spec.ts checks their 44px touch area (#3078).
-    for (const button of await page.locator('#m-inventory .rarity-filter-trigger:visible, #inv-foot button:not(.inv-sw):visible').all()) expect((await button.boundingBox())!.height).toBeCloseTo(40, 0);
+    // The filter keeps its 40px on the sheet's edge; Cancel and the main button have the footer height (#3262).
+    for (const button of await page.locator('#m-inventory .rarity-filter-trigger:visible').all()) expect((await button.boundingBox())!.height).toBeCloseTo(40, 0);
+    for (const button of await page.locator('#inv-foot button:not(.inv-sw):visible').all()) expect((await button.boundingBox())!.height).toBeCloseTo(48, 0);
   });
 }
 
@@ -169,6 +171,11 @@ test('a drag of the edge follows the finger and decides on release; Back closes 
 
 test('the figure opens the category of the part that is tapped; the beach closes nothing @mobile', async ({ page }) => {
   await open(page, 390, 844);
+  // The scene moves beside the list after the open: a point that is read before it stands lies next to the figure.
+  await page.evaluate(async () => {
+    const view = () => { const v = window.__wbDebug!.sceneView(); return `${v.ox} ${v.oy} ${v.s}`; };
+    for (let last = view(), still = 0; still < 20; still++) { await new Promise(requestAnimationFrame); const now = view(); if (now !== last) { last = now; still = 0; } }
+  });
   const point = (dy: number) => page.evaluate(d => { const v = window.__wbDebug!.sceneView(); return { x: v.ox + 200 * v.s, y: v.oy + (500 + d) * v.s }; }, dy);
   for (const [dy, tab] of [[-100, 'head-top'], [-75, 'eye-line'], [-60, 'mouth'], [-47, 'neck'], [-20, 'body']] as const) {
     const at = await point(dy);

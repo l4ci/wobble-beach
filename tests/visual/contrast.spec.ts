@@ -53,14 +53,14 @@ test('small labels and muted text reach 4.5:1 on their panels (#834) @desktop', 
   expect(contrast(parseColor(label.text), parseColor(slot.backgrounds[0], DIM_FLOOR)), 'slot label on the dimmest scene').toBeGreaterThanOrEqual(4.5);
   expect(contrast(parseColor(label.text), parseColor(slot.backgrounds[0], WHITE)), 'slot label on white').toBeGreaterThanOrEqual(4.5);
 
-  // The removed shop card's price is now the wardrobe's canonical selected-item price.
+  // The selected item's price stands on the wardrobe's Buy button (#3262).
   await page.click('#m-settings-back');
   await page.click('#m-inv1');
   await pickTab(page, 'head-top');
   await page.click('#inv-grid [data-part="cap"]');
-  await expect(page.locator('#inv-buy-price')).toBeVisible();
-  const price = await colours(page, '#inv-buy-price'), foot = await colours(page, '#inv-foot');
-  for (const bg of foot.backgrounds) expect(contrast(parseColor(price.text), parseColor(bg)), 'wardrobe price on its footer').toBeGreaterThanOrEqual(4.5);
+  await expect(page.locator('#inv-buy')).toContainText(/\d/);
+  const price = await colours(page, '#inv-buy');
+  for (const bg of price.backgrounds) expect(contrast(parseColor(price.text), parseColor(bg)), 'wardrobe price on its button').toBeGreaterThanOrEqual(4.5);
 });
 
 test('the version in Settings reads on the panel it sits on (#834) @desktop', async ({ page }) => {

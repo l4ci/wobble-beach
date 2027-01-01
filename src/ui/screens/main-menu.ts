@@ -114,6 +114,7 @@ const HTML = `<div id="m-brand" hidden>
     </div>
     <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
     ${SIGN_HTML}
+    <button type="button" class="home-figure fly d1" id="m-figure" data-i18n-aria-label="menu.main.wardrobe" hidden></button>
     <div class="home-quick fly d1">
       <button type="button" class="event-chip" id="m-event" aria-haspopup="dialog" aria-expanded="false" aria-controls="weekly-event-details" hidden><span class="event-chip-icon">${modeIcon('weekly')}</span><span class="event-chip-text"><b id="m-event-name"></b><small>· <span class="event-chip-title"><span id="m-event-title"></span> · </span>${timeLeftHtml('id="m-event-time"')}</small></span></button>
       <button type="button" class="again" id="m-again" hidden>${AGAIN_ICON}<span id="m-again-text"></span></button>
@@ -181,7 +182,7 @@ export interface MainMenuPorts {
   /** Present while a playtest runs: its entry in the news counts as unread (#3082). */
   playtest?: object;
   deviceEnv: UiContext['deviceEnv'];
-  profileActions: Pick<ProfileActions, 'switchTo'>;
+  profileActions: Pick<ProfileActions, 'switchTo' | 'equipRandom'>;
 }
 
 export interface MainMenuHandle extends ScreenHandle {
@@ -542,6 +543,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     const gold = $('m-gold'), profile = ctx.session.profile;
     gold.hidden = !profile || !f.progression;   // Purist hides gold with the rest of the progression
     $('m-purist').hidden = !ctx.session.purist;
+    $('m-figure').hidden = !profile || !f.inventory;
     if (profile && f.progression) {
       const shown = shownEconomy(ctx.cloud?.economy?.shown(profile.id), ctx.session.stats[profile.id]);   // the server's balance while its economy is live (#1346)
       const n = String(shown.gold);
@@ -567,6 +569,10 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     ctx.actions.openInventory();
   }
   $('m-inv1').addEventListener('click', openWardrobe);
+  const figure = $('m-figure');   // read now: the screen may be gone when the module arrives
+  void import('./home-figure').then(({ mountHomeFigure }) => mountHomeFigure(figure,
+    () => { el.dataset.returnFocus = 'm-figure'; openWardrobe(); },
+    () => { if (ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color'); }));
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
   // The weekly event and the weekend bonus change at a minute boundary (#1953): drawn again once per new minute while the menu shows, and on

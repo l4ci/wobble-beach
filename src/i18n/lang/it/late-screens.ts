@@ -354,6 +354,7 @@ export const itLateScreens = {
   'screens.shop.endsIn': 'Termina tra {time}',
   "screens.shop.earning": "Ottieni oro con partite, missioni e prime vittorie in carriera. +{n} oro una sola volta per la tua prima vittoria in una partita completata contro un bot o online.",
   'screens.shop.buy': 'Compra',
+  'screens.shop.buyFor': 'Compra per {n} oro',
   'screens.shop.colors': 'Scegli colore',
   'screens.shop.buying': "Acquisto…",
   'screens.inv.back': '← Indietro',

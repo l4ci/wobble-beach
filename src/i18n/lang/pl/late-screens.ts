@@ -354,6 +354,7 @@ export const plLateScreens = {
   'screens.shop.endsIn': 'Kończy się za {time}',
   "screens.shop.earning": "Zdobywaj złoto w meczach, zadaniach i za pierwsze zwycięstwa w karierze. Jednorazowo +{n} złota za pierwsze zwycięstwo w ukończonym meczu z botem lub online.",
   'screens.shop.buy': "Kup",
+  'screens.shop.buyFor': 'Kup za {n} złota',
   'screens.shop.colors': "Wybierz kolor",
   'screens.shop.buying': "Kupuję…",
   'screens.inv.back': "← Wróć",

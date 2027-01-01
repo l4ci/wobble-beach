@@ -358,6 +358,7 @@ export const ctxLateScreens = {
   'screens.shop.endsIn': 'Live countdown above a season’s item list; {time} is a short duration like "3d 04:12:09". Max ~24 characters.',
   "screens.shop.earning": "Shared shop and wardrobe hint below an unaffordable purchase, shown only until the profile has bought an item. Explains matches, quests and career first wins; the +{n} gold bonus is paid once for the first completed bot or online win. Wrap freely.",
   'screens.shop.buy': 'Buy button on a shop card. Verb, max ~12 characters.',
+  'screens.shop.buyFor': 'Main button of the wardrobe footer that buys the item on trial. {n} is its price in gold. Keep under 24 characters.',
   'screens.shop.colors': 'Accessible name of the colour choice in the shop footer (a group of colour swatches). Max ~20 characters.',
   'screens.shop.buying': "Button label while a purchase waits for the server. Max ~20 characters.",
   'screens.inv.back': 'Back button in the wardrobe; keep the arrow. Max ~12 characters.',

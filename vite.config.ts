@@ -88,6 +88,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     // The visitors of the old beach (#3046): loaded after the menu, for old replays and for the stand-in of late arena art.
     if (id.endsWith('/src/render/gimmicks/index.ts')) return { stage: 'arenas', name: 'old visitors' };
     if (GAME_VIEW_MODULES.some(m => m.test(id))) return { stage: 'game-view', name: id.slice(id.lastIndexOf('/src/') + 1) };
+    // The placement of the home's wobble button (#3262): with its screen part, after the home is up.
+    if (id.endsWith('/src/app/home-figure.ts')) return { stage: 'screen', name: 'home-figure' };
     const screen = /\/src\/ui\/screens\/([\w-]+)\.ts$/.exec(id)?.[1];
     if (screen) return { stage: 'screen', name: screen };
     // Skin part files load on demand (#2091), one chunk each; a row counts the file with the helper chunks it imports.
