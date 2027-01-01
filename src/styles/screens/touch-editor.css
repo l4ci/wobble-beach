@@ -1,0 +1,38 @@
+/* "Arrange controls" (#3247): copies of the touch controls over the court, with their own classes from touch.css and moves.css. */
+#m-touch{position:fixed;inset:0;pointer-events:none}
+/* The menu is zoomed by --ui-scale; the controls are as large as in a match. */
+#m-touch .te-layer{position:fixed;inset:0;zoom:calc(1 / var(--ui-scale,1));--ctl-h:2rem;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+#m-touch .te-c{cursor:grab}
+/* A control shows its own visibility while it is selected and while trying; else it stands out against the court. */
+#m-touch:not(.te-trying) .te-c:not(.te-sel){opacity:1}
+#m-touch:not(.te-trying) .te-c:not(.tj-cross){background-color:rgba(29,35,64,.45);border:2px dashed #fff}
+#m-touch:not(.te-trying) .te-c .shape{fill:rgba(29,35,64,.45);stroke:#fff;stroke-width:3;stroke-dasharray:7 5}
+#m-touch .te-c.te-sel:not(.tj-cross){border:3px solid var(--sun);box-shadow:0 0 0 4px rgba(29,35,64,.65)}
+#m-touch .te-c.te-sel .shape{stroke:var(--sun);stroke-dasharray:none}
+#m-touch .te-c.te-bad:not(.tj-cross){border-color:#ff4d4d;background-color:rgba(255,60,60,.45)}
+#m-touch .te-c.te-bad .shape{stroke:#ff4d4d;fill:rgba(255,60,60,.45)}
+#m-touch.te-crouch .crossart .d{display:inline}
+#m-touch.te-trying .te-c.pressed:not(.tj-cross){background-color:rgba(255,255,255,.45)}
+#m-touch .te-menu{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:calc(2rem * var(--ui-scale,1));height:calc(2rem * var(--ui-scale,1));box-sizing:border-box;display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink)}
+#te-tag{position:fixed;transform:translate(-50%,calc(-100% - 6px));padding:1px 8px;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
+#te-tag.below{transform:translate(-50%,6px)}
+.te-bar{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1;box-sizing:border-box;width:min(520px,calc(100% - 150px));padding:8px 12px;border-radius:18px;text-align:center;transition:opacity .15s}
+.te-bar .control-bar-buttons{flex-wrap:wrap;justify-content:center;margin-top:6px}
+.te-bar .control-bar-buttons button{font-size:.875rem;padding:0 .625rem}
+#te-tip{margin:6px 0 0;font-size:.875rem}
+#te-tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:0 14px;margin-top:4px}
+.te-slider{display:grid;grid-template-columns:auto 1fr 3.5em;align-items:center;gap:8px;min-width:0;font-size:.875rem;text-align:left}
+.te-bar .te-slider input{width:100%;min-width:0;max-width:none;margin:0}
+.te-slider output{font-variant-numeric:tabular-nums;text-align:right}
+#m-touch.te-drag .te-bar{opacity:.15;pointer-events:none}
+.te-trybar{display:none;position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1;width:max-content;max-width:calc(100% - 150px);flex-direction:column;align-items:center;gap:6px;padding:8px 14px;border:3px solid var(--ink);border-radius:18px;background:#fff;text-align:center;pointer-events:auto}
+.te-trybar p{margin:0}
+#m-touch.te-trying .te-trybar{display:flex}
+#m-touch.te-trying .te-bar,#m-touch.te-trying .te-menu{display:none}
+/* Upright the bar stands below the score, over the full width. */
+@media (orientation:portrait){
+  .te-bar{top:calc(126px + env(safe-area-inset-top));width:calc(100% - 20px)}
+  .te-trybar{top:calc(126px + env(safe-area-inset-top));max-width:calc(100% - 20px)}
+}
+#te-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;width:max-content;max-width:84%;padding:9px 14px;border-radius:12px;background:var(--ink);color:#fff;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#te-toast.on{opacity:1}

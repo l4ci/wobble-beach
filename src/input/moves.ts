@@ -23,7 +23,7 @@ type By = 'wasd' | 'arrows' | 'pad' | 'button' | 'stick' | 'cross';
 interface SideState { down: Set<By>; /** Sources held since before the reaction menu: they press again only after they were let go. */ spent: Set<By>; /** Presses since the last tick: a tap shorter than a frame still counts. */ hits: number; tap: number; push: boolean; stick: { id: number; oy: number; step: StickDown } | null; straight: boolean; padSpike: boolean }
 const newSide = (): SideState => ({ down: new Set(), spent: new Set(), hits: 0, tap: 0, push: false, stick: null, straight: false, padSpike: false });
 
-const ICON = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v13m-7-6 7 7 7-7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="20" cy="30" rx="15" ry="5.5" fill="#fff"/></svg>';
+export const CROUCH_ICON = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v13m-7-6 7 7 7-7" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="20" cy="30" rx="15" ry="5.5" fill="#fff"/></svg>';
 
 /**
  * Controls of crouch, spike and dive (#2982). Keyboard: S or arrow down, twice with a direction dives. Pad: B, D-pad down or the stick
@@ -111,7 +111,7 @@ export function attachMoves(core: InputCore, on: () => boolean): MovesInput {
   let buttons: HTMLElement[] | null = null;
   const build = (): HTMLElement[] => [0, 1].map(i => {
     const el = document.createElement('div');
-    el.className = 'crouchbtn'; el.id = i ? 'crouchbtn2' : 'crouchbtn'; el.innerHTML = ICON;
+    el.className = 'crouchbtn'; el.id = i ? 'crouchbtn2' : 'crouchbtn'; el.innerHTML = CROUCH_ICON;
     const ids = new Set<number>();
     const set = (): void => { el.classList.toggle('pressed', ids.size > 0); if (ids.size) press(sides[i]!, 'button'); else release(sides[i]!, 'button'); };
     el.addEventListener('pointerdown', e => { e.preventDefault(); ids.add(e.pointerId); set(); });

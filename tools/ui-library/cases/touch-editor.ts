@@ -1,0 +1,89 @@
+import { decl } from './touch-editor.decl';
+export { order } from './touch-editor.decl';
+import type { FixtureContext, LibraryCase, StateViewport } from '../types';
+import type { TouchEditorUi } from '../../../src/ui/contracts/touch-editor';
+import { t } from '../../../src/i18n';
+
+const UPRIGHT: StateViewport = { width: 390, height: 844 }, SIDEWAYS: StateViewport = { width: 844, height: 390 };
+const NOTE = 'View fixture: the saved places are empty and Done is captured as an event; no court is drawn and nothing is stored.';
+
+function port(fixture: FixtureContext, cross: boolean, icon: string): TouchEditorUi {
+  return {
+    view: () => ({ cross, crouch: icon, react: true }),
+    load: () => ({ landscape: {}, portrait: {} }),
+    save: () => { fixture.emit({ name: 'touch.save' }); },
+  };
+}
+
+const copyOf = (control: string): HTMLElement => document.querySelector<HTMLElement>(`#m-touch [data-te="${control}"]`)!;
+const middle = (control: string): { clientX: number; clientY: number } => {
+  const box = copyOf(control).getBoundingClientRect();
+  return { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+};
+function finger(type: string, at: { clientX: number; clientY: number }): void {
+  document.querySelector('#m-touch .te-layer')!.dispatchEvent(new PointerEvent(type, { ...at, pointerId: 1, bubbles: true }));
+}
+
+const editor: LibraryCase = {
+  ...decl('touch-editor'), title: 'Arrange controls · editor over the court', group: 'Screens', owners: ['m-touch'],
+  description: `Copies of the touch controls with the game's own classes, a bar with Cancel, Reset, Mirror, Try and Done, and the sliders for size and visibility of the selected control. A control on another one turns red and goes back. ${NOTE}`,
+  sources: [{ file: 'src/ui/screens/touch-editor.ts', symbol: 'mountTouchEditor', selector: '#m-touch' }],
+  capabilities: 'Real editor factory with a fixture port; each state is one device size.',
+  obligations: ['Drag, pinch, refusal, save and reload are checked in the game by tests/visual/touch-editor.spec.ts.'],
+  viewports: { upright: UPRIGHT, sideways: SIDEWAYS, selected: SIDEWAYS, 'no-space': UPRIGHT, cross: UPRIGHT },
+  expectations: [
+    { state: 'upright', selector: '#m-touch [data-te="jump"]:not([hidden])' },
+    { state: 'upright', selector: '#te-title', text: () => t('screens.touchEditor.title') },
+    { state: 'sideways', selector: '#m-touch [data-te="crouch"]:not([hidden])' },
+    { state: 'selected', selector: '#m-touch [data-te="jump"].te-sel' },
+    { state: 'selected', selector: '#te-tune:not([hidden])' },
+    { state: 'no-space', selector: '#m-touch [data-te="jump"].te-bad' },
+    { state: 'cross', selector: '#m-touch [data-te="cross"]:not([hidden])' },
+  ],
+  async mount(fixture) {
+    const state = new URLSearchParams(location.search).get('state') ?? 'upright';
+    const [{ mountTouchEditor }, { settingsFixture }, { CROUCH_ICON }] = await Promise.all([
+      import('../../../src/ui/screens/touch-editor'), import('../fixtures'), import('../../../src/input/moves')]);
+    // What the input layer does in the game: the standard places of one person on touch.
+    document.documentElement.classList.add('touch-places');
+    const model = settingsFixture(fixture, 'default');
+    const handle = mountTouchEditor(document.getElementById('menu')!, { touchEditor: port(fixture, state === 'cross', CROUCH_ICON) });
+    model.ctx.router.register(handle.def, handle.el);
+    handle.open(() => model.ctx.router.show('m-touch'), () => fixture.emit({ name: 'touch.closed' }));
+    // Synthetic pointers cannot be captured.
+    document.querySelector<HTMLElement>('#m-touch .te-layer')!.setPointerCapture = () => {};
+    if (state === 'selected') { const at = middle('jump'); finger('pointerdown', at); finger('pointerup', at); }
+    if (state === 'no-space') { finger('pointerdown', middle('jump')); finger('pointermove', middle('stick')); }
+  },
+};
+
+const settingsArrange: LibraryCase = {
+  ...decl('settings-arrange'), title: 'Settings · Arrange controls', group: 'Screens', owners: ['m-settings'],
+  description: 'Input tab row that opens the controls editor: available for one player with fixed controls and auto-hide off, else disabled with the reason.',
+  sources: [{ file: 'src/ui/screens/settings.ts', symbol: 'mountSettings', selector: '#r-tc' }],
+  capabilities: 'Real Settings screen on a touch device with a fixture port per state.',
+  obligations: [],
+  expectations: [
+    { state: 'ready', selector: '#settings-arrange:not(:disabled)' },
+    { state: 'ready', selector: '#settings-arrange-note', text: () => t('screens.touchEditor.note') },
+    { state: 'blocked', selector: '#settings-arrange:disabled' },
+    { state: 'blocked', selector: '#settings-arrange-note', text: () => t('screens.touchEditor.blocked') },
+  ],
+  async mount(fixture) {
+    const state = new URLSearchParams(location.search).get('state') ?? 'ready';
+    const [{ mountSettings }, { settingsFixture, settingsBindings }] = await Promise.all([import('../../../src/ui/screens/settings'), import('../fixtures')]);
+    const model = settingsFixture(fixture, 'default');
+    // The row follows the stored settings: fixed controls and no auto-hide open the editor.
+    model.ctx.session.touchFixed = state === 'ready';
+    const ctx = { ...model.ctx, hasCoarse: true, query: { ...model.ctx.query, twoHumans: () => false, inputSelection: () => ({ ...model.ctx.query.inputSelection(), inputs: ['touch' as const] }) } };
+    const settings = mountSettings(fixture.card, ctx, undefined, settingsBindings, undefined, { open: () => fixture.emit({ name: 'touch.open' }) });
+    ctx.router.register(settings.def, settings.el);
+    settings.show({ kind: 'screen', screen: 'm-step1', profileIdentity: null });
+    document.getElementById('settings-tab-input')!.click();
+  },
+};
+
+const touchEditorCases: LibraryCase[] = [editor, settingsArrange];
+
+/** Canonical group export consumed by manifest discovery. */
+export const catalogCases = touchEditorCases;

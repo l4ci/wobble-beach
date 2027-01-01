@@ -4,7 +4,7 @@ import type { ControlHit } from './pointer-model';
 import type { InputHost, TouchPlaces } from './types';
 
 /** The safe areas in CSS px; a probe, because `env()` has no script API. */
-function readInsets(): Screen['inset'] {
+export function readInsets(): Screen['inset'] {
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
   document.body.appendChild(probe);

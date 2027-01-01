@@ -11,8 +11,7 @@ import { attachZoomLock } from '../zoom-lock';
 import { sceneryFrom } from '../../fx/scenery-plan';
 import { createInputActions, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from '../screen-actions';
 import { attachInput } from '../../input';
-import { localStorageKv } from '../../storage/local-storage-repository';
-import { createTouchLayoutStore } from '../../storage/touch-layout-codec';
+import { touchStore } from '../touch-store';
 import { usesSource } from '../../input/devices';
 import { visibleFeatures } from '../../profile/features';
 import { createReactionController } from '../reaction-controller';
@@ -58,7 +57,6 @@ export function buildInput(h: InputInputs): InputGroup {
   // A team match (#3000) reads keys and gamepads by itself (`input/team.ts`); only touch or tilt of its one person comes in on side 0.
   const seats = () => teamMatch(S)?.seats, body = () => (['touch', 'tilt'] as const).filter(d => seats()?.includes(d));
   const inputEnv = { devs, isBot: (i: number) => seats() ? i === 1 || !body().length : isBot(i), twoHumans: () => !seats() && twoHumans(), selection: () => seats() ? body() : effectiveSelection() };
-  const touchStore = createTouchLayoutStore(localStorageKv());
   const inputApi = attachInput({
     env: inputEnv,
     reactionsOn: () => visibleFeatures(S).reactions,

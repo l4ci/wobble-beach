@@ -1,3 +1,4 @@
+import type { TouchEditorHandle } from './touch-editor';
 import { SETTINGS_DEF } from './defs';
 import { zoomPercent, type ZoomBarHandle } from './zoom-bar';
 import type { FullscreenUi } from '../contracts/fullscreen';
@@ -78,6 +79,9 @@ const INPUT = settingCard(
   cardRow({ id: 'r-vib', text: 'screens.settings.haptics', nameId: 'l-vib', control: switchHost('c-vib') }),
   cardRow({ id: 'r-tf', text: 'screens.settings.touchFixed', nameId: 'l-tf', control: switchHost('c-tf') }),
   cardRow({ id: 'r-ta', text: 'screens.settings.touchAutoHide', nameId: 'l-ta', control: switchHost('c-ta') }),
+  cardRow({ id: 'r-tc', hidden: true, text: 'screens.touchEditor.title', nameId: 'l-tc', layout: 'wraps',
+    note: note('id="settings-arrange-note"'),
+    control: '<button id="settings-arrange" type="button" class="btn" aria-labelledby="l-tc settings-arrange" aria-describedby="settings-arrange-note" aria-haspopup="dialog" data-i18n="screens.touchEditor.open"></button>' }),
   '<div class="row card-row" id="r-pad-claim" hidden></div>',
   cardRow({ id: 'r-bindings', text: 'screens.settings.bindings.title', control: '<button id="settings-bindings-toggle" type="button" class="btn" aria-expanded="false" aria-controls="settings-bindings" data-i18n="screens.settings.bindings.toggle"></button>' }),
 ) + '<div class="bind-panel" id="settings-bindings-warn" hidden></div><div id="settings-bindings" hidden></div>';
@@ -148,7 +152,7 @@ export type SettingsAlertsModule = Pick<typeof import('./settings-alerts'), 'mou
  * `zoomBar` opens the zoom bar over the court (#1559); without it the zoom entry stays disabled.
  * `bindings` supplies the Input tab's key and pad bindings panel on that tab's first show; without it the panel stays empty.
  */
-export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: Pick<ZoomBarHandle, 'open'>, bindings?: LazyPart<SettingsBindingsModule>, alerts?: LazyPart<SettingsAlertsModule>): SettingsHandle {
+export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: Pick<ZoomBarHandle, 'open'>, bindings?: LazyPart<SettingsBindingsModule>, alerts?: LazyPart<SettingsAlertsModule>, touchEditor?: Pick<TouchEditorHandle, 'open'>): SettingsHandle {
   const tabs: readonly SettingsTab[] = ctx.cloud?.alerts && alerts ? TABS : TABS.filter(id => id !== 'alerts');
   const el = insertCard(root, SETTINGS_DEF.id, html(tabs));
   const s = ctx.session, a = ctx.actions;
@@ -351,6 +355,11 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // only on devices with touch and only when touch is chosen
     choiceStrip<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); renderSettingsKeepingPlace(); }, 'l-tj');
     for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // like r-tj: only on devices with touch
+    // Own places apply to one person on touch with fixed controls and auto-hide off.
+    const ready = s.touchFixed && !s.touchAutoHide && !ctx.query.twoHumans();
+    $('r-tc').hidden = !touchEditor || !ctx.hasCoarse || !inputs.includes('touch');
+    $<HTMLButtonElement>('settings-arrange').disabled = !ready;
+    $('settings-arrange-note').textContent = t(ready ? 'screens.touchEditor.note' : 'screens.touchEditor.blocked');
     toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-tf' });
     toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-ta' });
     // Multi-switch: each chip on/off
@@ -412,6 +421,9 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   // The settings card closes so the court is visible; Save or Cancel brings it back on the same tab.
   $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();
+  }));
+  $('settings-arrange').addEventListener('click', () => touchEditor?.open(() => ctx.router.show('m-touch'), () => {
+    ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-arrange').focus();
   }));
   $('settings-admin').addEventListener('click', () => { if (ctx.cloud?.admin.view.allowed) ctx.cloud?.admin.open(); });
   function openTab(next: SettingsTab): void {

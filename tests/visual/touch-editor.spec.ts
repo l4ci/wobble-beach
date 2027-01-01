@@ -1,0 +1,152 @@
+/** "Arrange controls" (#3247): the editor behind the touch settings, its refusals, and the places in a match. */
+import { clickTile } from '../support/play-panel';
+import { expect, test, type Locator, type Page } from '../support/test';
+import { seedPage } from './boot-page';
+import { openPlay } from './menu-entry';
+import { PRESETS } from './presets';
+import { expectBooted } from './wait-for-state';
+
+const UPRIGHT = { width: 393, height: 851 }, SIDEWAYS = { width: 851, height: 393 };
+
+async function boot(page: Page, overrides: Record<string, unknown> = {}): Promise<void> {
+  // Seed once per tab: sessionStorage survives reloads, so a reload keeps what the editor saved.
+  await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' }, clear: true }, extra => {
+    const settings = JSON.parse(localStorage.getItem('bv.settings')!);
+    Object.assign(settings, { touchFixed: true, touchAutoHide: false, touchJump: 'button' }, extra);
+    localStorage.setItem('bv.settings', JSON.stringify(settings));
+  }, overrides);
+  await page.setViewportSize(UPRIGHT);
+  await page.goto('/dist/index.html?wbdebug=1');
+  await expectBooted(page);
+}
+
+async function openSettings(page: Page): Promise<void> {
+  await page.click('#settings-button');
+  await page.click('#settings-tab-input');
+}
+async function openEditor(page: Page): Promise<void> {
+  await openSettings(page);
+  await page.click('#settings-arrange');
+  await expect(page.locator('#m-touch')).toBeVisible();
+}
+
+const copy = (page: Page, control: string): Locator => page.locator(`#m-touch [data-te="${control}"]`);
+async function centre(el: Locator): Promise<{ x: number; y: number }> {
+  const box = (await el.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+async function drag(page: Page, el: Locator, x: number, y: number): Promise<void> {
+  const from = await centre(el);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 5 });
+  await page.mouse.up();
+}
+const near = (actual: { x: number; y: number }, expected: { x: number; y: number }): void => {
+  expect(Math.abs(actual.x - expected.x)).toBeLessThan(3);
+  expect(Math.abs(actual.y - expected.y)).toBeLessThan(3);
+};
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.touchLayout.v1') ?? 'null'));
+
+test('a control is dragged, resized and refused on another one @mobile', async ({ page }) => {
+  await boot(page);
+  await openEditor(page);
+  const jump = copy(page, 'jump'), standard = await centre(jump);
+  await expect(copy(page, 'stick')).toBeVisible();
+  await expect(copy(page, 'cross')).toBeHidden();
+
+  await drag(page, jump, 300, 500);
+  near(await centre(jump), { x: 300, y: 500 });
+  await expect(page.locator('#te-tag')).toBeVisible();
+
+  const width = (await jump.boundingBox())!.width;
+  await page.locator('#te-size').fill('150');
+  expect((await jump.boundingBox())!.width).toBeCloseTo(width * 1.5, 0);
+  await page.locator('#te-visibility').fill('25');
+  await expect(jump).toHaveCSS('opacity', '0.25');
+
+  const placed = await centre(jump), stick = await centre(copy(page, 'stick'));
+  await drag(page, jump, stick.x, stick.y);
+  await expect(page.locator('#te-toast')).toHaveClass(/on/);
+  near(await centre(jump), placed);
+  expect(await centre(jump)).not.toEqual(standard);
+});
+
+test('mirror swaps the sides, reset restores, cancel saves nothing @mobile', async ({ page }) => {
+  await boot(page);
+  await openEditor(page);
+  const stick = copy(page, 'stick'), jump = copy(page, 'jump');
+  const before = { stick: await centre(stick), jump: await centre(jump) };
+  await page.click('#te-mirror');
+  near(await centre(stick), { x: UPRIGHT.width - before.stick.x, y: before.stick.y });
+  near(await centre(jump), { x: UPRIGHT.width - before.jump.x, y: before.jump.y });
+  await page.click('#te-reset');
+  near(await centre(stick), before.stick);
+  near(await centre(jump), before.jump);
+  await drag(page, jump, 300, 500);
+  await page.click('#te-cancel');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#settings-arrange')).toBeFocused();
+  expect(await stored(page)).toBeNull();
+});
+
+test('Try answers a finger and saves nothing @mobile', async ({ page }) => {
+  await boot(page);
+  await openEditor(page);
+  await drag(page, copy(page, 'jump'), 300, 500);
+  await page.click('#te-try');
+  await expect(page.locator('.te-bar')).toBeHidden();
+  await page.mouse.move(300, 500);
+  await page.mouse.down();
+  await expect(copy(page, 'jump')).toHaveClass(/pressed/);
+  await page.mouse.up();
+  await expect(copy(page, 'jump')).not.toHaveClass(/pressed/);
+  await page.click('#te-back');
+  await expect(page.locator('.te-bar')).toBeVisible();
+  expect(await stored(page)).toBeNull();
+});
+
+test('Done keeps upright and sideways apart, over a reload and in the match @mobile', async ({ page }) => {
+  await boot(page);
+  await openEditor(page);
+  await drag(page, copy(page, 'jump'), 300, 500);
+  await page.setViewportSize(SIDEWAYS);
+  const sideways = await centre(copy(page, 'jump'));
+  await drag(page, copy(page, 'jump'), 700, 200);
+  await page.setViewportSize(UPRIGHT);
+  near(await centre(copy(page, 'jump')), { x: 300, y: 500 });
+  await page.click('#te-done');
+  expect(Object.keys((await stored(page)).portrait)).toEqual(['jump']);
+  expect(Object.keys((await stored(page)).landscape)).toEqual(['jump']);
+  expect(sideways).not.toEqual({ x: 700, y: 200 });
+
+  await page.reload();
+  await expectBooted(page);
+  await openEditor(page);
+  near(await centre(copy(page, 'jump')), { x: 300, y: 500 });
+  await page.click('#te-cancel');
+  await page.click('#m-settings-back');
+  await openPlay(page);
+  await clickTile(page, '.modebtn[data-mode="bot"]');
+  await page.click('#m-play');
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await expect(page.locator('#jumpbtn')).toBeVisible();
+  near(await centre(page.locator('#jumpbtn')), { x: 300, y: 500 });
+});
+
+test('stick mode "cross" arranges the cross, without a jump button @mobile', async ({ page }) => {
+  await boot(page, { touchJump: 'stick' });
+  await openEditor(page);
+  await expect(copy(page, 'cross')).toBeVisible();
+  await expect(copy(page, 'stick')).toBeHidden();
+  await expect(copy(page, 'jump')).toBeHidden();
+  await drag(page, copy(page, 'cross'), 200, 500);
+  near(await centre(copy(page, 'cross')), { x: 200, y: 500 });
+});
+
+test('with floating controls the entry is off and says why @mobile', async ({ page }) => {
+  await boot(page, { touchFixed: false });
+  await openSettings(page);
+  await expect(page.locator('#settings-arrange')).toBeDisabled();
+  await expect(page.locator('#settings-arrange-note')).not.toBeEmpty();
+});
