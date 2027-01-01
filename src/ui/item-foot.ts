@@ -117,18 +117,21 @@ export function itemBarHtml(v: ItemBarView, ids: ItemBarIds): string {
  */
 export function renderItemBar(bar: HTMLElement, v: ItemBarView | null, ids: ItemBarIds, idle: string): void {
   const scroll = bar.querySelector<HTMLElement>(`#${ids.strip}`)?.scrollLeft ?? 0;
-  const lead = bar.querySelector<HTMLElement>('.rarity-help')!, row = lead.parentElement!;
+  const lead = bar.querySelector<HTMLElement>('.rarity-help');
   const [strip, before, after, earning] = v ? itemBarParts(v, ids)
     : ['', '', `<button type="button" class="primary item-bar-buy" disabled>${esc(idle)}</button>`, ''];
   bar.hidden = false;
   bar.classList.toggle('idle', !v);
   bar.classList.toggle('has-strip', !!v && v.strip !== null);
-  for (const node of [...row.children, ...bar.children]) if (node !== lead && node !== row) node.remove();
-  row.insertAdjacentHTML('beforebegin', strip);
-  lead.insertAdjacentHTML('beforebegin', before);
-  lead.insertAdjacentHTML('afterend', after);
-  row.insertAdjacentHTML('afterend', earning);
-  row.id = (v && ids.row) || '';
+  if (lead) {
+    const row = lead.parentElement!;
+    for (const node of [...row.children, ...bar.children]) if (node !== lead && node !== row) node.remove();
+    row.insertAdjacentHTML('beforebegin', strip);
+    lead.insertAdjacentHTML('beforebegin', before);
+    lead.insertAdjacentHTML('afterend', after);
+    row.insertAdjacentHTML('afterend', earning);
+    row.id = (v && ids.row) || '';
+  } else bar.innerHTML = strip + before + after + earning;   // a DOM double of the unit tests has no elements to keep
   const scrolled = v?.strip !== null ? bar.querySelector<HTMLElement>(`#${ids.strip}`) : null;
   if (scrolled) scrolled.scrollLeft = scroll;
 }
