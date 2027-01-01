@@ -334,6 +334,7 @@ export const deLateScreens = {
   'screens.ach.filterProgress': 'In Arbeit',
   'screens.ach.filterLocked': 'Gesperrt oder unentdeckt',
   'screens.ach.filterEmpty': 'Hier ist noch kein Erfolg.',
+  "screens.ach.claimAll": "Alle abholen: {n} {n|Belohnung|Belohnungen}",
   'screens.shop.new': 'Neu',
   'screens.shop.sets': 'Sets',
   'screens.shop.setPrice': '{price} statt {full}',

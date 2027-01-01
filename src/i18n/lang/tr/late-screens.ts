@@ -339,6 +339,7 @@ export const trLateScreens = {
   "screens.ach.filterProgress": "Devam eden",
   "screens.ach.filterLocked": "Kilitli veya keşfedilmemiş",
   "screens.ach.filterEmpty": "Burada henüz başarım yok.",
+  "screens.ach.claimAll": "Hepsini al: {n} ödül{n||}",
   "screens.shop.new": "Yeni",
   "screens.shop.sets": "Setler",
   "screens.shop.setPrice": "{full} yerine {price}",

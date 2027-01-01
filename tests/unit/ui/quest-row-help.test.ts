@@ -13,8 +13,8 @@ it('a row has one button that opens its help, closed at first, and no help butto
   const row = questLineRow(quest, []);
   expect(row).toContain('data-quest-toggle="q1" aria-expanded="false" aria-controls="quest-more-q1"');
   expect(row).toContain('<div class="quest-more" id="quest-more-q1" hidden><p class="hp-what">');
-  expect(row).toContain('class="quest-info"');
-  expect(row).not.toContain('helpbtn');
+  expect(row).toContain('class="helpbtn quest-info"');
+  expect(row).not.toMatch(/<button[^>]*helpbtn/);   // the "?" is a mark, not a second button (#3255)
 });
 
 it('a finished, saving or ended row has no bar; a saving one says so in words (#3179)', () => {
@@ -54,7 +54,7 @@ it('a press on a row opens its help, a second one closes it, one row at a time (
   };
   const state = { zone: 'UTC', archived: [], daily: { quests: [quest, { ...quest, id: 'q3' }] }, weekly: { quests: [] } };
   const view = { state, status: 'saved', pendingReceiptIds: [] as string[] };
-  const ctx = { session: {}, query: { features: { quests: true } }, quests: { view: () => view } } as unknown as QuestPorts;
+  const ctx = { session: { profiles: [] }, query: { features: { quests: true } }, quests: { view: () => view } } as unknown as QuestPorts;
   const list = mountQuestList(root as unknown as HTMLElement, ctx, { profileId: () => 'p1' });
   list.render();
   const press = (i: number): void => click({ target: buttons[i] });
