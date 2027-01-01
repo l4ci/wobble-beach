@@ -43,10 +43,10 @@ async function world({ keys = true, result = 'ok' }: { keys?: boolean; result?: 
     expect((await call('POST', routePath(ROUTES.friendRequestAccept.path, { publicId: ids.ann! }), 'ben')).statusCode).toBe(204);
     await app.push.idle();
   };
-  const presence = async (as: string) => {
+  const presence = async (as: string, team?: true) => {
     const ws = await app.injectWS('/presence'), inbox: PresenceServerMsg[] = [];
     ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as PresenceServerMsg); });
-    ws.send(JSON.stringify({ t: 'hello', pass: (await call('POST', ROUTES.presencePass.path, as)).json<{ pass: string }>().pass }));
+    ws.send(JSON.stringify({ t: 'hello', pass: (await call('POST', ROUTES.presencePass.path, as)).json<{ pass: string }>().pass, ...(team ? { team } : {}) }));
     await until(() => inbox.some(m => m.t === 'tour-invites'));
     return { ws, inbox, send: (m: object) => ws.send(JSON.stringify(m)), last: <T extends PresenceServerMsg['t']>(t: T) => inbox.filter((m): m is Extract<PresenceServerMsg, { t: T }> => m.t === t).at(-1) };
   };
@@ -206,6 +206,19 @@ describe('3210 triggers', () => {
     expect(ben.last('challenge-offer')!.id).toBe(pending.id);
     ben.send({ t: 'challenge-answer', id: pending.id, accept: true });
     await until(() => !!ben.last('challenge-accepted') && !!ann.last('challenge-accepted'));
+  });
+
+  it('3248 names 2v2 in the message and offers the invite to the game that opens', async () => {
+    const w = await world();
+    await w.befriend(); await w.subscribe('ben');
+    const ann = await w.presence('ann', true);
+    ann.send({ t: 'challenge-send', publicId: w.ids.ben, rules: '3201' });
+    await until(() => !!ann.last('challenge-pending'));
+    await w.app.push.idle();
+    expect(w.sent.map(s => s.payload)).toEqual([{ type: 'invite', title: '2v2 with friends', body: 'Board ann invites you to 2v2.', url: '/#push=invite' }]);
+    const ben = await w.presence('ben', true);
+    await until(() => !!ben.last('challenge-offer'));
+    expect(ben.last('challenge-offer')!.rules).toBe('3201');
   });
 
   it('sends one invite message per pair while the invite to an open game works as before', async () => {

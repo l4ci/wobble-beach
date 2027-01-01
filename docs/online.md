@@ -41,7 +41,7 @@ Quests retain their profile timezone. `eventRulePredicates` supplies deviations 
 
 ## Two against two between two devices (#3000)
 
-Two people play in a room with a code, bots take the other two places. There is no quick match, ranking or tournament. The 2v2 tile in the Online tab of the play panel opens a room, and the other device joins with its link or code.
+Two people play in a room with a code, bots take the other two places. There is no quick match, ranking or tournament. The 2v2 tile in the Online tab of the play panel opens a room, and the other device joins with its link or code. A friend can also be invited with the [friend challenge](accounts.md#friend-challenges-2328) (#3248).
 
 - Rules: `RuleInputs.team.online` holds the places of host and guest (`seats`) and the level of the bots. `parseRules` (`src/net/hello-fields.ts`) takes one set of rules only: this build's team version, the standard moves, one set, no Custom rules. Anything else is refused, never played as one against one. Another build is refused before that.
 - Line-up: after `welcome` and before `start` either side may send `lineup`. From the guest it is a wish for its own place; from the host it is the line-up that holds. A taken place is not given away. The match starts with the last line-up of the host.
@@ -52,7 +52,7 @@ Two people play in a room with a code, bots take the other two places. There is 
 - Corrections in the picture: a wobble on a teammate's head moves with it, so one late input shifts two wobbles, by up to 80 px. With four wobbles an error of up to 100 px blends out over six ticks (two wobbles: 30 px, three ticks), and the step from the preview to the confirmed match blends as well (`src/render/interpolate.ts`).
 - Screen: the status board (`online-status.ts`) shows `src/ui/screens/team-room.ts`, which loads with the first such room. The court is the component of the local set-up (`src/ui/components/team-court.ts`). It always draws the line-up the host sent last, so the guest's own wish appears only once the host has granted it.
 - A rematch keeps the line-up. A new room after the other person left keeps the places and the level.
-- Test: `tests/engines/team-rollback.spec.ts` plays two linked devices with lost and late packets in every engine. `tests/engines/team-room.spec.ts` plays the whole way through the room between two browsers.
+- Test: `tests/engines/team-rollback.spec.ts` plays two linked devices with lost and late packets in every engine. `tests/engines/team-room.spec.ts` plays the whole way through the room between two browsers. The invitation has unit tests only until a screen can send it (`tests/unit/app/challenges.test.ts`, `online-service.test.ts`, `packages/server/test/challenges.test.ts`).
 
 ## Online playtest (#2982)
 

@@ -24,6 +24,17 @@ describe('challenge presence protocol', () => {
     expect(parsePresenceServerMsg(JSON.stringify({ t: 'future-self-state' }))).toBeNull();
   });
 
+  it('3248 parses a team code on send and offer, the team mark of a hello and the message that announces them', () => {
+    const publicId = 'p'.repeat(22);
+    const sent = { t: 'challenge-send', publicId, rules: '3201' };
+    expect(parsePresenceClientMsg(JSON.stringify(sent))).toEqual(sent);
+    const offered = { t: 'challenge-offer', id: 'i'.repeat(64), publicId, expiresAt: Number.MAX_SAFE_INTEGER, serverTime: Number.MAX_SAFE_INTEGER, rules: '3201' };
+    expect(parsePresenceServerMsg(JSON.stringify(offered))).toEqual(offered);
+    for (const hello of [{ t: 'hello', pass: 'p' }, { t: 'hello', pass: 'p', team: true }]) expect(parsePresenceClientMsg(JSON.stringify(hello))).toEqual(hello);
+    expect(parsePresenceClientMsg(JSON.stringify({ t: 'hello', pass: 'p', team: 2 }))).toBeNull();
+    expect(parsePresenceServerMsg('{"t":"challenge-teams"}')).toEqual({ t: 'challenge-teams' });
+  });
+
   it('parses a compact rule selection on a challenge send', () => {
     const message = { t: 'challenge-send', publicId: 'p'.repeat(22), rules: '1020102000200000000' };
     expect(parsePresenceClientMsg(JSON.stringify(message))).toEqual(message);

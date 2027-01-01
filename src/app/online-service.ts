@@ -268,9 +268,9 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const hostShake = (l: PeerLink, rules: RuleInputs, ticket: MatchTicket | null, playlist: WeeklyEventDescriptor | undefined, allowInvite = true): HandshakeHost =>
     hostHandshake({ channel: l.channel, build: d.build(), rules, seed: ticket?.seed ?? newSeed(), daytime: (rules.custom.on ? fixedDaytime(rules.custom.daytime) : undefined) ?? pickDaytime(d.rng), seasons: [...(d.seasons?.() ?? [])], cosmetics: own(), now: d.now, onTeam: lineUpChanged, invite: allowInvite ? inviteOffer() : undefined, playlist, ...(ticket ? { ticket: ticket.id } : {}), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
   /** The guest's handshake of a first link or a rematch; Ranked (paired) admits the server's ticket, every other match joins the host's. */
-  const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor }): HandshakeGuest =>
+  const guestShake = (g: OnlineAttempt, channel: Channel, viaLink: boolean, expect: { rules?: RuleInputs; playlist?: WeeklyEventDescriptor; hostLineUp?: boolean }): HandshakeGuest =>
     guestHandshake({ channel, build: d.build(), cosmetics: own(), now: d.now, onTeam: lineUpChanged, linkJoin: linkJoinOf(viaLink), admit: p => admit(g, p),
-      expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}) });
+      expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}), ...(expect.hostLineUp ? { hostLineUp: true } : {}) });
   /** This page looks for the match of a closed one: for the server that match runs. */
   let returning = false;
   const { attempts, signalLife } = createOnlineSession({
@@ -376,7 +376,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   function fail(g: OnlineAttempt, e: unknown): void {
     if (!g.isCurrent()) return;
-    const spentReservation = g.run(r => r.challengeRules !== null);
+    // Two people who met in a room of two against two (#3248) are in a room like any other.
+    const spentReservation = g.run(r => r.challengeRules !== null && !(r.challengeRules.team && r.hs));
     const event = selected(g);
     const eventExpired = quick.searching && !!event && !eventAdmits(event, 'searching', events.now());
     const verdict = failureVerdict({
@@ -580,8 +581,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
           if (r.report) r.report.negotiated = d.now();
           // A ranked opponent is there: no offer on the card may drop them while the link opens, and a rated search has no second try.
           if (c.quick && c.policy.rated) { stopSearchTicker(); match.conn.apply({ type: 'connecting' }); }
+          // A guest is there: the room is taken, also while the card still shows the wait (#3248).
+          else if (c.role === 'host') match.conn.apply({ type: 'arriving', on: true });
         });
       },
+      onPeerGone: () => g.run(() => { match.conn.apply({ type: 'arriving', on: false }); }),
       onHostAway: on => g.run(() => { match.conn.apply({ type: 'hostAway', on }); }),
       turn, allowTurn, onTurnUnavailable: turnUnavailable, isCurrent: g.isCurrent, onPlaylist: (event, time) => learnPlaylist(g, event, time),
     };
@@ -636,7 +640,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     match.preview({ ...result, playlist: room(g), ...(FRIENDS_CAN_WATCH ? { spectators: chosen() } : {}) });
     match.conn.apply({ type: 'found' });
     showPair(g, l);
-    if (g.run(r => r.challengeRules)) { startHost(g, result, host, l); return; }
+    if (g.run(r => r.challengeRules) && !rules.team) { startHost(g, result, host, l); return; }   // two against two: the host starts (#3248)
     if (!quick.searching) return;
     if (c.background) quick.armAccept(g);   // the player is in a bot match: they decide on the bar
     else {
@@ -656,7 +660,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       if (quick.searching) quick.armWatchdog(g);
       r.link = l; watch(g, l);
       r.inbox = bufferHello(l.channel);
-      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : r.challengeRules ?? (quick.searching ? sought() : undefined) });
+      const guest = guestShake(g, r.inbox.channel, r.viaLink, { playlist: event ?? undefined, rules: event ? eventRuleInputs(event, 'online') : r.challengeRules ?? (quick.searching ? sought() : undefined), hostLineUp: !!r.challengeRules });
       r.hs = { role: 'guest', shake: guest };
       return guest;
     });
@@ -801,13 +805,15 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     },
     challenge(reserved) {
       const accepted = reserved.rules ?? QUICK_RULES;
-      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } }, policy = !reserved.bracket ? UNRATED : reserved.bracket === 'paid' ? BRACKET : BRACKET_UNPAID;
+      const rules: RuleInputs = { ...accepted, mode: 'online', custom: { ...accepted.custom } }, policy = rules.team ? TEAM_ROOM : !reserved.bracket ? UNRATED : reserved.bracket === 'paid' ? BRACKET : BRACKET_UNPAID;
       // A reservation is single-use: neither automatic retries nor the status action may replay it.
       lastStart = null;
       reset();
       const g = attempts.current();
+      // Two against two (#3248): the reserved room is a team room with the host's line-up, and a lost one opens again as such.
+      if (rules.team && reserved.role === 'host') { teamRoom = rules; lastStart = () => api.host(teamRoom ?? rules); }
       // The host says who may watch; in a tournament both players do.
-      g.run(r => { r.challengeRules = rules; if (FRIENDS_CAN_WATCH && (reserved.role === 'host' || reserved.bracket)) r.spectators = d.spectators?.(); });
+      g.run(r => { r.challengeRules = rules; if (FRIENDS_CAN_WATCH && (reserved.role === 'host' || reserved.bracket)) r.spectators = rules.team ? 'none' : d.spectators?.(); });
       if (reserved.role === 'host') {
         match.conn.apply({ type: 'hosting', privateRoom: true, policy });
         match.conn.apply({ type: 'roomCode', code: reserved.code });

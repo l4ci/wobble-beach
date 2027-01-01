@@ -152,7 +152,7 @@ describe('2327 presence service', () => {
     expect(s.m.requests).toEqual([{ method: 'POST', path: '/account/presence/pass', body: null }]);
     const sock = s.sockets[0]!;
     sock.open();
-    expect(sock.sent).toEqual([{ t: 'hello', pass: 'pass-1' }]);
+    expect(sock.sent).toEqual([{ t: 'hello', pass: 'pass-1', team: true }]);
     sock.server({ t: 'friend-state', publicId: ID, state: 'online' });
     expect(s.friends.setPresence).toHaveBeenCalledWith(ID, 'online');
     sock.server({ t: 'request' });
@@ -177,7 +177,7 @@ describe('2327 presence service', () => {
     s.fire();
     await s.flush();
     s.sockets[1]!.open();
-    expect(s.sockets[1]!.sent).toEqual([{ t: 'hello', pass: 'pass-1' }, { t: 'state', state: 'match' }]);
+    expect(s.sockets[1]!.sent).toEqual([{ t: 'hello', pass: 'pass-1', team: true }, { t: 'state', state: 'match' }]);
   });
 
   it('reconnects with doubling backoff up to the cap, and resets it after an open', async () => {

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, ROUTES, parsePresenceClientMsg, type PresencePass } from '@wobble/shared';
+import { PRESENCE_CONNECTIONS_MAX, PRESENCE_MAX_BYTES, ROUTES, decodeTeamChallenge, parsePresenceClientMsg, type PresencePass } from '@wobble/shared';
 import type { DepsOf } from '../app';
 import type { Rooms } from '../rooms';
 import type { TournamentRooms } from '../tournament-rooms';
@@ -59,12 +59,12 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
     /** Whose pass the socket redeemed; null before `hello`. */ owner: { accountId: string; session: string } | null; /** That session signed out. */ over?: true }
   const sockets = new Set<Live>();
   /** The message for a friend whose game is not open (#3210); undefined when that friend gets none. */
-  const awayFriend = async (from: string, publicId: string): Promise<ChallengeAway | undefined> => {
+  const awayFriend = async (from: string, publicId: string, team: boolean): Promise<ChallengeAway | undefined> => {
     const to = await store.accountByPublicId(publicId);
     if (!push || !to || to === from) return undefined;
     const name = (await store.hosts(to, [from])).get(from);
     if (!name?.friend) return undefined;
-    const send = await push.plan(to, { type: 'invite', name: name.name, path: '/#push=invite' }, from);
+    const send = await push.plan(to, { type: 'invite', name: name.name, path: '/#push=invite', ...(team ? { team } : {}) }, from);
     return send ? { account: to, send: () => { void send(); } } : undefined;
   };
   const sweeper = setInterval(() => { presence.sweep(); perConnection.prune(); }, PRESENCE_SWEEP_MS);
@@ -129,6 +129,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
         if (owner === null) { socket.close(4401, 'pass'); return; }
         const { accountId } = owner;
         account = 'pending';
+        conn.team = !!msg.team;
         // From here `dropOtherSessions` finds the socket; a session that ended before is caught by the read below.
         live.owner = owner;
         void Promise.all([store.presence(accountId), sessionLive(owner.session)]).then(([found, signedIn]) => {
@@ -139,6 +140,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
           account = accountId;
           clearTimeout(hello);
           presence.connect({ accountId, ...found }, conn);
+          conn.send({ t: 'challenge-teams' });
           conn.send({ t: 'tour-invites' });
           if (!live.over) watchPass = watch?.pass(accountId, owner.session);
           if (watchPass) conn.send({ t: 'watch-pass', pass: watchPass });
@@ -175,7 +177,7 @@ export function presenceRoutes(app: FastifyInstance, deps: DepsOf<'auth' | 'hash
         const target = msg.t === 'challenge-send' ? presence.accountOf(msg.publicId) : undefined;
         if (msg.t !== 'challenge-send' || !push?.enabled || (target && presence.watching(target))) challenge();
         // The invite limit comes before the reads for a friend who is away.
-        else if (presence.chargeInvite(from, conn)) void awayFriend(from, msg.publicId).then(away => { challenge(away, true); }, () => { challenge(undefined, true); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
+        else if (presence.chargeInvite(from, conn)) void awayFriend(from, msg.publicId, !!decodeTeamChallenge(msg.rules)).then(away => { challenge(away, true); }, () => { challenge(undefined, true); }).catch((e: unknown) => { socketFailed('presence', socket, e); });
       }
     }));
     socket.on('close', () => {

@@ -66,6 +66,8 @@ export interface Rooms {
   hostSeat(code: string): string | undefined;
   /** One account may hold only one room whose initial challenge seats are not both claimed yet. */
   hasChallengeReservation(account: string): boolean;
+  /** The pair of a challenge room may still meet or sits in it: false once one left after both came, or the room is gone. */
+  challengeHeld(code: string): boolean;
   /** `card` is the host's already-sanitized display name and language; rooms made without one have no card. `turnUser` is only a reuse hint, validated when the room pairs. */
   create(member: Member, card?: RoomCard, turnUser?: string, playlist?: EventPlaylist, playtest?: true): CreateResult;
   /**
@@ -262,6 +264,11 @@ export function createRooms({ now, idleMs, randomInt: pick = randomInt, quickKey
         if (room?.challenge && now() < room.challenge.until && Object.keys(room.challenge.initial).length > 0 && room.challenge.accounts.includes(account)) return true;
       }
       return false;
+    },
+    challengeHeld(code) {
+      const room = rooms.get(code);
+      if (!room?.challenge) return false;
+      return Object.keys(room.challenge.initial).length > 0 ? now() < room.challenge.until : !!(room.host && room.guest);
     },
     hostSeat: code => rooms.get(code.toUpperCase())?.seats.host,
     awaitHost(member, ms) {
