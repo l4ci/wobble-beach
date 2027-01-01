@@ -1,3 +1,4 @@
+import type { MenuAction } from '../input/types';
 /** The keyboard side of a result board that opens over the court (#1661, #2240): one frame is `show`, the screen's own updates, `settle`. */
 export interface BoardFocus {
   /** Opens or closes the board; false while it is closed. Closing gives a focus inside back to the opener. */
@@ -5,6 +6,11 @@ export interface BoardFocus {
   /** After the buttons are up to date: the first action takes the focus on open, and from a focused action that went away. */
   settle(): void;
 }
+
+/** The result boards, for a gamepad: over the court no menu is open, so the menu's pad navigation does not run there. */
+const boards: ((action?: MenuAction) => boolean)[] = [];
+/** Whether a result board is on top and takes the pad. With an action: runs it there. */
+export const resultBoardPad = (action?: MenuAction): boolean => boards.some(board => board(action));
 
 /**
  * Modal for the keyboard: Tab and Shift+Tab cycle through the board's actions and the shared toolbar, and a Tab from the page (after a tap
@@ -35,6 +41,17 @@ export function createBoardFocus(el: HTMLElement, ...order: string[]): BoardFocu
     if (at < 0 && active && active !== document.body && active !== document.documentElement) return;
     e.preventDefault();
     focusIn(at < 0 ? ring[e.shiftKey ? ring.length - 1 : 0] : ring[(at + (e.shiftKey ? -1 : 1) + ring.length) % ring.length]);
+  });
+
+  boards.push(action => {
+    if (el.hidden || coveredByLayer()) return false;
+    const ring = actions(), at = ring.indexOf(document.activeElement as HTMLButtonElement);
+    // With no button focused, the first confirm only takes the primary: a jump pressed as the match ends starts no new one,
+    // and the same press may skip the reward bar (#2300).
+    if (action === 'confirm') { if (at < 0) focusIn(ring[0]); else ring[at]!.click(); }
+    else if (action === 'left' || action === 'up') focusIn(ring.at(at < 0 ? 0 : at - 1));
+    else if (action === 'right' || action === 'down') focusIn(ring[(at + 1) % ring.length]);
+    return true;
   });
 
   return {

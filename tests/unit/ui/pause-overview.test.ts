@@ -29,28 +29,28 @@ function fixture(mode: GameMode = '2p', purist = false, lost: ReturnType<PausePo
   const ctx = fakePorts<PausePorts>({ session: { mode, pausedFrom }, actions, padClaim: { lost: () => lost },
     query: { features: { achievements: !purist }, online: { connectionAlive: linkUp }, phase: 'paused', matchOverview: {
       participants: [{ name: '<Anna & Ben>', color: '#f00', difficulty: null }, { name: 'Long Bot', color: '#00f', difficulty: 2 }],
-      maxSets: 5, speedFactor: 1.25, custom: true, customRules: null, pointPlayed: true,
+      maxSets: 5, speedFactor: 1.25, custom: true, customRules: null, pointPlayed: true, points: [7, 5], sets: [0, 0],
     } },
   });
   const screen = mountPause(root as unknown as HTMLElement, ctx);
   return { nodes, markup, screen, ctx, actions };
 }
 afterEach(() => { vi.unstubAllGlobals(); setLang('de'); });
-it('lists the three menu ways in the body, then the close X and the footer with Give up before Resume', () => {
+it('lists Continue first, then the three menu ways, Give up and the close X', () => {
   const f = fixture();
   const order = [...f.markup.matchAll(/<button[^>]*id="([^"]+)"/g)].map(m => m[1]);
-  expect(order).toEqual(['p-settings', 'p-stats', 'p-quests', 'p-who-0', 'p-who-1', 'p-who-back', 'p-close', 'p-main', 'p-resume']);
+  expect(order).toEqual(['p-resume', 'p-settings', 'p-stats', 'p-quests', 'p-main', 'p-who-0', 'p-who-1', 'p-who-back', 'p-close']);
   f.nodes.get('p-settings')!.click();
   expect(f.actions.showSettings).toHaveBeenCalledOnce();
 });
-it('is a narrow board on the overlay host: own ribbon, the X, Give up red on the left of the primary Resume', () => {
+it('is a narrow board on the overlay host: own ribbon, the X, a primary Resume, Give up as a quiet link, no footer', () => {
   const f = fixture();
   expect(f.markup).toMatch(/^\s*<div id="m-pause" class="board-host" hidden>\s*<section class="board narrow" role="dialog" aria-labelledby="m-pause-title">/);
   expect(f.markup).toContain('<h1 id="m-pause-title" data-i18n="menu.pause.title" data-fit></h1>');
   expect(f.markup).toMatch(/<button id="p-close" class="pclose" type="button"><span class="x-label" data-i18n="menu.pause.resume"/);
-  const footer = f.markup.slice(f.markup.indexOf('<div class="actions board-foot">'));
-  expect(footer).toMatch(/<div class="left"><button[^>]*id="p-main"[^>]*class="danger"/);
-  expect(footer).toMatch(/<button[^>]*id="p-resume"[^>]*class="primary"/);
+  expect(f.markup).not.toContain('board-foot');
+  expect(f.markup).toMatch(/<button id="p-resume" class="btn primary"/);
+  expect(f.markup).toMatch(/<button id="p-main" class="pause-quiet"/);
   f.nodes.get('p-close')!.click();
   expect(f.actions.resumeGame).toHaveBeenCalledOnce();
   expect(f.actions.toMainMenu).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ it('replaces setup with a read-only semantic overview', () => {
   f.screen.render();
   const html = f.nodes.get('p-overview')!.innerHTML;
   expect(html).toContain('&lt;Anna &amp; Ben&gt;');
-  expect(html).toContain('vs');
+  expect(html).toContain('class="pause-score"');
   expect(html).toContain('Best of 5');
   expect(html).toContain('Turbo · bis 10');
   expect(html).toContain('Schwer');
@@ -300,6 +300,12 @@ describe('give up', () => {
   });
 });
 
+it('shows both players with the points of the set being played, and the sets of a longer match (#3259)', () => {
+  const view = fixture().ctx.query.matchOverview;
+  expect(overviewHtml({ ...view, maxSets: 1 })).toContain('<span class="pause-score">7 : 5</span>');
+  setLang('de');
+  expect(overviewHtml({ ...view, maxSets: 3, sets: [1, 0] })).toContain('<span class="pause-score">7 : 5<small>Sätze · 1:0</small></span>');
+});
 it('translates facts each render without changing names or labelling Custom as Turbo', () => {
   const f = fixture();
   setLang('en');
