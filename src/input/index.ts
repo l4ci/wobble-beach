@@ -40,8 +40,7 @@ export function attachInput(rawHost: InputHost): InputApi {
   function resetAll(): void { for (const source of Object.keys(sources) as (keyof typeof sources)[]) resetSource(source); }
   core.resetAll = resetAll;
   function refresh(): void {
-    core.places!.sync();
-    if (host.menuOpen()) { resetAll(); team?.clear(); st.syncLayout(false); core.moves?.sync(false); return; }
+    if (host.menuOpen()) { resetAll(); team?.clear(); st.syncLayout(false); core.moves?.sync(false); core.places!.sync(); return; }
     // Match over (#580): players cannot move any more, so only the touch controls go; other sources stay armed for rematch keys.
     const over = host.phase() === 'over';
     if (over) resetSource('touch');
@@ -54,6 +53,7 @@ export function attachInput(rawHost: InputHost): InputApi {
     }
     st.syncLayout(!over && usesSource(host.env, 0, 'touch') && !host.env.twoHumans());
     core.moves?.sync(!over);
+    core.places!.sync();
   }
   return {
     sample() { refresh(); const frames = sampleSources(sources); const pair = core.moves?.sample(frames) ?? frames; return team?.sample(pair) ?? pair; },

@@ -1,4 +1,4 @@
-import { pickTarget, placeCentre, screenShape, type Screen, type Target, type TouchControl, type TouchLayout } from '../config/touch-layout';
+import { pickTarget, placeCentre, screenShape, tooClose, type Screen, type Target, type TouchControl, type TouchLayout, type TouchPlace } from '../config/touch-layout';
 import { usesSource } from './devices';
 import type { ControlHit } from './pointer-model';
 import type { InputHost, TouchPlaces } from './types';
@@ -31,22 +31,50 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
   let applied = '', appliedLayout: TouchLayout | undefined;
   addEventListener('resize', () => { applied = ''; });
 
+  /** Every control that can have a place of its own, with the element that draws it. */
+  const controls = (): [TouchControl, string][] => [[cross() ? 'cross' : 'stick', 'stick'], ['jump', 'jumpbtn'], ['crouch', 'crouchbtn'], ['react', 'react-btn']];
+  /** Which of them are drawn: a control that appears may stand where a saved one is. */
+  const drawn = (): string => {
+    const has = (id: string, name: string): string => document.getElementById(id)?.classList.contains(name) ? '1' : '0';
+    return has('stick', 'idle') + has('jumpbtn', 'idle') + has('crouchbtn', 'show') + (document.getElementById('react-btn')?.hidden ? '0' : '1');
+  };
+
+  function put(id: string, control: TouchControl, place: TouchPlace | undefined, screen: () => Screen): void {
+    const el = document.getElementById(id);
+    el?.classList.toggle('tp-placed', !!place);
+    if (!el || !place) return;
+    const c = placeCentre(control, place, screen());
+    el.style.setProperty('--tp-x', `${c.x}px`); el.style.setProperty('--tp-y', `${c.y}px`);
+    el.style.setProperty('--tp-k', `${place.s / 100}`); el.style.setProperty('--tp-o', `${place.o / 100}`);
+  }
+
+  /** Whether a placed control covers another one or the Menu button, as they are drawn now. */
+  function covered(placed: ReadonlySet<string>): boolean {
+    const all = [...controls().map(([control, id]) => ({ id, shape: control === 'cross' ? 'cross' as const : 'capsule' as const })), { id: 'menubtn', shape: 'capsule' as const }]
+      .flatMap(({ id, shape }) => {
+        const box = document.getElementById(id)?.getBoundingClientRect?.();
+        return box?.width ? [{ id, shape, box }] : [];
+      });
+    return all.some((a, i) => all.slice(i + 1).some(b => (placed.has(a.id) || placed.has(b.id)) && tooClose(a, b)));
+  }
+
   function apply(layout: TouchLayout | undefined): void {
     const w = innerWidth, h = innerHeight, places = layout?.[screenShape(w, h)];
-    let screen: Screen | null = null;
-    const own = (control: TouchControl, id: string): boolean => {
-      const el = document.getElementById(id), place = places?.[control];
-      el?.classList.toggle('tp-placed', !!place);
-      if (!el || !place) return false;
-      const c = placeCentre(control, place, screen ??= { w, h, inset: readInsets() });
-      el.style.setProperty('--tp-x', `${c.x}px`); el.style.setProperty('--tp-y', `${c.y}px`);
-      el.style.setProperty('--tp-k', `${place.s / 100}`); el.style.setProperty('--tp-o', `${place.o / 100}`);
-      return true;
-    };
+    let held: Screen | null = null;
+    const screen = (): Screen => held ??= { w, h, inset: readInsets() };
+    const placed = new Set<string>();
+    for (const [control, id] of controls()) {
+      put(id, control, places?.[control], screen);
+      if (places?.[control]) placed.add(id);
+    }
+    // A smaller window can push two saved places together: this window shows the standard places, the saved data stays.
+    if (placed.size && covered(placed)) {
+      for (const [control, id] of controls()) put(id, control, undefined, screen);
+      placed.clear();
+    }
     const root = document.documentElement?.classList;
-    root?.toggle('tp-own-move', own(cross() ? 'cross' : 'stick', 'stick'));
-    root?.toggle('tp-own-jump', own('jump', 'jumpbtn'));
-    own('crouch', 'crouchbtn'); own('react', 'react-btn');
+    root?.toggle('tp-own-move', placed.has('stick'));
+    root?.toggle('tp-own-jump', placed.has('jumpbtn'));
   }
 
   return {
@@ -59,8 +87,7 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
       const on = active() && usesSource(host.env, 0, 'touch');
       document.documentElement?.classList.toggle('touch-places', on);
       const layout = on ? host.touchPlaces?.() : undefined;
-      // The crouch button is built on its first show, so its arrival counts as a change.
-      const now = `${on} ${innerWidth}x${innerHeight} ${cross()} ${!!document.getElementById('crouchbtn')}`;
+      const now = `${on} ${innerWidth}x${innerHeight} ${cross()} ${layout ? drawn() : ''}`;
       if (now === applied && layout === appliedLayout) return;
       applied = now; appliedLayout = layout;
       apply(layout);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceTo, pickTarget, placeAt, placeCentre, screenShape, type Screen, type Target } from '../../../src/config/touch-layout';
+import { distanceTo, pickTarget, placeAt, placeCentre, screenShape, tooClose, type Screen, type Target } from '../../../src/config/touch-layout';
 
 const screen: Screen = { w: 844, h: 390, inset: { l: 47, r: 47, t: 0, b: 21 } };
 const place = { h: 'l', v: 'b', x: 100, y: 100, s: 100, o: 100 } as const;
@@ -42,5 +42,20 @@ describe('hit areas (#3247)', () => {
     expect(pickTarget(99, 45, [jump, near])).toBe('move');
     expect(pickTarget(100, 45, [jump])).toBe('jump');
     expect(pickTarget(101, 45, [jump])).toBeNull();
+  });
+});
+
+describe('overlap of two controls (#3247)', () => {
+  const round = (left: number, top: number, width = 90, height = width) => ({ shape: 'capsule' as const, box: { left, top, width, height } });
+  const cross = { shape: 'cross' as const, box: { left: 0, top: 0, width: 156, height: 156 } };
+  it('compares circles and pills by their rim, with 2px to spare', () => {
+    expect(tooClose(round(0, 0), round(91, 0))).toBe(true);
+    expect(tooClose(round(0, 0), round(92, 0))).toBe(false);
+    expect(tooClose(round(0, 0), round(70, 70))).toBe(false);   // their boxes overlap, the circles do not
+    expect(tooClose(round(0, 0, 170, 84), round(40, 40))).toBe(true);
+  });
+  it('lets a button stand in a free corner of the cross, not on an arm', () => {
+    expect(tooClose(cross, round(112, 112, 48))).toBe(false);
+    expect(tooClose(cross, round(54, 140, 48))).toBe(true);
   });
 });

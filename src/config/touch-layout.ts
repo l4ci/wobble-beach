@@ -53,18 +53,9 @@ export function placeAt(control: TouchControl, x: number, y: number, s: number, 
 export interface Box { left: number; top: number; width: number; height: number }
 export interface Target<T> { as: T; box: Box; shape: 'capsule' | 'cross' }
 
-const toRect = (x: number, y: number, cx: number, cy: number, w: number, h: number): number =>
-  Math.hypot(Math.max(0, Math.abs(x - cx) - w / 2), Math.max(0, Math.abs(y - cy) - h / 2));
-
-/** Distance from a point to the drawn shape, 0 inside: a circle or pill, or the two arms of the cross. */
-export function distanceTo(x: number, y: number, { box, shape }: { box: Box; shape: 'capsule' | 'cross' }): number {
-  const { width: w, height: h } = box, cx = box.left + w / 2, cy = box.top + h / 2;
-  if (shape === 'cross') {
-    const long = w * 150 / 156, arm = w * 54 / 156;
-    return Math.min(toRect(x, y, cx, cy, long, arm), toRect(x, y, cx, cy, arm, long));
-  }
-  const r = Math.min(w, h) / 2;
-  return Math.max(0, toRect(x, y, cx, cy, w - 2 * r, h - 2 * r) - r);
+/** Distance from a point to the drawn shape, 0 inside. */
+export function distanceTo(x: number, y: number, drawn: Pick<Target<unknown>, 'box' | 'shape'>): number {
+  return Math.min(...parts(drawn).map(p => Math.max(0, Math.hypot(Math.max(0, Math.abs(x - p.cx) - p.w / 2), Math.max(0, Math.abs(y - p.cy) - p.h / 2)) - p.r)));
 }
 
 /** The nearest target within the slop, else null. */
@@ -75,4 +66,25 @@ export function pickTarget<T>(x: number, y: number, targets: readonly Target<T>[
     if (d <= dist) { best = target.as; dist = d; }
   }
   return best;
+}
+
+/** Least free space between two drawn controls. */
+const GAP = 2;
+
+/** A drawn shape as rectangles with a round rim: one for a circle or pill, the two arms for the cross. */
+function parts({ box, shape }: { box: Box; shape: Target<unknown>['shape'] }): { cx: number; cy: number; w: number; h: number; r: number }[] {
+  const { width: w, height: h } = box, cx = box.left + w / 2, cy = box.top + h / 2;
+  if (shape === 'cross') {
+    const long = w * 150 / 156, arm = w * 54 / 156;
+    return [{ cx, cy, w: long, h: arm, r: 0 }, { cx, cy, w: arm, h: long, r: 0 }];
+  }
+  const r = Math.min(w, h) / 2;
+  return [{ cx, cy, w: w - 2 * r, h: h - 2 * r, r }];
+}
+
+type Drawn = Pick<Target<unknown>, 'box' | 'shape'>;
+/** Whether two drawn controls overlap: the one check for the editor and for saved places on another window. */
+export function tooClose(a: Drawn, b: Drawn): boolean {
+  return parts(a).some(p => parts(b).some(q => Math.hypot(
+    Math.max(0, Math.abs(p.cx - q.cx) - (p.w + q.w) / 2), Math.max(0, Math.abs(p.cy - q.cy) - (p.h + q.h) / 2)) < p.r + q.r + GAP));
 }
