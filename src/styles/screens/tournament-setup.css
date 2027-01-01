@@ -1,0 +1,21 @@
+/* Tournament setup uses the shared board and player-card factory (#1620). */
+.cardwrap:has(> #m-tour:not([hidden])){width:min(980px,100%)}
+#m-tour .hint{margin:0 0 var(--space-3);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",sans-serif}
+#m-tour #t-pills{justify-content:flex-start;margin:var(--space-2) 0 0}
+#m-tour .fold{margin:0 0 var(--space-3)}
+#m-tour .fold-body > .rule-set .menu-card{margin:0}
+/* The card of one player: the board title names the player, Remove stands in its foot. */
+#m-tour .player-pop{position:fixed}
+#m-tour .player-pop .board{max-height:100%}
+#m-tour .player-pop .slot{max-width:none;padding:0;border:0;background:none;box-shadow:none}
+#m-tour .player-pop .slot .sh{display:none}
+#m-tour .player-pop .board-foot[hidden]{display:none}
+#m-tour .player-pop .board-foot .rm{margin:0;opacity:1}
+#m-tour .actions{justify-content:flex-end}
+/* With Custom on (#1667): "Change rules" under the pill line, and the hint that a short run pays no tournament prize. */
+#m-tour .t-rules-more{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 0}
+#m-tour .t-rules-more[hidden]{display:none}
+#m-tour :is(#t-award-hint,#t-noprize){margin:0 0 var(--space-3);text-wrap:pretty}
+/* The rules popup: the pause board (board.ts look, narrow) on the shared popup dim over the whole screen; its body scrolls. */
+#m-tour .rules-pop{position:fixed}
+#m-tour .rules-pop .board{max-height:100%}

@@ -1,3 +1,4 @@
+import '../../styles/screens/tournament-setup.css';
 import { TOURNAMENT_SETUP_DEF } from './defs';
 import { tournamentPlayers } from './tournament-setup-model';
 import type { DevicePorts, SessionQuery, SessionView, UiActions } from '../context';
