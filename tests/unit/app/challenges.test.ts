@@ -3,6 +3,8 @@ import { encodeChallengeRules, type ChallengeClientMsg } from '@wobble/shared/pr
 import { QUICK_RULES, type RuleInputs } from '../../../src/config/rules';
 import { createChallenges, waitingRoom, type WaitingRoom } from '../../../src/app/challenges';
 import { teamRoomRules } from '../../../src/game/team-match';
+import { guestHandshake, hostHandshake } from '../../../src/net/handshake';
+import { fakeLink } from '../net/fake-channel';
 import type { FriendsView } from '../../../src/ui/contracts/friends';
 
 const ID = 'AbCdEfGhIjKlMnOpQrStUv';
@@ -59,6 +61,26 @@ describe('3248 invitations to two against two and from a room', () => {
     r.room({ code: 'ROOM', rules: teamRoomRules(0, [2, 3]) });
     r.accepted();
     expect(r.start).toHaveBeenCalledExactlyOnceWith({ code: 'WXYZ', seat: 'seat', role: 'host', rules: teamRoomRules(0, [2, 3]) });
+  });
+
+  it('a host and a guest agree when the room still holds values that Custom off leaves unused', async () => {
+    const stale: RuleInputs = { ...QUICK_RULES, custom: { ...QUICK_RULES.custom, speed: 1.25 } };
+    const host = inRoom(stale), guest = rig();
+    host.service.invite(ID); host.pending(); host.accepted();
+    guest.service.connected(true);
+    const sent = host.sent[0] as Extract<ChallengeClientMsg, { t: 'challenge-send' }>;
+    guest.service.receive({ t: 'challenge-offer', id: 'send-1', publicId: ID, expiresAt: 20_000, serverTime: 0, ...(sent.rules === undefined ? {} : { rules: sent.rules }) });
+    guest.service.accept();
+    guest.service.receive({ t: 'challenge-accepted', id: 'send-1', code: 'WXYZ', role: 'guest', seat: 'seat' });
+    const played = (start: typeof guest.start) => (start.mock.calls[0]![0] as { rules: RuleInputs }).rules;
+    const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0 }), cosmetics = { name: 'Ada', color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null };
+    const shake = hostHandshake({ channel: link.ends[0], build: 'b', rules: played(host.start), seed: 5, daytime: 'noon', seasons: [], cosmetics, now: () => 0 });
+    const joined = guestHandshake({ channel: link.ends[1], build: 'b', cosmetics, expectRules: played(guest.start), hostLineUp: true });
+    const errors: unknown[] = [];
+    for (const p of [shake.result, joined.preview, joined.started]) p.catch(e => { errors.push(e); });
+    for (let i = 0; i < 20; i++) { link.advance(); await Promise.resolve(); await Promise.resolve(); }
+    expect(errors).toEqual([]);
+    await expect(shake.result).resolves.toMatchObject({ rules: played(guest.start) });
   });
 
   it('uses the rules of a one against one room', () => {

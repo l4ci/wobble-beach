@@ -11,7 +11,7 @@ export interface ChallengeRoom { code: string; seat: string; role: 'host' | 'gue
 export interface WaitingRoom { code: string; rules: RuleInputs }
 /** The room a friend can be invited into (#3248): by a code, still empty. A playtest or event room has rules a challenge does not carry. */
 export function waitingRoom({ conn, rules, playlist }: Pick<OnlineView, 'conn' | 'rules' | 'playlist'>): WaitingRoom | null {
-  if (conn.phase !== 'waiting' || conn.role !== 'host' || conn.quick || conn.privateRoom || !conn.code) return null;
+  if (conn.phase !== 'waiting' || conn.role !== 'host' || conn.quick || conn.privateRoom || conn.arriving || !conn.code) return null;
   return playlist || (rules.moves !== undefined && !rules.team) ? null : { code: conn.code, rules };
 }
 export interface ChallengeDeps {
@@ -223,10 +223,12 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
           if (message.id !== id || !active()) return;
           if (!available()) { end('busy'); return; }
           if (!rules) { end('unavailable'); return; }
-          // From a room: its rules as they are now (the line-up may have changed). A room somebody else took meanwhile keeps them.
+          // From a room: a room somebody else took meanwhile keeps them. Only a team room's line-up may have changed since the send;
+          // everything else is what the guest was told, not the room's raw values.
           const room = from === null ? null : stillWaiting();
           if (from !== null && !room) { end('idle'); return; }
-          const acceptedRules = copyRules(room?.rules ?? rules);
+          const line = room?.rules.team?.online;
+          const acceptedRules = copyRules(line ? teamRoomRules(line.level, line.seats) : rules);
           end('accepted');
           d.start({ code: message.code, seat: message.seat, role: message.role, rules: acceptedRules });
           return;
