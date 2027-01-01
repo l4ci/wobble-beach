@@ -258,8 +258,8 @@ for (const locale of ['de-DE', 'en-US', 'es-ES', 'it-IT', 'pl-PL', 'fr-FR', 'tr-
         await pickTab(page, 'head-top');
         await page.locator('#inv-grid .locked .inv-main').first().click();
         const head = await page.evaluate(() => {
-          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], r('#inv-back')], bar = [r('#inv-vbar'), r('.rarity-filter-trigger'), r('#inv-no'), r('#inv-buy')];
-          return { head: order.slice(1).map((b, i) => Math.round(b.left - order[i]!.right - (ribbon.width && i < 2 ? 16 * ribbon.height / 44 : 0))), bar: bar.slice(1).map((b, i) => Math.round(b.left - bar[i]!.right)), strip: bar[0]!.width, end: r('#cardwrap').right - bar[3]!.right };
+          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], r('#inv-back')], strip = r('#inv-vbar'), buy = r('#inv-buy'), /* a narrow side panel gives the colours their own line (#3262) */ bar = [r('.rarity-filter-trigger'), ...strip.bottom > buy.top ? [strip] : [], r('#inv-no'), buy];
+          return { head: order.slice(1).map((b, i) => Math.round(b.left - order[i]!.right - (ribbon.width && i < 2 ? 16 * ribbon.height / 44 : 0))), bar: bar.slice(1).map((b, i) => Math.round(b.left - bar[i]!.right)), end: r('#cardwrap').right - buy.right };
         });
         for (const gap of [...head.head, ...head.bar]) expect(gap, `${width}x${height} ${JSON.stringify(head)}`).toBeGreaterThanOrEqual(0);
         expect(head.end).toBeGreaterThan(0);

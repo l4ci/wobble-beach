@@ -12,7 +12,8 @@ async function open(page: Page, width: number, height: number): Promise<void> {
   await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 }
 /** The beach the lowered sheet leaves free (#2934): half the room inside the safe area less 146px, 44 % on a tablet, never under 186px. */
-const beach = (width: number, height: number, inset = 0) => Math.max(186, width >= 600 ? (height - inset) * 0.44 : (height - inset) / 2 - 146);
+// Under 560px the beach gives up room for the colour line of the footer (#3262).
+const beach = (width: number, height: number, inset = 0) => height <= 560 ? 134 : Math.max(186, width >= 600 ? (height - inset) * 0.44 : (height - inset) / 2 - 146);
 const box = (page: Page, selector: string) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; });
 
 test('portrait: a bottom sheet with sand fill; gold, arrow and X on its edge, the filter in the footer; the scene is not dimmed', async ({ page }) => {
@@ -222,7 +223,7 @@ test('front display of the iPhone Duo: the lowered sheet uses the full width, an
 // caption (name, rarity, price) stands above the buttons for every content type, so the bar has one height with and without colours.
 const STRIP_KINDS = ['worn', 'owned', 'lock-price', 'level-lock'] as const;
 const footHeight = async (page: Page, selector: string) => Math.round((await box(page, selector)).h);
-test('one footer height with and without the colour strip, the same on showcase tabs; the strip scrolls and shows the picked colour', async ({ page }) => {
+test('one footer height for every colour state, the same on showcase tabs; the strip has its own line and shows the picked colour', async ({ page }) => {
   await page.setViewportSize({ width: 386, height: 534 });
   const withStrip: number[] = [];
   for (const kind of STRIP_KINDS) {
@@ -230,7 +231,7 @@ test('one footer height with and without the colour strip, the same on showcase 
     withStrip.push(await footHeight(page, '.inv-foot'));
   }
   expect(new Set(withStrip).size, `strip footer heights ${STRIP_KINDS.map((k, i) => `${k} ${withStrip[i]}`).join(', ')}`).toBe(1);
-  expect(withStrip[0], 'with the strip: caption plus one row of 44px targets (#2934)').toBe(90);
+  expect(withStrip[0], 'with the strip: caption, the colours on their own line and the buttons (#3262)').toBe(142);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'purchase-386x534');
   const plain = await footHeight(page, '.inv-foot');
   expect(plain, 'without the strip: the same caption above the buttons').toBe(90);
@@ -239,13 +240,13 @@ test('one footer height with and without the colour strip, the same on showcase 
     await openVerifiedFrame(page, 'item-bar', state);
     expect(await footHeight(page, '#inv-foot'), state).toBe(height);
   }
-  // A part with colours keeps one full row of items above its caption and its one row (the wardrobe shows no season, #1764).
+  // A part with colours keeps one full row of items above its caption and its two rows (the wardrobe shows no season, #1764).
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'owned-386x534');
   const colours = await page.evaluate(() => {
     const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = r('#m-inventory'), grid = r('#inv-grid'), foot = r('.inv-foot'), tile = r('#inv-grid .inv-tile');
     return { foot: Math.round(foot.height), rowShows: tile.top >= Math.max(card.top, grid.top) - 0.5 && tile.bottom <= foot.top + 0.5,
-      oneRow: Math.abs(r('#inv-buy').top + r('#inv-buy').height / 2 - (r('#inv-vbar').top + r('#inv-vbar').height / 2)) < 2,
+      ownLine: r('#inv-vbar').bottom <= r('#inv-buy').top + 0.5,
       // The bar stays a real box (catalog.spec.ts screenshots it, sizeGrid reads its offsetHeight) and holds the price and both buttons.
       barHolds: (() => { const bar = r('#inv-buybar'); return bar.width > 0 && bar.height > 0 && ['#inv-buy-price', '#inv-buy', '#inv-no'].every(s => {
         const e = r(s); return e.left >= bar.left - 0.5 && e.right <= bar.right + 0.5 && e.top >= bar.top - 0.5 && e.bottom <= bar.bottom + 0.5; }); })(),
@@ -254,18 +255,17 @@ test('one footer height with and without the colour strip, the same on showcase 
   });
   expect(colours.barHolds, '#inv-buybar is a box around the price and both buttons').toBe(true);
   expect(colours.swatchTaps, 'a tap on a swatch reaches it through the bar').toBe(true);
-  expect(colours.foot, 'the footer of a part with colours: caption plus one row').toBe(90);
+  expect(colours.foot, 'the footer of a part with colours: caption plus two rows').toBe(142);
   expect(colours.rowShows, 'one full row of items above the footer').toBe(true);
-  expect(colours.oneRow, 'the strip and the buttons share one row').toBe(true);
+  expect(colours.ownLine, 'the colours stand on their own line above the buttons').toBe(true);
   await openVerifiedFrame(page, 'wardrobe-foot-line', 'level-lock-386x534');
   const strip = await page.locator('#inv-vbar').evaluate(el => {
-    const row = el.getBoundingClientRect(), on = el.querySelector('.inv-sw.on')!.getBoundingClientRect();
-    return { scrolls: el.scrollWidth > el.clientWidth, fade: el.getAttribute('data-fade') ?? '', inView: on.left >= row.left && on.right <= row.right, overflowX: getComputedStyle(el).overflowX };
+    const row = el.getBoundingClientRect(), seen = [...el.querySelectorAll('.inv-sw')].filter(sw => { const b = sw.getBoundingClientRect(); return b.left >= row.left - 0.5 && b.right <= row.right + 0.5; });
+    return { seen: seen.length, picked: seen.some(sw => sw.classList.contains('on')), overflowX: getComputedStyle(el).overflowX };
   });
   expect(strip.overflowX).toBe('auto');
-  expect(strip.scrolls, 'the strip holds more colours than it shows').toBe(true);
-  expect(strip.fade, 'an edge fade marks the hidden colours').toMatch(/[lr]/);
-  expect(strip.inView, 'the picked colour is in view').toBe(true);
+  expect(strip.seen, 'at least three colours in view (#3262)').toBeGreaterThanOrEqual(3);
+  expect(strip.picked, 'the picked colour is in view').toBe(true);
 });
 
 // #1682: a part with colours names its item and rarity too, as a colour, a ball and a part without colours do.
@@ -291,7 +291,7 @@ test('320x568 in German (long labels): every footer state keeps its content heig
         return { one: r.height <= 50 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
       }),
     }));
-    expect(f.foot, `${kind}: footer height`).toBe(90);
+    expect(f.foot, `${kind}: footer height`).toBe(kind === 'purchase' ? 90 : 142);
     expect(f.buttons, `${kind}: buttons in one line and on screen`).toEqual([{ one: true, inside: true }, { one: true, inside: true }]);
   }
 });

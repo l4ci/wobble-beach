@@ -11,6 +11,9 @@
     #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{display:none}
   }
   @media (orientation:portrait) and (min-width:600px){#menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap{--inv-beach:44%}}
+  /* A very short window (the iPhone Duo in the browser, 534px): the colours have their own footer line (#3262), so the lowered sheet takes
+     more of the beach and still shows one full row of items. One height for every tab, so nothing jumps. */
+  @media (orientation:portrait) and (max-height:560px){#menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-beach:134px}}
   @media (orientation:portrait) and (max-height:599px){#menu:has(#m-inventory.inv-tall:not([hidden])) .cardwrap{--inv-beach:26px}}
   @media (prefers-reduced-motion:reduce){#menu:has(#m-inventory:not([hidden])) .cardwrap{transition:none}}
   /* Upright (#2934): gold, arrow and X in one line on the sheet's edge, 44px targets. A drag of that line pulls the sheet. */
