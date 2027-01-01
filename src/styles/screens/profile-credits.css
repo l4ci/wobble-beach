@@ -172,7 +172,8 @@
   .cardwrap > .cv > .item-bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto var(--item-bar-row)}
   /* Footer heights (#3262): the shared footer rule gives the button its height; 48px rows, except on a low window. Beside colours the button,
      which names the price, is narrow with two lines, and a Cancel that only holds its place gives it its room. */
-  .cv > .has-strip > .actions .primary{min-width:0;max-width:7.5em;padding-inline:8px;line-height:1.1}
+  .cardwrap > .cv > .item-bar > .item-bar-row.actions .primary{min-width:0}   /* the shared minimum would overrule the widths here */
+  .cv > .has-strip > .actions .primary{max-width:7.5em;padding-inline:8px;line-height:1.1}
   @media (min-height:451px){.cardwrap > .cv > .item-bar{--item-bar-row:48px}}
   .has-strip .item-bar-cancel[style]{display:none}
   .cardwrap > .cv > .item-bar:not(:has(.item-bar-cancel)){grid-template-columns:minmax(0,1fr) auto}
