@@ -67,7 +67,8 @@ for (const [width, height] of SIZES) for (const [id, state, row, open] of [...RU
   test(`${id} keeps its tabs in view at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openVerifiedFrame(page, id, state, 'noon', { locale: 'en' });
-    if (open) await page.locator(open).click();
+    // The rules of the match setup stand folded (#3257).
+    if (open) { await page.locator('#m-rules-head').click(); await page.locator(open).click(); }
     await page.locator(`${row} [role=tab]`).first().click();
     for (const input of INPUTS) await test.step(input, () => walk(page, row, input));
   });

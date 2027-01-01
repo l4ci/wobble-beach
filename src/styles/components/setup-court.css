@@ -1,0 +1,9 @@
+/* The court of the match setup (src/ui/components/setup-court.ts, #3257): the left player, the net, the right player. */
+.setup-court{--fig:96px;height:150px;margin:0 0 var(--space-2);border:3px solid var(--ink);border-radius:var(--card-corner)}
+.setup-court .beach-figure{bottom:12px}
+.setup-court .beach-figure:nth-child(2){left:calc(25% - var(--fig) * .46)}
+.setup-court .beach-figure:nth-child(3){right:calc(25% - var(--fig) * .46)}
+.setup-net{position:absolute;left:calc(50% - 4px);bottom:12px;width:8px;height:52%;box-sizing:border-box;border:2px solid #4b5366;border-radius:4px;background:linear-gradient(#a9b1bf 0 8%,#d34330 8% 18%,#a9b1bf 18%)}
+@media (max-height:600px){.setup-court{--fig:68px;height:104px}}
+/* A phone sideways: the names below say who plays, and the rules line stays in view. */
+@media (max-height:450px){#m-court{display:none}}

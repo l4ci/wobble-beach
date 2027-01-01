@@ -28,6 +28,7 @@ test('settings return preserves Play, unfinished setup and tournament bracket @d
   await openPlay(page); await finishAnimations(page);
   await settingsRoundTrip(page, '#m-sub');
   await clickTile(page, '.modebtn[data-mode="bot"]'); await finishAnimations(page);
+  await page.locator('#m-rules-head').click();
   await page.locator('#c-sets button').last().click();
   const format = await page.locator('#c-sets [aria-pressed=true]').textContent();
   await settingsRoundTrip(page, '#m-step2');
@@ -103,8 +104,10 @@ test.describe('tournament setup ribbon returns', () => {
     await boot(page, 'tournament'); await allowLocalModes(page); await openPlay(page);
     await clickTile(page, '.modebtn[data-mode="tournament"]'); await finishAnimations(page);
     // The tournament fixture starts with four guests; attach the host to exercise the real Edit route.
-    await page.locator('#t-players > .slot').first().getByRole('button', { name: 'Volker', exact: true }).click();
-    await expect(page.locator('#t-players > .slot').first().locator('.pfchip')).toContainText('Volker');
+    await page.click('#t-tile-0');
+    await page.locator('#t-player-body').getByRole('button', { name: 'Volker', exact: true }).click();
+    await expect(page.locator('#t-player-body .pfchip')).toContainText('Volker');
+    await page.click('#t-player-close');
     const leaveEditor = async (id: string) => {
       if (back === 'button') await page.click(id);
       else {
@@ -126,7 +129,8 @@ test.describe('tournament setup ribbon returns', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await leaveEditor('#m-settings-back');
     await expect(page.locator('#m-title')).toHaveText('Local tournament');
-    const profile = page.locator('#t-players > .slot').first();
+    await page.click('#t-tile-0');
+    const profile = page.locator('#t-player-body');
     await expect(profile.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
     await profile.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.locator('#m-profile')).toBeVisible();

@@ -149,7 +149,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
           heights: shown(panel, '.btn, .primary, .dd-btn, .strip, .custom-rule-controls .tabrow').map(el => [el.id || el.parentElement!.id, el.offsetHeight] as const)
             // The footer's main button and its icon button are 48px (#3253), 40 on a low window.
             .filter(([id, h]) => h !== ((id === 'm-play' || id === 'reset-cu-') && innerHeight > 450 ? 48 : 40)),
-          corners: [...new Set(shown(panel, '.menu-card').map(el => `${css(el).borderTopLeftRadius} ${css(el).boxShadow}`))],
+          corners: [...new Set(shown(panel, '.menu-card:not(.fold-head)').map(   // the fold head is a button with a button's edge (#3257)
+          el => `${css(el).borderTopLeftRadius} ${css(el).boxShadow}`))],
           loose: shown(game, '.row').filter(el => !el.closest('.menu-card')).length, cards: shown(game, '[role=tabpanel] .menu-card').length,
           headings: shown(game, '.section-head').length,
           help: shown(game, '.custom-rule-controls .card-row').filter(row => row.querySelector('.rl')!.parentElement!.children[1]?.querySelector('.helpbtn') === null).length,
@@ -158,7 +159,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
           order: reset.right <= play.left && Math.abs(reset.top - play.top) < 2,
         };
       });
-      expect.soft(facts, tab).toEqual({ heights: [], corners: ['16px none'], loose: 0, cards: 1, headings: 2, help: 0, tab: 'rgb(255, 210, 31)', picked: ['rgb(39, 117, 214)'], wide: 0, footer: true, order: true });
+      expect.soft(facts, tab).toEqual({ heights: [], corners: ['16px none'], loose: 0, cards: 1, headings: 1, help: 0, tab: 'rgb(255, 210, 31)', picked: ['rgb(39, 117, 214)'], wide: 0, footer: true, order: true });
     }
   });
 }

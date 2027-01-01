@@ -1,3 +1,4 @@
+vi.mock('../../../src/ui/components/player-tiles', () => ({ mountPlayerTiles: () => ({ draw() {}, rename() {}, at: () => ({ focus() {} }) }) }));
 import { afterEach, expect, it, vi } from 'vitest';
 import { createSetPurist } from '../../../src/app/screen-actions';
 import { createAppState } from '../../../src/game/state';
@@ -80,7 +81,7 @@ it.each(['match', 'tournament', 'settings', 'onboarding'] as const)('%s owns exa
   const mount = { match: mountMatchSetup, tournament: mountTournamentSetup, settings: mountSettings, onboarding: mountOnboarding }[name];
   const screen = mount(f.root, f.ctx);
   screen.render();
-  const [hostId, countId, index] = { match: ['c-dev1', 'm-vs', 0], tournament: ['t-speed', 't-players', 1], settings: ['c-tj', 'c-tj', 1], onboarding: ['ob-color', 'ob-color', 0] }[name] as [string, string, number];
+  const [hostId, countId, index] = { match: ['c-dev1', 'm-vs', 0], tournament: ['t-speed', 't-pills', 1], settings: ['c-tj', 'c-tj', 1], onboarding: ['ob-color', 'ob-color', 0] }[name] as [string, string, number];
   const before = f.get(countId).writes;
   f.get(hostId).children[index].click();
   const counts = { saves: f.saveSettings.mock.calls.length, redraws: f.get(countId).writes - before };

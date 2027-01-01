@@ -83,7 +83,6 @@ export const frMenu = {
   "menu.online.unreachable": "Serveur injoignable",
   "menu.online.offline": "Pas de connexion Internet",
   "menu.online.retry": "Réessayer",
-  "menu.setup.game": "Match",
   "menu.setup.rules": "Règles",
   "menu.setup.resetRules": "Rétablir par défaut",
   "menu.setup.reset": "Rétablir",

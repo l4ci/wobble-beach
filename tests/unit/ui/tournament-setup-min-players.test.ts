@@ -15,7 +15,7 @@ function setup(playerCount: number) {
   const dom = fakeDom();
   const { session } = createAppState({ createFxState, rng: seededRng(1) });
   session.tour.players = Array.from({ length: playerCount }, (_, i) => ({
-    name: `P${i}`, color: (['Orange', 'Blue', 'Green', 'Red'] as const)[i % 4], device: 'arrows', stats: newPlayerStats(), profileId: null,
+    name: `P${i}`, color: (['Orange', 'Blau', 'Grün', 'Rot'] as const)[i % 4], device: 'arrows', stats: newPlayerStats(), profileId: null,
   })) as typeof session.tour.players;
   const capabilities = { hasFine: true, hasCoarse: false, hasTilt: false };
   const prefs = { version: 1, choices: {}, recovery: {}, deleted: [] };
@@ -31,6 +31,7 @@ function setup(playerCount: number) {
   return { start: dom.get('t-start'), session, showTournament };
 }
 
+vi.mock('../../../src/ui/components/player-tiles', () => ({ mountPlayerTiles: () => ({ draw() {}, rename() {}, at: () => ({ focus() {} }) }) }));
 vi.mock('../../../src/ui/components/slot', () => ({ renderSlot: () => ({ querySelector: () => null }) }));
 vi.mock('../../../src/ui/components/chips', () => ({ keepControlFocus: (_scope: unknown, rebuild: () => void) => rebuild(), chips() {} }));
 afterEach(() => vi.unstubAllGlobals());

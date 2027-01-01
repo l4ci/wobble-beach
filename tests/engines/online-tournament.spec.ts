@@ -102,6 +102,8 @@ test('the next player becomes the host when the host leaves the room, and a bann
   await anna.page.click('#cup-back');
   await expect(anna.page.locator('#m-sub')).toBeVisible();
   await clickTile(anna.page, '#oc-cup'); await cup(anna).locator('.cup-room [data-room]').click();
+  // Others are in the room, so the door asks first (#3257); nobody left yet.
+  await act(anna, 'ask').click(); await expect(act(anna, 'stay')).toBeFocused();
   await act(anna, 'leave').click();
   await expect(anna.page.locator('#m-sub')).toBeVisible();
   await expect(cup(ben).locator('.cup-badge.host')).toHaveCount(1);

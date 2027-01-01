@@ -83,7 +83,6 @@ export const trMenu = {
   "menu.online.unreachable": "Sunucuya ulaşılamıyor",
   "menu.online.offline": "İnternet bağlantısı yok",
   "menu.online.retry": "Tekrar dene",
-  "menu.setup.game": "Maç",
   "menu.setup.rules": "Kurallar",
   "menu.setup.resetRules": "Varsayılana sıfırla",
   "menu.setup.reset": "Sıfırla",

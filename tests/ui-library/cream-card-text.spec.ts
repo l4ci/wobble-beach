@@ -44,10 +44,10 @@ test('the XP amount reads on the online result board (#2810)', async ({ page }) 
   await expectInk(page, '#online-end .award .plus:not(.gold)');
 });
 
-for (const id of ['setup-local-two', 'tournament-setup']) {
+for (const [id, heading] of [['setup-local-two', '.slot .sh'], ['tournament-setup', '.ptile b']] as const) {
   test(`the player headings read on their cards: ${id} (#2810)`, async ({ page }) => {
     await frame(page, id);
-    await expectInk(page, '.slot .sh');
+    await expectInk(page, heading);
   });
 }
 

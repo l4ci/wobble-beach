@@ -9,6 +9,8 @@ const primaryResolvers: Record<PrimaryResolver, (root: HTMLElement) => HTMLEleme
     const tiles = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].filter(tile => !tile.hidden && !tile.disabled && !tile.parentElement?.hidden);
     return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? tiles.find(tile => tile.classList.contains('on')) ?? tiles[0] ?? root.querySelector<HTMLElement>('#oc-retry');
   },
+  // The main button of the open tab (#3257); on "Enter code" the field until the code is complete.
+  'online-lobby': root => root.querySelector<HTMLElement>('#ol-go:not([hidden]) #ol-create') ?? root.querySelector<HTMLElement>('#ol-join:not(:disabled)') ?? root.querySelector<HTMLElement>('#ol-code'),
   onboarding: root => root.querySelector<HTMLElement>('#ob-start:not([hidden]) #ob-new, #ob-profile:not([hidden]) #ob-go'),
   career: root => root.querySelector<HTMLElement>('[data-state="next"] button[data-career]') ?? root.querySelector<HTMLElement>(`#${screenMeta('m-career').backButton}`),
 };

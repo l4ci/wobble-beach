@@ -101,7 +101,7 @@ test.describe('rule tabs on a phone (#2986)', () => {
       for (const [width, height] of [[390, 844], [360, 640], [320, 568]]) {
         await page.setViewportSize({ width, height });
         await openVerifiedFrame(page, target.id, target.state, 'noon', { locale });
-        if ('open' in target) await page.locator(target.open).click();
+        if ('open' in target) { await page.locator('#m-rules-head').click(); await page.locator(target.open).click(); }
         const row = page.locator(`#rules-${target.prefix} .tabrow`);
         await expect(row).toBeVisible();
         await page.evaluate(() => document.fonts.ready);

@@ -82,19 +82,22 @@ for (const lang of ['de', 'en']) for (const hasTilt of [true, false]) test.descr
     await page.click('#m-settings-back'); await page.click('#m-back');
     await clickTile(page, '.modebtn[data-mode="tournament"]'); await shown(page, '#m-tour');
     await expect(page.locator('#m-tour .tilt-sensitivity')).toHaveCount(0);
-    const slots = page.locator('#t-players > .slot:not(.add)');
+    const slots = page.locator('#t-players > .ptile:not(.add)');
     await expect(slots).toHaveCount(2);
     for (let side = 0; side < 2; side++) {
+      await page.click(`#t-tile-${side}`);
       const picker = page.locator(`#t-slot-device-${side}`);
       await expect.poll(() => readSetupInputChoice(picker, /Touch/)).toMatchObject({ selected: true });
       await expect(picker.locator('.chip.on,[role=option][aria-selected=true]')).toHaveCount(1);
       await expect(picker.getByRole('option', { name: /Gamepad/, includeHidden: true }).or(gamepad(picker))).toHaveCount(1);
       // #2457: a tournament match is two people at one device, so the slot offers no Tilt even with a sensor.
       await expect(await setupInputChoice(picker, /Neigung|Tilt/)).toHaveCount(0);
+      await page.click('#t-player-close');
     }
-    await slots.first().getByRole('button', { name: /Bearbeiten|Edit/, exact: true }).click();
+    await slots.first().click();
+    await page.locator('#t-player-body').getByRole('button', { name: /Bearbeiten|Edit/, exact: true }).click();
     await shown(page, '#m-profile'); await page.click('#pf-back'); await shown(page, '#m-tour');
-    await page.click('#t-players > .slot.add'); await page.click('#t-start'); await expect(page.locator('#tour')).not.toHaveClass(/\bhidden\b/);
+    await page.click('#t-add'); await page.click('#t-start'); await expect(page.locator('#tour')).not.toHaveClass(/\bhidden\b/);
     const left = page.locator('#t-dev-0'), right = page.locator('#t-dev-1');
     await active(left, 1); await active(right, 1);
     await expect(touch(left)).toHaveClass(/\bon\b/); await expect(touch(right)).toHaveClass(/\bon\b/);

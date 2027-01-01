@@ -55,7 +55,7 @@ test('the chosen Bonus Run card is blue and its text stays readable', async ({ p
 });
 
 for (const [id, state, root, count] of [
-  ['profile-board', 'board-visible', '#account-shown', 1], ['online-lobby-spectators', 'spectators-friends', '#m-online', 3], ['tournament-setup', 'default', '#m-tour', 2],
+  ['profile-board', 'board-visible', '#account-shown', 1], ['online-lobby-spectators', 'spectators-friends', '#m-online', 1], ['tournament-setup', 'default', '#m-tour', 1],
   ['tournament-running', 'title', '#tour', 2], ['tournament-finished', 'finished', '#tour', 2], ['cup-end', 'podium', '#m-cup', 3],
 ] as const) test(`the section headings of ${id} are plain dark comic text`, async ({ page }) => {
   await open(page, id, state);

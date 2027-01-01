@@ -94,7 +94,6 @@ export const plMenu = {
   'menu.online.retry': 'Spróbuj ponownie',
 
   // match setup
-  'menu.setup.game': "Mecz",
   'menu.setup.rules': "Zasady",
   'menu.setup.resetRules': 'Przywróć domyślne',
   'menu.setup.reset': 'Przywróć',

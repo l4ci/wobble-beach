@@ -1,6 +1,6 @@
 /** Screen registry: one row per view; all lookup tables (route, Esc, mark, zoom, ...) derive from it. */
 export type DynamicScreenRoute = 'mode' | 'pause' | 'missing' | 'news' | 'player' | 'cup';
-export type PrimaryResolver = 'mode-select' | 'onboarding' | 'career';
+export type PrimaryResolver = 'mode-select' | 'onboarding' | 'career' | 'online-lobby';
 
 export interface ScreenMeta {
   readonly group: 'menu' | 'overlay';
@@ -41,7 +41,7 @@ const SCREEN_META = {
   'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', over: 'm-step1', zoom: true, toolbar: true },
   'm-step2': { route: 'mode', group: 'menu', primary: 'm-play', backButton: 'm-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
   'm-tour': { group: 'menu', primary: 't-start', path: '/play/tournament', backButton: 't-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
-  'm-online': { group: 'menu', primary: 'ol-create', path: '/play/online', backButton: 'ol-back', toolbar: true },
+  'm-online': { group: 'menu', primary: { resolve: 'online-lobby' }, path: '/play/online', backButton: 'ol-back', toolbar: true },
   'm-online-status': { group: 'menu', primary: { back: true }, path: '/play/online/status', backButton: 'os-back', toolbar: true },
   'm-settings': { group: 'menu', primary: { back: true }, path: '/settings', backButton: 'm-settings-back', brand: true, zoom: true, deviceBound: true, rerender: true },
   'm-admin': { group: 'menu', primary: { back: true }, path: '/admin', backButton: 'admin-back', rerender: true, session: true },

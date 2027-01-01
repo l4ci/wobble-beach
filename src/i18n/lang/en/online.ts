@@ -23,6 +23,7 @@ export const enOnline = {
   'online.join.codePlaceholder': 'Code',
   'online.join.codeAria': 'Room code',
   'online.join.go': 'Join',
+  'online.join.lead': 'Type the code your friend sent.',
   // ----- status -----
   'online.status.searching': 'Looking for an opponent …',
   'online.status.rankedSearching': 'Looking for a Ranked opponent …',

@@ -179,3 +179,5 @@
 .quest-footer{--quest-clock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M8 4v4l2.5 1.5'/%3E%3C/svg%3E")}
 .quest-footer .quest-reset.quest-reset-urgent,.quest-body .quest-event-ends.quest-reset-urgent{color:var(--ink);font-weight:700}
 .quest-footer .quest-reset.quest-reset-urgent::before{background:#b3261e}
+/* Reduced motion (#1896): here and not in motion.css, which loads before this sheet. */
+@media (prefers-reduced-motion:reduce){.ach-claim{transition:none}}

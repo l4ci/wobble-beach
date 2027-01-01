@@ -59,7 +59,7 @@ async function duel(browser: Browser, clockAlign: boolean, during: (host: Page, 
     }
     await clickTile(a!.page, '#oc-friend'); await rules(a!.page); await a!.page.click('#ol-create');
     await expect(a!.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
-    await clickTile(b!.page, '#oc-friend'); await b!.page.fill('#ol-code', (await a!.page.locator('#os-code').textContent())!); await b!.page.click('#ol-join');
+    await clickTile(b!.page, '#oc-friend'); await b!.page.click('#ol-tab-join'); await b!.page.fill('#ol-code', (await a!.page.locator('#os-code').textContent())!); await b!.page.click('#ol-join');
     for (const s of [a!, b!]) await expect(s.page.locator('#os-title')).toHaveText('Match gefunden', { timeout: 20_000 });
     await a!.page.click('#os-start');
     for (const s of [a!, b!]) await inPhase(s.page, 'playing');

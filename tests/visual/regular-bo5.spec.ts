@@ -44,6 +44,8 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   for (const id of ['c-sets', 't-sets', 'ol-sets']) {
     if (id === 't-sets') { await page.click('#m-back'); await clickTile(page, '.modebtn[data-mode="tournament"]'); }
     if (id === 'ol-sets') { await page.click('#t-back'); await clickTile(page, '#oc-friend'); }
+    // The match and tournament setups keep their rules folded (#3257); the lobby shows them.
+    if (id !== 'ol-sets') await page.click(id === 'c-sets' ? '#m-rules-head' : '#t-fold-head');
     const picker = page.locator(`#${id}`);
     await picker.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
     console.log(`MEASURE ${id}: options=${await picker.locator('button').count()}`);
@@ -65,6 +67,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
   await page.click('#ol-back');
   await expect(page.locator('#m-sub')).toHaveJSProperty('hidden', false);
   await clickTile(page, '.modebtn[data-mode="bot"]');
+  await page.click('#m-rules-head');
   await expect(page.locator('#c-sets [aria-pressed=true]')).toHaveText('Best of 5');
 });
 
@@ -108,6 +111,7 @@ async function openLiveMatch(page: Page, lang: 'de' | 'en', format: 3 | 5): Prom
   await finishAnimations(page);
   await openPlay(page); await finishAnimations(page);
   await clickTile(page, '.modebtn[data-mode="bot"]'); await finishAnimations(page);
+  await page.click('#m-rules-head');
   await page.getByRole('button', { name: `Best of ${format}`, exact: true }).click();
   await page.evaluate(async () => {
     const colorsPath = '/src/profile/colors.ts', codecPath = '/src/storage/quest-codec.ts';
@@ -209,6 +213,7 @@ for (const lang of ['de', 'en'] as const) test(`five-set progression, announceme
   await page.click('#go-exit'); await finishAnimations(page);
   await page.click('#m-playbig'); await finishAnimations(page);
   await clickTile(page, '.modebtn[data-mode="bot"]'); await finishAnimations(page);
+  await page.click('#m-rules-head');   // closed again on each visit (#3257)
   await page.getByRole('button', { name: 'Best of 3', exact: true }).click(); await page.click('#m-play');
   const before = await page.evaluate(async () => { const S = window.__wbDebug!.session(); delete S.stats[S.profile!.id].rewardStreak; return S.stats[S.profile!.id].gold; });  // comparable base: no streak multiplier (#297)
   await winSet(page, 0); const bo3 = await winSet(page, 0);

@@ -549,8 +549,11 @@ const mutableQuery = (api: SetupApi) => api.ctx.query as { -readonly [K in keyof
 const setup = (id: string, title: string, description: string, options: ScreenOptions, expectations: StateExpectation[], obligations: string[] = []): LibraryCase => ({
   ...decl(id), title, group: 'Screens', description: `${description} ${FIXTURE_NOTE}`, sources: setupSources, owners: ['m-step2'], expectations,
   obligations, capabilities: 'Real match-setup factory, chips and dropdowns; session mutations stay in the fixture session.',
-  mount: fixture => mountSetup(fixture, options),
+  // Cases about the rules open the folded line (#3257); the others show the screen as a player meets it.
+  mount: fixture => mountSetup(fixture, options, options.custom || options.paused || options.mode === 'tournament' ? openMatchRules : undefined),
 });
+const openMatchRules = (): void => { const head = document.querySelector<HTMLButtonElement>('#m-rules-head[aria-expanded=false]'); head?.click(); };
+const foldMatchRules = (): void => { document.querySelector<HTMLButtonElement>('#m-rules-head[aria-expanded=true]')?.click(); };
 /** Two pad model names (#2571): a long real-world id and a short one. */
 const PAD_NAMES = ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'DualSense Wireless Controller'] as const;
 /** The fixture pad claim: `cancel` and `claim` act as B and as a press on the first pad of a running claim. */
@@ -591,13 +594,14 @@ const setupCases: LibraryCase[] = [
      [
       { state: 'bot', selector: '#m-vs.bot-vs' }, { state: 'bot', selector: '#m-vs [data-icon="achievement:robot"] > svg' }, { state: 'profile-slot', selector: '#r-prof1:not([hidden])' }, { state: 'profile-slot', selector: '#pf-chip1 .flag-icon img[alt]:not([alt=""])' },
       { state: 'guest-slot', selector: '#r-name1:not([hidden])', act: () => { const api = setupApi(); api.ctx.session.profile = null; api.render(); } },
-      { state: 'regular-rules', selector: '#m-step2 #r-sets' }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary:not(.big)' },
+      { state: 'rules-folded', selector: '#m-rules-head[aria-expanded=false]', also: '#m-court .setup-court .beach-figure > canvas', act: foldMatchRules },
+      { state: 'regular-rules', selector: '#m-step2 #r-sets:not([hidden])', act: openMatchRules }, { state: 'setup-flow', selector: '#m-step2 > .actions #m-play.primary:not(.big)' },
       { state: 'close-x', selector: '#m-step2 > #m-back.pclose', text: () => t('menu.back') },
       // #1815: no personality row; every bot match draws one at random and never shows it.
       { state: 'bot', selector: '#m-step2 #r-diff', absent: '#r-pers, #c-pers, #m-pers-hint' },
     ]),
   setup('setup-bots', 'Setup · bot vs bot', 'Two bots: no human input or colour rows.', { mode: 'bots' }, [{ state: 'bots', selector: '#m-vs.bot-vs' },
-      { state: 'custom-on', selector: '#cu-points [role=combobox]', also: '#c-rules', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); } }]),
+      { state: 'custom-on', selector: '#cu-points [role=combobox]', also: '#c-rules', act: () => { const api = setupApi(); api.ctx.session.custom.on = true; api.render(); openMatchRules(); } }]),
   setup('setup-local-two', 'Setup · local two players', 'Two human slots with distinct inputs (WASD and arrows).', { mode: '2p', devs: ['wasd', 'arrows'] },
      [
       { state: 'input-dropdown', selector: '#m-slots .dd-btn[role=combobox]' },
@@ -625,7 +629,8 @@ const setupCases: LibraryCase[] = [
     ['The tournament overlay and bracket around this match are shown by the tournament-* cases.']),
   setup('setup-custom-rules', 'Setup · custom rules', 'Local coop with custom dropdowns (closed, open and locked); two or three options are a joined strip, on and off is a switch, and Reset stands in the bottom row.', { mode: '2p', custom: true, devs: ['wasd', 'arrows'] },
      [
-      { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]' },
+      { state: 'rules-summary', selector: '#m-rules-head[aria-expanded=false] #m-rules-sub', text: () => [t('menu.setup.custom'), t('menu.setup.oneSet'), t('online.rule.speed', { n: 1 }), t('menu.setup.to', { n: 15 })].join(' · '), act: foldMatchRules },
+      { state: 'custom-rules', selector: '#cu-points [role=combobox]', also: '#cu-speed .dd-opt .inline-icon svg[aria-hidden="true"], #cu-grav .dd-opt .inline-icon svg[aria-hidden="true"]', act: openMatchRules },
       { state: 'environment-tab', selector: '#panel-cu-environment:not([hidden]) #cu-grav', act: () => document.getElementById('tab-cu-environment')!.click() },
       { state: 'special-tab', selector: '#panel-cu-special:not([hidden]) #cu-speedup', act: () => document.getElementById('tab-cu-special')!.click() },
       { state: 'rule-help', selector: '#r-cu-catchup .helppanel:not([hidden])', text: () => t('menu.setup.help.catchup'), act: () => { document.getElementById('tab-cu-special')!.click(); document.querySelector<HTMLButtonElement>('#r-cu-catchup .helpbtn')!.click(); } },
@@ -675,12 +680,15 @@ const tourSetup = async (fixture: FixtureContext): Promise<void> => {
 };
 /** Custom on with two changed rules (points 21, Moon gravity), as the solo setup left them. */
 const customTour = (points = 21): void => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points, gravity: 0.7 }); api.render(); };
-const openRules = (): void => { if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
+const openRules = (): void => { openTourRules(); if (document.getElementById('t-rules-pop')!.hidden) click('#t-rules-edit'); };
+const closePlayer = (): void => { if (!document.getElementById('t-player-pop')!.hidden) click('#t-player-close'); };
+const openTourRules = (): void => { closePlayer(); document.querySelector<HTMLButtonElement>('#t-fold-head[aria-expanded=false]')?.click(); };
+const openPlayer = (index: number): void => { closePlayer(); click(`#t-tile-${index}`); };
 /** The language with the longest rule labels and popup texts (measured over the 8 languages, #1667 T2). */
 const LONG_LOCALE = 'fr';
 const tournamentCases: LibraryCase[] = [{
-  ...decl('tournament-setup'), title: 'Tournament setup · board, players and dropdowns', group: 'Screens',
-  description: `Two, three, four and eight players, long names and open rule/input dropdowns on the production board. With three players in single elimination a line above Start says the tournament prize needs two wins and a bye does not count (#2670). The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
+  ...decl('tournament-setup'), title: 'Tournament setup · player tiles, player card and rules', group: 'Screens',
+  description: `Two, three, four and eight players as tiles with a dashed tile that adds one; a tap opens the card of a player; the rules are folded behind one line (#3257). Long names, the card and open input dropdowns. With three players in single elimination a line above Start says the tournament prize needs two wins and a bye does not count (#2670). The Rules row (#1667) switches to the solo setup's Custom set: its pill line, changed rules marked, stands in for Sets and Tempo. The conflict state keeps shared assignments: only the next pairing in the bracket checks an input conflict. ${FIXTURE_NOTE}`,
   sources: [src('tournament-setup.ts', 'mountTournamentSetup / drawTourSetup', '#cardwrap > #m-tour'), { file: 'src/ui/components/slot.ts', symbol: 'renderSlot' }, { file: 'src/ui/components/rule-pills.ts', symbol: 'customRulePills / rulePills', selector: '#t-pills' }],
   owners: ['m-tour'],
   obligations: ['The tournament overlay, bracket and podium are shown by the tournament-* cases.'], capabilities: 'Real tournament-setup factory; players live in the fixture session.',
@@ -688,17 +696,19 @@ const tournamentCases: LibraryCase[] = [{
     { state: 'default', selector: '#t-start' },
     { state: 'two-players', selector: '#t-start:disabled', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo'], api.ctx.session.profile?.id ?? null); api.render(); } },
     { state: 'populated', selector: '#t-players > :nth-child(8)', act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy', 'Di', 'Ed', 'Flo', 'Gus', 'Hal'], api.ctx.session.profile?.id ?? null); api.render(); } },
-    { state: 'long-names', selector: '#t-players input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); } },
+    { state: 'long-names', selector: '#t-player-body input', value: LONG, act: () => { const api = setupApi(); api.ctx.session.tour.players = tourPlayers(Array.from({ length: 8 }, () => LONG)); api.render(); openPlayer(0); } },
+    { state: 'player-card', selector: '#t-player-pop:not([hidden]) #t-player-foot .rm', text: () => t('screens.slot.removePlayer'), act: () => openPlayer(1) },
+    { state: 'rules-folded', selector: '#t-fold-head[aria-expanded=false] #t-fold-sub', text: () => [t('menu.setup.bo3'), t('menu.setup.speedNormal'), t('menu.tsetup.single')].join(' · ') },
     { state: 'setup-flow', selector: '#m-tour > .actions #t-start' },
-    { state: 'turbo', selector: '#t-speed .strip-opt:last-child[aria-pressed=true]', act: () => { const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
-    { state: 'input-open', selector: '#t-slot-device-0 [role=listbox]:not([hidden])', act: async () => { const button = document.querySelector<HTMLElement>('#t-slot-device-0 [role=combobox]')!; button.scrollIntoView({ block: 'center' }); await wait(0); button.click(); } },
-    { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); } },
-    { state: 'rules-standard', selector: '#t-rules .strip-opt[aria-pressed=true]', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([hidden]) #t-speed', absent: '#t-pills:not([hidden])' },
+    { state: 'turbo', selector: '#t-speed .strip-opt:last-child[aria-pressed=true]', act: () => { openTourRules(); const api = setupApi(); api.ctx.session.turbo = true; api.render(); } },
+    { state: 'input-open', selector: '#t-slot-device-0 [role=listbox]:not([hidden])', act: async () => { openPlayer(0); const button = document.querySelector<HTMLElement>('#t-slot-device-0 [role=combobox]')!; button.scrollIntoView({ block: 'center' }); await wait(0); button.click(); } },
+    { state: 'input-conflict', selector: '#t-slot-device-1 [role=option][aria-selected=true]', text: 'WASD', act: () => { const api = setupApi(); api.ctx.session.tour.players.forEach(p => p.device = 'wasd'); api.render(); openPlayer(1); } },
+    { state: 'rules-standard', selector: '#t-rules .strip-opt[aria-pressed=true]', text: () => t('menu.setup.standard'), also: '#t-speed-row:not([hidden]) #t-speed', absent: '#t-pills:not([hidden])', act: openTourRules },
     { state: 'rules-custom', selector: '#t-pills:not([hidden]) .pill:nth-child(3).changed', text: () => t('menu.setup.to', { n: 21 }), also: '#t-speed-row[hidden]',
-      act: () => { const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
+      act: () => { openTourRules(); const api = setupApi(); Object.assign(api.ctx.session.custom, { on: true, points: 21, gravity: 0.7 }); api.render(); } },
     // #2670: three players in single elimination give one seat a bye, so its champion can end below the award's won matches.
     { state: 'award-hint', selector: '#t-award-hint:not([hidden])', text: () => t('menu.tsetup.awardWins', { n: PODIUM_MIN_WINS }),
-      act: () => { const api = setupApi(); api.ctx.session.tour.format = 'single'; api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy'], api.ctx.session.profile?.id ?? null); api.render(); } },
+      act: () => { openTourRules(); const api = setupApi(); api.ctx.session.tour.format = 'single'; api.ctx.session.tour.players = tourPlayers(['Ada', 'Bo', 'Cy'], api.ctx.session.profile?.id ?? null); api.render(); } },
   ],
   mount: tourSetup,
 }, {

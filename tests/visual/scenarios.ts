@@ -127,7 +127,7 @@ const headerScenarios: Scenario[] = (['modes', 'online', 'room', 'bot', '2p', 't
         await finishAnimations(page);
         const root = page.locator(screen === 'tournament' ? '#m-tour' : '#m-step2');
         // Both setup screens scroll their own card inside the board.
-        await root.locator(screen === 'tournament' ? '.rule-set button:visible:enabled' : ':scope > .sect button:visible:enabled').first().evaluate(el => {
+        await root.locator(screen === 'tournament' ? '.fold-head:visible:enabled' : ':scope > .sect button:visible:enabled').first().evaluate(el => {
           const area = el.closest<HTMLElement>('#m-step2, #m-tour')!;
           area.scrollTop += (el.closest('.row') ?? el).getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
         });
@@ -743,7 +743,7 @@ export const SCENARIOS: Scenario[] = [
   { ...setup('setup-bot', 'bot'), compare: 'ref' },
   { ...setup('setup-bot-custom', 'bot'), compare: 'ref', run: async page => {
     await openSetup(page, 'bot');
-    await click(page, '#c-rules > :nth-child(2)');
+    await click(page, '#m-rules-head'); await click(page, '#c-rules > :nth-child(2)');
     await tick(page, 2);
   } },
   { ...setup('setup-2p', '2p'), compare: 'ref' },
@@ -755,7 +755,7 @@ export const SCENARIOS: Scenario[] = [
   // The Rules row on Custom (#1667): the pill line of the solo setup's Custom set stands in for Sets and Tempo.
   { ...setup('setup-tournament-custom', 'tournament'), compare: 'ref', run: async page => {
     await openSetup(page, 'tournament');
-    await click(page, '#t-rules > :nth-child(2)');
+    await click(page, '#t-fold-head'); await click(page, '#t-rules > :nth-child(2)');
     await tick(page, 2);
   } },
   {

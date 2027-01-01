@@ -1976,7 +1976,7 @@ for (const day of ['on a weekday', 'on the weekend'] as const) test(`2886 an onl
     await host.locator('#ol-custom .row', { hasText: 'Lead' }).locator('.strip-opt', { hasText: 'Any' }).click();
     await host.locator('#ol-create').click();
     await expect(host.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
-    await guest.locator('#ol-code').fill((await host.locator('#os-code').textContent())!);
+    await guest.locator('#ol-tab-join').click(); await guest.locator('#ol-code').fill((await host.locator('#os-code').textContent())!);
     await guest.locator('#ol-join').click();
     await expect(host.locator('#os-start')).toBeVisible({ timeout: 20_000 });
     await host.locator('#os-start').click();
@@ -2065,7 +2065,7 @@ test('3210 a host who closed the game comes back to the waiting room and meets t
     const code = (await host.locator('#os-code').textContent())!;
     await expect.poll(() => host.evaluate(() => localStorage.getItem('bv.pushRoom.v1') ?? '')).toContain(code);
     await host.close({ runBeforeUnload: true });
-    await guest.locator('#ol-code').fill(code);
+    await guest.locator('#ol-tab-join').click(); await guest.locator('#ol-code').fill(code);
     await guest.locator('#ol-join').click();
     await expect(guest.locator('#os-title')).toHaveText('Waiting for the host');
     const back = await a.newPage();

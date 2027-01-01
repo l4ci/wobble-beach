@@ -116,7 +116,7 @@ test('match setup on a tall phone keeps the X clear of the toolbar (two players,
   await clickTile(page, '.modebtn[data-mode="2p"]'); await finishAnimations(page);
   await expect(page.locator('#settings-button')).toBeVisible();
   await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
-  await page.click('#c-rules > :nth-child(2)'); await finishAnimations(page);
+  await page.click('#m-rules-head'); await page.click('#c-rules > :nth-child(2)'); await finishAnimations(page);
   await expect(page.locator('#r-cu-touch')).toBeVisible();
   await titleClear(page, '#m-vs'); await titleClear(page, '#m-title'); await closeClear(page);
   await page.locator('#m-back').click();

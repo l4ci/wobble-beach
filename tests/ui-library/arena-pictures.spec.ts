@@ -33,13 +33,14 @@ test('the whole preview shows beside its two rows on a phone in landscape', asyn
   expect(preview.y + preview.height).toBeLessThanOrEqual(daytime.y + daytime.height);
 });
 
-for (const [width, height] of [[1280, 800], [844, 390]]) test(`the narrow lobby column keeps the preview above its rows at ${width}x${height}`, async ({ page }) => {
+for (const [width, height] of [[1280, 800], [844, 390]]) test(`the lobby keeps the preview clear of its rows at ${width}x${height}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await openVerifiedFrame(page, 'online-lobby', 'custom-rules', 'noon', { locale: 'de' });
   await page.locator('#tab-olcu-environment').click();
   await expect(page.locator('#pv-olcu-arena > canvas')).toBeVisible();
   const preview = await box(page, '#pv-olcu-arena'), arena = await box(page, '#r-olcu-arena');
-  expect(preview.y + preview.height).toBeLessThanOrEqual(arena.y);
+  // One column since #3257: as wide as the setup, so the picture stands beside its two rows.
+  expect(preview.x + preview.width).toBeLessThanOrEqual(arena.x);
   for (const key of ['arena', 'daytime']) {
     const label = await box(page, `#l-olcu-${key}`), control = await box(page, `#olcu-${key} .dd-btn`);
     expect(label.x + label.width, key).toBeLessThanOrEqual(control.x);

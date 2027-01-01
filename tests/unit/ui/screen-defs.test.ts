@@ -26,6 +26,16 @@ describe('canonical screen definitions', () => {
     expect(primary({ ...root, dataset: {}, querySelectorAll: () => [hidden, enabled, yellow] } as unknown as HTMLElement)).toBe(yellow);
   });
 
+  // #3257: "Create room" is hidden on the "Enter code" tab, so it cannot be the main button there.
+  it('resolves the main button of the open lobby tab', () => {
+    const primary = screenDef('m-online').primary;
+    if (typeof primary !== 'function') throw new Error('The lobby must resolve its primary control');
+    const at = (...shown: string[]) => primary({ querySelector: (q: string) => (shown.includes(q) ? q : null) } as unknown as HTMLElement);
+    const create = '#ol-go:not([hidden]) #ol-create', join = '#ol-join:not(:disabled)', code = '#ol-code';
+    expect(at(create, join, code)).toBe(create);
+    expect(at(join, code)).toBe(join);
+    expect(at(code)).toBe(code);
+  });
   it('focuses the next career match, with Back as the fallback', () => {
     const next = {}, back = {};
     let hasNext = true;

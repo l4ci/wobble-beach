@@ -23,6 +23,8 @@ const people = (n: number, me = 0): CupPlayer[] => LOOKS.slice(0, n).map((own, i
 const SETTINGS: CupView['settings'] = { places: 8, rules: { custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 } };
 const BASE: CupView = { phase: 'new', page: 'room', linked: false, reason: null, token: null, settings: SETTINGS, owner: null, players: [], tour: null, matches: [], playing: false, told: false, prize: null, watchable: true };
 const room = (n: number, me = 0): CupView => { const players = people(n, me); return { ...BASE, phase: 'room', linked: true, token: 'FixtureRoomToken000000', players, owner: players[0]! }; };
+/** The door asks. Alone in the room no question stands, so one of the state before is gone first. */
+const askToLeave = (): void => { show(room(1)); show(room(5)); click('[data-act="ask"]'); };
 
 const LEFT = 24_000;
 /** What the screen reads, with the winner the tree is built from. */
@@ -51,6 +53,8 @@ let back: OnlineReturnState | null = null;
 const OPEN: CupList = { state: 'ready', rooms: [], canOpen: true, profile: true, friendsSee: true };
 let rooms: CupList = OPEN;
 let show: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
+/** The service changes and the screen has not drawn it yet. */
+let behind: (next: CupView) => void = () => { throw new Error('No tournament fixture is mounted'); };
 
 /** A controlled port: what the player asks for is emitted. The clock stands still, so a countdown keeps its number. */
 async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvitesUi, list = OPEN): Promise<void> {
@@ -60,13 +64,16 @@ async function mount(fixture: FixtureContext, view: CupView, invites?: TourInvit
   rooms = list;
   const port: CupUi = {
     view: () => shown, now: () => 0, list: () => rooms, refresh: force => { if (force) emit('refresh')(); }, go: emit('go'), create: emit('create'), join: emit('join'), change: emit('change'), kick: emit('kick'), ban: emit('ban'), start: emit('start'),
-    ready: emit('ready'), watch: emit('watch'), leave: emit('leave'), retry: emit('retry'), back: emit('back'), open: emit('open'),
+    ready: emit('ready'), watch: emit('watch'),
+    // Marked on the page as well: a state act drops its events, and a spec must see that no late answer left.
+    leave: () => { document.body.dataset.cupLeft = ''; emit('leave')(); }, retry: emit('retry'), back: emit('back'), open: emit('open'),
   };
   svc.ctx.cup = port;
   if (invites) svc.ctx.invites = { ...invites, invite: emit('invite') };
   back = null;
   svc.ctx.openMatch = { view: () => null, now: () => 0, continue() {}, giveUp() {}, online: () => ({ view: () => back && { ...back, texts: onlineReturnTexts(back) }, go: emit('back-in-match'), dismiss: emit('give-match-up') }) };
   const handle = mountCup(cardRoot(), svc.ctx);
+  behind = next => { shown = next; };
   show = next => { shown = next; handle.render(); };
   svc.ctx.router.register(handle.def, handle.el); handle.open();
   document.getElementById('menubtn')!.classList.add('hidden');
@@ -198,13 +205,18 @@ export const catalogCases: LibraryCase[] = [
     { state: 'too-few', selector: '#cup-main > .cup-note', text: key('cup.needMore') },
     { state: 'reconnecting', selector: '#cup-link:not([hidden])', text: key('cup.reconnect'), act: () => show({ ...room(5), linked: false }) },
     { state: 'public-room', selector: '.cup-head .pill', text: key('cup.public'), act: () => { const v = room(5); show({ ...v, settings: { ...v.settings, open: true } }); } },
+    { state: 'leave-asked', selector: '#cup-foot [data-act="leave"].danger-fill', text: key('cup.leave'), act: () => askToLeave() },
+    // The host starts while a guest reads "Really leave?": the question ends, and "Give up" is asked anew.
+    { state: 'leave-asked-started', selector: '#cup-foot [data-act="ask"].danger', text: key('cup.giveUp'), absent: '#cup-foot .danger-fill', act: () => { askToLeave(); show(running([])); } },
+    // The same, with the answer tapped before the screen drew the start.
+    { state: 'leave-answered-late', selector: '#cup-foot [data-act="ask"].danger', text: key('cup.giveUp'), absent: '#cup-foot .danger-fill', act: () => { askToLeave(); behind(running([])); click('[data-act="leave"]'); } },
     { state: 'editing', selector: '#cup-foot [data-act="save"].primary', text: key('cup.save'), act: () => { show(room(5)); click('[data-act="change"]'); } },
   ]),
   cupCase('cup-room-guest', 'room of a player', 'The same room without the tools of the host: it says who starts the tournament.', () => room(6, 3), [
     { state: 'guest', selector: '#cup-top > .cup-watch', text: key('cup.watchNote') },
     { state: 'guest', selector: TITLE, text: key('cup.of', { name: 'Marlin' }) },
     { state: 'guest', selector: '#cup-main > .cup-note', text: key('cup.waitHost', { name: 'Marlin' }), absent: '#m-cup :is([data-act="start"],[data-act="change"],[data-player])' },
-    { state: 'guest', selector: '#cup-foot [data-act="leave"]', text: key('cup.leave') },
+    { state: 'guest', selector: '#cup-foot [data-act="ask"][data-foot-icon="exit"]', text: key('cup.leave') },
     { state: 'no-watching', selector: '.cup-grid', absent: '.cup-watch', act: () => show({ ...room(6, 3), watchable: false }) },
   ]),
   inviteCase,

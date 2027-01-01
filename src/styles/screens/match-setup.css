@@ -8,15 +8,12 @@
   .slot .prow input{max-width:none;font:inherit;font-weight:700;font-size:16px;padding:9px 12px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);min-width:0}
   .slot .chips{gap:var(--ctl-gap)}
   .slot .rm{align-self:flex-end;opacity:.7;margin-top:2px}
-  .slot.add{justify-content:center;align-items:center;background:rgba(255,255,255,.45);border-style:dashed;cursor:pointer;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:26px;color:var(--ink);min-height:120px;flex:0 1 180px;transition:transform .08s,box-shadow .08s}
-  @media (hover:hover){.slot.add:hover{background:rgba(255,255,255,.7)}}
   #m-input-conflict{width:min(760px,100%);box-sizing:border-box;margin:12px 0;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:rgba(255,255,255,.94);color:var(--ink);font-weight:700;text-align:center}
   #menu :focus{outline:none}
   #menu.kb :focus,#menu :focus-visible,body:has(#menu.kb) #tour :focus{outline:4px solid var(--sun);outline-offset:3px}
   /* Sun on the dimmed scene, but ink wherever the control sits on a white or tinted surface: sun is 1.45:1 on white (#835). */
   #menu .cv :focus-visible:not(.swt,[role=tab],.pclose),#menu.kb .cv :focus:not(.swt,[role=tab],.pclose),#menu .slot :focus-visible,#menu.kb .slot :focus{outline:3px solid var(--ink);outline-offset:3px}
   #menu.kb .slot:focus-within{box-shadow:0 6px 0 var(--ink),0 0 0 4px var(--sun)}
-  #menu.kb #m-tour .slot:not(.add):focus-within{box-shadow:0 0 0 4px var(--sun)}
 
   /* Match setup is a card in #cardwrap (#1441): VS bar, plain rows, footer with Play; the X closes it. */
   #m-step2 .vsbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:var(--card-corner);background:var(--panel-light);border:3px solid var(--ink)}
@@ -33,7 +30,7 @@
   #m-step2 .vsx{font:400 20px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:var(--p-text);-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
   #m-step2 .menu-card + .menu-card{margin-top:10px}
   /* A card without a shown row, such as Rules and bot level in a tournament match, does not stand there empty. */
-  #m-step2 .menu-card:not(:has(> .row:not([hidden]),> .arena-rows)){display:none}
+  #m-step2 .menu-card:not(.fold-head,:has(> .row:not([hidden]),> .arena-rows)){display:none}
   #m-step2 .who{display:flex;flex:0 1 auto;align-items:center;gap:var(--ctl-gap);min-width:0;margin-left:auto}
   #m-step2 .who .btn{flex:none}
   #m-step2 .who input{box-sizing:border-box;flex:0 1 14rem;min-width:0;height:var(--ctl-h);padding:0 var(--ctl-pad);border:var(--edge-w) solid var(--edge);border-radius:var(--radius-pill);background:var(--surface-fill);color:var(--ink);font:700 16px Fredoka,"Fredoka Fallback",sans-serif}
@@ -50,27 +47,7 @@
   #m-step2 #m-input-conflict[hidden]{display:none}
   #m-step2 #m-input-conflict .ic{width:20px;height:20px;margin-top:1px}
 
-/* Tournament setup uses the shared board and player-card factory (#1620). */
-.cardwrap:has(> #m-tour:not([hidden])){width:min(980px,100%)}
-#m-tour .hint{margin:0 0 var(--space-3);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",sans-serif}
-#m-tour #t-pills{justify-content:flex-start;margin:var(--space-2) 0 0}
-#m-tour .slots{display:grid;grid-template-columns:1fr;gap:var(--space-3);margin:var(--space-2) 0 var(--space-4)}
-#m-tour .slot{max-width:none;box-sizing:border-box;padding:12px;border-radius:var(--card-corner);background:rgba(255,255,255,.55);box-shadow:none}
-#m-tour .slot .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:20px}
-#m-tour .slot .rm{margin:0;align-self:auto;opacity:1;font:700 14px Fredoka,"Fredoka Fallback",sans-serif;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
-#m-tour .slot.add{box-shadow:0 3px 0 var(--ink);min-height:120px;align-self:stretch;font-size:22px}
-/* `:where` keeps the keyboard focus ring above (#menu.kb .slot:focus-within) stronger. */
-#m-tour .slot.add:where(:active,.pressed){transform:translateY(2px);background:rgba(255,255,255,.85);box-shadow:0 1px 0 var(--ink)}
-#m-tour .actions{justify-content:flex-end}
-/* With Custom on (#1667): "Change rules" under the pill line, and the hint that a short run pays no tournament prize. */
-#m-tour .t-rules-more{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:var(--space-2) 0 0}
-#m-tour .t-rules-more[hidden]{display:none}
-#m-tour .t-rules-more #t-noprize{flex:1 1 12em;margin:0;text-align:left}
-#m-tour .t-rules-more #t-noprize[hidden]{display:none}
-#m-tour #t-award-hint{margin:calc(-1*var(--space-2)) 0 var(--space-3);text-align:right;text-wrap:pretty}
-/* The rules popup: the pause board (board.ts look, narrow) on the shared popup dim over the whole screen; its body scrolls. */
-#m-tour .rules-pop{position:fixed}
-#m-tour .rules-pop .board{max-height:100%}
-@media(min-width:760px){
-  #m-tour .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
+/* The folded rules of a match (#3257). */
+#m-step2 .sect > .fold-card{margin-top:10px}
+#m-step2 .fold-head{margin-bottom:4px}
+#m-step2 .fold-body > .menu-card:first-child{margin-top:0}

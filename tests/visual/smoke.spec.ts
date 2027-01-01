@@ -661,7 +661,7 @@ for (const available of [true, false]) {
     await openPlay(page);
     await clickTile(page, '.modebtn[data-mode="tournament"]');
     await expect(tiltSlider(page)).toHaveCount(0);
-    await page.click('#t-players > .slot.add');
+    await page.click('#t-add');
     await page.click('#t-start');
     await expect(tiltSlider(page)).toHaveCount(0);
     for (const side of [0, 1]) await page.locator(`#t-dev-${side}`).getByRole('button', { name: /Touch/ }).click();
