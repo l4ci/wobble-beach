@@ -170,7 +170,7 @@ export const frLateScreens = {
   "screens.friends.groupMatch": "En match",
   "screens.friends.groupOffline": "Hors ligne",
   "screens.friends.more": "Plus",
-  "screens.friends.inviteHidden": "Pour inviter, active « Mes amis voient si je suis en ligne » dans ton profil.",
+  "screens.friends.inviteHidden": "Pour inviter, active « Mes amis voient si je suis en ligne » dans ton profil.",
   "screens.friends.visit": "Voir le profil",
   "screens.friends.remove": "Retirer des amis",
   "screens.friends.removeGo": "Retirer vraiment",
