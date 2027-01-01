@@ -6,6 +6,7 @@ import type { CloudPorts } from '../contracts/cloud';
 import type { ScreenRegistry, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenDef, ScreenRouter } from '../router';
 import type { GameMode } from '../../config/rules';
+import { STRIP_TOP } from '../../config/touch-layout';
 import { PLAY_TABS, tabOfTile, type PlayTab, type PlayTile } from '../../config/play-tiles';
 import { lastPlayTile, needsTwoPeople } from '../../profile/play-history';
 import type { ModeSceneId, SceneLook } from '../../render/mode-scenes';
@@ -116,6 +117,17 @@ export interface ModeSelectPorts {
  */
 export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSelectHandle {
   const el = insertScreen(root, MODE_SELECT_DEF.id, HTML);
+  // The iPhone Duo (#3264): the board takes the full width while it and its close button start below the system bar.
+  const board = el.querySelector<HTMLElement>('.play-board');
+  if (board && typeof ResizeObserver !== 'undefined') {
+    const fit = (): void => {
+      const top = board.offsetTop + Math.min(0, board.clientTop + (board.querySelector<HTMLElement>('.pclose')?.offsetTop ?? 0));
+      board.classList.toggle('strip-wide', document.documentElement.classList.contains('duo-strip') && top >= STRIP_TOP);
+    };
+    // The next frame: a size change made inside the callback is a loop error in WebKit (#2584).
+    const sizes = new ResizeObserver(() => { requestAnimationFrame(fit); });
+    sizes.observe(el); sizes.observe(board);
+  }
   const s = ctx.session;
   const tileEl = (id: PlayTile) => el.querySelector<HTMLButtonElement>(TILE[id])!;
   let tab: PlayTab = 'solo', chosen: PlayTile = 'career';
