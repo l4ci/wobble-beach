@@ -1,6 +1,6 @@
 /* A folded card (src/ui/components/fold.ts, #3260). */
-.fold + .fold{margin-top:var(--space-3)}
-.fold[hidden]{display:none}
+.fold-card + .fold-card{margin-top:var(--space-3)}
+.fold-card[hidden]{display:none}
 .fold-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:54px;margin:0 0 4px;padding:8px 12px;font:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
 .fold-head:is(:active,.pressed){transform:translateY(2px);box-shadow:0 2px 0 var(--ink)}
 .fold-head[hidden]{display:none}
