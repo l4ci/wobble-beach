@@ -33,7 +33,7 @@ export interface PresenceConnection {
 
 export interface PresenceOptions {
   now(): number;
-  rooms?: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
+  rooms?: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation' | 'challengeHeld'>;
   /** The rooms a host may invite friends to (#2892). */
   tours?: Pick<TournamentRooms, 'invitable' | 'seated'>;
   graceMs?: number;
@@ -145,7 +145,7 @@ export function createPresence({ now, rooms, tours, matches = () => new Map(), g
 
   const challenges = createChallenges({
     now, newId: () => randomBytes(16).toString('base64url'),
-    rooms: rooms ?? { reserveChallenge: () => ({ error: 'bad-request' }), hasChallengeReservation: () => false },
+    rooms: rooms ?? { reserveChallenge: () => ({ error: 'bad-request' }), hasChallengeReservation: () => false, challengeHeld: () => false },
     account: publicId => byPublic.get(publicId),
     peer: id => { const e = entries.get(id); return e ? { publicId: e.publicId, connections: [...e.conns.keys()] } : undefined; },
     eligible: (a, b, away) => {

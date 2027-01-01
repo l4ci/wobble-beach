@@ -12,7 +12,7 @@ export interface ChallengePeer { publicId: string; connections: readonly Presenc
 export interface ChallengesOptions {
   now(): number;
   newId(): string;
-  rooms: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation'>;
+  rooms: Pick<Rooms, 'reserveChallenge' | 'hasChallengeReservation' | 'challengeHeld'>;
   peer(account: string): ChallengePeer | undefined;
   account(publicId: string): string | undefined;
   /** `away`: `b` was sent a message and need not be connected. */
@@ -27,7 +27,8 @@ interface Pending { id: string; from: string; to: string; sender: PresenceConnec
 /** Clock-injected synchronous challenge transitions; socket/account lifecycle belongs to presence. */
 export function createChallenges({ now, newId, rooms, peer, account, eligible }: ChallengesOptions) {
   const pending = new Map<string, Pending>();
-  const occupied = new Map<string, number>();
+  /** After an accept, until the match starts: at most the reservation time, and no longer than the two hold the room. */
+  const occupied = new Map<string, { until: number; code: string }>();
   const sends = new Map<string, number[]>();
   const declinedUntil = new Map<string, number>();
   // Directed pair `from>to`: only the declined challenger waits; the decliner may still ask. Entries leave at expiry in `sweep`,
@@ -44,7 +45,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     const t = now();
     for (const [id, until] of declinedUntil) if (until <= t) declinedUntil.delete(id);
     for (const [key, until] of declinedPairUntil) if (until <= t) declinedPairUntil.delete(key);
-    for (const [id, until] of occupied) if (until <= t) occupied.delete(id);
+    for (const [id, o] of occupied) if (o.until <= t || !rooms.challengeHeld(o.code)) occupied.delete(id);
     for (const p of pending.values()) if (p.expiresAt <= t) finish(p, 'no-answer');
     for (const [id, times] of sends) {
       const live = times.filter(at => t - at < 60_000);
@@ -91,7 +92,8 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     const room = rooms.reserveChallenge([p.from, p.to]);
     if ('error' in room) { finish(p, room.error === 'busy' ? 'busy' : 'unavailable'); return; }
     pending.delete(p.id);
-    occupied.set(p.from, now() + CHALLENGE_RESERVATION_MS); occupied.set(p.to, now() + CHALLENGE_RESERVATION_MS);
+    const held = { until: now() + CHALLENGE_RESERVATION_MS, code: room.code };
+    occupied.set(p.from, held); occupied.set(p.to, held);
     p.sender.send({ t: 'challenge-accepted', id: p.id, code: room.code, role: 'host', seat: room.hostSeat });
     conn.send({ t: 'challenge-accepted', id: p.id, code: room.code, role: 'guest', seat: room.guestSeat });
     for (const c of p.receivers) if (c !== conn) c.send({ t: 'challenge-ended', id: p.id, reason: 'cancelled' });

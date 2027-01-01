@@ -427,6 +427,33 @@ describe('friend challenges', () => {
 
 });
 
+describe('3248 a room that both entered and one left', () => {
+  const met = () => {
+    const w = setup(); w.send();
+    w.action('b', { t: 'challenge-answer', id: w.offer().id, accept: true });
+    const accepted = (key: string) => w.messages(key).find(m => m.t === 'challenge-accepted') as Extract<ChallengeServerMsg, { t: 'challenge-accepted' }>;
+    const host = member(), guest = member();
+    w.rooms.join(accepted('a').code, host, accepted('a').seat);
+    w.rooms.join(accepted('b').code, guest, accepted('b').seat);
+    return { w, host, guest };
+  };
+
+  it('keeps both occupied while they sit in it', () => {
+    const { w } = met();
+    w.send('c', 'a');
+    expect(w.messages('c').at(-1)).toEqual({ t: 'challenge-error', reason: 'busy' });
+    w.send();
+    expect(w.messages('a').at(-1)).toEqual({ t: 'challenge-error', reason: 'unavailable' });
+  });
+
+  it.each(['host', 'guest'] as const)('frees both as soon as the %s leaves', who => {
+    const t = met();
+    t.w.rooms.leave(t[who]);
+    t.w.send();
+    expect(t.w.messages('a').at(-1)?.t).toBe('challenge-pending');
+  });
+});
+
 describe('3248 invitations to two against two', () => {
   const RULES = '3201';
   /** A tab of `b` whose hello said it reads such an offer. */
