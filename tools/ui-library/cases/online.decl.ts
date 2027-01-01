@@ -59,7 +59,6 @@ export const obligations: readonly Obligation[] = [
   at(L, 'control:button#ol-join', 'primary button', ['join-disabled', 'join-ready'], ['online-lobby']),
   at(S, 'screen:m-online-status', 'online status', ['idle', 'ranked-search', 'room-code', 'waiting', 'connecting', 'found', 'failed'], ['online-status-phases']),
   at(S, 'control:button#os-start', 'primary button', ['found-host', 'found-guest'], ['online-status-views']),
-  at(S, 'control:button#os-share', 'primary button', ['quick-alternatives', 'host-waiting'], ['online-status-views']),
   at(S, 'control:button#os-standard', 'Standard quick match', ['event-search', 'event-no-opponent', 'event-found'], ['online-event-status']),
   at(S, 'control:button#os-bot', 'button', ['quick-alternatives', 'no-direct', 'nobody'], ['online-status-views', 'online-status-failures']),
   at(S, 'control:button#os-reload', 'primary button', ['version'], ['online-status-failures']),
@@ -88,6 +87,4 @@ export const obligations: readonly Obligation[] = [
   ...same(OV, 'OnlineView.phase', ['idle', 'playing', 'paused-local', 'paused-remote', 'reconnecting', 'ended'], 'match phase', 'online-match-phases'),
   ...same(OV, 'OnlineView.pauseRemote', ['menu', 'focus'], 'remote pause reason', 'online-pause-remote'),
   ...same(OV, 'OnlineEndReason', ['forfeit', 'scoreless', 'simultaneous', 'over', 'afk', 'desync', 'abandoned', 'disconnected', 'left', 'gaveUp', 'peerGaveUp'], 'session end reason', 'online-end-reasons'),
-  at(`${U}online-status.ts`, 'control:input#os-url-box', 'readonly field', ['host-waiting'], ['online-status-views']),
-  at(`${U}online-status.ts`, 'control:button#os-copy', 'button', ['host-waiting'], ['online-status-views']),
 ];

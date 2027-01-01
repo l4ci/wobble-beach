@@ -12,7 +12,6 @@ export const esTeam = {
   'team.online.here': '{name} está aquí',
   'team.online.lead': 'Toca un puesto para jugar ahí.',
   'team.online.gone': 'La otra persona ha salido de la sala.',
-  'team.online.qr': 'Código QR',
   'team.online.left': 'La otra persona se ha ido. El partido termina sin ganador.',
   'team.online.gaveUp': 'Te has rendido. El partido termina sin ganador.',
   'team.online.afk': 'Alguien ha estado ausente demasiado tiempo. El partido termina sin ganador.',

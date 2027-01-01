@@ -69,11 +69,11 @@ const looks = [{ name: 'Mika', color: 'Blau', skin: { id: 'bumps', parts: ['cowb
 /** Puts the room into a state: the connection, and who has which place. */
 const room = (conn: Record<string, unknown>, seats: [TeamPlace, TeamPlace] = [2, 1], names = ['Mika', 'Bo']) => async (): Promise<void> => {
   const { online, render } = cur();
-  document.getElementById('tr-pop-close')?.click();
+  document.getElementById('os-pop-close')?.click();
   Object.assign(online, { cosmetics: looks.map((l, i) => ({ ...l, name: names[i] })), rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(TEAM_VERSION, { seats, level: 1 }) } });
   Object.assign(online.conn, { role: 'host', code: CODE, error: null, quick: false, privateRoom: false, policy: TEAM_ROOM }, conn);
   render();
-  await until('#tr-pop');
+  await until('#os-team .tm-court'); await until('#os-code');
 };
 const roomCase: LibraryCase = {
   ...decl('team-room'), title: 'Two against two · Room of two devices', group: 'Screens', owners: ['m-online-status'],
@@ -83,9 +83,9 @@ const roomCase: LibraryCase = {
   expectations: [
     { state: 'waiting', selector: '#os-title', text: key('team.online.waiting'), act: room({ phase: 'waiting' }) },
     { state: 'waiting', selector: '[data-place="1"].free .tm-plate b', text: key('cup.free') },
-    { state: 'waiting', selector: '#os-code:not([hidden])', text: CODE, absent: '#os-start:not([hidden])' },
+    { state: 'waiting', selector: '#os-invite:not([hidden]) #os-code', text: CODE, absent: '#os-start:not([hidden])' },
     { state: 'joined', selector: '#os-title', text: key('team.online.here', { name: 'Bo' }), act: room({ phase: 'found' }) },
-    { state: 'joined', selector: '#os-start.primary:not([hidden])', absent: '#os-code:not([hidden]), #os-players:not([hidden])' },
+    { state: 'joined', selector: '#os-start.primary:not([hidden])', absent: '#os-invite:not([hidden]), #os-players:not([hidden])' },
     { state: 'joined', selector: '#tr-level .strip-opt[aria-pressed="true"]', text: () => t(diffKey(1)) },
     { state: 'full-side', selector: '[data-side="0"] [data-place="0"] .tm-plate b', text: 'Bo', act: room({ phase: 'found' }, [2, 0]) },
     { state: 'guest', selector: '#os-title', text: key('online.status.waitStart', { name: 'Mika' }), absent: '#os-start:not([hidden]), .tm-level:not([hidden])', act: room({ phase: 'found', role: 'guest' }) },
@@ -97,8 +97,8 @@ const roomCase: LibraryCase = {
     { state: 'longer-names', selector: '[data-place="2"].me .tm-plate b', text: () => 'Captain Crab', act: room({ phase: 'found' }, [2, 1], ['Captain Crab', 'Null-Worm']) },
     { state: 'longer-names', selector: '[data-place="1"] .tm-plate b', text: () => 'Null-Worm' },
     { state: 'longest-names', selector: '[data-place="2"].me .tm-plate small i', text: () => `(${t('menu.you')})`, act: room({ phase: 'found' }, [2, 1], ['Maximiliane Sonnen', 'Bartholomäus Weiss']) },
-    { state: 'qr-code', selector: '#tr-pop:not([hidden]) h1', text: key('team.online.qr'), act: async () => { await room({ phase: 'waiting' })(); document.getElementById('tr-qr-open')!.click(); } },
-    { state: 'qr-code', selector: '#tr-qr:not([hidden]) svg[role="img"]', act: () => until('#tr-qr:not([hidden]) svg') },
+    { state: 'qr-code', selector: '#os-pop:not([hidden]) h1', text: key('online.qr.title'), act: async () => { await room({ phase: 'waiting' })(); await until('#os-qr-open'); document.getElementById('os-qr-open')!.click(); } },
+    { state: 'qr-code', selector: '#os-qr:not([hidden]) svg[role="img"]', act: () => until('#os-qr:not([hidden]) svg') },
   ],
   mount: async fixture => {
     const [{ mountOnlineStatus }, svc] = await Promise.all([import('../../../src/ui/screens/online-status'), serviceModel(fixture, {})]);

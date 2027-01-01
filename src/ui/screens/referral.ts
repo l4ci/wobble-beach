@@ -3,9 +3,8 @@ import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
 import { emptyState } from '../components/empty-state';
-import { toast } from '../components/toast';
+import { mountInviteRow } from '../components/invite-row';
 import { preloadQr } from '../components/qr-code';
-import { mountQrPopup } from '../components/qr-popup';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { referralDate } from '../labels';
@@ -13,17 +12,12 @@ import { t } from '../../i18n';
 
 /**
  * Content of "Invite friends" (#1703): the Invite tab of the Friends screen (#3180). The host owns the pane; `p` prefixes every id.
- * The link, its copy button and the QR code button are the parts of the online room (online-status.ts, team-room.ts).
- * The code is only a label: a new player takes it through the link alone, so there is no field to enter one.
+ * The link goes out through the invite row of the online room (#3249). Its code is not shown: a new player takes it through the
+ * link alone, so there is no field to enter one.
  */
 const inviteHtml = (p: string): string => `
     <p id="${p}-intro" class="mute ref-intro" data-i18n="referral.intro"></p>
-    <div id="${p}-link" class="ref-link" role="group" aria-labelledby="${p}-link-label" hidden>
-      <span id="${p}-link-label" class="ref-link-label" data-i18n="referral.link"></span>
-      <div class="osurl"><input id="${p}-url-box" type="text" readonly spellcheck="false" aria-labelledby="${p}-link-label"><button id="${p}-copy" type="button" class="btn" data-i18n="online.status.copy"></button></div>
-      <span id="${p}-code" class="ref-code"></span>
-      <span class="ref-actions"><button id="${p}-qr-open" type="button" class="btn" data-i18n="referral.qr" aria-haspopup="dialog" aria-expanded="false"></button><button id="${p}-share" type="button" class="btn" data-i18n="referral.share"></button></span>
-    </div>
+    <div id="${p}-link" hidden></div>
     <div id="${p}-body"></div>`;
 
 /** One invited player: the name (a neutral label when the server has none, also for a deleted account), the day, the matches and whether the gold was paid. */
@@ -77,48 +71,24 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
   pane.innerHTML = inviteHtml(p);
   let shown: string | null = null;
   const link = (): string | null => ctx.cloud?.referrals.view().reply?.link ?? null;
-  const qr = mountQrPopup({ host, opener: $(`${p}-qr-open`), id: p, title: 'referral.qr', link });
-  const box = $<HTMLInputElement>(`${p}-url-box`);
-  box.addEventListener('focus', () => box.select());
-  box.addEventListener('click', () => box.select());
+  const invite = mountInviteRow({
+    row: $(`${p}-link`), host, id: p, shareTitle: 'referral.shareTitle', link,
+    label: '<span data-i18n="referral.link"></span>',
+  });
   function render(): void {
     applyI18n(pane);
     const view = ctx.cloud?.referrals.view() ?? { status: 'loading', reply: null };
     const reply = view.reply;
     $(`${p}-link`).hidden = !reply;
-    if (reply) {
-      box.value = reply.link;
-      $(`${p}-code`).textContent = t('referral.code', { code: reply.code });
-    }
-    else qr.close();
-    // Share only where the device can share; Copy and the QR code work everywhere.
-    $(`${p}-share`).hidden = typeof navigator.share !== 'function';
+    invite.update();
     const body = $(`${p}-body`), html = referralBody(view, p);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
     if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
   }
-  async function copy(url: string): Promise<boolean> {
-    try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); return true; } catch { return false; }
-  }
-  $(`${p}-copy`).addEventListener('click', () => {
-    const url = link();
-    if (url) void copy(url).then(ok => { if (!ok) { box.select(); toast(t('referral.copyFailed')); } });
-  });
-  // The share sheet where the browser has one, else the clipboard.
-  $(`${p}-share`).addEventListener('click', () => {
-    const url = link();
-    if (!url) return;
-    void (async () => {
-      if (typeof navigator.share === 'function') {
-        try { await navigator.share({ title: t('referral.shareTitle'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; }
-      }
-      if (!await copy(url)) toast(t('referral.copyFailed'));
-    })();
-  });
   return {
     render,
-    hide: () => { qr.close(); },
+    hide: () => { invite.close(); },
     show() {
       preloadQr();
       render();

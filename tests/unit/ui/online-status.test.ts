@@ -21,6 +21,9 @@ import { fakePorts } from './fake-ports';
 import type { OnlineEndPorts } from '../../../src/ui/screens/online-end';
 import type { OnlinePausePorts } from '../../../src/ui/screens/online-pause';
 
+// The board loads its invite row on first use: each test waits for it, so a late row never draws without a document.
+await import('../../../src/ui/components/invite-row');
+
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 // The real timer logic on a stub host: the tree DOM does not draw the ball's SVG.
 vi.mock('../../../src/ui/components/spinner', async orig => {
@@ -129,7 +132,7 @@ describe('endModel: "Nochmal Ranked" (#1425)', () => {
 });
 
 describe('mountOnlineEnd: "Nochmal Ranked" (#1425)', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(async () => { await vi.dynamicImportSettled(); vi.unstubAllGlobals(); });
   const SESSION = { accountId: 'a', isAdmin: false, csrfToken: 'x' };
   function mount(account: { enabled?: boolean; ready?: boolean; signedIn: boolean }, reach: OnlineView['reach'] = 'ok', rankedMode: 'classic' | 'turbo' | null = null) {
     const searched: unknown[] = [];
@@ -427,7 +430,7 @@ describe('room links', () => {
 });
 
 describe('the own rating on the Ranked search (#1426)', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(async () => { await vi.dynamicImportSettled(); vi.unstubAllGlobals(); });
   const flush = () => new Promise(r => setTimeout(r, 0));
   const rankedWaiting = (since: number) => view({ phase: 'waiting', quick: true, policy: RANKED, searchSince: since });
 

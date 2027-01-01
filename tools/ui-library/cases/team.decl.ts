@@ -15,6 +15,6 @@ export const obligations: readonly Obligation[] = [
   ...([['ui-module', S], ['screen:m-team', 'src/ui/screens/defs.ts'], ['control:button#tm-go', S], ['control:button#tm-remove', S],
     ['ui-module', `${U}team-setup-model.ts`], ['ui-module', C], ['control:button.tm-place', C]] as const)
     .map(([id, file]) => at(file, id, 'set-up of a match of two against two', [...STATES], ['team-setup'])),
-  ...(['ui-module', 'control:button#tr-qr-open'] as const).map(id => at(R, id, 'room of two against two between two devices', [...ROOM], ['team-room'])),
+  at(R, 'ui-module', 'room of two against two between two devices', [...ROOM], ['team-room']),
   ...([['me', 'waiting'], ['free', 'waiting'], ['bot', 'waiting'], ['person', 'joined']] as const).map(([kind, state]) => at(C, `state:CourtSpot.kind.${kind}`, 'who has a place on the court', [state], ['team-room'])),
 ];

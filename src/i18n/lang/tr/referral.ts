@@ -4,11 +4,7 @@ import type { Msg } from '../../types';
 export const trReferral = {
   "referral.intro": "Davet bağlantını paylaş. Biri bu bağlantıyla hesap açıp birkaç maç bitirirse ikiniz de altın kazanırsınız.",
   "referral.link": "Davet bağlantın",
-  "referral.code": "Kod {code}",
-  "referral.qr": "QR kodu",
-  "referral.share": "Paylaş",
   "referral.shareTitle": "Benimle Wobble Beach oyna",
-  "referral.copyFailed": "Kopyalanamadı. Tekrar dene.",
   "referral.loading": "Davetler yükleniyor…",
   "referral.error": "Davetler yüklenemedi.",
   "referral.retry": "Tekrar dene",

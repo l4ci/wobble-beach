@@ -4,11 +4,7 @@ import type { Msg } from '../../types';
 export const plReferral = {
   "referral.intro": "Udostępnij swój link z zaproszeniem. Gdy ktoś założy z nim konto i skończy kilka meczów, oboje dostaniecie złoto.",
   "referral.link": "Twój link z zaproszeniem",
-  "referral.code": "Kod {code}",
-  "referral.qr": "Kod QR",
-  "referral.share": "Udostępnij",
   "referral.shareTitle": "Zagraj ze mną w Wobble Beach",
-  "referral.copyFailed": "Nie udało się skopiować. Spróbuj ponownie.",
   "referral.loading": "Wczytywanie zaproszeń…",
   "referral.error": "Nie udało się wczytać zaproszeń.",
   "referral.retry": "Spróbuj ponownie",
