@@ -29,7 +29,11 @@ const faults = (page: Page) => page.evaluate(() => {
   const root = [...document.querySelectorAll('.cardwrap,.board,.play-board')].filter(shown);
   // A joined strip and a tab row count as one control; icon tabs of the categories and the small switches have their own sizes.
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.btn,.actions button:not(.strip-opt),select,input:not([type=range],[type=checkbox],[type=radio]),.dd-btn,.strip,.tabrow')])) {
-    if (shown(el) && !el.closest('.helppanel') && el.offsetHeight !== 40) out.push(`${name(el)} is ${el.offsetHeight}px high`);
+    // Two heights of their own (#3253): a tab row with icons, and the main button and icon buttons of a footer, except on a low window.
+    const foot = el.matches(':is(.cardwrap > .cv,.cardwrap > .cv > .ob-body,.board) > .actions .primary')
+      || el.matches(':is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]');
+    const height = el.matches('.tabrow-icons') ? 42 : foot && !matchMedia('(max-height:450px)').matches ? 48 : 40;
+    if (shown(el) && !el.closest('.helppanel') && el.offsetHeight !== height) out.push(`${name(el)} is ${el.offsetHeight}px high, not ${height}`);
   }
   for (const el of root.flatMap(r => [...r.querySelectorAll<HTMLElement>('.menu-card,.stat,.award,.achr,.rp-card,.cup-place,.cup-pick,.open-match,.tm-plate,.br-card,.slot,.sc-card,.rating,.olcard')])) {
     if (!shown(el)) continue;

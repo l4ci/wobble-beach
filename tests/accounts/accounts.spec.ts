@@ -1196,7 +1196,7 @@ test('936 signing out after keeping the account leaves a playable device', async
       await page.locator('#ob-go').click();
     }
     await expect(page.locator('#m-profile1')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   } finally { await context.close(); }
 });
 
@@ -1615,7 +1615,7 @@ for (const late of [200, 401] as const) {
       await page.reload();
       await expect.poll(() => reads).toBe(1);
       // While who plays is unknown: the normal boot menu (no route ran yet, so `#m-step1` stays unrouted), the address kept, no notice.
-      await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
       await expect(page.locator('#m-friends')).toBeHidden();
       expect(new URL(page.url()).hash).toBe('#/friends');
       await expect(page.locator('body')).not.toContainText(notice);
@@ -1648,7 +1648,7 @@ test('2542 a failed boot session read leaves the Friends card with the load erro
     let failing = true;
     await page.route(/\/api\/account(?:\?|$)/, async route => { if (failing) await route.fulfill({ status: 429, body: '' }); else await route.continue(); });
     await page.reload();
-    await expect(page.getByRole('button', { name: 'PLAY', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
     // Who plays is unknown: the tile stays, without marks; its card says the friends could not load, not the pitch and not the lists.
     await expect(page.locator('#m-friends1')).toBeVisible();
     await expect(page.locator('#m-friends1-badge')).toBeHidden();

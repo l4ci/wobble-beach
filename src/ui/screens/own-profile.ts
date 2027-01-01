@@ -10,6 +10,7 @@ import { beachPart, profileFigure } from '../components/beach-picture';
 import { profileRanks, rankLabel, rankTitle, type ModeRank } from '../components/profile-rank';
 import { heroTag, profileHero } from '../components/profile-hero';
 import { statsOverviewHtml } from '../components/stats-overview';
+import { emptyKey, paintEmptyStates } from '../components/empty-state';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -21,8 +22,8 @@ const HTML = `<div id="m-me" class="cv menu-style" hidden>
   <div id="me-body"></div>
   <div id="pf-stats"></div>
   <div class="actions" id="me-actions">
-    <button class="btn" id="me-public" type="button" data-i18n="screens.ownProfile.public" hidden></button>
-    <button class="btn" id="me-edit" type="button" data-i18n="screens.ownProfile.edit"></button>
+    <button class="btn" id="me-public" type="button" data-foot-icon="eye" data-i18n="screens.ownProfile.public" data-i18n-title="screens.ownProfile.public" hidden></button>
+    <button class="btn primary" id="me-edit" type="button" data-i18n="screens.ownProfile.edit"></button>
   </div>
   ${closeButton('me-back', 'screens.common.close')}
 </div>`;
@@ -97,7 +98,8 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts, back: (
     writeHero(ownHeroHtml(profile, xp, ranks), [profileFigure(profile, 'neutral', skins)]);
     const html = statsOverviewHtml((paused ? ctx.statsPreview?.running(profile.id) : null) ?? stored, !paused);
     // The same markup keeps its nodes: a board read renders the screen again and must not take the focus from Play.
-    if (html !== shownStats) { shownStats = html; $('pf-stats').innerHTML = html; }
+    const statsKey = emptyKey(html, profile, skins);
+    if (statsKey !== shownStats) { shownStats = statsKey; $('pf-stats').innerHTML = html; paintEmptyStates($('pf-stats'), profile, skins); }
     $('me-actions').hidden = paused;
     $('me-public').hidden = publicId() === null;
     applyI18n(el);

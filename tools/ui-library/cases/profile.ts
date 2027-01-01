@@ -208,7 +208,7 @@ const inviteCases: LibraryCase[] = [
     { state: 'link', selector: '#fr-ref-link #fr-ref-qr-open', attribute: ['aria-label', () => t('online.qr.title')] },
     { state: 'link', selector: '#fr-ref-invite-label', text: () => t('referral.link') },
     { state: 'empty', selector: '#fr-invite .ref-empty', text: () => t('referral.empty'), absent: '#fr-invite .ref-row' },
-    { state: 'empty', selector: '#fr-invite .empty-state > .empty-icon[aria-hidden="true"] svg' },
+    { state: 'empty', selector: '#fr-invite .empty-scene .beach-back[data-motif="bottle"]' },
   ], inviteMount(inviteView([]))),
   inviteCase('profile-invite-rows', 'invited players', 'One row per invited player: the name (no number tag), the invitation day, the matches as "n of 3" and the paid state. A player without a name (deleted account or no board name) gets a neutral label.', [
     ...INVITE_ROW_STATES.filter(s => s.startsWith('progress-')).flatMap((state, games): StateExpectation[] => [

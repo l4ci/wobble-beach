@@ -17,17 +17,13 @@
 #fr-body{flex:1 0 auto}
 .fr-status{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
 #fr-retry{margin:4px 0 8px}
-.fr-pitch{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 #fr-signin{margin:4px 0 8px}
-.fr-head{margin:12px 0 0;color:var(--ink);font-size:14px;font-weight:700}
+.section-head.fr-head{margin:14px 0 0}
 .fr-avatar{display:block;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--panel-light);border:2px solid var(--panel-line);box-sizing:border-box}
 /* base.css fixes every canvas over the screen (the court): the look is a static picture inside the frame that hands touch on (#2493). */
 .fr-look{position:static;display:block;width:100%;height:100%;touch-action:auto}
-/* A friend's head-to-head score (#2329), `won : lost` above the level in one cell: a column of its own would squeeze the name
-   to nothing on a phone. Small and tabular so the numbers line up down the list. */
-.fr-meta{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
-.fr-score{font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.fr-level{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* The line under a name: level, then the head-to-head score (#2329). */
+.fr-score,.fr-level{white-space:nowrap;font-variant-numeric:tabular-nums}
 .fr-act{position:relative;z-index:1;display:flex;gap:6px}
 .fr-act .btn{padding:4px 10px;font-size:14px}
 .fr-act [data-wait]{opacity:.55;cursor:default}
@@ -36,14 +32,13 @@
 .fr-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border:2px solid var(--panel-light);border-radius:50%;box-sizing:border-box;background:#9aa3ad}
 .fr-dot-online{background:#2ecc71}
 .fr-dot-match{background:#3a8dde}
-/* One friend (#2987): wobble, flag, name, score over level, the main action with icon and text, and quiet dots. Built on the rows of the leaderboard, so it stands behind them in late.css. */
-.lb-row.fr-row{position:relative;grid-template-columns:36px 1.6em minmax(0,1fr) auto auto;padding:4px 10px}
+/* One friend (#2987): wobble, flag, name with level and score below, the round main action and quiet dots. Built on the rows of the leaderboard, so it stands behind them in late.css. */
+.lb-row.fr-row{position:relative;grid-template-columns:36px 1.6em minmax(0,1fr) auto;gap:6px;padding:4px 8px}
 .fr-row a.lb-name::after{content:'';position:absolute;inset:0;border-radius:12px}
 .fr-row .lb-name{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;overflow-wrap:normal}
 .fr-act:has(.fr-dots){gap:4px}
-.fr-act .fr-dots,.fr-act .fr-main{flex:none;height:var(--ctl-h);min-height:var(--ctl-h)}
-.fr-act .fr-main{display:inline-flex;align-items:center;gap:5px;padding:0 10px 0 8px;white-space:nowrap}
-.fr-main svg{display:block;flex:none;width:24px;height:24px;overflow:visible;pointer-events:none}
+.fr-act .fr-dots{flex:none;height:var(--ctl-h);min-height:var(--ctl-h)}
+.fr-main svg{overflow:visible;pointer-events:none}
 .fr-act .fr-main:not(:disabled){background:linear-gradient(#fff09a,var(--sun));box-shadow:0 3px 0 var(--ink)}
 /* Not possible now: the same words without the yellow, the frame and the shadow. */
 .fr-act .fr-main:disabled{border-color:transparent;background:rgba(29,35,64,.07);box-shadow:none;color:rgba(29,35,64,.66);opacity:1;cursor:default}
@@ -54,33 +49,12 @@
 .fr-act .fr-dots:active{transform:none}
 @media (hover:hover){.fr-act .fr-dots:not(:disabled):hover{background:rgba(29,35,64,.1)}}
 .fr-act .fr-dots[aria-expanded="true"]{background:rgba(29,35,64,.14)}
+/* Phones: the list uses the side room of the card, so the name keeps its width beside the row's buttons. */
 @media (max-width:520px){
-  /* The list uses the side room of the card, and score and level stand under the name, so the text of the button fits beside it. */
-  .fr-list:has(.fr-dots,[data-act="remove-go"]){margin-inline:-12px}
-  .lb-row.fr-row:has(.fr-dots,[data-act="remove-go"]){grid-template-columns:36px 20px minmax(0,1fr) auto;column-gap:4px;row-gap:0;padding:4px}
-  .fr-row:has(.fr-dots,[data-act="remove-go"]) > :not(.lb-name,.fr-meta){grid-row:1 / 3}
-  .fr-row:has(.fr-dots,[data-act="remove-go"]) > .lb-name{grid-area:1 / 3;align-self:end}
-  .fr-row:has(.fr-dots,[data-act="remove-go"]) > .fr-meta{grid-area:2 / 3;flex-flow:wrap;justify-content:flex-start;gap:0 8px;min-width:0;align-self:start}
-  .fr-act:has(.fr-dots){gap:0;grid-column:4}
-  /* A request (#3250): Accept and Decline, or Withdraw, take a line of their own, so the name can be read. */
-  .lb-row.fr-row:has([data-act="decline"],[data-act="withdraw"]){grid-template-columns:36px 20px minmax(0,1fr) auto;column-gap:4px;padding:4px}
-  .fr-row:has([data-act="decline"],[data-act="withdraw"]) > .fr-act{grid-area:2 / 1 / auto / -1;justify-self:end;flex-wrap:wrap;justify-content:flex-end}
-  /* A found player (#3067): the level stands under the name, beside the longest action ("Anfrage gesendet"). */
-  .fr-found{margin-inline:-12px}
-  .fr-found .lb-row.fr-row{grid-template-columns:36px 20px minmax(0,1fr) auto;column-gap:4px;row-gap:0;padding:4px}
-  .fr-found .fr-row > :not(.lb-name,.fr-level){grid-row:1 / 3}
-  .fr-found .fr-row > .lb-name{grid-area:1 / 3;align-self:end}
-  .fr-found .fr-row > .fr-level{grid-area:2 / 3;align-self:start}
-  .fr-found .fr-row > .fr-act{grid-column:4}
-  /* The question takes a line of its own under the friend. */
+  .fr-list:has(.fr-row){margin-inline:-12px}
+  .lb-row.fr-row{grid-template-columns:36px 20px minmax(0,1fr) auto;column-gap:4px;padding:4px}
+  .fr-act:has(.fr-dots){gap:0}
+  /* The removal question takes a line of its own under the friend. */
   .lb-row.fr-row:has([data-act="remove-go"]){padding-bottom:8px}
-  .fr-row:has([data-act="remove-go"]) > .fr-act{grid-area:3 / 1 / auto / -1;justify-self:end;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
-}
-/* The narrowest phones: "Herausfordern" leaves no room for a name, so the main action stands under it. */
-@media (max-width:360px){
-  .fr-list:has(.fr-dots,[data-act="remove-go"]),.fr-found{margin-inline:-17px}
-  .fr-found .fr-row > .fr-act:has(button){grid-area:3 / 1 / auto / -1;justify-self:end;margin:2px 4px 4px 0}
-  .fr-row > .fr-act:has(.fr-main){display:contents}
-  .fr-row .fr-act .fr-main{position:relative;z-index:1;grid-area:3 / 1 / auto / -1;justify-self:end;margin:2px 4px 4px 0}
-  .fr-row .fr-act:has(.fr-main) .fr-dots{position:relative;z-index:1;grid-area:1 / 4 / 3 / 5}
+  .fr-row:has([data-act="remove-go"]) > .fr-act{grid-area:2 / 1 / auto / -1;justify-self:end;flex-wrap:wrap;justify-content:flex-end;margin-top:8px}
 }

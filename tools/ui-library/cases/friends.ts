@@ -155,7 +155,8 @@ const friendsCase: LibraryCase = {
       : { state, selector: `#fr-challenge-${ADA.publicId}${state === 'challenge-online' ? ':not(:disabled)' : ':disabled'}`, text: key('screens.challenge.action'), act: friendChallengeState(state) })),
     { state: 'friends-list', selector: '#cardwrap > .ptitle #m-title', text: key('screens.title.friends') },
     { state: 'friends-list', selector: '#fr-tabs[role=tablist] #fr-tab-friends[aria-selected="true"]', text: key('screens.friends.tabFriends') },
-    { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requestsCount', { n: 2 }) },
+    { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requests') },
+    { state: 'friends-list', selector: '#fr-tab-requests .tab-count', text: '2' },
     { state: 'friends-list', selector: `#fr-body .lb-row.fr-row a.lb-name[href="#/p/${ADA.publicId}"]`, text: 'Ada' },
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:first-child .fr-avatar canvas.fr-look[data-ready]' },
     { state: 'friends-list', selector: '#fr-body .lb-row.fr-row:first-child .fr-level', text: key('screens.profile.level', { level: 12 }) },
@@ -171,10 +172,12 @@ const friendsCase: LibraryCase = {
     { state: 'requests', selector: `#fr-body button[data-act="decline"][data-id="${BO.publicId}"]`, text: key('screens.friends.decline') },
     { state: 'requests', selector: `#fr-body button[data-act="withdraw"][data-id="${JUNO.publicId}"]`, text: key('screens.friends.withdraw'), absent: '#fr-body .fr-score' },
     { state: 'requests-empty', selector: '#fr-body .fr-status', text: key('screens.friends.requestsEmpty'), absent: '#fr-body .lb-row', act: set('ready', EMPTY, 'requests') },
-    { state: 'requests-empty', selector: '#fr-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
+    { state: 'requests-empty', selector: '#fr-body .empty-scene .beach-back[data-motif="mailbox"]' },
+    { state: 'requests-empty', selector: '#fr-find-open', role: 'button', text: key('empty.friends.find') },
     { state: 'requests-full', selector: '#fr-body .fr-list + .fr-more', text: key('screens.friends.moreRequests'), act: set('ready', MANY, 'requests') },
     { state: 'friends-empty', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row, #fr-invite:not([hidden])', act: set('ready', EMPTY) },
-    { state: 'friends-empty', selector: '#fr-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
+    { state: 'friends-empty', selector: '#fr-body .empty-scene .beach-back[data-motif="chest"]' },
+    { state: 'friends-empty', selector: '#fr-find-open', role: 'button', text: key('empty.friends.find') },
     // #2524: where the profile offers "Invite friends", the empty tab shows it under its line; the tabs stay.
     { state: 'friends-empty-invite', selector: '#fr-body .fr-status', text: key('screens.friends.empty'), absent: '#fr-body .lb-row, #fr-invite:not([hidden])', act: emptyShown },
     { state: 'friends-empty-invite', selector: '#fr-invite-open', role: 'button', text: key('screens.friends.inviteAction') },
@@ -235,7 +238,7 @@ const friendsCase: LibraryCase = {
     // Not reachable from the game (the route and the tile need a session); the body still has a line for it.
     // #2542: signed out, the card holds the pitch and the sign-in action instead of the tabs; Back is the card's Close.
     { state: 'signed-out', selector: '#fr-body .fr-pitch .fr-status', text: key('screens.friends.signin'), absent: '#fr-body .lb-row, #fr-tabs:not([hidden])', act: set('off', null) },
-    { state: 'signed-out', selector: '#fr-body .fr-pitch.empty-state > .empty-icon[aria-hidden="true"] + .fr-status' },
+    { state: 'signed-out', selector: '#fr-body .fr-pitch.empty-state .empty-title + .fr-status' },
     { state: 'signed-out', selector: '#fr-body .fr-pitch button.btn.primary#fr-signin', role: 'button', text: key('screens.friends.signinAction') },
     { state: 'signed-out', selector: '#fr-back', role: 'button' },
     // The first session read has not answered: nothing shows (a signed-in player must not see the pitch), the body is busy.
@@ -270,10 +273,11 @@ const rowCase: LibraryCase = {
     { state: 'friend-match', selector: `[data-state="friend-match"] .fr-lead .fr-dot-match[aria-label]`, also: '[data-state="friend-match"] .lb-row' },
     { state: 'friend-offline', selector: `[data-state="friend-offline"] .fr-lead .fr-dot-offline[aria-label]`, also: '[data-state="friend-offline"] .lb-row' },
     { state: 'request', selector: '[data-state="request"] .lb-row.fr-row .fr-level', also: '[data-state="request"] .lb-row', absent: '[data-state="request"] .fr-score' },
+    { state: 'invited', selector: '[data-state="invited"] .lb-row.ref-row .ref-state', also: '[data-state="invited"] .fr-avatar:empty', absent: '[data-state="invited"] .lb-flag' },
   ],
   async mount({ card, emit }) {
-    const [{ leaderboardRow }, { friendRow }, { drawProfileWobble }] = await Promise.all([
-      import('../../../src/ui/screens/leaderboard'), import('../../../src/ui/screens/friends'), import('../../../src/render/skins/item-image'),
+    const [{ leaderboardRow }, { friendRow }, { drawProfileWobble }, { referralRow }] = await Promise.all([
+      import('../../../src/ui/screens/leaderboard'), import('../../../src/ui/screens/friends'), import('../../../src/render/skins/item-image'), import('../../../src/ui/screens/referral'),
     ]);
     const root = specimen(card, 'playerRow()');
     const add = (state: string, html: string): void => {
@@ -285,6 +289,7 @@ const rowCase: LibraryCase = {
     add('leaderboard-you', leaderboardRow({ rank: 3, name: 'Ada', country: 'DE', rating: 1688, games: 4, provisional: true, you: true, publicId: ADA.publicId }));
     add('friend', friendRow(ADA_F, action));
     add('friend-no-look', friendRow(JUNO_F, action));
+    add('invited', referralRow({ name: 'Pia', invitedAt: 1_790_000_000_000, games: 1, needed: 3, paid: false }));
     add('friend-unplayed', friendRow(MALIK_F, action));
     add('friend-online', friendRow(MALIK_F, action, 'online'));
     add('friend-match', friendRow(ADA_F, action, 'match'));

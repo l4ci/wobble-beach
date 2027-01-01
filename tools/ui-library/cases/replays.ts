@@ -74,7 +74,7 @@ const shareCase = (id: string, mode: 'ok' | 'too-large' | 'try-later', expectati
 const shareToast = (state: string, text: TextKey): StateExpectation[] => [{ state, selector: '#toast.show', text: key(text), absent: '#rp-share:not([hidden])', act: publish }];
 
 const replayCases: LibraryCase[] = [
-  listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, [{ state: 'empty', selector: '#replays-list .st-none', text: key('screens.replays.emptyTitle') }, { state: 'empty', selector: '#replays-list .st-empty .beach-figure > canvas[data-ready]' }]),
+  listCase('replays-empty', 'Replays · empty', 'No recordings yet.', { docs: [] }, [{ state: 'empty', selector: '#replays-list .empty-title', text: key('screens.replays.emptyTitle') }, { state: 'empty', selector: '#replays-list .empty-scene .beach-figure > canvas[data-ready]' }, { state: 'empty', selector: '#replays-list #rp-play', role: 'button', text: key('screens.stats.play') }]),
   listCase('replays-one', 'Replays · one replay', 'A single playable recording.', { docs: docs(1), verdicts: VERDICTS },
     [{ state: 'one', selector: '#replays-list article:only-of-type [data-replay-open]' }, { state: 'one', selector: '#replays-list .rp-pic .beach-figure:nth-child(3) > canvas[data-ready]' }]),
   listCase('replays-long', 'Replays · long list', 'Twenty recordings, the most a signed-in account keeps: more than the panel holds, so the panel body scrolls to the last one. The note under the list says the account keeps twenty and is full.', { docs: longDocs(), verdicts: VERDICTS, replayFlags: { account: true } },

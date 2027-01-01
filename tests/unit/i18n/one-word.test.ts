@@ -29,8 +29,4 @@ describe.each(tables)('%s', (lang, table) => {
     const help = text(table, 'screens.settings.puristHelp');
     for (const key of ['menu.main.wardrobe', 'quests.title', 'menu.main.watch', 'menu.pause.stats', 'screens.career.title']) has(help, key);
   });
-
-  it('names the Add friend button in the empty friends list', () => {
-    has(text(table, 'screens.friends.empty'), 'screens.friends.add');
-  });
 });

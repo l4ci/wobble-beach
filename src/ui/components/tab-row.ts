@@ -1,15 +1,23 @@
 import { uiSound } from '../../audio/ui-sounds';
 import { menuZoom } from '../zoom';
 
-export interface TabSpec { id: string; label: string; controls?: string; elId?: string }
+export interface TabSpec {
+  id: string; label: string; controls?: string; elId?: string;
+  /** Quiet number after the word; 0 or none shows nothing. A new number keeps the buttons and the focus. */
+  count?: number;
+  /** The number is gold that waits to be collected: a coin stands before it (Goals). */
+  gold?: boolean;
+  /** SVG markup above the word, for a row of five tabs (decoration). */
+  icon?: string;
+}
 
-interface TabState { row: HTMLElement; tabs: readonly TabSpec[]; onSelect: (id: string) => void; sig: string; buttons: HTMLElement[]; active: string }
+interface TabState { row: HTMLElement; tabs: readonly TabSpec[]; onSelect: (id: string) => void; sig: string; buttons: HTMLElement[]; counts: HTMLElement[]; active: string }
 const states = new WeakMap<HTMLElement, TabState>();
 
-const signature = (tabs: readonly TabSpec[]): string => tabs.map(x => [x.id, x.label, x.controls ?? '', x.elId ?? ''].join('\u0001')).join('\u0002');
+const signature = (tabs: readonly TabSpec[]): string => tabs.map(x => [x.id, x.label, x.controls ?? '', x.elId ?? '', x.icon ?? ''].join('\u0001')).join('\u0002');
 
 /**
- * Segment-pill tab row (role="tablist"). Safe to call again on every state change: when the
+ * Segment-pill tab row (role="tablist"): full width, equal parts, the open one yellow (#3253). Safe to call again on every state change: when the
  * tabs are unchanged only the selection is repainted, so focus stays on the button the player
  * just used. Arrow keys, Home and End move selection and focus; only the active tab is in the
  * Tab cycle. The caller owns the state and calls `tabRow` again from `onSelect`.
@@ -19,15 +27,20 @@ export function tabRow(el: HTMLElement, tabs: readonly TabSpec[], active: string
   let state = states.get(el);
   if (state && state.sig === sig) { state.tabs = tabs; state.onSelect = onSelect; }
   else {
-    state = { row: el, tabs, onSelect, sig, buttons: [], active };
+    state = { row: el, tabs, onSelect, sig, buttons: [], counts: [], active };
     states.set(el, state);
-    el.className = 'tabrow';
+    el.className = tabs.some(x => x.icon) ? 'tabrow tabrow-icons' : 'tabrow';
     el.setAttribute('role', 'tablist');
     el.innerHTML = '';
     const live = state;
     live.buttons = tabs.map((spec, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('data-tab', spec.id); b.textContent = spec.label;
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('data-tab', spec.id);
+      if (spec.icon) {
+        const mark = document.createElement('span'), word = document.createElement('span');
+        mark.className = 'tab-ico'; mark.setAttribute('aria-hidden', 'true'); mark.innerHTML = spec.icon; word.textContent = spec.label;
+        b.appendChild(mark); b.appendChild(word);
+      } else b.textContent = spec.label;
       if (spec.elId) b.id = spec.elId;
       if (spec.controls) b.setAttribute('aria-controls', spec.controls);
       b.addEventListener('click', () => select(live, spec.id));
@@ -47,7 +60,11 @@ export function tabRow(el: HTMLElement, tabs: readonly TabSpec[], active: string
 function paint(state: TabState, active: string): void {
   state.active = active;
   state.buttons.forEach((b, i) => {
-    const on = state.tabs[i].id === active;
+    const on = state.tabs[i].id === active, n = state.tabs[i].count;
+    let count = state.counts[i];
+    // The space keeps the number apart from the word in the accessible name too.
+    if (n && !count) { count = state.counts[i] = document.createElement('span'); count.className = state.tabs[i].gold ? 'tab-count tab-gold' : 'tab-count'; b.append(' ', count); }
+    if (count) { count.hidden = !n; if (count.textContent !== String(n ?? 0)) count.textContent = String(n ?? 0); }
     b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
   });
 }

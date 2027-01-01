@@ -48,7 +48,7 @@
 .br-from{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 8px}
 .br-from .gold{color:#8a5200}
 .br-panel{margin:8px 0;padding:10px 12px;border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner);background:#fff8e2}
-.br-panel h2{margin:0 0 7px;font:400 16px/1 var(--lucky);letter-spacing:.4px}
+.br-panel .section-head{margin:0 0 7px;font-size:16px}
 .br-beaten{display:flex;flex-wrap:wrap;gap:4px}
 .br-beaten .br-look{width:auto;height:52px}
 .br-stop{display:flex;align-items:center;justify-content:center;gap:8px}
@@ -113,7 +113,7 @@
   :is(.br-wins,.br-pay){display:inline-flex;vertical-align:middle}
   .br-wins b{font-size:36px}
   .br-pay{margin:0 0 0 26px;font-size:20px}
-  .br-panel h2{margin-bottom:3px}
+  .br-panel .section-head{margin-bottom:3px}
   .br-stop .br-look{height:34px}
   .br-panel{margin:4px 0;padding:4px 10px}
   .br-beaten .br-look{height:36px}

@@ -25,9 +25,9 @@ function slotHtml(profile: Profile, slot: number, action: OwnSetsAction | null):
 /** The section above the built-in sets: the five slots, or without an account the way to sign in. Nothing where the game has no accounts. */
 export function ownSetsHtml(state: ReturnType<OutfitUi['state']>, profile: Profile, action: OwnSetsAction | null): string {
   if (state === 'off') return '';
-  const head = (button: string) => `<div class="own-head"><h2 class="inv-setsec" id="inv-setsec-own">${esc(t('screens.inv.ownSets'))}</h2>${button}</div>`;
-  if (state === 'signed-out') return head('') + emptyState({ icon: 'mark:person', text: t('screens.inv.ownSignin', { n: OUTFIT_SLOTS }), textClass: 'own-signin-text', className: 'own-signin',
-    action: `<button type="button" class="btn" data-own-signin data-part="own:signin">${esc(t('screens.friends.signinAction'))}</button>` });
+  const head = (button: string) => `<div class="own-head"><h2 class="section-head inv-setsec" id="inv-setsec-own">${esc(t('screens.inv.ownSets'))}</h2>${button}</div>`;
+  if (state === 'signed-out') return head('') + emptyState({ scene: 'chest', title: t('empty.ownSets.title'), text: t('screens.inv.ownSignin', { n: OUTFIT_SLOTS }), textClass: 'own-signin-text', className: 'own-signin',
+    action: `<button type="button" class="btn primary" data-own-signin data-part="own:signin">${esc(t('screens.friends.signinAction'))}</button>` });
   const saving = action?.kind === 'choose' || action?.kind === 'replace';
   return head(`<button type="button" class="btn own-save${saving ? ' own-saving' : ''}" data-own-save data-part="own:save">${esc(t('screens.inv.saveOutfit'))}</button>`) +
     `<div class="own-strip">${Array.from({ length: OUTFIT_SLOTS }, (_, slot) => slotHtml(profile, slot, action)).join('')}</div>`;

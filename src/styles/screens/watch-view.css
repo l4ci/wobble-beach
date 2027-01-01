@@ -1,8 +1,6 @@
 /* Live matches of others (#2895): their tab on Watch with the cards of replays.css, and the spectator's view. */
 /* Watch (#3081): two tabs. The number of running matches stands beside the name of the Live tab. */
 #watch-tabs[hidden],#wl-live[hidden],#wl-live [hidden],#rp-own[hidden]{display:none}
-.tab-count{display:inline-block;box-sizing:border-box;min-width:var(--badge-h);height:var(--badge-h);margin-left:6px;padding:0 5px;border:2px solid var(--ink);border-radius:99px;background:#fff;font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px);text-align:center;font-variant-numeric:tabular-nums}
-.tab-count[hidden]{display:none}
 /* None running, loading or not reachable: one flat line. */
 .wl-line{display:flex;align-items:center;gap:8px 14px;padding:10px 14px;border:2px solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink)}
 .wl-line p{flex:1 1 0;min-width:0;margin:0;font-size:16px;line-height:1.25}
@@ -31,5 +29,9 @@
 .live-end .ptitle{max-width:calc(100% - 44px)}
 @media (max-width:520px){.live-end .ptitle{font-size:20px}}
 .live-end-pic{height:124px;border:3px solid var(--ink);border-radius:16px}
+.live-end .st-none-text{text-align:center;font-size:16px;line-height:1.4}
 .live-end .st-none-text:not(:first-child){margin:14px 0 4px}
 @media (prefers-reduced-motion:reduce){.live-end{animation:none}}
+/* No match at all is the shared empty state (#3253): the line's own box goes. */
+.wl-line.empty-state{padding:0;border:0;background:none}
+.wl-line.empty-state p{flex:none}

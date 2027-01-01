@@ -1,12 +1,13 @@
 import { drawBeach, globe, robot, trophy, type BeachLayout, type BeachSky, type Ctx } from './beach';
+import { SCENE_PROPS } from './beach-props';
 
 /**
  * The backdrops of `ui/components/beach-picture.ts`. Each is painted once around x = 0 and CSS crops it with `object-fit: cover`,
  * so what tells the picture apart stays near the middle. A new shape is one more row in `FRAMES`.
  */
-export type BeachFrame = 'wide' | 'tile' | 'stage' | 'card';
-/** What stands in the middle of a picture without a player. */
-export type BeachMotif = 'botEasy' | 'botMedium' | 'botHard' | 'globe' | 'trophy';
+export type BeachFrame = 'wide' | 'tile' | 'stage' | 'card' | 'scene';
+/** What stands in the middle of a picture without a player, or beside the wobble of an empty state. */
+export type BeachMotif = 'botEasy' | 'botMedium' | 'botHard' | 'globe' | 'trophy' | keyof typeof SCENE_PROPS;
 
 const FRAMES: Readonly<Record<BeachFrame, BeachLayout>> = {
   // Beside or above a figure: palms at both ends, the sky between them stays free for text.
@@ -17,6 +18,8 @@ const FRAMES: Readonly<Record<BeachFrame, BeachLayout>> = {
   stage: { width: 300, height: 300, sand: 236, clouds: [[-100, 40, 1.2], [10, 24, 0.9], [100, 60, 1.3], [-60, 100, 0.8]], palms: [[-142, 246, 1, 1.3], [142, 246, -1, 1.2]] },
   // A replay card (#2883): a wobble at each side, the score between them.
   card: { width: 420, height: 100, sand: 76, clouds: [[-136, 20, 1], [-60, 11, 0.6], [75, 14, 0.7], [142, 26, 0.95]], palms: [] },
+  // An empty state (#3253): the wobble left of the middle, its prop right of it.
+  scene: { width: 480, height: 170, sand: 124, clouds: [[-108, 26, 1.2], [112, 38, 0.8]], palms: [] },
 };
 /** Canvas pixels per unit: about two per CSS pixel at the size the screens show. */
 const PIXELS = 2.4;
@@ -27,6 +30,7 @@ const MOTIFS: Readonly<Record<BeachMotif, (c: Ctx) => void>> = {
   botEasy: bot('#4be08a'), botMedium: bot('#ffd84a'), botHard: bot('#ff5a4d'),
   globe: c => globe(c, 34, 25),
   trophy: c => trophy(c, 0, 61, 0.82),
+  ...SCENE_PROPS,
 };
 
 export function drawBeachPicture(canvas: HTMLCanvasElement, frame: BeachFrame, sky: BeachSky, motif?: BeachMotif): void {

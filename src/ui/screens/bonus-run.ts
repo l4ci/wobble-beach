@@ -16,6 +16,7 @@ import type { HomeReturn, ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
 import { BONUS_RUN_DEF } from './defs';
 import { insertBefore, insertCard, setCardTitle, type ScreenHandle } from './types';
+import { sectionHeading } from '../components/setting-card';
 
 const HTML = `<div id="m-bonus-run" class="cv menu-style" hidden>
   <div class="br-body"></div>
@@ -50,8 +51,8 @@ function bodyHtml(v: RunView, chosen: RunChoice | null): string {
       ${v.xp || v.gold ? `<p class="br-pay"><span>${esc(t('screens.go.xp', { n: v.xp }))}</span> <span class="gold">${esc(t('screens.go.gold', { n: v.gold }))}</span></p>` : ''}
       ${v.cards.xp || v.cards.gold ? `<p class="br-lead br-from">${esc(t('bonusRun.card.sum'))} ${payHtml(v.cards)}</p>` : ''}
       <p class="br-lead br-stop">${v.end === 'stopped' ? '' : look()}<span>${esc(v.end === 'stopped' ? t('bonusRun.ended') : v.end === 'gaveUp' ? t('bonusRun.gaveUp', { name: v.last.name }) : t('bonusRun.stopped', { name: v.last.name, score: v.score }))}</span></p>
-      ${v.beaten.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.beat'))}</h2><div class="br-beaten" aria-hidden="true">${v.beaten.slice(-SHOWN).map(() => look()).join('')}</div></section>` : ''}
-      ${v.picks.length ? `<section class="br-panel"><h2>${esc(t('bonusRun.bonuses'))}</h2>${marksHtml(v.picks)}</section>` : ''}`;
+      ${v.beaten.length ? `<section class="br-panel">${sectionHeading({ html: esc(t('bonusRun.beat')) })}<div class="br-beaten" aria-hidden="true">${v.beaten.slice(-SHOWN).map(() => look()).join('')}</div></section>` : ''}
+      ${v.picks.length ? `<section class="br-panel">${sectionHeading({ html: esc(t('bonusRun.bonuses')) })}${marksHtml(v.picks)}</section>` : ''}`;
   }
 }
 /** Who is on the canvases of a view, in their order. */

@@ -39,7 +39,7 @@ export const enMenu = {
   'menu.main.tagline.abs': '100% wobble, 0% abs',
   'menu.main.accountNudge.saveProgress': 'Keep your progress: create an account!',
   'menu.main.profile': 'Profile',
-  'menu.main.play': 'PLAY',
+  'menu.main.play': 'Play',
   'menu.main.nav': 'Main menu',
   'menu.main.quickBot': 'Vs Bot',
   'menu.main.again': 'Again: {mode}',
@@ -108,8 +108,8 @@ export const enMenu = {
   'menu.setup.bot': 'Bot',
   'menu.setup.players': 'Players',
   'menu.setup.colors': 'Colors',
-  'menu.setup.kickoff': 'PLAY',
-  'menu.setup.resume': 'RESUME',
+  'menu.setup.kickoff': 'Play',
+  'menu.setup.resume': 'Resume',
   'menu.setup.header': 'MATCH SETUP',
   'menu.setup.headerPause': 'MATCH SETUP · PAUSED',
   'menu.setup.lockedHint': "Rules can't be changed during a match.",
@@ -145,7 +145,7 @@ export const enMenu = {
 
   // pause
   'menu.pause.title': 'PAUSED',
-  'menu.pause.resume': 'RESUME',
+  'menu.pause.resume': 'Resume',
   'menu.pause.settings': 'Settings',
   'menu.pause.stats': 'Statistics',
   'menu.pause.giveUp': 'Give up',

@@ -28,7 +28,7 @@ async function openRoom([host, ...others]: Player[]): Promise<string> {
   const { page } = host!;
   await page.click('#m-playbig'); await clickTile(page, '#oc-cup');
   await expect(cup(host!)).toHaveAttribute('data-phase', 'list');
-  await expect(cup(host!).locator('.st-none'), 'the server answered: no room is open').toBeVisible();
+  await expect(cup(host!).locator('.empty-state .cup-none'), 'the server answered: no room is open').toBeVisible();
   await act(host!, 'create').click();
   await page.locator('#cup-places button').first().click();
   await act(host!, 'open').click();

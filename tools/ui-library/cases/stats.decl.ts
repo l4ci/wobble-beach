@@ -34,5 +34,6 @@ export const obligations: readonly Obligation[] = [
   at('src/data/economy.ts', 'registry:ACH_SETS_TIER_GOLD.*computed', 'gold of the complete sets steps', ['row-claimable', 'tier-gold'], ['stats-achievement-claim']),
   at(`${U}own-profile.ts`, 'state:OwnProfileFrom.menu', 'My profile origin', ['stats'], ['stats-stats']),
   at(`${U}own-profile.ts`, 'state:OwnProfileFrom.pause', 'My profile origin', ['pause'], ['stats-stats']),
+  at(`${C}achievement-list.ts`, 'control:button#pf-achall', 'sets the filter back to all (#3253)', ['filter-empty'], ['stats-achievement-filter-empty']),
   at(`${C}achievement-list.ts`, 'control:select#pf-achfilter', 'achievement filter', ['filter-all', 'filter-done', 'filter-progress', 'filter-locked', 'filter-empty'], ['stats-achievement-filter', 'stats-achievement-filter-empty']),
 ];

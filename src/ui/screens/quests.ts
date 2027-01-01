@@ -60,22 +60,15 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   // A reply lands, possibly read for the home screen: repaint the open screen.
   ctx.achievementRewards?.subscribe(() => render());
 
-  /** The shared tab row with the number of each tab. The number is added to the finished button, because a changed label would rebuild the row and drop the focus. */
+  /** The shared tab row. A tab with gold to collect shows how many, with a coin; its accessible name says so in words. */
   function renderTabs(claims: GoalClaims): void {
     const row = $('goals-tabs');
-    tabRow(row, GOALS_TABS.map(id => ({ id, label: t(TAB_LABELS[id]), controls: id === 'ach' ? 'goals-ach' : 'quest-content', elId: `goals-tab-${id}` })), tab, id => { tab = id as GoalsTab; render(); });
+    tabRow(row, GOALS_TABS.map(id => ({ id, label: t(TAB_LABELS[id]), count: claims[id], gold: true, controls: id === 'ach' ? 'goals-ach' : 'quest-content', elId: `goals-tab-${id}` })), tab, id => { tab = id as GoalsTab; render(); });
     row.setAttribute('aria-label', t('quests.title'));
     for (const id of GOALS_TABS) {
       const button = $(`goals-tab-${id}`), n = claims[id];
-      let badge = button.querySelector<HTMLElement>('.tab-badge');
-      if (n === 0) { badge?.remove(); button.removeAttribute('aria-label'); continue; }
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'tab-badge'; badge.setAttribute('aria-hidden', 'true');
-        button.append(badge);
-      }
-      if (badge.textContent !== String(n)) badge.textContent = String(n);
-      button.setAttribute('aria-label', `${t(TAB_LABELS[id])} · ${t('quests.claimCount', { n })}`);
+      if (n === 0) button.removeAttribute('aria-label');
+      else button.setAttribute('aria-label', `${t(TAB_LABELS[id])} · ${t('quests.claimCount', { n })}`);
     }
   }
 

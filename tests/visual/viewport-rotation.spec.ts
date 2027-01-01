@@ -127,15 +127,16 @@ test('offset viewport keeps native controls and touch effects aligned @mobile', 
   await viewport(page, 320, 600, 24, 60);
   await page.evaluate(() => window.__tick(200));
   await fits(page);
-  // Native touch on the right half of the visible game must jump, at its drawn location.
+  // Native touch on the jump button must jump, at its drawn location (#3247: only on a control).
   const before = await page.evaluate(() => window.__wbDebug!.online.blobY(0));
-  await page.touchscreen.tap(300, 500);
+  const jump = (await page.locator('#jumpbtn').boundingBox())!, x = Math.round(jump.x + jump.width / 2), y = Math.round(jump.y + jump.height / 2);
+  await page.touchscreen.tap(x, y);
   await page.evaluate(() => window.__tick(2));
   expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBeLessThan(before);
   const effect = await page.locator('.jumpfx').last().boundingBox();
   expect(effect).not.toBeNull();
-  expect(effect!.x + effect!.width / 2).toBeCloseTo(303, 0); // 3px border around the 90px effect
-  expect(effect!.y + effect!.height / 2).toBeCloseTo(503, 0);
+  expect(effect!.x + effect!.width / 2).toBeCloseTo(x + 3, 0); // 3px border around the 90px effect
+  expect(effect!.y + effect!.height / 2).toBeCloseTo(y + 3, 0);
   const menu = await page.locator('#menubtn').boundingBox();
   // The cog is hidden in a match; the single menu button takes its corner.
   await expect(page.locator('#settings-button')).toBeHidden();

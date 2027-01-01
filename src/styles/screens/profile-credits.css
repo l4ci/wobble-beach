@@ -394,11 +394,11 @@
 #m-inventory button{scroll-margin-bottom:var(--safe-area-bottom)}
 
   .inv-countdown{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
-  .inv-setsec{grid-column:1/-1;margin:8px 0 0;font-size:1rem;font-weight:800;color:var(--ink);text-transform:uppercase;letter-spacing:.06em}
-  .inv-setsec:first-child{margin-top:0}
+  .section-head.inv-setsec{grid-column:1/-1;margin:8px 0 0}
+  .section-head.inv-setsec:first-child{margin-top:0}
   /* Theme week (#2950): the end in words beside the heading, a note beside the one ball, or under two. */
   .inv-week-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-  .inv-week-head small{font-size:var(--text-smaller);font-weight:600;text-transform:none;letter-spacing:0}
+  .inv-week-head small{font-family:Fredoka,"Fredoka Fallback",sans-serif;font-size:var(--text-smaller);font-weight:600;text-transform:none;letter-spacing:0}
   .inv-week-note{grid-column:2/-1;align-self:center;margin:0;font-size:.875rem;line-height:1.35;font-weight:600;color:var(--ink)}
   .inv-tile+.inv-tile+.inv-week-note{grid-column:1/-1}
   .inv-scaled .inv-week-note{font-size:1.0625rem}
@@ -409,7 +409,7 @@
 
   /* Own sets (#2687): the heading with its save button, then one row of five small cards above the built-in sets. Neutral border: the slots carry no rarity. */
   .own-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .own-head .inv-setsec{margin:0}
+  .own-head .section-head.inv-setsec{margin:0}
   .own-head .own-save{flex:none;min-height:var(--menu-ctl-h);margin:0;padding:4px 14px;font-size:14px}
   .own-save.own-saving{visibility:hidden}
   .own-signin{grid-column:1/-1;margin:0 0 8px}

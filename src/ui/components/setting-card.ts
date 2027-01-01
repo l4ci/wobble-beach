@@ -30,8 +30,24 @@ export function cardRow(row: CardRow): string {
 
 export const settingCard = (...rows: string[]): string => `<div class="menu-card">${rows.join('')}</div>`;
 
-/** Plain dark heading above a card. */
-export const sectionHeading = (text: TextKey): string => `<h2 class="section-head" data-i18n="${text}"></h2>`;
+export interface SectionHeadingOptions {
+  level?: 2 | 3;
+  id?: string;
+  /** Extra class for the owner's spacing. */
+  className?: string;
+  /** Host of a help button at the right end of the title line (`mountHelpTip`). */
+  helpId?: string;
+}
+
+/**
+ * The one title of a section on a menu screen (#3253): dark comic text, with an optional help button at the right end.
+ * `text` is a key that `applyI18n` fills, or markup that the screen has already escaped.
+ */
+export function sectionHeading(text: TextKey | { html: string }, o: SectionHeadingOptions = {}): string {
+  const tag = `h${o.level ?? 2}`, key = typeof text === 'string';
+  const title = `<${tag} class="section-head${o.className ? ' ' + o.className : ''}"${id(o.id)}${key ? ` data-i18n="${text}"` : ''}>${key ? '' : text.html}</${tag}>`;
+  return o.helpId ? `<div class="section-title">${title}<span id="${o.helpId}"></span></div>` : title;
+}
 
 /**
  * The place of a panel's tab bar: it stays at the top while the rows scroll under it. A direct child of the panel, before the

@@ -14,7 +14,7 @@ import type { ScreenRouter } from '../router';
 import { beachFigure, beachPicture, paintBeachPictures, lookFigure } from '../components/beach-picture';
 import { onlineCardModel } from '../components/online-card';
 import { closeButton } from '../components/close-button';
-import { emptyState } from '../components/empty-state';
+import { emptyState, type EmptyScene } from '../components/empty-state';
 import { playerRow } from '../components/player-row';
 import { modeName } from '../components/profile-rank';
 import { flagOf } from '../components/slot';
@@ -120,13 +120,13 @@ const boardOf = (reply: LeaderboardReply, scope: LeaderboardScope): LeaderboardR
  */
 export function leaderboardBody(view: LeaderboardView, scope: LeaderboardScope = 'global'): string {
   const message = (text: string, action = '') => `<div class="lb-msg"><p class="lb-status" role="status" aria-live="polite">${esc(text)}</p>${action}</div>`;
-  const empty = (text: string, action?: string) => emptyState({ icon: 'achievement:trophy', text, textClass: 'lb-status', className: 'lb-msg', live: true, action });
+  const empty = (scene: EmptyScene, title: TextKey, text: string, action?: string) => emptyState({ scene, title: t(title), text, textClass: 'lb-status', className: 'lb-msg', live: true, action });
   // Without an account server there is no board at all, signed in or not (#2322 AC-8).
-  if (view.status === 'off') return empty(t('screens.leaderboard.signin'), button('lb-signin', 'screens.leaderboard.signIn'));
+  if (view.status === 'off') return empty('chest', 'empty.boardSignin.title', t('screens.leaderboard.signin'), button('lb-signin', 'screens.leaderboard.signIn'));
   const error = view.status === 'error' ? message(t('screens.leaderboard.error'), button('lb-retry', 'screens.leaderboard.retry', '')) : '';
   if (!view.reply) return error || message(t('screens.leaderboard.loading'));
   const { top } = boardOf(view.reply, scope);
-  if (top.length === 0) return error || empty(view.reply.mode ? t('screens.leaderboard.emptyIn', { mode: modeName(view.reply.mode) }) : t('screens.leaderboard.empty'));
+  if (top.length === 0) return error || empty('podium', 'empty.board.title', view.reply.mode ? t('screens.leaderboard.emptyIn', { mode: modeName(view.reply.mode) }) : t('screens.leaderboard.empty'));
   const rows = top.slice(LEADERBOARD_PODIUM).map(leaderboardRow).join('');
   return `${error}<div class="lb-split">${podium(top.slice(0, LEADERBOARD_PODIUM))}<div class="lb-below">${rows ? `<ol class="lb-list lb-board" aria-label="${esc(t('screens.title.leaderboard'))}">${rows}</ol>` : ''}</div></div>`;
 }
@@ -195,7 +195,9 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
   function part(id: string): (html: string, looks: readonly ResultFigure[], board: string) => void {
     let shown: string | null = null, tab: string | null = null, figures: ResizeObserver | null = null;
     return (html, looks, board) => {
-      const next = JSON.stringify([html, looks, board]);
+      // The picture of an empty state is a beach figure too, and it is the reader's own.
+      const dress = html.includes('empty-scene') ? [look('neutral')] : looks;
+      const next = JSON.stringify([html, dress, board]);
       if (shown === next) return;
       shown = next; figures?.disconnect();
       const host = $(id), active = document.activeElement, focused = host.contains(active) ? active : null;
@@ -205,7 +207,7 @@ export function mountLeaderboard(root: HTMLElement, ctx: LeaderboardPorts, back:
       tab = board;
       host.innerHTML = html;
       SCROLLERS.forEach((s, i) => { const scroller = host.querySelector(s); if (scroller) scroller.scrollTop = tops[i]!; });
-      figures = paintBeachPictures(host, looks);
+      figures = paintBeachPictures(host, dress);
       for (const [target, run] of Object.entries(clicks)) if (html.includes(`id="${target}"`)) host.querySelector(`#${target}`)?.addEventListener('click', run);
       if (focused) ((again && host.querySelector<HTMLElement>(again)) || $('lb-back')).focus({ preventScroll: true });
     };

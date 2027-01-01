@@ -19,8 +19,10 @@ const confirmLabels: Record<string, TextKey> = {};
 const confirmOpts: Record<string, ConfirmOptions> = {};
 
 /** Markup of a white button with red text that expands to a box with one sentence and a cancel/go row. Wire it with `setupConfirm(id, goKey, …, { box: id + '-box' })`. */
-export function dangerAsk(id: string, labelKey: TextKey, textKey: TextKey, goKey: TextKey): string {
-  return `<button class="danger" id="${id}" type="button" data-i18n="${labelKey}"></button>`
+export function dangerAsk(id: string, labelKey: TextKey, textKey: TextKey, goKey: TextKey, footIcon = ''): string {
+  // `footIcon`: the trigger is a side action of a footer (components/foot-bar.css).
+  const icon = footIcon ? ` data-foot-icon="${footIcon}" data-i18n-title="${labelKey}"` : '';
+  return `<button class="danger" id="${id}" type="button" data-i18n="${labelKey}"${icon}></button>`
     + `<div class="dzbox" id="${id}-box" role="group" aria-labelledby="${id}" hidden><p id="${id}-text">${esc(t(textKey))}</p>`
     + `<div class="row"><button id="${id}-cancel" data-i18n="screens.common.cancel"></button><button id="${id}-go" class="danger-fill" disabled data-i18n="${goKey}"></button></div></div>`;
 }

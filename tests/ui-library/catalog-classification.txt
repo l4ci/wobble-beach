@@ -106,6 +106,7 @@ foundation-mode-icons per-state-atom
 foundation-motion per-state-atom
 foundation-range-number per-state-atom
 foundation-choice-strip per-state-atom
+foundation-foot-bar per-state-atom
 foundation-section-heading per-state-atom
 foundation-selection per-state-atom
 foundation-setting-card per-state-atom
@@ -183,6 +184,7 @@ interaction-profile composition
 interaction-wardrobe-showcase composition
 interaction-tab per-state-atom
 interaction-wardrobe composition
+empty-state per-state-atom
 invite-row per-state-atom
 item-bar composition
 leaderboard composition

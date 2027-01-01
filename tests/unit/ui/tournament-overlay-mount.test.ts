@@ -107,6 +107,9 @@ describe('tournament overlay mount', () => {
     recordResult(p.tour, { winIdx: 0, score: [15, 9], points: [15, 9], sets: [1, 0], setsMode: 1, stats: { longest: 4, rally: 3, smashes: [1, 0], faults: [0, 1], touches: [9, 8] } });
     expect(p.tour.stage).toBe('done');
     mountTournamentOverlay(p.ctx).show();
+    // The way to the main menu has its own name and icon, not those of Cancel (#3253).
+    const side = d.get('t-abort') as unknown as { title: string; getAttribute(k: string): string | null };
+    expect([side.title, side.getAttribute('data-foot-icon')]).toEqual([t('menu.tour.toMenu'), 'home']);
     d.get('t-abort').onclick!();
     expect(p.leaveTournament).toHaveBeenCalledOnce();
   });

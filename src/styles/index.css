@@ -40,6 +40,7 @@
 @import './match-viewers.css';
 
 @import './components/control-bar.css';
+@import './components/foot-bar.css';
 
 @import './quests.css';
 @import './legal.css';

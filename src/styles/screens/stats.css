@@ -19,13 +19,7 @@
   .st-tile b{display:block;font:400 min(1.375rem,calc(96 * var(--cqw) / (var(--n,1) * .64)))/1.2 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
   .st-tile span{display:block;hyphens:manual;overflow-wrap:anywhere;font-size:var(--text-smaller);font-weight:600;line-height:1.2;color:var(--text-hint)}
 
-  /* The picture of an empty list: replays and tournaments between devices. */
-  .st-hero{--fig:154px;height:178px;border:3px solid var(--ink);border-radius:var(--card-corner)}
-  .st-hero .beach-figure{left:50%;bottom:12px;transform:translateX(-50%)}
-  .st-none{margin:16px 0 0;text-align:center;font:400 22px/1.2 'Luckiest Guy',"Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
-  .st-none-text{margin:0;text-align:center;font-size:16px;line-height:1.4}
   @media (max-width:640px){
-    .st-hero{--fig:170px;--beach-x:62%;height:220px}
     /* Two facts in a line; a longer one takes a line of its own. */
     .st-facts span{flex:1 0 40%}
     .st-facts span:nth-child(even){text-align:right}
@@ -33,8 +27,4 @@
     .st-opponents{grid-template-columns:repeat(6,minmax(0,1fr))}
     .st-opponents .st-tile{grid-column:span 2}
     .st-opponents .st-tile:nth-child(n+4){grid-column:span 3}
-  }
-  @media (max-height:450px){
-    .st-hero{--fig:130px;height:150px}
-    .st-none{margin-top:10px}
   }

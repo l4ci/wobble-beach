@@ -1,5 +1,9 @@
 /* The cream card with setting rows (#3074), built by ui/components/setting-card.ts. */
 .section-head{margin:18px 0 8px;font:400 1.1875rem/1.1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;color:var(--ink);text-wrap:balance}
+/* Help at the right end of the title line; the title keeps the spacing of a lone one. */
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin:18px 0 8px}
+.section-title > .section-head{margin:0;min-width:0}
+.section-title > span{flex:none}
 /* `clip`, so the rounded corners cut the rows but nothing scrolls inside the card. */
 .menu-card{overflow:hidden;overflow:clip;box-sizing:border-box;border:var(--edge-w) solid var(--edge);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink);container-type:inline-size}
 /* The line belongs to the row below it and lies above the row, so the card's edge cuts it off for whichever row is shown first. */
@@ -34,12 +38,6 @@
 }
 /* The switch and the help button are smaller than the other controls (rule 9 names neither); touch-hit.css grows their touch area. */
 .card-row :is(.swt,.helpbtn){--ctl-h:2rem}
-/* Tabs in the menu style: one line while the names fit; a name that finds no room moves to a second line and is never cut. */
-.menu-style .tabrow{flex-wrap:wrap;height:auto;min-height:var(--ctl-h);border-radius:1.25rem}
-.menu-style .tabrow [role=tab]{flex:1 0 auto;height:calc(var(--ctl-h) - 2 * var(--edge-w))}
-@media (max-width:700px){.menu-style .tabrow [role=tab]{padding-inline:11px}}
-/* Tabs on two lines keep their 44px touch areas (touch-hit.css) apart. */
-@media (pointer:coarse){.menu-style .tabrow{row-gap:calc(44px - var(--ctl-h) + 2 * var(--edge-w))}}
 /* The tab bar stays while the rows scroll under it. It covers the panel's whole width with the panel's own gradient (measured in scroll-fade.ts). */
 .tab-head{position:sticky;top:0;z-index:1;margin-inline:calc(-1 * var(--cv-pad));padding:var(--space-2) var(--cv-pad) 12px;background:var(--panel-fill) linear-gradient(var(--panel-fill),var(--panel-shade)) 0 calc(-1 * var(--head-y,0px))/100% var(--panel-h,100%) no-repeat}
 .tab-head > .tabrow{margin-bottom:0}

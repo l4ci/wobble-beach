@@ -35,16 +35,16 @@ describe('2326 friend row', () => {
   it('without a look the avatar slot stays empty', () => {
     expect(friendRow(p('Ada', A), '')).toContain('<span class="fr-avatar" aria-hidden="true"></span>');
   });
-  it('2329 a friend has the head-to-head score above the level in one cell, labelled in words', () => {
+  it('2329 a friend has the head-to-head score after the level in the line under the name, labelled in words', () => {
     const html = friendRow(f('Ada', A, 12, 9), '');
     const label = t('screens.friends.scoreLabel', { won: 12, lost: 9, name: 'Ada' });
-    expect(html).toContain(`<span class="fr-meta"><span class="fr-score" role="img" aria-label="${label}">12 : 9</span><span class="fr-level">`);
+    expect(html).toContain(`</span> · <span class="fr-score" role="img" aria-label="${label}">12 : 9</span></small>`);
   });
   it('2329 a pair that never played shows 0 : 0', () => {
     expect(friendRow(f('Ada', A), '')).toContain('>0 : 0</span>');
   });
   it('2329 a request row (no score) has no score', () => {
-    expect(friendRow(p('Ada', A), '')).not.toMatch(/fr-score|fr-meta/);
+    expect(friendRow(p('Ada', A), '')).not.toContain('fr-score');
   });
 });
 
@@ -53,20 +53,21 @@ describe('2326 friends body', () => {
     const html = friendsBody({ ...ready(reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] })), presence: { [A]: 'online', [B]: 'match' } }, 'friends', null, { canChallenge: id => id === A });
     expect(html).not.toContain(`id="fr-challenge-${C}"`);
     expect(html).toContain(`id="fr-menu-${C}"`);
-    expect(html).toContain(`data-act="challenge" data-id="${A}">`);
+    expect(html).toContain(`data-act="challenge" data-id="${A}" title=`);
     expect(html).toContain(`id="fr-challenge-${A}"`);
-    expect(html).toContain(`data-act="challenge" data-id="${B}" disabled>`);
+    expect(html).toContain(`data-act="challenge" data-id="${B}" disabled title=`);
     expect(html).toContain(`data-act="menu" data-id="${A}"`);
     expect(html).toContain(`id="fr-menu-${A}"`);
   });
-  it('2987 Challenge and Watch have a coloured icon left of their text, and Remove is only behind the dots', () => {
+  it('2987 Challenge and Watch are icon buttons with their words as name and hint, and Remove is only behind the dots', () => {
     const v = { ...ready(reply({ friends: [f('Ada', A), f('Bo', B)] })), presence: { [A]: 'match', [B]: 'online' }, watch: { [A]: 'm1' } } as FriendsView;
     const html = friendsBody(v, 'friends', null, { canChallenge: () => true }, true);
     const button = (id: string) => new RegExp(`<button[^>]* id="${id}"[^>]*>(.*?)</button>`).exec(html)!;
     const watch = button(`fr-watch-${A}`), challenge = button(`fr-challenge-${B}`);
-    expect(watch[1]).toBe(`${icon('action:watch', actions)}<span>${t('screens.friends.watch')}</span>`);
-    expect(challenge[1]).toBe(`${icon('action:challenge', actions)}<span>${t('screens.challenge.action')}</span>`);
+    expect(watch[1]).toBe(`${icon('action:watch', actions)}<span class="row-btn-name">${t('screens.friends.watch')}</span>`);
+    expect(challenge[1]).toBe(`${icon('action:challenge', actions)}<span class="row-btn-name">${t('screens.challenge.action')}</span>`);
     for (const [tag] of [watch, challenge]) expect(tag).not.toContain('aria-label');
+    expect(watch[0]).toContain(`title="${t('screens.friends.watch')}"`);
     expect(html.match(/data-act="menu"/g)).toHaveLength(2);
     expect(html).not.toContain('data-act="remove"');
   });
@@ -78,7 +79,7 @@ describe('2326 friends body', () => {
     const html = friendsBody(v, 'friends', null, { canChallenge: () => false }, true);
     expect(html).toContain(`id="fr-watch-${A}"`);
     expect(html).not.toContain(`id="fr-challenge-${A}"`);
-    for (const id of [B, C]) { expect(html).toContain(`data-act="challenge" data-id="${id}" disabled>`); expect(html).not.toContain(`id="fr-watch-${id}"`); }
+    for (const id of [B, C]) { expect(html).toContain(`data-act="challenge" data-id="${id}" disabled title=`); expect(html).not.toContain(`id="fr-watch-${id}"`); }
     expect(friendsBody(v, 'friends', null, { canChallenge: () => false }), 'a game without live watching').not.toContain('data-act="watch"');
     expect(friendsBody(v, 'friends', A, { canChallenge: () => false }, true), 'while Remove asks').not.toContain('data-act="watch"');
   });
@@ -113,7 +114,7 @@ describe('2326 friends body', () => {
   it('2327 friends are grouped Online, In a match, Offline, each row with its status dot; empty groups are left out', () => {
     const r = reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] });
     const html = friendsBody({ ...ready(r), presence: { [C]: 'online', [A]: 'match' } }, 'friends');
-    const heads = [...html.matchAll(/<h3 class="fr-head">([^<]*)<\/h3>/g)].map(m => m[1]);
+    const heads = [...html.matchAll(/<h3 class="section-head fr-head">([^<]*)<\/h3>/g)].map(m => m[1]);
     expect(heads).toEqual([t('screens.friends.groupOnline'), t('screens.friends.groupMatch'), t('screens.friends.groupOffline')]);
     expect(html.indexOf('>Cy<')).toBeLessThan(html.indexOf('>Ada<'));
     expect(html.indexOf('>Ada<')).toBeLessThan(html.indexOf('>Bo<'));
@@ -121,7 +122,7 @@ describe('2326 friends body', () => {
     expect(html).toContain(`<span class="fr-dot fr-dot-offline" role="img" aria-label="${t('screens.friends.groupOffline')}"></span>`);
     // Without presence (no connection, or an older server) everyone reads offline.
     const plain = friendsBody(ready(r), 'friends');
-    expect([...plain.matchAll(/<h3 class="fr-head">/g)]).toHaveLength(1);
+    expect([...plain.matchAll(/<h3 class="section-head fr-head">/g)]).toHaveLength(1);
     expect(plain).toContain(t('screens.friends.groupOffline'));
     // Requests carry no dot.
     expect(friendsBody({ ...ready(reply({ incoming: [{ player: p('Ada', A), at: 1 }] })), presence: { [A]: 'online' } }, 'requests')).not.toContain('fr-dot');
@@ -156,7 +157,7 @@ describe('2326 friends body', () => {
   it('the Requests tab names the number of incoming requests', () => {
     const tabs = friendsTabs(ready(reply({ incoming: [{ player: p('Bo', B), at: 1 }, { player: p('Cy', C), at: 2 }] })));
     expect(tabs.map(x => x.id)).toEqual(['friends', 'requests']);
-    expect(tabs[1].label).toBe(t('screens.friends.requestsCount', { n: 2 }));
+    expect(tabs[1]).toMatchObject({ label: t('screens.friends.requests'), count: 2 });
     expect(friendsTabs(ready(reply()))[1].label).toBe(t('screens.friends.requests'));
   });
 });
@@ -165,9 +166,9 @@ describe('3067 search body', () => {
   const found = (...players: [FriendPlayer, 'none' | 'friend' | 'outgoing' | 'incoming'][]) => ({ text: 'x', status: 'ready' as const, players: players.map(([player, relation]) => ({ player, relation })) });
   it('AC-3 one fitting action for each relation', () => {
     const html = (relation: 'none' | 'friend' | 'outgoing' | 'incoming', pending: string[] = []) => searchBody(found([p('Ada', A), relation]), pending);
-    expect(html('none')).toContain(`data-act="add" data-id="${A}">${t('screens.friends.add')}`);
-    expect(html('incoming')).toContain(`data-act="accept" data-id="${A}">${t('screens.friends.accept')}`);
-    expect(html('outgoing')).toContain(`data-wait aria-disabled="true">${t('screens.friends.sent')}`);
+    expect(html('none')).toContain(`data-act="add" data-id="${A}" title="${t('screens.friends.add')}">`);
+    expect(html('incoming')).toContain(`data-act="accept" data-id="${A}" title="${t('screens.friends.accept')}">`);
+    expect(html('outgoing')).toContain(`data-wait aria-disabled="true" title="${t('screens.friends.sent')}">`);
     expect(html('none', [A])).toContain('data-wait');
     expect(html('friend')).toContain(t('screens.friends.mark'));
     expect(html('friend')).not.toContain('<button');
@@ -306,7 +307,7 @@ describe('3180 the Invite tab', () => {
         friends: { view: () => ready(list), refresh: vi.fn(async () => {}) },
         account: { view: { enabled: true, session: { accountId: 'a' } } }, referrals,
       },
-      session: { profile: { id: 'p1' } },
+      session: { profile: { id: 'p1', color: 'Blau', skin: { id: 'default' } } },
       query: { features: { progression: opts.progression ?? true } },
     } as unknown as FriendsPorts;
     const handle = mountFriends(dom.root, ctx);

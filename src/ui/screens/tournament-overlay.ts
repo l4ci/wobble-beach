@@ -29,7 +29,7 @@ import { rewardSound } from '../../audio/reward-sounds';
 // (Abbrechen, the device chips, Spiel starten). In a running tournament Abbrechen asks first (#1203 choice 6).
 const HTML = boardHtml({
   id: 'tour', titleKey: 'menu.tsetup.title', size: 'wide',
-  footStart: `<button id="t-abort" class="danger" type="button"></button>
+  footStart: `<button id="t-abort" class="danger" type="button" data-foot-icon="cancel"></button>
       <div id="t-abort-box" role="group" aria-labelledby="t-abort-text" hidden>
         <p id="t-abort-text" role="alert" data-i18n="menu.tour.abortAsk"></p>
         <button id="t-abort-cancel" type="button" data-i18n="screens.common.back"></button>
@@ -60,6 +60,13 @@ export interface TournamentOverlayPorts extends DevicePorts, Pick<UiContext, 'pa
   actions: Pick<UiActions, 'leaveTournament' | 'newGame' | 'requestTilt' | 'saveSettings'>;
   query: Pick<SessionQuery, 'profileById' | 'tiltDenied' | 'features'>;
   session: SessionView;
+}
+
+/** The footer's side button: its words, its name and hint, and its icon change together (#3253). */
+function setAbort(words: string, icon: 'cancel' | 'home'): void {
+  const abort = $('t-abort');
+  abort.textContent = abort.title = words;
+  abort.setAttribute('data-foot-icon', icon);
 }
 
 export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentOverlayHandle {
@@ -116,13 +123,13 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
       $('t-next').innerHTML = '';
       go.textContent = t('menu.tour.again'); go.title = t('menu.tour.againTitle'); go.disabled = false;
       go.onclick = () => { restartRun(tour, mathRng); renderTournament(); replay($('tour')); };
-      abort.textContent = t('menu.tour.toMenu'); abort.onclick = leave;
+      setAbort(t('menu.tour.toMenu'), 'home'); abort.onclick = leave;
       return;
     }
     showPodium([], false);
     setBoardTitle(el, t('menu.tsetup.title'));
     $('t-sub').textContent = t('menu.tour.nowSub', { label: nm ? nm.label : '', n: Math.round(played) + 1 });
-    abort.textContent = t('menu.tour.abort'); abort.onclick = () => openConfirm('t-abort');
+    setAbort(t('menu.tour.abort'), 'cancel'); abort.onclick = () => openConfirm('t-abort');
     if (tour.lastResult) {
       const lr = tour.lastResult;
       const elimTxt = t(isEliminated(tour, lr.loser) ? 'menu.tour.fate.out' : (tour.format === 'double' ? 'menu.tour.fate.losers' : 'menu.tour.fate.fourth'));
@@ -156,7 +163,7 @@ export function mountTournamentOverlay(ctx: TournamentOverlayPorts): TournamentO
     syncAsk();
   }
   applyI18n(el);
-  $('t-go').textContent = t('menu.tour.startGame'); $('t-abort').textContent = t('menu.tour.abort');
+  $('t-go').textContent = t('menu.tour.startGame'); setAbort(t('menu.tour.abort'), 'cancel');
   function show(): void { ctx.router.show('tour'); renderTournament(); replay($('tour')); }
   return { el, def: TOURNAMENT_OVERLAY_DEF, host, render: renderTournament, show };
 }

@@ -31,7 +31,7 @@ test('a guest watches a running quick match of two others, from Watch to its end
   // The performance overlay is on for the spectator and for one player (#3068).
   for (const page of [v, host.page]) { await display(page); await toggle(page); await page.keyboard.press('Escape'); }
   await v.click('#m-replays1'); await v.click('#watch-tab-live');
-  await expect(v.locator('#wl-none .wl-line b')).toHaveText('Gerade läuft kein Match');
+  await expect(v.locator('#wl-none .wl-line .empty-title')).toHaveText('Gerade läuft kein Match');
 
   await host.page.click('#m-playbig'); await clickTile(host.page, '#oc-quick');
   await expect(host.page.locator('#os-title')).toBeVisible();

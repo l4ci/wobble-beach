@@ -39,7 +39,7 @@ export const plMenu = {
   'menu.main.tagline.abs': "100% galarety, 0% kaloryfera",
   'menu.main.accountNudge.saveProgress': "Zachowaj postęp: załóż konto!",
   'menu.main.profile': "Profil",
-  'menu.main.play': "GRAJ",
+  'menu.main.play': "Graj",
   'menu.main.nav': "Menu główne",
   'menu.main.quickBot': "Przeciw botowi",
   'menu.main.again': "Jeszcze raz: {mode}",
@@ -108,8 +108,8 @@ export const plMenu = {
   'menu.setup.bot': "Bot",
   'menu.setup.players': "Gracze",
   'menu.setup.colors': "Kolory",
-  'menu.setup.kickoff': "GRAJ",
-  'menu.setup.resume': "WZNÓW",
+  'menu.setup.kickoff': "Graj",
+  'menu.setup.resume': "Wznów",
   'menu.setup.header': "USTAWIENIA MECZU",
   'menu.setup.headerPause': "USTAWIENIA MECZU · PAUZA",
   'menu.setup.lockedHint': 'Zasad nie można zmienić w trakcie meczu.',
@@ -145,7 +145,7 @@ export const plMenu = {
 
   // pause
   'menu.pause.title': "PAUZA",
-  'menu.pause.resume': "WZNÓW",
+  'menu.pause.resume': "Wznów",
   'menu.pause.settings': "Ustawienia",
   'menu.pause.stats': 'Statystyki',
   'menu.pause.giveUp': "Poddaj się",

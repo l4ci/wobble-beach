@@ -23,7 +23,7 @@ for (const locale of ['es', 'it', 'pl', 'fr', 'tr', 'da'] as const) {
       await expect(page.locator('#locale')).toHaveValue(locale);
       await expect(page.locator('#locale option')).toHaveText(['Deutsch', 'English', 'Español', 'Italiano', 'Polski', 'Français', 'Türkçe', 'Dansk']);
       await expect(frame.locator('html')).toHaveAttribute('lang', locale);
-      await expect(frame.locator('#m-playbig .nav-label')).toHaveText(({ es: 'JUGAR', it: 'GIOCA', pl: 'GRAJ', fr: 'JOUER', tr: 'OYNA', da: 'SPIL' })[locale]);
+      await expect(frame.locator('#m-playbig .nav-label')).toHaveText(({ es: 'Jugar', it: 'Gioca', pl: 'Graj', fr: 'Jouer', tr: 'Oyna', da: 'Spil' })[locale]);
 
       for (const id of ['home-locale-review', 'settings-locale-review']) {
         frame = await openCase(page, id, { query: `&locale=${locale}&viewport=${viewport}` });

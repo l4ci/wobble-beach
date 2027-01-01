@@ -264,15 +264,40 @@ export const foundations: LibraryCase[] = [
     },
   }),
   foundation('section-heading', {
-    title: 'Section heading · plain dark comic text',
+    title: 'Section heading · plain dark comic text / help / long title',
     description: 'The heading above a card in the menu style (#3074): dark comic text without a pill and without a yellow outline.',
     sources: [{ file: 'src/ui/components/setting-card.ts', symbol: 'sectionHeading', selector: '.section-head' }, style('components/setting-card.css', '.section-head')],
 
     capabilities: 'Production CSS and i18n; DOM only.',
-    expectations: [{ state: 'default', selector: '#library-specimen h2.section-head', text: () => t('screens.settings.about') }],
+    expectations: [{ state: 'default', selector: '[data-state="default"] h2.section-head', text: () => t('screens.settings.about') },
+      { state: 'help', selector: '[data-state="help"] .section-title .helpbtn' }, { state: 'long', selector: '[data-state="long"] .section-title > h3.section-head' }],
     async mount({ card }) {
-      const [{ sectionHeading }, { applyI18n }] = await Promise.all([import('../../../src/ui/components/setting-card'), import('../../../src/ui/i18n-dom')]);
-      const root = specimen(card, 'Section heading'); html(root, sectionHeading('screens.settings.about')); applyI18n(root);
+      const [{ sectionHeading }, { applyI18n }, { mountHelpTip }] = await Promise.all([import('../../../src/ui/components/setting-card'), import('../../../src/ui/i18n-dom'), import('../../../src/ui/components/help-tip')]);
+      const root = specimen(card, 'Section heading');
+      html(root, `<div data-state="default">${sectionHeading('screens.settings.about')}</div>`
+        + `<div data-state="help">${sectionHeading('screens.settings.about', { helpId: 'lib-section-help' })}</div>`
+        + `<div data-state="long" style="width:260px">${sectionHeading('screens.settings.puristQuestion', { level: 3, helpId: 'lib-section-long' })}</div>`);
+      applyI18n(root);
+      for (const id of ['#lib-section-help', '#lib-section-long']) mountHelpTip(root.querySelector<HTMLElement>(id)!, { label: 'screens.settings.puristQuestion', text: 'screens.settings.puristHelp' });
+    },
+  }),
+  foundation('foot-bar', {
+    title: 'Footer · main button, side icons, side actions without a main button',
+    description: 'The footer rule of every menu screen (#3253): the main button fills the free width, a side action marked data-foot-icon is a round icon button that keeps its words as name and title. Without a main button the words stay.',
+    sources: [style('components/foot-bar.css', '[data-foot-icon]')],
+
+    capabilities: 'Production CSS; DOM only.',
+    expectations: [
+      { state: 'main', selector: '[data-state="main"] .actions .primary' },
+      { state: 'side', selector: '[data-state="side"] [data-foot-icon="exit"][title]' }, { state: 'side', selector: '[data-state="side"] [data-foot-icon="share"][title]' },
+      { state: 'words', selector: '[data-state="words"] [data-foot-icon="exit"]' },
+    ],
+    async mount({ card }) {
+      const root = specimen(card, 'Footer');
+      const side = (icon: string, words: string) => `<button class="btn" type="button" data-foot-icon="${icon}" title="${words}">${words}</button>`;
+      const main = `<button class="btn primary" type="button">${t('menu.main.play')}</button>`;
+      const bar = (state: string, buttons: string) => `<div class="foot-bar" data-state="${state}" style="width:240px;max-width:100%"><div class="actions">${buttons}</div></div>`;
+      html(root, bar('main', main) + bar('side', side('exit', t('screens.go.exit')) + side('share', t('screens.replays.shareTitle')) + main) + bar('words', side('exit', t('screens.go.exit'))));
     },
   }),
   foundation('selection', {

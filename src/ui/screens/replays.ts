@@ -7,6 +7,7 @@ import { $, closestTarget, esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { getLang, t, type TextKey } from '../../i18n';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
+import { emptyState } from '../components/empty-state';
 import { confirmButtons, setupConfirm, resetConfirmIdle } from '../components/confirm';
 import { tabRow } from '../components/tab-row';
 import { toast } from '../components/toast';
@@ -164,9 +165,9 @@ function replayCard(doc: ReplayDoc, i: number, playable: boolean, canOpen: boole
 
 /** The list: one card per match, those that cannot play any more last. The ids number the cards in display order (`replayOrder`). */
 export function replayList(docs: readonly ReplayDoc[], verdict: (doc: ReplayDoc) => ReplayVerdict = () => 'ok', canOpen = false, canShare = false, now = Date.now()): string {
-  // The player's own wobble on the beach, as in the empty cup (`.st-hero`, screens/stats.css).
-  if (!docs.length) return beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'st-hero st-empty' })
-    + `<h3 class="st-none">${esc(t('screens.replays.emptyTitle'))}</h3><p class="st-none-text">${esc(t('screens.replays.emptyText'))}</p>`;
+  // The player's own wobble: the caller paints every beach of the list with its looks.
+  if (!docs.length) return emptyState({ scene: 'camera', title: t('screens.replays.emptyTitle'), text: t('screens.replays.emptyText'), textClass: 'rp-none',
+    action: `<button type="button" class="btn primary" id="rp-play">${esc(t('screens.stats.play'))}</button>` });
   return `<div class="rp-grid">${replayOrder(docs, verdict).map((doc, i) => replayCard(doc, i, verdict(doc) === 'ok', canOpen, canShare, now)).join('')}</div>`;
 }
 
@@ -209,12 +210,8 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     if (!on || !list) { own.removeAttribute('role'); own.removeAttribute('aria-labelledby'); if (held) $('m-replays-back').focus({ preventScroll: true }); return; }
     own.setAttribute('role', 'tabpanel'); own.setAttribute('aria-labelledby', 'watch-tab-replays');
     tabs.setAttribute('aria-label', t('menu.main.watch'));
-    tabRow(tabs, [{ id: 'live', label: t('watch.live'), controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
+    tabRow(tabs, [{ id: 'live', label: t('watch.live'), count: list.running, controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
       id => { stopChoosing(); hideActions(); tab = id as WatchTab; renderLive(); });
-    // The number stands beside the label, so a new one does not build the tabs again and the focus stays.
-    let count = tabs.querySelector<HTMLElement>('.tab-count');
-    if (!count) { count = document.createElement('span'); count.className = 'tab-count'; $('watch-tab-live').append(count); }
-    count.hidden = !list.running; count.textContent = String(list.running);
   }
   function renderLive(): void { renderTabs(); if (shownTab() === 'live') live?.render(); }
   let shown: string[] = [];
@@ -385,6 +382,7 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     void ctx.replays.refresh?.().then(() => render());
   }
   $('replays-list').addEventListener('click', e => {
+    if (closestTarget(e, '#rp-play')?.id === 'rp-play') { ctx.home.to('m-sub'); return; }
     const shareId = closestTarget(e, '[data-replay-share]')?.dataset.replayShare;
     if (shareId !== undefined) {
       const doc = ctx.replays.list().find(doc => doc.id === shareId);

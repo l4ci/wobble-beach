@@ -2,13 +2,15 @@ import type { ReferralRow } from '@wobble/shared/protocol';
 import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
-import { emptyState } from '../components/empty-state';
+import { emptyKey, emptyState, paintEmptyStates } from '../components/empty-state';
 import { mountInviteRow } from '../components/invite-row';
 import { preloadQr } from '../components/qr-code';
 import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { referralDate } from '../labels';
 import { t } from '../../i18n';
+import { playerRow, rowFigure } from '../components/player-row';
+import { sectionHeading } from '../components/setting-card';
 
 /**
  * Content of "Invite friends" (#1703): the Invite tab of the Friends screen (#3180). The host owns the pane; `p` prefixes every id.
@@ -22,11 +24,12 @@ const inviteHtml = (p: string): string => `
 
 /** One invited player: the name (a neutral label when the server has none, also for a deleted account), the day, the matches and whether the gold was paid. */
 export function referralRow(row: ReferralRow): string {
-  const name = row.name === null ? `<span class="ref-name ref-unnamed">${esc(t('referral.unnamed'))}</span>` : `<span class="ref-name">${esc(row.name)}</span>`;
-  return `<li class="ref-row${row.paid ? ' paid' : ''}">${name}`
-    + `<span class="ref-date">${esc(t('referral.invited', { date: referralDate(row.invitedAt) }))}</span>`
-    + `<span class="ref-games">${esc(t('referral.games', { games: Math.min(row.games, row.needed), needed: row.needed }))}</span>`
-    + `<span class="ref-state">${esc(t(row.paid ? 'referral.paid' : 'referral.open'))}</span></li>`;
+  return playerRow({
+    name: row.name ?? t('referral.unnamed'), nameCls: row.name === null ? 'ref-name ref-unnamed' : 'ref-name', cls: `ref-row${row.paid ? ' paid' : ''}`, lead: rowFigure(false),
+    detail: `<span class="ref-date">${esc(t('referral.invited', { date: referralDate(row.invitedAt) }))}</span> · `
+      + `<span class="ref-games">${esc(t('referral.games', { games: Math.min(row.games, row.needed), needed: row.needed }))}</span>`,
+    tail: `<span class="ref-state">${esc(t(row.paid ? 'referral.paid' : 'referral.open'))}</span>`,
+  });
 }
 
 /** The per-state body under the link: status line (loading, error with Retry), then the list or the empty line; `p` as in `mountReferralTab`. */
@@ -37,9 +40,9 @@ export function referralBody(view: ReferralView, p = 'ref'): string {
     : '';
   const reply = view.reply;
   if (!reply) return head;
-  const list = reply.rows.length === 0 ? emptyState({ icon: 'achievement:people', text: t('referral.empty'), textClass: 'ref-empty' })
-    : `<ol class="ref-list" aria-labelledby="${p}-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
-  return `${head}<h3 class="ref-title" id="${p}-list-title">${esc(t('referral.list'))}</h3>${list}`;
+  const list = reply.rows.length === 0 ? emptyState({ scene: 'bottle', title: t('empty.invited.title'), text: t('referral.empty'), textClass: 'ref-empty' })
+    : `<ol class="lb-list ref-list" aria-labelledby="${p}-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
+  return `${head}${sectionHeading({ html: esc(t('referral.list')) }, { level: 3, id: `${p}-list-title`, className: 'ref-title' })}${list}`;
 }
 
 export interface ReferralPorts { cloud?: { referrals: ReferralUi } | null }
@@ -67,7 +70,7 @@ export interface ReferralTabHandle {
 }
 
 /** `host` is the screen around the pane, which the QR code popup covers. */
-export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref', host: HTMLElement = pane): ReferralTabHandle {
+export function mountReferralTab(pane: HTMLElement, ctx: InviteGatePorts, p = 'ref', host: HTMLElement = pane): ReferralTabHandle {
   pane.innerHTML = inviteHtml(p);
   let shown: string | null = null;
   const link = (): string | null => ctx.cloud?.referrals.view().reply?.link ?? null;
@@ -83,7 +86,8 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
     invite.update();
     const body = $(`${p}-body`), html = referralBody(view, p);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
-    if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
+    const key = emptyKey(html, ctx.session.profile, ctx.query.features.skins);
+    if (shown !== key) { shown = key; body.innerHTML = html; paintEmptyStates(body, ctx.session.profile, ctx.query.features.skins); body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
   }
   return {

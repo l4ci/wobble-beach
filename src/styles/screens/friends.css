@@ -13,6 +13,10 @@
 #fc-unranked{font-size:14px}
 #fc-countdown{font-variant-numeric:tabular-nums}
 .friend-challenge .board-foot{flex-wrap:wrap}
+/* The side action stands left of the main button (#3253); the DOM keeps the focus order. */
+#fc-cancel{order:-1}
+/* Beside two icons the send button may get narrower than elsewhere; its words take a second line. */
+#fc-send,#fc-accept{min-width:0}
 
 /* The chooser uses the canonical rule controls inside the same scrolling modal body. */
 #fc-editor{min-width:0}

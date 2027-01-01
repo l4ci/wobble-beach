@@ -328,18 +328,20 @@ export const controls: LibraryCase[] = [
       { state: 'focus-active', selector: '[data-state="focus-active"] [role="tab"][aria-selected="true"].focus' },
       { state: 'locale-en', selector: '[data-state="locale-en"] [role="tab"][aria-selected="true"]', text: 'Stats' },
       { state: 'three-tabs', selector: '[data-state="three-tabs"] .tabrow', absent: '[data-state="three-tabs"] .tabrow [role="tab"]:nth-child(4)' },
+      { state: 'counts', selector: '[data-state="counts"] .tab-count', text: '2' }, { state: 'counts', selector: '[data-state="counts"] .tab-count.tab-gold', text: '16' },
+      { state: 'five-icons', selector: '[data-state="five-icons"] .tabrow-icons .tab-ico svg' },
     ],
     async mount({ card, emit }) {
       const { tabRow } = await import('../../../src/ui/components/tab-row');
       const root = specimen(card, 'tabRow()');
       const grid = document.createElement('div'); Object.assign(grid.style, { display: 'flex', flexWrap: 'wrap', gap: '24px 32px', padding: '12px' });
       root.append(grid);
-      const add = (state: string, labels: string[], active: number, focusIndex = -1): void => {
+      const add = (state: string, labels: string[], active: number, focusIndex = -1, extra: { count?: number; gold?: boolean; icon?: string }[] = []): void => {
         const cell = document.createElement('div'); cell.dataset.state = state;
-        Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' });
+        Object.assign(cell.style, { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px', width: '296px' });
         const label = document.createElement('span'); label.textContent = state; Object.assign(label.style, { font: '600 12px Fredoka, system-ui, sans-serif', color: '#1d2340' });
         const host = document.createElement('div');
-        const tabs = labels.map((text, i) => ({ id: String(i), label: text }));
+        const tabs = labels.map((text, i) => ({ id: String(i), label: text, ...extra[i] }));
         const draw = (id: string): void => tabRow(host, tabs, id, next => { emit({ name: 'tab.select', value: next }); draw(next); });
         draw(String(active));
         if (focusIndex >= 0) host.children[focusIndex].classList.add('focus');
@@ -348,6 +350,9 @@ export const controls: LibraryCase[] = [
       add('first-active', ['Profil', 'Konto'], 0); add('second-active', ['Profil', 'Konto'], 1);
       add('focus-inactive', ['Profil', 'Konto'], 0, 1); add('focus-active', ['Profil', 'Konto'], 0, 0);
       add('locale-en', ['Stats', 'Badges'], 0); add('three-tabs', ['Profil', 'Konto', 'Geräte'], 1);
+      add('counts', ['Freunde', 'Anfragen', 'Erfolge'], 0, -1, [{}, { count: 2 }, { count: 16, gold: true }]);
+      const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/></svg>';
+      add('five-icons', ['Allgemein', 'Eingabe', 'Anzeige', 'Ton', 'Hinweise'], 0, -1, Array.from({ length: 5 }, () => ({ icon })));
     },
   },
   {

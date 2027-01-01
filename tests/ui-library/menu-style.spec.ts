@@ -20,7 +20,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
         const shown = (selector: string) => [...panel.querySelectorAll<HTMLElement>(selector)].filter(el => el.offsetParent);
         return {
           top: document.getElementById('cardwrap')!.getBoundingClientRect().top,
-          heights: [...shown('.btn, .chip, .dd-btn, .strip'), document.getElementById('settings-tabs')!].map(el => el.offsetHeight),
+          heights: shown('.btn, .chip, .dd-btn, .strip').map(el => el.offsetHeight), tabs: document.getElementById('settings-tabs')!.offsetHeight,
           corners: shown('.menu-card').map(el => css(el).borderTopLeftRadius), shadows: shown('.menu-card').map(el => css(el).boxShadow),
           fonts: [...new Set(shown('.card-row .rl').map(el => css(el).fontFamily.split(',')[0].replaceAll('"', '')))],
           blue: shown('.chip.on, .swt[aria-checked=true], .strip-opt[aria-pressed=true]').map(el => css(el).backgroundColor),
@@ -29,7 +29,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
         };
       }, tab);
       tops.push(facts.top);
-      expect(new Set(facts.heights), tab).toEqual(new Set([40]));
+      expect(facts.heights.filter(h => h !== 40), tab).toEqual([]);
+      expect(facts.tabs, tab).toBe(42);   // icon above word (#3253)
       expect(new Set(facts.corners), tab).toEqual(new Set(['16px']));
       expect(new Set(facts.shadows), tab).toEqual(new Set(['none']));
       expect(facts.fonts, tab).toEqual(['Fredoka']);
@@ -60,7 +61,7 @@ for (const [locale, width, height, tab] of [['de', 844, 390, 'sound'], ['de', 39
       return { top: r.top, gap: r.top - panel.getBoundingClientRect().top, row, lines: new Set([...head.querySelectorAll('[role=tab]')].map(el => el.getBoundingClientRect().top)).size };
     });
     const rest = await bar();
-    expect(rest).toMatchObject({ gap: 0, row: 0, lines: width === 360 ? 2 : 1 });
+    expect(rest).toMatchObject({ gap: 0, row: 0, lines: 1 });   // five icon tabs never wrap (#3253)
     const scrolled = await page.locator('#m-settings').evaluate(el => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
     expect(scrolled, 'the rows scroll').toBeGreaterThan(20);
     expect(await bar()).toEqual(rest);
@@ -143,7 +144,9 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) {
         const shown = (root: Element, selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].filter(el => el.offsetParent);
         const play = document.getElementById('m-play')!.getBoundingClientRect(), reset = document.getElementById('reset-cu-')!.getBoundingClientRect(), frame = panel.getBoundingClientRect();
         return {
-          heights: shown(panel, '.btn, .primary, .dd-btn, .strip, .custom-rule-controls .tabrow').map(el => [el.id || el.parentElement!.id, el.offsetHeight]).filter(([, h]) => h !== 40),
+          heights: shown(panel, '.btn, .primary, .dd-btn, .strip, .custom-rule-controls .tabrow').map(el => [el.id || el.parentElement!.id, el.offsetHeight] as const)
+            // The footer's main button and its icon button are 48px (#3253), 40 on a low window.
+            .filter(([id, h]) => h !== ((id === 'm-play' || id === 'reset-cu-') && innerHeight > 450 ? 48 : 40)),
           corners: [...new Set(shown(panel, '.menu-card').map(el => `${css(el).borderTopLeftRadius} ${css(el).boxShadow}`))],
           loose: shown(game, '.row').filter(el => !el.closest('.menu-card')).length, cards: shown(game, '[role=tabpanel] .menu-card').length,
           headings: shown(game, '.section-head').length,
