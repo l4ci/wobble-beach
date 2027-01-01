@@ -61,7 +61,8 @@ describe('quest claim service (#1408)', () => {
     expect(q.progress).toBe(20);
     expect(q.receipt).toBeUndefined();
     expect(f.persisted.p!.gold).toBe(100);
-    expect(f.events).toEqual([{ kind: 'ready', profileId: 'p', gold: 5, instanceIds: [f.id], typeIds: ['D02'] }]);
+    // It is the only daily quest of this board: the day's bonus (#3256) is ready with it.
+    expect(f.events).toEqual([{ kind: 'ready', profileId: 'p', gold: 35, instanceIds: [f.id, f.id.replace(/\w$/, 'Z')], typeIds: ['D02'] }]);
   });
 
   it('pays the claim once, durably, and confirms it', async () => {

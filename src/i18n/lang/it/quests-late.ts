@@ -61,6 +61,8 @@ export const itQuestsLate = {
   'quests.claimAria': "Riscuoti {n} oro per {name}",
   "quests.playNow": "Gioca ora",
   "quests.doneToday": "{done} di {total} oggi",
+  "quests.bonus": "Bonus: altri {n} oro",
+  "quests.bonusClaimAria": "Riscuoti il bonus di {n} oro per tutte le missioni del giorno",
   "quests.doneWeek": "{done} di {total} questa settimana",
   'quests.goal.D01': 'Concludi una partita',
   'quests.goal.D02': 'Segna punti',

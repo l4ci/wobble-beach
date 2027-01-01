@@ -86,8 +86,8 @@ export interface EconomyPortDeps {
   /** Saves the profiles (and with them the public board entry). */
   saveProfile(): void;
   saveStats(profileId: string): void;
-  /** The quest service's claim: pays the gold, or with `unpaid` stores only the server's receipt. */
-  claimQuest(profileId: string, instanceId: string, opts?: { unpaid?: boolean }): Promise<number>;
+  /** The quest service's claim: pays the gold, or with `unpaid` stores only the server's receipt and announces its `booked` gold. */
+  claimQuest(profileId: string, instanceId: string, opts?: { unpaid?: boolean; booked?: number }): Promise<number>;
 }
 
 /** The server's side the port needs. */
@@ -208,7 +208,7 @@ function serverAdapter(svc: ServerEconomy, d: EconomyPortDeps): Adapter {
       if (res.kind !== 'ok' && !refusedClaimed(res)) return { kind: 'not-booked', result: res };
       const booked = res.kind === 'ok' && 'gold' in res.reply ? res.reply.gold : 0;
       // The local quest state stores the receipt only (`unpaid`), so it shows the quest as claimed.
-      return { kind: 'claim', claim: async () => { await d.claimQuest(profileId, instanceId, { unpaid: true }); return booked; } };
+      return { kind: 'claim', claim: async () => { await d.claimQuest(profileId, instanceId, { unpaid: true, booked }); return booked; } };
     },
   };
 }

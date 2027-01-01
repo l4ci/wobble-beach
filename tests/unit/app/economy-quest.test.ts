@@ -12,6 +12,7 @@ import { seededRng } from '../../../src/sim/rng';
 import { MemoryRepository } from '../../../src/storage/memory-repository';
 import { createPersistence } from '../../../src/app/persistence';
 import { createProfileService } from '../../../src/app/profile-service';
+import { activateQuests } from '../../../src/profile/quest-model';
 import { createEconomyService } from '../../../src/app/economy-service';
 import type { KeyValueStore } from '../../../src/storage/kv-repository';
 import { fakeProfileUi } from './support/profile-ui';
@@ -95,7 +96,7 @@ describe('claimQuest on a live profile', () => {
     const x = await rig(), c = service(x.economy);
     c.stats.gold = 100;
     expect(await c.svc.claimQuest(pid, x.q.id)).toBe(x.q.gold);
-    expect(c.claim).toHaveBeenCalledWith(pid, x.q.id, { unpaid: true });
+    expect(c.claim).toHaveBeenCalledWith(pid, x.q.id, { unpaid: true, booked: x.q.gold });
     expect(c.stats.gold, 'expected gold 100').toBe(100);
     expect((await x.r.ledgerRows({ id: x.id } as never)).filter(e => e.source === 'quest')).toHaveLength(1);
     expect(await c.svc.claimQuest(pid, x.q.id)).toBe(0);
@@ -127,3 +128,77 @@ describe('claimQuest on a live profile', () => {
     expect(c.claim).toHaveBeenCalledWith(pid, 'x');
   });
 });
+
+// #3256: the bonus of a live profile, and every end of a claim without a booking, against a scripted server.
+describe('claim of the daily bonus on a live profile', () => {
+  const board = (paid: boolean): QuestState => {
+    const state = (statsBody(pid, 'UTC') as { quests: QuestState }).quests;
+    const s = activateQuests(state, { profileId: pid, now: MONDAY, zone: 'UTC', inventory: { colors: [], items: [], balls: [] } }, { claim: true }).state;
+    for (const q of s.daily.quests) q.progress = q.target;
+    if (paid) s.daily.bonus = `quest:${pid}:daily:2026-11-16:Z`;
+    return s;
+  };
+  const questId = `${pid}:daily:2026-11-16:Z`;
+  /** A server whose bonus another device may have taken; `claim` answers each claim request in turn. */
+  async function scripted(claim: (() => Promise<{ status: number; body?: unknown }> | { status: number; body?: unknown })[]) {
+    let paid = false, reads = 0, claims = 0;
+    const api = {
+      async send(route: { path: string }) {
+        const answer = async () => {
+          if (route.path === ROUTES.accountEconomy.path) { reads++; return { status: 200, body: { live: true, gold: paid ? 30 : 0, xp: 0, owned: [], revision: paid ? 1 : 0, quests: board(paid) } }; }
+          if (route.path === ROUTES.questClaim.path) { claims++; paid = true; return claim.shift()!(); }
+          return { status: 204, body: null };
+        };
+        const res = await answer();
+        return { kind: res.status >= 200 && res.status < 300 ? 'ok' : 'error', status: res.status, body: res.body, retryAfterMs: null };
+      },
+    } as unknown as Parameters<typeof createEconomyService>[0]['api'];
+    let n = 0;
+    const economy = createEconomyService({
+      kv: memory(), api, online: () => true, newRequestId: () => `r${++n}`, now: () => MONDAY, zone: () => 'UTC',
+      session: () => ({ accountId: 'a', csrfToken: 'c' }), changed: () => undefined, pending: () => 0,
+    });
+    await economy.refresh(pid);
+    return { economy, reads: () => reads, claims: () => claims };
+  }
+  const send = (x: Awaited<ReturnType<typeof scripted>>) => x.economy.command({ kind: 'quest', profileId: pid, questId });
+  const ok = () => ({ status: 200, body: { requestId: 'r1', profileId: pid, questId, gold: 30 } });
+  const refusal = (status: number, error: string) => () => ({ status, body: { error } });
+  const bonusOf = (x: Awaited<ReturnType<typeof scripted>>) => x.economy.quests(pid)!.daily.bonus;
+
+  it('ok: books, then shows the receipt of the server', async () => {
+    const x = await scripted([ok]);
+    expect(await send(x)).toMatchObject({ kind: 'ok', reply: { gold: 30 } });
+    expect(bonusOf(x)).toBe(`quest:${questId}`);
+  });
+  it.each(['claimed', 'unknown-quest'])('%s: reads the economy once, without another claim', async error => {
+    const x = await scripted([refusal(409, error)]), before = x.reads();
+    expect(await send(x)).toEqual({ kind: 'refused', error });
+    expect([x.reads() - before, x.claims()]).toEqual([1, 1]);
+    expect(bonusOf(x)).toBe(`quest:${questId}`);
+  });
+  it('429 and 5xx: no read and no second claim', async () => {
+    for (const status of [429, 503]) {
+      const x = await scripted([refusal(status, 'busy')]), before = x.reads();
+      expect(await send(x)).toEqual({ kind: 'failed' });
+      expect([x.reads() - before, x.claims()]).toEqual([0, 1]);
+    }
+  });
+  it('a lost answer: the next press sends the same request id and gets the booking', async () => {
+    const x = await scripted([() => ({ status: 0 }), ok]);
+    expect(await send(x)).toEqual({ kind: 'offline' });
+    await x.economy.refresh(pid);
+    expect(await send(x)).toMatchObject({ kind: 'ok', reply: { requestId: 'r1' } });
+  });
+  it('busy: a second claim while one is on its way sends nothing', async () => {
+    let answer!: (v: { status: number; body: unknown }) => void;
+    const x = await scripted([() => new Promise(resolve => { answer = resolve; })]);
+    const first = send(x);
+    expect(await send(x)).toEqual({ kind: 'busy' });
+    await vi.waitFor(() => expect(x.claims()).toBe(1));
+    answer(ok());
+    expect((await first).kind).toBe('ok');
+    expect(x.claims()).toBe(1);
+  });
+});
+
