@@ -12,3 +12,16 @@
 .crouch-button #hintR{margin-bottom:84px}
 /* A narrow window has no room for the help line beside the button: it goes above it. */
 @media (max-width:640px){.crouch-button body:has(#menubtn.in-match:not(.at-result)) #help{bottom:calc((96px + var(--safe-raw-bottom)) / var(--ui-scale,1))}}
+/* Only controls take a tap (#3247): the jump button keeps its place, crouch stands beside it, on an upright screen above it. */
+.touch-places.crouch-button .jumpbtn{bottom:var(--touch-bottom)}
+/* No rim that grows with the button and takes a neighbour's tap: a tap beside it is handed over by the owner rule. */
+.touch-places .crouchbtn::before{display:none}
+.touch-places .crouchbtn{right:calc(var(--touch-right) + 110px);bottom:var(--touch-bottom)}
+.touch-places.crouch-button #hintR{margin-bottom:0}
+@media (orientation:portrait){.touch-places .crouchbtn{right:calc(var(--touch-right) + 11px);bottom:calc(var(--touch-bottom) + 110px)}}
+/* Upright, crouch stands above the jump button, where the start picture has its caption: the caption goes into the circle. */
+@media (pointer:coarse) and (orientation:portrait){
+  .touch-places.crouch-button #ctrlhint:not(.pad):not(.tilt):not(.dev-kb) .ghostjump{font-size:0}
+  .touch-places.crouch-button #ctrlhint:not(.pad):not(.tilt):not(.dev-kb) #hintR>span[data-i18n]{position:absolute;right:45px;bottom:45px;transform:translate(50%,50%);white-space:nowrap}
+  .touch-places.crouch-button #ctrlhint.held:not(.pad):not(.tilt):not(.dev-kb) #hintR>span[data-i18n]{right:59px;bottom:55px}
+}

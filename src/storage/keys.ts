@@ -45,6 +45,8 @@ export const KEYS = {
   playtest: 'bv.playtest.v1',
   /** Finished matches and the day of the last question for a rating (#3096, `app/rating-ask.ts`); device-local, never synced. */
   ratingAsk: 'bv.ratingAsk.v1',
+  /** Own places of the touch controls (#3247, `storage/touch-layout-codec.ts`); device-local, never synced or exported. */
+  touchLayout: 'bv.touchLayout.v1',
   /** Profile switch and input choices whose save has not landed yet (#2920, see `ChoiceJournal`); device-local, never synced. */
   choicePrefix: 'bv.choice.',
   choiceActive: 'bv.choice.active',

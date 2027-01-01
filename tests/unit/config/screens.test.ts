@@ -8,7 +8,7 @@ import { backStep } from '../../../src/ui/menu-nav';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** Views without a fixed path: the path depends on mode/tab (`route()`), or the view has none. */
-const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-pause', 'm-news', 'm-player', 'm-cup', 'm-notfound', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom'];
+const ROUTELESS: readonly ScreenId[] = ['m-step2', 'm-pause', 'm-news', 'm-player', 'm-cup', 'm-notfound', 'gameover', 'online-end', 'online-pause', 'online-quick-bar', 'm-zoom', 'm-touch'];
 
 describe('screen registry', () => {
   it('declares route, Back and primary focus together, including screens whose primary differs from Back', () => {
@@ -60,7 +60,7 @@ describe('screen registry', () => {
     expect(screensWhere('zoom')).toEqual(['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-settings', 'm-onboard', 'm-inventory', 'm-career', 'm-replays', 'm-ranked', 'm-playtest', 'm-team', 'm-bonus-run', 'm-cup', 'm-me', 'm-newprofile', 'm-account', 'm-profile', 'm-quests-screen', 'm-news']);
     expect(screensWhere('brand').sort()).toEqual(['m-account', 'm-credits', 'm-feedback', 'm-me', 'm-newprofile', 'm-news', 'm-profile', 'm-quests-screen', 'm-replays', 'm-settings']);
     const back = { 'm-quests-screen': 'quest-close', 'm-admin': 'admin-back', 'm-leaderboard': 'lb-back', 'm-player': 'pl-back', 'm-ranked': 'rk-back', 'm-playtest': 'pt-back', 'm-team': 'tm-back', 'm-bonus-run': 'br-back', 'm-cup': 'cup-back', 'm-friends': 'fr-back', 'm-step2': 'm-back', 'm-sub': 'm-sub-back', 'm-online': 'ol-back', 'm-online-status': 'os-back', 'm-settings': 'm-settings-back', 'm-profile': 'pf-back', 'm-newprofile': 'np-back', 'm-account': 'ac-back', 'm-me': 'me-back', 'm-stats': 'st-back',
-      'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-feedback': 'm-feedback-back', 'm-career': 'career-back', 'm-notfound': 'm-notfound-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-tour': 't-back', 'm-pause': 'p-close', 'm-zoom': 'zoom-cancel', 'm-watch-view': 'wv-back' };
+      'm-replay-viewer': 'replay-close', 'm-replays': 'm-replays-back', 'm-credits': 'm-credits-back', 'm-feedback': 'm-feedback-back', 'm-career': 'career-back', 'm-notfound': 'm-notfound-back', 'm-news': 'm-news-back', 'm-inventory': 'inv-back', 'm-tour': 't-back', 'm-pause': 'p-close', 'm-zoom': 'zoom-cancel', 'm-touch': 'te-cancel', 'm-watch-view': 'wv-back' };
     for (const id of SCREEN_IDS) expect(backStep(id, false)).toEqual(id in back ? { click: back[id as keyof typeof back] } : null);
     // #1204: Escape and pad B click the pause board's X; it resumes without a history step (directBack).
     expect(backStep('m-pause', false)).toEqual({ click: 'p-close' });

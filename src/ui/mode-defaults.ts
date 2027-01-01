@@ -38,7 +38,7 @@ export function applyModeDefaults(e: ModeDefaultsEnv): void {
 }
 
 export interface HelpEnv {
-  mode: string; two: boolean; touchJump: TouchJump | string; touchFixed?: boolean;
+  mode: string; two: boolean; touchJump: TouchJump | string; touchFixed?: boolean; touchAutoHide?: boolean;
   /** The device of each local human by side; `null` for a side nobody steers here (bot, remote player, tournament overview). */
   devices: readonly [Device | null, Device | null];
   tiltDenied: boolean; bindings: Readonly<Bindings>;
@@ -79,10 +79,16 @@ function pausePart(devices: readonly Device[]): string[] {
   if (devices.some(d => d === 'wasd' || d === 'arrows' || d === 'mouse')) return [t('menu.help.pause', { key: 'Esc' })];
   return devices.includes('gamepad') ? [t('menu.help.pause', { key: buttonLabel(PAD_PAUSE) })] : [];
 }
+/** One touch player alone: with fixed controls and auto-hide off only the controls take taps (#3247), else the wide areas do. */
+function touchSoloLine(e: HelpEnv): string {
+  const cross = e.touchJump === 'stick';
+  if (e.touchFixed && !e.touchAutoHide) return t(cross ? 'menu.help.touch.crossFixed' : 'menu.help.touch.soloFixed');
+  return t(cross ? 'menu.help.touch.soloStick' : 'menu.help.touch.solo');
+}
 /** One player alone on this device: the whole screen is theirs, so touch and tilt keep their own full lines. */
 function soloLine(e: HelpEnv, device: Device): string {
   if (device === 'tilt') return t('menu.help.touch.tilt');
-  if (device === 'touch') return t(e.touchJump === 'stick' ? 'menu.help.touch.soloStick' : 'menu.help.touch.solo');
+  if (device === 'touch') return touchSoloLine(e);
   return [devicePart(device, e.bindings), ...pausePart([device])].join(SEP);
 }
 /** Two people at one device: each side names its own controls; two touch players keep the line about the two halves. */
@@ -105,7 +111,7 @@ export function controlHelpText(e: HelpEnv): { kb: string; touch: string } {
   if (people && people.length > 1) { const line = pausePart(people).join(SEP); return { kb: line, touch: line }; }
   const humans = (people as readonly (Device | null)[] | undefined ?? e.devices).filter((d): d is Device => d !== null).map(d => d === 'tilt' && e.tiltDenied ? 'touch' : d);
   if (!humans.length || humans.includes('auto')) {
-    return { kb: keyboardHelp(e), touch: t(e.two ? (e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two') : e.touchJump === 'stick' ? 'menu.help.touch.soloStick' : 'menu.help.touch.solo') };
+    return { kb: keyboardHelp(e), touch: e.two ? t(e.touchJump === 'stick' ? 'menu.help.touch.twoStick' : 'menu.help.touch.two') : touchSoloLine(e) };
   }
   const line = e.two ? localLine(e, humans) : soloLine(e, humans[0]);
   return { kb: line, touch: line };

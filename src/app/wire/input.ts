@@ -11,6 +11,7 @@ import { attachZoomLock } from '../zoom-lock';
 import { sceneryFrom } from '../../fx/scenery-plan';
 import { createInputActions, createResizeHandler, createTiltPermissionHandler, releasePointerLock } from '../screen-actions';
 import { attachInput } from '../../input';
+import { touchStore } from '../touch-store';
 import { usesSource } from '../../input/devices';
 import { visibleFeatures } from '../../profile/features';
 import { createReactionController } from '../reaction-controller';
@@ -61,6 +62,7 @@ export function buildInput(h: InputInputs): InputGroup {
     reactionsOn: () => visibleFeatures(S).reactions,
     touchJump: () => S.touchJump,
     touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
+    touchPlaces: touchStore.load,
     tiltSensitivity: () => S.tiltSensitivity,
     bindings: () => S.bindings,
     padClaims: () => S.padClaims,

@@ -51,6 +51,7 @@ export const CUP_DEF: ScreenDef = screenDef('m-cup');
 export const CREDITS_DEF: ScreenDef = screenDef('m-credits');
 export const FEEDBACK_DEF: ScreenDef = screenDef('m-feedback');
 export const QUESTS_DEF: ScreenDef = screenDef('m-quests-screen');
+export const TOUCH_EDITOR_DEF: ScreenDef = screenDef('m-touch');
 export const CAREER_DEF: ScreenDef = screenDef('m-career');
 export const PLAYER_DEF: ScreenDef = screenDef('m-player');
 export const FRIENDS_DEF: ScreenDef = screenDef('m-friends');

@@ -6,7 +6,7 @@
  */
 
 /** Cases that mount one state per frame from `?state=`: each declared state is verified in its own frame. */
-export const PER_STATE_CASES: readonly string[] = ['settings-zoom'];
+export const PER_STATE_CASES: readonly string[] = ['settings-zoom', 'settings-arrange'];
 
 /** Cases the walk skips: id -> why, naming the spec that checks their states instead. */
 export const UNWALKED_CASES: Readonly<Record<string, string>> = {
