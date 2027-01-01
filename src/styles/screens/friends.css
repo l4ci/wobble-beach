@@ -10,6 +10,8 @@
 .friend-challenge .board-body{overflow:auto;overflow-wrap:anywhere}
 .friend-challenge .board-body p{margin:12px 0}
 .fc-rules{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#fc-format{margin-bottom:12px}
+#fc-format[hidden]{display:none}
 #fc-unranked{font-size:14px}
 #fc-countdown{font-variant-numeric:tabular-nums}
 .friend-challenge .board-foot{flex-wrap:wrap}

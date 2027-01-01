@@ -10,8 +10,6 @@ import { esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { emptyState, paintEmptyStates } from './empty-state';
 import { challengeMessage } from './friend-challenge';
-import { icon } from './icon';
-import { registry as actionIcons } from '../../render/icons/action-registry';
 import { rowButton, ROW_ICONS } from './player-row';
 import { drawFriendLooks, friendRow, PRESENCE_LABEL, PRESENCE_ORDER } from './friend-row';
 import { sectionHeading } from './setting-card';
@@ -43,6 +41,7 @@ export interface RoomFriendsHandle {
 export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): RoomFriendsHandle {
   let team = false, shown: string | null = null;
   const status = (text: string): string => `<p class="fr-status" role="status" aria-live="polite">${esc(text)}</p>`;
+  /** The one button of a panel in the list's place; a friend's row builds its own. */
   const button = (cls: string, id: string, act: string, label: string): string =>
     `<button type="button" class="btn${cls}" id="${id}" data-act="${act}">${esc(label)}</button>`;
 
@@ -56,7 +55,7 @@ export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): Room
     // One id for both, so the focus stays on the row's button when Invite turns into Withdraw.
     const attrs = (act: string): string => `id="rf-act-${p.publicId}" data-act="${act}" data-id="${esc(p.publicId)}"`;
     const action = open ? rowButton(ROW_ICONS.remove, t('screens.friends.withdraw'), ' fr-btn', attrs('withdraw'))
-      : reachable ? rowButton(icon('action:challenge', actionIcons), t('screens.roomFriends.invite'), ' primary fr-main', `${attrs('invite')}${can ? '' : ' disabled'}`) : '';
+      : reachable ? `<button type="button" class="btn primary fr-btn" ${attrs('invite')}${can ? '' : ' disabled'}>${esc(t('screens.roomFriends.invite'))}</button>` : '';
     // No public id: the name is no link here, a profile would close the room.
     return friendRow({ ...p, publicId: '' }, action, state, note);
   }

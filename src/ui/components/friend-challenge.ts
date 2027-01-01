@@ -168,7 +168,10 @@ export function mountFriendChallenge(root: HTMLElement, challenges: ChallengesUi
       team = next; keepControlFocus(host, render);
     }, 'fc-format-label');
     q('fc-editor').hidden = view.state !== 'choosing' || team;
-    q('fc-rules').hidden = view.state === 'choosing';
+    // A team invitation that cannot go out has no rules to show (#3248).
+    const noRules = view.state === 'unavailable' && !!view.rules?.team;
+    q('fc-rules').hidden = view.state === 'choosing' || noRules;
+    q('fc-unranked').hidden = noRules;
     if (view.state === 'choosing' && !team) drawRules(); else showCustomRules('fccu-', false);
     const changes = view.rules ? (view.rules.custom.on ? customRulePills(view.rules.custom) : ruleChanges(view.rules)) : [];
     const ruleMarkup = rulePills(changes.length ? changes : [{ label: t('menu.setup.standard') }]);

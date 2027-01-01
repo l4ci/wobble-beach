@@ -9,6 +9,10 @@
 #os-friends .fr-status{text-align:center}
 #os-friends .empty-state .btn{align-self:center}
 #os-friends .lb-list{width:100%;max-width:520px;margin-inline:auto}
+#os-friends .btn:disabled{opacity:.5;cursor:default}
+#os-friends .btn.primary:not(:disabled){background:linear-gradient(#fff09a,var(--sun))}
+/* The word stays whole; a long name gives way. */
+#os-friends .fr-act .btn{min-height:var(--ctl-h);white-space:nowrap}
 /* A phone held upright: both halves of the court side by side and low, so the list has its room. */
 @media (max-width:639px){
   .with-friends .tm-lead{display:none}
@@ -47,9 +51,9 @@
 @media (max-height:600px) and (max-width:639px){
   .team.with-friends .tm-side,.team.with-friends [data-side="1"].tm-side{height:104px}
 }
+/* A low screen has no room for the picture: the words and the whole button show without scrolling. */
 @media (max-height:600px) and (max-width:639px){
-  #os-friends .empty-state{--u:.28px}
-  #os-friends .empty-state .empty-title{display:none}
+  #os-friends .empty-state .empty-scene,#os-friends .empty-state .empty-title{display:none}
 }
 @media (max-height:500px) and (min-width:640px){
   .team.with-friends .tm-plate .inline-icon{display:none}
