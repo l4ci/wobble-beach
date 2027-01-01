@@ -533,13 +533,14 @@ function buttonClasses(...classes: string[]): void {
 }
 
 const touchSticks: LibraryCase = {
-  ...decl('touch-sticks'), presentation: 'atom', title: 'Touch controls · sticks and jump button', group: 'Controls',
-  description: 'The two floating stick boxes and the jump button as the input layer shows them while idle.',
+  ...decl('touch-sticks'), presentation: 'atom', title: 'Touch controls · sticks, cross and jump button', group: 'Controls',
+  description: 'The two floating stick boxes, the cross of four arrows (one person with the stick setting) and the jump button as the input layer shows them.',
   sources: [src(`${U}touch-sticks.ts`, 'mountTouchSticks', '#stick / #stick2 / #jumpbtn'), { file: 'src/input/stick.ts', symbol: 'attachStick (idle / active / pressed classes)' }],
   owners: ['touch-sticks'], obligations: ['Pointer tracking and knob movement belong to the input layer; only the idle visuals are catalogued.'],
   capabilities: 'Real mount; the idle / pressed classes are the ones src/input/stick.ts toggles.',
   expectations: [
     { state: 'sticks', selector: '#stick.stickbox.idle .knob' }, { state: 'sticks', selector: '#stick2.stickbox.idle .knob' },
+    { state: 'cross', selector: '#stick.stickbox.tj-cross.go-u .crossart .d', act: () => { document.documentElement.classList.add('crouch-move'); document.getElementById('stick')!.classList.add('fixed', 'tj-stick', 'tj-cross', 'go-u'); } },
     { state: 'jump-button', selector: '#jumpbtn.jumpbtn.idle' },
     { state: 'jump-button', selector: '#jumpbtn.pressed', act: () => document.getElementById('jumpbtn')!.classList.add('pressed') },
   ],
@@ -628,7 +629,7 @@ const matchHints: LibraryCase = {
   expectations: [
     { state: 'pictures', selector: '#ctrlhint.on.held:not(.off) .ghoststick', absent: '#rotate-hint:not([hidden])' },
     { state: 'turn-phone', selector: '#rotate-hint:not([hidden])', text: key('menu.rotateHint'), absent: '#ctrlhint.on', act: () => { phoneHints!.pictures.flash(false); syncTurnHint(); } },
-    { state: 'help-line', selector: '#help .touch', text: key('menu.help.touch.solo'), absent: '#ctrlhint.on, #rotate-hint:not([hidden])', act: () => { phoneHints!.pictures.flash(false); syncTurnHint(); click('#rotate-hint-close'); } },
+    { state: 'help-line', selector: '#help .touch', text: key('menu.help.touch.soloFixed'), absent: '#ctrlhint.on, #rotate-hint:not([hidden])', act: () => { phoneHints!.pictures.flash(false); syncTurnHint(); click('#rotate-hint-close'); } },
   ],
   async mount() {
     const [{ mountControlHint }, { mountRotateHint }, { renderControlHelp }] = await Promise.all([import('../../../src/ui/screens/control-hint'), import('../../../src/ui/components/rotate-hint'), import('../../../src/ui/mode-defaults')]);

@@ -9,8 +9,9 @@
 .reaction-wheel.locked .reaction-slot.on{transform:none;background:rgba(0,0,0,.45);color:#fff}
 .reaction-wait{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:14px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap}
 /* Touch picker of a single touch player (#1359): opens at the button as a grid below it (#2197), right edge flush with the button, so the same finger picks.
+   A moved button may leave no room there (#3247): reaction-grid-place.ts sets the corner.
    Portrait two columns (narrow width), landscape three columns (little height). In local two-player it stays radial around the own wobble. */
-.reaction-wheel.grid:not([hidden]){width:auto;height:auto;display:grid;grid-template-columns:repeat(3,48px);gap:4px;transform:translate(calc(-100% + 24px),32px)}
+.reaction-wheel.grid:not([hidden]){width:auto;height:auto;display:grid;grid-template-columns:repeat(3,48px);gap:4px}
 .reaction-wheel.grid .reaction-slot{position:static;margin:0}
 .reaction-wheel.grid .reaction-wait{position:static;grid-column:1/-1;order:-1;transform:none;text-align:center}
 .reaction-wheel.grid .reaction-wait:empty{display:none}

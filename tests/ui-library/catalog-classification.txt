@@ -545,3 +545,5 @@ open-match-online-over composition
 beach-picture per-state-atom
 stats-empty composition
 stats-numbers composition
+touch-editor composition
+settings-arrange composition

@@ -34,7 +34,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('touch stick travel and jump stay unchanged (#227)', () => {
   it('places stick and effects locally while preserving 51 client-pixel travel (#294)', () => {
-    const { core, sticks, at, effects } = setup('stick', { left: 100, top: 70, width: 800, height: 600 });
+    const { core, sticks, at, effects } = setup('stick', { left: 100, top: 70, width: 800, height: 600 }, false, true);
     sticks.beginStick(0, at(300, 470));
     expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
     sticks.stickMove(0, at(400, 439));
@@ -44,7 +44,7 @@ describe('touch stick travel and jump stay unchanged (#227)', () => {
   });
 
   it.each([0, 1])('keeps independent 51px axes and jump/re-arm thresholds on side %i', si => {
-    const { core, sticks, at } = setup('stick');
+    const { core, sticks, at } = setup('stick', undefined, false, true);   // two people keep the round stick (#3247)
     const input = core.sources.touch[si], knob = core.knobs[si];
     sticks.beginStick(si, at(200, 400));
     expect(core.sticks[si].classList.contains('tj-stick')).toBe(true);

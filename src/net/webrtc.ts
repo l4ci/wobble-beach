@@ -70,6 +70,8 @@ export interface ConnectCommon {
    * For a clock mark and the state on the screen: it must not throw or wait.
    */
   onNegotiating?(): void;
+  /** The host: the guest it was negotiating with left before the link opened, and the room waits again. */
+  onPeerGone?(): void;
   /** The guest of a room whose host is away (#3210): true while it waits for them. */
   onHostAway?(away: boolean): void;
   /** The caller owns `signaling`: it stays open after the channel is up (and after a failure), so the room lives on for a reconnect. */
@@ -309,7 +311,7 @@ function peerLink(pc: RTCPeerConnection, dc: RTCDataChannel): PeerLink {
  * have been exchanged: only the deadline or ICE failure ends the attempt then. Every failure closes the PeerConnection and the signaling.
  */
 export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
-  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable, onNegotiating, onHostAway, abort } = options;
+  const { role: wanted, onRoom, signaling, iceServers, timeoutMs, keepSignaling = false, rejoin, iceServerSource = 'fallback', certificate, turn, isCurrent = () => true, allowTurn = true, playlist, onPlaylist, onTurnUnavailable, onNegotiating, onPeerGone, onHostAway, abort } = options;
   /** Quick match and Ranked: the server pairs us and picks the seat. */
   const search = options.role === 'quick' ? options.quick : options.role === 'ranked' ? options.ranked : undefined;
   return new Promise<PeerLink>((resolve, reject) => {
@@ -553,7 +555,7 @@ export function connectPeer(options: ConnectOptions): Promise<PeerLink> {
         case 'peer-left':
           if (exchanged || rejoin) break;   // it opened its channel and closed the signaling first, ours is on its way; or it comes back
           if (search) { fail('peer-left'); break; }   // the room is no longer listed: nobody to wait for
-          if (role === 'guest') fail('not-found'); else { drop(); negotiating = false; }   // the next guest starts a new negotiation
+          if (role === 'guest') fail('not-found'); else { drop(); negotiating = false; onPeerGone?.(); }   // the next guest starts a new negotiation
           break;
         case 'signal': {
           const { data } = msg;

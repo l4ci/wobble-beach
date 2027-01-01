@@ -256,20 +256,24 @@ const finger = (page: Page, moves: readonly (readonly [number, number])[]) => pa
 }, moves);
 const lift = (page: Page) => page.evaluate(() => { dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', bubbles: true })); });
 
-test('@mobile with the stick alone down crouches, a quick push into a corner dives and up twice spikes; there is no crouch button', async ({ page }) => {
+test('@mobile with the cross alone down crouches, a lower corner twice dives and up twice spikes; there is no crouch button', async ({ page }) => {
   await boot(page, { touchJump: 'stick' });
   await openCard(page);
-  for (const move of ['crouch', 'spike', 'dive']) await expect(page.locator(`#pt-${move} [data-device="touch"]`)).toContainText('stick');
+  for (const [move, how] of [['crouch', 'Hold the down arrow'], ['spike', 'Press the up arrow twice'], ['dive', 'Tap a lower corner twice']]) {
+    await expect(page.locator(`#pt-${move} [data-device="touch"]`)).toContainText(how!);
+  }
   await page.locator('#pt-bot').click();
   await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
   await holdBall(page);
   await expect(page.locator('#crouchbtn.show')).toHaveCount(0);
   await finger(page, [[0, 14], [1, 30], [2, 42]]);
+  await expect(page.locator('#stick .crossart .d')).toBeVisible();
   await expect.poll(async () => (await seen(page)).low).toBe(1);
   expect((await seen(page)).dive).toBe(false);
   await lift(page);
   await expect.poll(async () => (await seen(page)).low).toBe(0);
-  await finger(page, [[14, 14], [30, 32], [44, 44]]);
+  // Into the lower corner, back to the middle and into it again: down pressed twice, with a direction.
+  await finger(page, [[44, 44], [0, 0], [44, 44]]);
   await expect.poll(async () => (await seen(page)).dive).toBe(true);
   await lift(page);
   await expect.poll(async () => (await seen(page)).dive).toBe(false);

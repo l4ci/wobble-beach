@@ -5,6 +5,7 @@ import { freshOnlineConnection, type AppState, type OnlineConn } from './state';
 
 export type OnlineConnEvent =
   | { type: 'reset' | 'searching' | 'connecting' }
+  | { type: 'arriving'; on: boolean }
   /** `policy`: a guest learns from the host's hello what kind of room it joined (#3000). */
   | { type: 'found'; policy?: MatchPolicy }
   | { type: 'turnUnavailable'; reason: TurnRefusal }
@@ -45,6 +46,7 @@ const transitions: Record<OnlineConnEvent['type'], Transition> = {
   connecting: { from: ['waiting'], accepts: c => c.role === 'host' },
   found: { from: ['connecting'] },
   hostAway: { from: ['connecting'] },
+  arriving: { from: ['waiting'] },
   turnUnavailable: { from: ['waiting', 'connecting', 'found'] },
   pairType: { from: ['connecting', 'found'] },
   failed: { from: ['idle', 'waiting', 'connecting', 'found'] }, // includes admission failures before a search opens a socket
@@ -79,6 +81,7 @@ export function onlineConn(app: AppState): OnlineConnOps {
         case 'seated': c.otherWaits = false; c.role = e.role; c.code = e.code; if (e.role === 'guest') c.phase = 'connecting'; break;
         case 'roomCode': c.code = e.code; break;
         case 'hostAway': c.hostAway = e.on; break;
+        case 'arriving': c.arriving = e.on; break;
         case 'connecting': c.otherWaits = false; c.phase = 'connecting'; break;
         case 'found': c.phase = 'found'; if (e.policy) c.policy = e.policy; break;
         case 'turnUnavailable': c.turnUnavailable = e.reason; break;

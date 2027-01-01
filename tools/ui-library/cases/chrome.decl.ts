@@ -22,7 +22,7 @@ export const caseDecls = [
   kase('game-over-awards', 'one-award', 'two-awards', 'streak', 'level-up', 'level-gold', 'milestone', 'first-win', 'notice', 'progression-off', 'no-awards'),
   kase('game-over-figures', 'clear-win', 'close-win', 'loss', 'long-names', 'no-winner', 'purist'),
   kase('menu-button', 'menu', 'in-match', 'close', 'hidden'),
-  kase('touch-sticks', 'sticks', 'jump-button'),
+  kase('touch-sticks', 'sticks', 'jump-button', 'cross'),
   kase('reaction-picker-touch', 'closed', 'open', 'locked'),
   kase('match-hints', 'pictures', 'turn-phone', 'help-line'),
   kase('control-hint', 'keyboard', 'gamepad', 'tilt', 'stick-jump', 'fixed-layout', 'first-match', 'two-players', 'two-mixed', 'team-pair', 'team-four', 'off'),
@@ -42,6 +42,7 @@ export const obligations: readonly Obligation[] = [
   ...([['control-hint', 'control-hint', 'keyboard'], ['game-over', 'game-over-awards', 'one-award'], ['pause', 'pause-overview', 'bot'], ['tilt-hud', 'tilt-hud', 'permission-visible'], ['touch-sticks', 'touch-sticks', 'sticks'], ['tournament-overlay', 'tournament-running', 'title']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   ...([['award-presenter', 'game-over-awards', 'one-award'], ['custom-rule-rows', 'pause-overview', 'custom-rules'], ['rule-icons', 'pause-overview', 'custom-rules'], ['logo', 'menu-brand', 'home'], ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at(`${C}reaction-wheel.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
+  at(`${C}reaction-grid-place.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
   // One tagline is drawn at random per visit; each is a text variant of the brand's home state.
   ...['lan', 'free', 'again', 'gg', 'set', 'ball', 'wind', 'lag', 'controller', 'skill', 'sport', 'grass', 'sunscreen', 'sand', 'boss', 'abs']
     .map(k => at(`${U}main-menu.ts`, `registry:MAIN_TAGLINES.menu.main.tagline.${k}`, 'home tagline', ['home'], ['menu-brand'])),

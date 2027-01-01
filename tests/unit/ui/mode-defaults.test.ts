@@ -143,13 +143,18 @@ describe('controlHelpText', () => {
   it.each(['de', 'en'] as const)('explains whole-screen solo stick starts and stick-only jumps in %s (#429)', lang => {
     setLang(lang);
     try {
-      for (const touchFixed of [true, false]) {
-        const help = solo('touch', { touchJump: 'stick', touchFixed }).touch;
+      for (const layout of [{ touchFixed: true, touchAutoHide: true }, { touchFixed: false }]) {
+        const help = solo('touch', { touchJump: 'stick', ...layout }).touch;
         expect(help).toContain(lang === 'de' ? 'Überall auf dem Bildschirm' : 'Anywhere on the screen');
-        expect(help).toContain(lang === 'de' ? 'Nur Stick nach oben' : 'Only stick up');
+        expect(help).toContain(lang === 'de' ? 'nach oben ziehen = springen' : 'drag up = jump');
         expect(help).not.toMatch(/Tippen|tap|Zweiter Finger|Second finger/);
       }
     } finally { setLang('de'); }
+  });
+  it('names only the controls where only they take taps: fixed and not hidden (#3247)', () => {
+    expect(solo('touch', { touchJump: 'button', touchFixed: true }).touch).toBe(t('menu.help.touch.soloFixed'));
+    expect(solo('touch', { touchJump: 'stick', touchFixed: true }).touch).toBe(t('menu.help.touch.crossFixed'));
+    expect(solo('touch', { touchJump: 'button', touchFixed: true, touchAutoHide: true }).touch).toBe(t('menu.help.touch.solo'));
   });
   it.each(['de', 'en', 'fr', 'es', 'it', 'pl', 'da', 'tr'] as const)('fills every placeholder of the composed lines in %s (#2645)', async lang => {
     await loadLang(lang);

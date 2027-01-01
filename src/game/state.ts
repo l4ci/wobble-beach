@@ -57,6 +57,8 @@ export interface OnlineConn {
   code: string;
   /** Friend-challenge reservation; the code stays transport-only. */
   privateRoom?: boolean;
+  /** The host of a room with a code: a guest is there and the link is not open yet (#3248). */
+  arriving?: boolean;
   error: OnlineFailure | null;
   /** Why this attempt got no relay, null when none was refused; STUN remains available. */
   turnUnavailable?: TurnRefusal | null;
@@ -211,7 +213,7 @@ export function freshOnlineConnection(): OnlineConnectionFields {
   const cos = (): Cosmetics => ({ ball: DEFAULT_BALL, name: '', color: 'Orange', skin: { ...defaultSkinRef() }, country: 'XX', level: null });
   return {
     reach: 'ok', playlist: null, side: 0, rules: { mode: 'online', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1 }, cosmetics: [cos(), cos()], prevMode: 'bot',
-    conn: { phase: 'idle', role: null, code: '', privateRoom: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0, hostAway: false },
+    conn: { phase: 'idle', role: null, code: '', privateRoom: false, arriving: false, error: null, turnUnavailable: null, pairType: null, rematch: { mine: false }, quick: false, alternatives: false, background: false, acceptLeft: null, policy: UNRATED, rankedMode: null, otherWaits: false, searchSince: 0, hostAway: false },
   };
 }
 

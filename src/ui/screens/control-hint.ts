@@ -6,6 +6,7 @@ import { buttonLabel, keyLabel } from '../../config/binding-labels';
 import { DEFAULT_BINDINGS } from '../../config/bindings';
 import { applyI18n } from '../i18n-dom';
 import { esc } from '../dom';
+import { CROSS_ART } from './touch-sticks';
 import { insertBefore } from './types';
 
 /** Keep translations on text spans so language changes preserve the decorative drawing. */
@@ -69,7 +70,7 @@ const html = (b: Readonly<Bindings>): string => {
   const kb = genericLegend(b);
   return `<div id="ctrlhint" class="off">
   <div class="hintbox" id="hintL">
-    <div class="ghoststick touchonly"><div class="ghostknob"></div></div>
+    <div class="ghoststick touchonly"><div class="ghostknob"></div>${CROSS_ART}</div>
     <div class="keys kbonly">${kb.left}</div>
     <div class="keys padonly">${deviceKey('gamepad', 'menu.ctrl.stickPad')}</div>
     <div class="keys tiltonly">${deviceKey('tilt', 'menu.ctrl.tiltMove')}</div>

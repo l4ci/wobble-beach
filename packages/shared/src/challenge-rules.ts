@@ -41,3 +41,20 @@ export const isChallengeRulesCode = (value: unknown): value is string => decodeC
 /** The legacy Standard selection has no rules field, so T1 clients can still exchange it during rollout. */
 export const isStandardChallengeRulesCode = (value: unknown): boolean => typeof value === 'string'
   && value === encodeChallengeRules({ custom: CUSTOM_DEFAULT, turbo: false, setsMode: 1 });
+
+/** Two against two (#3248): the host's line-up and bot level. The places of host and guest, 0 to 3; the other two are bots. */
+export interface TeamChallenge { seats: readonly [number, number]; level: number }
+
+/** Version 3: one digit each for the host's place, the guest's place and the bot level. Team matches have one set of rules, so nothing else goes along. */
+export function encodeTeamChallenge({ seats, level }: TeamChallenge): string | null {
+  const code = `3${seats[0]}${seats[1]}${level}`;
+  return decodeTeamChallenge(code) ? code : null;
+}
+
+export function decodeTeamChallenge(value: unknown): TeamChallenge | null {
+  if (typeof value !== 'string' || !/^3[0-3][0-3][012]$/.test(value) || value[1] === value[2]) return null;
+  return { seats: [Number(value[1]), Number(value[2])], level: Number(value[3]) };
+}
+
+/** What a challenge between two friends may carry: versions 1 to 3. Tournaments take versions 1 and 2 only (`isChallengeRulesCode`). */
+export const isChallengeSendCode = (value: unknown): value is string => isChallengeRulesCode(value) || decodeTeamChallenge(value) !== null;
