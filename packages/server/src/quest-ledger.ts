@@ -1,7 +1,7 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import {
-  activateQuests, atSetBreak, calendarAt, claimQuest, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, settleQuestMatch,
+  activateQuests, atSetBreak, calendarAt, claimQuest, dailyBonus, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
@@ -179,8 +179,8 @@ export interface QuestClaimState {
 /**
  * The decision, in this order: a repeat of a booked request id answers the booking (or `request-reused` for another profile or
  * quest, or a request id another command booked); then the profile; the quest, which must be one of the current daily or weekly
- * period at server time `at` in the state's pinned zone (a quest of a past period is lost at its reset, #1408 AC-4; an event quest
- * at its event's end, #1586); a quest
+ * period, or today's bonus for all daily quests (#3256), at server time `at` in the state's pinned zone (a quest of a past period
+ * is lost at its reset, #1408 AC-4; an event quest at its event's end, #1586); a quest
  * claimed before; a quest the server's state does not show at its target. `state` is the state with the quest's receipt set.
  * Shared by both stores so they cannot disagree.
  */
@@ -192,11 +192,14 @@ export function decideQuestClaim(input: QuestClaimInput, s: QuestClaimState): { 
   if (!s.state) return { result: { kind: 'unknown-quest' } };
   const day = calendarAt(input.at, s.state.zone);
   const current = [...(s.state.daily.key === day.day ? s.state.daily.quests : []), ...(s.state.weekly.key === day.week ? s.state.weekly.quests : [])];
-  const q = current.find(x => x.id === input.questId);
+  const bonus = s.state.daily.key === day.day ? dailyBonus(s.state.daily) : null;
+  const q = bonus?.id === input.questId
+    ? { ...bonus, finished: bonus.claimable }
+    : current.filter(x => x.id === input.questId && !questEnded(x, input.at)).map(x => ({ id: x.id, receipt: x.receipt, finished: questClaimable(x, input.at) }))[0];
   // A W15 quest ends with its event (#1586), before its period may: like a quest of a past period, it is not one to claim.
-  if (!q || questEnded(q, input.at)) return { result: { kind: 'unknown-quest' } };
+  if (!q) return { result: { kind: 'unknown-quest' } };
   if (s.booked || q.receipt) return { result: { kind: 'claimed' } };
-  if (!questClaimable(q, input.at)) return { result: { kind: 'unfinished' } };
+  if (!q.finished) return { result: { kind: 'unfinished' } };
   const paid = claimQuest(s.state, q.id, input.at);
   return { result: { kind: 'ok', claim: { requestId: input.requestId, profileId: input.profileId, questId: q.id, gold: paid.gold, bookedAt: input.at } }, state: paid.state };
 }

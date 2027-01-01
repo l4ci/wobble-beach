@@ -114,7 +114,10 @@ function rows(raw: Record<string, unknown> & { quests: unknown[] }, kind: QuestP
     return matches.length === 1 && instance(matches[0], kind, raw.key as string, slot, profile, version, scaled, anyEvent);
   });
 }
-const period = (raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }): raw is QuestPeriod => frame(raw, kind) && rows(raw, kind, profile);
+/** The bonus receipt of a daily list is its own one (#3256); read after `rows`, which names the owner. A weekly list has none to read. */
+const bonusReceipt = (raw: Record<string, unknown>, kind: QuestPeriod['kind'], profile: { id?: string }): boolean =>
+  kind !== 'daily' || raw.bonus === undefined || raw.bonus === `quest:${profile.id}:daily:${String(raw.key)}:Z`;
+const period = (raw: unknown, kind: QuestPeriod['kind'], profile: { id?: string }): raw is QuestPeriod => frame(raw, kind) && rows(raw, kind, profile) && bonusReceipt(raw, kind, profile);
 /** True when both weekly rows follow the old scaled formula for one shared count of days left. */
 const scaledWeek = (raw: unknown, profile: { id?: string }): boolean => frame(raw, 'weekly') && [1, 2, 3, 4, 5, 6, 7].some(r => rows(raw, 'weekly', profile, r));
 /**

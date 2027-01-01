@@ -4,7 +4,7 @@
 
 Each local profile receives three daily and five weekly quests from 20 daily/17 weekly candidates, including event quest W15 and the Bonus Run quests D19, D20, W16 and W17. No rerolls. Completed quests await Claim (#1408): only clicking pays gold, without XP, difficulty factors or streak multipliers. Unclaimed quests expire at their day/week reset. Purist mode hides quests but progress continues; claim outside that mode before reset to receive gold.
 
-Daily slots A/B/C pay 5/10/15 gold; weekly R/S/T pay 100 each, U/V 150 each. Limits: 30 daily, 600 weekly, 810 over seven days. B draws ordinary/Custom quests at 80/20; R/S/T at 75/25. Assignment fixes targets/rewards. Midweek assignments receive full weekly targets/gold.
+Daily slots A/B/C pay 5/10/15 gold, and finishing all three adds a bonus of 30 gold (#3256), claimed as a quest is, once per profile and day, also before the three rows are claimed. The bonus also expires at the day reset and is not part of the limits below; weekly R/S/T pay 100 each, U/V 150 each. Limits: 30 daily, 600 weekly, 810 over seven days. B draws ordinary/Custom quests at 80/20; R/S/T at 75/25. Assignment fixes targets/rewards. Midweek assignments receive full weekly targets/gold.
 
 Old remaining-day scaling is gone. A save with that exact weekly shape (target ceil(t·r/7), gold floor(g·r/7), shared r) still loads: the reader clears only that weekly set (archived periods too), keeps its Monday key, and activation draws full targets/gold for that week. Keys never move backward. Current-week progress is lost; dailies, gold and other data survive. Replacement quests keep the discarded IDs, so an already-claimed weekly reward can be earned once more. A valid period envelope (kind, catalogue version, Monday key) with an empty list stays readable until activation fills it. Other invalid weekly sets reject the whole save, like other corrupt quests. Visit-day targets must fit the remaining week.
 
@@ -48,6 +48,10 @@ Older clients cannot read catalogue version 2. Locally, strict parsing rejects t
 A tab that keeps running the schedule from before 2026-12-28 can draw a weekly board after that Monday whose W15 names the old schedule's mode for the week (#2441). The new build reads such a save: that weekly set is dropped like an old scaled week (its Monday key stays, the next activation redraws it with the scheduled mode), unless one of its quests is already claimed; then it reads as it is, and its W15 cannot progress. The daily quests, the zone and every other week are untouched.
 
 Rollback: `questEventAt` in `src/profile/quest-catalogue.ts` controls new W15 draws on client/server. Returning `null` restores version 1 draws; stored W15 remains readable, progresses and pays until its deadline. Never redeploy pre-#1586 code while version 2 states exist: its server ignores event deadlines and its clients cannot load them. Additive migration 039 remains.
+
+## Daily bonus (#3256)
+
+The bonus is not a fourth quest: its id is that of the day's quests with slot `Z`, its receipt is the optional `daily.bonus` of the quest state, and `dailyBonus()` derives whether it is claimable. The claim uses the quest claim route and books one `quest` ledger entry under that receipt. A build without the bonus ignores the field and keeps it.
 
 ## Storage and sync
 

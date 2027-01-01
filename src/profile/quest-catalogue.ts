@@ -1,5 +1,5 @@
 import { eventForWeek, weeklyEventAt } from '@wobble/shared/protocol';
-import type { QuestEventDescriptor, QuestInstance, QuestSlot, QuestTier, QuestTypeId } from '../config/quests';
+import type { QuestEventDescriptor, QuestInstance, QuestPeriod, QuestSlot, QuestTier, QuestTypeId } from '../config/quests';
 import { civilDay } from './quest-calendar';
 
 export interface QuestDefinition {
@@ -113,6 +113,19 @@ export function questClaimable(q: QuestInstance, now: number): boolean {
   return q.progress >= q.target && !q.receipt && !questEnded(q, now);
 }
 
+/** The gold for finishing every quest of a day (#3256). */
+export const DAILY_BONUS_GOLD = 30;
+/**
+ * The bonus of a daily list (#3256), claimed as a quest is: its id is that of the day's quests with the slot `Z`, its receipt is
+ * stored on the list. `done` counts finished quests; the bonus is claimable once all are and it has no receipt.
+ */
+export interface DailyBonus { id: string; gold: number; done: number; total: number; receipt: string | undefined; claimable: boolean }
+export function dailyBonus(list: QuestPeriod): DailyBonus | null {
+  const first = list.quests[0];
+  if (list.kind !== 'daily' || !first) return null;
+  const done = list.quests.filter(q => q.receipt !== undefined || q.progress >= q.target).length, total = list.quests.length;
+  return { id: `${first.id.slice(0, first.id.lastIndexOf(':'))}:Z`, gold: DAILY_BONUS_GOLD, done, total, receipt: list.bonus, claimable: done === total && list.bonus === undefined };
+}
 export const QUEST_MODIFIERS = [
   ['gravity', 1.4],
   ['gravity', 0.7],

@@ -11,7 +11,7 @@ import { mountHomeMenu, showToolbar } from '../case-setup';
 import { QUEST_ICONS, renderQuestIcon } from '../../../src/ui/components/quest-icons';
 import { calendarAt } from '../../../src/profile/quest-calendar';
 import { questLineRow } from '../../../src/ui/components/quests';
-import { QUEST_CATALOGUE, questDefinition } from '../../../src/profile/quest-catalogue';
+import { QUEST_CATALOGUE, dailyBonus, questDefinition } from '../../../src/profile/quest-catalogue';
 import { eventForWeek } from '@wobble/shared/protocol';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES, QUEST_HELP_KINDS } from '../quest-contract';
 
@@ -33,7 +33,7 @@ const eventQuest = (): QuestInstance => ({ ...instance('p-ada', 'W15', 'V', 3, 1
 /** Pinned clocks: 12 hours before the event ends, and six hours after it. */
 const EVENT_NOW = { open: Date.UTC(2026, 10, 29, 12), ended: Date.UTC(2026, 10, 30, 6) };
 /** The phases whose rewards are paid but not saved yet. */
-const isSaving = (phase: string): boolean => phase === 'complete-pending' || phase === 'home-saving';
+const isSaving = (phase: string): boolean => ['complete-pending', 'home-saving', 'bonus-pending'].includes(phase);
 const isEventPhase = (phase: string): boolean => phase.startsWith('event-') || phase === 'help-event';
 
 /** Expected fixed fixture durations in the active locale, independent of the production formatter. */
@@ -49,7 +49,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   const [{ mountQuestList }, { mountQuests }, model] = await Promise.all([import('../../../src/ui/components/quests'), import('../../../src/ui/screens/quests'), screenModel(fixture, { profile: !['no-profile', 'home-no-profile'].includes(phase), purist: ['purist', 'home-purist'].includes(phase), account: phase === 'home-nudge' ? 'signed-out' : undefined, nudgeDue: phase === 'home-nudge', openClaims: phase === 'goals-tabs', paused: screen === 'pause' || phase === 'participants' || phase === 'reset-archived' })]);
   const ctx = model.ctx;
   // #1346 slice 4: the server pays this profile's quests and cannot be reached; the screen only reads the mode.
-  if (phase === 'claim-offline') cloudOf(ctx).economy = economyPorts(ctx.session, { mode: () => 'offline' });
+  if (phase === 'claim-offline' || phase === 'bonus-offline') cloudOf(ctx).economy = economyPorts(ctx.session, { mode: () => 'offline' });
   if (isEventPhase(phase)) {
     period = 'weekly';
     (ctx as typeof ctx & { now?: () => number }).now = () => phase === 'event-ended' ? EVENT_NOW.ended : EVENT_NOW.open;
@@ -75,6 +75,13 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
         }
       }
     }
+    // The daily bonus (#3256): two of three done, then all three paid, with the bonus waiting, saving or paid.
+    if (phase.startsWith('bonus-')) {
+      state.daily.quests.forEach((quest, i) => {
+        quest.progress = phase === 'bonus-open' && i === 2 ? 0 : quest.target;
+        if (quest.progress === quest.target) quest.receipt = `quest:${quest.id}`;
+      });
+    }
     if (phase === 'goals-tabs') state.weekly.quests[1].progress = state.weekly.quests[1].target;
     if (['home-claims', 'home-long-name', 'home-nudge'].includes(phase)) {
       // Two finished quests wait for their claim and one is paid: Goals shows the coin.
@@ -92,6 +99,10 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
         quest.progress = quest.target;
         quest.receipt = `quest:${quest.id}`;
       }
+    }
+    delete state.daily.bonus;
+    if (['complete-pending', 'credited', 'home-done', 'home-saving', 'bonus-pending', 'bonus-credited', 'help-completed'].includes(phase)) {
+      state.daily.bonus = `quest:${dailyBonus(state.daily)!.id}`;
     }
   };
   seed();
@@ -145,7 +156,7 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
   let status: 'loading' | 'saving' | 'saved' | 'error' | 'unsupported' = isSaving(phase) ? 'saving' : phase === 'loading' ? 'loading' : phase === 'error-retry' ? 'error' : phase === 'unsupported' ? 'unsupported' : 'saved';
   const listeners = new Set<(event?: QuestEvent) => void>();
   ctx.quests = {
-    view: id => ({ state: phase === 'loading' || ['loading', 'unsupported'].includes(status) ? null : profileStates.get(id) ?? state, status, pendingReceiptIds: status === 'saving' && isSaving(phase) ? [...state.daily.quests, ...state.weekly.quests].flatMap(q => q.receipt ? [q.receipt] : []) : [] }),
+    view: id => ({ state: phase === 'loading' || ['loading', 'unsupported'].includes(status) ? null : profileStates.get(id) ?? state, status, pendingReceiptIds: status === 'saving' && isSaving(phase) ? [...state.daily.quests, ...state.weekly.quests].flatMap(q => q.receipt ? [q.receipt] : []).concat(state.daily.bonus ?? []) : [] }),
     subscribe: listener => {
       listeners.add(listener);
       return () => {
@@ -164,6 +175,13 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     claim: async (id, instanceId) => {
       fixture.emit({ name: 'quests.claim', value: instanceId });
       const current = profileStates.get(id) ?? state;
+      const bonus = dailyBonus(current.daily);
+      if (bonus?.id === instanceId) {
+        if (!bonus.claimable) return 0;
+        current.daily.bonus = `quest:${bonus.id}`;
+        listeners.forEach(listener => listener({ kind: 'credit', profileId: id, gold: bonus.gold, instanceIds: [bonus.id], typeIds: [] }));
+        return bonus.gold;
+      }
       const quest = [...current.daily.quests, ...current.weekly.quests].find(q => q.id === instanceId);
       if (!quest || quest.receipt || quest.progress < quest.target) return 0;
       quest.receipt = `quest:${quest.id}`;
@@ -264,6 +282,16 @@ function eventExpectations(phase: string): LibraryCase['expectations'] {
         : [{ state: phase, selector: `${row} .quest-gold`, text: () => t('quests.ended'), absent: `${row} [data-quest-claim]` }];
 }
 
+/** The card under the quests of the day (#3256) in each phase of its bonus. */
+function bonusExpectations(phase: string): StateExpectation[] {
+  const status = { 'bonus-open': 'open', 'bonus-claimable': 'claimable', 'bonus-pending': 'complete-pending', 'bonus-credited': 'credited', 'bonus-offline': 'claimable' }[phase]!;
+  const card = `#m-quests-screen .quest-sum[data-bonus-status="${status}"]`;
+  return phase === 'bonus-claimable' ? [{ state: phase, selector: `${card} button.ach-claim[data-quest-claim][aria-label]:enabled` }]
+    : phase === 'bonus-offline' ? [{ state: phase, selector: `${card} button.ach-claim[data-quest-claim]:disabled[title][aria-label]` }]
+      : phase === 'bonus-open' ? [{ state: phase, selector: `${card} .quest-bonus`, text: () => t('quests.bonus', { n: 30 }), absent: `${card} button` }]
+        : [{ state: phase, selector: `${card} .quest-bonus ${phase === 'bonus-pending' ? 'svg.quest-saving' : 'svg.quest-check'}`, absent: `${card} button` }];
+}
+
 /** The mark on the Goals entry (#3176) as a selector, and the number of a yellow mark. */
 const GOALS_MARKS = {
   coin: { selector: '#m-quests[aria-label] #m-quests-badge.gold:not([hidden]) svg.gold-icon' },
@@ -320,6 +348,7 @@ const questCases: LibraryCase[] = [
           } }]
         : phase === 'participants' ? [{ state: phase, selector: '#quest-profile option[value="p-bo"]' }]
           : phase === 'reset-archived' ? [{ state: phase, selector: '#m-quests-screen .quest-previous' }]
+            : phase.startsWith('bonus-') ? bonusExpectations(phase)
             : phase === 'claim-offline' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row][data-quest-status="claimable"] button.ach-claim[data-quest-claim]:disabled[title][aria-label]' }]
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-hit[aria-expanded="false"]' }]
               : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]

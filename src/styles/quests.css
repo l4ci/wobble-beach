@@ -26,7 +26,7 @@
 .quest-ico svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .quest-ico .qi-white{fill:#fff}.quest-ico .qi-sun{fill:var(--sun)}.quest-ico .qi-red{fill:var(--quest-red)}.quest-ico .qi-ink{fill:var(--ink);stroke:none}
 /* The calm list (#3179): icon, name over a large bar and its count, the gold and the "?" on the right. */
-.quest-lines,.achlist{--quiet-bg:#f0e5c9;--quiet:#645a47;--wait-bg:#ffe98f}
+.quest-lines,.achlist,.quest-sum{--quiet-bg:#f0e5c9;--quiet:#645a47;--wait-bg:#ffe98f}
 .quest-line{--row-bg:var(--panel-light);background:var(--row-bg)}
 .quest-line[data-quest-status=claimable]{--row-bg:var(--wait-bg)}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]){--row-bg:var(--quiet-bg)}
@@ -57,10 +57,10 @@
 .quest-amount{min-width:2.4em}
 .quest-info{grid-area:help;--ctl-h:32px;--ctl-font:1.0625rem;display:grid;place-items:center}
 .quest-hit[aria-expanded=true]~.quest-info{background:var(--ink);color:#fff}
-.quest-main>.quest-claim{justify-content:center;gap:6px;--ctl-h:48px;padding:0 8px;border-width:3px;font-size:1.1875rem;box-shadow:0 4px 0 var(--ink)}
-.quest-main .quest-claim .gold-icon{width:26px;height:26px}
-.quest-main>.quest-claim:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-.quest-main>.quest-claim:disabled{background:#e9dfc4;color:#5f5848;border-color:#8d8470;box-shadow:none;cursor:default}
+:is(.quest-main,.quest-sum)>.quest-claim{justify-content:center;gap:6px;--ctl-h:48px;padding:0 8px;border-width:3px;font-size:1.1875rem;box-shadow:0 4px 0 var(--ink)}
+:is(.quest-main,.quest-sum) .quest-claim .gold-icon{width:26px;height:26px}
+:is(.quest-main,.quest-sum)>.quest-claim:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+:is(.quest-main,.quest-sum)>.quest-claim:disabled{background:#e9dfc4;color:#5f5848;border-color:#8d8470;box-shadow:none;cursor:default}
 /* Finished, saving and ended: one quiet colour for the whole card, the "?" included, and lower. */
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) :is(.quest-name,.quest-count,.quest-gold,.quest-info,.quest-note){color:var(--quiet)}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-info{border-color:#8f856f;box-shadow:none}
@@ -81,24 +81,34 @@
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-more{color:#544c3c}
 @media(prefers-reduced-motion:no-preference){.quest-more{animation:quest-more-in .18s ease-out}@keyframes quest-more-in{from{opacity:0;transform:translateY(-6px)}}}
 .quest-line .quest-updated{margin:0 14px 10px}
-/* Below the quests (#3255): how many of them are done. */
+/* Below the quests (#3255): how many of them are done, and under the quests of a day the bonus for all of them (#3256). */
 .quest-sum{display:flex;align-items:center;gap:12px;margin-top:8px;padding:9px 12px 9px 9px;border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light)}
 .quest-sum .quest-sum-pic{flex:none;width:80px;height:80px;border:3px solid var(--ink);border-radius:10px}
 .quest-sum .beach-figure{--fig:62px;left:calc(50% - 28px);bottom:5px}
 .quest-sum-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;font:600 1.0625rem/1.2 Fredoka,"Fredoka Fallback",sans-serif}
 .quest-sum-bar{display:block;box-sizing:border-box;height:14px;overflow:hidden;border:2.5px solid var(--ink);border-radius:99px;background:#fff}
 .quest-sum-bar>span{display:block;height:100%;background:var(--sun)}
+.quest-bonus{display:flex;align-items:center;gap:6px;font-weight:600;font-size:.9375rem;color:var(--gold-text)}
+.quest-bonus svg{flex:none;width:22px;height:22px}
+.quest-bonus .gold-icon{color:var(--ink)}
+.quest-bonus .quest-check{padding:3px;box-sizing:border-box}
+.quest-bonus .quest-saving{position:static;border:0;padding:0;background:none}
+.quest-sum .quest-note{margin:0;font:600 var(--text-smaller)/1.2 Fredoka,"Fredoka Fallback",sans-serif;color:#5c5648}
+.quest-sum[data-bonus-status=claimable]{background:var(--wait-bg)}
+.quest-sum>.quest-claim{flex:none;min-width:112px}
 @container (width < 30rem){
 .quest-main{grid-template-columns:36px minmax(0,1fr) auto 28px;column-gap:8px;padding:7px 9px}
 .quest-dot{width:36px;height:36px}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-dot{width:28px;height:28px;margin:0 4px}
 .quest-name{font-size:1rem}
 .quest-info{--ctl-h:28px;--ctl-font:.9375rem}
-.quest-main>:is(.quest-gold,.quest-claim){min-width:64px}
+.quest-main>:is(.quest-gold,.quest-claim),.quest-sum>.quest-claim{min-width:64px}
 .quest-gold{gap:4px;font-size:1.0625rem}
 .quest-gold .gold-icon{width:22px;height:22px}
-.quest-main>.quest-claim{--ctl-h:44px;padding:0 9px 0 6px;gap:4px}
-.quest-main .quest-claim-word{display:none}
+:is(.quest-main,.quest-sum)>.quest-claim{--ctl-h:44px;padding:0 9px 0 6px;gap:4px}
+:is(.quest-main,.quest-sum) .quest-claim-word{display:none}
+.quest-sum{gap:8px}
+.quest-bonus{font-size:.875rem}
 /* The check or the clock says it: the count stays for screen readers only. */
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending]) .quest-count{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .quest-more{padding:0 12px 12px 53px}
@@ -129,8 +139,8 @@
 .quest-main{padding-block:2px}
 .quest-sum{margin-top:4px;padding-block:3px}
 .quest-sum .quest-sum-pic{display:none}
-.quest-sum-text{flex-direction:row;align-items:center}
-.quest-sum-bar{flex:1}
+.quest-sum-text{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.quest-sum-bar{flex:1 1 4rem}
 .quest-footer{margin-top:2px}
 .quest-footer p{margin-top:2px}
 }
@@ -143,7 +153,7 @@
 .quest-body :is(.quest-note,.quest-event-ends){grid-column:2/-1}
 .quest-dot{width:38px;height:38px}
 .quest-progress{height:12px;margin:2px 0}
-.quest-main>.quest-claim{--ctl-h:44px}
+:is(.quest-main,.quest-sum)>.quest-claim{--ctl-h:44px}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-main{min-height:2.75rem;padding-block:2px}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-dot{margin:0 3px}
 }

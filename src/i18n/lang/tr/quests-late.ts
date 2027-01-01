@@ -61,6 +61,8 @@ export const trQuestsLate = {
   "quests.claimAria": "{name} için {n} altın al",
   "quests.playNow": "Şimdi oyna",
   "quests.doneToday": "Bugün: {done}/{total}",
+  "quests.bonus": "Bonus: {n} altın daha",
+  "quests.bonusClaimAria": "Tüm günlük görevler için {n} altın bonusu al",
   "quests.doneWeek": "Bu hafta: {done}/{total}",
   "quests.goal.D01": "Bir maç bitir",
   "quests.goal.D02": "Puan kazan",
