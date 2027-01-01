@@ -104,33 +104,37 @@
 #account-profilerow label{min-width:min-content;overflow-wrap:normal}
 /* The own picture is lower than on My profile: the account window is about the save, not the player. */
 #m-account .ac-own{--fig:88px;min-height:100px}
-@media (max-height:660px){
-  #menu #m-account{padding-bottom:14px}   /* the touch areas of the two legal links reach that far */
-  #m-account .ac-hero{--u:.6px}
-  #m-account #account-state{margin-top:0}
-  #m-account .ac-panel{margin-top:6px}
-  #m-account #account-status{padding-block:5px}
-  #m-account .ac-row{min-height:50px;padding-block:2px}
-  #m-account .account-tag{min-height:46px;padding-block:1px}
-  #m-account #account-shown .card-row{min-height:50px;padding-block:2px}
-  #m-account #account-vis-note{margin-block:0}
-  #m-account .lc-form .section-head{margin-top:6px}
-  #menu #m-account{padding-top:2px}
-  #m-account #account-shown :is(.section-title,.section-head){margin-block:3px}
-  #m-account #account-legal{margin-top:0}
-  #m-account .ac-manage .actions{padding-block:3px}
-  #m-account .ac-own{--fig:46px;min-height:50px}
-  #m-account :is(.ac-form,.lc-form .prow){margin-block:2px}
-  #account-manage{margin-top:4px}
+/* Where the window does not fit, fit-looks.ts adds these in turn (#3260): smaller gaps with a small picture, no picture, and last the gaps almost closed. */
+#m-account.ac-snug .ac-own{--fig:52px;min-height:58px}
+#m-account.ac-snug .ac-hero{--u:.6px}
+#m-account.ac-snug .ac-panel{margin-top:6px}
+#m-account.ac-snug :is(.ac-form,.lc-form .prow){margin-block:6px}
+#m-account.ac-snug #account-shown :is(.section-title,.section-head){margin-block:6px}
+#m-account.ac-snug #account-vis-note{margin-block:6px}
+#m-account.ac-snug :is(#account-manage,#account-legal){margin-top:6px}
+#m-account.ac-nopic #account-hero:has(> .ac-own){display:none}
+@media (min-height:451px){
+  #menu #m-account.ac-tight{padding-top:2px;padding-bottom:14px}   /* the touch areas of the two legal links reach that far */
+  #m-account.ac-tight #account-state{margin-top:0}
+  #m-account.ac-tight #account-status{padding-block:5px}
+  #m-account.ac-tight .ac-row{min-height:50px;padding-block:2px}
+  #m-account.ac-tight .account-tag{min-height:46px;padding-block:1px}
+  #m-account.ac-tight #account-shown .card-row{min-height:50px;padding-block:2px}
+  #m-account.ac-tight #account-vis-note{margin-block:0}
+  #m-account.ac-tight .lc-form .section-head{margin-top:6px}
+  #m-account.ac-tight #account-shown :is(.section-title,.section-head){margin-block:3px}
+  #m-account.ac-tight #account-legal{margin-top:0}
+  #m-account.ac-tight .ac-manage .actions{padding-block:3px}
+  #m-account.ac-tight :is(.ac-form,.lc-form .prow){margin-block:2px}
+  #m-account.ac-tight #account-manage{margin-top:4px}
 }
-/* A short upright phone has no room for the own picture: the save and the choice come first. */
-@media (min-height:451px) and (max-height:660px){#account-hero:has(> .ac-own){display:none}}
-/* Sideways the picture is a flat band, so the choice below it stays in view, and the two forms stand closer. */
+/* Sideways the picture is a flat band, so the choice below it stays in view. */
 @media (max-height:450px){
   #m-account .ac-own{--fig:46px;min-height:52px;padding-block:2px}
-  #m-account :is(.ac-form,.lc-form .prow){margin-block:2px;row-gap:8px}
   #m-account .ac-hero{--u:.48px}
-  #m-account #account-state{margin-top:2px}
+  #m-account .ac-form button{flex:0 0 auto}   /* beside the field, like the code row */
+  #m-account .ac-panel{margin-top:6px}
+  #m-account :is(.ac-form,.lc-form .prow){margin-block:6px;row-gap:8px}
 }
 #m-account :is(.ac-form input,.lc-form input){flex:1 1 200px;min-width:0;max-width:none}
 #account-vis > .strip-opt{flex-basis:0}

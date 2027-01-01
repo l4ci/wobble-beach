@@ -5,13 +5,15 @@ import { SCENE_PROPS } from './beach-props';
  * The backdrops of `ui/components/beach-picture.ts`. Each is painted once around x = 0 and CSS crops it with `object-fit: cover`,
  * so what tells the picture apart stays near the middle. A new shape is one more row in `FRAMES`.
  */
-export type BeachFrame = 'wide' | 'tile' | 'stage' | 'card' | 'scene';
+export type BeachFrame = 'wide' | 'band' | 'tile' | 'stage' | 'card' | 'scene';
 /** What stands in the middle of a picture without a player, or beside the wobble of an empty state. */
 export type BeachMotif = 'botEasy' | 'botMedium' | 'botHard' | 'globe' | 'trophy' | keyof typeof SCENE_PROPS;
 
 const FRAMES: Readonly<Record<BeachFrame, BeachLayout>> = {
   // Beside or above a figure: palms at both ends, the sky between them stays free for text.
   wide: { width: 720, height: 180, sand: 142, clouds: [[-30, 28, 1.2], [110, 18, 0.8], [240, 36, 1.3], [-320, 30, 0.9]], palms: [[330, 154, -1, 1.35], [-340, 152, 1, 1.1]] },
+  // `wide` without the palms, for a flat strip that would cut their trunks (#3260).
+  band: { width: 720, height: 180, sand: 142, clouds: [[-30, 28, 1.2], [110, 18, 0.8], [240, 36, 1.3], [-320, 30, 0.9]], palms: [] },
   // Wider than any tile, so the height sets the scale and a motif is never cropped.
   tile: { width: 420, height: 70, sand: 52, clouds: [[-58, 16, 0.8], [58, 20, 0.7], [-150, 20, 0.7], [150, 15, 0.8]], palms: [] },
   // Behind the podium: about square, with a palm at each edge and the sand under the steps.

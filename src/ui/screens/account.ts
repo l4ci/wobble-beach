@@ -15,6 +15,7 @@ import { closeButton } from '../components/close-button';
 import { beachPart, profileFigure } from '../components/beach-picture';
 import { emptyFigure, emptyState } from '../components/empty-state';
 import { profileHero } from '../components/profile-hero';
+import { fitLooks } from '../components/fit-looks';
 import { foldHtml, mountFold } from '../components/fold';
 import { mountProfileVisibility, profileVisibilityHtml, type ProfileVisibilityPorts } from '../components/profile-visibility';
 import type { SessionQuery, SessionView } from '../context';
@@ -172,6 +173,9 @@ export function accountDeleteModel(view: AccountView, opened: boolean): AccountD
   return { visible, open, stage: 'request', text: t('account.delete.text'), goLabel: t('account.delete.request') };
 }
 
+/** The looks of the window, roomiest first (profile.css): smaller gaps and picture, no picture, and the gaps almost closed. */
+const LOOKS = [[], ['ac-snug'], ['ac-nopic'], ['ac-snug', 'ac-nopic'], ['ac-snug', 'ac-nopic', 'ac-tight']];
+
 /** The deletion in a few words, for the closed "Manage account" line (#3260). */
 function deletionNote(del: AccountDeleteModel): string | null {
   if (del.stage === 'sent') return t('account.manage.mail');
@@ -197,6 +201,14 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
   const el = insertCard(root, ACCOUNT_DEF.id, HTML);
   const s = ctx.session, visibility = mountProfileVisibility(ctx), hero = beachPart($('account-hero'));
   const manage = mountFold('account-manage', 'account.manage.sub');
+  const flat = typeof matchMedia === 'function' ? matchMedia('(max-height:450px)') : null;
+  const fit = (): void => { if (!el.hidden) fitLooks(el, LOOKS); };
+  // A fold that opens, a text that arrives or a turned phone changes what fits.
+  if (typeof ResizeObserver !== 'undefined') {
+    const sizes = new ResizeObserver(() => { requestAnimationFrame(fit); });
+    for (const part of [el, ...el.children]) sizes.observe(part);
+  }
+  flat?.addEventListener('change', () => { render(); });
   /** The player of the picture and the tag: the profile the account shows, else the active one. */
   const player = () => {
     const id = ctx.cloud?.board.view().boardProfileId;
@@ -262,6 +274,7 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
     for (const id of ['account-email', 'account-send', 'account-logout']) {
       $<HTMLButtonElement | HTMLInputElement>(id).disabled = account.view.busy || !account.view.enabled;
     }
+    fit();
   }
   /** The address on its own line under the words, one text for both. */
   function renderIdentity(email: string | null, identity: string): void {
@@ -274,7 +287,7 @@ export function mountAccount(root: HTMLElement, ctx: AccountPorts, close?: () =>
     const on = signedIn ? !!p && form === 'hidden' : form === 'send';
     $('account-hero').hidden = !on;
     if (!on) return;
-    if (signedIn) { hero(profileHero({ name: p!.name, figure: true, className: 'ac-own' }), [profileFigure(p!, 'cheer', colors)]); return; }
+    if (signedIn) { hero(profileHero({ name: p!.name, figure: true, frame: flat?.matches ? 'band' : 'wide', className: 'ac-own' }), [profileFigure(p!, 'cheer', colors)]); return; }
     hero(emptyState({ scene: 'mailbox', title: t('account.guest.title'), text: t('account.guest.text'), textClass: 'ac-pitch-text', className: 'ac-hero' }), [emptyFigure(p, colors)]);
   }
   $('account-form').addEventListener('submit', event => {

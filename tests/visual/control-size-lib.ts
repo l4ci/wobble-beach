@@ -45,13 +45,15 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 ];
 
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.
- *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport. */
-export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; reason: string }[] = [
+ *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport.
+ *  `'content'` takes the height of the text: any height of at least 32px. */
+export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' | 'content'; reason: string }[] = [
   { selector: '#ob-rnd', height: 36, reason: 'onboarding dice beside the name input (#2317): its 36px box plus the 4px chip ledge spans the 40px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, .inv-sw)', height: 44, reason: 'round edge buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
   { selector: '#inv-rarity-help > .helpbtn, .cardwrap > .cv > .item-bar button:not(.inv-sw)', height: 40, reason: 'rule 9 of the menu style in the wardrobe, whose panel has its own layout and so no class menu-style (#3078)' },
   { selector: '.quest-claim, .achr .ach-claim', height: 'ctl-h', reason: 'the large claim buttons of the calm list on Goals (#3179): 48px on a quest in a wide card, else 44px' },
   { selector: ':is(.cardwrap > .cv, .cardwrap > .cv > .ob-body, .board, .foot-bar) > .actions .primary, :is(.actions:has(.primary:not([hidden])), .board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary, [hidden])', height: 'ctl-h', reason: 'footer rule of the menu screens (#3253, foot-bar.css): the main button and its icon buttons are 48px, 40px on low sideways windows' },
+  { selector: '.fold-head', height: 'content', reason: 'the line of a folded card (#3260): a button with a title and a second line of text, which may wrap' },
   { selector: '.tabrow.tabrow-icons', height: 42, reason: 'tab row with an icon over each word (#3253): 2px higher than the plain row, at every width' },
   { selector: ':is(.menu-style, .board, .pm-board, .rule-set, .custom-rule-controls) :is(.tabrow, .btn, .chip, .dd-btn, .ach-claim, select, input:not([type=range]), .actions button), .strip-opt, #m-play, #reset-cu-', height: 40, reason: 'rule 9 of the menu style (#3074 to #3078, docs/ui-library.md): 40px before the menu zoom, a strip with its border; switches and help buttons keep 32px. The rule controls (#3075) bring that height into other screens, and the buttons of Match Setup stand in the foot outside its panel' },
 ];
@@ -138,6 +140,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
     const expectedHeight = (el: Element): number => {
       const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight, z = zoomOf(el);
       // A scaled control may grow, never drop below the shared 32px (times the menu zoom; the probe is measured in window pixels already).
+      if (own === 'content') return Math.max(controlHeight * z, el.getBoundingClientRect().height);
       return own === 'ctl-h' ? Math.max(controlHeight * z, ctlHeight(el)) : own * z;
     };
     /** A transparent border around a fill that ends inside it is touch area, not size: the achievements filter on touch (#3088). */
