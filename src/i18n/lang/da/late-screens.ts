@@ -331,6 +331,7 @@ export const daLateScreens = {
   'screens.ach.filterProgress': 'I gang',
   'screens.ach.filterLocked': 'Låst eller uopdaget',
   'screens.ach.filterEmpty': 'Ingen præstationer her endnu.',
+  "screens.ach.claimAll": "Hent alle: {n} {n|belønning|belønninger}",
   'screens.shop.new': "Nyt",
   'screens.shop.sets': 'Sæt',
   'screens.shop.setPrice': '{price} i stedet for {full}',

@@ -331,6 +331,7 @@ export const frLateScreens = {
   "screens.ach.filterProgress": "En cours",
   "screens.ach.filterLocked": "Verrouillés ou cachés",
   "screens.ach.filterEmpty": "Aucun succès ici pour l’instant.",
+  "screens.ach.claimAll": "Tout prendre : {n} {n|récompense|récompenses}",
   "screens.shop.new": "Nouveautés",
   "screens.shop.sets": "Ensembles",
   "screens.shop.setPrice": "{price} au lieu de {full}",

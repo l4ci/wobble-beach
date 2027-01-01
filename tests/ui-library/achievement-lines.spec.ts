@@ -6,6 +6,8 @@ for (const locale of ['en', 'de']) for (const width of [320, 360, 390]) {
     test(`progress line wrapping: ${surface} ${locale} ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await openVerifiedFrame(page, surface === 'profile' ? 'own-profile' : 'stats-achievements', surface === 'profile' ? 'public' : 'achievements', 'noon', { locale });
+      // The detail line is behind a press on its row (#3255): open every one to measure it.
+      await page.locator('.ach-more').evaluateAll(els => { for (const el of els) (el as HTMLElement).hidden = false; });
       const facts = await page.locator(surface === 'profile' ? '.me-xp span' : '.achr small').evaluateAll(elements => elements.map(el => {
         const chars: { text: string; top: number; index: number }[] = [];
         let text = '', clippedText = false;
@@ -51,6 +53,7 @@ for (const locale of ['en', 'de']) for (const width of [320, 360, 390]) {
       console.log(JSON.stringify({ surface, locale, width, rows: facts.length, badDots: facts.filter(f => f.badDot).length, splitTiers: facts.filter(f => f.splitTier).length, badBreaks: facts.filter(f => f.badBreak).length, splitCoins: facts.filter(f => f.splitCoin).length, splitRewards: facts.filter(f => f.splitReward).length, overflows: facts.filter(f => f.overflow).length }));
       await page.screenshot({ path: test.info().outputPath('progress-lines.png') });
       expect(facts.length).toBeGreaterThan(0);
+      expect(facts.filter(f => !f.lines.length)).toEqual([]);
       expect(facts.filter(f => f.badDot || f.badBreak || f.splitTier || f.splitReward || f.splitCoin || f.overflow)).toEqual([]);
     });
   }

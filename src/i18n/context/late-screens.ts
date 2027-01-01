@@ -335,6 +335,7 @@ export const ctxLateScreens = {
   'screens.ach.filterProgress': 'Filter option on the achievements tab: achievements with some tiers reached and more to go. Max ~18 characters.',
   'screens.ach.filterLocked': 'Filter option on the achievements tab: achievements with no tier reached yet, including hidden ones. Max ~28 characters.',
   'screens.ach.filterEmpty': 'Line shown on the achievements tab when the chosen filter matches no achievement. Max ~40 characters.',
+  'screens.ach.claimAll': 'Footer button of the achievements tab: claims every open achievement reward; {n} is how many achievements have one.',
   'screens.shop.new': 'Shop tab that lists the items of the newest game version (a showcase of what is new). Max ~16 characters.',
   'screens.shop.sets': 'Shop and wardrobe tab for cosmetic sets: items that belong together (hat, beard, outfit) sold as one discounted offer. Also the heading above a season\'s sets in a wardrobe season tab. Not the volleyball set. Max ~16 characters.',
   'screens.shop.setPrice': 'Screen-reader text of a set price: {price} is the discounted set price, {full} the struck-through sum of the single prices, both already formatted as "N Gold".',

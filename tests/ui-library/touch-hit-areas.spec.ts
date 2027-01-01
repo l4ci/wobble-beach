@@ -114,7 +114,10 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
         if (!measured[i].listed) continue;
         // Scroll only a control that is cut off: centring every control would slide some under a sticky header (the profile's).
         const seen = el.getBoundingClientRect(), clip = clipOf(el);
-        if (seen.top < Math.max(0, clip.top) || seen.bottom > Math.min(innerHeight, clip.bottom) || seen.left < Math.max(0, clip.left) || seen.right > Math.min(innerWidth, clip.right)) {
+        // A sticky footer lies over the rows that scroll under it (the Goals list, #3255): a control behind it is cut off too.
+        const foot = el.closest('.cv')?.querySelector<HTMLElement>(':scope > .actions:not([hidden])');
+        const floor = foot && !foot.contains(el) ? foot.getBoundingClientRect().top : Infinity;
+        if (seen.top < Math.max(0, clip.top) || seen.bottom > Math.min(innerHeight, clip.bottom, floor) || seen.left < Math.max(0, clip.left) || seen.right > Math.min(innerWidth, clip.right)) {
           el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
           await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
         }

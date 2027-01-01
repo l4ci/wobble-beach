@@ -57,3 +57,32 @@ for (const viewport of SIZES) {
     }
   });
 }
+
+// #3255: a row that scrolls under the sticky tab row stays under it, its claim button included.
+for (const viewport of [{ width: 393, height: 727 }, { width: 844, height: 390 }]) {
+  test(`Goals: the tab row stays on top of a scrolled list at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await openCase(page, 'goals-tabs', { frame: true, query: 'verify=off' });
+    for (const tab of ['daily', 'weekly', 'ach']) {
+      await page.locator(`#goals-tab-${tab}`).click();
+      const under = await page.locator('#m-quests-screen').evaluate(async card => {
+        const tabs = [...card.querySelectorAll<HTMLElement>('#goals-tabs [role=tab]')], hidden = new Set<string>();
+        const end = Math.min(card.scrollHeight - card.clientHeight, 900);
+        for (let top = 0; top < end + 12; top += 12) {
+          card.scrollTop = top;
+          await new Promise(done => requestAnimationFrame(done));
+          for (const button of tabs) {
+            const box = button.getBoundingClientRect();
+            for (const y of [box.top + 4, box.top + box.height / 2, box.bottom - 4]) {
+              const at = document.elementFromPoint(box.left + box.width / 2, y);
+              if (at?.closest('[role=tab]') !== button) hidden.add(`${button.id} at scroll ${top}: ${at?.className}`);
+            }
+          }
+        }
+        return { scrolled: end > 0, hidden: [...hidden].slice(0, 5) };
+      });
+      expect(under.hidden, tab).toEqual([]);
+      if (tab === 'ach' || viewport.height < 500) expect(under.scrolled, `${tab} scrolls`).toBe(true);
+    }
+  });
+}
