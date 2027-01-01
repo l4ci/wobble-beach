@@ -686,7 +686,9 @@ export const SCENARIOS: Scenario[] = [
       for (const id of ['turtle', 'post', 'deadball', 'zero', 'credits', 'polyglot']) {
         await expect(page.locator(`#pf-ach [data-ach="${id}"]`)).not.toHaveClass(/locked/);
       }
-      await page.locator('#pf-ach [data-ach="polyglot"]').scrollIntoViewIfNeeded();
+      // The glyph stands in the detail of a row (#3255): open one to picture it.
+      await page.locator('#pf-ach [data-ach-toggle="polyglot"]').click();
+      await page.locator('#pf-ach [data-ach="polyglot"] .ach-more').scrollIntoViewIfNeeded();
       await expectWholeTitles(page);
     },
   })),
