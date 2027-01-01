@@ -26,7 +26,7 @@ function goals(gold: { daily?: boolean; weekly?: boolean; ach?: boolean }) {
   el.hidden = true;
   el.querySelector = () => null;
   Object.assign(dom.get('quest-content'), { id: 'quest-content' });
-  const profile = { id: 'p1', name: 'Ada', inventory: [] };
+  const profile = { id: 'p1', name: 'Ada', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } };
   const ctx = {
     session: { profile, profiles: [profile], stats: { p1: { ...newProfileStats(), wins: gold.ach ? 1 : 0 } } },
     query: { features: { quests: true, achievements: true, progression: true }, profileAt: () => profile },
@@ -69,7 +69,7 @@ describe('3085 the tab on which Goals opens', () => {
 
 describe('3085 how many entries have gold to collect', () => {
   const ctx = (gold: { reply?: null; pause?: boolean }) => {
-    const profile = { id: 'p1', inventory: [] } as unknown as Profile;
+    const profile = { id: 'p1', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } } as unknown as Profile;
     const ports = {
       session: { stats: { p1: { ...newProfileStats(), wins: 1, games: 10 } } }, query: { features: { progression: true } },
       quests: { view: () => ({ state: board(true, true), status: 'saved', pendingReceiptIds: [] }) },

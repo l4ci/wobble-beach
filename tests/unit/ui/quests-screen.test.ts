@@ -20,20 +20,20 @@ function fixture() {
     listeners.push(listener);
     return () => {};
   });
-  const profile = { id: 'p1', name: 'Ada' };
+  const profile = { id: 'p1', name: 'Ada', color: 'Orange', skin: { id: 'bumps', parts: [] } };
   let sides = true;
-  const title = vi.fn();
+  const title = vi.fn(), to = vi.fn();
   const features = { quests: true };
   const ctx = {
     session: { profile, profiles: [profile] },
     query: { features, profileAt: () => sides ? profile : null },
-    router: { show: () => { el.hidden = false; } }, home: { title },
+    router: { show: () => { el.hidden = false; } }, home: { title, to },
     quests: { view, subscribe, claim },
   } as unknown as QuestsPorts;
   const back = vi.fn();
   const handle = mountQuests(dom.root, ctx, back);
   const opener = { isConnected: true, focus: vi.fn() };
-  return { disableQuests: () => { features.quests = false; }, noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, claim, update: () => listeners.forEach(listener => listener()), emit: (event: QuestEvent) => listeners.forEach(listener => listener(event)) };
+  return { to, disableQuests: () => { features.quests = false; }, noSides: () => { sides = false; }, dom, el, handle, opener, back, title, view, subscribe, claim, update: () => listeners.forEach(listener => listener()), emit: (event: QuestEvent) => listeners.forEach(listener => listener(event)) };
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -126,4 +126,17 @@ it('leaves other visible notices to the toast queue when quests are disabled (#2
   expect(stack.classList.contains('show')).toBe(true);
   expect(refreshToasts).toHaveBeenCalledOnce();
   expect(typeof message === 'string' ? true : message.show?.()).toBe(false);
+});
+
+it('"Play now" leaves Goals for the Play panel, and a paused match has no such button (#3255)', () => {
+  const f = fixture(), play = f.dom.get('quest-play');
+  f.handle.open('pause', f.opener as unknown as HTMLElement);
+  expect(play.hidden).toBe(true);
+  expect(f.dom.get('goals-foot').hidden).toBe(true);
+  f.handle.leave();
+  f.el.hidden = true;
+  f.handle.open('menu', f.opener as unknown as HTMLElement);
+  expect(play.hidden).toBe(false);
+  play.fire('click');
+  expect(f.to).toHaveBeenCalledWith('m-sub');
 });

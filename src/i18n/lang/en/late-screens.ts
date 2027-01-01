@@ -328,6 +328,7 @@ export const enLateScreens = {
   'screens.ach.filterProgress': 'In progress',
   'screens.ach.filterLocked': 'Locked or undiscovered',
   'screens.ach.filterEmpty': 'No achievements here yet.',
+  "screens.ach.claimAll": "Claim all: {n} {n|reward|rewards}",
   'screens.shop.new': 'New',
   'screens.shop.sets': 'Sets',
   'screens.shop.setPrice': '{price} instead of {full}',

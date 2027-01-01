@@ -13,7 +13,7 @@ type StatsPorts = AchievementListPorts & { session: { profile: Profile | null } 
 /** The list as Goals drives it: a reset per opening, and a repaint when a reply lands. */
 function mountStats(ctx: StatsPorts) {
   let pause = false;
-  const list = mountAchievementList(ctx, { profile: () => ctx.session.profile, pause: () => pause, repaint: () => list.render() });
+  const list = mountAchievementList(ctx, { profile: () => ctx.session.profile, pause: () => pause, activeId: () => ctx.session.profile?.id ?? null, repaint: () => list.render() });
   ctx.achievementRewards?.subscribe(() => list.render());
   return { render: list.render, show(from: 'menu' | 'pause') { pause = from === 'pause'; list.reset(); list.render(); } };
 }
@@ -150,7 +150,7 @@ describe('2785 a late claim answer and the focus', () => {
           return b;
         });
       } },
-      querySelectorAll: { value: () => buttons },
+      querySelectorAll: { value: (selector: string) => selector.includes('data-claim') ? buttons : [] },
       contains: { value: (node: unknown) => buttons.includes(node as Button) },
     });
     let answer!: (gold: number) => void;
@@ -196,4 +196,116 @@ it('moves recent unlocks first only over the pause list', () => {
   expect(moved[0]).toBe('wins');
   expect([...moved].sort()).toEqual([...fixed].sort());
   list.show('menu'); expect(ids()).toEqual(fixed);
+});
+
+describe('3255 claim all', () => {
+  const openStats = (): ReturnType<typeof newProfileStats> => ({ ...newProfileStats(), games: 100, wins: 20, points: 500 });
+  /** A server that books a claim once; `answer` decides whether its reply reaches the device. */
+  function setup(st = openStats()) {
+    const d = dom(), booked: string[] = [], asked: string[] = [], waiting: (() => void)[] = [];
+    const net = { drop: false, offline: false, refuse: 0 };
+    const ctx = {
+      query: { features: { achievements: true, progression: true } },
+      cloud: { economy: { shown: () => null, mode: () => net.offline ? 'offline' : 'local' } },
+      session: { profile: { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } }, stats: { p: st } },
+      profileActions: {
+        claimAchievement: (id: string) => {
+          asked.push(id);
+          return new Promise<number>(resolve => waiting.push(() => {
+            // Refused, busy, 429 or 5xx: nothing is booked and nothing recorded.
+            if (asked.length === net.refuse) { resolve(0); return; }
+            // Booked already: the device records it, as the economy port does on the server's `claimed`.
+            if (!booked.includes(id)) booked.push(id);
+            if (net.drop) { net.drop = false; net.offline = true; resolve(0); return; }
+            claimAchievement(st, id); resolve(1);
+          }));
+        },
+      },
+    } as unknown as StatsPorts;
+    const screen = mountStats(ctx);
+    screen.show('menu');
+    const button = d.get('pf-claimall');
+    const press = (): void => { button.fire('click'); };
+    /** Answers every command, the ones the answers cause included. */
+    const answerAll = async (): Promise<void> => { while (waiting.length) { waiting.shift()!(); await settle(); } };
+    return { d, screen, button, press, answerAll, asked, booked, net, st };
+  }
+
+  it('is hidden without an open reward and over the pause list', () => {
+    expect(setup(newProfileStats()).button.hidden).toBe(true);
+    const f = setup();
+    expect(f.button.hidden).toBe(false);
+    f.screen.show('pause');
+    expect(f.button.hidden).toBe(true);
+  });
+
+  it('claims every open reward once, one command at a time, also when tapped twice', async () => {
+    const f = setup();
+    f.press(); f.press();
+    expect(f.asked).toHaveLength(1);
+    await f.answerAll();
+    expect(f.asked.length).toBeGreaterThan(2);
+    expect(new Set(f.asked).size).toBe(f.asked.length);
+    expect(f.button.hidden).toBe(true);
+    f.press();
+    expect(new Set(f.asked).size).toBe(f.asked.length);
+  });
+
+  it('stops when the connection drops and books each reward once on the next press', async () => {
+    const f = setup();
+    f.net.drop = true;
+    f.press();
+    await f.answerAll();
+    expect(f.asked).toHaveLength(1);
+    expect(f.button.hidden).toBe(false);
+    f.net.offline = false;
+    f.screen.render();
+    f.press();
+    await f.answerAll();
+    expect(f.booked.length).toBeGreaterThan(2);
+    expect(new Set(f.booked).size).toBe(f.booked.length);
+    expect(f.button.hidden).toBe(true);
+  });
+
+  it('ends at the first claim the server does not book and keeps the rest for the next press', async () => {
+    const f = setup();
+    f.net.refuse = 2;
+    f.press();
+    expect(f.button.getAttribute('aria-disabled')).toBe('true');
+    await f.answerAll();
+    expect(f.asked).toHaveLength(2);
+    expect(f.booked).toHaveLength(1);
+    expect(f.button.hidden).toBe(false);
+    expect(f.button.getAttribute('aria-disabled')).toBe('false');
+    f.press();
+    await f.answerAll();
+    expect(f.button.hidden).toBe(true);
+    expect(new Set(f.booked).size).toBe(f.booked.length);
+  });
+
+  it('moves the focus to the filter only from the pressed button or from nothing', async () => {
+    for (const moved of [false, true]) {
+      const f = setup(), doc = f.d.document as unknown as { activeElement: unknown };
+      const filter = f.d.get('pf-achfilter'), focus = vi.fn();
+      filter.focus = focus;
+      doc.activeElement = f.button;
+      f.press();
+      if (moved) doc.activeElement = {};
+      await f.answerAll();
+      expect(focus).toHaveBeenCalledTimes(moved ? 0 : 1);
+    }
+  });
+
+  it('paints a local run once, at its end', () => {
+    const d = dom(), st = openStats(), repaint = vi.fn();
+    const profile = { id: 'p', inventory: [], color: 'Orange', skin: { id: 'bumps', parts: [] } } as unknown as Profile;
+    const asked: string[] = [];
+    const list = mountAchievementList({ query: { features: { progression: true } }, session: { stats: { p: st } },
+      profileActions: { claimAchievement: (id: string) => { asked.push(id); return claimAchievement(st, id); } },
+    } as unknown as AchievementListPorts, { profile: () => profile, pause: () => false, activeId: () => 'p', repaint });
+    list.render();
+    d.get('pf-claimall').fire('click');
+    expect(asked.length).toBeGreaterThan(2);
+    expect(repaint).toHaveBeenCalledOnce();
+  });
 });

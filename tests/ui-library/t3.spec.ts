@@ -355,22 +355,24 @@ test('achievements: they are the third tab of Goals and Close reports its opener
 });
 
 for (const viewport of ['390x844', '844x390', '1280x800']) {
-  test(`achievement rows keep icon, text and mark apart, also with long text, at ${viewport} (#1143)`, async ({ page }) => {
+  test(`achievement rows keep icon, text and end apart, also with long text, at ${viewport} (#1143)`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1600 });
     const frame = await openCase(page, 'stats-achievement-rows', { query: `&viewport=${viewport}&verify=off` });
     await expect(frame.locator('#pf-ach .achr').first()).toBeVisible();
-    // A long unbroken title and name must wrap inside the text column, never push the mark out of the row.
+    // The detail of a row is behind a press (#3255): open every one to measure it.
+    await frame.locator('#pf-ach .ach-more').evaluateAll(els => { for (const el of els) (el as HTMLElement).hidden = false; });
+    // A long unbroken title and name must wrap inside the text column, never push the end of the row out of it.
     await frame.locator('#pf-ach .achr:not(.locked) .ach-txt b').first().evaluate(el => { el.prepend('Unaufhaltsamerwahnsinnigerlangertitel'.repeat(3)); });
-    await frame.locator('#pf-ach .achr:not(.locked) .ach-txt small').first().evaluate(el => { el.textContent = 'Siegesserienmeisterschaftsnamemitsehrvielenbuchstaben '.repeat(3); });
+    await frame.locator('#pf-ach .achr:not(.locked) .ach-more small').first().evaluate(el => { el.textContent = 'Siegesserienmeisterschaftsnamemitsehrvielenbuchstaben '.repeat(3); });
     const bad = await frame.locator('#pf-ach .achr').evaluateAll(rows => rows.flatMap(row => {
       const r = row.getBoundingClientRect(), box = (sel: string) => row.querySelector(sel)!.getBoundingClientRect();
-      const ico = box('.aic'), txt = box('.ach-txt'), mark = box('.mark');
+      const txt = box('.ach-txt'), end = box('.ach-main > :last-child'), detail = row.querySelector<HTMLElement>('.ach-more > div');
       const id = (row as HTMLElement).dataset.ach;
       const issues: string[] = [];
-      if (ico.right > txt.left + 0.5) issues.push(`${id}: icon overlaps text`);
-      if (txt.right > mark.left + 0.5) issues.push(`${id}: text overlaps mark`);
-      if ((row.querySelector('.ach-txt') as HTMLElement).scrollWidth > Math.ceil(txt.width)) issues.push(`${id}: text overflows its column`);
-      if (mark.right > r.right || txt.bottom > r.bottom + 0.5) issues.push(`${id}: content leaves the row`);
+      if (row.querySelector('.aic') && box('.aic').right > (detail ?? row.querySelector('.ach-txt')!).getBoundingClientRect().left + 0.5) issues.push(`${id}: icon overlaps text`);
+      if (txt.right > end.left + 0.5) issues.push(`${id}: text overlaps the end of the row`);
+      for (const text of [row.querySelector<HTMLElement>('.ach-txt'), detail]) if (text && text.scrollWidth > Math.ceil(text.getBoundingClientRect().width)) issues.push(`${id}: text overflows its column`);
+      if (end.right > r.right || txt.bottom > r.bottom + 0.5 || (detail && detail.getBoundingClientRect().bottom > r.bottom + 0.5)) issues.push(`${id}: content leaves the row`);
       return issues;
     }));
     expect(bad).toEqual([]);
@@ -639,11 +641,11 @@ for (const state of ['next-tier-paid', 'next-tier-unpaid', 'reward-offline']) {
     const row = page.locator(`#pf-ach [data-ach="${state === 'next-tier-unpaid' ? 'replays' : 'wins'}"]`);
     if (state === 'next-tier-unpaid') {
       await expect(row.locator('.ach-no-gold')).toHaveText('Kein Gold');
-      await expect(row.locator('.ach-gold, button')).toHaveCount(0);
+      await expect(row.locator('.ach-gold, button.ach-claim')).toHaveCount(0);
     } else {
       await expect(row.locator('.ach-gold > span[aria-hidden=true]')).toHaveText('+100');
-      await expect(row.locator('button')).toHaveAccessibleName(/20 Gold/);
-      if (state === 'reward-offline') await expect(row.locator('button')).toBeDisabled();
+      await expect(row.locator('button.ach-claim')).toHaveAccessibleName(/20 Gold/);
+      if (state === 'reward-offline') await expect(row.locator('button.ach-claim')).toBeDisabled();
     }
   });
 }
@@ -653,8 +655,8 @@ for (const offline of [false, true]) {
     await openVerifiedFrame(page, 'stats-achievement-no-gold', offline ? 'reward-pending-offline' : 'reward-pending');
     const wins = page.locator('#pf-ach [data-ach="wins"]');
     await expect(wins.locator('.ach-reward-pending')).toHaveText(offline ? 'Braucht Verbindung' : 'Wird geprüft');
-    await expect(wins.locator('.mark')).toHaveAccessibleName('erreicht');
-    await expect(wins.locator('button, .ach-no-gold')).toHaveCount(0);
+    await expect(wins.locator('.ach-pct')).toBeVisible();   // reached, not yet every tier
+    await expect(wins.locator('button.ach-claim, .ach-no-gold')).toHaveCount(0);
     await expect(wins.locator('.pips .on')).toHaveCount(2);
   });
 }
@@ -670,9 +672,9 @@ for (const locale of ['de', 'en']) for (const width of [390, 1280]) {
     // The device says 100 (all four tiers), the server's replays say 12: the tiers stay unlocked, their gold waits (#2937).
     await expect(rally.locator('.ach-reward-pending')).toHaveText(locale === 'de' ? 'Schaff es noch einmal für das Gold' : 'Do it again to get the gold');
     await expect(rally.locator('.pips .on')).toHaveCount(4);
-    await expect(rally.locator('button')).toHaveCount(0);
+    await expect(rally.locator('button.ach-claim')).toHaveCount(0);
     const bounds = await wins.evaluate(row => {
-      const text = row.querySelector('.ach-txt')!.getBoundingClientRect(), button = row.querySelector('button')!.getBoundingClientRect();
+      const text = row.querySelector('.ach-txt')!.getBoundingClientRect(), button = row.querySelector('button.ach-claim')!.getBoundingClientRect();
       return { textRight: text.right, buttonLeft: button.left, scrollWidth: row.scrollWidth, width: row.clientWidth };
     });
     expect(bounds.textRight).toBeLessThanOrEqual(bounds.buttonLeft);

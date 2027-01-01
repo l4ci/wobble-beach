@@ -40,6 +40,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.tabrow [role=tab]', reason: 'measured through the .tabrow that holds them' },
   { selector: '.modebtn, .inv-tile, .inv-main, .news-item, #m-playbig, .logo, #m-purist, .rp-round', reason: 'card, tile and display-type buttons: layout, not menu controls (.rp-round is a 34px disc in a 44px touch target on a replay card, #2883) (#m-purist is the badge under the logo, out of flow so the home camera stays put)' },
   { selector: '.quest-hit', reason: 'a quest row that opens its help (#3179): the whole row is the target, the claim button lies above it' },
+  { selector: '.ach-hit', reason: 'an achievement row that opens its detail (#3255): the whole row is the target, the claim button lies above it' },
   { selector: '.slot.add', reason: 'display-type call-to-action button (Luckiest Guy, 26px): not drawn in the mockup, maintainer decision pending' },
 ];
 
@@ -49,7 +50,7 @@ export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h'; 
   { selector: '#ob-rnd', height: 36, reason: 'onboarding dice beside the name input (#2317): its 36px box plus the 4px chip ledge spans the 40px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, .inv-sw)', height: 44, reason: 'round edge buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
   { selector: '#inv-rarity-help > .helpbtn, .cardwrap > .cv > .item-bar button:not(.inv-sw)', height: 40, reason: 'rule 9 of the menu style in the wardrobe, whose panel has its own layout and so no class menu-style (#3078)' },
-  { selector: '.quest-claim, .menu-card > .achr .ach-claim', height: 'ctl-h', reason: 'the large claim buttons of the calm list on Goals (#3179): 48px on a quest in a wide card, else 44px' },
+  { selector: '.quest-claim, .achr .ach-claim', height: 'ctl-h', reason: 'the large claim buttons of the calm list on Goals (#3179): 48px on a quest in a wide card, else 44px' },
   { selector: ':is(.cardwrap > .cv, .cardwrap > .cv > .ob-body, .board, .foot-bar) > .actions .primary, :is(.actions:has(.primary:not([hidden])), .board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary, [hidden])', height: 'ctl-h', reason: 'footer rule of the menu screens (#3253, foot-bar.css): the main button and its icon buttons are 48px, 40px on low sideways windows' },
   { selector: '#m-pause #p-resume, #m-pause .pause-icons .btn', height: 'ctl-h', reason: 'the pause board has no footer (#3259, screens/pause.css): Continue and the three menu icons keep the size of a footer button' },
   { selector: '.go-facts-toggle', height: 44, reason: 'the folded match facts of a result board (#3259): one full-width line, high enough to touch' },
