@@ -10,5 +10,6 @@ export interface TouchEditorUi {
     react: boolean;
   };
   load(): TouchLayout;
-  save(layout: TouchLayout): void;
+  /** False when it could not be stored on the device. */
+  save(layout: TouchLayout): boolean;
 }

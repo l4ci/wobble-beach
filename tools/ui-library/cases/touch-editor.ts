@@ -11,7 +11,7 @@ function port(fixture: FixtureContext, cross: boolean, icon: string): TouchEdito
   return {
     view: () => ({ cross, crouch: icon, react: true }),
     load: () => ({ landscape: {}, portrait: {} }),
-    save: () => { fixture.emit({ name: 'touch.save' }); },
+    save: () => { fixture.emit({ name: 'touch.save' }); return true; },
   };
 }
 

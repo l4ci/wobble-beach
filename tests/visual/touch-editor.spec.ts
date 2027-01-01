@@ -152,3 +152,35 @@ test('with floating controls the entry is off and says why @mobile', async ({ pa
   await expect(page.locator('#settings-arrange')).toBeDisabled();
   await expect(page.locator('#settings-arrange-note')).not.toBeEmpty();
 });
+
+test('a turned phone during a drag changes neither shape @mobile', async ({ page }) => {
+  await boot(page);
+  await openEditor(page);
+  const jump = copy(page, 'jump'), standard = await centre(jump);
+  await page.mouse.move(standard.x, standard.y);
+  await page.mouse.down();
+  await page.mouse.move(300, 500, { steps: 3 });
+  await page.setViewportSize(SIDEWAYS);
+  await page.mouse.move(500, 250, { steps: 3 });
+  await page.mouse.up();
+  await page.click('#te-done');
+  expect(await stored(page)).toEqual({ version: 1, landscape: {}, portrait: {} });
+});
+
+test('full site storage: Done still leaves, says so, and keeps the arrangement @mobile', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'bv.touchLayout.v1') throw new DOMException('full', 'QuotaExceededError');
+      set.call(this, key, value);
+    };
+  });
+  await openEditor(page);
+  await drag(page, copy(page, 'jump'), 300, 500);
+  await page.click('#te-done');
+  await expect(page.locator('#m-settings')).toBeVisible();
+  await expect(page.locator('#toast')).toBeVisible();
+  await page.click('#settings-arrange');
+  await near(copy(page, 'jump'), { x: 300, y: 500 });
+});

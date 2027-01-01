@@ -1,10 +1,11 @@
 import {
   pickTarget, placeAt, placeCentre, screenShape, tooClose, TOUCH_CONTROLS, TOUCH_SIZE, TOUCH_VISIBILITY,
-  type Screen, type Target, type TouchControl, type TouchLayout, type TouchPlace,
+  type Screen, type ScreenShape, type Target, type TouchControl, type TouchLayout, type TouchPlace,
 } from '../../config/touch-layout';
 import { CROSS_IDLE, crossRead, type CrossState } from '../../input/cross';
 import { readInsets } from '../../input/touch-places';
 import { t, type TextKey } from '../../i18n';
+import { toast as notify } from '../components/toast';
 import type { TouchEditorUi } from '../contracts/touch-editor';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
@@ -155,8 +156,8 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
     toastTimer = setTimeout(() => out.classList.remove('on'), 2200);
   }
 
-  function restore(c: TouchControl, old: TouchPlace | undefined): void {
-    if (old) places()[c] = old; else delete places()[c];
+  function restore(c: TouchControl, old: TouchPlace | undefined, shape = screenShape(innerWidth, innerHeight)): void {
+    if (old) draft[shape][c] = old; else delete draft[shape][c];
     put(c, screen());
   }
   /** Moves the selected control, keeping its size and visibility where not given. */
@@ -168,7 +169,7 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
 
   // --- Gestures: one finger drags, a second one pinches the selected control ---
   const fingers = new Map<number, { x: number; y: number }>();
-  let grab: { dx: number; dy: number; x: number; y: number; old: TouchPlace | undefined; moved: boolean } | null = null;
+  let grab: { dx: number; dy: number; x: number; y: number; shape: ScreenShape; old: TouchPlace | undefined; moved: boolean } | null = null;
   let pinch: { distance: number; s: number } | null = null;
   const spread = (): number => { const [a, b] = [...fingers.values()]; return Math.hypot(a!.x - b!.x, a!.y - b!.y); };
 
@@ -177,7 +178,8 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
     fingers.clear(); grab = pinch = null;
     el.classList.remove('te-drag');
     if (!c || !held?.moved) return;
-    if (!keep) restore(c, held.old);
+    // A turned phone shows the other shape: the gesture is undone in the one where it began.
+    if (!keep || held.shape !== screenShape(innerWidth, innerHeight)) restore(c, held.old, held.shape);
     else if (clash(c)) { restore(c, held.old); toast('screens.touchEditor.noSpace'); }
     mark();
   }
@@ -189,7 +191,7 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
       mark();
       if (!selected) return;
       const at = centre(selected), old = places()[selected];
-      grab = { dx: at.x - e.clientX, dy: at.y - e.clientY, x: e.clientX, y: e.clientY, old: old && { ...old }, moved: false };
+      grab = { dx: at.x - e.clientX, dy: at.y - e.clientY, x: e.clientX, y: e.clientY, shape: screenShape(innerWidth, innerHeight), old: old && { ...old }, moved: false };
     }
     layer.setPointerCapture?.(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -198,6 +200,8 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
 
   function drag(e: PointerEvent): void {
     if (!fingers.has(e.pointerId) || !selected || !grab) return;
+    // The screen may have turned before its resize event arrived.
+    if (grab.shape !== screenShape(innerWidth, innerHeight)) { endGesture(false); return; }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (!pinch && !grab.moved && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < DRAG) return;
     grab.moved = true;
@@ -281,7 +285,8 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
     const back = done;
     endGesture(false);
     done = null; selected = null;
-    if (save) ctx.touchEditor?.save(draft);
+    // The player always gets out; a refused write is said, and the arrangement holds for this session.
+    if (save && ctx.touchEditor?.save(draft) === false) notify(t('toast.saveFailed'));
     back?.();
   }
   $('te-try').addEventListener('click', () => setTrying(true));
@@ -312,7 +317,7 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
     } else mark();
   });
   // A turned or resized screen has its own places; a running gesture ends without a change.
-  addEventListener('resize', () => {
+  for (const type of ['resize', 'orientationchange']) addEventListener(type, () => {
     if (el.hidden) return;
     endGesture(false);
     selected = null;
