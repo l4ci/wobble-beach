@@ -202,12 +202,11 @@ async function mountInvite(fixture: FixtureContext, view: ReferralView, options:
 const inviteMount = (view: ReferralView, options: ScreenOptions = {}) => async (fixture: FixtureContext): Promise<void> => { await mountInvite(fixture, view, options); };
 const inviteRow = (state: typeof INVITE_ROW_STATES[number]): string => `#fr-invite .ref-list .ref-row:nth-child(${INVITE_ROW_STATES.indexOf(state) + 1})`;
 const inviteCases: LibraryCase[] = [
-  inviteCase('profile-invite', 'empty', 'A signed-in account outside Purist has the Invite tab. It shows the own link in a read-only field with Copy, the QR code button and, where the device can share, Share; the bare code is only a label, there is no field to enter one. Nobody has joined yet.', [
+  inviteCase('profile-invite', 'empty', 'A signed-in account outside Purist has the Invite tab. The invite row has Copy, the QR code button and, where the device can share, Share; there is no link field and no code to enter. Nobody has joined yet.', [
     { state: 'shown', selector: '#fr-invite:not([hidden]) #fr-ref-intro', text: () => t('referral.intro') },
-    { state: 'link', selector: '#fr-ref-link:not([hidden]) #fr-ref-url-box', value: INVITE_LINK, absent: '#fr-invite input:not([readonly])' },
-    { state: 'link', selector: '#fr-ref-code', text: () => t('referral.code', { code: INVITE_CODE }) },
-    { state: 'link', selector: '#fr-ref-copy', text: () => t('online.status.copy') },
-    { state: 'link', selector: '#fr-ref-qr-open', text: () => t('referral.qr') },
+    { state: 'link', selector: '#fr-ref-link:not([hidden]) #fr-ref-copy', attribute: ['aria-label', () => t('online.status.copy')], absent: '#fr-invite input' },
+    { state: 'link', selector: '#fr-ref-link #fr-ref-qr-open', attribute: ['aria-label', () => t('online.qr.title')] },
+    { state: 'link', selector: '#fr-ref-invite-label', text: () => t('referral.link') },
     { state: 'empty', selector: '#fr-invite .ref-empty', text: () => t('referral.empty'), absent: '#fr-invite .ref-row' },
     { state: 'empty', selector: '#fr-invite .empty-state > .empty-icon[aria-hidden="true"] svg' },
   ], inviteMount(inviteView([]))),

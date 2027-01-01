@@ -10,7 +10,6 @@ export const ctxTeam = {
   'team.online.here': 'The same room: {name} has joined, and the match can start. Keep under 20 characters without the name.',
   'team.online.lead': 'Top line of that room: a tap on one of the four places on the court moves the own wobble there. Keep under 50 characters.',
   'team.online.gone': 'The same room: the other person left before the match started. Keep under 45 characters.',
-  'team.online.qr': 'Button that shows the QR code of the room link, and the title of its popup. Keep under 12 characters.',
   'team.online.left': 'End screen of an online 2v2 match: the other person left or gave up, nobody wins. Keep under 90 characters.',
   'team.online.gaveUp': 'End screen of an online 2v2 match: this player gave up, nobody wins. Keep under 90 characters.',
   'team.online.afk': 'End screen of an online 2v2 match: one of the two people did nothing for too long, nobody wins. Keep under 90 characters.',

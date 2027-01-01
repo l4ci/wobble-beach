@@ -6,7 +6,6 @@ import { COLORS, DEFAULT_COLOR, fallbackColor, type ColorName } from '../../data
 import { t } from '../../i18n';
 import { botLook, PLACE_COLORS, type TeamLook, type TeamLooks } from '../../profile/team-look';
 import { choiceStrip } from '../components/choice-strip';
-import { mountQrPopup } from '../components/qr-popup';
 import { mountTeamCourt, teamCourtHtml, type CourtSpot, type CourtSpots } from '../components/team-court';
 import type { OnlineActions } from '../contracts/online';
 import { esc } from '../dom';
@@ -75,9 +74,6 @@ export function mountTeamRoom(board: HTMLElement, ctx: TeamRoomPorts): TeamRoom 
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => board.querySelector<E>(`#${id}`)!;
   const root = $('os-team');
   root.innerHTML = HTML;
-  $('os-copy').insertAdjacentHTML('afterend', '<button type="button" class="btn" id="tr-qr-open" data-i18n="team.online.qr" aria-haspopup="dialog" aria-expanded="false"></button>');
-  // On a phone held sideways the code has no room beside the court (online.css): it opens from a button.
-  const qrPopup = mountQrPopup({ host: board, opener: $('tr-qr-open'), id: 'tr', title: 'team.online.qr', link: () => $<HTMLInputElement>('os-url-box').value || null });
   const court = mountTeamCourt(root.querySelector('.tm-court')!, (place: TeamPlace) => ctx.actions.online.lineUp?.({ place }));
   let drawn = '';
   return {
@@ -85,7 +81,6 @@ export function mountTeamRoom(board: HTMLElement, ctx: TeamRoomPorts): TeamRoom 
       const c = v && roomCourt(v);
       root.hidden = !c; board.classList.toggle('team', !!c);
       if (!v) return null;
-      if (!(c?.host && v.conn.phase === 'waiting')) qrPopup.close();
       if (c) {
         root.querySelector<HTMLElement>('.tm-level')!.hidden = !c.host;
         const colorEffects = ctx.colorEffects?.() ?? true, now = JSON.stringify([c, colorEffects, t('team.note')]);

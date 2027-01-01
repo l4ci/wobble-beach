@@ -33,7 +33,7 @@ const CASES: Case[] = ['settings-default', ...['input', 'display', 'sound'].map(
   // Tilt slider, touch jump strip and Recalibrate.
   { id: 'settings-tilt-permission', click: '#settings-tab-input' },
   'account-session', 'profile-settings', 'profile-new', 'weekly-event-supported', 'home-news', 'home-pad-navigation', 'news-steps', 'legal-links', ...GOALS,
-  'pause-actions', 'team-setup', 'team-room', 'replays-list', 'career-fresh', { id: 'wardrobe-variant-bar', state: 'bar-open' }, { id: 'wardrobe-preview-purchase', state: 'affordable' },   // screens and boards of #3078
+  'pause-actions', 'team-setup', 'team-room', { id: 'online-status-views', state: 'host-waiting' }, 'replays-list', 'career-fresh', { id: 'wardrobe-variant-bar', state: 'bar-open' }, { id: 'wardrobe-preview-purchase', state: 'affordable' },   // screens and boards of #3078
   'onboarding', { id: 'onboarding', click: '#ob-new' }, { id: 'onboarding', click: '#ob-login' }, { id: 'weekend-bonus-home-open', wait: 1500 },
   { id: 'settings-alerts', state: 'on' }, { id: 'settings-alerts', state: 'guest' }, { id: 'push-offer', state: 'waiting' }, { id: 'push-offer', state: 'request' }];
 // On the smallest phone the gold to collect stands on the second line of a quest, beside the bar.

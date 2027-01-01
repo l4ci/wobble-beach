@@ -1,11 +1,6 @@
-  /* Invite friends (#1703): the Invite tab of the Friends screen (#3180). The link with Copy, the code, the QR code and Share buttons; one row per invited player. */
+  /* Invite friends (#1703): the Invite tab of the Friends screen (#3180). The invite row of the link; one row per invited player. */
   .ref-intro{color:var(--text-hint);font-size:14px;font-weight:600;margin:0 0 10px}
-  .ref-link{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px}
-  .ref-link[hidden]{display:none}
-  .ref-link-label{flex-basis:100%;font-size:14px;font-weight:600;color:var(--text-hint)}
-  .ref-link > .osurl{flex-basis:100%;justify-content:flex-start}
-  .ref-code{font-size:13px;font-weight:600;color:var(--text-hint);font-variant-numeric:tabular-nums;letter-spacing:.04em}
-  .ref-actions{display:flex;flex-wrap:wrap;gap:8px;flex-basis:100%}
+  .ref-intro + .invite-row{margin:0 0 4px;border-top:0;padding-top:0}
   .ref-status,.ref-empty{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
   .ref-retry{margin:4px 0 8px}
   .ref-title{margin:12px 0 6px;font-size:16px;color:var(--ink)}
