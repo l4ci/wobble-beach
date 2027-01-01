@@ -130,7 +130,7 @@
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-dot{margin:0 3px}
 }
 /* The three names stay whole on the narrowest phones (#3085). */
-#goals-tabs{margin-top:10px}
+@media(max-width:480px){#goals-tabs{margin-top:10px}}
 #goals-tabs [role=tab]{padding-inline:4px}
 @media(max-width:359px){#goals-tabs [role=tab]{font-size:.8125rem}}
 /* The time until new quests (#3179): a clock and dark text; red is left to the clock once time runs short. */
