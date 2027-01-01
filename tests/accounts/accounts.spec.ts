@@ -2004,6 +2004,10 @@ test('3210 a host who closed the game comes back to the waiting room and meets t
     const main = host.locator('#c-al-main button');
     await main.click();
     await expect(main).toHaveAttribute('aria-checked', 'true');
+    // In the quiet hours no message reaches the host, so no room waits. Off, the test passes at night too.
+    const quiet = host.locator('#c-al-quiet button');
+    await quiet.click();
+    await expect(quiet).toHaveAttribute('aria-checked', 'false');
     await host.goto('/');
     await profile(guest, 'Patient Guest', true);
     for (const page of [host, guest]) { await openPlay(page); await clickTile(page, '#oc-friend'); await expect(page.locator('#m-online')).toBeVisible(); }
