@@ -30,7 +30,7 @@ const wardrobeNew: LibraryCase = {
     { state: 'new-first', selector: '#inv-cats > [data-chip="featured"]:first-child[aria-selected="true"]', text: () => t('screens.shop.new') },
     { state: 'owned', selector: '#inv-grid .inv-tile:not(.locked):has([data-part="ball:marble"])' },
     { state: 'locked', selector: '#inv-grid .inv-tile.locked:has([data-part="ball:yarn"])' },
-    { state: 'preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy'), act: () => click('#inv-grid [data-part="ball:yarn"]') },
+    { state: 'preview', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buyFor', { n: BALL_ITEMS.find(b => b.id === 'ball:yarn')!.price }), act: () => click('#inv-grid [data-part="ball:yarn"]') },
     { state: 'bought', selector: '#inv-grid .inv-tile.on:not(.locked):has([data-part="ball:yarn"])', act: () => {
       if (document.querySelector('#inv-grid .inv-tile.locked:has([data-part="ball:yarn"])')) {
         if (!document.querySelector('#inv-buy')) click('#inv-grid [data-part="ball:yarn"]');
@@ -240,7 +240,7 @@ async function mountWardrobe(fixture: FixtureContext, options: ScreenOptions, wi
   inventory.show();
 }
 /** Parts the footer-states case previews; set by its mount. */
-let footerParts = { cheap: '', dear: '' };
+let footerParts = { cheap: '', dear: '', price: 0 };
 function openVariantBar(): void {
   if ((document.getElementById('inv-vbar')?.hidden ?? true)) {
     pickTab('head-top');
@@ -289,7 +289,7 @@ const footExpectation = (kind: typeof FOOT_KINDS[number], state: string): StateE
   owned: { state, selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), also: '#inv-vbar .inv-sw.on' },
   'lock-price': { state, selector: '#inv-vbar .inv-sw.on.dim', also: '#inv-no' },
   'level-lock': { state, selector: '#inv-buy:disabled', text: () => t('screens.inv.levelLocked', { n: 15 }) },
-  purchase: { state, selector: '#inv-foot:not([hidden]) .item-foot-price:not(:empty)', absent: '#inv-vbar:not([hidden])' },
+  purchase: { state, selector: '#inv-foot:not([hidden]) #inv-buy-line .item-foot-name', absent: '#inv-vbar:not([hidden])' },
 }[kind]);
 const wardrobeSizeCases: LibraryCase[] = [
   {
@@ -421,8 +421,8 @@ const wardrobe: LibraryCase[] = [
       { state: 'footer-equipped', selector: '#inv-buy:disabled', text: () => t('screens.inv.equipped'), act: () => click('#inv-grid .inv-main[data-part="cap"]') },
       { state: 'footer-owned', selector: '#inv-buy:not(:disabled)', text: () => t('screens.inv.equip'), act: () => click('#inv-grid .inv-main[data-part="headband"]') },
       { state: 'footer-owned', selector: '#inv-foot:not([hidden]) #inv-buy-line .item-foot-name .cosmetic-name .rarity-pill' },
-      { state: 'footer-not-owned', selector: '#inv-foot:not([hidden]) .item-foot-price:not(:empty)', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.cheap}"]`) },
-      { state: 'footer-affordable', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buy') },
+      { state: 'footer-not-owned', selector: '#inv-foot:not([hidden]) #inv-buy-line .item-foot-name', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.cheap}"]`) },
+      { state: 'footer-affordable', selector: '#inv-buy:not(:disabled)', text: () => t('screens.shop.buyFor', { n: footerParts.price }) },
       { state: 'footer-too-expensive', selector: '#inv-buybar .item-foot-price.short', act: () => click(`#inv-grid .inv-main[data-part="${footerParts.dear}"]`) },
       { state: 'footer-too-expensive', selector: '#inv-buy:disabled' },
     ],
@@ -433,7 +433,7 @@ const wardrobe: LibraryCase[] = [
       const locked = tilesFor('head-top', { skin: { id: 'bumps', parts: ['cap:rot'] }, inventory })
         .filter(tile => { const item = itemById(tile.id); return !tile.owned && item && !('level' in item) && !('season' in item); })
         .sort((a, b) => a.price - b.price);
-      footerParts = { cheap: locked[0]!.part, dear: locked[locked.length - 1]!.part };
+      footerParts = { cheap: locked[0]!.part, dear: locked[locked.length - 1]!.part, price: locked[0]!.price };
       await mountWardrobe(fixture, { inventory, skinParts: ['cap:rot'], gold: locked[0]!.price });
       pickTab('head-top');
     },
@@ -701,7 +701,7 @@ const wardrobeSetCases: LibraryCase[] = [
     description: `A fixture-only Chef definition contains the real free Bumps item, with an empty inventory. The canonical offer and renderer show a zero price without a struck-through price or saving. Purchase and equipment ports are disabled for this pricing specimen. ${NOTE}`,
     expectations: [
       { state: 'zero-card', selector: invSet('chef', ' .inv-set-prices'), absent: `${invSet('chef')} s` },
-      { state: 'zero-bar', selector: '#inv-foot:not([hidden]) .item-foot-price', absent: '#inv-foot .item-foot-full, #inv-foot .item-foot-save', act: () => click('[data-buy-set="chef"]') },
+      { state: 'zero-bar', selector: '#inv-foot:not([hidden]) #inv-buy', absent: '#inv-foot .item-foot-full, #inv-foot .item-foot-save', act: () => click('[data-buy-set="chef"]') },
     ],
     async mount(fixture) {
       const [{ mountInventory }, model] = await Promise.all([import('../../../src/ui/screens/inventory'), screenModel(fixture, { profile: true, xp: thresholdFor(30), inventory: [], gold: 500 })]);
@@ -764,7 +764,7 @@ function showItemBar(screen: BarScreen, content: BarContent, state: BarState): v
   for (const a of cardRoot().getAnimations()) a.finish();
 }
 const BAR_BUTTON: Record<BarState, { on: boolean; label?: (price: number) => string }> = {
-  buyable: { on: true, label: () => t('screens.shop.buy') }, seasonal: { on: true, label: () => t('screens.shop.buy') },
+  buyable: { on: true, label: n => t('screens.shop.buyFor', { n }) }, seasonal: { on: true, label: n => t('screens.shop.buyFor', { n }) },
   'too-dear': { on: false, label: price => t('screens.shop.short', { missing: price }) },
   'too-dear-bought': { on: false, label: price => t('screens.shop.short', { missing: price }) }, offline: { on: false, label: () => t('screens.shop.needsConnection') },
   owned: { on: true, label: () => t('screens.inv.equip') }, worn: { on: false, label: () => t('screens.inv.equipped') },
@@ -780,7 +780,9 @@ function itemBarExpectations(screen: BarScreen, content: BarContent, state: BarS
   const button = BAR_BUTTON[state];
   return [
     { state: name, selector: `${bar} .item-foot-name .cosmetic-name .rarity-pill`, act },
-    { state: name, selector: `${bar} .item-foot-price${short ? '.short' : ':not(.short)'}`, text: price },
+    // A buyable item names its price on the button only (#3262).
+    state === 'buyable' || state === 'seasonal' ? { state: name, selector: bar, absent: `${bar} .item-foot-price:not(:empty)` }
+      : { state: name, selector: `${bar} .item-foot-price${short ? '.short' : ':not(.short)'}`, text: price },
     { state: name, selector: `${bar} .item-bar-buy${button.on ? ':not(:disabled)' : ':disabled'}`, ...button.label ? { text: () => button.label!(itemBar!.price(id)) } : {} },
     ...(state === 'too-dear' ? [{ state: name, selector: `${bar} .item-bar-earning`, text: () => t('screens.shop.earning', { n: 100 }) }] : [{ state: name, selector: bar, absent: `${bar} .item-bar-earning` }]),
     // After a purchase the hint is gone and the button points to no description (#2404).

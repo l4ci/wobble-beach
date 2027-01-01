@@ -268,12 +268,12 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
     if (!own) return null;
     const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
-    const button = liveBuy(p.id, shopButton(status));
+    const named = shopButton(status, chosen.price), button = liveBuy(p.id, named);
     const money = (n: number) => t('screens.common.gold', { n });
     const saving = chosen.fullPrice - chosen.price;
     const strip = chosen.parts.map(part => `<${part.owned ? 's' : 'span'} class="set-part${part.owned ? ' owned' : ''}"><b>${esc(itemLabel(part.id))}</b><small>${esc(money(cosmeticById(part.id)?.price ?? 0))}</small></${part.owned ? 's' : 'span'}>`).join('');
     return { strip, stripLabel: t('screens.shop.setItems'),
-      line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: money(chosen.price), priceShort: status.kind === 'short',
+      line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: status.kind === 'buyable' && button === named ? '' : money(chosen.price), priceShort: status.kind === 'short',
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
@@ -381,7 +381,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       const foot = itemFootView({ id: b.actionId, status: b.status, action: b.action, price: b.price });
       // A buyable item while the server owns the economy: no connection, or a purchase in flight (#1346 slice 4).
       const button = b.action === 'buy' ? liveBuy(p.id, { label: foot.label, disabled: b.disabled }) : { label: foot.label, disabled: b.disabled };
-      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants, blocked) : null, line: foot, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
+      // The button that names the price is the one place for it (#3262).
+      const line = b.status.kind === 'buyable' && button.label === foot.label ? { ...foot, priceText: foot.besidePrice } : foot;
+      barView = { strip: barTile && variants ? variantBarHtml(barTile, variants, blocked) : null, line, button: { ...button, data: {} }, cancel: b.cancelVisible, earning: !hasBoughtItem(p.inventory) };
       footAction = { id: b.actionId, action: b.action };
     }
     renderItemBar($('inv-foot'), barView, BAR_IDS);

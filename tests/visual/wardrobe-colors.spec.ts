@@ -109,7 +109,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await expect.poll(() => canvasHasColor(page, BLUE)).toBe(true);
         await act(page, '.inv-main[data-part="Pink"]');
         await expect(page.locator('#inv-buybar')).toBeVisible();
-        await expect(page.locator('#inv-buy-price')).toContainText('120');
+        await expect(page.locator('#inv-buy')).toContainText('120');
         await expect(page.locator('#inv-buy')).toBeEnabled();
         await expect.poll(() => canvasHasColor(page, PINK)).toBe(true);
         expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toBe(before);

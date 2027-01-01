@@ -16,7 +16,7 @@ test('gold opens New: try-on, buy and wear preserve the wardrobe opener @desktop
   const savedBall = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].ball as string);
   await page.locator('#inv-grid [data-part="ball:yarn"]').click();
   expect(await savedBall()).not.toBe('ball:yarn');
-  const price = Number((await page.locator('#inv-buy-price').textContent())!.match(/\d+/)![0]);
+  const price = Number((await page.locator('#inv-buy').textContent())!.match(/\d+/)![0]);
   const gold = Number(await page.locator('#inv-gold').textContent());
   expect(price).toBeLessThanOrEqual(gold);
   await page.locator('#inv-buy').click();

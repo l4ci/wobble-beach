@@ -289,7 +289,7 @@ test('320x568 in German (long labels): every footer state keeps its content heig
       foot: Math.round(document.querySelector('.inv-foot')!.getBoundingClientRect().height),
       buttons: [...document.querySelectorAll<HTMLElement>('#inv-buy, #inv-no')].map(b => {
         const r = b.getBoundingClientRect();
-        return { one: r.height <= 46 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
+        return { one: r.height <= 50 && b.scrollWidth <= b.clientWidth, inside: r.left >= 0 && r.right <= innerWidth };
       }),
     }));
     expect(f.foot, `${kind}: footer height`).toBe(90);

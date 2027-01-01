@@ -47,10 +47,12 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
 /** Controls with their own exact height instead of 32px. Only the height differs: text, clipping, overlap and row gaps still apply.
  *  `'ctl-h'` expects the `--ctl-h` in effect at the control: a screen that scales its own controls with the viewport.
  *  `'content'` takes the height of the text: any height of at least 32px. */
-export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' | 'content'; reason: string }[] = [
+export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' | 'scene' | 'content'; reason: string }[] = [
+  { selector: '#m-figure', height: 'scene', reason: 'the wobble on the home beach (#3262): the button is the figure itself, so its height follows the camera; only the height is free' },
   { selector: '#ob-rnd', height: 36, reason: 'onboarding dice beside the name input (#2317): its 36px box plus the 4px chip ledge spans the 40px input, so it sits centred on the input and its pressed ledge ends on the input bottom' },
   { selector: '#m-inventory:has(#inv-cats[aria-orientation="horizontal"]) :is(#inv-pull, #inv-back, .inv-sw)', height: 44, reason: 'round edge buttons and swatches of the upright wardrobe (#2934): 44px touch targets; text, spacing and overlap checks still apply' },
-  { selector: '#inv-rarity-help > .helpbtn, .cardwrap > .cv > .item-bar button:not(.inv-sw)', height: 40, reason: 'rule 9 of the menu style in the wardrobe, whose panel has its own layout and so no class menu-style (#3078)' },
+  { selector: '#inv-rarity-help > .helpbtn', height: 40, reason: 'rule 9 of the menu style in the wardrobe, whose panel has its own layout and so no class menu-style (#3078)' },
+  { selector: '.cardwrap > .cv > .item-bar button:not(.inv-sw)', height: 'ctl-h', reason: 'the wardrobe footer (#3262): Cancel and the main button have the footer height, 48px and 40px on low sideways windows (foot-bar.css)' },
   { selector: '.quest-claim, .achr .ach-claim', height: 'ctl-h', reason: 'the large claim buttons of the calm list on Goals (#3179): 48px on a quest in a wide card, else 44px' },
   { selector: ':is(.cardwrap > .cv, .cardwrap > .cv > .ob-body, .board, .foot-bar) > .actions .primary, :is(.actions:has(.primary:not([hidden])), .board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary, [hidden])', height: 'ctl-h', reason: 'footer rule of the menu screens (#3253, foot-bar.css): the main button and its icon buttons are 48px, 40px on low sideways windows' },
   { selector: '.fold-head', height: 'content', reason: 'the line of a folded card (#3260): a button with a title and a second line of text, which may wrap' },
@@ -69,7 +71,7 @@ export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[]
 /** Scenarios that truly show no menu control (a bare canvas). */
 export const NO_CONTROL_SCENARIOS = new Set<string>([]);
 
-export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean; height: number; strip: number }
+export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean; height: number; strip: number; row: number; shownX: number; shownW: number }
 
 async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
@@ -145,6 +147,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
     const expectedHeight = (el: Element): number => {
       const own = ownHeight.find(o => el.matches(o.selector))?.height ?? controlHeight, z = zoomOf(el);
       // A scaled control may grow, never drop below the shared 32px (times the menu zoom; the probe is measured in window pixels already).
+      if (own === 'scene') return el.getBoundingClientRect().height;
       if (own === 'content') return Math.max(controlHeight * z, el.getBoundingClientRect().height);
       return own === 'ctl-h' ? Math.max(controlHeight * z, ctlHeight(el)) : own * z;
     };
@@ -165,6 +168,11 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       const staged = stagedBy(el), border = touchBorder(strip ?? el), painted = tall.height - border.both;
       // A skewed control (the home sub buttons) keeps its layout width for gap checks.
       const w = Math.abs(own.c) > 1e-3 ? (el as HTMLElement).offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
+      // A row that scrolls sideways hides the rest of its controls: to a control outside of it only the visible part is a neighbour.
+      let scroller = el.parentElement;
+      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+      const port = scroller?.getBoundingClientRect(), shownX = port ? Math.min(Math.max(x, port.left), port.right) : x;
+      const shownW = port ? Math.max(0, Math.min(x + w, port.right) - shownX) : w;
       const textual = !el.matches('input, select, textarea, .tabrow');
       const popup = el.matches(popupSelector);
       const popupCopy = popup ? [...el.querySelectorAll<HTMLElement>('.tt, .ts')].filter(copy => copy.textContent?.trim()) : [];
@@ -174,7 +182,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
         return copy.clientWidth <= 0 || copy.clientHeight <= 0 || copy.scrollWidth > copy.clientWidth + 1 || copy.scrollHeight > copy.clientHeight + 1
           || c.top < r.top - 1 || c.bottom > r.bottom + 1;
       });
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: painted, x, y: tall.y + border.top, w, h: painted, strip: strip ? [...document.querySelectorAll('.strip')].indexOf(strip) : -1, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: painted, x, y: tall.y + border.top, w, h: painted, strip: strip ? [...document.querySelectorAll('.strip')].indexOf(strip) : -1, row: scroller ? [...document.querySelectorAll('*')].indexOf(scroller) : -1, shownX, shownW, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
     }
     return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
   }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), ownHeight: OWN_HEIGHT.map(o => ({ selector: o.selector, height: o.height })), controlHeight: CONTROL_HEIGHT, stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });
@@ -185,7 +193,9 @@ export function problems(boxes: Box[]): { small: string[]; wrong: string[]; over
   const unnamed = boxes.filter(b => b.staged?.startsWith('UNNAMED')).map(b => `${b.label} sits under ${b.staged}`);
   const overlaps: string[] = [], tight: string[] = [];
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-    const a = boxes[i]!, b = boxes[j]!;
+    const apart = boxes[i]!.row !== boxes[j]!.row;
+    const [a, b] = [boxes[i]!, boxes[j]!].map(box => (apart ? { ...box, x: box.shownX, w: box.shownW } : box)) as [Box, Box];
+    if (!a.w || !b.w) continue;
     const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
     if (dx > 0.5 && dy > 0.5) { overlaps.push(`${a.label} x ${b.label}`); continue; }
     // Neighbours in one row: share most of their height and sit closer than the gap token.

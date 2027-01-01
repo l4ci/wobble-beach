@@ -9,7 +9,7 @@ import { NEWS, newestFirst } from '../../../src/data/news.ts';
 export const order = 10;
 export const caseDecls = [
   kase('home-pad-navigation', 'pad-focus', 'pointer-focus', 'toolbar-pad-focus', 'pad-event', 'pad-again'),
-  kase('home-guest', 'profile-guest', 'inventory-locked', 'shop-absent', 'gold-hidden', 'account-hidden', 'leaderboard-icon-absent'),
+  kase('home-guest', 'profile-guest', 'wobble-absent', 'inventory-locked', 'shop-absent', 'gold-hidden', 'account-hidden', 'leaderboard-icon-absent'),
   kase('home-locale-review', 'locale-review', 'label-fit'),
   kase('home-gold-pending', 'gold-pending'),
   kase('home-ach-claims', 'claims-open', 'claims-server', 'claims-unpaid', 'claims-pending'),
@@ -19,7 +19,7 @@ export const caseDecls = [
   kase('home-again-phone', 'again-absent'),
   kase('home-again-closed', 'again-closed'),
   kase('home-large', 'large-1280', 'large-1920', 'large-2560', 'large-3840'),
-  kase('home-profile', 'profile-active', 'inventory-unlocked', 'shop-absent', 'level-bar', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
+  kase('home-profile', 'profile-active', 'wobble-button', 'inventory-unlocked', 'shop-absent', 'level-bar', 'gold-chip', 'version-above-logo', 'purist-label-hidden', 'duo-browser-landscape', 'duo-home-landscape'),
   kase('home-purist', 'purist-dock-reduced', 'account-nudge-suppressed', 'gold-hidden', 'purist-label', 'purist-friends-ranking'),
   kase('home-purist-no-accounts', 'purist-no-dock'),
   kase('home-event', 'event-chip'),
@@ -115,6 +115,8 @@ export const obligations: readonly Obligation[] = [
   at(`${U}main-menu.ts`, 'control:button#m-week', 'flag of a theme week or a holiday, opens the wardrobe at it', ['week-flag', 'last-day', 'days-left'], ['home-theme-week', 'home-theme-week-last-day', 'home-holiday']),
   at(`${U}main-menu.ts`, 'control:button#m-gold', 'gold balance, opens the wardrobe New tab', ['gold-chip'], ['home-profile']),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'gold chip note: gold waiting to be booked (#1346)', ['gold-pending'], ['home-gold-pending']),
+  at(`${U}main-menu.ts`, 'control:button#m-figure', 'the wobble on the beach, opens the wardrobe', ['wobble-button', 'wobble-absent'], ['home-profile', 'home-guest']),
+  at(`${U}home-figure.ts`, 'ui-module', 'fills the wobble button of home after load', ['wobble-button', 'wobble-absent'], ['home-profile', 'home-guest']),
   at(`${U}main-menu.ts`, 'control:button#m-inv1', 'dock icon', ['inventory-locked', 'inventory-unlocked', 'purist-dock-reduced'], ['home-guest', 'home-profile', 'home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-purist', 'label button', ['purist-label'], ['home-purist']),
   at(`${U}main-menu.ts`, 'control:button#m-replays1', 'dock icon', ['profile-active', 'purist-dock-reduced'], ['home-profile', 'home-purist']),

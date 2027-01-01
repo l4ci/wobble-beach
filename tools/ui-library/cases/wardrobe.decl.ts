@@ -90,7 +90,7 @@ export const obligations: readonly Obligation[] = [
     'wardrobe-needs-connection', 'wardrobe-buy-pending', 'wardrobe-preview-purchase', 'wardrobe-footer-states',
     'item-bar', 'wardrobe-sets-incomplete', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending', 'wardrobe-set-bar-some-owned',
   ]),
-  at(BAR, 'control:button.item-bar-cancel', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
+  at(BAR, 'control:button[data-foot-icon=cancel]', 'Cancel of the selected-item bar (wardrobe)', ['cancel', 'focus-returns-to-tile'], ['wardrobe-preview-purchase']),
   ...([['inventory', 'wardrobe-owned', 'owned'], ['inventory-model', 'wardrobe-owned', 'owned']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
   at(`${C}gold-chip.ts`, 'ui-module', 'component module', ['sheet-gold'], ['wardrobe-sheet']),
   // #2934: the category buttons in both forms, and the two heights of the upright wardrobe.

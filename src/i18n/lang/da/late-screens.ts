@@ -354,6 +354,7 @@ export const daLateScreens = {
   'screens.shop.endsIn': 'Slutter om {time}',
   "screens.shop.earning": "Tjen guld i kampe, opgaver og ved første sejre i karrieren. +{n} guld én gang for din første fuldførte sejr mod en bot eller online.",
   'screens.shop.buy': "Køb",
+  'screens.shop.buyFor': 'Køb for {n} guld',
   'screens.shop.colors': "Vælg farve",
   'screens.shop.buying': "Køber…",
   'screens.inv.back': "← Tilbage",

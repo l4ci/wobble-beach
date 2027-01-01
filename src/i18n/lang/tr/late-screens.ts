@@ -354,6 +354,7 @@ export const trLateScreens = {
   "screens.shop.endsIn": "Bitmesine {time}",
   "screens.shop.earning": "Maçlardan, görevlerden ve kariyerdeki ilk galibiyetlerden altın kazan. Bota karşı veya çevrim içi tamamladığın ilk galibiyet için bir defaya mahsus +{n} altın.",
   "screens.shop.buy": "Satın al",
+  'screens.shop.buyFor': '{n} altına satın al',
   "screens.shop.colors": "Renk seç",
   "screens.shop.buying": "Alınıyor…",
   "screens.inv.back": "← Geri",

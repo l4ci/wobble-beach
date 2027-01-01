@@ -135,7 +135,7 @@ for (const [width, height] of [[1280, 800], [393, 851], [320, 568], [844, 390]])
     await page.screenshot({ path: info.outputPath('body-preview.png') });
     const savedParts = () => page.evaluate(() => JSON.parse(localStorage.getItem('bv.identities')!)[0].skin.parts);
     expect(await savedParts()).not.toContain('herocape');
-    const price = Number((await page.locator('#inv-buy-price').innerText()).match(/\d+/)![0]);
+    const price = Number((await page.locator('#inv-buy').innerText()).match(/\d+/)![0]);
     await page.click('#inv-buy');
     await page.evaluate(() => window.__tick(2));
     await expect.poll(savedParts).toContain('herocape');

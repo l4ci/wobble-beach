@@ -756,7 +756,7 @@ test('273 save upgrade preserves bought equipment across old clients and a secon
     await first.locator('[data-chip="ball"]').click();
     await expect(first.locator('#inv-gold')).toHaveText('350');
     await first.locator('.inv-main[data-part="ball:swirl"]').click();
-    await expect(first.locator('#inv-buy-price')).toContainText('40');
+    await expect(first.locator('#inv-buy')).toContainText('40');
     const preview = await first.evaluate(() => {
       const r = JSON.parse(localStorage.getItem('bv.accounts.v1')!); return r.accounts[r.scope].collection;
     });

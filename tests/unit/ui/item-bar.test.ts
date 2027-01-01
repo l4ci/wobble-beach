@@ -49,8 +49,8 @@ describe('itemBarHtml', () => {
   });
 
   it('keeps the place of a hidden Cancel and renders no Cancel when the screen has none', () => {
-    expect(itemBarHtml(view({ cancel: false }), IDS)).toMatch(/id="bar-no" style="visibility:hidden">/);
-    expect(itemBarHtml(view({ cancel: true }), IDS)).toMatch(/id="bar-no">/);
+    expect(itemBarHtml(view({ cancel: false }), IDS)).toMatch(/data-foot-icon="cancel" title="[^"]+" id="bar-no" style="visibility:hidden">/);
+    expect(itemBarHtml(view({ cancel: true }), IDS)).toMatch(/data-foot-icon="cancel" title="[^"]+" id="bar-no">/);
     expect(itemBarHtml(view(), IDS)).not.toContain('bar-no');
   });
 

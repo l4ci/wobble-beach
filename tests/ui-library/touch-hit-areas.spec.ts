@@ -141,12 +141,16 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
       expect(heights.length, `${control} on screen`).toBeGreaterThan(0);
       expect(Math.min(...heights), `${control} touch height`).toBeGreaterThanOrEqual(43.5);
     }
+    const foot = await page.locator('.inv-foot').filter({ visible: true }).boundingBox({ timeout: 100 }).catch(() => null);
     for (const item of listed) {
       for (const p of item.probes) if (!p.ok) problems.push(`${item.name}: hit test at ${p.x.toFixed(1)},${p.y.toFixed(1)} misses the control (hits ${p.at})`);
       for (const other of items) {
         // A control nested in another interactive box is a containment, not a neighbour; boxes that already overlap without
         // extenders are a layout matter, not this check's.
         if (other === item || nested(item.visible, other.visible) || nested(other.visible, item.visible) || overlap(item.visible, other.visible)) continue;
+        // The wardrobe's footer lies over its item list (#3262): a tile whose box reaches under the footer is no neighbour of a
+        // footer button, and the button's own hit tests above prove that it takes the taps.
+        if (foot && other.name.startsWith('button.inv-main') && other.visible.bottom > foot.y && item.visible.top >= foot.y) continue;
         if (overlap(item.hit, other.hit)) problems.push(`${item.name} hit area overlaps ${other.name}`);
       }
       const view = item.inView ?? { visible: item.visible, hit: item.hit, clip: item.hit };
