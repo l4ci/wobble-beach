@@ -185,6 +185,7 @@ export const trScreens = {
   "screens.go.endedEarly": "Maç erken bitti",
   "screens.go.gaveUp": "{name} pes etti",
   "screens.go.setResults": "Set · {list}",
+  'screens.go.facts': 'Maç bilgileri',
   "screens.go.xp": "+{n} XP",
   "screens.go.gold": "+{n} altın",
   "screens.go.firstWinGold": "İlk galibiyet: +{n} altın",

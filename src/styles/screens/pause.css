@@ -1,31 +1,58 @@
-  /* Pause (#1204): a narrow board on the game overlay host (board-overlay.css), mockup section B. The X resumes; the footer holds
-     Give up (left, red) and Resume. Overview and the three menu ways sit side by side from 640px, stacked below. */
+  /* Pause (#1204, #3259): a narrow board on the game overlay host (board-overlay.css). Read from top to bottom: the players with
+     the points of the set, the rules in one line, Continue, the three menu ways as icons, and Give up (or Leave) as a quiet link.
+     The X resumes. A low sideways window puts the players beside the buttons. */
   #m-pause .pause-board{display:grid;gap:var(--space-3) var(--space-5);align-items:start}
-  @media (min-width:640px){#m-pause .pause-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-  #m-pause .pause-participants{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-3);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink)}
-  #m-pause .pause-participant{display:flex;flex-direction:column;gap:2px;min-width:0}
-  #m-pause .pause-participant:first-child{align-items:flex-end;text-align:right}
+  #m-pause .pause-participants{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px 10px;margin:2px 0 var(--space-2);padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.55);border:3px solid var(--ink)}
+  #m-pause .pause-participant{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
+  #m-pause .pause-participant:last-child{flex-direction:row-reverse;text-align:right}
+  /* The wobble in the side's colour, in what it wears. base.css lays every canvas over the screen: this one stays in its frame. */
+  #m-pause .pause-avatar{flex:none;width:44px;height:44px;border-radius:50%;border:3px solid var(--participant-color);background:var(--panel-light);overflow:hidden;display:flex;justify-content:center;align-items:flex-end}
+  #m-pause .pause-avatar canvas{position:static;inset:auto;display:block;width:auto;height:100%;touch-action:auto;pointer-events:none}
   /* Names break between words, a long word by hyphenation (document language); break-word stays the last resort. */
-  #m-pause .pause-participant strong{display:block;max-width:100%;font-size:16px;font-weight:700;line-height:1.2;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
-  #m-pause .pause-participant strong::before{content:"";display:inline-block;box-sizing:border-box;width:16px;height:16px;margin-right:6px;vertical-align:-2px;border-radius:50%;background:var(--participant-color);border:3px solid var(--ink)}
-  #m-pause .pause-bot{font-size:var(--text-smaller);font-weight:700;color:var(--text-hint)}
-  #m-pause .pause-vs{font:400 20px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;color:#ff7a1a;-webkit-text-stroke:.08em var(--ink);paint-order:stroke fill}
-  #m-pause .pause-rules{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:4px 12px;margin:0;font-size:15px}
-  #m-pause .pause-rules > div{display:contents}
-  /* Label and value share a baseline (Luckiest Guy and Fredoka differ in height); a row with an icon takes the icon's bottom. */
-  #m-pause .pause-rules dt{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
-  #m-pause .pause-rules dd{display:flex;align-items:center;gap:6px;margin:0;font-weight:700;overflow-wrap:anywhere}
+  #m-pause .pause-participant strong{flex:1 1 4em;min-width:0;font-size:16px;font-weight:700;line-height:1.2;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+  #m-pause .pause-bot{flex:1 0 100%;font-size:var(--text-smaller);font-weight:700;color:var(--text-hint)}
+  #m-pause .pause-score{font:400 30px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+  @media (max-width:420px){
+    #m-pause .pause-participant,#m-pause .pause-participant:last-child{flex-direction:column;text-align:center}
+    #m-pause .pause-participant strong{flex:none;max-width:100%}
+    #m-pause .pause-bot{flex:none}
+  }
+  #m-pause .pause-rules{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 8px;margin:0;font-size:14px;font-weight:700;color:var(--text-hint);text-align:center}
+  #m-pause .pause-rules > div{display:flex;align-items:center;gap:5px;min-width:0}
+  #m-pause .pause-rules > div + div::before{content:"·";margin-right:3px}
+  /* Length and speed name themselves; a changed custom rule keeps its label in view. */
+  #m-pause .pause-rules > div:not(.pause-custom) dt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #m-pause .pause-rules dd{display:flex;align-items:center;gap:5px;margin:0;overflow-wrap:anywhere}
   /* Explicit icon-row metrics replace platform-dependent emoji fallback fonts (kept from the old pause). */
   #m-pause .pause-rules dd:has(>.inline-icon){line-height:calc(1em + 10px);min-height:calc(1em + 10px)}
   /* #2573: the side that lost its gamepad, above the overview and across both columns; one line per side. */
   #m-pause .pause-pads{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;margin:0;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.45);border:3px solid var(--ink);font-weight:700;overflow-wrap:anywhere}
   #m-pause .pause-pads[hidden]{display:none}
+  #m-pause .pause-actions{display:flex;flex-direction:column;align-items:center;gap:var(--space-3);min-width:0}
+  /* The board sits outside the menu's footer rules, so Continue takes the main button's fill and font here. */
+  #m-pause #p-resume{width:100%;min-height:56px;background:linear-gradient(#fff09a,var(--sun));font:400 22px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px}
+  #m-pause .pause-icons{display:flex;justify-content:center;gap:14px}
+  /* Icon buttons: the words stay in the button as its name (the technique of foot-bar.css). */
+  #m-pause .pause-icons .btn{width:52px;min-width:52px;height:52px;padding:0;gap:0;border-radius:16px;font-size:0;line-height:0}
+  #m-pause .pause-icons .btn::after{content:"";width:26px;height:26px;background:currentColor;-webkit-mask:var(--pause-icon) center/contain no-repeat;mask:var(--pause-icon) center/contain no-repeat}
+  #m-pause .pause-icons[hidden],#m-pause .pause-icons .btn[hidden]{display:none}
+  #p-settings{--pause-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Ccircle cx='12' cy='12' r='2.2'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1'/%3E%3C/svg%3E")}
+  #p-stats{--pause-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M5 21v-8h3v8M10.5 21V4h3v17M16 21v-12h3v12'/%3E%3C/svg%3E")}
+  #p-quests{--pause-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1.5' fill='black'/%3E%3C/svg%3E")}
+  #m-pause .pause-quiet{min-height:44px;max-width:100%;padding:0 16px;border:0;background:none;font:inherit;font-weight:700;color:var(--danger-text);text-decoration:underline;text-underline-offset:3px;cursor:pointer;overflow-wrap:break-word}
+  #m-pause .pause-quiet[hidden]{display:none}
   #m-pause .pause-list{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-list .btn{width:100%}
-  /* #2410: the tournament's "Who gives up?" question replaces the list while it is open. */
-  #m-pause .pause-list[hidden],#m-pause .pause-who[hidden]{display:none}
+  /* #2410: the tournament's "Who gives up?" question takes the place of the icons and the link while it is open. */
+  #m-pause .pause-who[hidden]{display:none}
+  #m-pause .pause-who,#m-pause .om-sure{align-self:stretch}
   #m-pause .pause-who{display:flex;flex-direction:column;gap:10px}
   #m-pause .pause-who h2{margin:0;text-align:center;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-weight:400;letter-spacing:.5px;font-size:20px}
+  @media (max-height:450px){
+    #m-pause > .board.narrow{--board-w:720px}
+    #m-pause .pause-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    #m-pause .pause-actions{gap:var(--space-2)}
+  }
   /* Online, the live pause note keeps its corner (a toast may hold the top); the board ends above it. Height: settings-ui.ts. */
   body.pause-online-note #m-pause{padding-bottom:calc(var(--settings-pause-height,72px) + max(24px,calc(var(--safe-area-bottom) + 24px)))}
   #menu:not(.hidden) ~ #ctrlhint{display:none}
@@ -51,67 +78,68 @@
     .award .awline{font-size:14px}
     .award .awslot{font-size:14px}
   }
-  /* Result (#1204 T6): a board on the game overlay host (board-overlay.css), mockup section C. No X (no neutral "go back");
-     the ribbon names the winner, the set score sits under it, then a light card per side; Exit left and the primary right.
-     The online end board (T11, online.css) shares the set score, the stats line and the reward card. */
+  /* Result (#1204 T6, #3259): a board on the game overlay host (board-overlay.css). No X (no neutral "go back"); the ribbon names
+     the winner. The body reads from top to bottom: both wobbles on the beach, the score, the rewards, the folded match facts.
+     Leave is an icon left of the main button (components/foot-bar.css). The online end board (online.css) shares all of it. */
   #gameover{z-index:8}
-  /* Result figures (#2809): both wobbles stand on the board's top edge, side 0 left and side 1 right of the ribbon, which stays
-     in front of them. `--figure-top` is the part of the host's free top row (72px) they may use; a taller winner adds the rest as
-     the board's top margin, up to the height the board leaves free (`--figure-free`, components/result-figures.ts), so the body
-     never scrolls because of them. */
-  :is(#gameover,#online-end){--figure-top:66px;--figure-max:clamp(66px,var(--figure-share,66px),150px);--figure-h:clamp(66px,calc(var(--figure-top) + var(--figure-free,0px)),var(--figure-max));--figure-room:calc(var(--figure-h) - var(--figure-top))}
-  @media (min-width:641px) and (min-height:451px){:is(#gameover,#online-end){--figure-max:200px}}
-  /* The search pill docked under the score takes the top row: only the ribbon's distance is left. */
-  body:has(#online-quick-bar[data-dock="below"]:not([hidden])) :is(#gameover,#online-end){--figure-top:16px}
-  :is(#gameover,#online-end) > .board{margin-top:var(--figure-room);max-height:calc(100% - var(--figure-room))}
-  .board-figures{position:absolute;left:0;right:0;bottom:calc(100% + var(--edge-w-card));z-index:1;display:flex;align-items:flex-end;justify-content:space-between;box-sizing:border-box;padding:0 4%;pointer-events:none}
-  .board-figure{position:static;inset:auto;display:block;width:auto;aspect-ratio:128/140;height:calc(.8 * var(--figure-h));transform-origin:50% 100%}
-  .board-figure[data-place=winner]{height:var(--figure-h);animation:figure-hop 1.3s ease-in-out 3}
-  .board-figure[data-place=loser]{height:calc(.68 * var(--figure-h));animation:figure-sigh 3.2s ease-in-out infinite}
+  /* The picture (#2809): side 0 left and side 1 right, the winner large, the loser small, both alike when nobody won. */
+  :is(#gameover,#online-end) .go-stage{height:clamp(104px,calc(23 * var(--vh)),210px);margin:0 0 var(--space-3);border:3px solid var(--ink);border-radius:var(--card-corner)}
+  :is(#gameover,#online-end) .board-figures{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:12%;padding-bottom:3%;box-sizing:border-box;pointer-events:none}
+  :is(#gameover,#online-end) .go-stage .board-figure{position:static;inset:auto;display:block;width:auto;aspect-ratio:128/140;height:74%;transform-origin:50% 100%}
+  :is(#gameover,#online-end) .go-stage .board-figure[data-place=winner]{height:86%;animation:figure-hop 1.3s ease-in-out 3}
+  :is(#gameover,#online-end) .go-stage .board-figure[data-place=loser]{height:56%;animation:figure-sigh 3.2s ease-in-out infinite}
   @keyframes figure-hop{0%,50%,100%{transform:none}10%{transform:scale(1.05,.93)}28%{transform:translateY(-7%) scale(.98,1.03)}44%{transform:scale(1.04,.95)}}
   @keyframes figure-sigh{0%,100%{transform:none}50%{transform:scale(1.025,.96)}}
-  @media (prefers-reduced-motion:reduce){.board-figure[data-place]{animation:none}}
+  @media (prefers-reduced-motion:reduce){:is(#gameover,#online-end) .go-stage .board-figure[data-place]{animation:none}}
   /* The board sits outside #menu, so the footer takes the menu's button font itself (#1578). */
-  /* Buttons as in the pause footer; the padding gives back their extra 8 px, so the board stays as high and its body does not scroll (#2809). */
   :is(#gameover,#online-end) .board-foot{padding-block:var(--space-2) var(--space-4)}
   #gameover .board-foot{align-items:center;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */
   #gameover .board-foot > .left{order:-1}
   :is(#gameover,#online-end) .go-score{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:0 0 var(--space-3);text-align:center}
-  :is(#gameover,#online-end) .go-sets{font:400 34px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums}
-  :is(#gameover,#online-end) .go-score small{font:700 13px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
+  :is(#gameover,#online-end) .go-sets{font:400 44px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums}
+  :is(#gameover,#online-end) .go-score small{flex-basis:100%;font:700 13px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
   #gameover .go-note{margin:0 0 var(--space-3);font:700 15px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;text-align:center}
   #gameover .go-note[hidden]{display:none}
-  :is(#gameover,#online-end) .go-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0 0 var(--space-3);font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint);text-align:center;white-space:pre-wrap}
   :is(#gameover,#online-end) .awards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-  /* Two cards side by side from 640px, so a phone in landscape keeps both beside each other (mockup C, 844x390). */
+  /* Two cards side by side from 640px, so a phone in landscape keeps both beside each other. */
   @media (min-width:640px){#gameover.twoawards .awards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-  @media (max-height:450px){:is(#gameover,#online-end) .go-sets{font-size:26px}}
-  :is(#gameover,#online-end) .award{gap:6px;min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:var(--card-corner)}
-  /* Mockup order: name, level, totals, then the lines (streak, level-up, new item) in their own order. */
-  :is(#gameover,#online-end) .award .who{order:1;display:flex;align-items:center;gap:6px;max-width:100%;font-weight:700;overflow-wrap:anywhere}
+  /* The match facts are folded: one line that opens them. */
+  :is(#gameover,#online-end) .go-facts{margin:var(--space-3) 0 0;border-radius:var(--card-corner);background:rgba(255,255,255,.55);border:3px solid var(--ink)}
+  :is(#gameover,#online-end) .go-facts[hidden]{display:none}
+  :is(#gameover,#online-end) .go-facts-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:4px 14px;border:0;border-radius:var(--card-corner);background:none;font:700 15px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-align:start;cursor:pointer}
+  :is(#gameover,#online-end) .go-facts-toggle::after{content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+  :is(#gameover,#online-end) .go-facts-toggle[aria-expanded=true]::after{transform:translateY(2px) rotate(-135deg)}
+  :is(#gameover,#online-end) .go-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0;padding:0 12px 8px;font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint);text-align:center;white-space:pre-wrap}
+  :is(#gameover,#online-end) .go-stats[hidden]{display:none}
+  /* The reward card: the side's name beside its gain, the level bar below, then the lines (streak, level-up, new item). */
+  :is(#gameover,#online-end) .award{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:center;gap:6px 10px;min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:var(--card-corner)}
+  :is(#gameover,#online-end) .award > *{grid-column:1/-1}
+  :is(#gameover,#online-end) .award .who{grid-column:1;justify-self:start;order:1;display:flex;align-items:center;gap:6px;max-width:100%;font-weight:700;overflow-wrap:anywhere}
   :is(#gameover,#online-end) .award .av{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:var(--av);border:3px solid var(--ink)}
-  :is(#gameover,#online-end) .award .lvpill{order:2;align-self:center;width:min(220px,100%);box-sizing:border-box;box-shadow:0 3px 0 var(--ink)}
-  :is(#gameover,#online-end) .award .awtotals{order:3;gap:12px}
+  :is(#gameover,#online-end) .award .awtotals{order:2;gap:12px}
+  :is(#gameover,#online-end) .award .who ~ .awtotals{grid-column:2;justify-self:end}
+  /* Two cards beside each other are too narrow for a name and the gain on one row. */
+  @media (min-width:640px){#gameover.twoawards .award .who{grid-column:1/-1;justify-self:center} #gameover.twoawards .award .who ~ .awtotals{grid-column:1/-1;justify-self:center}}
+  :is(#gameover,#online-end) .award .lvpill{order:3;justify-self:stretch;box-sizing:border-box;box-shadow:0 3px 0 var(--ink)}
   :is(#gameover,#online-end) .award .plus{font-size:24px}
   /* On the light card the XP amount is plain ink like the set score; white letters would leave only their outline (#2810). */
   :is(#gameover,#online-end) .award .plus:not(.gold){color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
   /* Longhands, not the font shorthand: it would reset the tabular figures the changing numbers need (.award). */
-  :is(#gameover,#online-end) .award :is(.awline,.awslot){order:4;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1.25}
+  :is(#gameover,#online-end) .award :is(.awline,.awslot){order:5;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1.25}
   :is(#gameover,#online-end) .award .awline{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
   /* The ribbon's dark blue: 14px text needs 4.5:1 on the light reward card, which --o-fill misses (#2647). */
   :is(#gameover,#online-end) .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--ribbon-end)}
-  /* A one-set result, local or online, fits a phone in landscape without scrolling (#2809): full width keeps the stats on one line. */
+  /* A phone in landscape (#3259): the picture left, score, reward and facts right, so all of it shows without scrolling. */
   @media (max-height:450px){
     #gameover > .board.narrow{--board-w:720px}
-    :is(#gameover,#online-end) :is(.go-score,.go-stats){margin-bottom:6px}
+    :is(#gameover,#online-end) .board-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-content:start;column-gap:14px;padding-top:0}
+    :is(#gameover,#online-end) .board-body > *{grid-column:2;min-width:0}
+    :is(#gameover,#online-end) .board-body > .go-stage{grid-column:1;grid-row:1/span 12;align-self:start;height:clamp(120px,calc(100 * var(--vh) - 190px),240px);margin:0}
+    :is(#gameover,#online-end) .go-sets{font-size:28px}
+    :is(#gameover,#online-end) .go-score{margin-bottom:6px}
+    :is(#gameover,#online-end) .go-facts{margin-top:6px}
     :is(#gameover,#online-end) .award{padding:5px 12px}
-    /* Further in, clear of the app controls in the top right corner. */
-    :is(#gameover,#online-end) .board-figures{padding:0 12%}
-    :is(#gameover,#online-end) .board-body{padding-top:0}
-    /* A ranked end: the rating row and the reward card stand side by side, as two reward cards do. */
-    #online-end .board-body:has(> #oe-rating:not([hidden])):has(.award){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;align-items:center;gap:0 12px}
-    #online-end .board-body:has(> #oe-rating:not([hidden])):has(.award) > :not(#oe-rating,.awards){grid-column:1/-1}
   }
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
   .award .lvnum b{grid-area:1/1;display:inline-block}
@@ -164,5 +192,5 @@
   .sc-card > .actions { margin-top: var(--space-2); }
 }
 
-:is(#gameover,#online-end) .award .awline.weekend{order:2;flex-wrap:wrap;gap:0 6px;font-size:12px}
+:is(#gameover,#online-end) .award .awline.weekend{order:4;flex-wrap:wrap;gap:0 6px;font-size:12px}
 :is(#gameover,#online-end) .award .awline.weekend b{font-weight:700}

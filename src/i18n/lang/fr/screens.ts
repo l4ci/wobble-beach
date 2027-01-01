@@ -185,6 +185,7 @@ export const frScreens = {
   "screens.go.endedEarly": "Match terminé plus tôt",
   "screens.go.gaveUp": "{name} a abandonné",
   "screens.go.setResults": "Sets · {list}",
+  'screens.go.facts': 'Détails du match',
   "screens.go.xp": "+{n} XP",
   "screens.go.gold": "+{n} or",
   "screens.go.firstWinGold": "Première victoire : +{n} or",

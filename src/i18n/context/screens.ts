@@ -206,6 +206,7 @@ export const ctxScreens = {
   'screens.go.endedEarly': 'Ribbon title of the result board after a two-player match on one device was given up: nobody wins. Max ~28 characters.',
   'screens.go.gaveUp': 'Line under the score of the result board after a tournament match: {name} is the player who gave up (the other player wins). Max ~24 characters plus the name.',
   'screens.go.setResults': 'Small line under the big set score on the result board. {list} is the set results joined by " · " (e.g. "15:12 · 9:15"). Translate only the word for "sets".',
+  'screens.go.facts': 'Button on the result board that opens the match facts (longest rally, smashes, faults). One short line.',
   'screens.go.xp': 'Experience points gained, in the reward card. {n} is a whole number; keep plus sign and "XP". Max ~12 characters.',
   'screens.go.gold': 'Gold gained, in the reward card. {n} is a whole number; "Gold" is the in-game currency. Max ~14 characters.',
   "screens.go.firstWinGold": "Separate reward-card line for the one-time first completed bot/online win bonus, outside match gold and multipliers. {n} is the gold amount. Keep short for phones.",

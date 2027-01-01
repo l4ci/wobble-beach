@@ -201,6 +201,7 @@ export const plScreens = {
   'screens.go.endedEarly': 'Mecz zakończony wcześniej',
   'screens.go.gaveUp': 'Mecz poddany przez: {name}',
   'screens.go.setResults': "Sety · {list}",
+  'screens.go.facts': 'Fakty o meczu',
   'screens.go.xp': "+{n} XP",
   'screens.go.gold': "Złoto: +{n}",
   "screens.go.firstWinGold": "Pierwsze zwycięstwo: +{n} złota",

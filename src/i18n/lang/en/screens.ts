@@ -201,6 +201,7 @@ export const enScreens = {
   'screens.go.endedEarly': 'Match ended early',
   'screens.go.gaveUp': '{name} gave up',
   'screens.go.setResults': 'Sets · {list}',
+  'screens.go.facts': 'Match facts',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} gold',
   "screens.go.firstWinGold": "First win: +{n} gold",

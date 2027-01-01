@@ -200,6 +200,7 @@ export const deScreens = {
   'screens.go.endedEarly': 'Match vorzeitig beendet',
   'screens.go.gaveUp': '{name} hat aufgegeben',
   'screens.go.setResults': 'Sätze · {list}',
+  'screens.go.facts': 'Fakten zum Match',
   'screens.go.xp': '+{n} XP',
   'screens.go.gold': '+{n} Gold',
   "screens.go.firstWinGold": "Erster Sieg: +{n} Gold",

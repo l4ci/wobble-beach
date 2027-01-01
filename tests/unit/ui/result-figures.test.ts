@@ -6,19 +6,18 @@ import type { MatchOverview } from '../../../src/ui/context';
 vi.mock('../../../src/render/skins/item-image', () => ({ drawResultWobble: vi.fn() }));
 vi.mock('../../../src/render/skins/registry', () => ({ skinPartsLoaded: () => true, loadSkinParts: () => Promise.resolve() }));
 const draw = vi.mocked(drawResultWobble);
-beforeEach(() => { draw.mockClear(); vi.stubGlobal('window', { devicePixelRatio: 1 }); vi.stubGlobal('getComputedStyle', () => ({ paddingTop: '72px', paddingBottom: '12px' })); });
+beforeEach(() => { draw.mockClear(); vi.stubGlobal('window', { devicePixelRatio: 1 }); });
 afterEach(() => vi.unstubAllGlobals());
 
 const overview: MatchOverview = {
   participants: [{ name: 'Lena', color: '#ff7a1a', difficulty: null, skin: { id: 'spiky', parts: ['crown'] } }, { name: 'Tom', color: '#2f8cff', difficulty: null, skin: { id: 'bumps', parts: ['cap'] } }],
-  maxSets: 1, speedFactor: 1, custom: false, customRules: null, pointPlayed: true,
+  maxSets: 1, speedFactor: 1, custom: false, customRules: null, pointPlayed: true, points: [7, 5],
 };
 function host() {
   const canvases = [{ dataset: {} as Record<string, string>, offsetHeight: 100 }, { dataset: {} as Record<string, string>, offsetHeight: 60 }];
-  const board = { offsetHeight: 360 }, body = { scrollHeight: 250, clientHeight: 250 }, notice = { hidden: true, offsetHeight: 66 }, vars: Record<string, string> = {};
-  const nodes: Record<string, unknown> = { '.board': board, '.board-body': body, '.go-notice': notice, '.board-figures': { querySelectorAll: () => canvases } };
-  const el = { clientHeight: 800, style: { setProperty: (k: string, v: string) => { vars[k] = v; } }, querySelector: (sel: string) => nodes[sel] };
-  return { canvases, board, body, notice, vars, el: el as unknown as HTMLElement };
+  const nodes: Record<string, unknown> = { '.board-figures': { querySelectorAll: () => canvases } };
+  const el = { querySelector: (sel: string) => nodes[sel] };
+  return { canvases, el: el as unknown as HTMLElement };
 }
 
 it('places the winner and the loser by the result, and nobody when two players ended early', () => {
@@ -45,23 +44,4 @@ it('draws again only when the result, a look, Purist mode or the size changes', 
   h.canvases[0]!.offsetHeight = 66;
   render(overview, 0, false);
   expect(draw).toHaveBeenCalledTimes(6);
-});
-it('publishes the height the board leaves free, counting what its body scrolls', () => {
-  const h = host(), render = createResultFigures(h.el);
-  // 800 less 84 of padding, the board's 360 and the room of one notice (2 x 66).
-  render(overview, 0, true);
-  expect(h.vars['--figure-free']).toBe('224px');
-  h.body.scrollHeight = 300;
-  render(overview, 0, true);
-  expect(h.vars['--figure-free']).toBe('174px');
-  h.board.offsetHeight = 716;
-  render(overview, 0, true);
-  expect(h.vars['--figure-free']).toBe('0px');
-});
-it('keeps the size while a notice row is open, so the buttons do not move', () => {
-  const h = host(), render = createResultFigures(h.el);
-  render(overview, 0, true);
-  h.notice.hidden = false; h.board.offsetHeight += 66;
-  render(overview, 0, true);
-  expect(h.vars['--figure-free']).toBe('224px');
 });

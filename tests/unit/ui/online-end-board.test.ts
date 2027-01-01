@@ -105,7 +105,8 @@ describe('the online end board', () => {
     const m = mount(online, 'over', [1, 0]);
     m.screen.render();
     expect(m.node('.go-score').hidden).toBe(false);
-    expect(m.node('.go-stats').hidden).toBe(false);
+      expect(m.node('.go-facts').hidden).toBe(false);
+      expect(m.node('.go-stats').innerHTML).not.toBe('');
     expect(m.node('.go-score').innerHTML).toContain('1 : 0');
     for (const end of [
       { forfeitWinner: 1 as const },
@@ -117,7 +118,7 @@ describe('the online end board', () => {
       m.screen.render();
       expect(m.title()).toBe(end.departureEnd ? 'Sieg!' : end.afkEnd?.kind === 'unscored' ? 'Ungewertet' : 'Niederlage');
       expect(m.node('.go-score').hidden).toBe(true);
-      expect(m.node('.go-stats').hidden).toBe(true);
+      expect(m.node('.go-facts').hidden).toBe(true);
     }
   });
 

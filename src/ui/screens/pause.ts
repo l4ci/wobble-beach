@@ -13,6 +13,7 @@ import type { PadLossState } from '../../profile/player-slots';
 import { applyI18n } from '../i18n-dom';
 import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
 import { boardHtml } from '../components/board';
+import { drawFigures } from '../components/figure-canvases';
 import { bindGiveUpConfirm, giveUpConfirmHtml } from '../components/give-up-confirm';
 import { insertScreen, type PreparedScreenHandle } from './types';
 
@@ -23,23 +24,25 @@ const HTML = boardHtml({
   body: `<div class="pause-board">
         <p id="p-pads" class="pause-pads" role="status" hidden></p>
         <section id="p-overview" data-i18n-aria-label="menu.setup.players"></section>
-        <div class="pause-list" id="p-list">
-          <button class="btn" id="p-settings" type="button" data-i18n="menu.pause.settings"></button>
-          <button class="btn" id="p-stats" type="button" data-i18n="menu.pause.stats"></button>
-          <button class="btn" id="p-quests" type="button" data-i18n="quests.title"></button>
-        </div>
-        <section id="p-who" class="pause-who" role="group" aria-labelledby="p-who-title" hidden>
-          <h2 id="p-who-title" data-i18n="menu.pause.whoGivesUp"></h2>
-          <div class="pause-list">
-            <button class="btn" id="p-who-0" type="button"></button>
-            <button class="btn" id="p-who-1" type="button"></button>
-            <button class="btn" id="p-who-back" type="button" data-i18n="screens.common.back"></button>
+        <div class="pause-actions">
+          <button id="p-resume" class="btn primary" type="button" data-i18n="menu.pause.resume"></button>
+          <div class="pause-icons" id="p-list">
+            <button class="btn" id="p-settings" type="button" data-i18n="menu.pause.settings" data-i18n-title="menu.pause.settings"></button>
+            <button class="btn" id="p-stats" type="button" data-i18n="menu.pause.stats" data-i18n-title="menu.pause.stats"></button>
+            <button class="btn" id="p-quests" type="button" data-i18n="quests.title" data-i18n-title="quests.title"></button>
           </div>
-        </section>
-        ${giveUpConfirmHtml('p-sure')}
+          <button id="p-main" class="pause-quiet" type="button"></button>
+          <section id="p-who" class="pause-who" role="group" aria-labelledby="p-who-title" hidden>
+            <h2 id="p-who-title" data-i18n="menu.pause.whoGivesUp"></h2>
+            <div class="pause-list">
+              <button class="btn" id="p-who-0" type="button"></button>
+              <button class="btn" id="p-who-1" type="button"></button>
+              <button class="btn" id="p-who-back" type="button" data-i18n="screens.common.back"></button>
+            </div>
+          </section>
+          ${giveUpConfirmHtml('p-sure')}
+        </div>
       </div>`,
-  foot: `<div class="left"><button id="p-main" class="danger" type="button" data-foot-icon="exit"></button></div>
-        <button id="p-resume" class="primary" type="button" data-i18n="menu.pause.resume"></button>`,
 });
 
 /** Spectators end the game; after a human match there is nothing left to give up. */
@@ -49,12 +52,12 @@ export function pauseMainLabel(phase: string, mode: GameMode, linkUp = true): st
   return t(phase === 'over' ? 'menu.pause.leave' : 'menu.pause.giveUp');
 }
 
-/** Whether the footer button gives up the match (#2410): a local match with people in it that is not over; spectators and the result leave. */
+/** Whether the side action gives up the match (#2410): a local match with people in it that is not over; spectators and the result leave. */
 export function givesUp(phase: string, mode: GameMode): boolean {
   return mode !== 'bots' && mode !== 'online' && phase !== 'over';
 }
 
-/** Whether the footer button of an online pause gives up (#2412): the match is not over and the link is up; over, or with the link down (a give-up message would be lost), it leaves. */
+/** Whether the side action of an online pause gives up (#2412): the match is not over and the link is up; over, or with the link down (a give-up message would be lost), it leaves. */
 export function givesUpOnline(phase: string, linkUp: boolean): boolean {
   return phase !== 'over' && linkUp;
 }
@@ -62,15 +65,15 @@ export function givesUpOnline(phase: string, linkUp: boolean): boolean {
 export const PAUSE_DEF: ScreenDef = screenDef('m-pause');
 
 export function overviewHtml(view: MatchOverview): string {
-  const names = view.participants.map(p => `<div class="pause-participant"><strong style="--participant-color:${paletteFor(p.color).base}">${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
+  const names = view.participants.map(p => `<div class="pause-participant" style="--participant-color:${paletteFor(p.color).base}"><span class="pause-avatar" aria-hidden="true"><canvas></canvas></span><strong>${esc(p.name)}</strong>${p.difficulty === null ? '' : `<span class="pause-bot">${esc(t('menu.setup.bot'))} · ${esc(botDifficultyName(p.difficulty))}</span>`}</div>`);
   const sets = matchLengthLabel(view.maxSets);
   // Custom rules name their speed and factor; the standard presets read as on the setup chips ("Turbo · to 10", #2163).
   const fast = view.speedFactor !== 1;
   const speedKey = view.customRules ? customSpeedKey(view.speedFactor) ?? (fast ? 'menu.setup.speed.2' : 'menu.setup.speed.1') : fast ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal';
   const { label: speedLabel, icon: speedIcon } = ruleLabel(speedKey);
   const speed = view.customRules ? `${speedLabel} · ${view.speedFactor}×` : speedLabel;
-  const row = (label: string, value: string, drawing?: ChipOption<unknown>['icon']) => `<div><dt>${esc(label)}</dt><dd>${drawing ? `<span class="inline-icon">${icon(drawing.id, drawing.registry)}</span> ` : ''}${esc(value)}</dd></div>`;
-  return `<div class="pause-participants">${names[0]}<span class="pause-vs">vs</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), speed, speedIcon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon)).join('') : ''}</dl>`;
+  const row = (label: string, value: string, drawing?: ChipOption<unknown>['icon'], custom = false) => `<div${custom ? ' class="pause-custom"' : ''}><dt>${esc(label)}</dt><dd>${drawing ? `<span class="inline-icon">${icon(drawing.id, drawing.registry)}</span> ` : ''}${esc(value)}</dd></div>`;
+  return `<div class="pause-participants">${names[0]}<span class="pause-score">${view.points[0]} : ${view.points[1]}</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), speed, speedIcon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon, true)).join('') : ''}</dl>`;
 }
 
 /** #2573: one line per side that lost its pad in a local match, each in its own span. Empty when no side did. */
@@ -86,12 +89,22 @@ export interface PausePorts {
   session: Pick<SessionView, 'mode' | 'pausedFrom'>;
 }
 
-/** Mounts the pause as a narrow board on the game overlay host in #menu (#1204): own ribbon, the X (= resume), footer. */
+/** Mounts the pause as a narrow board on the game overlay host in #menu (#1204): own ribbon, the X (= resume), Continue first. */
 export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHandle {
   const el = insertScreen(root, PAUSE_DEF.id, HTML);
-  /** The side action of the foot is an icon button: its words are its name and title. */
-  const setMain = (text: string): void => { $('p-main').textContent = $('p-main').title = text; };
-  applyI18n(el); setMain(pauseMainLabel('play', ctx.session.mode, true));
+  applyI18n(el); $('p-main').textContent = pauseMainLabel('play', ctx.session.mode, true);
+  // The players are written only when something changed, so their drawn wobbles stay while the board renders again.
+  let shownPlayers = '', figures: ResizeObserver | null = null;
+  const renderPlayers = (): void => {
+    const view = ctx.query.matchOverview, colorEffects = ctx.query.features.skins;
+    const html = overviewHtml(view), looks = view.participants.map((p, i) => ({ skin: p.skin, fill: p.color, face: 'neutral' as const, side: i as 0 | 1, colorEffects }));
+    const key = JSON.stringify([html, looks]);
+    if (key === shownPlayers) return;
+    shownPlayers = key; figures?.disconnect();
+    $('p-overview').innerHTML = html;
+    const canvases = [...$('p-overview').querySelectorAll?.('canvas') ?? []];
+    figures = canvases.length ? drawFigures(canvases, looks) : null;
+  };
   // A question takes the place of the list and closes with the pause: a tournament asks which of its two players gives up (#2410),
   // a match against a bot (free, career, weekly event) asks once whether to give up (#2734).
   let asking: 'who' | 'sure' | null = null;
@@ -134,8 +147,8 @@ export function mountPause(root: HTMLElement, ctx: PausePorts): PreparedScreenHa
       // Purist mode hides achievements and stats wherever the main menu does.
       $('p-stats').hidden = !ctx.query.features.achievements;
       $('p-quests').hidden = !ctx.query.features.quests;
-      setMain(pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode, ctx.session.mode !== 'online' || ctx.query.online.connectionAlive));
-      $('p-overview').innerHTML = overviewHtml(ctx.query.matchOverview);
+      $('p-main').textContent = pauseMainLabel(ctx.session.pausedFrom ?? ctx.query.phase, ctx.session.mode, ctx.session.mode !== 'online' || ctx.query.online.connectionAlive);
+      renderPlayers();
       ctx.query.matchOverview.participants.forEach((p, seat) => { $(`p-who-${seat}`).textContent = p.name; });
       $('p-who').hidden = asking !== 'who'; sure.render();
       const pads = padLossHtml(ctx.padClaim.lost());
