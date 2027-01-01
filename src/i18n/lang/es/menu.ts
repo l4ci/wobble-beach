@@ -91,6 +91,7 @@ export const esMenu = {
   'menu.setup.points': 'Puntos',
   'menu.setup.lead': 'Ventaja',
   'menu.setup.gravity': 'Gravedad',
+  "menu.setup.ruleValue": "{row}: {value}",
   'menu.setup.ballSize': 'Tamaño del balón',
   'menu.setup.touches': 'Toques',
   'menu.setup.net': "Altura de red", 'menu.setup.bounce': "Rebote", 'menu.setup.wobble': "Tamaño wobble",

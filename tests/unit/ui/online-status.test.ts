@@ -277,7 +277,7 @@ describe('failureOf', () => {
 describe('labels and codes', () => {
   it('names the custom rules', () => {
     const r = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT, on: true, sets: 3 as const, points: 21 } };
-    expect(ruleLabels(r).slice(0, 4)).toEqual(['Eigener Modus', 'Tempo ×1', 'Best of 3', 'bis 21']);
+    expect(ruleLabels(r).slice(0, 4)).toEqual(['Eigener Modus', 'Tempo: Normal\u00a0(1×)', 'Best of 3', 'bis 21']);
   });
   it('tells a LAN pair from the rest, and says nothing while unknown', () => {
     expect([linkLabel('host'), linkLabel('relay'), linkLabel('unknown'), linkLabel(null)]).toEqual(['Direkt im LAN', 'Über das Netz', null, null]);

@@ -215,7 +215,7 @@ const tourRunning: LibraryCase = {
     { state: 'start', selector: '#tour .board-foot > #t-go:not(:disabled)', role: 'button', text: key('menu.tour.startGame') },
     { state: 'pad-focus', selector: '#t-go', focused: true, act: () => { document.getElementById('tour')!.dispatchEvent(new Event('fixture-pad-down')); } },
     { state: 'standard-rules', selector: '#t-sub.hint', absent: '#t-rule-pills:not([hidden])' },
-    { state: 'custom-rules', selector: '#t-rule-pills:not([hidden]) .pill:nth-child(5).changed', text: key('online.rule.gravity', { n: 0.7 }),
+    { state: 'custom-rules', selector: '#t-rule-pills:not([hidden]) .pill:nth-child(5).changed', text: () => t('menu.setup.ruleValue', { row: t('menu.setup.gravity'), value: t('menu.setup.gravity.moon') }),
       act: () => { const s = live!.ctx.session; Object.assign(s.tour.rules, { on: true, points: 21, gravity: 0.7 }); live!.render(); } },
   ],
   mount: fixture => mountTourCase(fixture, { names: FOUR, played: 1 }),

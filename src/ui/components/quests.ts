@@ -10,7 +10,7 @@ import { emptyFigure } from './empty-state';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
 import { dailyBonus, questClaimable, questEnded, questEndsAt } from '../../profile/quest-catalogue';
 import { QUEST_CHECK, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
-import { questHelpHtml, questParamName } from './quest-help';
+import { questHelpHtml, questModifierText, questParamName } from './quest-help';
 import { GOLD_COIN } from './gold-chip';
 import type { EconomyPorts } from '../contracts/economy';
 
@@ -51,7 +51,7 @@ function tickEnds(root: HTMLElement, ctx: QuestPorts): void {
 /** The mark that says a card has help, in the look of the "?" buttons. The whole card is the button (#3179), so it is decoration. */
 const HELP_MARK = '<span class="helpbtn quest-info" aria-hidden="true">?</span>';
 function goal(q: QuestInstance): string {
-  return t(questGoalKey(q.typeId), { name: questParamName(q) });
+  return t(questGoalKey(q.typeId), { name: questParamName(q), modifier: questModifierText(q.typeId) });
 }
 /** The clock a row needs for event quests (#1586): the time now and the next reset of its period. */
 export interface QuestRowClock { now: number; reset: number }

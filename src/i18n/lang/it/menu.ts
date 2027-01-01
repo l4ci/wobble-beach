@@ -91,6 +91,7 @@ export const itMenu = {
   'menu.setup.points': 'Punti',
   'menu.setup.lead': 'Vantaggio',
   'menu.setup.gravity': 'Gravità',
+  "menu.setup.ruleValue": "{row}: {value}",
   'menu.setup.ballSize': 'Dimensione palla',
   'menu.setup.touches': 'Tocchi',
   'menu.setup.net': "Altezza rete", 'menu.setup.bounce': "Rimbalzo", 'menu.setup.wobble': "Taglia wobble",

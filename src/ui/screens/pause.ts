@@ -11,7 +11,7 @@ import { paletteFor } from '../../data/colors';
 import { t } from '../../i18n';
 import type { PadLossState } from '../../profile/player-slots';
 import { applyI18n } from '../i18n-dom';
-import { changedRuleRows, customSpeedKey } from '../components/custom-rule-rows';
+import { changedRuleRows, customSpeedKey, factorText } from '../components/custom-rule-rows';
 import { boardHtml } from '../components/board';
 import { drawFigures } from '../components/figure-canvases';
 import { bindGiveUpConfirm, giveUpConfirmHtml } from '../components/give-up-confirm';
@@ -71,7 +71,7 @@ export function overviewHtml(view: MatchOverview): string {
   const fast = view.speedFactor !== 1;
   const speedKey = view.customRules ? customSpeedKey(view.speedFactor) ?? (fast ? 'menu.setup.speed.2' : 'menu.setup.speed.1') : fast ? 'menu.setup.speedTurbo' : 'menu.setup.speedNormal';
   const { label: speedLabel, icon: speedIcon } = ruleLabel(speedKey);
-  const speed = view.customRules ? `${speedLabel} · ${view.speedFactor}×` : speedLabel;
+  const speed = view.customRules ? `${speedLabel} · ${factorText(view.speedFactor)}` : speedLabel;
   const row = (label: string, value: string, drawing?: ChipOption<unknown>['icon'], custom = false) => `<div${custom ? ' class="pause-custom"' : ''}><dt>${esc(label)}</dt><dd>${drawing ? `<span class="inline-icon">${icon(drawing.id, drawing.registry)}</span> ` : ''}${esc(value)}</dd></div>`;
   return `<div class="pause-participants">${names[0]}<span class="pause-score">${view.points[0]} : ${view.points[1]}${view.maxSets > 1 ? `<small>${esc(t('screens.go.setResults', { list: `${view.sets[0]}:${view.sets[1]}` }))}</small>` : ''}</span>${names[1]}</div><dl class="pause-rules">${row(t('menu.setup.sets'), sets)}${row(t('menu.setup.speed'), speed, speedIcon)}${view.customRules ? changedRuleRows(view.customRules).map(r => row(r.label, r.value, r.icon, true)).join('') : ''}</dl>`;
 }

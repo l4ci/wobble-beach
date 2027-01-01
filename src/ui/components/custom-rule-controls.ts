@@ -1,4 +1,4 @@
-import { arenaLabel, daytimeLabel } from './custom-rule-rows';
+import { arenaLabel, customSpeedKey, daytimeLabel, speedName } from './custom-rule-rows';
 import { mountHelpTip } from './help-tip';
 import { tabRow } from './tab-row';
 import { dropdown, type DropdownOption } from './dropdown';
@@ -190,7 +190,7 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
   const onOff = (key: string, value: boolean, pick: (v: boolean) => void): void => {
     const host = $(prefix + key), button = toggleSwitch(host, value, v => { preserveControlPosition(host, button, () => { pick(v); onChange(); }); }, { labelledBy: `l-${prefix}${key}`, disabled: locked });
   };
-  ruleDropdown('speed', labeled(CC.speed, [ruleLabel('menu.setup.speed.0'), ruleLabel('menu.setup.speed.1'), ruleLabel('menu.setup.speed.2'), ruleLabel('menu.setup.speed.3')]), rules.speed, v => rules.speed = v);
+  ruleDropdown('speed', labeled(CC.speed, CC.speed.map(v => ({ ...ruleLabel(customSpeedKey(v)!), label: speedName(v) }))), rules.speed, v => rules.speed = v);
   strip('sets', setsChoices().filter(o => o.value <= maxSets), rules.sets, v => rules.sets = v);
   // Golden point (#1694) decides a set by one point: points and lead do not apply; their stored values stay.
   if (rules.golden) {

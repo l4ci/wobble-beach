@@ -87,7 +87,6 @@ export const esOnline = {
   'online.rule.normal': 'Normal',
   'online.rule.bestOf': 'Al mejor de {n}',
   'online.rule.custom': 'Reglas propias',
-  'online.rule.speed': 'Velocidad ×{n}',
   'online.rule.leadOn': 'con ventaja',
   'online.rule.leadOff': 'sin ventaja',
   'online.rule.gravity': 'Gravedad ×{n}',

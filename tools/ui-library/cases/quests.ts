@@ -114,6 +114,11 @@ async function mount(fixture: FixtureContext, period: 'daily' | 'weekly', phase:
     state.weekly.quests = [row];
   }
   state.daily.quests[1].params = { rule: 'gravity', value: 1.4 };
+  // The longest custom mode goals (#3280): the setup row and choice.
+  if (phase === 'custom-long') {
+    Object.assign(state.daily.quests[0], { typeId: 'D17', params: { rule: 'speed', value: 1.5 } });
+    Object.assign(state.daily.quests[2], { typeId: 'D16', params: { rule: 'ball', value: 1.6 } });
+  }
   if (!isEventPhase(phase)) state.weekly.quests[0].params = { rule: 'gravity', value: 1.4 };
   if (phase.startsWith('help-') && phase !== 'help-event') {
     // One row per help case: a standard quest (mild Custom rules count, #1946), a points quest (each Custom match counts, #2587), a bot quest, a Custom-rules quest, a credited quest and the four about the Bonus Run (#3100).

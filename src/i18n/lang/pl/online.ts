@@ -92,7 +92,6 @@ export const plOnline = {
   'online.rule.normal': "Normalnie",
   'online.rule.bestOf': "Best of {n}",
   'online.rule.custom': "Własne",
-  'online.rule.speed': "Tempo ×{n}",
   'online.rule.leadOn': "z przewagą",
   'online.rule.leadOff': "bez przewagi",
   'online.rule.gravity': "Grawitacja ×{n}",

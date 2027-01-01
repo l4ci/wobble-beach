@@ -95,6 +95,7 @@ export const ctxMenu = {
   'menu.setup.points': 'Label of the row choosing the target score per set. "Punkte" are rally points scored, not skill points. Keep under 16 characters.',
   'menu.setup.lead': 'Label of the row choosing the minimum point lead needed to win a set (win by 2). "Vorsprung" = lead/margin. Keep under 16 characters.',
   'menu.setup.gravity': 'Label of the custom-mode row choosing gravity (normal, moon, jupiter). Keep under 16 characters.',
+  'menu.setup.ruleValue': 'One rule outside the setup as row name and choice, such as "Speed: Hyper (1.5×)". {row} and {value} are setup texts; change only the punctuation.',
   'menu.setup.ballSize': 'Label of the custom-mode row choosing the ball size. Keep under 16 characters.',
   'menu.setup.touches': 'Label of the custom-mode row choosing how many touches a team may use before it must send the ball over. Keep under 16 characters. "Berührungen" = ball contacts, not touch input.',
   'menu.setup.net': "Label of the custom-mode row choosing the net height. Keep under 16 characters.",

@@ -91,6 +91,7 @@ export const trMenu = {
   "menu.setup.points": "Puan",
   "menu.setup.lead": "Fark",
   "menu.setup.gravity": "Yerçekimi",
+  "menu.setup.ruleValue": "{row}: {value}",
   "menu.setup.ballSize": "Top boyutu",
   "menu.setup.touches": "Vuruş",
   'menu.setup.net': "File yüksekliği", 'menu.setup.bounce': "Sekme", 'menu.setup.wobble': "Wobble boyutu",

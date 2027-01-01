@@ -96,6 +96,7 @@ export const daMenu = {
   'menu.setup.points': "Point",
   'menu.setup.lead': "Føring",
   'menu.setup.gravity': "Tyngdekraft",
+  "menu.setup.ruleValue": "{row}: {value}",
   'menu.setup.ballSize': "Boldstørrelse",
   'menu.setup.touches': "Berøringer",
   'menu.setup.net': "Nethøjde", 'menu.setup.bounce': "Hop", 'menu.setup.wobble': "Wobblestørrelse",

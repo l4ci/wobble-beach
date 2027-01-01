@@ -42,7 +42,7 @@ const NO_ADMIN = reached(ROOTS, file => !ADMIN_SCREENS.test(file) && !file.start
 const NO_WAIT = reached([...ROOTS, ...LATER], file => !WAITS.includes(file) && !file.startsWith('src/ui/screens/') && !file.startsWith('src/i18n/lang/'));
 
 /** The builders of `ui/text-keys.ts` that make late keys. */
-const GOAL_KEYS = ['questGoalKey', 'questHelpKey', 'questModifierKey'];
+const GOAL_KEYS = ['questGoalKey', 'questHelpKey'];
 const ADMIN_KEYS = ['adminFieldKey', 'adminPlaytestKey', 'adminNumberKey', 'visitModeKey', 'relayStateKey', 'connectFailureKey'];
 const ITEM_KEYS = ['itemPartKey', 'variantKey', 'cosmeticSetKey', 'setCategoryKey', 'seasonKey', 'seasonNameKey', 'inventoryCategoryKey', 'headShapeKey'];
 /** The getters that read late texts. */
@@ -199,7 +199,7 @@ describe('texts of the late screens', () => {
       'referral.offer.accept', 'referral.offer.body', 'referral.offer.bodyNameless', 'referral.offer.decline', 'referral.offer.title', 'referral.toast', 'referral.toastSub',
       'screens.ach.claimedTitle', 'screens.ach.markLocked', 'screens.ach.rewardReady', 'screens.ach.secretUnlocked',
     ]);
-    expect(extra(table(LATE_FILES, 'de')).length).toBeGreaterThan(280);
+    expect(extra(table(LATE_FILES, 'de')).length).toBeGreaterThan(270);
   });
 
   // Every costume adds names in eight languages, so they must not grow the first load (#2947).
@@ -229,10 +229,9 @@ describe('texts of the late screens', () => {
     import { ACH } from '../data/achievements';
     import { withLateTexts } from '../i18n';
     import type { AchievementUnlock } from '../profile/achievements';
-    import { questGoalKey, questHelpKey, questModifierKey } from './text-keys';
+    import { questGoalKey, questHelpKey } from './text-keys';
     export const goal = () => questGoalKey('play');
     export const help = () => ['play' as const].map(questHelpKey);
-    export const modifier = () => questModifierKey('speed');
     export const named = () => ACH[0].name;
     export const taken = () => ACH.map(({ name }) => name);
     export const titled = () => ACH[0].tiers[0][1];
@@ -251,8 +250,8 @@ describe('texts of the late screens', () => {
     const reads = lateReads([SAMPLE_FILE, ...NO_WAIT.keys()], { [SAMPLE_FILE]: SAMPLE });
     const inSample = (r: string): boolean => r.startsWith(SAMPLE_FILE);
     expect(reads.filter(inSample).map(r => r.slice(SAMPLE_FILE.length + 1))).toEqual([
-      '6 questGoalKey', '7 questHelpKey', '8 questModifierKey', '9 AchievementDef.name', '10 AchievementDef.name', '11 AchievementDef.tiers',
-      '12 AchievementUnlock.title', '12 AchievementUnlock.sub', '13 AchievementDef.name',
+      '6 questGoalKey', '7 questHelpKey', '8 AchievementDef.name', '9 AchievementDef.name', '10 AchievementDef.tiers',
+      '11 AchievementUnlock.title', '11 AchievementUnlock.sub', '12 AchievementDef.name',
     ]);
     const files = (list: readonly string[]): string[] => [...new Set(list.map(r => r.split(':')[0]))];
     const real = reads.filter(r => !inSample(r)), allowed = (r: string): boolean => r.split(':')[0] in MAY_READ && r.includes(' Achievement');

@@ -16,10 +16,10 @@ it('names length and speed of the standard rules, not the stored Custom values',
 });
 it('names sets, speed and points of the Custom rules and then each change', () => {
   setLang('en');
-  expect(line({ on: true }, true, 5)).toMatchInlineSnapshot(`"Custom · 1 set · Speed ×1 · to 15"`);
-  expect(line({ on: true, sets: 3, speed: 1.5, points: 21, gravity: 0.7 })).toMatchInlineSnapshot(`"Custom · Best of 3 · Speed ×1.5 · to 21 · Gravity ×0.7"`);
+  expect(line({ on: true }, true, 5)).toMatchInlineSnapshot(`"Custom · 1 set · Speed: Normal (1×) · to 15"`);
+  expect(line({ on: true, sets: 3, speed: 1.5, points: 21, gravity: 0.7 })).toMatchInlineSnapshot(`"Custom · Best of 3 · Speed: Hyper (1.5×) · to 21 · Gravity: Moon"`);
 });
 it('names the golden point in place of a target score', () => {
   setLang('en');
-  expect(line({ on: true, golden: true, points: 21 })).toMatchInlineSnapshot(`"Custom · 1 set · Speed ×1 · Golden point"`);
+  expect(line({ on: true, golden: true, points: 21 })).toMatchInlineSnapshot(`"Custom · 1 set · Speed: Normal (1×) · Golden point"`);
 });

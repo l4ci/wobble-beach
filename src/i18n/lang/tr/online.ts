@@ -87,7 +87,6 @@ export const trOnline = {
   "online.rule.normal": "Normal",
   "online.rule.bestOf": "En iyi {n}",
   "online.rule.custom": "Özel mod",
-  "online.rule.speed": "Hız ×{n}",
   "online.rule.leadOn": "farklı",
   "online.rule.leadOff": "farksız",
   "online.rule.gravity": "Yerçekimi ×{n}",

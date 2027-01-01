@@ -1,4 +1,4 @@
-import { arenaLabel, daytimeLabel } from './custom-rule-rows';
+import { arenaLabel, customSpeedKey, daytimeLabel, ruleSetting, speedName } from './custom-rule-rows';
 import type { ChallengeRules } from '@wobble/shared/protocol';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type CustomRules, type RuleInputs } from '../../config/rules';
 import { TOUCHES_UNLIMITED } from '../../config/constants';
@@ -15,6 +15,8 @@ export type RulePill = Pick<ChipOption<unknown>, 'label' | 'icon'> & { changed?:
 const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(choiceKey ? { icon: ruleLabel(choiceKey).icon } : {}) });
 /** The menu key of choice `value` in `choices` (`<prefix>.<index>` or the named keys), for its drawing. */
 const choiceKey = (choices: readonly number[], value: number, keys: readonly TextKey[]): TextKey | undefined => keys[choices.indexOf(value)];
+/** A rule in the words of the setup, "Gravity: Moon" (#3280); a value that the setup does not offer keeps its factor. */
+const named = (row: TextKey, choice: TextKey | undefined, factor: string): RulePill => pill(choice ? ruleSetting(t(row), t(choice)) : factor, choice);
 const sets = (n: number): RulePill => pill(matchLengthLabel(n));
 
 /**
@@ -24,15 +26,15 @@ const sets = (n: number): RulePill => pill(matchLengthLabel(n));
 function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
   const d = CUSTOM_DEFAULT;
   return [
-    [pill(t('online.rule.speed', { n: c.speed }), choiceKey(CC.speed, c.speed, ['menu.setup.speed.0', 'menu.setup.speed.1', 'menu.setup.speed.2', 'menu.setup.speed.3'])), c.speed !== d.speed],
+    [pill(ruleSetting(t('menu.setup.speed'), speedName(c.speed)), customSpeedKey(c.speed) ?? undefined), c.speed !== d.speed],
     [sets(c.sets), c.sets !== d.sets],
     // Golden point (#1694): points and lead do not apply, so they are not listed.
     ...(c.golden ? [] : [
       [pill(t('menu.setup.to', { n: c.points })), c.points !== d.points] as const,
       [pill(t(c.deuce ? 'online.rule.leadOn' : 'online.rule.leadOff')), c.deuce !== d.deuce] as const,
     ]),
-    [pill(t('online.rule.gravity', { n: c.gravity }), choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter'])), c.gravity !== d.gravity],
-    [pill(t('online.rule.ball', { n: c.ball }), choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini'])), c.ball !== d.ball],
+    [named('menu.setup.gravity', choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter']), t('online.rule.gravity', { n: c.gravity })), c.gravity !== d.gravity],
+    [named('menu.setup.ballSize', choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini']), t('online.rule.ball', { n: c.ball })), c.ball !== d.ball],
     [pill(t('online.rule.touches', { n: c.touches >= TOUCHES_UNLIMITED ? '∞' : c.touches })), c.touches !== d.touches],
     ...(c.net !== d.net ? [[pill(t('online.rule.net', { n: c.net }), 'menu.setup.net'), true] as const] : []),
     ...(c.bounce !== d.bounce ? [[pill(t('online.rule.bounce', { n: c.bounce }), 'menu.setup.bounce'), true] as const] : []),

@@ -92,7 +92,6 @@ export const enOnline = {
   'online.rule.normal': 'Normal',
   'online.rule.bestOf': 'Best of {n}',
   'online.rule.custom': 'Custom',
-  'online.rule.speed': 'Speed ×{n}',
   'online.rule.leadOn': 'with lead',
   'online.rule.leadOff': 'without lead',
   'online.rule.gravity': 'Gravity ×{n}',
