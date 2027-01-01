@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newProfileStats } from '../../../src/profile/model';
 import { mountOwnProfile, type OwnProfilePorts } from '../../../src/ui/screens/own-profile';
 import { fakeDom } from './fake-dom';
+import { shareProfile } from '../../../src/ui/screens/player';
 
 vi.mock('../../../src/ui/components/toast', () => ({ toast: vi.fn() }));
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -11,6 +12,8 @@ function dom() {
   vi.stubGlobal('MutationObserver', class { observe() {} });
   return fakeDom({ hidden: true, listenerList: true });
 }
+
+vi.mock('../../../src/ui/screens/player', async original => ({ ...await original<typeof import('../../../src/ui/screens/player')>(), shareProfile: vi.fn() }));
 
 describe('My profile (#2325 T4, #2888)', () => {
   const ports = (signedIn: boolean, boardProfileId: string | null, options: { noCloud?: boolean } = {}) => {
@@ -76,6 +79,20 @@ describe('My profile (#2325 T4, #2888)', () => {
     expect(d.get('me-public').hidden).toBe(false);
     d.get('me-public').click();
     expect(ctx.actions.openPlayer).toHaveBeenCalledExactlyOnceWith('public-p');
+  });
+  it('Share sends the link of the public profile', () => {
+    const d = dom(), { ctx } = ports(true, 'p');
+    mountOwnProfile(d.root, ctx, () => {}).open();
+    expect(d.get('me-share').hidden).toBe(false);
+    d.get('me-share').click();
+    expect(shareProfile).toHaveBeenCalledExactlyOnceWith('public-p');
+  });
+  it('offers no Share for a private profile, whose page nobody can open', () => {
+    const d = dom(), { ctx } = ports(true, 'p');
+    Object.assign(ctx.cloud!.board, { view: () => ({ status: 'ready', boardProfileId: 'p', visibility: 'private' }) });
+    mountOwnProfile(d.root, ctx, () => {}).open();
+    expect(d.get('me-share').hidden).toBe(true);
+    expect(d.get('me-public').hidden).toBe(false);
   });
   it.each([
     ['guest', false, 'p', {}],

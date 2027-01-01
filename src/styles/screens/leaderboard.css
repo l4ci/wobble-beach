@@ -125,6 +125,15 @@
     .lb-board .lb-row{min-height:44px}
     #lb-foot{gap:10px}
   }
+  /* A low upright phone: the podium gives height, so the first row under it is whole in view. Plates keep their size. */
+  @media (max-width:420px) and (min-height:640px) and (max-height:700px){
+    .beach.lb-stage{--h1:72px;--h2:52px;--h3:36px;--fig:68px;--digit:26px;min-height:0;margin-bottom:8px}
+  }
+  @media (max-width:640px) and (min-height:451px) and (max-height:639px){
+    .beach.lb-stage{--h1:40px;--h2:30px;--h3:24px;--fig:62px;--digit:20px;min-height:0;margin-bottom:8px;padding-block:5px 6px}
+    /* Your wobble stands beside the sentence, not on a line of its own. */
+    #lb-foot .lb-say{flex:1 1 0;min-width:0}
+  }
   @media (max-height:450px){
     #lb-top{min-height:calc(var(--ctl-h) + 11px);padding-block:6px 5px}
     .beach.lb-stage{--h1:52px;--h2:38px;--h3:28px;--fig:62px;--digit:22px;margin-bottom:8px;padding:5px 8px 6px}
