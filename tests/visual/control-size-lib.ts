@@ -70,7 +70,7 @@ export const TRANSFORMED_STAGES: readonly { selector: string; reason: string }[]
 /** Scenarios that truly show no menu control (a bare canvas). */
 export const NO_CONTROL_SCENARIOS = new Set<string>([]);
 
-export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean; height: number; strip: number }
+export interface Box { label: string; kind: string; minText: number; paintedHeight: number; x: number; y: number; w: number; h: number; cut: boolean; staged: string | null; popup: boolean; height: number; strip: number; row: number; shownX: number; shownW: number }
 
 async function settle(page: Page): Promise<void> {
   await finishAnimations(page);
@@ -167,6 +167,11 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
       const staged = stagedBy(el), border = touchBorder(strip ?? el), painted = tall.height - border.both;
       // A skewed control (the home sub buttons) keeps its layout width for gap checks.
       const w = Math.abs(own.c) > 1e-3 ? (el as HTMLElement).offsetWidth : r.width, x = Math.abs(own.c) > 1e-3 ? r.x + (r.width - w) / 2 : r.x;
+      // A row that scrolls sideways hides the rest of its controls: to a control outside of it only the visible part is a neighbour.
+      let scroller = el.parentElement;
+      while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+      const port = scroller?.getBoundingClientRect(), shownX = port ? Math.min(Math.max(x, port.left), port.right) : x;
+      const shownW = port ? Math.max(0, Math.min(x + w, port.right) - shownX) : w;
       const textual = !el.matches('input, select, textarea, .tabrow');
       const popup = el.matches(popupSelector);
       const popupCopy = popup ? [...el.querySelectorAll<HTMLElement>('.tt, .ts')].filter(copy => copy.textContent?.trim()) : [];
@@ -176,7 +181,7 @@ export async function measure(page: Page): Promise<{ boxes: Box[]; skipped: stri
         return copy.clientWidth <= 0 || copy.clientHeight <= 0 || copy.scrollWidth > copy.clientWidth + 1 || copy.scrollHeight > copy.clientHeight + 1
           || c.top < r.top - 1 || c.bottom > r.bottom + 1;
       });
-      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: painted, x, y: tall.y + border.top, w, h: painted, strip: strip ? [...document.querySelectorAll('.strip')].indexOf(strip) : -1, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
+      boxes.push({ label: label(el), kind: el.tagName.toLowerCase(), minText: popup ? popupTextSize : smallestText(el), paintedHeight: painted, x, y: tall.y + border.top, w, h: painted, strip: strip ? [...document.querySelectorAll('.strip')].indexOf(strip) : -1, row: scroller ? [...document.querySelectorAll('*')].indexOf(scroller) : -1, shownX, shownW, cut: textual && (textOverflows(el) || clippedPopupCopy), staged, popup, height: expectedHeight(el) });
     }
     return { boxes, skipped: [...skipped, ...stageScales.map(x => `stage laid flat: ${x}`)] };
   }, { controls: CONTROLS, exempt: EXEMPT.map(e => e.selector), ownHeight: OWN_HEIGHT.map(o => ({ selector: o.selector, height: o.height })), controlHeight: CONTROL_HEIGHT, stages: TRANSFORMED_STAGES.map(s => s.selector), popupSelector: POPUP_CONTROL });
@@ -187,7 +192,9 @@ export function problems(boxes: Box[]): { small: string[]; wrong: string[]; over
   const unnamed = boxes.filter(b => b.staged?.startsWith('UNNAMED')).map(b => `${b.label} sits under ${b.staged}`);
   const overlaps: string[] = [], tight: string[] = [];
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-    const a = boxes[i]!, b = boxes[j]!;
+    const apart = boxes[i]!.row !== boxes[j]!.row;
+    const [a, b] = [boxes[i]!, boxes[j]!].map(box => (apart ? { ...box, x: box.shownX, w: box.shownW } : box)) as [Box, Box];
+    if (!a.w || !b.w) continue;
     const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
     if (dx > 0.5 && dy > 0.5) { overlaps.push(`${a.label} x ${b.label}`); continue; }
     // Neighbours in one row: share most of their height and sit closer than the gap token.
