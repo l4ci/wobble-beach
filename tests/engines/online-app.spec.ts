@@ -800,8 +800,10 @@ test.describe('online duel in the app', () => {
     const cdp = await b.page.context().newCDPSession(b.page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px?: number, py?: number) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: px === undefined ? [] : [{ x: px, y: py!, id: 1 }] });
-    await touch('touchStart', 60, 250);
-    for (let px = 60; px <= 180; px += 20) await touch('touchMove', px, 250);
+    // A touch counts only on a control (#3247): it starts on the stick and may then leave it.
+    const stick = (await b.page.locator('#stick').boundingBox())!, sx = stick.x + stick.width / 2, sy = stick.y + stick.height / 2;
+    await touch('touchStart', sx, sy);
+    for (let d = 0; d <= 120; d += 20) await touch('touchMove', sx + d, sy);
     // The stick is held: the blob runs on both sides until it has left its spot.
     for (const [i, p] of [a.page, b.page].entries()) await expect.poll(async () => Math.abs(await x(p) - before[i]), { timeout: 10_000 }).toBeGreaterThan(20);
     await touch('touchEnd');

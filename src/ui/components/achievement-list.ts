@@ -9,7 +9,7 @@ import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { t } from '../../i18n';
 import { $, closestTarget, esc } from '../dom';
 import { achievementRow } from './achievement-row';
-import { emptyState, paintEmptyStates } from './empty-state';
+import { emptyKey, emptyState, paintEmptyStates } from './empty-state';
 
 /** Options of the filter with their labels, All first (the default on every opening). */
 const ACH_FILTERS = [['all', 'screens.ach.filterAll'], ['done', 'screens.ach.filterDone'], ['progress', 'screens.ach.filterProgress'], ['locked', 'screens.ach.filterLocked']] as const satisfies readonly (readonly [AchFilter, string])[];
@@ -95,8 +95,9 @@ export function mountAchievementList(ctx: AchievementListPorts, options: Achieve
     // Written only while the filter finds nothing; a repaint keeps the focus on "Show all".
     const emptyHtml = shown.length ? '' : emptyState({ scene: 'search', title: t('empty.filter.title'), text: t('screens.ach.filterEmpty'), textClass: 'ach-empty', live: true,
       action: `<button type="button" class="btn primary" id="pf-achall">${esc(t('empty.filter.showAll'))}</button>` });
-    if (drawnEmpty !== emptyHtml) {
-      empty.innerHTML = drawnEmpty = emptyHtml;
+    const emptyNow = emptyKey(emptyHtml, profile, ctx.query.features.skins);
+    if (drawnEmpty !== emptyNow) {
+      drawnEmpty = emptyNow; empty.innerHTML = emptyHtml;
       paintEmptyStates(empty, profile, ctx.query.features.skins);
     }
     renderFilter();

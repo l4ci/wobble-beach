@@ -144,7 +144,7 @@ export const deLateScreens = {
   "screens.friends.retry": "Nochmal",
   "screens.friends.signin": "Füge Freunde hinzu und fordere sie zu einem Match heraus. Melde dich an, um loszulegen.",
   "screens.friends.signinAction": "Anmelden",
-  "screens.friends.empty": "Noch keine Freunde. Such oben nach einem Namen und tippe auf Freund hinzufügen.",
+  "screens.friends.empty": "Noch keine Freunde. Such oben nach einem Namen.",
   "screens.friends.search.label": "Name oder #Nummer",
   "screens.friends.search.clear": "Suche leeren",
   "screens.friends.search.hint": "Gib mindestens 2 Buchstaben ein oder # und die ganze Nummer.",

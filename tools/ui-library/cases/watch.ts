@@ -98,7 +98,7 @@ const listCases: LibraryCase[] = [
     { state: 'offline', selector: '#rp-own:not([hidden]) .rp-card', absent: '#wl-live:not([hidden]), #watch-tabs:not([hidden])', act: () => act().list({ state: 'off', running: 0, matches: [] }) },
   ]),
   listCase('watch-list-empty', 'no match', 'Nobody plays: one line with Quick-Match (emits online.quick). While a search runs already the button is disabled.', EMPTY, [
-    { state: 'empty', selector: '#wl-none:not([hidden]) .wl-line b', text: key('watch.none') },
+    { state: 'empty', selector: '#wl-none:not([hidden]) .empty-title', text: key('watch.none') },
     { state: 'empty', selector: '#wl-quick:enabled', text: key('menu.online.quick') },
     { state: 'empty-searching', selector: '#wl-quick:disabled', act: () => searching() },
   ]),

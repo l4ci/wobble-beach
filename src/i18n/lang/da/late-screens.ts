@@ -143,7 +143,7 @@ export const daLateScreens = {
   "screens.friends.retry": "Prøv igen",
   "screens.friends.signin": "Tilføj venner og udfordr dem til en kamp. Log ind for at komme i gang.",
   "screens.friends.signinAction": "Log ind",
-  "screens.friends.empty": "Ingen venner endnu. Søg efter et navn ovenfor og tryk på Tilføj ven.",
+  "screens.friends.empty": "Ingen venner endnu. Søg efter et navn ovenfor.",
   "screens.friends.search.label": "Navn eller #nummer",
   "screens.friends.search.clear": "Ryd søgningen",
   "screens.friends.search.hint": "Skriv mindst 2 bogstaver eller # og hele nummeret.",

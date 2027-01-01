@@ -8,7 +8,7 @@ import type { FriendsUi, FriendsView } from '../contracts/friends';
 import type { SessionView } from '../context';
 import { esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
-import { emptyState, paintEmptyStates } from './empty-state';
+import { emptyKey, emptyState, paintEmptyStates } from './empty-state';
 import { challengeMessage } from './friend-challenge';
 import { rowButton, ROW_ICONS } from './player-row';
 import { drawFriendLooks, friendRow, PRESENCE_LABEL, PRESENCE_ORDER } from './friend-row';
@@ -95,8 +95,9 @@ export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): Room
     if (cloud.account.view.session && !friends.view().reply) friends.poll();
     const { html, players } = markup(friends.view(), challenges);
     // Identical markup keeps its nodes (and its drawn wobbles): the board renders with every step of the connection.
-    if (shown === html) return;
-    shown = html;
+    const key = emptyKey(html, ctx.session.profile, ctx.colorEffects?.() ?? true);
+    if (shown === key) return;
+    shown = key;
     root.innerHTML = html;
     applyI18n(root);
     drawFriendLooks(root, players);

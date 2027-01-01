@@ -36,6 +36,8 @@
 /* My profile (#3076): a low beach with name, level, rank and XP. The statistics below it: stats.css. */
 /* Without the tabs of the pause list the panel keeps its top padding. */
 #cardwrap > #m-me:has(> .tab-head[hidden]){padding-top:var(--space-2)}
+/* The 48px footer button (#3253) takes its extra 8px from the space above it, so that the numbers still fit without a scroll. */
+@media (min-width:601px) and (min-height:451px){#m-me > #me-actions{margin-top:4px}}
 #me-actions[hidden]{display:none}
 #m-me #st-play{background:linear-gradient(#fff09a,var(--sun))}
 /* The text gives the picture its height and the wobble is lower than the smallest one: neither can be cut. */

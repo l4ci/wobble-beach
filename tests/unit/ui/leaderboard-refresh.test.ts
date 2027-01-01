@@ -119,6 +119,13 @@ describe('the bar and its buttons (#2882)', () => {
     expect(new Set(fills()).size).toBe(1);
     expect(fills()[0]).not.toBe(bo[0]);
   });
+  it('the figure of an empty board gets a look: no picture is drawn without one (#3253)', () => {
+    vi.mocked(paintBeachPictures).mockClear();
+    const s = screen(); s.handle.show();
+    expect(s.get('lb-body').innerHTML).toContain('empty-scene');
+    const body = vi.mocked(paintBeachPictures).mock.calls.filter(([host]) => (host as unknown as { innerHTML: string }).innerHTML.includes('empty-scene'));
+    expect(body.map(([, looks]) => looks.length)).toEqual([1]);
+  });
   it('a re-render of the same view paints nothing again, so nodes and focus stay (#1414 AC-4)', () => {
     const s = screen(); s.handle.show();
     const painted = vi.mocked(paintBeachPictures).mock.calls.length;

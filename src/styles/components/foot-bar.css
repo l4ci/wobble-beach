@@ -2,8 +2,8 @@
    `data-foot-icon` is a round icon button left of it. Its words stay in the button as its name (the `.pclose` technique), so
    screens set their texts as before and give the same words as `title`. Without a main button a side action keeps its words.
    The dashed line above the footer is in base.css and board-overlay.css. */
-:is(.cardwrap > .cv,.cardwrap > .cv > .ob-body,.board,.foot-bar) > .actions .primary{flex:1 1 0;min-width:min(9em,100%);min-height:48px}
-:is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary,[hidden]){display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:48px;min-width:48px;height:48px;min-height:48px;padding:0;gap:0;font-size:0;line-height:0}
+:is(.cardwrap > .cv,.cardwrap > .cv > .ob-body,.board,.foot-bar) > .actions .primary{flex:1 1 0;min-width:min(9em,100%);--ctl-h:48px;min-height:var(--ctl-h)}
+:is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary,[hidden]){display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;--ctl-h:48px;width:var(--ctl-h);min-width:var(--ctl-h);height:var(--ctl-h);min-height:var(--ctl-h);padding:0;gap:0;font-size:0;line-height:0}
 :is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary)::after{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--foot-icon) center/contain no-repeat;mask:var(--foot-icon) center/contain no-repeat}
 [data-foot-icon="exit"]{--foot-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10'/%3E%3C/svg%3E")}
 [data-foot-icon="share"]{--foot-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M8 7l4-4 4 4M5 12v8h14v-8'/%3E%3C/svg%3E")}
@@ -15,3 +15,8 @@
 [data-foot-icon="list"]{--foot-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5'/%3E%3C/svg%3E")}
 [data-foot-icon="eye"]{--foot-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E")}
 [data-foot-icon="trash"]{--foot-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'/%3E%3C/svg%3E")}
+/* Low sideways windows: every pixel of height counts, so the footer keeps its flat size. */
+@media (max-height:450px){
+  :is(.cardwrap > .cv,.cardwrap > .cv > .ob-body,.board,.foot-bar) > .actions .primary{--ctl-h:40px}
+  :is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary,[hidden]){--ctl-h:40px}
+}

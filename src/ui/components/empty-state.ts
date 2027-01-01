@@ -40,6 +40,10 @@ export function emptyState({ scene, title, text, textClass, live, className, act
 export const emptyFigure = (p: Pick<Profile, 'skin' | 'color'> | null | undefined, colorEffects: boolean): ResultFigure =>
   p ? profileFigure(p, 'neutral', colorEffects) : { skin: DEFAULT_SKIN_REF, fill: COLORS[DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects };
 
+/** What a screen compares before it writes again: markup with an empty state also changes with the figure (a new outfit). */
+export const emptyKey = (html: string, p: Pick<Profile, 'skin' | 'color'> | null | undefined, colorEffects: boolean): string =>
+  html.includes('empty-scene') ? html + JSON.stringify(emptyFigure(p, colorEffects)) : html;
+
 /** Draws the pictures of the empty states written under `root`. Call it after every new markup; a picture is drawn once. */
 export function paintEmptyStates(root: ParentNode, p: Pick<Profile, 'skin' | 'color'> | null | undefined, colorEffects: boolean): void {
   for (const scene of root.querySelectorAll<HTMLElement>('.empty-scene:not([data-painted])')) {

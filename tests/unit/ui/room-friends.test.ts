@@ -4,7 +4,7 @@ import { mountRoomFriends, type RoomFriendsPorts } from '../../../src/ui/compone
 import type { ChallengeView } from '../../../src/ui/contracts/challenges';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
-vi.mock('../../../src/ui/components/empty-state', () => ({ emptyState: () => '', paintEmptyStates() {} }));
+vi.mock('../../../src/ui/components/empty-state', () => ({ emptyState: () => '', emptyKey: (html: string) => html, paintEmptyStates() {} }));
 vi.mock('../../../src/ui/components/friend-row', async load => ({ ...await load<object>(), drawFriendLooks() {} }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
