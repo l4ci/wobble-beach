@@ -9,6 +9,7 @@ import { applyI18n } from '../i18n-dom';
 import { $, esc } from '../dom';
 import { referralDate } from '../labels';
 import { t } from '../../i18n';
+import { sectionHeading } from '../components/setting-card';
 
 /**
  * Content of "Invite friends" (#1703): the Invite tab of the Friends screen (#3180). The host owns the pane; `p` prefixes every id.
@@ -39,7 +40,7 @@ export function referralBody(view: ReferralView, p = 'ref'): string {
   if (!reply) return head;
   const list = reply.rows.length === 0 ? emptyState({ scene: 'bottle', title: t('empty.invited.title'), text: t('referral.empty'), textClass: 'ref-empty' })
     : `<ol class="ref-list" aria-labelledby="${p}-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
-  return `${head}<h3 class="ref-title" id="${p}-list-title">${esc(t('referral.list'))}</h3>${list}`;
+  return `${head}${sectionHeading({ html: esc(t('referral.list')) }, { level: 3, id: `${p}-list-title`, className: 'ref-title' })}${list}`;
 }
 
 export interface ReferralPorts { cloud?: { referrals: ReferralUi } | null }

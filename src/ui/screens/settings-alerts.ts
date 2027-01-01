@@ -42,7 +42,7 @@ const switchRow = (name: string, text: TextKey, note: TextKey): string =>
   cardRow({ text, nameId: `l-al-${name}`, note: `<p class="row-note" data-i18n="${note}"></p>`, control: `<span class="swhost" id="c-al-${name}"></span>` });
 
 const HTML = `<div id="al-steps" class="menu-card al-info" hidden>
-    <h3 data-i18n="alerts.steps.title"></h3>
+    ${sectionHeading('alerts.steps.title', { level: 3 })}
     <ol class="al-steps">${STEPS.map(([icon, key], i) => `<li><span class="al-num">${i + 1}</span>${icon}<span class="al-step" data-i18n="${key}"></span></li>`).join('')}</ol>
     <p class="al-fine" data-i18n="alerts.codeHint"></p>
     <div id="al-steps-guest" class="al-guest" hidden><p data-i18n="alerts.stepsSignIn"></p>${signIn('al-steps-signin')}</div>

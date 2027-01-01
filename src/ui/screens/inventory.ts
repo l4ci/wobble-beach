@@ -293,14 +293,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     return setCardHtml(set, status.kind === 'level' ? { status, price: set.price } : undefined);
   }
   /** A heading of the season category with a small text after it. */
-  const seasonHead = (text: string, small: string, id = '') => `<h2 class="inv-setsec inv-week-head"${id && ` id="${id}"`}>${esc(text)} ${small}</h2>`;
+  const seasonHead = (text: string, small: string, id = '') => `<h2 class="section-head inv-setsec inv-week-head"${id && ` id="${id}"`}>${esc(text)} ${small}</h2>`;
   /** The heading of what is sold only now, with the time that is left. */
   const onlyNowHead = (text: string, season: SeasonId) => seasonHead(text, `<small id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</small>`);
   /** A theme week (#2950): the balls that are sold only now, then the sets of the week, each with the level it still needs. */
   function weekHtml(week: SeasonId, balls: readonly string[], sets: readonly WardrobeSet[]): string {
     return onlyNowHead(t('screens.inv.week.only'), week) +
       `${balls.join('')}<p class="inv-week-note">${esc(t(balls.length > 1 ? 'screens.inv.week.noteAll' : 'screens.inv.week.note'))}</p>` +
-      `<h2 class="inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(leveledSetHtml).join('')}`;
+      `<h2 class="section-head inv-setsec" id="inv-season-sets">${esc(t('screens.inv.week.sets'))}</h2>${sets.map(leveledSetHtml).join('')}`;
   }
   /** Spring, summer or autumn (#3143): what is sold only now, then the sets and the items that fit and stay on sale all year. */
   function seasonHtml(season: SeasonId, picks: SeasonPicks, tiles: readonly Tile[], tilesHtml: readonly string[], sets: readonly WardrobeSet[]): string {
@@ -355,7 +355,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       legend.render();
       renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
       renderChips();
-      $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(set => setCardHtml(set)).join('')}`).join('');
+      $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="section-head inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(set => setCardHtml(set)).join('')}`).join('');
       paintEmptyStates($('inv-grid'), p, true);   // the wardrobe is locked where skins are off
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
@@ -391,7 +391,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const none = view.none ?
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
     // A season with sets shows them first under their own heading, then its single items (#2491); no set, no headings.
-    const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
+    const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="section-head inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
     const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + sectionHead('items', 'screens.inv.items') : '';
     const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked));
     const picks = seasonPicks(season);
