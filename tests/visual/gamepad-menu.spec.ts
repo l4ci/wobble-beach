@@ -286,6 +286,7 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     await page.evaluate(() => {
       document.documentElement.dataset.tourBack = '0';
     });
+    await page.click('#t-fold-head');
     await page.click('#t-tile-0');
     const combo = page.locator('#t-slot-device-0 [role=combobox]');
     await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
@@ -295,6 +296,15 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     if (way === 'pad B') await pad.tap(1); else await page.keyboard.press('Escape');
     await expect(combo).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('#m-tour')).toBeVisible();
+    await expect(page.locator('#t-player-pop')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-tour-back', '0');
+    // Then the card of the player (#3257); the open fold behind it takes no Back of its own.
+    if (way === 'X') await page.click('#t-player-close');
+    else if (way === 'Escape') await page.keyboard.press('Escape');
+    else await pad.tap(1);
+    await expect(page.locator('#t-player-pop')).toBeHidden();
+    await expect(page.locator('#m-tour')).toBeVisible();
+    await expect(page.locator('#t-fold-head')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('html')).toHaveAttribute('data-tour-back', '0');
     if (way === 'X') await page.click('#t-back');
     else if (way === 'Escape') await page.keyboard.press('Escape');

@@ -30,7 +30,7 @@ for (const [screen, chip, dropdown, scroller] of [
     await page.evaluate(() => document.fonts.ready);
     // Basic has five rows, including the binary lead rule and the final touches dropdown.
     await page.locator('[role=tab][data-tab=basic]:visible').click();
-    const tabs = page.locator('[role=tab]:visible');
+    const tabs = page.locator('[id^=tabs-] [role=tab]:visible');   // the rule tabs; the lobby has two of its own (#3257)
     await expect(tabs).toHaveCount(3);
     const help = page.locator(`${chip}`).locator('..').locator('.helpbtn');
     const selectedBefore = await page.locator(`${chip} [aria-pressed=true]`).textContent();
@@ -81,7 +81,7 @@ for (const screen of ['solo', 'tournament', 'online'] as const) {
       await page.locator(screen === 'solo' ? '#c-rules button' : '#t-rules button').last().click();
       if (screen === 'tournament') await page.locator('#t-rules-edit').click();
     }
-    const tabs = page.locator('[role=tab]:visible');
+    const tabs = page.locator('[id^=tabs-] [role=tab]:visible');   // the rule tabs; the lobby has two of its own (#3257)
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
     await tabs.first().focus();
     await expect(tabs.first()).toBeFocused();
