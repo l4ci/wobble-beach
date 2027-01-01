@@ -57,7 +57,7 @@ async function world() {
     ws.on('message', raw => { inbox.push(JSON.parse(String(raw)) as PresenceServerMsg); });
     ws.on('close', code => { closed = code; });
     // Friend/challenge assertions retain their original scope; raw messages include own-account notifications.
-    const s = { ws, raw: inbox, get messages() { return inbox.filter(m => m.t !== 'watch-pass' && m.t !== 'tour-invites'); }, get inbox() { return inbox.filter(m => m.t !== 'self-state' && m.t !== 'watch-pass' && m.t !== 'tour-invites'); }, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
+    const s = { ws, raw: inbox, get messages() { return inbox.filter(m => m.t !== 'watch-pass' && m.t !== 'tour-invites' && m.t !== 'challenge-teams'); }, get inbox() { return inbox.filter(m => m.t !== 'self-state' && m.t !== 'watch-pass' && m.t !== 'tour-invites' && m.t !== 'challenge-teams'); }, closed: () => closed, send: (m: unknown) => ws.send(JSON.stringify(m)) };
     if (as) s.send({ t: 'hello', pass: await pass(as) });
     return s;
   };

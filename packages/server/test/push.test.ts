@@ -2,7 +2,7 @@ import { defaultPushSettings, type PushPayload, type PushSettings } from '@wobbl
 import { COMPLETE_LANGS } from '@wobble/shared/languages';
 import { describe, expect, it, vi } from 'vitest';
 import { createPush, isQuiet, payloadOf, secondsToQuiet, PUSH_HOST_MS, PUSH_INVITE_PAUSE_MS, PUSH_INVITES_PER_HOUR, PUSH_INVITES_PER_PAIR_HOUR, PUSH_READY_PER_ROOM, PUSH_READY_WAIT_MS, PUSH_PARALLEL, PUSH_QUEUE_MAX, type PushNote } from '../src/push';
-import { PUSH_COPY } from '../src/push-copy';
+import { PUSH_COPY, PUSH_TEAM_INVITE } from '../src/push-copy';
 import { memoryPushStore } from '../src/push-store';
 import type { PushResult, PushSendOptions, PushTarget } from '../src/web-push';
 
@@ -196,6 +196,8 @@ describe('3210 push rules', () => {
 
   it('has a short text for every type in every language', () => {
     expect(Object.keys(PUSH_COPY).sort()).toEqual([...COMPLETE_LANGS].sort());
+    expect(Object.keys(PUSH_TEAM_INVITE).sort()).toEqual([...COMPLETE_LANGS].sort());
+    for (const lang of COMPLETE_LANGS) expect(payloadOf(lang, { type: 'invite', name: 'Mia', path: '/', team: true }).body).toContain('Mia');
     for (const lang of COMPLETE_LANGS) {
       expect(Object.keys(PUSH_COPY[lang]).sort()).toEqual(Object.keys(PUSH_COPY.en).sort());
       for (const [type, [title, body]] of Object.entries(PUSH_COPY[lang])) {

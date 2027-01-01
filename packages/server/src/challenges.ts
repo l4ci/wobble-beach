@@ -1,4 +1,4 @@
-import { CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, isChallengeRulesCode, isStandardChallengeRulesCode, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
+import { CHALLENGE_AWAY_TIMEOUT_MS, CHALLENGE_RESERVATION_MS, CHALLENGE_SENDS_PER_MINUTE, CHALLENGE_TIMEOUT_MS, decodeTeamChallenge, isChallengeSendCode, isStandardChallengeRulesCode, type ChallengeClientMsg, type ChallengeServerMsg } from '@wobble/shared';
 import type { PresenceConnection } from './presence';
 import type { Rooms } from './rooms';
 
@@ -51,9 +51,13 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
       if (live.length) sends.set(id, live); else sends.delete(id);
     }
   };
+  /** An invitation to two against two reaches only the tabs that read it (#3248). */
+  const reads = (c: PresenceConnection, rules: string | undefined): boolean => !!c.team || !decodeTeamChallenge(rules);
   const offer = (p: Pending, c: PresenceConnection): void => c.send({ t: 'challenge-offer', id: p.id, publicId: peer(p.from)!.publicId, expiresAt: p.expiresAt, serverTime: now(), ...(p.rules === undefined || isStandardChallengeRulesCode(p.rules) ? {} : { rules: p.rules }) });
-  const refusal = (id: string, target: string, away?: boolean): 'unavailable' | 'pending' | 'busy' | undefined => {
+  const refusal = (id: string, target: string, rules: string | undefined, away?: boolean): 'unavailable' | 'pending' | 'busy' | undefined => {
     if (eligible(id, target, away)) return 'unavailable';
+    // Every open tab of the friend runs a game from before two against two: nobody there could answer.
+    if (!away && !peer(target)?.connections.some(c => reads(c, rules))) return 'unavailable';
     for (const p of pending.values()) if ((p.from === id && p.to === target) || (p.from === target && p.to === id)) return 'pending';
     // The sender's own unclaimed room must not read as the friend being busy: `unavailable` is a reason every client version already shows neutrally.
     if (occupied.has(id) || rooms.hasChallengeReservation(id)) return 'unavailable';
@@ -68,9 +72,9 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     if (!peer(id)?.connections.includes(conn)) return;
     if (msg.t === 'challenge-send') {
       const target = away?.account ?? account(msg.publicId);
-      const reason = !target || target === id ? 'unavailable' : refusal(id, target, !!away);
+      const reason = !target || target === id ? 'unavailable' : refusal(id, target, msg.rules, !!away);
       if (reason || !target) { conn.send({ t: 'challenge-error', reason: reason ?? 'unavailable' }); return; }
-      const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)?.connections ?? []], expiresAt: now() + (away ? CHALLENGE_AWAY_TIMEOUT_MS : CHALLENGE_TIMEOUT_MS), ...(msg.rules === undefined ? {} : { rules: msg.rules }), ...(away ? { away: true as const } : {}) };
+      const p: Pending = { id: newId(), from: id, to: target, sender: conn, receivers: [...peer(target)?.connections ?? []].filter(c => reads(c, msg.rules)), expiresAt: now() + (away ? CHALLENGE_AWAY_TIMEOUT_MS : CHALLENGE_TIMEOUT_MS), ...(msg.rules === undefined ? {} : { rules: msg.rules }), ...(away ? { away: true as const } : {}) };
       pending.set(p.id, p);
       conn.send({ t: 'challenge-pending', id: p.id, publicId: msg.publicId, expiresAt: p.expiresAt, serverTime: now() });
       for (const c of p.receivers) offer(p, c);
@@ -114,11 +118,11 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     let expected: Pending | undefined;
     if (msg.t === 'challenge-send') {
       if (!charged && !charge(id, conn)) return null;
-      if (msg.rules !== undefined && !isChallengeRulesCode(msg.rules)) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
+      if (msg.rules !== undefined && !isChallengeSendCode(msg.rules)) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
       msg = { ...msg };
       target = away?.account ?? account(msg.publicId);
       if (!target || target === id) { conn.send({ t: 'challenge-error', reason: 'unavailable' }); return null; }
-      const reason = refusal(id, target, !!away);
+      const reason = refusal(id, target, msg.rules, !!away);
       if (reason) { conn.send({ t: 'challenge-error', reason }); return null; }
     } else {
       expected = pending.get(msg.id);
@@ -165,7 +169,7 @@ export function createChallenges({ now, newId, rooms, peer, account, eligible }:
     /** A socket of `id` opened: an invite that waits for this player is offered on it. */
     arrived(id: string, conn: PresenceConnection): void {
       sweep();
-      for (const p of pending.values()) if (p.away && p.to === id && !p.receivers.includes(conn)) { p.receivers.push(conn); offer(p, conn); }
+      for (const p of pending.values()) if (p.away && p.to === id && !p.receivers.includes(conn) && reads(conn, p.rules)) { p.receivers.push(conn); offer(p, conn); }
     },
   };
 }

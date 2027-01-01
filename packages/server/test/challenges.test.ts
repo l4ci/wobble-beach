@@ -426,3 +426,47 @@ describe('friend challenges', () => {
   });
 
 });
+
+describe('3248 invitations to two against two', () => {
+  const RULES = '3201';
+  /** A tab of `b` whose hello said it reads such an offer. */
+  const current = (w: ReturnType<typeof setup>, key = 'b-new') => {
+    const got: PresenceServerMsg[] = [];
+    const tab = { got, team: true, send: (msg: PresenceServerMsg) => { got.push(msg); } };
+    w.tabs[key] = tab;
+    w.presence.connect({ accountId: 'b', publicId: 'b'.repeat(22), showStatus: true, friends: ['a', 'c'] }, tab);
+    return tab;
+  };
+  const send = (w: ReturnType<typeof setup>) => w.action('a', { t: 'challenge-send', publicId: 'b'.repeat(22), rules: RULES });
+
+  it('offers it to the tabs that read it and to no older one', () => {
+    const w = setup(); current(w); send(w);
+    expect(w.offer('b-new').rules).toBe(RULES);
+    expect(w.messages('b')).toEqual([]);
+    w.action('b', { t: 'challenge-answer', id: w.offer('b-new').id, accept: true });
+    expect(w.messages('a').map(m => m.t)).toEqual(['challenge-pending']);
+    w.action('b', { t: 'challenge-answer', id: w.offer('b-new').id, accept: true }, 'b-new');
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-accepted');
+    expect(w.messages('b')).toEqual([]);
+  });
+
+  it('answers the sender at once when the friend has only an older game open', () => {
+    const w = setup(); send(w);
+    expect(w.messages('a')).toEqual([{ t: 'challenge-error', reason: 'unavailable' }]);
+    expect(w.messages('b')).toEqual([]);
+    w.send();
+    expect(w.messages('a').at(-1)?.t).toBe('challenge-pending');
+  });
+
+  it('offers a waiting invitation to a tab that arrives only when that tab reads it', () => {
+    const w = setup();
+    w.presence.disconnect('b', w.tabs.b!);
+    let messages = 0;
+    w.presence.prepareChallenge('a', w.tabs.a!, { t: 'challenge-send', publicId: 'b'.repeat(22), rules: RULES }, { account: 'b', send: () => { messages++; } })!.complete(true);
+    expect(messages).toBe(1);
+    const old = w.add('b', 'b-old', ['a', 'c']);
+    expect(old.got.filter(m => m.t === 'challenge-offer')).toEqual([]);
+    current(w);
+    expect(w.offer('b-new').rules).toBe(RULES);
+  });
+});

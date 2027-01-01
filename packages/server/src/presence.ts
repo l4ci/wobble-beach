@@ -27,6 +27,8 @@ export interface PresenceConnection {
   send(msg: PresenceServerMsg): void;
   /** Ends the socket (account deletion); absent in tests that only read messages. */
   close?(): void;
+  /** What its `hello` said: this tab reads an invitation to two against two (#3248). */
+  team?: boolean;
 }
 
 export interface PresenceOptions {
