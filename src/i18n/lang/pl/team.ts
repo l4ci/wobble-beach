@@ -12,7 +12,6 @@ export const plTeam = {
   'team.online.here': '{name} już tu jest',
   'team.online.lead': 'Dotknij miejsca, aby tam grać.',
   'team.online.gone': 'Druga osoba opuściła pokój.',
-  'team.online.qr': 'Kod QR',
   'team.online.left': 'Druga osoba wyszła. Mecz kończy się bez zwycięzcy.',
   'team.online.gaveUp': 'Mecz poddany. Kończy się bez zwycięzcy.',
   'team.online.afk': 'Ktoś był zbyt długo nieobecny. Mecz kończy się bez zwycięzcy.',

@@ -1615,12 +1615,11 @@ test.describe('online duel in the app', () => {
       // Retrying the search must also keep the quick-room code out of the address bar.
       await quick(a.page);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
-      await expect(a.page.locator('#os-share')).toBeHidden();
+      await expect(a.page.locator('#os-copy')).toBeHidden();
       await expect(a.page.locator('#os-bot')).toBeHidden();
       await waitForAlternatives(a.page);
-      await expect(a.page.locator('#os-share')).toBeVisible();
+      await expect(a.page.locator('#os-copy')).toBeVisible();
       await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
-      await expect(a.page.locator('#os-url')).toBeHidden();
       const sharedCode = (await a.page.locator('#os-code').textContent())!;
       await a.page.evaluate(() => {
         Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
@@ -1628,7 +1627,7 @@ test.describe('online duel in the app', () => {
           (window as unknown as { __quickSharedLink: string }).__quickSharedLink = url;
         } } });
       });
-      await a.page.click('#os-share');
+      await a.page.click('#os-copy');
       await expect.poll(() => a.page.evaluate(() => (window as unknown as { __quickSharedLink?: string }).__quickSharedLink)).toContain(`?room=${sharedCode}`);
       expect(new URL(a.page.url()).searchParams.has('room')).toBe(false);
 
@@ -1660,7 +1659,7 @@ test.describe('online duel in the app', () => {
       test.setTimeout(150_000);
       const a = await openSkippable(browser, 'Anna', 0);
       await quick(a.page);
-      await waitForAlternatives(a.page, '#os-share');
+      await waitForAlternatives(a.page, '#os-copy');
       const code = (await a.page.locator('#os-code').textContent())!;
 
       const { page, errors } = await openPage(browser);
@@ -1956,12 +1955,15 @@ test('a host waiting in a code room shows the QR code of exactly the room link, 
   await host.page.click('#ol-create');
   await expect(host.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
   const code = (await host.page.locator('#os-code').textContent())!;
+  // #3249: the QR code opens from its button; there is no link field.
+  await expect(host.page.locator('#os-qr svg')).toHaveCount(0);
+  await host.page.click('#os-qr-open');
   await expect(host.page.locator('#os-qr svg[role="img"]')).toBeVisible();
-  const link = await host.page.locator('#os-url-box').inputValue();
+  const link = (await host.page.locator('#os-qr').getAttribute('data-qr-link'))!;
   expect(new URL(link).searchParams.get('room')).toBe(code);
   await expect(host.page.locator('#os-qr')).toHaveAttribute('data-qr-link', link);
   await expect(host.page.locator('#os-qr svg')).toHaveAttribute('aria-label', /QR-Code/);
-  // The drawn modules are the encoding of the link in the box, byte for byte (a phone scan itself is not tested here).
+  // The drawn modules are the encoding of the room link, byte for byte (a phone scan itself is not tested here).
   expect(await drawnQr(host.page)).toEqual(encodeQr(link).rows.map(r => r.map(d => (d ? '1' : '0')).join('')));
   expect([...hosts]).toEqual([new URL(host.page.url()).hostname]);
   expect(host.errors).toEqual([]);

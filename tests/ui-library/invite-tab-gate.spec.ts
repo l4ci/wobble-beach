@@ -27,5 +27,5 @@ for (const id of ['profile-invite-signed-out', 'profile-invite-purist']) {
 test('2227 profile-invite: the invite shows where the case sets a referral view', async ({ page }) => {
   await openCase(page, 'profile-invite', { frame: true });
   await expect(page.locator('#fr-invite')).toBeVisible();
-  await expect(page.locator('#fr-ref-url-box')).toBeVisible();
+  await expect(page.locator('#fr-ref-invite-label')).toBeVisible();
 });

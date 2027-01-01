@@ -1,0 +1,11 @@
+/* The invitation row (#3249): code or link name, then Copy, QR code and Share as icon buttons. Loaded with src/ui/components/invite-row.ts. */
+.invite-row{display:flex;align-items:center;gap:8px;align-self:stretch;box-sizing:border-box;padding-top:10px;border-top:2px dashed var(--panel-line);text-align:left}
+.invite-row[hidden]{display:none}
+.invite-label{flex:1 1 0;min-width:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.invite-code{font:400 22px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:2px;vertical-align:-2px;white-space:nowrap;user-select:all}
+.invite-acts{display:flex;flex:none;gap:8px}
+/* The control height of the menu; under a finger touch-hit.css grows the hit area to 44 px. */
+.invite-row .invite-btn{display:grid;place-items:center;flex:none;width:var(--ctl-h);height:var(--ctl-h);min-width:0;padding:0}
+:is(.menu-style,.board) .invite-row .invite-btn{--ctl-h:var(--menu-ctl-h)}
+.invite-row .invite-btn[hidden]{display:none}
+.invite-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
