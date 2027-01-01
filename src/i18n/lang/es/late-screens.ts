@@ -328,6 +328,7 @@ export const esLateScreens = {
   'screens.ach.filterProgress': 'En progreso',
   'screens.ach.filterLocked': 'Bloqueados o sin descubrir',
   'screens.ach.filterEmpty': 'Aún no hay logros aquí.',
+  "screens.ach.claimAll": "Cobrar todo: {n} {n|recompensa|recompensas}",
   'screens.shop.new': 'Novedades',
   'screens.shop.sets': 'Conjuntos',
   'screens.shop.setPrice': '{price} en lugar de {full}',

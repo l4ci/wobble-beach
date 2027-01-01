@@ -38,6 +38,7 @@ export const obligations: readonly Obligation[] = [
   at('src/ui/screens/defs.ts', 'screen:m-quests-screen', 'quest screen card', ['open'], ['quests-daily-open-mobile', 'quests-pause']),
   at(`${U}quests.ts`, 'state:QuestsFrom.menu', 'quest menu origin', ['open'], ['quests-daily-open-mobile']),
   at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
+  at(`${U}quests.ts`, 'control:button#quest-play', 'opens the Play panel, not over a paused match (#3255)', ['today'], ['goals-tabs']),
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
   at(`${C}quests.ts`, 'control:button.quest-hit', 'quest row that opens its help', ['closed', 'open'], [...QUEST_HELP_CASES]),
   at(`${C}quest-help.ts`, 'ui-module', 'quest help panel content', ['closed', 'open'], [...QUEST_HELP_CASES]),

@@ -300,6 +300,7 @@ const questCases: LibraryCase[] = [
       { state: 'opens-on-gold', selector: '#goals-tab-weekly[aria-selected="true"][aria-label] .tab-count', text: '1', absent: '#goals-tab-daily .tab-count' },
       { state: 'achievements', selector: '#goals-ach:not([hidden]) .achr.claimable', also: '#goals-tab-ach[aria-selected="true"] .tab-count', absent: '#quest-content:not([hidden])', act: () => click('#goals-tab-ach') },
       { state: 'today', selector: '#goals-tab-daily[aria-selected="true"]', also: '#quest-content [data-quest-period="daily"]', absent: '#goals-ach:not([hidden])', act: () => click('#goals-tab-daily') },
+      { state: 'today', selector: '#goals-foot #quest-play:not([hidden])', also: '#quest-content .quest-sum-pic canvas.beach-back[data-ready]' },
     ],
     mount: fixture => mount(fixture, 'daily', 'goals-tabs', true),
   },
