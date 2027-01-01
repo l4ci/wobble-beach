@@ -10,7 +10,7 @@ export type ScreenShape = typeof SCREEN_SHAPES[number];
 
 export interface TouchPlace {
   h: 'l' | 'r'; v: 't' | 'b';
-  /** CSS px from the corner to the centre. */
+  /** CSS px from the corner to the centre; `x` from the right edge is negative in the free strip. */
   x: number; y: number;
   /** Size and visibility in percent. */
   s: number; o: number;
@@ -30,22 +30,38 @@ export interface Insets { l: number; r: number; t: number; b: number }
 export interface Screen { w: number; h: number; inset: Insets }
 export const screenShape = (w: number, h: number): ScreenShape => h >= w ? 'portrait' : 'landscape';
 
+/**
+ * The free strip under the system bar on the front display of the iPhone Duo (#3264): an upright screen with a wide inset
+ * on the right only. Taps arrive in the strip from about 256 px down, so nothing to tap stands above `STRIP_TOP`.
+ */
+export const STRIP_TOP = 260;
+export const hasStrip = ({ w, h, inset }: Screen): boolean => h >= w && inset.r >= 60 && inset.t < 20 && inset.l === 0;
+
 const within = (v: number, lo: number, hi: number): number => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
 
-/** Keeps a centre inside the safe area for a box of this size. */
-function clampCentre(x: number, y: number, w: number, h: number, { w: sw, h: sh, inset }: Screen): { x: number; y: number } {
-  return { x: within(x, inset.l + w / 2 + EDGE, sw - inset.r - w / 2 - EDGE), y: within(y, inset.t + h / 2 + EDGE, sh - inset.b - h / 2 - EDGE) };
+/**
+ * Keeps a centre inside the safe area for a box of this size. With the free strip, every control but the reaction button
+ * may also stand in it, below `STRIP_TOP`; one dragged in higher goes beside or under the blocked part, whichever is nearer.
+ */
+function clampCentre(control: TouchControl, x: number, y: number, w: number, h: number, screen: Screen): { x: number; y: number } {
+  const { w: sw, h: sh, inset } = screen, left = inset.l + w / 2 + EDGE, bottom = sh - inset.b - h / 2 - EDGE;
+  const beside = { x: within(x, left, sw - inset.r - w / 2 - EDGE), y: within(y, inset.t + h / 2 + EDGE, bottom) };
+  if (control === 'react' || !hasStrip(screen)) return beside;
+  const into = within(x, left, sw - w / 2 - EDGE), low = STRIP_TOP + h / 2;
+  if (into <= beside.x) return beside;
+  if (beside.y >= low) return { x: into, y: beside.y };
+  return low <= bottom && low - beside.y < into - beside.x ? { x: into, y: low } : beside;
 }
 
 /** Centre of a placed control on this screen, clamped into it. */
 export function placeCentre(control: TouchControl, p: TouchPlace, screen: Screen): { x: number; y: number } {
   const [w, h] = TOUCH_BASE[control], k = p.s / 100, { inset } = screen;
-  return clampCentre(p.h === 'l' ? inset.l + p.x : screen.w - inset.r - p.x, p.v === 't' ? inset.t + p.y : screen.h - inset.b - p.y, w * k, h * k, screen);
+  return clampCentre(control, p.h === 'l' ? inset.l + p.x : screen.w - inset.r - p.x, p.v === 't' ? inset.t + p.y : screen.h - inset.b - p.y, w * k, h * k, screen);
 }
 
 /** The place of a control whose centre was put at `x`, `y`: distances to the nearest corner. */
 export function placeAt(control: TouchControl, x: number, y: number, s: number, o: number, screen: Screen): TouchPlace {
-  const [bw, bh] = TOUCH_BASE[control], { w, h, inset } = screen, c = clampCentre(x, y, bw * s / 100, bh * s / 100, screen);
+  const [bw, bh] = TOUCH_BASE[control], { w, h, inset } = screen, c = clampCentre(control, x, y, bw * s / 100, bh * s / 100, screen);
   const left = c.x < w / 2, top = c.y < h / 2;
   return { h: left ? 'l' : 'r', v: top ? 't' : 'b', x: left ? c.x - inset.l : w - inset.r - c.x, y: top ? c.y - inset.t : h - inset.b - c.y, s, o };
 }

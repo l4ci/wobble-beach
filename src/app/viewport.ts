@@ -1,4 +1,6 @@
+import { hasStrip, STRIP_TOP } from '../config/touch-layout';
 import { uiScale } from '../config/ui-scale';
+import { readInsets } from '../input/touch-places';
 import { readViewportMetrics, type ViewportMetrics } from '../render/view';
 
 /** Firefox before 126 has no CSS `zoom`: the menu keeps factor 1 there, and so must every length divided by the factor (#2723). */
@@ -43,6 +45,13 @@ function showField(field: Element): void {
   field.scrollIntoView({ block: 'nearest' });
 }
 
+/** Marks the screen with the free strip beside the iPhone Duo bar (#3264); the style sheets read only this class. */
+function markStrip(): void {
+  const root = document.documentElement, on = hasStrip({ w: innerWidth, h: innerHeight, inset: readInsets() });
+  root.classList.toggle('duo-strip', on);
+  if (on) root.style.setProperty('--strip-top', `${STRIP_TOP}px`);
+}
+
 /** Keep all fixed app descendants in one visible-viewport containing block. */
 export function attachViewport(resize: () => void): () => void {
   const visible = typeof visualViewport === 'undefined' ? null : visualViewport;
@@ -55,6 +64,7 @@ export function attachViewport(resize: () => void): () => void {
     const next = readViewportMetrics();
     // Rotation can briefly report zero dimensions. Keep the last usable surface until a later event.
     if (!next) return;
+    markStrip();
     const dimensionsChanged = !previous || next.width !== previous.width || next.height !== previous.height || next.dpr !== previous.dpr;
     // A shorter visual viewport keeps legacy vh anchors tied to the taller layout viewport.
     // Ignore subpixel rounding so normal viewport styling remains unchanged.

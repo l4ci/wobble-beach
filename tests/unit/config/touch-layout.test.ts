@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanceTo, pickTarget, placeAt, placeCentre, screenShape, tooClose, type Screen, type Target } from '../../../src/config/touch-layout';
+import { distanceTo, hasStrip, pickTarget, placeAt, placeCentre, screenShape, STRIP_TOP, tooClose, type Screen, type Target } from '../../../src/config/touch-layout';
 
 const screen: Screen = { w: 844, h: 390, inset: { l: 47, r: 47, t: 0, b: 21 } };
 const place = { h: 'l', v: 'b', x: 100, y: 100, s: 100, o: 100 } as const;
@@ -57,5 +57,40 @@ describe('overlap of two controls (#3247)', () => {
   it('lets a button stand in a free corner of the cross, not on an arm', () => {
     expect(tooClose(cross, round(112, 112, 48))).toBe(false);
     expect(tooClose(cross, round(54, 140, 48))).toBe(true);
+  });
+});
+
+describe('the free strip of the iPhone Duo (#3264)', () => {
+  const duo: Screen = { w: 466, h: 678, inset: { l: 0, r: 84, t: 0, b: 34 } };
+  const at = (inset: Partial<Screen['inset']>, size: Partial<Screen> = {}): Screen => ({ ...duo, ...size, inset: { ...duo.inset, ...inset } });
+
+  it('is an upright screen with a wide right inset only', () => {
+    expect(hasStrip(duo)).toBe(true);
+    expect(hasStrip(at({ r: 60, t: 19 }))).toBe(true);
+    for (const other of [at({ r: 59 }), at({ t: 20 }), at({ l: 1 }), at({}, { w: 678, h: 466 }), at({ r: 0 }, { w: 393, h: 740 }), at({ l: 47, r: 47 }, { w: 844, h: 390 })]) expect(hasStrip(other)).toBe(false);
+  });
+
+  /** A jump button (90 px) dragged to `x`, `y`. */
+  const drop = (x: number, y: number, screen = duo) => placeCentre('jump', placeAt('jump', x, y, 100, 100, screen), screen);
+
+  it('lets a control into the strip below the system bar', () => {
+    expect(drop(460, 400)).toEqual({ x: 417, y: 400 });
+    expect(drop(417, STRIP_TOP + 45)).toEqual({ x: 417, y: 305 });
+    expect(placeAt('jump', 417, 400, 100, 100, duo)).toMatchObject({ h: 'r', x: -35 });
+  });
+
+  it('keeps a control out of the blocked part: under it or beside it, whichever is nearer', () => {
+    expect(drop(417, 270)).toEqual({ x: 417, y: 305 });
+    expect(drop(350, 200)).toEqual({ x: 333, y: 200 });
+    expect(drop(460, 20)).toEqual({ x: 333, y: 49 });
+  });
+
+  it('keeps the reaction button beside the strip', () => {
+    expect(placeCentre('react', placeAt('react', 460, 400, 100, 100, duo), duo)).toEqual({ x: 354, y: 400 });
+  });
+
+  it('leaves a saved place and every other screen as they are', () => {
+    expect(placeCentre('jump', { h: 'r', v: 'b', x: 60, y: 70, s: 100, o: 100 }, duo)).toEqual({ x: 322, y: 574 });
+    expect(drop(460, 400, at({ t: 47 }))).toEqual({ x: 333, y: 400 });
   });
 });

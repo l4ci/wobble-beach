@@ -4,6 +4,8 @@
 .crouchbtn.show{display:grid}
 .crouchbtn.two{--s:58px}
 .crouchbtn.left{right:auto;left:max(14px,calc(env(safe-area-inset-left) + 10px))}
+/* The free strip of the iPhone Duo (#3264); `:where` keeps the place of `.touch-places` further down stronger. */
+:where(.duo-strip) .crouchbtn:not(.left){right:14px}
 .crouchbtn.pressed{background:rgba(29,35,64,.7);transform:scale(.94)}
 .crouchbtn svg{width:62%;height:62%;pointer-events:none}
 @media (max-height:340px){.crouchbtn,.crouchbtn.two{--s:54px;right:max(8px,env(safe-area-inset-right));bottom:10px}.crouchbtn.left{right:auto;left:max(8px,env(safe-area-inset-left))}}

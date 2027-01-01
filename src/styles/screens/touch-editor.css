@@ -29,10 +29,14 @@
 .te-trybar p{margin:0}
 #m-touch.te-trying .te-trybar{display:flex}
 #m-touch.te-trying .te-bar,#m-touch.te-trying .te-menu{display:none}
+/* The iPhone Duo (#3264): the bars stay beside the system bar, with their buttons. */
+.duo-strip .te-bar,.duo-strip .te-trybar{left:calc(50% - env(safe-area-inset-right) / 2)}
 /* Upright the bar stands below the score, over the full width. */
 @media (orientation:portrait){
   .te-bar{top:calc(126px + env(safe-area-inset-top));width:calc(100% - 20px)}
   .te-trybar{top:calc(126px + env(safe-area-inset-top));max-width:calc(100% - 20px)}
+  .duo-strip .te-bar{width:calc(100% - 20px - env(safe-area-inset-right))}
+  .duo-strip .te-trybar{max-width:calc(100% - 20px - env(safe-area-inset-right))}
 }
 #te-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;width:max-content;max-width:84%;padding:9px 14px;border-radius:12px;background:var(--ink);color:#fff;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 #te-toast.on{opacity:1}
