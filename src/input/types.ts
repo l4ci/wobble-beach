@@ -1,3 +1,5 @@
+import type { TouchLayout } from '../config/touch-layout';
+import type { ControlHit } from './pointer-model';
 import type { DeviceEnv } from './devices';
 import type { AttachMoves, MovesInput } from './moves-port';
 import type { PadInfo, PadState } from './gamepad';
@@ -46,6 +48,8 @@ export interface InputHost {
   touchJump(): TouchJump;
   /** Touch layout (#344): fixed stick / auto-hide; read live */
   touchLayout(): { fixed: boolean; autoHide: boolean };
+  /** Own places of the controls on this device; absent: the standard places. */
+  touchPlaces?(): TouchLayout;
   /** Device-wide tilt sensitivity, read live on every poll. */
   tiltSensitivity(): number;
   /** Rebound controls (#838); read live on every key event and pad poll. */
@@ -93,9 +97,26 @@ export interface SceneClick {
   menu?: boolean;
 }
 
-export interface Side { stickId: number | null; ox: number; oy: number; jumpArmed: boolean; stickHeld: boolean; extra: Set<number | string>; downT: number; downX: number; downY: number; moved: boolean; dragId: number | null }
+export interface Side {
+  /** The held control is the cross (#3247), at size `k`, with these arrows up or down. */
+  cross?: boolean; k?: number; down?: boolean;
+  /** Counts the presses of the down arrow that may dive, so one more than before is a new one. */
+  downs?: number;
+  stickId: number | null; ox: number; oy: number; jumpArmed: boolean; stickHeld: boolean; extra: Set<number | string>; downT: number; downX: number; downY: number; moved: boolean; dragId: number | null }
 export function mkSide(): Side { return { stickId: null, ox: 0, oy: 0, jumpArmed: true, stickHeld: false, extra: new Set(), downT: 0, downX: 0, downY: 0, moved: false, dragId: null }; }
 
+/** Where a tap counts and where the controls stand (#3247), see `touch-places.ts`. */
+export type TouchOwner = 'move' | 'jump' | 'crouch' | 'react';
+export interface TouchPlaces {
+  /** Only a control itself takes a tap. */
+  active(): boolean;
+  /** The control at a point in client px; undefined while the wide areas apply. */
+  hit(x: number, y: number): ControlHit | undefined;
+  /** The same with Crouch and Reactions: the control a tap belongs to. */
+  owner(x: number, y: number): TouchOwner | null | undefined;
+  /** Puts the saved places on the controls; cheap when nothing changed. */
+  sync(): void;
+}
 // Shared state of the input modules
 export interface InputCore {
   host: InputHost;
@@ -112,6 +133,8 @@ export interface InputCore {
   jumpBtn?: HTMLElement | null;
   /** Controls of the playtest moves (#2982), once a playtest installed them. */
   moves?: MovesInput;
+  /** Absent in test fakes. */
+  places?: TouchPlaces;
 }
 
 export interface InputApi {

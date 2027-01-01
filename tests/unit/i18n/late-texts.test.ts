@@ -34,7 +34,7 @@ const START = reached(ROOTS);
 /** The start, and the code that loads later without being a late screen: nothing makes it wait for the late texts. */
 const LATER = ['src/app/game-view.ts', 'src/app/online-match-code.ts', 'src/app/online-connection.ts', 'src/render/mode-scenes.ts', 'src/render/beach-picture.ts', 'src/data/news-text.ts', 'src/render/arenas/index.ts'];
 /** Late code that is no screen, but waits for the late texts like one (`app/wire/online.ts`, `app/wiring.ts`, `app/wire/push.ts`), brings a late screen (`app/feedback.ts`), or is asked for by one that is mounted (`app/admin-feedback.ts`). */
-const WAITS = ['src/ui/components/room-friends.ts', 'src/app/feedback.ts', 'src/app/rating-ask-card.ts', 'src/app/admin-feedback.ts', 'src/ui/components/online-return-texts.ts', 'src/ui/components/tour-offer.ts', 'src/ui/components/push-offer.ts'];
+const WAITS = ['src/ui/components/room-friends.ts', 'src/app/feedback.ts', 'src/app/touch-editor.ts', 'src/app/rating-ask-card.ts', 'src/app/admin-feedback.ts', 'src/ui/components/online-return-texts.ts', 'src/ui/components/tour-offer.ts', 'src/ui/components/push-offer.ts'];
 /** The admin screens (`app/wire/screens.ts`) and what a mounted one asks for (`app/admin-feedback.ts`): they alone wait for the admin texts (#3129). */
 const ADMIN_SCREENS = /^src\/(ui\/screens\/admin(-[\w-]+)?|app\/admin-feedback)\.ts$/;
 /** Everything a player can reach without them, late screens included. */
@@ -110,7 +110,7 @@ it('keeps the styles of late screens out of the start, and no code without a wai
   const code = [...NO_WAIT].filter(([file]) => !file.startsWith('src/i18n/lang/')).map(([, text]) => text).concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
   const inUse = (name: string): boolean => new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(code);
   const shown = late.flatMap(file => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)]
-    .map(m => m[1].trim()).filter(selector => !selector.startsWith('@') && !/#m-(leaderboard|friends|watch|career|admin|replay-viewer)\b/.test(selector))
+    .map(m => m[1].trim()).filter(selector => !selector.startsWith('@') && !/#m-(leaderboard|friends|watch|career|admin|replay-viewer|touch)\b/.test(selector))
     // `you` marks the own row of a ranking; the start names it for other things. `#replay-toggle` stands in the replay viewer.
     .filter(selector => selector !== '.you small' && !selector.startsWith('#replay-toggle'))
     .filter(selector => (selector.match(/[.#][a-z][\w-]*/gi) ?? []).every(inUse)).map(selector => `${file}: ${selector}`));

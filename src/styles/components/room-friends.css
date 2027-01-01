@@ -6,14 +6,9 @@
 #m-online-status.with-friends > #os-friends{flex:1 1 0;align-self:stretch;min-height:104px;overflow-y:auto;text-align:left}
 #m-online-status.with-friends > #os-friends[hidden]{display:none}
 #os-friends .section-head.fr-head{margin-top:4px}
-#os-friends .lb-who small{white-space:normal}
 #os-friends .fr-status{text-align:center}
 #os-friends .empty-state .btn{align-self:center}
 #os-friends .lb-list{width:100%;max-width:520px;margin-inline:auto}
-/* A room shows who can come, not their record: the level gives its place to the name. */
-#os-friends .fr-level{display:none}
-#os-friends .btn:disabled{opacity:.5;cursor:default}
-#os-friends .btn.primary:not(:disabled){background:linear-gradient(#fff09a,var(--sun))}
 /* A phone held upright: both halves of the court side by side and low, so the list has its room. */
 @media (max-width:639px){
   .with-friends .tm-lead{display:none}

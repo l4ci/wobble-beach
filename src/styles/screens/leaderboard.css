@@ -76,8 +76,13 @@
   .lb-board .lb-row{flex:none;grid-template-columns:34px 1.6em minmax(0,1fr) auto;box-sizing:border-box;min-height:40px;padding:4px 14px 4px 6px;font-size:16px}
   .lb-board .lb-row.you{border:0;box-shadow:inset 0 0 0 2px var(--ink)}
   .lb-board .lb-name{display:block;font-size:inherit;line-height:1.2}
+  .lb-who{min-width:0}
   .lb-who small{display:block;font-size:12px;font-weight:600;color:var(--text-hint)}
   .lb-row.you .lb-who small{color:inherit}
+  /* A row's buttons (#3253): round icons; the words stay as the name of the button. */
+  .lb-row .btn.row-btn{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:9px;border-radius:50%}
+  .row-btn > :is(svg,.icon){display:block;width:22px;height:22px}
+  .row-btn-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .lb-rank{position:relative;top:2px;text-align:right;font:400 18px/1 var(--digits,"Luckiest Guy",Impact,sans-serif)}
   .lb-rating{text-align:right;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
   /* Medals (#2818): tied players without a step lead the list with the medal of their rank. */

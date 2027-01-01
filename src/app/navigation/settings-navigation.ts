@@ -109,7 +109,7 @@ export function createSettingsNavigation(d: SettingsNavigationDeps) {
       const s = d.state();
       if (!valid(target, s)) { yieldCurrent(); return; }
       // The zoom bar (#1559) replaces the Settings card only while the player adjusts the court: the editor and its Back target stay.
-      if (!s.menuVisible || (s.visibleScreen !== 'm-settings' && s.visibleScreen !== 'm-profile' && s.visibleScreen !== 'm-zoom')) { d.settings.clear(); return; }
+      if (!s.menuVisible || (s.visibleScreen !== 'm-settings' && s.visibleScreen !== 'm-profile' && s.visibleScreen !== 'm-zoom' && s.visibleScreen !== 'm-touch')) { d.settings.clear(); return; }
       bindPendingRoom(target, s);
     },
   };

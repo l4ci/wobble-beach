@@ -8,6 +8,7 @@ import type { ReferralUi } from '../contracts/referral';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
 import { emptyState, paintEmptyStates, type EmptyScene } from '../components/empty-state';
+import { rowButton, ROW_ICONS } from '../components/player-row';
 import { friendActionHtml, friendRefusalText } from '../components/friend-action';
 import { createPlayerSearch, type PlayerSearchView } from '../components/player-search';
 import { dismissStack } from '../dismiss-stack';
@@ -41,17 +42,19 @@ const FAILED_READ: ReadonlySet<string> = new Set(['error', 'unavailable', 'rate-
 
 export type FriendsTab = 'friends' | 'requests' | 'invite';
 
-/** One row action; its stable id lets a dialog restore this same action after a row redraw. */
-const actButton = (act: string, id: string, key: TextKey, pending: boolean, cls = ''): string => {
-  const buttonId = `fr-${act}-${id}`;
-  return `<button class="btn${cls} fr-btn" id="${buttonId}" type="button" data-act="${act}" data-id="${id}"${pending ? ' disabled' : ''}>${esc(t(key))}</button>`;
-};
+/** The removal question keeps its words. */
+const askButton = (act: string, id: string, key: TextKey, pending: boolean, cls = ''): string =>
+  `<button class="btn${cls} fr-btn" id="fr-${act}-${id}" type="button" data-act="${act}" data-id="${id}"${pending ? ' disabled' : ''}>${esc(t(key))}</button>`;
+
+/** One action on a request, as an icon; its stable id lets a dialog restore this same action after a row redraw. */
+const actButton = (act: 'accept' | 'decline' | 'withdraw', id: string, key: TextKey, pending: boolean, cls = ''): string =>
+  rowButton(ROW_ICONS[act === 'accept' ? 'accept' : 'remove'], t(key), `${cls} fr-btn`, `id="fr-${act}-${id}" data-act="${act}" data-id="${id}"${pending ? ' disabled' : ''}`);
 
 const DOTS_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>';
 
-/** The main action of a friend's row (#2987): its coloured icon, then its text. */
+/** The main action of a friend's row (#2987): its coloured icon; the words are its name and hint. */
 const mainButton = (act: 'challenge' | 'watch', id: string, key: TextKey, disabled = false): string =>
-  `<button class="btn primary fr-main" id="fr-${act}-${id}" type="button"${act === 'challenge' ? ' aria-haspopup="dialog"' : ''} data-act="${act}" data-id="${id}"${disabled ? ' disabled' : ''}>${icon(`action:${act}`, actionIcons)}<span>${esc(t(key))}</span></button>`;
+  rowButton(icon(`action:${act}`, actionIcons), t(key), ' primary fr-main', `id="fr-${act}-${id}"${act === 'challenge' ? ' aria-haspopup="dialog"' : ''} data-act="${act}" data-id="${id}"${disabled ? ' disabled' : ''}`);
 
 /** The dots of a friend's row (#2987); the name is the label and, for the mouse and the keyboard, the hint. */
 const dotsButton = (id: string, disabled: boolean): string =>
@@ -99,7 +102,7 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
     // Grouped by state (#2327), each group by name as the reply sorts it; an empty group is left out.
     const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
     return head + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
-      ? actButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger-fill') + actButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
+      ? askButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger-fill') + askButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
       : (canWatch && state === 'match' && view.watch?.[p.publicId] ? mainButton('watch', p.publicId, 'screens.friends.watch')
         : challenges && (state !== 'offline' || p.offlineInvite) ? mainButton('challenge', p.publicId, 'screens.challenge.action', busy(p.publicId) || !challenges.canChallenge(p.publicId)) : '')
         + dotsButton(p.publicId, busy(p.publicId)), state)))).join('');
@@ -117,7 +120,9 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
 function searchAction({ player: { publicId: id }, relation }: FriendSearchRow, pending: boolean): string {
   if (relation === 'friend') return friendActionHtml('friends');
   const waits = pending || relation === 'outgoing', key = relation === 'incoming' ? 'screens.friends.accept' : relation === 'outgoing' ? 'screens.friends.sent' : 'screens.friends.add';
-  return `<button class="btn${relation === 'incoming' ? ' primary' : ''} fr-btn" id="fr-find-${id}" type="button" data-act="${relation === 'incoming' ? 'accept' : 'add'}" data-id="${id}"${waits ? ' data-wait aria-disabled="true"' : ''}>${esc(t(key))}</button>`;
+  const accept = relation === 'incoming';
+  return rowButton(ROW_ICONS[accept ? 'accept' : relation === 'outgoing' ? 'sent' : 'add'], t(key), `${accept ? ' primary' : ''} fr-btn`,
+    `id="fr-find-${id}" data-act="${accept ? 'accept' : 'add'}" data-id="${id}"${waits ? ' data-wait aria-disabled="true"' : ''}`);
 }
 
 /** The body while the search field has text (#3067): the players found, or one line that says why there are none. */

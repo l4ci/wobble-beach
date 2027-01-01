@@ -10,6 +10,9 @@ import { esc } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { emptyState, paintEmptyStates } from './empty-state';
 import { challengeMessage } from './friend-challenge';
+import { icon } from './icon';
+import { registry as actionIcons } from '../../render/icons/action-registry';
+import { rowButton, ROW_ICONS } from './player-row';
 import { drawFriendLooks, friendRow, PRESENCE_LABEL, PRESENCE_ORDER } from './friend-row';
 import { sectionHeading } from './setting-card';
 import { toast } from './toast';
@@ -40,8 +43,8 @@ export interface RoomFriendsHandle {
 export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): RoomFriendsHandle {
   let team = false, shown: string | null = null;
   const status = (text: string): string => `<p class="fr-status" role="status" aria-live="polite">${esc(text)}</p>`;
-  const button = (cls: string, id: string, act: string, label: string, extra = ''): string =>
-    `<button type="button" class="btn${cls}" id="${id}" data-act="${act}"${extra}>${esc(label)}</button>`;
+  const button = (cls: string, id: string, act: string, label: string): string =>
+    `<button type="button" class="btn${cls}" id="${id}" data-act="${act}">${esc(label)}</button>`;
 
   /** The note and the button of one friend, as the friends list offers them: none for a friend who cannot be reached. */
   function row(p: Friend, state: PresenceState, challenges: ChallengesUi, view: ChallengeView): string {
@@ -50,9 +53,10 @@ export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): Room
     const note = open ? t('screens.roomFriends.invited') : state === 'offline' && p.offlineInvite ? t('screens.roomFriends.offlineInvite') : t(PRESENCE_LABEL[state]);
     // A server that knows no team invitation keeps the button: the tap says so.
     const can = team && !challenges.canTeam() ? challenges.canChallenge(p.publicId) : challenges.canInvite(p.publicId);
-    const id = `rf-act-${p.publicId}`, data = ` data-id="${esc(p.publicId)}"`;
-    const action = open ? button(' fr-btn', id, 'withdraw', t('screens.friends.withdraw'), data)
-      : reachable ? button(`${state === 'online' ? ' primary' : ''} fr-btn`, id, 'invite', t('screens.roomFriends.invite'), `${data}${can ? '' : ' disabled'}`) : '';
+    // One id for both, so the focus stays on the row's button when Invite turns into Withdraw.
+    const attrs = (act: string): string => `id="rf-act-${p.publicId}" data-act="${act}" data-id="${esc(p.publicId)}"`;
+    const action = open ? rowButton(ROW_ICONS.remove, t('screens.friends.withdraw'), ' fr-btn', attrs('withdraw'))
+      : reachable ? rowButton(icon('action:challenge', actionIcons), t('screens.roomFriends.invite'), ' primary fr-main', `${attrs('invite')}${can ? '' : ' disabled'}`) : '';
     // No public id: the name is no link here, a profile would close the room.
     return friendRow({ ...p, publicId: '' }, action, state, note);
   }
@@ -78,7 +82,7 @@ export function mountRoomFriends(root: HTMLElement, ctx: RoomFriendsPorts): Room
     const head = t('menu.online.friend');
     return {
       html: sectionHeading({ html: esc(head) }, { level: 3, className: 'fr-head' }) + answer
-        + `<ol class="lb-list fr-list" data-pad-rows aria-label="${esc(head)}">${players.map(p => row({ ...p, score: undefined } as Friend, stateOf(p), challenges, view)).join('')}</ol>`,
+        + `<ol class="lb-list fr-list" data-pad-rows aria-label="${esc(head)}">${players.map(p => row(p, stateOf(p), challenges, view)).join('')}</ol>`,
       players,
     };
   }

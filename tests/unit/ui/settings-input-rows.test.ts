@@ -41,7 +41,7 @@ function render(inputs: InputDevice[], caps: { hasTilt: boolean; hasCoarse: bool
   const d = dom();
   const ctx = fakePorts<SettingsPorts>({
     ...caps, hasFine: true, session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist },
-    query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => inputs },
+    query: { features: { gimmicks: true }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => inputs },
     actions: {}, profileActions: {}, router: { show() {} },
   });
   mountSettings(d.root, ctx).render();
@@ -90,7 +90,7 @@ describe('Settings reaction hint (#929)', () => {
     const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false };
     const ctx = fakePorts<SettingsPorts>({
       ...caps, hasFine: true, session,
-      query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      query: { features: { gimmicks: true }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: {}, profileActions: {}, router: { show() {} },
     });
     const screen = mountSettings(d.root, ctx);
@@ -105,7 +105,7 @@ describe('Settings reaction hint (#929)', () => {
     const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false };
     const ctx = fakePorts<SettingsPorts>({
       ...caps, hasFine: true, session,
-      query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      query: { features: { gimmicks: true }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: { setPurist: (v: boolean) => { session.purist = v; } }, profileActions: {}, router: { show() {} },
     });
     const screen = mountSettings(d.root, ctx);
@@ -204,7 +204,7 @@ describe('boolean settings rows are switches', () => {
     const ctx = fakePorts<SettingsPorts>({
       hasFine: true, hasCoarse: true, hasTilt: false,
       session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false, vibration: true, touchFixed: true, touchAutoHide: false,  },
-      query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => ['touch'] },
+      query: { features: { gimmicks: true }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => ['touch'] },
       actions: { setPurist, saveSettings }, profileActions: {}, router: { show() {} },
     });
     mountSettings(d.root, ctx).render();
@@ -316,7 +316,7 @@ describe('Display grouping (#1625)', () => {
     const fx = { gimmicks, clouds: true, sun: false, sea: true, shadows: false, particles: true, fps: false, screenShake: true };
     const session = { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, fx, profile: null, purist };
     const ctx = fakePorts<SettingsPorts>({ hasFine: true, hasCoarse: false, hasTilt: false, session,
-      query: { get features() { return { gimmicks: !session.purist }; }, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
+      query: { get features() { return { gimmicks: !session.purist }; }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => ['mouse'] },
       actions: { saveSettings }, profileActions: {}, router: { show() {} },
     });
     const screen = mountSettings(d.root, ctx); screen.render();
@@ -372,7 +372,7 @@ it('gives the performance overlay its place under the switch, for the way to the
   const d = dom(), entry = vi.fn();
   const ctx = fakePorts<SettingsPorts>({
     hasTilt: false, hasCoarse: false, hasFine: true, session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: { fps: true }, profile: null, purist: false },
-    query: { features: { gimmicks: true }, tiltReady: true, tiltDenied: false, inputSelection: () => [] },
+    query: { features: { gimmicks: true }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => [] },
     actions: {}, profileActions: {}, router: { show() {} }, perf: { entry },
   });
   mountSettings(d.root, ctx).render();

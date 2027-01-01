@@ -275,10 +275,11 @@ const rowCase: LibraryCase = {
     { state: 'friend-match', selector: `[data-state="friend-match"] .fr-lead .fr-dot-match[aria-label]`, also: '[data-state="friend-match"] .lb-row' },
     { state: 'friend-offline', selector: `[data-state="friend-offline"] .fr-lead .fr-dot-offline[aria-label]`, also: '[data-state="friend-offline"] .lb-row' },
     { state: 'request', selector: '[data-state="request"] .lb-row.fr-row .fr-level', also: '[data-state="request"] .lb-row', absent: '[data-state="request"] .fr-score' },
+    { state: 'invited', selector: '[data-state="invited"] .lb-row.ref-row .ref-state', also: '[data-state="invited"] .fr-avatar:empty', absent: '[data-state="invited"] .lb-flag' },
   ],
   async mount({ card, emit }) {
-    const [{ leaderboardRow }, { friendRow }, { drawProfileWobble }] = await Promise.all([
-      import('../../../src/ui/screens/leaderboard'), import('../../../src/ui/screens/friends'), import('../../../src/render/skins/item-image'),
+    const [{ leaderboardRow }, { friendRow }, { drawProfileWobble }, { referralRow }] = await Promise.all([
+      import('../../../src/ui/screens/leaderboard'), import('../../../src/ui/screens/friends'), import('../../../src/render/skins/item-image'), import('../../../src/ui/screens/referral'),
     ]);
     const root = specimen(card, 'playerRow()');
     const add = (state: string, html: string): void => {
@@ -290,6 +291,7 @@ const rowCase: LibraryCase = {
     add('leaderboard-you', leaderboardRow({ rank: 3, name: 'Ada', country: 'DE', rating: 1688, games: 4, provisional: true, you: true, publicId: ADA.publicId }));
     add('friend', friendRow(ADA_F, action));
     add('friend-no-look', friendRow(JUNO_F, action));
+    add('invited', referralRow({ name: 'Pia', invitedAt: 1_790_000_000_000, games: 1, needed: 3, paid: false }));
     add('friend-unplayed', friendRow(MALIK_F, action));
     add('friend-online', friendRow(MALIK_F, action, 'online'));
     add('friend-match', friendRow(ADA_F, action, 'match'));

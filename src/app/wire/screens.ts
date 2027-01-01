@@ -66,12 +66,13 @@ import { mountSaveConflict } from '../../ui/components/save-conflict';
 import { menuEl } from '../../ui/device';
 import { attachCardDialog } from '../card-dialog';
 import { attachCardSnap } from '../card-snap';
+import type { TouchEditorHandle } from '../../ui/screens/touch-editor';
 import { createLazyScreens, type LazyScreen, type LazyScreens } from '../lazy-screen';
 import { loadLateStyles } from '../late-styles';
 import { loadFailed } from '../load-failed';
 import { gameView } from '../game-view-load';
 import type { LazyPart } from '../../ui/screens/types';
-import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FEEDBACK_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, ONLINE_END_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOURNAMENT_SETUP_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
+import { ACCOUNT_DEF, ADMIN_DEF, BONUS_RUN_DEF, CAREER_DEF, CREDITS_DEF, CUP_DEF, FEEDBACK_DEF, FRIENDS_DEF, INVENTORY_DEF, LEADERBOARD_DEF, MATCH_SETUP_DEF, NEWS_DEF, NEW_PROFILE_DEF, ONLINE_END_DEF, OWN_PROFILE_DEF, PLAYER_DEF, PLAYTEST_DEF, QUESTS_DEF, RANKED_DEF, REPLAYS_DEF, REPLAY_VIEWER_DEF, SETTINGS_DEF, TEAM_DEF, TOURNAMENT_OVERLAY_DEF, TOUCH_EDITOR_DEF, TOURNAMENT_SETUP_DEF, WATCH_VIEW_DEF } from '../../ui/screens/defs';
 import { applyI18n } from '../../ui/i18n-dom';
 import { followOutfitState, type UiContextGroup } from './ui-context';
 import type { MatchGroup } from './match';
@@ -153,6 +154,7 @@ export interface ProfileScreens {
   teamScreen: ReturnType<typeof mountTeamSetup>;
   bonusRunScreen: ReturnType<typeof mountBonusRun>;
   zoomBar: ReturnType<typeof mountZoomBar>;
+  touchEditor: TouchEditorHandle;
   settingsScreen: ReturnType<typeof mountSettings>;
   adminScreen: ReturnType<typeof mountAdmin>;
   leaderboardScreen: ReturnType<typeof mountLeaderboard>;
@@ -297,9 +299,10 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   }, { onOpen: true });
   const rankedChoice = lazy.screen(RANKED_DEF, () => import('../../ui/screens/ranked-choice').then(m => () => m.mountRankedChoice(cardwrap, uiCtx)), {}).handle;
   const zoomBar = mountZoomBar(menuEl, uiCtx);
+  const touchEditor = lazy.screen(TOUCH_EDITOR_DEF, () => import('../touch-editor').then(m => () => m.touchEditorScreen(menuEl, h.core.host.S)), {}).handle;
   const bindings = lazy.part(() => import('../../ui/screens/settings-bindings'));
   const alerts = lazy.part(() => import('../../ui/screens/settings-alerts'));
-  const settingsScreen = lazy.screen(SETTINGS_DEF, () => import('../../ui/screens/settings').then(m => () => m.mountSettings(cardwrap, uiCtx, zoomBar, bindings, alerts)), { target: () => null, retarget: () => {}, clear: () => {} }).handle;
+  const settingsScreen = lazy.screen(SETTINGS_DEF, () => import('../../ui/screens/settings').then(m => () => m.mountSettings(cardwrap, uiCtx, zoomBar, bindings, alerts, touchEditor)), { target: () => null, retarget: () => {}, clear: () => {} }).handle;
   const adminScreen = lazy.screen(ADMIN_DEF, () => Promise.all([import('../../ui/screens/admin'), loadAdminTexts()]).then(([m]) => () => m.mountAdmin(cardwrap, uiCtx, () => uiCtx.home.to('m-step1'))), {}, { onOpen: true }).handle;   // admins only: never fetched ahead (#2163)
   // Back without a history entry to step onto: the origin's home screen.
   const leaderboardScreen = lazy.screen(LEADERBOARD_DEF, () => import('../../ui/screens/leaderboard').then(m => () => m.mountLeaderboard(cardwrap, uiCtx, from => uiCtx.home.back(from))), { from: () => 'direct' }).handle;
@@ -317,7 +320,7 @@ export function mountProfileScreens(h: ProfileScreensInputs): ProfileScreens {
   });
   attachCardDialog(menuEl, cardwrap, [$('wrap'), $('help'), $('version')]);
   attachCardSnap(menuEl, cardwrap);
-  return { onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, questScreen, credits, feedbackScreen, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, teamScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
+  return { touchEditor, onboarding, profileScreen, accountScreen, newProfileScreen, saveConflict, questScreen, credits, feedbackScreen, career, notFound, news, inventory, replays: replays.handle, replayViewer: replayViewer.handle, watchView, watchedMatch, cupScreen, rankedChoice, playtestScreen, teamScreen, bonusRunScreen: bonusRunScreen.handle, zoomBar, settingsScreen, adminScreen, leaderboardScreen, playerScreen, friendsScreen, ownProfileScreen, openSharedReplay, lazy };
 }
 
 /** Match area: tournament overlay, control hint, rotate hint, game-over and the online overlays. */

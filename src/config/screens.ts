@@ -74,6 +74,7 @@ const SCREEN_META = {
   // Zoom bar over the court (#1559): Escape and pad B cancel; it returns to Settings, no history step.
   'm-zoom': { group: 'menu', primary: 'zoom-slider', backButton: 'zoom-cancel', directBack: true, rerender: true },
   // My profile with the statistics (#3076), opened from the menu under the home profile button (#2888) or the pause list; Edit and the public profile step on from it.
+  'm-touch': { group: 'menu', primary: 'te-done', backButton: 'te-cancel', directBack: true, rerender: true },
   'm-me': { group: 'menu', primary: 'me-edit', path: '/me', backButton: 'me-back', brand: true, zoom: true, rerender: true },
   // Name, country and delete of the active profile, a new profile, and the account (#2888): three windows, no tabs.
   'm-newprofile': { group: 'menu', primary: 'np-create', path: '/profile/new', backButton: 'np-back', brand: true, zoom: true, rerender: true },

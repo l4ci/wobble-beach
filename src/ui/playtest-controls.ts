@@ -12,13 +12,16 @@ export type Shown = typeof DEVICES[number];
 
 /** The slice of the session the control texts read. */
 export type Controls = Pick<SessionView, 'bindings' | 'touchJump'>;
+/** Two people at one device keep the round stick; one person with the stick setting holds the cross (#3247). */
+const STICK = { crouch: 'playtest.stickHold', spike: 'playtest.stickTwice', dive: 'playtest.stickDive' } as const;
+const CROSS = { crouch: 'playtest.crossHold', spike: 'playtest.crossTwice', dive: 'playtest.crossDive' } as const;
 
 /** The touch layout the player really has: tilt has no stick, so it keeps the button. */
 export const touchLayout = (jump: TouchJump, inputs: readonly Device[]): TouchJump => inputs.includes('tilt') ? 'button' : jump;
 
 /** How one device does one move, in the player's own keys and with the touch jump they chose. */
-export function controlText(move: PlaytestMove, device: Shown, s: { bindings: Controls['bindings']; touchJump: TouchJump }): string {
-  if (device === 'touch' && s.touchJump === 'stick') return t(({ crouch: 'playtest.stickHold', spike: 'playtest.stickTwice', dive: 'playtest.stickDive' } as const)[move]);
+export function controlText(move: PlaytestMove, device: Shown, s: { bindings: Controls['bindings']; touchJump: TouchJump; two?: boolean }): string {
+  if (device === 'touch' && s.touchJump === 'stick') return t((s.two ? STICK : CROSS)[move]);
   if (move === 'spike') return t('playtest.twice', { key: t('playtest.jump') });
   if (device === 'touch') {
     return t(move === 'crouch' ? 'playtest.hold' : 'playtest.dirTwice', { key: t('playtest.button') });

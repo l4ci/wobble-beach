@@ -1,24 +1,24 @@
 import type { FriendPlayer, HeadToHead, PresenceState } from '@wobble/shared/protocol';
-import { playerRow } from './player-row';
+import { playerRow, rowFigure } from './player-row';
 import { headToHeadText } from './profile-card';
 import { drawProfileWobble } from '../../render/skins/item-image';
 import { esc } from '../dom';
 import { t, type TextKey } from '../../i18n';
 
 /**
- * One friend or request (#2326, layout A): the player's small wobble, flag, name and level in one line, then the row's action.
+ * One friend or request (#2326, #3253): the player's small wobble, flag, name, a line with the level, then the row's buttons.
  * The name links to the public profile and stretches over the row (CSS), so a tap anywhere but the action opens it. A friend
- * (`FriendRow`) also has the head-to-head score above the level (#2329, one cell so the name keeps its width on a phone),
- * `won : lost` from the reader's side; requests have none. The list of a waiting room (#3248) writes a `note` under the name.
+ * (`FriendRow`) also has the head-to-head score after the level (#2329),
+ * `won : lost` from the reader's side; requests have none. The list of a waiting room (#3248) writes a `note` there instead.
  */
 export function friendRow(p: FriendPlayer & { score?: HeadToHead }, action: string, state?: PresenceState, note?: string): string {
   const level = `<span class="fr-level">${esc(t('screens.profile.level', { level: p.level }))}</span>`;
-  const avatar = `<span class="fr-avatar" aria-hidden="true">${p.look ? '<canvas class="fr-look"></canvas>' : ''}</span>`;
+  const avatar = rowFigure(!!p.look);
   return playerRow({
-    name: p.name, country: p.country, publicId: p.publicId, cls: 'fr-row', ...(note === undefined ? {} : { note }),
+    name: p.name, country: p.country, publicId: p.publicId, cls: 'fr-row',
     // A friend's status dot (#2327) sits on the wobble's lower edge; requests have none.
     lead: state ? `<span class="fr-lead">${avatar}<span class="fr-dot fr-dot-${state}" role="img" aria-label="${esc(t(PRESENCE_LABEL[state]))}"></span></span>` : avatar,
-    tail: (p.score ? `<span class="fr-meta">${scoreSpan(p.score, p.name)}${level}</span>` : level) + `<span class="fr-act">${action}</span>`,
+    detail: note !== undefined ? esc(note) : p.score ? `${level} · ${scoreSpan(p.score, p.name)}` : level, tail: `<span class="fr-act">${action}</span>`,
   });
 }
 

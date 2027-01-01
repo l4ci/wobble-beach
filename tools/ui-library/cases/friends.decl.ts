@@ -10,7 +10,7 @@ const CHALLENGE_STATES = ['incoming-crossed-guarded', 'incoming-guarded', 'rules
 export const caseDecls = [
   kase('friends', ...SCREEN_STATES, ...SEARCH_STATES),
   kase('friend-challenge', ...CHALLENGE_STATES),
-  kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'friend-online', 'friend-match', 'friend-offline', 'request'),
+  kase('player-row', 'leaderboard', 'leaderboard-you', 'friend', 'friend-no-look', 'friend-unplayed', 'friend-online', 'friend-match', 'friend-offline', 'request', 'invited'),
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -41,11 +41,9 @@ export const obligations: readonly Obligation[] = [
   ...([['idle', 'friends-list'], ['short', 'search-short'], ['loading', 'search-loading'], ['ready', 'search-results'], ['limited', 'search-limited'], ['offline', 'search-offline']] as const).map(([st, state]) => at(`${C}player-search.ts`, `state:PlayerSearchView.status.${st}`, 'player search', [state], ['friends'])),
   at(F, 'control:input#fr-search-text', 'player search field', ['friends-list', ...SEARCH_STATES], ['friends']),
   at(F, 'control:button#fr-search-clear', 'empties the search field', SEARCH_STATES, ['friends']),
-  at(F, 'control:button#fr-find-', 'action on a found player', ['search-results', 'search-phone'], ['friends']),
   at(F, 'control:button#fr-search-retry', 'searches again', ['search-offline'], ['friends']),
   at(F, 'control:button#fr-retry', 'retry button', ['offline'], ['friends']),
   at(F, 'control:button#fr-signin', 'sign-in button of the pitch', ['signed-out'], ['friends']),
-  at(F, 'control:button.btn', 'row action button', ['requests', 'remove-confirm'], ['friends']),
   at(F, 'control:button#fr- -', 'main action of a friend, icon and text (#2987)', ['friends-list', 'watch-match', 'menu-open', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'], ['friends']),
   at(F, 'control:button#fr-menu-', 'dots of a friend (#2987)', ['friends-list', 'watch-match', 'menu-open', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'], ['friends']),
   at(F, 'state:FriendsTab.friends', 'friends tab', ['friends-list', 'friends-empty', 'friends-empty-invite'], ['friends']),
@@ -64,4 +62,6 @@ export const obligations: readonly Obligation[] = [
   // The row both lists share (#2326): the leaderboard's rank and rating, the friend's wobble, level and action.
   at(`${C}player-row.ts`, 'ui-module', 'player row', ['leaderboard', 'friend'], ['player-row']),
   at(`${C}player-row.ts`, 'control:a.lb-name', 'player profile link', ['leaderboard', 'friend'], ['player-row']),
+  at(`${C}player-row.ts`, 'control:button.btn', 'round icon button of a row (#3253)', ['friends-list', 'requests', 'search-results'], ['friends']),
+  ...['accept', 'remove', 'add', 'sent'].map(id => at(`${C}player-row.ts`, `registry:ROW_ICONS.${id}`, 'row button icon', ['requests', 'search-results'], ['friends'])),
 ];

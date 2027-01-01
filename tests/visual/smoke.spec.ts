@@ -475,12 +475,13 @@ test.describe('smoke', () => {
           }, [type, x, y] as const);
 
     const before = await page.screenshot();
-    // left half of the screen = stick for player 1; drag to the right
-    const y = 500;
-    await touch('touchStart', 60, y);
+    // Default layout: only the stick itself takes the finger (#3247); drag to the right
+    const box = (await page.locator('#stick').boundingBox())!;
+    const x0 = Math.round(box.x + 40), y = Math.round(box.y + box.height / 2);
+    await touch('touchStart', x0, y);
     await expect(page.locator('#stick')).toHaveClass(/active/);
     const startX = await page.evaluate(() => window.__wbDebug!.online.blobX(0));
-    for (let x = 60; x <= 180; x += 20) await touch('touchMove', x, y);
+    for (let x = x0; x <= x0 + 120; x += 20) await touch('touchMove', x, y);
     // The blob runs right while the stick is held.
     await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.blobX(0)), { timeout: 10_000 }).toBeGreaterThan(startX + 20);
     await touch('touchEnd');

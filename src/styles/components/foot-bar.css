@@ -2,7 +2,7 @@
    `data-foot-icon` is a round icon button left of it. Its words stay in the button as its name (the `.pclose` technique), so
    screens set their texts as before and give the same words as `title`. Without a main button a side action keeps its words.
    The dashed line above the footer is in base.css and board-overlay.css. */
-:is(.cardwrap > .cv,.cardwrap > .cv > .ob-body,.board) > .actions .primary{flex:1 1 0;min-width:min(9em,100%);min-height:48px}
+:is(.cardwrap > .cv,.cardwrap > .cv > .ob-body,.board,.foot-bar) > .actions .primary{flex:1 1 0;min-width:min(9em,100%);min-height:48px}
 :is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary,[hidden]){display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:48px;min-width:48px;height:48px;min-height:48px;padding:0;gap:0;font-size:0;line-height:0}
 :is(.actions:has(.primary:not([hidden])),.board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary)::after{content:"";width:22px;height:22px;background:currentColor;-webkit-mask:var(--foot-icon) center/contain no-repeat;mask:var(--foot-icon) center/contain no-repeat}
 [data-foot-icon="exit"]{--foot-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10'/%3E%3C/svg%3E")}
