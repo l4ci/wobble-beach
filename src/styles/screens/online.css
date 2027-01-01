@@ -8,6 +8,15 @@
   .ol-lead{margin:0;text-align:center;font:600 var(--text-small)/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-wrap:balance}
   @media (max-height:600px){.ol-scene{--fig:58px;height:80px}.ol-scene .beach-figure{left:calc(50% - 90px);bottom:7px}}
   @media (max-height:450px){.ol-pic{display:none}}
+  /* A low wide screen: 2 against 2 stands beside the rules, so the tab needs no scrolling. */
+  @media (max-height:450px) and (min-width:640px){
+    #menu:has(#m-online:not([hidden])) .cardwrap{width:min(700px,100%)}
+    #ol-create-card{position:relative;padding-right:172px}
+    #ol-create-card .ol-team{position:absolute;right:0;top:0;width:164px}
+    #m-online #ol-create-card .card-row{min-height:44px;padding-block:0}
+    #m-online #ol-tabs .tabrow{margin-bottom:0}
+    #m-online .ol-go{margin-top:0;padding-top:4px}
+  }
   /* The tab bar of the rules covers the panel behind it. */
   @container app-viewport (max-width:360px){#m-online .strip-opt{padding-inline:3px} #m-online .card-row{padding-inline:8px}}
   #m-online .btn.primary{background:linear-gradient(#fff09a,var(--sun))}

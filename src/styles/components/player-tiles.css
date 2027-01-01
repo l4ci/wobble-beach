@@ -7,7 +7,9 @@
 .ptile b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 15px/1.2 Fredoka,"Fredoka Fallback",sans-serif}
 .ptile small{display:flex;align-items:center;justify-content:center;gap:3px;max-width:100%;overflow:hidden;white-space:nowrap;font:600 var(--text-smaller)/1.2 Fredoka,"Fredoka Fallback",sans-serif;color:var(--text-hint)}
 .ptile small .inline-icon{flex:none}
-.ptile.add{justify-content:center;border-style:dashed;background:#ffffff73;box-shadow:none}
+.ptile.add{justify-content:center;border-style:dashed;background:#ffffff73}
 .ptile.add b{max-width:none;white-space:normal;overflow:visible;text-align:center;font:400 16px/1.15 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.3px}
+/* The free place is see-through; a press fills it, also without a mouse. */
+.ptile.add:is(:active,.pressed){background:#fff}
 @media (hover:hover){.ptile:hover{background:var(--panel-light)}}
 @media (min-width:640px){.ptiles{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}}

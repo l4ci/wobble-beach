@@ -185,7 +185,7 @@ export function mountTournamentSetup(root: HTMLElement, ctx: TournamentSetupPort
         label: `${t('menu.playerN', { n: i + 1 })}: ${pl.name}, ${t('screens.slot.edit')}`,
       };
     }), t('menu.tsetup.addPlayer'));
-    drawEditor();
+    if (!$('t-player-pop').hidden) drawEditor();
   }
   /** The card of the picked player: profile or name, colour, input device and Remove. */
   function drawEditor(): void {
