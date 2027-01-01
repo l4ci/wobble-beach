@@ -159,6 +159,7 @@
     :is(#gameover,#online-end) .go-score{margin-bottom:4px}
     :is(#gameover,#online-end) .go-facts{margin-top:4px}
     :is(#gameover,#online-end) .award{gap:3px 10px;padding:3px 12px}
+    #online-end .go-score{margin-bottom:0}   /* the Add friend row under the rewards stays above the footer at 640x360 */
     #online-end .award{padding-top:6px;padding-bottom:1px}   /* no name row above the totals: their capitals need room under the border */
   }
   .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
