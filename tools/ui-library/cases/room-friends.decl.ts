@@ -10,5 +10,5 @@ export const decl = caseDeclaration(caseDecls);
 
 /** The friends of a waiting room (#3248); its buttons are built from one template, so the module carries them. */
 export const obligations: readonly Obligation[] = [
-  ...['ui-module', 'control:button.btn'].map(id => ({ key: `${C}room-friends.ts#${id}`, family: 'waiting room: friends with Invite', states: [...STATES], cases: ['room-friends'] })),
+  ...['ui-module', 'control:button.btn', 'control:button.btn@2'].map(id => ({ key: `${C}room-friends.ts#${id}`, family: 'waiting room: friends with Invite', states: [...STATES], cases: ['room-friends'] })),
 ];
