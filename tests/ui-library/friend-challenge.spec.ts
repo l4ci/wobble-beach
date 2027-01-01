@@ -102,6 +102,13 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
   });
 }
 
+test('3254 an offline friend who gets a message has a white button', async ({ page }) => {
+  await openVerifiedFrame(page, 'friends', 'challenge-message');
+  const button = page.locator('button[data-act="challenge"]').first();
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveCSS('background-image', 'none');
+  await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+});
 
 // Chosen rules use the production editor and summary, in both languages and board widths.
 for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'incoming-guarded', 'incoming-crossed-guarded']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {

@@ -4,7 +4,7 @@ import type { Obligation } from '../types.ts';
 
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 33;
-const SCREEN_STATES = ['friends-list', 'friends-footer', 'footer-qr', 'challenge-message', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-qr', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'session-loading', 'session-failed', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden', 'watch-match', 'friends-long', 'menu-open'];
+const SCREEN_STATES = ['friends-list', 'friends-footer', 'footer-qr', 'challenge-message', 'challenge-connecting', 'presence-groups', 'friends-empty', 'friends-empty-invite', 'invite-qr', 'invite-phone', 'invite-desktop', 'invite-pad-focus', 'requests', 'requests-empty', 'requests-full', 'loading', 'offline', 'remove-confirm', 'signed-out', 'session-loading', 'session-failed', 'challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden', 'watch-match', 'friends-long', 'menu-open'];
 const SEARCH_STATES = ['search-short', 'search-loading', 'search-results', 'search-phone', 'search-none', 'search-limited', 'search-offline'] as const;
 const CHALLENGE_STATES = ['incoming-crossed-guarded', 'incoming-guarded', 'rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'idle', 'sending', 'waiting', 'incoming-standard', 'incoming-expiring', 'accepted', 'declined', 'no-answer', 'friend-offline', 'friend-busy', 'cancelled', 'rate-limited', 'unavailable', 'rules-team', 'incoming-team', 'team-unavailable'];
 export const caseDecls = [
@@ -28,6 +28,8 @@ export const obligations: readonly Obligation[] = [
     const states = state === 'cancelled' ? ['cancelled', 'cancelled-custom'] : state === 'choosing' ? ['rules-standard', 'rules-custom'] : state === 'incoming' ? ['incoming-standard', 'incoming-expiring', 'incoming-guarded', 'incoming-crossed-guarded'] : state === 'offline' ? ['friend-offline'] : state === 'busy' ? ['friend-busy'] : [state];
     return at('src/ui/contracts/challenges.ts', `state:ChallengeView.state.${state}`, 'challenge lifecycle', states, ['friend-challenge']);
   }),
+  ...([['hidden', 'challenge-own-hidden'], ['match', 'challenge-own-match'], ['busy', 'challenge-self-busy'], ['connecting', 'challenge-connecting']] as const)
+    .map(([block, state]) => at('src/ui/contracts/challenges.ts', `state:ChallengeBlock.${block}`, 'why no invitation can go out (#3254)', [state], ['friends'])),
   ...(['choosing', 'sending', 'waiting', 'incoming', 'accepted', 'declined', 'no-answer', 'offline', 'busy', 'cancelled', 'rate-limited', 'unavailable'] as const).map(state => {
     const states = state === 'cancelled' ? ['cancelled', 'cancelled-custom'] : state === 'choosing' ? ['rules-standard', 'rules-custom'] : state === 'incoming' ? ['incoming-standard', 'incoming-guarded', 'incoming-crossed-guarded'] : state === 'offline' ? ['friend-offline'] : state === 'busy' ? ['friend-busy'] : [state];
     return at(`${C}friend-challenge.ts`, `registry:CHALLENGE_MESSAGE.${state}`, 'challenge message', states, ['friend-challenge']);
@@ -49,7 +51,7 @@ export const obligations: readonly Obligation[] = [
   at(F, 'state:FriendsTab.friends', 'friends tab', ['friends-list', 'friends-empty', 'friends-empty-invite'], ['friends']),
   at(F, 'state:FriendsTab.invite', 'friends tab', ['invite-phone', 'invite-desktop', 'invite-qr', 'invite-pad-focus'], ['friends']),
   at(F, 'control:button#fr-foot-invite', 'footer button to the Invite tab (#3254)', ['friends-footer'], ['friends']),
-  at(F, 'control:button#fr-foot-qr', 'footer side action: the QR code of the invite link (#3254)', ['friends-footer', 'footer-qr'], ['friends']),
+  at(F, 'control:button#fr-foot-qr-open', 'footer side action: the QR code of the invite link (#3254)', ['friends-footer', 'footer-qr'], ['friends']),
   at(F, 'control:button#fr-find-open', 'leads to the player search from an empty list (#3253)', ['friends-empty', 'requests-empty'], ['friends']),
   at(F, 'control:button#fr-invite-open', 'opens the Invite tab from the empty list (#3180)', ['friends-empty-invite'], ['friends']),
   at(`${C}qr-popup.ts`, 'ui-module', 'QR code behind a button (#3180)', ['invite-qr'], ['friends']),

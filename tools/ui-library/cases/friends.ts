@@ -10,7 +10,7 @@ import type { FriendSearchResult, FriendsView } from '../../../src/ui/contracts/
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import type { FriendsPorts } from '../../../src/ui/screens/friends';
 import { createMenuKeyboard } from '../../../src/ui/keyboard-nav';
-import type { ChallengesUi, ChallengeView } from '../../../src/ui/contracts/challenges';
+import type { ChallengeBlock, ChallengesUi, ChallengeView } from '../../../src/ui/contracts/challenges';
 import { CHALLENGE_MESSAGE } from '../../../src/ui/components/friend-challenge';
 import { screenModel } from '../screen-fixture';
 import { specimen } from '../scaffold';
@@ -57,12 +57,12 @@ const noInvite = (cloud: FriendsPorts['cloud']): FriendsPorts['cloud'] => cloud 
 const signedOut = (cloud: FriendsPorts['cloud'], ready = true, status: 'idle' | 'unavailable' = 'idle'): FriendsPorts['cloud'] => cloud && { ...cloud, account: { ...cloud.account, ready, view: { ...cloud.account.view, status, session: null } } };
 
 /** The mounted friends screen: the view its fixture port returns, its context (the invite port comes and goes), its render and a pad press. */
-let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; cloud: FriendsPorts['cloud']; eligibility: { value: boolean }; render(): void; pad(dir: 'down'): void } | null = null;
+let live: { view: Mutable<FriendsView>; ctx: Mutable<FriendsPorts>; cloud: FriendsPorts['cloud']; eligibility: { value: boolean }; blocked: { value: ChallengeBlock | null }; render(): void; pad(dir: 'down'): void } | null = null;
 /** `invite`: the profile offers the invite (a signed-in account), so the Invite tab is there; without it the empty list has its line only. */
 const set = (status: FriendsView['status'], reply: FriendsReply | null, tab: 'friends' | 'requests' | 'invite' = 'friends', invite = false) => async (): Promise<void> => {
   if (!live) throw new Error('No friends case is mounted');
   live.ctx.cloud = invite ? live.cloud : status === 'off' ? signedOut(live.cloud) : noInvite(live.cloud);
-  live.eligibility.value = false;
+  live.eligibility.value = false; live.blocked.value = null;
   Object.assign(live.view, { status, reply, presence: undefined, watch: undefined }); live.render();
   click(`#fr-tab-${tab}`);
 };
@@ -90,7 +90,7 @@ const find = (text: string, answer: FriendSearchResult | null, shown: string) =>
 
 async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   const view: Mutable<FriendsView> = { status: 'ready', reply: FULL, pending: [] };
-  const eligibility = { value: false };
+  const eligibility = { value: false }, blocked = { value: null as ChallengeBlock | null };
   const [{ mountFriends }, model] = await Promise.all([
     import('../../../src/ui/screens/friends'),
     screenModel(fixture, { profile: true, account: 'signed-in', friends: view, referral: INVITE }),
@@ -98,6 +98,7 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   const challenges: ChallengesUi = {
     view: () => ({ state: 'idle', name: '', seconds: 0 }),
     canChallenge: id => eligibility.value && !!view.reply?.friends.some(p => p.publicId === id && (view.presence?.[id] === 'online' || p.offlineInvite)),
+    blocked: () => blocked.value,
     send: id => { eligibility.value = false; fixture.emit({ name: 'challenge.send', value: id }); handle.render(); },
     confirm: rules => fixture.emit({ name: 'challenge.confirm', value: rules }), confirmTeam: () => fixture.emit({ name: 'challenge.confirmTeam' }),
     canTeam: () => false, canInvite: () => false, invite: id => fixture.emit({ name: 'challenge.invite', value: id }),
@@ -114,13 +115,14 @@ async function mountFriendsCase(fixture: FixtureContext): Promise<void> {
   handle.render();
   // The game's keyboard and pad navigation over the open card (#2524: the pad reaches Copy link).
   const keyboard = createMenuKeyboard(document.getElementById('menu')!, model.ctx.router);
-  live = { view, ctx, cloud, eligibility, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
+  live = { view, ctx, cloud, eligibility, blocked, render: () => handle.render(), pad: dir => keyboard.menuAction(dir) };
 }
 
 const FRIEND_CHALLENGE_STATES = ['challenge-online', 'challenge-offline', 'challenge-match', 'challenge-self-busy', 'challenge-hidden', 'challenge-own-match', 'challenge-own-hidden'] as const;
+const BLOCKED: Partial<Record<typeof FRIEND_CHALLENGE_STATES[number], ChallengeBlock>> = { 'challenge-self-busy': 'busy', 'challenge-own-match': 'match', 'challenge-own-hidden': 'hidden' };
 const friendChallengeState = (state: typeof FRIEND_CHALLENGE_STATES[number]) => (): void => {
   if (!live) throw new Error('No friends case is mounted');
-  live.eligibility.value = state === 'challenge-online';
+  live.eligibility.value = state === 'challenge-online'; live.blocked.value = BLOCKED[state] ?? null;
   live.ctx.cloud = noInvite(live.cloud);
   Object.assign(live.view, { ownPresence: { state: state === 'challenge-own-match' ? 'match' : 'online', showStatus: state !== 'challenge-own-hidden' }, watch: undefined, status: 'ready', reply: FULL, presence: { [ADA.publicId]: state === 'challenge-match' ? 'match' : state === 'challenge-offline' || state === 'challenge-hidden' ? 'offline' : 'online' } });
   live.render(); click('#fr-tab-friends');
@@ -161,9 +163,15 @@ const friendsCase: LibraryCase = {
       await set('ready', { ...FULL, friends: [{ ...ADA_F, offlineInvite: true }, MALIK_F] })();
       live!.eligibility.value = true; live!.render();
     } },
+    { state: 'challenge-own-match', selector: '#fr-body .fr-status', text: key('screens.friends.inviteInMatch') },
+    { state: 'challenge-self-busy', selector: '#fr-body .fr-status', text: key('screens.friends.inviteBusy') },
+    // While the connection comes up there is no button and no line (#3254).
+    { state: 'challenge-connecting', selector: `#fr-menu-${ADA.publicId}`, absent: `#fr-challenge-${ADA.publicId}, #fr-body .fr-status`, act: () => {
+      friendChallengeState('challenge-self-busy')(); live!.blocked.value = 'connecting'; live!.render();
+    } },
     { state: 'friends-footer', selector: '#fr-foot:not([hidden]) #fr-foot-invite.primary', text: key('screens.friends.inviteAction'), act: set('ready', FULL, 'friends', true) },
-    { state: 'friends-footer', selector: '#fr-foot-qr[data-foot-icon="qr"]', attribute: ['title', key('online.qr.title')] },
-    { state: 'footer-qr', selector: '#fr-foot-pop:not([hidden]) #fr-foot-qr', attribute: ['data-qr-link', INVITE_LINK], act: async () => { await set('ready', FULL, 'friends', true)(); click('#fr-foot-qr'); await until('#fr-foot-pop #fr-foot-qr svg'); } },
+    { state: 'friends-footer', selector: '#fr-foot-qr-open[data-foot-icon="qr"]', attribute: ['title', key('online.qr.title')] },
+    { state: 'footer-qr', selector: '#fr-foot-pop:not([hidden]) #fr-foot-qr', absent: '#fr-foot-qr-open svg', attribute: ['data-qr-link', INVITE_LINK], act: async () => { await set('ready', FULL, 'friends', true)(); click('#fr-foot-qr-open'); await until('#fr-foot-pop #fr-foot-qr svg'); } },
     { state: 'friends-list', selector: '#cardwrap > .ptitle #m-title', text: key('screens.title.friends') },
     { state: 'friends-list', selector: '#fr-tabs[role=tablist] #fr-tab-friends[aria-selected="true"]', text: key('screens.friends.tabFriends') },
     { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requests') },
@@ -395,7 +403,7 @@ const challengeCase: LibraryCase = {
     let render = (): void => {};
     const change = (state: ChallengeView['state'], event: string): void => { view.state = state; fixture.emit({ name: event }); render(); };
     const ports: ChallengesUi = {
-      view: () => view, canChallenge: () => view.state === 'idle',
+      view: () => view, canChallenge: () => view.state === 'idle', blocked: () => null,
       canTeam: () => false, canInvite: () => false, invite: () => change('sending', 'challenge.invite'),
       send: () => change('choosing', 'challenge.send'),
       confirm: rules => { view.rules = { ...rules, custom: { ...rules.custom } }; change('waiting', 'challenge.confirm'); },

@@ -171,6 +171,8 @@ export const daLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.more": "Mere",
   "screens.friends.inviteHidden": "Slå „Venner ser, når jeg er online“ til på din profil for at invitere.",
+  "screens.friends.inviteInMatch": "Du kan invitere igen efter din kamp.",
+  "screens.friends.inviteBusy": "Afslut først din åbne invitation eller dit rum.",
   "screens.friends.visit": "Se profil",
   "screens.friends.remove": "Fjern ven",
   "screens.friends.removeGo": "Fjern nu",

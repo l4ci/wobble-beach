@@ -171,6 +171,8 @@ export const esLateScreens = {
   "screens.friends.groupOffline": "Desconectado",
   "screens.friends.more": "Más",
   "screens.friends.inviteHidden": "Para invitar, activa «Mis amigos ven si estoy en línea» en tu perfil.",
+  "screens.friends.inviteInMatch": "Podrás invitar de nuevo tras tu partido.",
+  "screens.friends.inviteBusy": "Termina primero tu invitación o sala abierta.",
   "screens.friends.visit": "Ver perfil",
   "screens.friends.remove": "Quitar de amigos",
   "screens.friends.removeGo": "Quitar de verdad",

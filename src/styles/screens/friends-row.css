@@ -44,7 +44,9 @@
 .fr-act:has(.fr-dots){gap:4px}
 .fr-act .fr-dots{flex:none;height:var(--ctl-h);min-height:var(--ctl-h)}
 .fr-main svg{overflow:visible;pointer-events:none}
-.fr-act .fr-main:not(:disabled){background:linear-gradient(#fff09a,var(--sun));box-shadow:0 3px 0 var(--ink)}
+.fr-act .fr-main.primary:not(:disabled){background:linear-gradient(#fff09a,var(--sun));box-shadow:0 3px 0 var(--ink)}
+/* A friend who only gets a message (#3254): the button works, without the yellow. */
+.fr-act .fr-main:not(.primary,:disabled){background:#fff;box-shadow:0 3px 0 var(--ink)}
 /* Not possible now: the same words without the yellow, the frame and the shadow. */
 .fr-act .fr-main:disabled{border-color:transparent;background:rgba(29,35,64,.07);box-shadow:none;color:rgba(29,35,64,.66);opacity:1;cursor:default}
 .fr-main:disabled svg{filter:grayscale(1);opacity:.6}

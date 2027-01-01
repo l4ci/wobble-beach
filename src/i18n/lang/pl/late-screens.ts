@@ -171,6 +171,8 @@ export const plLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.more": "Więcej",
   "screens.friends.inviteHidden": "Aby zapraszać, włącz w profilu „Znajomi widzą, kiedy jestem online”.",
+  "screens.friends.inviteInMatch": "Po meczu znów możesz zapraszać.",
+  "screens.friends.inviteBusy": "Najpierw zakończ otwarte zaproszenie lub pokój.",
   "screens.friends.visit": "Zobacz profil",
   "screens.friends.remove": "Usuń ze znajomych",
   "screens.friends.removeGo": "Na pewno usuń",

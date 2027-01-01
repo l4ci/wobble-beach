@@ -171,6 +171,8 @@ export const itLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.more": "Altro",
   "screens.friends.inviteHidden": "Per invitare, attiva «Gli amici vedono se sono online» nel tuo profilo.",
+  "screens.friends.inviteInMatch": "Potrai invitare di nuovo dopo la partita.",
+  "screens.friends.inviteBusy": "Prima chiudi l’invito o la stanza che hai aperto.",
   "screens.friends.visit": "Vedi profilo",
   "screens.friends.remove": "Rimuovi dagli amici",
   "screens.friends.removeGo": "Rimuovi davvero",

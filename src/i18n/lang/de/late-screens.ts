@@ -172,6 +172,8 @@ export const deLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.more": "Mehr",
   "screens.friends.inviteHidden": "Zum Einladen schalte im Profil „Freunde sehen, ob ich online bin“ ein.",
+  "screens.friends.inviteInMatch": "Nach deinem Match kannst du wieder einladen.",
+  "screens.friends.inviteBusy": "Beende zuerst deine offene Einladung oder deinen Raum.",
   "screens.friends.visit": "Profil ansehen",
   "screens.friends.remove": "Freund entfernen",
   "screens.friends.removeGo": "Ja, entfernen",

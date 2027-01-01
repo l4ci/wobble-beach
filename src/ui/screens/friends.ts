@@ -1,7 +1,7 @@
 import { FRIEND_REQUESTS_IN_LIST_MAX, FRIEND_SEARCH_TEXT_MAX, type FriendPlayer, type FriendSearchRow, type PresenceState } from '@wobble/shared/protocol';
 import type { HomeReturn, ScreenRouter } from '../router';
 import type { FriendActionResult, FriendsUi, FriendsView } from '../contracts/friends';
-import type { ChallengesUi } from '../contracts/challenges';
+import type { ChallengeBlock, ChallengesUi } from '../contracts/challenges';
 import type { LiveWatchUi } from '../contracts/live-watch';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi } from '../contracts/referral';
@@ -34,7 +34,7 @@ const HTML = `<div id="m-friends" class="cv menu-style" hidden>
   <div id="fr-tabs"></div>
   <div id="fr-search" class="fr-search" role="search" hidden>${SEARCH_ICON}<input id="fr-search-text" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${FRIEND_SEARCH_TEXT_MAX}" data-i18n-placeholder="screens.friends.search.label" data-i18n-aria-label="screens.friends.search.label"><button id="fr-search-clear" class="fr-search-clear" type="button" data-i18n-aria-label="screens.friends.search.clear" hidden>${CLEAR_ICON}</button></div>
   <div id="fr-body" role="tabpanel"><div id="fr-list"></div><div id="fr-invite" class="fr-invite" data-pad-first hidden></div></div>
-  <div id="fr-foot" class="actions" hidden><button class="btn" id="fr-foot-qr" type="button" data-foot-icon="qr" data-i18n="online.qr.title" data-i18n-title="online.qr.title" aria-haspopup="dialog" aria-expanded="false"></button><button class="btn primary" id="fr-foot-invite" type="button" data-i18n="screens.friends.inviteAction"></button></div>
+  <div id="fr-foot" class="actions" hidden><button class="btn" id="fr-foot-qr-open" type="button" data-foot-icon="qr" data-i18n="online.qr.title" data-i18n-title="online.qr.title" aria-haspopup="dialog" aria-expanded="false"></button><button class="btn primary" id="fr-foot-invite" type="button" data-i18n="screens.friends.inviteAction"></button></div>
   ${closeButton('fr-back', 'screens.common.close')}
 </div>`;
 export { FRIENDS_DEF } from './defs';
@@ -42,6 +42,8 @@ export { friendRow, PRESENCE_LABEL } from '../components/friend-row';
 
 /** Account view statuses that mean the session read failed (the same set the sign-in nudge and the admin entry hold back on). */
 const FAILED_READ: ReadonlySet<string> = new Set(['error', 'unavailable', 'rate-limited', 'cloud-deleted']);
+
+const BLOCKED_TEXT: Record<Exclude<ChallengeBlock, 'connecting'>, TextKey> = { hidden: 'screens.friends.inviteHidden', match: 'screens.friends.inviteInMatch', busy: 'screens.friends.inviteBusy' };
 
 export type FriendsTab = 'friends' | 'requests' | 'invite';
 
@@ -83,7 +85,7 @@ export function friendsTabs(view: FriendsView, invite = false): TabSpec[] {
  * empty friends list has a button to the Invite tab where the invite is offered (`canInvite`). A player with an action in flight has its buttons disabled.
  * The Invite tab has no list here: its content is the pane of `mountReferralTab`.
  */
-export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'>, canWatch = false, canInvite = false): string {
+export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: string | null = null, challenges?: Pick<ChallengesUi, 'canChallenge'> & Partial<Pick<ChallengesUi, 'blocked'>>, canWatch = false, canInvite = false): string {
   const status = (key: TextKey) => `<p class="fr-status" role="status" aria-live="polite">${esc(t(key))}</p>`;
   // Signed out (#2542): what friends give and the one way in. The screen shows it only once the session read has answered.
   if (view.status === 'off') return emptyState({ scene: 'chest', title: t('empty.friendsSignin.title'), text: t('screens.friends.signin'), textClass: 'fr-status', live: true, className: 'fr-pitch',
@@ -104,12 +106,12 @@ export function friendsBody(view: FriendsView, tab: FriendsTab, confirming: stri
       canInvite ? `<button class="btn primary" id="fr-invite-open" type="button">${esc(t('screens.friends.inviteAction'))}</button>` : find());
     // Grouped by state (#2327), each group by name as the reply sorts it; an empty group is left out.
     const stateOf = (id: string): PresenceState => view.presence?.[id] ?? 'offline';
-    // Hidden from friends, no invitation goes out (`canChallenge`): the list says why its buttons are off.
-    const hidden = !!challenges && (view.ownPresence ? !view.ownPresence.showStatus : reply.showStatus === false);
-    return head + (hidden ? status('screens.friends.inviteHidden') : '') + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
+    // A button that is off has its reason in a line over the list. While the connection comes up there is no button and no line.
+    const blocked = challenges?.blocked?.() ?? null;
+    return head + (blocked && blocked !== 'connecting' ? status(BLOCKED_TEXT[blocked]) : '') + PRESENCE_ORDER.map(state => section(PRESENCE_LABEL[state], reply.friends.filter(p => stateOf(p.publicId) === state).map(p => friendRow(p, confirming === p.publicId
       ? askButton('remove-go', p.publicId, 'screens.friends.removeGo', busy(p.publicId), ' danger-fill') + askButton('remove-cancel', p.publicId, 'screens.common.cancel', false)
       : (canWatch && state === 'match' && view.watch?.[p.publicId] ? mainButton('watch', p.publicId, 'screens.friends.watch')
-        : challenges && (state === 'online' || (state === 'offline' && p.offlineInvite)) ? mainButton('challenge', p.publicId, 'screens.roomFriends.invite', busy(p.publicId) || !challenges.canChallenge(p.publicId), state === 'offline') : '')
+        : challenges && blocked !== 'connecting' && (state === 'online' || (state === 'offline' && p.offlineInvite)) ? mainButton('challenge', p.publicId, 'screens.roomFriends.invite', busy(p.publicId) || !challenges.canChallenge(p.publicId), state === 'offline') : '')
         + dotsButton(p.publicId, busy(p.publicId)), state)))).join('');
   }
   if (reply.incoming.length === 0 && reply.outgoing.length === 0) return head + empty('mailbox', 'empty.requests.title', 'screens.friends.requestsEmpty', find());
@@ -175,9 +177,10 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
   let offStack: (() => void) | null = null;
   const menu = createPopupMenu(el);
   // The footer (#3254): the way to the Invite tab, and the QR code of the same link beside it.
-  const foot = $('fr-foot'), footQr = $('fr-foot-qr');
+  const foot = $('fr-foot'), footQr = $('fr-foot-qr-open');
   const link = (): string | null => ctx.cloud?.referrals.view().reply?.link ?? null;
   const qr = mountQrPopup({ host: el, opener: footQr, id: 'fr-foot', title: 'online.qr.title', link });
+  let linkAsked = false;
   /** The dots by id. A redraw puts the same node back, so its hint, the opener of an open menu and one listener per button stay. */
   const dotsNodes = new Map<string, { node: HTMLButtonElement; hint: ReturnType<typeof mountIconTooltip> }>();
   /** Where a profile was opened from here, for the way back to the same place (#2987); `focus` only for keyboard and pad. */
@@ -222,10 +225,23 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
       paintEmptyStates(listEl, ctx.session.profile, ctx.query.features.skins);
     }
     // An empty state has its own next step, and the search and the Invite tab need the room: no footer then.
+    const popup = document.getElementById('fr-foot-pop');
+    const atFoot = foot.contains(document.activeElement) || (!!popup && popup.contains(document.activeElement));
     foot.hidden = mode !== 'list' || !invitable || shownTab === 'invite' || searching || !v.reply || !!listEl.querySelector('.empty-state');
     footQr.hidden = !link();
-    if (foot.hidden || footQr.hidden) qr.close();
+    if (foot.hidden || footQr.hidden) {
+      qr.close();
+      // The focus was on what went: it moves to the other footer button, else to the list, else to Close.
+      if (atFoot) (!foot.hidden ? $('fr-foot-invite') : listEl.querySelector<HTMLElement>('button:not(:disabled)') ?? $('fr-back')).focus();
+    }
     if (!foot.hidden) preloadQr();
+    // The QR code of the footer needs the link; asked once per visit, as soon as there is a session. A read only when none is fresh.
+    if (el.hidden || mode !== 'list' || !invitable) linkAsked = false;
+    else if (!linkAsked) {
+      linkAsked = true;
+      const referrals = ctx.cloud!.referrals;
+      queueMicrotask(() => { void referrals.freshen(); });
+    }
     // A button that is still there keeps the focus over a redraw.
     if (hadFocus && focused?.id && !body.contains(document.activeElement)) document.getElementById(focused.id)?.focus({ preventScroll: true });
     // Focus on a replaced row or in the hidden invite moves to the first action, else to Close.
@@ -317,12 +333,9 @@ export function mountFriends(root: HTMLElement, ctx: FriendsPorts): FriendsHandl
     if (!back) search.clear();   // back from a profile the players found still stand there
     if (next) tab = next;
     if (!ctx.cloud) { ctx.home.to('m-step1'); return; }
-    confirming = null;
+    confirming = null; linkAsked = false;
     ctx.router.show(FRIENDS_DEF.id);
     render();
-    // The QR code of the footer needs the link; read only when none is loaded or it is old.
-    const referrals = ctx.cloud.referrals;
-    if (session() && inviteOffered(ctx)) queueMicrotask(() => { void referrals.freshen(); });
     if (back) {
       el.scrollTop = back.top;
       if (back.focus) listEl.querySelector<HTMLElement>(back.focus)?.focus({ preventScroll: true });

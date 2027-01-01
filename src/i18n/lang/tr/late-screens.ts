@@ -171,6 +171,8 @@ export const trLateScreens = {
   "screens.friends.groupOffline": "Çevrimdışı",
   "screens.friends.more": "Daha fazla",
   "screens.friends.inviteHidden": "Davet etmek için profilinde “Arkadaşlar çevrimiçi olduğumu görür” seçeneğini aç.",
+  "screens.friends.inviteInMatch": "Maçından sonra yeniden davet edebilirsin.",
+  "screens.friends.inviteBusy": "Önce açık davetini veya odanı bitir.",
   "screens.friends.visit": "Profili gör",
   "screens.friends.remove": "Arkadaşı kaldır",
   "screens.friends.removeGo": "Gerçekten kaldır",

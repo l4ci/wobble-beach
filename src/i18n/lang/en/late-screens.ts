@@ -171,6 +171,8 @@ export const enLateScreens = {
   "screens.friends.groupOffline": "Offline",
   "screens.friends.more": "More",
   "screens.friends.inviteHidden": "To invite friends, turn on “Friends see when I am online” in your profile.",
+  "screens.friends.inviteInMatch": "You can invite again after your match.",
+  "screens.friends.inviteBusy": "Finish your open invitation or room first.",
   "screens.friends.visit": "Visit profile",
   "screens.friends.remove": "Remove friend",
   "screens.friends.removeGo": "Really remove",
