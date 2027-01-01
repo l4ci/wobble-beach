@@ -1,6 +1,6 @@
 /* Replays (#2883): one card per match. The picture shows both wobbles as they were worn and the score; below it stand the names with
-   the date, the Play button and "…", which puts Share and Delete in place of the text. The empty list has the beach
-   picture of the empty cup (`.st-hero`, screens/stats.css). */
+   the date, the Play button and "…", which puts Share and Delete in place of the text. The empty list is the
+   shared empty state. */
 .rp-note{margin:0 0 12px;padding:9px 14px;border:2px solid var(--ink);border-radius:var(--card-corner);background:#fff;color:var(--ink);font-size:15px;font-weight:600;line-height:1.35}
 .rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .rp-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:3px solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light);color:var(--ink)}

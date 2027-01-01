@@ -7,8 +7,9 @@ import type { JoinedRewards } from '../../profile/server-achievements';
 import { asServerCounts } from '../../profile/server-counts';
 import type { RecentUnlocks } from '../../profile/recent-unlocks';
 import { t } from '../../i18n';
-import { $, closestTarget } from '../dom';
+import { $, closestTarget, esc } from '../dom';
 import { achievementRow } from './achievement-row';
+import { emptyState, paintEmptyStates } from './empty-state';
 
 /** Options of the filter with their labels, All first (the default on every opening). */
 const ACH_FILTERS = [['all', 'screens.ach.filterAll'], ['done', 'screens.ach.filterDone'], ['progress', 'screens.ach.filterProgress'], ['locked', 'screens.ach.filterLocked']] as const satisfies readonly (readonly [AchFilter, string])[];
@@ -16,7 +17,7 @@ const ACH_FILTERS = [['all', 'screens.ach.filterAll'], ['done', 'screens.ach.fil
 /** The markup of the list; the owner puts it in its panel and calls `applyI18n`. */
 export const ACHIEVEMENT_LIST_HTML = `<div class="ach-head"><select id="pf-achfilter" data-i18n-aria-label="screens.ach.filterLabel"></select><span id="pf-achcount"></span></div>
         <div id="pf-ach" class="achlist menu-card"></div>
-        <p id="pf-achempty" class="ach-empty" data-i18n="screens.ach.filterEmpty" hidden></p>`;
+        <div id="pf-achempty" hidden></div>`;
 
 /** The slice of `UiContext` the list reads. */
 export interface AchievementListPorts {
@@ -47,6 +48,11 @@ export function mountAchievementList(ctx: AchievementListPorts, options: Achieve
   /** The shared server tiers (#1950): undefined while the economy is local, null while unknown. */
   const rewardTiers = (id: string): JoinedRewards | null | undefined => ctx.achievementRewards?.tiers(id);
   const filterSel = $<HTMLSelectElement>('pf-achfilter');
+  let drawnEmpty = '';
+  $('pf-achempty').addEventListener('click', e => {
+    if (!closestTarget(e, '#pf-achall')) return;
+    achFilter = 'all'; render(); filterSel.focus();
+  });
 
   /** The filter options in the current language; the chosen filter stays selected. */
   function renderFilter(): void {
@@ -84,7 +90,15 @@ export function mountAchievementList(ctx: AchievementListPorts, options: Achieve
     }).join('');
     if (focused) claims().find(b => b.dataset.claim === focused)?.focus();
     $('pf-ach').hidden = shown.length === 0;
-    $('pf-achempty').hidden = shown.length > 0;
+    const empty = $('pf-achempty');
+    empty.hidden = shown.length > 0;
+    // Written only while the filter finds nothing; a repaint keeps the focus on "Show all".
+    const emptyHtml = shown.length ? '' : emptyState({ scene: 'search', title: t('empty.filter.title'), text: t('screens.ach.filterEmpty'), textClass: 'ach-empty', live: true,
+      action: `<button type="button" class="btn primary" id="pf-achall">${esc(t('empty.filter.showAll'))}</button>` });
+    if (drawnEmpty !== emptyHtml) {
+      empty.innerHTML = drawnEmpty = emptyHtml;
+      paintEmptyStates(empty, profile, ctx.query.features.skins);
+    }
     renderFilter();
   }
   /** A new opening: all rows in a fresh order, which wait for a fresh reply of the server. */

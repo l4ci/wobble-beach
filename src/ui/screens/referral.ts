@@ -2,7 +2,7 @@ import type { ReferralRow } from '@wobble/shared/protocol';
 import type { SessionQuery, SessionView } from '../context';
 import type { AccountUi } from '../contracts/account';
 import type { ReferralUi, ReferralView } from '../contracts/referral';
-import { emptyState } from '../components/empty-state';
+import { emptyState, paintEmptyStates } from '../components/empty-state';
 import { mountInviteRow } from '../components/invite-row';
 import { preloadQr } from '../components/qr-code';
 import { applyI18n } from '../i18n-dom';
@@ -37,7 +37,7 @@ export function referralBody(view: ReferralView, p = 'ref'): string {
     : '';
   const reply = view.reply;
   if (!reply) return head;
-  const list = reply.rows.length === 0 ? emptyState({ icon: 'achievement:people', text: t('referral.empty'), textClass: 'ref-empty' })
+  const list = reply.rows.length === 0 ? emptyState({ scene: 'bottle', title: t('empty.invited.title'), text: t('referral.empty'), textClass: 'ref-empty' })
     : `<ol class="ref-list" aria-labelledby="${p}-list-title">${reply.rows.map(referralRow).join('')}</ol>`;
   return `${head}<h3 class="ref-title" id="${p}-list-title">${esc(t('referral.list'))}</h3>${list}`;
 }
@@ -67,7 +67,7 @@ export interface ReferralTabHandle {
 }
 
 /** `host` is the screen around the pane, which the QR code popup covers. */
-export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref', host: HTMLElement = pane): ReferralTabHandle {
+export function mountReferralTab(pane: HTMLElement, ctx: InviteGatePorts, p = 'ref', host: HTMLElement = pane): ReferralTabHandle {
   pane.innerHTML = inviteHtml(p);
   let shown: string | null = null;
   const link = (): string | null => ctx.cloud?.referrals.view().reply?.link ?? null;
@@ -83,7 +83,7 @@ export function mountReferralTab(pane: HTMLElement, ctx: ReferralPorts, p = 'ref
     invite.update();
     const body = $(`${p}-body`), html = referralBody(view, p);
     // Identical markup keeps its nodes: WebKit drops a click whose pressed node was replaced.
-    if (shown !== html) { shown = html; body.innerHTML = html; body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
+    if (shown !== html) { shown = html; body.innerHTML = html; paintEmptyStates(body, ctx.session.profile, ctx.query.features.skins); body.querySelector(`#${p}-retry`)?.addEventListener('click', () => { void ctx.cloud?.referrals.refresh(); }); }
     body.setAttribute('aria-busy', String(view.status === 'loading'));
   }
   return {

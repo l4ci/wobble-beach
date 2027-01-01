@@ -27,7 +27,6 @@ export const obligations: readonly Obligation[] = [
   // Leaderboard (#1334): every LeaderboardView status has a same-named state of the leaderboard case.
   at('src/ui/screens/defs.ts', 'screen:m-leaderboard', 'leaderboard screen', ['off', 'guest', 'loading', 'error', 'empty', 'ready', 'outside', 'no-entry', 'provisional', 'unrated', 'inactive', 'few', 'top', 'tie', 'tie-list', 'long-name', 'scopes', 'scope-country', 'scope-fallback', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
   // The shared empty state (#2614) with the trophy: no account server, and an empty board.
-  at(`${C}empty-state.ts`, 'state:EmptyStateIconId.achievement:trophy', 'empty state icon', ['off', 'empty'], ['leaderboard']),
   // One button builder: Retry, and the one button of the bar (#2882): Sign in for a guest (#2322), Play Ranked without a rank, Change for a private profile.
   at(LB, 'control:button.btn', 'message and bar button', ['error', 'off', 'guest', 'unrated', 'inactive', 'hidden'], ['leaderboard', 'leaderboard-hidden']),
   // Regional boards (#1699): the selected scope, with the fallback to Global when the selected board is gone.

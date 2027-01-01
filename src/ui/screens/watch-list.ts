@@ -5,10 +5,11 @@ import { normSkinRef } from '../../data/items';
 import { t, type TextKey } from '../../i18n';
 import type { ResultFigure } from '../../render/skins/item-image';
 import { beachPicture, paintBeachPictures } from '../components/beach-picture';
+import { emptyState, paintEmptyStates } from '../components/empty-state';
 import { liveCount, liveScore, setLiveCount } from '../components/live-count';
 import { onlineCardModel } from '../components/online-card';
 import { flagIcon } from '../components/participant-mark';
-import type { ScreenRegistry, SessionQuery, UiActions } from '../context';
+import type { ScreenRegistry, SessionQuery, SessionView, UiActions } from '../context';
 import type { LiveMatchesView, LiveWatchUi } from '../contracts/live-watch';
 import { $, closestTarget, esc } from '../dom';
 
@@ -56,6 +57,7 @@ export interface LivePanelPorts {
   actions: { online: Pick<UiActions['online'], 'quick'> };
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
   query: Pick<SessionQuery, 'features' | 'online'>;
+  session: Pick<SessionView, 'profile'>;
 }
 
 /**
@@ -93,6 +95,8 @@ export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (i
   function lineHtml({ title, text, action }: LiveLine): string {
     const button = action === 'retry' ? `<button type="button" class="btn primary" id="wl-retry">${esc(t('menu.online.retry'))}</button>`
       : action === 'quick' ? `<button type="button" class="btn primary" id="wl-quick"${onlineCardModel(ctx.query.online, null).quick.disabled ? ' disabled' : ''}>${esc(t('menu.online.quick'))}</button>` : '';
+    // No match at all is an empty list; the other lines say why the list is not known.
+    if (title === 'watch.none') return emptyState({ scene: 'camera', title: t(title), text: text ? t(text) : '', textClass: 'wl-none-text', className: 'wl-line', action: button });
     return `<div class="wl-line"${action ? '' : ' role="status"'}><p><b>${esc(t(title))}</b>${text ? `<small>${esc(t(text))}</small>` : ''}</p>${button}</div>`;
   }
   function render(): void {
@@ -103,7 +107,7 @@ export function mountLivePanel(ctx: LivePanelPorts, live: LiveWatchUi, opens: (i
     grid.hidden = !some; none.hidden = some;
     renderCards(some ? matches : []);
     const html = line ? lineHtml(line) : '';
-    if (html !== drawn) none.innerHTML = drawn = html;
+    if (html !== drawn) { none.innerHTML = drawn = html; paintEmptyStates(none, ctx.session.profile, ctx.query.features.skins); }
     if (held && !$('wl-live').contains(document.activeElement)) $('m-replays-back').focus({ preventScroll: true });
   }
   grid.addEventListener('click', e => {

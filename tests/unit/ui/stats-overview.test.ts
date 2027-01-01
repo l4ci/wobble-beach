@@ -65,7 +65,7 @@ describe('3076 the statistics on My profile', () => {
     const { d, to, html, ids } = open({});
     expect(ids()).toEqual(NUMBERS);
     expect(html()).toContain('0 : 0');
-    expect(html()).toContain('screens.stats.emptyTitle');
+    expect(html()).toContain(t('screens.stats.emptyTitle'));
     expect(html()).toContain('id="st-play"');
     d.get('pf-stats').fire('click', { target: { closest: () => ({ id: 'st-play' }) } });
     expect(to).toHaveBeenCalledWith('m-sub');
@@ -79,7 +79,7 @@ describe('3076 the statistics on My profile', () => {
     expect(paused.preview).toHaveBeenCalledWith('p');
     expect(paused.html()).toContain('3 : 1');
     const untouched = open({}, { from: 'pause', running: {} });
-    expect(untouched.html()).toContain('screens.stats.emptyTitle');
+    expect(untouched.html()).toContain(t('screens.stats.emptyTitle'));
     expect(untouched.html()).not.toContain('id="st-play"');
     const menu = open(PLAYED, { running: { points: 999 } });
     expect(menu.preview).not.toHaveBeenCalled();

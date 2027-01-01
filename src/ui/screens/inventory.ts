@@ -29,6 +29,7 @@ import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, 
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
+import { paintEmptyStates } from '../components/empty-state';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { breakNames } from '../components/text-fit';
@@ -355,6 +356,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
       renderChips();
       $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(set => setCardHtml(set)).join('')}`).join('');
+      paintEmptyStates($('inv-grid'), p, true);   // the wardrobe is locked where skins are off
       $('inv-grid').scrollTop = gridScroll;
       focusTile(focusedTile);
       // Signing in or out swaps the invitation and the slots: the focus stays in the section.

@@ -88,14 +88,14 @@ const say = (state: string, text: TextKey, button: [string, TextKey] | null, act
 ];
 const expectations: StateExpectation[] = [
   { state: 'off', selector: '#lb-body .empty-state .lb-status', text: key('screens.leaderboard.signin'), absent: ':is(#lb-top, #lb-foot):not([hidden])', act: set('off', null) },
-  { state: 'off', selector: '#lb-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
+  { state: 'off', selector: '#lb-body .empty-scene .beach-back[data-motif="chest"]' },
   { state: 'off', selector: '#lb-body #lb-signin', text: key('screens.leaderboard.signIn'), role: 'button' },
   { state: 'loading', selector: '#lb-body[aria-busy="true"] .lb-status', text: key('screens.leaderboard.loading'), absent: '.lb-stage, #lb-foot:not([hidden]), #lb-scopes:not([hidden])', act: set('loading', null) },
   { state: 'loading', selector: '#lb-top:not([hidden]) #lb-when', text: key('screens.leaderboard.when', { days: 30 }) },
   { state: 'error', selector: '#lb-body .lb-status', text: key('screens.leaderboard.error'), absent: '.lb-stage, #lb-foot:not([hidden])', act: set('error', null) },
   { state: 'error', selector: '#lb-retry', text: key('screens.leaderboard.retry'), role: 'button' },
   { state: 'empty', selector: '#lb-body .lb-status', text: key('screens.leaderboard.empty'), absent: '.lb-row, .lb-stage', act: set('ready', reply({ state: 'unrated' }, [])) },
-  { state: 'empty', selector: '#lb-body .empty-state > .empty-icon[aria-hidden="true"] svg' },
+  { state: 'empty', selector: '#lb-body .empty-scene .beach-back[data-motif="podium"]' },
   ...say('empty', 'screens.leaderboard.meUnrated', ['lb-play', 'screens.leaderboard.play']),
   // The own rank below the podium: the row in the list, and the bar with rank and rating.
   { state: 'ready', selector: '.lb-board .lb-row.you[aria-current="true"] .lb-name', text: 'Ada', absent: '#lb-scopes:not([hidden])', act: set('ready', full(4)) },

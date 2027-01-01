@@ -7,9 +7,9 @@ import { normSkinRef } from '../../data/items';
 import { t, type TextKey } from '../../i18n';
 import { podium } from '../../tournament/tree';
 import type { Match } from '../../tournament/model';
-import { DEFAULT_SKIN_REF } from '../../render/skins/registry';
 import type { ResultFigure } from '../../render/skins/item-image';
-import { beachFigure, beachPart, beachPicture, profileFigure } from '../components/beach-picture';
+import { beachFigure, beachPart, beachPicture } from '../components/beach-picture';
+import { emptyFigure, emptyState } from '../components/empty-state';
 import { bracketHtml } from '../components/bracket';
 import { mountOpenMatchNotice } from '../components/open-match-notice';
 import { keepControlFocus } from '../components/chips';
@@ -138,8 +138,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     writeTop('', []);
     const p = ctx.session.profile, colorEffects = ctx.query.features.skins;
     if (cards.length) writeMain(`<ul class="cup-rooms">${cards.join('')}</ul>`, [...(mine ? [mine] : []), ...others].map(r => figure(r.look)));
-    else if (state === 'ready') writeMain(`${beachPicture({ frame: 'wide', sky: 'online', figures: 1, className: 'st-hero st-empty' })}<h3 class="st-none">${esc(t('cup.none'))}</h3><p class="st-none-text">${esc(t('cup.noneText'))}</p>`,
-      [p ? profileFigure(p, 'neutral', colorEffects) : { skin: DEFAULT_SKIN_REF, fill: COLORS[DEFAULT_COLOR][0], face: 'neutral', side: 0, colorEffects }]);
+    else if (state === 'ready') writeMain(emptyState({ scene: 'cup', title: t('cup.none'), text: t('cup.noneText'), textClass: 'cup-none' }), [emptyFigure(p, colorEffects)]);
     else writeMain(`<p class="cup-note" role="status">${esc(t(state === 'failed' ? 'cup.offline' : 'cup.connecting'))}</p>`, []);
     refocus(main, held);
     // Below the rooms the note would be out of sight on a small screen; the foot always shows.

@@ -33,3 +33,6 @@
 .live-end-pic{height:124px;border:3px solid var(--ink);border-radius:16px}
 .live-end .st-none-text:not(:first-child){margin:14px 0 4px}
 @media (prefers-reduced-motion:reduce){.live-end{animation:none}}
+/* No match at all is the shared empty state (#3253): the line's own box goes. */
+.wl-line.empty-state{padding:0;border:0;background:none}
+.wl-line.empty-state p{flex:none}

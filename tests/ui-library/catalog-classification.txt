@@ -183,6 +183,7 @@ interaction-profile composition
 interaction-wardrobe-showcase composition
 interaction-tab per-state-atom
 interaction-wardrobe composition
+empty-state per-state-atom
 invite-row per-state-atom
 item-bar composition
 leaderboard composition

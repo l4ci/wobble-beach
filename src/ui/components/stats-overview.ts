@@ -2,7 +2,8 @@ import type { ProfileStats } from '../../config/types';
 import { fmtTime } from '../../data/achievements';
 import { t } from '../../i18n';
 import { esc } from '../dom';
-import { cardRow, sectionHeading, settingCard } from './setting-card';
+import { emptyState } from './empty-state';
+import { sectionHeading } from './setting-card';
 
 /** Break the long German compound at a syllable on narrow tiles (they hyphenate manually). */
 const softHyphen = (label: string): string => label.replace('Schmetterb\u00E4lle', 'Schmetter\u00ADb\u00E4lle');
@@ -50,10 +51,10 @@ const wins = (st: ProfileStats): string => sectionHeading('screens.statGroup.win
   numberTile('tournaments', st.tournamentWins, t('screens.stats.tournaments', { n: st.tournaments }))}</div>`;
 
 /** Before the first match. `canPlay` offers the way to the Play menu (`#st-play`); over a paused match there is none. */
-const firstMatch = (canPlay: boolean): string => settingCard(cardRow({
-  text: 'screens.stats.emptyTitle', note: '<p class="row-note" data-i18n="screens.stats.emptyText"></p>',
-  control: canPlay ? '<button class="btn primary" id="st-play" type="button" data-i18n="screens.stats.play"></button>' : '',
-}));
+const firstMatch = (canPlay: boolean): string => emptyState({
+  scene: 'castle', title: t('screens.stats.emptyTitle'), text: t('screens.stats.emptyText'), textClass: 'st-first',
+  action: canPlay ? `<button class="btn primary" id="st-play" type="button">${esc(t('screens.stats.play'))}</button>` : undefined,
+});
 
 /** The statistics of My profile (#3076), under its picture. `applyI18n` fills the headings and the card before the first match. */
 export const statsOverviewHtml = (st: ProfileStats, canPlay: boolean): string => (hasStats(st) ? '' : firstMatch(canPlay)) + recordCard(st) + play(st) + wins(st);

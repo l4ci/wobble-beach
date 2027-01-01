@@ -48,7 +48,7 @@ const faults = (page: Page) => page.evaluate(() => {
   const out: string[] = [], host = document.querySelector<HTMLElement>('#m-replays')!;
   const run = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
   const seen = (el: Element) => el.getClientRects().length > 0;
-  for (const el of [...host.querySelectorAll<HTMLElement>('.rp-title, .rp-sub, .rp-tag, .rp-score, .btn, .rp-note, .rp-keeps, .st-none, .st-none-text, .rp-share-side :is(h3, p, span)')].filter(seen)) {
+  for (const el of [...host.querySelectorAll<HTMLElement>('.rp-title, .rp-sub, .rp-tag, .rp-score, .btn, .rp-note, .rp-keeps, .empty-title, .empty-state p, .rp-share-side :is(h3, p, span)')].filter(seen)) {
     const text = run(el), outer = (el.closest('.beach, .rp-card, .btn, .rp-share') ?? host).getBoundingClientRect(), name = `${el.className || el.id} "${el.textContent}"`;
     // The card body scrolls: only its sides cut a text.
     const tall = el.closest('.beach, .rp-card, .btn') ? outer : { top: -Infinity, bottom: Infinity };
@@ -116,7 +116,7 @@ for (const lang of LANGS) {
     await openReplays(page, lang, {});
     for (const [width, height] of SIZES) {
       await resize(page, width, height);
-      await expect(page.locator('#replays-list .st-none')).toBeVisible();
+      await expect(page.locator('#replays-list .empty-title')).toBeVisible();
       expect.soft(await faults(page), `${width}x${height}`).toEqual([]);
     }
   });
