@@ -191,6 +191,14 @@ describe('2327 presence socket', () => {
     };
     const errors = (s: { raw: PresenceServerMsg[] }) => s.raw.flatMap(m => (m.t === 'tour-invite-error' ? [[m.publicId, m.reason]] : []));
 
+    it('3248 the server says once after hello that it knows invitations to two against two', async () => {
+      const w = await world();
+      const silent = await w.open(), ann = await w.open('ann');
+      await until(() => ann.raw.some(m => m.t === 'tour-invites'));
+      expect(ann.raw.filter(m => m.t === 'challenge-teams')).toEqual([{ t: 'challenge-teams' }]);
+      expect(silent.raw).toEqual([]);
+    });
+
     it('the server names the feature once after hello; an offer reaches the friend, who joins the room with it', async () => {
       const w = await world(); await w.befriend('ann', 'ben');
       const room = await page(w, 'ann', { t: 'create', places: 4, rules: RULES }), silent = await w.open();
