@@ -12,7 +12,7 @@ type PadWindow = Window & { __menuPad: PadHandle };
 
 /** A fake standard pad that browser specs drive through the menu poll (`src/input/gamepad.ts`). */
 export interface MenuPad {
-  /** Holds exactly these buttons and stick axes, then waits two frames so the menu poll sees the change. */
+  /** Holds exactly these buttons and stick axes, then waits until the game has read the change. */
   set(buttons: number[], axes?: number[]): Promise<void>;
   /** One press and release of `button`, one edge whatever the frame length: the page clock stands still in between. `holdMs` keeps the button down that much longer. */
   tap(button: number, options?: { holdMs?: number }): Promise<void>;
@@ -37,8 +37,18 @@ export async function installMenuPad(page: Page): Promise<MenuPad> {
       set: (buttons, axes) => {
         pad.axes = axes;
         // New button objects on each change, as a browser hands out a new snapshot.
-        pad.buttons = pad.buttons.map((_, i) => ({ pressed: buttons.includes(i), value: buttons.includes(i) ? 1 : 0 }));
-        return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        let read = false;
+        pad.buttons = pad.buttons.map((_, i) => ({ get pressed() { read = true; return buttons.includes(i); }, value: buttons.includes(i) ? 1 : 0 }));
+        // The game reads the pad once per tick, and after a slow frame two frames can come without a tick in between (#3245).
+        const end = realNow() + 5_000;
+        return new Promise<void>((resolve, reject) => {
+          const wait = (): void => {
+            if (read) requestAnimationFrame(() => resolve());
+            else if (realNow() > end) reject(new Error('the game did not read the pad for 5 s'));
+            else requestAnimationFrame(wait);
+          };
+          requestAnimationFrame(wait);
+        });
       },
       freeze: () => { frozen = performance.now(); },
       thaw: () => { if (frozen !== null) { skew = realNow() - frozen; frozen = null; } },
