@@ -589,6 +589,7 @@ test.describe('online duel in the app', () => {
     await openLobby(a.page);
     await a.page.click('#ol-tab-join'); await a.page.fill('#ol-code', 'AB');
     await expect(a.page.locator('#settings-button')).toBeVisible();
+    await a.page.click('#ol-tab-create');   // the rules stand in the other tab (#3257); the code stays
     await turboBo3(a.page);
     await a.page.click('#settings-button');
     await shown(a.page, '#m-settings');
