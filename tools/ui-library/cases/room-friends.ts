@@ -55,7 +55,7 @@ const roomFriends: LibraryCase = {
     const emit = (name: string, value?: unknown): void => fixture.emit({ name, value });
     const challenges: ChallengesUi = {
       view: () => setup.view ?? idle, canChallenge: id => !(setup.view && setup.view.state === 'waiting') && (PRESENCE[id] === 'online' || id === ZOE.publicId),
-      canTeam: () => setup.teams !== false, canInvite: id => challenges.canChallenge(id), invite: id => emit('challenge.invite', id), send: id => emit('challenge.send', id),
+      canTeam: () => setup.teams !== false, blocked: () => null, canInvite: id => challenges.canChallenge(id), invite: id => emit('challenge.invite', id), send: id => emit('challenge.send', id),
       confirm: rules => emit('challenge.confirm', rules), confirmTeam: () => emit('challenge.confirmTeam'), accept: () => emit('challenge.accept'),
       decline: () => emit('challenge.decline'), cancel: () => emit('challenge.cancel'), dismiss: () => emit('challenge.dismiss'),
     };
