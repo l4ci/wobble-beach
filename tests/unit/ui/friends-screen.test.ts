@@ -49,13 +49,13 @@ describe('2326 friend row', () => {
 });
 
 describe('2326 friends body', () => {
-  it('2328 online friends can be challenged; a friend in a match has a grey button and an offline friend none (#2987)', () => {
+  it('2328 online friends can be challenged; a friend in a match or offline has no button (#2987, #3254)', () => {
     const html = friendsBody({ ...ready(reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] })), presence: { [A]: 'online', [B]: 'match' } }, 'friends', null, { canChallenge: id => id === A });
     expect(html).not.toContain(`id="fr-challenge-${C}"`);
     expect(html).toContain(`id="fr-menu-${C}"`);
     expect(html).toContain(`data-act="challenge" data-id="${A}" title=`);
     expect(html).toContain(`id="fr-challenge-${A}"`);
-    expect(html).toContain(`data-act="challenge" data-id="${B}" disabled title=`);
+    expect(html).not.toContain(`id="fr-challenge-${B}"`);
     expect(html).toContain(`data-act="menu" data-id="${A}"`);
     expect(html).toContain(`id="fr-menu-${A}"`);
   });
@@ -74,12 +74,14 @@ describe('2326 friends body', () => {
   it('2987 the dots wait while an action on that friend is in flight', () => {
     expect(friendsBody(ready(reply({ friends: [f('Ada', A), f('Bo', B)] }), [B]), 'friends')).toMatch(new RegExp(`data-act="menu" data-id="${B}" disabled`));
   });
-  it('2895 a friend in a match that can be watched has Watch in the place of Challenge; one in another match keeps the grey Challenge', () => {
+  it('2895 a friend in a match that can be watched has Watch in the place of Challenge; one in another match has none, an online one keeps the grey button', () => {
     const v = { ...ready(reply({ friends: [f('Ada', A), f('Bo', B), f('Cy', C)] })), presence: { [A]: 'match', [B]: 'match', [C]: 'online' }, watch: { [A]: 'm1', [C]: 'late' } } as FriendsView;
     const html = friendsBody(v, 'friends', null, { canChallenge: () => false }, true);
     expect(html).toContain(`id="fr-watch-${A}"`);
     expect(html).not.toContain(`id="fr-challenge-${A}"`);
-    for (const id of [B, C]) { expect(html).toContain(`data-act="challenge" data-id="${id}" disabled title=`); expect(html).not.toContain(`id="fr-watch-${id}"`); }
+    expect(html).not.toContain(`id="fr-challenge-${B}"`);
+    expect(html).toContain(`data-act="challenge" data-id="${C}" disabled title=`);
+    for (const id of [B, C]) expect(html).not.toContain(`id="fr-watch-${id}"`);
     expect(friendsBody(v, 'friends', null, { canChallenge: () => false }), 'a game without live watching').not.toContain('data-act="watch"');
     expect(friendsBody(v, 'friends', A, { canChallenge: () => false }, true), 'while Remove asks').not.toContain('data-act="watch"');
   });

@@ -78,7 +78,7 @@ export function friendsTabs(view: FriendsView, invite = false): TabSpec[] {
 
 /**
  * The body of the open tab: status line (off, loading, error with Retry), then the list. Friends: a row per friend with its main action
- * and the dots of its menu (#2987; `confirming` turns both into Really remove and Cancel); an offline friend has only the dots. Requests: received ones with Accept and Decline, sent ones
+ * and the dots of its menu (#2987; `confirming` turns both into Really remove and Cancel); a friend offline without messages, or in a match, has only the dots. A footer under both lists leads to the Invite tab (#3254). Requests: received ones with Accept and Decline, sent ones
  * with Withdraw. A friend whose match can be watched has Watch in the place of Challenge (#2895, `canWatch`). Each tab has its empty line; the
  * empty friends list has a button to the Invite tab where the invite is offered (`canInvite`). A player with an action in flight has its buttons disabled.
  * The Invite tab has no list here: its content is the pane of `mountReferralTab`.

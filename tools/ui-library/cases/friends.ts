@@ -163,7 +163,7 @@ const friendsCase: LibraryCase = {
     } },
     { state: 'friends-footer', selector: '#fr-foot:not([hidden]) #fr-foot-invite.primary', text: key('screens.friends.inviteAction'), act: set('ready', FULL, 'friends', true) },
     { state: 'friends-footer', selector: '#fr-foot-qr[data-foot-icon="qr"]', attribute: ['title', key('online.qr.title')] },
-    { state: 'footer-qr', selector: '#fr-foot-pop:not([hidden]) #fr-foot-qr', attribute: ['data-qr-link', INVITE_LINK], act: async () => { await set('ready', FULL, 'friends', true)(); click('#fr-foot-qr'); await until(() => !!document.querySelector('#fr-foot-pop #fr-foot-qr svg')); } },
+    { state: 'footer-qr', selector: '#fr-foot-pop:not([hidden]) #fr-foot-qr', attribute: ['data-qr-link', INVITE_LINK], act: async () => { await set('ready', FULL, 'friends', true)(); click('#fr-foot-qr'); await until('#fr-foot-pop #fr-foot-qr svg'); } },
     { state: 'friends-list', selector: '#cardwrap > .ptitle #m-title', text: key('screens.title.friends') },
     { state: 'friends-list', selector: '#fr-tabs[role=tablist] #fr-tab-friends[aria-selected="true"]', text: key('screens.friends.tabFriends') },
     { state: 'friends-list', selector: '#fr-tab-requests', text: key('screens.friends.requests') },
