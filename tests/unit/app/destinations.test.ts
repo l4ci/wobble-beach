@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NEWS, newestFirst } from '../../../src/data/news';
-import { addressRoom, type AccountLinks, createDestinations, initDestinations, replayViewerUrl, stepDestination, type DestinationState, type NavEffect, type NavEvent, type NavFacts } from '../../../src/app/navigation/destinations';
+import { addressRoom, type AccountLinks, createDestinations, initDestinations, replayViewerUrl, roomCallsHost, stepDestination, type DestinationState, type NavEffect, type NavEvent, type NavFacts } from '../../../src/app/navigation/destinations';
 import type { ReplayDoc } from '../../../src/storage/replay-codec';
 
 const NONE: AccountLinks = { login: null, deletion: null, hint: null };
@@ -184,6 +184,10 @@ describe('destination apply', () => {
     expect(kinds(step(state(), apply(at('#/profile')), { conn: waiting(), runnerLive: true }).effects)).not.toContain('leave-room');
     expect(kinds(step(state(), apply(at('#/profile')), { conn: idle }).effects)).not.toContain('leave-room');
   });
+  it('keeps a code room on the way to the friends screen, and ends a quick search there (#3248)', () => {
+    expect(kinds(step(state(), apply(at('#/friends')), { conn: waiting() }).effects)).not.toContain('leave-room');
+    expect(kinds(step(state(), apply(at('#/friends')), { conn: { ...waiting(), quick: true } }).effects)).toContain('leave-room');
+  });
   it('treats the step back from Quests to the list that opened it as no departure', () => {
     for (const p of ['', '/match/bot/pause']) expect(kinds(step(state(), apply(at(`#${p}`)), { conn: waiting('WXYZ'), visible: 'm-quests-screen' }).effects)).not.toContain('leave-room');
     expect(kinds(step(state(), apply(at('#/profile')), { conn: waiting(), visible: 'm-quests-screen' }).effects)).toContain('leave-room');
@@ -346,5 +350,22 @@ describe('dispatch', () => {
     });
     expect(seen).toEqual(['leave-room', 'clear-room-address', 'history-back']);
     expect(d.view.discardRoomOnBack).toBe(false);
+  });
+});
+
+describe('3248 somebody joins while the host looks elsewhere', () => {
+  const conn = (over: object = {}) => ({ phase: 'found', role: 'host', code: 'ABCD', quick: false, ...over }) as Parameters<typeof roomCallsHost>[1];
+  it('calls the host back from the friends list, a profile and Settings, once', () => {
+    for (const screen of ['m-friends', 'm-player', 'm-settings']) expect(roomCallsHost('waiting', conn(), screen), screen).toBe(true);
+    expect(roomCallsHost('found', conn(), 'm-friends')).toBe(false);
+    expect(roomCallsHost('waiting', conn(), 'm-online-status')).toBe(false);
+    expect(roomCallsHost('waiting', conn({ role: 'guest' }), 'm-friends')).toBe(false);
+    expect(roomCallsHost('waiting', conn({ quick: true }), 'm-friends')).toBe(false);
+  });
+
+  it('keeps a code room open on a profile from the friends list, and ends a search there', () => {
+    const leaves = (quick: boolean) => step(state(), apply(at('#/p/AbCdEfGhIjKlMnOpQrStUv')), { conn: { phase: 'waiting', code: 'ABCD', quick } }).effects.some(e => e.do === 'leave-room');
+    expect(leaves(false)).toBe(false);
+    expect(leaves(true)).toBe(true);
   });
 });

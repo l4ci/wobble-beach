@@ -1,3 +1,4 @@
+import { loadLateStyles } from '../late-styles';
 import { selectTeam } from '../../game/team-match';
 import { defaultSkinRef } from '../../config/skin';
 import { DEFAULT_COLOR } from '../../data/colors';
@@ -235,7 +236,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       },
     },
     cloud,
-    challenges: h.challenges,
+    challenges: h.challenges, lateStyles: loadLateStyles,
     // The claim runs through the profile layer, which announces a lifetime-gold tier the quest gold crosses (#1408).
     quests: { ...quests, claim: claimQuest },
     recentUnlocks,

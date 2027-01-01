@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mountFriendChallenge } from '../../../src/ui/components/friend-challenge';
+import { challengeMessage, mountFriendChallenge } from '../../../src/ui/components/friend-challenge';
 import type { ChallengesUi, ChallengeView } from '../../../src/ui/contracts/challenges';
 import { dismissStack } from '../../../src/ui/dismiss-stack';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -83,7 +83,7 @@ function dom() {
 function service(initial: ChallengeView['state'] = 'incoming') {
   const view: ChallengeView = { state: initial, name: '<Ada>', seconds: 20 };
   const settle = (state: ChallengeView['state']) => vi.fn(() => { view.state = state; });
-  const port: ChallengesUi = { view: () => view, canChallenge: () => false, canTeam: () => false, canInvite: () => false, invite: vi.fn(), send: vi.fn(), confirm: vi.fn(), accept: settle('accepted'), decline: settle('idle'), cancel: settle('idle'), dismiss: settle('idle') };
+  const port: ChallengesUi = { view: () => view, canChallenge: () => false, canTeam: () => false, canInvite: () => false, invite: vi.fn(), send: vi.fn(), confirm: vi.fn(), confirmTeam: vi.fn(), accept: settle('accepted'), decline: settle('idle'), cancel: settle('idle'), dismiss: settle('idle') };
   return { port, view };
 }
 
@@ -285,5 +285,13 @@ describe('2328 friend challenge dialog', () => {
     expect(d.q('fc-accept').disabled).toBe(true); d.q('fc-accept').fire('click');
     expect(s.port.accept).not.toHaveBeenCalled();
     handle.dispose();
+  });
+});
+
+describe('3248 a refused invitation to two against two', () => {
+  const view = { state: 'unavailable', name: 'Ada', seconds: 0, rules: { mode: 'online', turbo: false, setsMode: 1, custom: {}, team: {} } } as unknown as ChallengeView;
+  it('names a reload only where two against two is surely missing', () => {
+    expect(challengeMessage(view, false)).toBe(t('screens.challenge.teamUnavailable', { name: 'Ada' }));
+    expect(challengeMessage(view, true)).toBe(t('screens.challenge.teamNotNow', { name: 'Ada' }));
   });
 });

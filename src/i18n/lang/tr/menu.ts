@@ -75,6 +75,7 @@ export const trMenu = {
   "menu.online.title": "Online",
   "menu.online.quick": "Hızlı maç",
   "menu.online.friend": "Arkadaşını davet et",
+  "menu.online.2v2Tag": "Arkadaşla",
   "menu.online.ranked": "Ranked",
   "menu.online.rankedClassic": "Classic",
   "menu.online.rankedTurbo": "Turbo",
