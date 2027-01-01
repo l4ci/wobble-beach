@@ -3,6 +3,8 @@
   .ref-intro + .invite-row{margin:0 0 4px;border-top:0;padding-top:0}
   .ref-status,.ref-empty{margin:8px 0;color:var(--ink);font-size:15px;line-height:1.4}
   .ref-retry{margin:4px 0 8px}
+  /* Sideways on a phone the intro and the link stand above, so the empty list gets a lower picture (#3254). */
+  @media (max-height:450px){#fr-invite .empty-state{--u:.45px}}
   .section-head.ref-title{margin:12px 0 6px}
   /* The person rows (`playerRow`): figure, name with its line, the state of the gold. No flag: the list has no country. */
   .lb-row.ref-row{grid-template-columns:36px minmax(0,1fr) auto}

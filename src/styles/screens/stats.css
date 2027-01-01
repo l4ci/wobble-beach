@@ -28,3 +28,14 @@
     .st-opponents .st-tile{grid-column:span 2}
     .st-opponents .st-tile:nth-child(n+4){grid-column:span 3}
   }
+/* The hero card stands over the empty statistics (#3254): on a short screen the shared empty state is lower here, so its button
+   stays over the footer. Sideways the words get the wider column, the sentence one line. */
+@media (max-height:700px){
+  #pf-stats div.empty-state.empty-state{--u:.75px}
+}
+@media (max-height:450px){
+  #pf-stats div.empty-state.empty-state{--u:.45px;grid-template-columns:minmax(0,1fr) minmax(0,3fr);margin:0}
+  #pf-stats div.empty-state .empty-title{margin:0;font-size:16px}
+  #pf-stats div.empty-state p{font-size:13px;line-height:1.25}
+  #pf-stats div.empty-state .empty-action{margin-top:4px;padding-top:4px}
+}

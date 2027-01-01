@@ -97,11 +97,18 @@ for (const state of ['challenge-online', 'challenge-offline', 'challenge-match',
       await challenge.click();
       await expect(challenge).toBeDisabled();
     } else if (state === 'watch-match') await expect(page.locator('button[data-act="watch"]')).toBeEnabled();   // #2895: Watch in the place of Challenge
-    else if (state === 'challenge-offline' || state === 'challenge-hidden') await expect(challenge).toHaveCount(0);   // #2987: an offline friend has only the dots
+    else if (state === 'challenge-offline' || state === 'challenge-hidden' || state === 'challenge-match') await expect(challenge).toHaveCount(0);   // #2987, #3254: a friend offline or in a match has only the dots
     else await expect(challenge).toBeDisabled();
   });
 }
 
+test('3254 an offline friend who gets a message has a white button', async ({ page }) => {
+  await openVerifiedFrame(page, 'friends', 'challenge-message');
+  const button = page.locator('button[data-act="challenge"]').first();
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveCSS('background-image', 'none');
+  await expect(button).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+});
 
 // Chosen rules use the production editor and summary, in both languages and board widths.
 for (const state of ['rules-standard', 'rules-custom', 'incoming-custom', 'waiting-custom', 'cancelled-custom', 'incoming-guarded', 'incoming-crossed-guarded']) for (const locale of ['de', 'en']) for (const width of [360, 1280]) {

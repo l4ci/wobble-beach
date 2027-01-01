@@ -9,9 +9,13 @@ export interface ChallengeView {
   /** The friend an invitation from a room went to (`invite`): the room's list shows this state, no dialog opens. */
   invited?: string;
 }
+/** Why no invitation can go out from the friends list: own status hidden, own match, another invitation or room, or no connection yet. */
+export type ChallengeBlock = 'hidden' | 'match' | 'busy' | 'connecting';
 export interface ChallengesUi {
   view(): ChallengeView;
   canChallenge(publicId: string): boolean;
+  /** The reason the list says while `canChallenge` is false for everyone; null with none, or while a challenge dialog says it itself. */
+  blocked(): ChallengeBlock | null;
   /** This server knows invitations to two against two (#3248): `confirm` and `invite` may carry team rules. */
   canTeam(): boolean;
   /** The player waits as host in a room that a friend can be invited into (#3248). */
