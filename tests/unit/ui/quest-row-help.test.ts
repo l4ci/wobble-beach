@@ -73,3 +73,22 @@ it('a press on a row opens its help, a second one closes it, one row at a time (
   list.closeHelp();
   expect(shown()).toEqual([false, false]);
 });
+
+it('a claim that ends without a booking frees its button; one claim at a time until then (#3256)', async () => {
+  vi.stubGlobal('document', { activeElement: null });
+  let click: (event: unknown) => void = () => {}, settle: (gold: number) => void = () => {};
+  const claim = vi.fn(() => new Promise<number>(resolve => { settle = resolve; }));
+  const root = { hidden: false, isConnected: true, innerHTML: '', querySelectorAll: () => [], querySelector: () => null, contains: () => true, closest: () => null,
+    addEventListener: (_type: string, listener: (event: unknown) => void) => { click = listener; } };
+  const state = { daily: { kind: 'daily', key: '2026-11-09', quests: [done] }, weekly: { kind: 'weekly', key: '2026-11-09', quests: [] }, archived: [] };
+  const ports = { session: { profiles: [] }, query: { features: { quests: true } }, quests: { activeProfile: () => 'p', subscribe: () => () => {}, view: () => ({ state, endsAt: {}, archived: [], status: 'ready', pendingReceiptIds: [] }), claim } } as unknown as QuestPorts;
+  mountQuestList(root as unknown as HTMLElement, ports, { profileId: () => 'p', period: 'daily' }).render();
+  const button = { dataset: { questClaim: 'p:daily:2026-11-09:Z' } as Record<string, string>, closest: () => button };
+  click({ target: button });
+  click({ target: button });
+  expect(claim).toHaveBeenCalledTimes(1);
+  settle(0);   // a refusal, an old server's unknown-quest, busy or a lost answer: nothing was paid
+  await vi.waitFor(() => expect(button.dataset.claiming).toBeUndefined());
+  click({ target: button });
+  expect(claim).toHaveBeenCalledTimes(2);
+});

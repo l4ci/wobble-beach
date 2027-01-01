@@ -1,7 +1,8 @@
-import type { HeadToHead, PublicProfile, PublicProfileTurbo, RankedMode } from '@wobble/shared/protocol';
+import type { PublicProfile, PublicProfileTurbo, RankedMode } from '@wobble/shared/protocol';
 import { formatRating } from '../../config/display-format';
 import { t } from '../../i18n';
 import { esc } from '../dom';
+import { headToHeadText } from './friend-action';
 import { heroTag, profileHero } from './profile-hero';
 import { modeName } from './profile-rank';
 import { numberTile, recordCard } from './stats-overview';
@@ -33,9 +34,6 @@ function modeStandings(p: PublicProfile, turbo: PublicProfileTurbo): string[] {
       { className: `me-rank pcard-${mode}`, title: rank === null ? t('screens.publicProfile.unranked') : '' })];
   return [...label('classic', p), ...label('turbo', turbo)];
 }
-
-/** A head-to-head score (#2329) as `won : lost`, the reader's wins first; the friend row and the card write it alike. */
-export const headToHeadText = (s: HeadToHead): string => `${s.won} : ${s.lost}`;
 
 /**
  * The head-to-head line of a friend's profile (#2329): label, `won : lost` and the number of matches (no draws: won + lost).

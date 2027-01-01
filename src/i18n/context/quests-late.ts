@@ -64,6 +64,8 @@ export const ctxQuestsLate = {
   'quests.claimAria': "Aria label (not visible) of the claim button on a finished quest row; the button shows only a coin and the amount. {n} is the gold amount, {name} the quest goal.",
   'quests.playNow': 'Main footer button of Goals under the quests; it opens the Play menu.',
   'quests.doneToday': 'Title of the card under the three daily quests; {done} is how many are finished, {total} how many there are.',
+  'quests.bonus': 'Line in the card under the three daily quests: finishing all three gives extra gold. {n} is the gold amount (30); "Gold" is the in-game currency. A gold coin icon stands before it. Keep under 28 characters.',
+  'quests.bonusClaimAria': 'Aria label (not visible) of the claim button for the bonus for all daily quests; the button shows only a coin and the amount. {n} is the gold amount.',
   'quests.doneWeek': 'Title of the card under the weekly quests; {done} is how many are finished, {total} how many there are.',
   'quests.goal.D01': GOAL + ' Daily quest: finish one game.',
   'quests.goal.D02': GOAL + ' Daily quest: score points over several games.',

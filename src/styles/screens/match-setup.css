@@ -48,6 +48,6 @@
   #m-step2 #m-input-conflict .ic{width:20px;height:20px;margin-top:1px}
 
 /* The folded rules of a match (#3257). */
-#m-step2 .sect > .fold{margin-top:10px}
+#m-step2 .sect > .fold-card{margin-top:10px}
 #m-step2 .fold-head{margin-bottom:4px}
 #m-step2 .fold-body > .menu-card:first-child{margin-top:0}

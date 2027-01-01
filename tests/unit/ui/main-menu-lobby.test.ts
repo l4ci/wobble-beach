@@ -104,7 +104,7 @@ describe('1126 Lobby home', () => {
     function goals(daily: QuestInstance[], weekly: QuestInstance[], pending: string[] = []) {
       const state: QuestState = {
         schemaVersion: 1, settlementSequence: 0, zone: 'UTC', archived: [],
-        daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: daily },
+        daily: { key: '2026-11-18', kind: 'daily', catalogueVersion: 1, quests: daily, bonus: 'quest:bonus' },
         weekly: { key: '2026-11-16', kind: 'weekly', catalogueVersion: 1, quests: weekly },
       };
       let update = () => {}, shown: QuestState | null = state;

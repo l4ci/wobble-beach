@@ -14,6 +14,7 @@ const PICTURES: Readonly<Record<string, readonly [BeachPicture, ...ResultFigure[
   figure: [{ ...WIDE, figures: 1 }, ADA],
   'two-figures': [{ ...WIDE, sky: 'local', figures: 2 }, ADA, OCEAN],
   text: [{ ...WIDE, content: '<p>2 : 1</p>' }],
+  band: [{ ...WIDE, frame: 'band', figures: 1 }, ADA],
   stage: [{ frame: 'stage', sky: 'online' }],
   'sky-online': [{ ...TILE, sky: 'online' }], 'sky-solo': [{ ...TILE, sky: 'solo' }], 'sky-local': [{ ...TILE, sky: 'local' }],
   botEasy: [{ ...TILE, sky: 'solo', motif: 'botEasy' }], botMedium: [{ ...TILE, sky: 'solo', motif: 'botMedium' }], botHard: [{ ...TILE, sky: 'solo', motif: 'botHard' }],
@@ -38,7 +39,7 @@ const beachPictureCases: LibraryCase[] = [{
     host.innerHTML = beachPicture(picture);
     document.body.append(host);
     const beach = host.querySelector<HTMLElement>('.beach')!;
-    beach.style.cssText = { wide: 'height:178px;--fig:154px', tile: 'width:150px;height:68px', stage: 'width:178px;height:178px', card: 'width:360px;height:112px;--fig:92px', scene: 'width:340px;height:176px;--fig:96px' }[picture.frame];
+    beach.style.cssText = { wide: 'height:178px;--fig:154px', band: 'height:52px;--fig:46px', tile: 'width:150px;height:68px', stage: 'width:178px;height:178px', card: 'width:360px;height:112px;--fig:92px', scene: 'width:340px;height:176px;--fig:96px' }[picture.frame];
     beach.querySelectorAll<HTMLElement>('.beach-figure').forEach((figure, i) => { figure.style.cssText = `${i ? 'right' : 'left'}:12%;bottom:12px`; });
     beach.querySelectorAll('p').forEach(p => { p.className = 'label'; p.style.cssText = 'position:relative;margin:24px;text-align:center'; });
     paintBeachPictures(host, looks);

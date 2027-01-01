@@ -1,5 +1,5 @@
-/* The wardrobe held upright (#2934). Loaded with the wardrobe (ui/screens/inventory.ts), so it stays out of the first load;
-   the side panel and the parts both layouts share are in profile-credits.css. */
+/* The wardrobe held upright (#2934). In the late sheet (late.css), so it stays out of the first load;
+   the side panel and the parts both layouts share are in wardrobe.css. */
   /* Upright (#2934): a bottom sheet with two heights. --inv-beach is the room it leaves for the figure, a share of the room inside the safe
      area; .inv-tall (the arrow or a drag) gives most of it to the list, and a choice lowers the sheet again. During a drag --pull-h is the
      height. No ribbon: gold, arrow, filter and X stand on the edge, 22px above it, and so --inv-top keeps that room under the search pill. */

@@ -1,0 +1,7 @@
+/* The styles of Goals and the wardrobe (#3260): the second late sheet, loaded with late.css (app/late-styles.ts) and in front of it.
+   Keep the order: the two wardrobe layouts build on wardrobe.css. No rule here may touch the menu or a match. */
+@import './screens/goals.css';
+@import './components/quest-sum.css';
+@import './screens/wardrobe.css';
+@import './screens/wardrobe-upright.css';
+@import './screens/wardrobe-side.css';

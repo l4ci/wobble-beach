@@ -76,6 +76,29 @@ test('a late screen waits for its styles, and the retry after a failed fetch bri
   await expect(page.locator('.career-opp').first()).toHaveCSS('display', 'grid');
 });
 
+// Goals and the wardrobe have a second sheet (#3260). A press right after the start, on a slow line, shows the screen only with it.
+const COLLECTION_STYLES = /\/assets\/late-collection-[\w-]{8}\.js$/;
+for (const { name, button, screen, part, display } of [
+  { name: 'the wardrobe', button: '#m-inv1', screen: '#m-inventory', part: '.inv-tile', display: 'flex' },
+  { name: 'Goals', button: '#m-quests', screen: '#m-quests-screen', part: '.quest-main', display: 'grid' },
+]) {
+  test(`a press on ${name} right after the start waits for its styles @desktop`, async ({ page }) => {
+    expect(readdirSync('dist/assets').filter(f => COLLECTION_STYLES.test(`/assets/${f}`))).toHaveLength(1);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    let requested = false;
+    await page.route(COLLECTION_STYLES, async route => { requested = true; await held; await route.continue(); });
+    await boot(page);
+    await page.locator(button).click();
+    await expect.poll(() => requested).toBe(true);
+    await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
+    await expect(page.locator(screen)).toHaveCount(0);
+    release();
+    await expect(page.locator(screen)).toBeVisible();
+    await expect(page.locator(part).first()).toHaveCSS('display', display);
+  });
+}
+
 // The game view (#2088): match-only code in its own chunk, fetched with the first match when the idle prefetch has not run.
 // `game-view-[hash].js` only: the loader chunk `game-view-load-*.js` must not match.
 const GAME_VIEW = /\/assets\/game-view-[\w-]{8}\.js$/;

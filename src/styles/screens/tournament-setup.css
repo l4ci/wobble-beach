@@ -2,7 +2,7 @@
 .cardwrap:has(> #m-tour:not([hidden])){width:min(980px,100%)}
 #m-tour .hint{margin:0 0 var(--space-3);text-align:center;color:var(--text-hint);font:600 13px/1.4 Fredoka,"Fredoka Fallback",sans-serif}
 #m-tour #t-pills{justify-content:flex-start;margin:var(--space-2) 0 0}
-#m-tour .fold{margin:0 0 var(--space-3)}
+#m-tour .fold-card{margin:0 0 var(--space-3)}
 #m-tour .fold-body > .rule-set .menu-card{margin:0}
 /* The card of one player: the board title names the player, Remove stands in its foot. */
 #m-tour .player-pop{position:fixed}

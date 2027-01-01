@@ -203,27 +203,30 @@ test('no key or pad button reaches the setup behind the open tournament rules po
   }
 });
 
-test('Display settings keyboard and pad reach graphics then Gimmicks and FPS @desktop', async ({ page }) => {
+test('Display settings keyboard and pad reach graphics, its switches, then Gimmicks and FPS @desktop', async ({ page }) => {
   const pad = await boot(page);
   await page.click('#settings-button');
   await page.click('#settings-tab-display');
-  // Traverse each row with the same spatial navigation the controller uses.
-  const graphics = page.locator('#c-fx button');
-  await expect(graphics).toHaveCount(5);
+  // Traverse each row with the same spatial navigation the controller uses. The own choice opens the five switches.
+  const graphics = page.locator('#c-graphics button');
+  await expect(graphics).toHaveCount(3);
+  await graphics.nth(2).click();
+  await expect(page.locator('#settings-fx')).toBeVisible();
+  const down = async (input: 'keyboard' | 'pad') => { if (input === 'keyboard') await page.keyboard.press('ArrowDown'); else await pad.tap(13); };
   for (const input of ['keyboard', 'pad'] as const) {
     await graphics.first().focus();
-    for (let index = 0; index < 5; index++) {
+    for (let index = 0; index < 3; index++) {
       await expect(graphics.nth(index)).toBeFocused();
-      if (index < 4) {
+      if (index < 2) {
         if (input === 'keyboard') await page.keyboard.press('ArrowRight');
         else await pad.tap(15);
       }
     }
-    for (const id of ['c-gimmicks', 'c-fps']) {
-      if (input === 'keyboard') await page.keyboard.press('ArrowDown');
-      else await pad.tap(13);
+    for (const id of ['c-fx-clouds', 'c-fx-sun', 'c-fx-sea', 'c-fx-shadows', 'c-fx-particles', 'c-fullscreen', 'c-shake', 'c-gimmicks', 'c-fps']) {
+      await down(input);
       const sw = page.locator(`#${id} button`);
       await expect(sw).toBeFocused();
+      if (id === 'c-fullscreen') continue;
       const before = await sw.getAttribute('aria-checked');
       if (input === 'keyboard') await page.keyboard.press('Space');
       else await pad.tap(0);

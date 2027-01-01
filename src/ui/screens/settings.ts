@@ -16,7 +16,7 @@ import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions,
 import type { SettingsReturnTarget } from '../settings-return';
 import type { ScreenRouter } from '../router';
 import { gameSounds } from '../../audio/game-sounds';
-import type { PointSoundStyle, TouchJump } from '../../config/types';
+import type { FxFlags, PointSoundStyle, TouchJump } from '../../config/types';
 import { audio, setAmbienceVolume, setMusicVolume, setMuted, setUiVolume, setVolume } from '../../audio/context';
 import { crowdSample } from '../../audio/crowd';
 import { uiSound } from '../../audio/ui-sounds';
@@ -25,7 +25,7 @@ import { $ } from '../dom';
 import { mountHelpTip } from '../components/help-tip';
 import { keepControlFocus } from '../components/chips';
 import { choiceStrip } from '../components/choice-strip';
-import { cardRow, sectionHeading, tabHead, settingCard } from '../components/setting-card';
+import { cardRow, tabHead, settingCard } from '../components/setting-card';
 import { dropdown, type DropdownOption } from '../components/dropdown';
 import { renderReactionHint } from '../components/reaction-hint';
 import { visibleFeatures } from '../../profile/features';
@@ -38,7 +38,7 @@ import type { AlertsUi } from '../contracts/alerts';
 import { insertCard, setCardTitle, type LazyPart, type ScreenHandle } from './types';
 import { applyI18n } from '../i18n-dom';
 import { LANGS, getLang, isLang, langLabel, t, type TextKey } from '../../i18n';
-import { FX_FLAG_ORDER, fxFlagKey } from '../text-keys';
+import { fxFlagKey } from '../text-keys';
 import { legalLinksHost, renderLegalLinks } from '../legal/links';
 
 const inputsOnly = (ds: readonly Device[]): InputDevice[] => ds.filter((d): d is InputDevice => d !== 'auto');
@@ -69,13 +69,12 @@ const reactionRow = (suffix: string): string =>
 const GENERAL = settingCard(
   cardRow({ text: 'screens.settings.language', nameId: 'l-lang', control: dropdownHost('c-lang') }),
   cardRow({ text: 'screens.settings.purist', nameId: 'l-purist', helpId: 'h-purist', control: switchHost('c-purist') }),
-) + sectionHeading('screens.settings.about') + settingCard(
-  cardRow({ text: 'screens.settings.version', control: '<span class="row-value" id="settings-version"></span>' }),
+) + `<div class="settings-gap">${settingCard(
   cardRow({ id: 'r-feedback', text: 'feedback.entry', nameId: 'l-feedback', control: '<button id="settings-feedback" type="button" class="btn" aria-labelledby="l-feedback settings-feedback" data-i18n="feedback.write"></button>' }),
   cardRow({ id: 'r-credits', text: 'menu.main.credits', nameId: 'l-credits', control: '<button id="settings-credits" type="button" class="btn" aria-labelledby="l-credits settings-credits" data-i18n="screens.settings.view"></button>' }),
-  cardRow({ id: 'r-legal', text: 'screens.settings.legal', layout: 'wraps', control: legalLinksHost('settings-legal') }),
+  cardRow({ text: 'screens.settings.version', control: '<span class="row-value" id="settings-version"></span>' }),
   cardRow({ id: 'r-admin', hidden: true, text: 'admin.title', nameId: 'l-admin', control: '<button id="settings-admin" type="button" class="btn" aria-labelledby="l-admin settings-admin" data-i18n="screens.settings.view"></button>' }),
-);
+)}</div>` + legalLinksHost('settings-legal');
 
 const INPUT = settingCard(
   cardRow({ id: 'r-settings-device', text: 'screens.settings.device', nameId: 'l-devs', layout: 'below', control: '<span class="chips" id="c-devs" role="group" aria-labelledby="l-devs"></span>' }),
@@ -96,18 +95,26 @@ const INPUT = settingCard(
   cardRow({ id: 'r-bindings', text: 'screens.settings.bindings.title', control: '<button id="settings-bindings-toggle" type="button" class="btn" aria-expanded="false" aria-controls="settings-bindings" data-i18n="screens.settings.bindings.toggle"></button>' }),
 ) + '<div class="bind-panel" id="settings-bindings-warn" hidden></div><div id="settings-bindings" hidden></div>';
 
+/** The graphics effects that the one question about the graphics turns on or off together (#3260). */
+const GRAPHICS = ['clouds', 'sun', 'sea', 'shadows', 'particles'] as const satisfies readonly (keyof FxFlags)[];
+type Graphics = 'full' | 'reduced' | 'custom';
+/** What the stored effects say: all on, all off, or a mix of the player's own. */
+const graphicsOf = (fx: FxFlags): Graphics => GRAPHICS.every(k => fx[k]) ? 'full' : GRAPHICS.some(k => fx[k]) ? 'custom' : 'reduced';
+
 const DISPLAY = settingCard(
+  cardRow({ text: 'screens.settings.graphics', nameId: 'l-graphics', layout: 'below', note: note('id="settings-graphics-note"'), control: '<span id="c-graphics"></span>' }),
+  `<div id="settings-fx" hidden>${GRAPHICS.map(k => cardRow({ text: fxFlagKey(k), nameId: `l-fx-${k}`, control: switchHost(`c-fx-${k}`) })).join('')}</div>`,
+) + `<div class="settings-gap">${settingCard(
   cardRow({ id: 'r-fullscreen', hidden: true, text: 'screens.settings.fullscreen', nameId: 'l-fullscreen', note: note('id="fullscreen-status" role="status" hidden'), control: switchHost('c-fullscreen') }),
   '<p id="fullscreen-home-hint" class="row card-row row-note" data-i18n="screens.fullscreen.homeHint" hidden></p>',
-  cardRow({ text: 'screens.settings.graphics', nameId: 'l-graphics', layout: 'below', control: '<span class="chips" id="c-fx" role="group" aria-labelledby="l-graphics"></span>' }),
+  cardRow({ text: 'screens.settings.fx.screenShake', nameId: 'l-shake', control: switchHost('c-shake') }),
   cardRow({ text: 'screens.settings.fx.gimmicks', nameId: 'l-gimmicks', control: switchHost('c-gimmicks') }),
   cardRow({ text: 'screens.settings.fx.fps', nameId: 'l-fps', control: switchHost('c-fps') }),
   cardRow({ id: 'settings-perf', hidden: true, text: 'perf.last.title', layout: 'wraps' }),
-  cardRow({ text: 'screens.settings.fx.screenShake', nameId: 'l-shake', control: switchHost('c-shake') }),
   cardRow({ id: 'r-zoom', text: 'screens.settings.zoom', nameId: 'l-zoom', layout: 'wraps',
     note: `<output class="row-note" id="settings-zoom-value" for="settings-zoom"></output>${note('id="settings-zoom-note" data-i18n="screens.settings.zoomNone" hidden')}`,
     control: '<button id="settings-zoom" type="button" class="btn" data-i18n="screens.settings.zoomSet" aria-haspopup="dialog" aria-describedby="settings-zoom-note"></button>' }),
-);
+)}</div>`;
 
 const SOUND = settingCard(
   cardRow({ text: 'screens.settings.sound', nameId: 'l-sound', control: switchHost('c-sound') }),
@@ -173,6 +180,13 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   let tab: SettingsTab = 'general';
   /** The bindings panel (#2589): closed whenever Settings opens or is left; the button opens it in place. */
   let bindingsOpen = false;
+  /** "Own choice" was picked for the graphics: the single effects stay open, also while they are all on or all off. */
+  let ownGraphics = false;
+  /**
+   * The player's last mix of effects, so "Own choice" brings it back after "Full" or "Reduced". The stored settings hold only the
+   * effects in force, so the mix lives as long as the app is open.
+   */
+  let ownMix: boolean[] | null = null;
   /**
    * Pad side claim (#2571) on the Input tab: the saved model name per side and the control that claims again. Hidden over
    * a match, where a pad keeps its side to the end. `claiming` turns false when the claim ends, also silently once the tab is gone.
@@ -372,16 +386,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('settings-arrange-note').textContent = t(ready ? 'screens.touchEditor.note' : 'screens.touchEditor.blocked');
     toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-tf' });
     toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-ta' });
-    // Multi-switch: each chip on/off
-    const fxEl = $('c-fx'); fxEl.innerHTML = '';
     const fx = s.fx;
-    for (const k of FX_FLAG_ORDER) {
-      if (k === 'gimmicks' || k === 'fps' || k === 'screenShake') continue;
-      const label = t(fxFlagKey(k));
-      const on = fx[k];
-      const b = document.createElement('button'); b.className = 'chip' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + label; b.setAttribute('aria-pressed', String(on));
-      b.addEventListener('click', () => { fx[k] = !fx[k]; a.saveSettings(); renderSettingsKeepingPlace(); }); fxEl.appendChild(b);
-    }
+    renderGraphics(fx);
     // Purist masks the stored choice; unlocking restores it without rewriting settings.
     const gimmicksLocked = !ctx.query.features.gimmicks;
     toggleSwitch($('c-gimmicks'), fx.gimmicks && !gimmicksLocked, value => {
@@ -396,6 +402,28 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     }, { labelledBy: 'l-shake' });
     renderZoom();
   }
+  /** One question, three answers (#3260). Opening the tab writes nothing: the answer is read from the stored effects. */
+  function renderGraphics(fx: FxFlags): void {
+    const stored = graphicsOf(fx);
+    if (stored === 'custom') ownMix = GRAPHICS.map(k => fx[k]);
+    const shown: Graphics = ownGraphics ? 'custom' : stored;
+    choiceStrip<Graphics>($('c-graphics'), [
+      { value: 'full', label: t('screens.settings.graphics.full') },
+      { value: 'reduced', label: t('screens.settings.graphics.reduced') },
+      { value: 'custom', label: t('screens.settings.graphics.custom') },
+    ], shown, value => {
+      const now = graphicsOf(fx);
+      const next = value !== 'custom' ? value !== now && GRAPHICS.map(() => value === 'full') : !ownGraphics && now !== 'custom' && ownMix;
+      ownGraphics = value === 'custom';
+      if (next) { GRAPHICS.forEach((k, i) => { fx[k] = next[i]; }); a.saveSettings(); }
+      renderSettingsKeepingPlace();
+    }, 'l-graphics');
+    const line = $('settings-graphics-note');
+    line.hidden = shown === 'custom';
+    line.textContent = shown === 'custom' ? '' : t(`screens.settings.graphics.${shown}.note`);
+    $('settings-fx').hidden = shown !== 'custom';
+    for (const k of GRAPHICS) toggleSwitch($(`c-fx-${k}`), fx[k], value => { fx[k] = value; ownGraphics = true; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: `l-fx-${k}` });
+  }
   /** Zoom row (#1559): the shown court size in percent; no range in this window disables the entry with a note. */
   function renderZoom(): void {
     const zoom = ctx.viewZoom, floor = zoom ? zoom.floor() : 1;
@@ -408,6 +436,8 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     settingsFrom = from;
     bindingsOpen = false; editor?.cancel();   // every opening starts with the panel closed, over a match too
     alertsRead = false;
+    ownGraphics = false;
+    alertsPanel?.fold();
     tab = from.kind === 'pause' && ctx.query.twoHumans() ? 'input' : 'general';   // a paused two-human match opens on the per-player devices
     focusOrigin = document.activeElement as HTMLElement | null;
     ctx.router.show('m-settings'); renderSettingsKeepingPlace();

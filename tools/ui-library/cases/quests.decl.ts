@@ -13,7 +13,7 @@ export const caseDecls = [
   kase('goals-tabs', 'opens-on-gold', 'achievements', 'today'),
   kase('quests-pause', 'entry', 'open', 'period-tabs', 'corner-close', 'closed'),
   ...['daily', 'weekly'].flatMap(period => ['open', 'in-progress', 'claimable', 'complete-pending', 'credited'].flatMap(phase => ['mobile'].map(size => kase(`quests-${period}-${phase}-${size}`, phase)))),
-  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red', 'claim-offline', 'event-open', 'event-claimable', 'event-credited', 'event-ended'].map(state => kase(`quests-${state}`, state))
+  ...['loading', 'error-retry', 'unsupported', 'no-profile', 'reset-archived', 'purist', 'custom-long', 'participants', 'goal-updated', 'normal-names', 'countdown-daily', 'countdown-daily-red', 'countdown-weekly', 'countdown-weekly-red', 'claim-offline', 'event-open', 'event-claimable', 'event-credited', 'event-ended', 'bonus-open', 'bonus-claimable', 'bonus-pending', 'bonus-credited', 'bonus-offline'].map(state => kase(`quests-${state}`, state))
 ];
 export const decl = caseDeclaration(caseDecls);
 
@@ -26,11 +26,11 @@ export const obligations: readonly Obligation[] = [
   at('src/render/icons/registry.ts', 'state:DrawnIcon.paint.quest-saving', 'saving quest mark paint', ['complete-pending'], ['quests-daily-complete-pending-mobile']),
   at(`${U}main-menu.ts`, 'control:button#m-quests', 'quest menu entry', ['entry', 'badge', 'claims', 'done', 'saving', 'no-profile', 'purist', 'long-name', 'nudge', 'goals-coin', 'goals-number', 'goals-check', 'goals-saving'], ['quests-home', 'quests-home-badge', 'quests-home-claims', 'quests-home-done', 'quests-home-saving', 'quests-home-no-profile', 'quests-home-purist', 'quests-home-long-name', 'quests-home-nudge', 'home-menu-badges']),
   at(`${U}pause.ts`, 'control:button#p-quests', 'quest pause entry', ['entry', 'open', 'closed'], ['quests-pause']),
-  at(`${C}quests.ts`, 'ui-module', 'quest list', ['open', 'in-progress', 'claimable', 'complete-pending', 'credited', 'claim-offline', 'period-tabs', 'corner-close'], ['quests-claim-offline', 'quests-daily-open-mobile', 'quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-daily-complete-pending-mobile', 'quests-daily-credited-mobile', 'quests-pause']),
+  at(`${C}quests.ts`, 'ui-module', 'quest list', ['open', 'in-progress', 'claimable', 'complete-pending', 'credited', 'claim-offline', 'period-tabs', 'corner-close', 'bonus-open', 'bonus-claimable', 'bonus-pending', 'bonus-credited', 'bonus-offline'], ['quests-bonus-open', 'quests-bonus-claimable', 'quests-bonus-pending', 'quests-bonus-credited', 'quests-bonus-offline', 'quests-claim-offline', 'quests-daily-open-mobile', 'quests-daily-in-progress-mobile', 'quests-daily-claimable-mobile', 'quests-daily-complete-pending-mobile', 'quests-daily-credited-mobile', 'quests-pause']),
   at(`${C}quest-icons.ts`, 'ui-module', 'quest icons by goal unit', [...QUEST_ICON_NAMES], ['quests-icons']),
   ...members('src/render/icons/quest-registry.ts', ['registry:QUEST_ICONS.*'], QUEST_ICON_NAMES, 'quest icon drawing', 'quests-icons'),
   // #1408: the quest claim button (the achievement claim look) and the two quest events: ready to claim, claim paid.
-  at(`${C}quests.ts`, 'control:button.ach-claim', 'quest claim button', ['claimable', 'claim-offline'], ['quests-daily-claimable-mobile', 'quests-claim-offline']),
+  at(`${C}quests.ts`, 'control:button.ach-claim', 'quest claim button', ['claimable', 'claim-offline', 'bonus-claimable', 'bonus-offline'], ['quests-daily-claimable-mobile', 'quests-claim-offline', 'quests-bonus-claimable', 'quests-bonus-offline']),
   at('src/ui/contracts/quests.ts', 'state:QuestEvent.kind.ready', 'quest gold ready to claim', ['claimable'], ['quests-daily-claimable-mobile']),
   at('src/ui/contracts/quests.ts', 'state:QuestEvent.kind.credit', 'quest claim paid', ['credited'], ['quests-daily-credited-mobile']),
   at(`${C}quests.ts`, 'control:button[data-quest-retry=save]', 'quest save retry', ['error-retry'], ['quests-error-retry']),
