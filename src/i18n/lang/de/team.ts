@@ -12,7 +12,6 @@ export const deTeam = {
   'team.online.here': '{name} ist da',
   'team.online.lead': 'Tippe auf einen Platz, um dort zu spielen.',
   'team.online.gone': 'Die andere Person hat den Raum verlassen.',
-  'team.online.qr': 'QR-Code',
   'team.online.left': 'Die andere Person ist gegangen. Das Match endet ohne Sieger.',
   'team.online.gaveUp': 'Du hast aufgegeben. Das Match endet ohne Sieger.',
   'team.online.afk': 'Jemand war zu lange weg. Das Match endet ohne Sieger.',

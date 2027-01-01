@@ -21,6 +21,9 @@ import { fakePorts } from './fake-ports';
 import type { OnlineEndPorts } from '../../../src/ui/screens/online-end';
 import type { OnlinePausePorts } from '../../../src/ui/screens/online-pause';
 
+// The board loads its invite row on first use; loaded here, a late arrival cannot draw into the next test's document.
+await import('../../../src/ui/components/invite-row');
+
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
 // The real timer logic on a stub host: the tree DOM does not draw the ball's SVG.
 vi.mock('../../../src/ui/components/spinner', async orig => {

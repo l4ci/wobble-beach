@@ -96,6 +96,8 @@ const stageOf = (moduleIds: string[]): { stage: LazyStage; name: string } | unde
     if (id.endsWith('/src/data/news-text.ts')) return { stage: 'screen', name: 'news-text' };
     // The QR encoder (#2586): loaded by the first screen that shows a link, shared by the room board and the invite tab.
     if (/\/src\/ui\/components\/qr-(svg|encode)\.ts$/.test(id)) return { stage: 'screen', name: 'qr-code' };
+    // The invite row and its QR popup (#3249): loaded by the room board and the Invite tab.
+    if (/\/src\/ui\/components\/(invite-row|qr-popup)\.ts$/.test(id)) return { stage: 'screen', name: 'invite-row' };
     // The weekend medal and its popup (#2992): loaded after the home screen, on Saturday and Sunday only.
     if (id.endsWith('/src/ui/components/weekend-medal.ts')) return { stage: 'screen', name: 'weekend-medal' };
     // A friend's invitation to a tournament (#2892): loaded when the first one arrives.
