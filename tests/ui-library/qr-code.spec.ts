@@ -41,29 +41,19 @@ const modulePx = (page: Page, svg: string): Promise<number> => page.locator(svg)
   return (el.getBoundingClientRect().width - 6) / n;
 });
 
-for (const phone of PHONES) {
-  test(`2586 room board ${phone.width}x${phone.height}: code, link, Copy, Share and the QR code are all in reach, side by side or stacked without overlap`, async ({ page }) => {
+for (const [id, state, prefix] of [['online-status-views', 'host-waiting', 'os'], ['friends', 'invite-phone', 'fr-ref']] as const) for (const phone of PHONES) {
+  test(`2586 3249 ${id} ${phone.width}x${phone.height}: Copy and the QR code button are in reach in one row, the code opens in a popup`, async ({ page }) => {
     await page.setViewportSize(phone);
-    await openVerifiedFrame(page, 'online-status-views', 'host-waiting');
-    const list = await boxes(page, ['#os-code', '#os-url-box', '#os-copy', '#os-qr svg']);
+    await openVerifiedFrame(page, id, state);
+    await expect(page.locator(`#${prefix}-qr svg`)).toBeHidden();
+    const buttons = [`#${prefix}-copy`, `#${prefix}-qr-open`];
+    const list = await boxes(page, buttons);
     expectNoOverlap(list);
-    await reachable(page, ['#os-code', '#os-url-box', '#os-copy', '#os-share', '#os-qr']);
-    expect(await modulePx(page, '#os-qr svg')).toBeGreaterThanOrEqual(MIN_MODULE_PX);
-    // A phone in landscape puts the QR code beside the code and the link; the stacked layout is for the tall screen.
-    if (phone.height < 500) expect(list[3].left).toBeGreaterThanOrEqual(Math.max(list[0].right, list[1].right) - 1);
-  });
-}
-
-for (const phone of PHONES) {
-  test(`2586 3180 invite tab ${phone.width}x${phone.height}: link, Copy and the QR code button are in reach, the code opens in a popup`, async ({ page }) => {
-    await page.setViewportSize(phone);
-    await openVerifiedFrame(page, 'friends', 'invite-phone');
-    await expect(page.locator('#fr-ref-qr svg')).toBeHidden();
-    expectNoOverlap(await boxes(page, ['#fr-ref-url-box', '#fr-ref-copy', '#fr-ref-qr-open']));
-    await reachable(page, ['#fr-ref-url-box', '#fr-ref-copy', '#fr-ref-qr-open']);
-    await page.locator('#fr-ref-qr-open').click();
-    await reachable(page, ['#fr-ref-qr', '#fr-ref-pop-close']);
-    expect(await modulePx(page, '#fr-ref-qr svg')).toBeGreaterThanOrEqual(MIN_MODULE_PX);
+    for (const box of list) expect(Math.min(box.right - box.left, box.bottom - box.top), box.id).toBeGreaterThanOrEqual(40);   // 44 px to a finger: touch-hit.css (touch-hit-areas.spec.ts)
+    await reachable(page, buttons);
+    await page.locator(`#${prefix}-qr-open`).click();
+    await reachable(page, [`#${prefix}-qr`, `#${prefix}-pop-close`]);
+    expect(await modulePx(page, `#${prefix}-qr svg`)).toBeGreaterThanOrEqual(MIN_MODULE_PX);
   });
 }
 

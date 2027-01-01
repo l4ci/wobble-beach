@@ -31,10 +31,10 @@ test('3180 the empty list button opens the Invite tab and focuses it', async ({ 
   await expect(page.locator('#fr-invite')).toBeVisible();
 });
 
-test('3180 Tab from the Invite tab goes to the link, Copy and the QR code button', async ({ page }) => {
+test('3180 Tab from the Invite tab goes to Copy and the QR code button', async ({ page }) => {
   await openVerifiedFrame(page, 'friends', 'invite-phone');
   await page.locator('#fr-tab-invite').focus();
-  for (const next of ['#fr-ref-url-box', '#fr-ref-copy', '#fr-ref-qr-open']) {
+  for (const next of ['#fr-ref-copy', '#fr-ref-qr-open']) {
     await page.keyboard.press('Tab');
     await expect(page.locator(next)).toBeFocused();
   }
@@ -50,14 +50,14 @@ const pad = (page: Page, action: string) => page.evaluate(async act => {
 /** The focused control's id; a player's row, which opens the profile, by its place in the list. */
 const focused = (page: Page) => page.evaluate(() => { const el = document.activeElement!; return el.id || `row ${[...document.querySelectorAll('#fr-list .fr-row')].findIndex(row => row.contains(el)) + 1}`; });
 
-test('3180 pad down from the Invite tab goes to the link field', async ({ page }) => {
+test('3180 pad down from the Invite tab goes to Copy', async ({ page }) => {
   await openVerifiedFrame(page, 'friends', 'invite-phone');
   await page.locator('#fr-tab-invite').focus();
   await pad(page, 'down');
-  await expect(page.locator('#fr-ref-url-box')).toBeFocused();
+  await expect(page.locator('#fr-ref-copy')).toBeFocused();
   // The catalog state presses the same way through the game's navigation and checks the focus (`focused: true`).
   await openVerifiedFrame(page, 'friends', 'invite-pad-focus');
-  await expect(page.locator('#fr-ref-url-box')).toBeFocused();
+  await expect(page.locator('#fr-ref-copy')).toBeFocused();
 });
 
 // Each player found is a stop, then the one action on them; the first is a friend already and has none.
