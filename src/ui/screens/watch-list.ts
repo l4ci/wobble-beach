@@ -33,7 +33,7 @@ export const watchFigures = (looks: readonly WatchLook[], colorEffects: boolean,
   face: winner === null ? 'neutral' : winner === side ? 'cheer' : 'lost',
 }));
 
-const nameOf = ({ name, country }: WatchLook): string => `${esc(name)} ${flagIcon(flagCode(country))}`;
+const nameOf = ({ name, country }: WatchLook): string => `${esc(name)}\u00a0${flagIcon(flagCode(country))}`;
 /** The parts of a card that stay for the whole match. The first match has the large picture, every other one is a short row (#3261). */
 function cardHtml(m: WatchMatch, large: boolean): string {
   const [a, b] = m.looks, names = `${a.name} ${t('screens.replays.vs')} ${b.name}`;

@@ -121,7 +121,7 @@ function modeLabel(doc: ReplayDoc): string {
 /** One side's name with its flag (replays from before #1095 have none). */
 function sideName(doc: ReplayDoc, side: 0 | 1): string {
   const country = doc.countries?.[side];
-  return `${esc(doc.names[side])}${country ? ` ${flagIcon(country as CountryCode)}` : ''}`;
+  return `${esc(doc.names[side])}${country ? `\u00a0${flagIcon(country as CountryCode)}` : ''}`;
 }
 
 /** Both wobbles as they were worn: the winner is happy, the loser sad. A level result leaves both calm. */

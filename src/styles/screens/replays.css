@@ -27,10 +27,11 @@
 .rp-two{display:flex;flex:none;margin-right:4px}
 .rp-two .fr-avatar{width:40px;height:40px;background:#fff}
 .rp-two .fr-avatar+.fr-avatar{margin-left:-12px}
-.rp-two .fr-look{object-fit:contain}
+/* Larger than the slot: the figure is drawn whole, and its body should fill the circle. */
+.rp-two .fr-look{object-fit:contain;width:136%;height:136%;margin:-24% 0 0 -18%}
 #replays-list .rp-row:not([data-unplayable]) :is(.rp-two,.rp-info),.rp-row[data-live]{cursor:pointer}
 .rp-row .rp-score{position:static;font-family:inherit;font-size:14px;font-weight:700;line-height:1.25;color:var(--ink);-webkit-text-stroke:0;text-shadow:none;letter-spacing:0;font-variant-numeric:tabular-nums}
-.rp-row .rp-tag{position:static;display:inline-block;transform:none;vertical-align:1px}
+.rp-row .rp-tag{position:static;display:inline-block;transform:none;vertical-align:1px;height:18px;padding:3px 7px 0;font-size:11px}
 .rp-row .live-count{font-size:13px;gap:3px;vertical-align:-2px}
 .rp-row .live-count svg{width:15px;height:15px}
 .rp-info{flex:1 1 0;min-width:0}
@@ -69,6 +70,13 @@
 @media (max-width:640px){
   .rp-grid{grid-template-columns:minmax(0,1fr)}
   .rp-pic{--fig:86px;height:108px}
+}
+@media (max-width:360px){
+  /* The names need the room: smaller slots that overlap more. */
+  .rp-two{margin-right:0}
+  .rp-two .fr-avatar{width:32px;height:32px}
+  .rp-two .fr-avatar+.fr-avatar{margin-left:-16px}
+  .rp-row .rp-foot{gap:2px;padding:6px 4px 6px 6px}
 }
 @media (max-height:450px){
   .rp-pic{--fig:82px;height:104px}
