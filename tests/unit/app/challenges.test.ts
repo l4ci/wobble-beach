@@ -174,6 +174,19 @@ describe('2328 friend challenge rule choice', () => {
     r.service.confirm(chosen);
     expect(r.sent).toEqual([{ t: 'challenge-send', publicId: ID, rules: encodeChallengeRules(chosen) }]);
   });
+  it('3254 names why no invitation can go out, and leaves an open dialog to say it itself', () => {
+    const r = rig();
+    expect(r.service.blocked()).toBe('connecting');
+    r.service.connected(true);
+    expect(r.service.blocked()).toBeNull();
+    r.busy();
+    expect(r.service.blocked()).toBe('match');
+    r.busy(false);
+    r.service.send(ID);
+    expect(r.service.blocked()).toBeNull();
+    Object.assign(r.view.reply!, { showStatus: false });
+    expect(r.service.blocked()).toBe('hidden');
+  });
   it('only enables online friends while our shown, connected account is outside a match', () => {
     const r = rig();
     expect(r.service.canChallenge(ID)).toBe(false);
