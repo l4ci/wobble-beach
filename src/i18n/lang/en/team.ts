@@ -12,7 +12,6 @@ export const enTeam = {
   'team.online.here': '{name} is here',
   'team.online.lead': 'Tap a place to play there.',
   'team.online.gone': 'The other player left the room.',
-  'team.online.qr': 'QR code',
   'team.online.left': 'The other player left. The match ends without a winner.',
   'team.online.gaveUp': 'You gave up. The match ends without a winner.',
   'team.online.afk': 'A player was away too long. The match ends without a winner.',

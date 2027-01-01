@@ -13,12 +13,12 @@ import { COLORS, playerTextColorOnWhite } from '../../data/colors';
 import { ROOM_CODE_LENGTH } from '../../config/net';
 import { $, esc, replay } from '../dom';
 import type { SpectatorsUi } from '../components/spectator-choice';
-import { toast } from '../components/toast';
 import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
 import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
-import { mountQrCode, preloadQr } from '../components/qr-code';
+import type { InviteRowHandle } from '../components/invite-row';
+import { preloadQr } from '../components/qr-code';
 import { TEAM_ROOM } from '../../config/match-policy';
 import type { TeamRoom } from './team-room';
 import type { RankedMode } from '@wobble/shared/protocol';
@@ -142,7 +142,7 @@ function ordinaryStatusModel(v: OnlineView, showLevel: boolean): StatusModel {
         const alt = conn.alternatives;
         return { ...base, title: t('online.status.searching'), detail: alt ? t('online.status.altHint') : '', code: alt && conn.code ? conn.code : null, canShare: alt && !!conn.code, canBot: alt };
       }
-      return { ...base, title: t('online.status.waiting'), detail: t(conn.code ? 'online.status.shareCode' : 'online.status.creating'), code: conn.code || null, canShare: !!conn.code, showLink: !!conn.code };
+      return { ...base, title: t('online.status.waiting'), detail: conn.code ? '' : t('online.status.creating'), code: conn.code || null, canShare: !!conn.code, showLink: !!conn.code };
     case 'connecting':
       if (conn.hostAway) return { ...base, busy: true, title: t('online.status.hostTold'), detail: t('online.status.hostToldDetail') };
       return { ...base, busy: true, title: t('online.status.connecting'), detail: host || conn.quick || conn.privateRoom ? '' : t('online.status.room', { code: conn.code }) };
@@ -169,18 +169,12 @@ const HTML = `<div id="m-online-status" class="cv menu-style" hidden>
     <div class="osdetail" id="os-detail"></div>
     <div class="osrating" id="os-rating" hidden></div>
     <div class="osother" id="os-other" hidden></div>
-    <div class="osroom" id="os-room">
-      <div class="oscode" id="os-code" hidden></div>
-      <div class="osurl" id="os-url" hidden>
-        <input id="os-url-box" type="text" readonly spellcheck="false" aria-labelledby="os-detail">
-        <button class="btn" id="os-copy" data-i18n="online.status.copy"></button>
-      </div>
-      <div class="qr" id="os-qr" hidden></div>
-    </div>
     <div class="osplayers" id="os-players" hidden></div>
     <div class="rule-pills" id="os-rules" hidden></div>
     <div class="oslink" id="os-link" hidden></div>
     <div id="os-team" hidden></div>
+    <div id="os-friends" hidden></div>
+    <div id="os-invite" hidden></div>
     <div class="actions" id="os-actions">
       <button class="btn" id="os-standard" data-i18n="event.standardQuick" hidden></button>
       <button class="btn" id="os-bot" data-i18n="online.status.bot" hidden></button>
@@ -188,7 +182,6 @@ const HTML = `<div id="m-online-status" class="cv menu-style" hidden>
       <button class="btn" id="os-switch" hidden></button>
       <button class="btn" id="os-classic" data-i18n="online.status.classicInstead" hidden></button>
       <button class="btn primary" id="os-start" data-i18n="menu.setup.kickoff" hidden></button>
-      <button class="btn primary" id="os-share" data-i18n="online.status.share" hidden></button>
       <button class="btn primary" id="os-reload" data-i18n="online.status.reload" hidden></button>
       <button class="btn primary" id="os-signin" data-i18n="online.status.signIn" hidden></button>
       <button class="btn primary" id="os-retry" data-i18n="online.status.retry" hidden></button>
@@ -283,7 +276,6 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
   // #os-title and #os-detail announce the state; the rotating loading line stays silent on this screen.
   const spinLine = el.querySelector<HTMLElement>('#os-spinner .ws-msg');
   spinLine?.removeAttribute('role'); spinLine?.removeAttribute('aria-live'); spinLine?.setAttribute('aria-hidden', 'true');
-  const qr = mountQrCode($('os-qr'));
   const set = (id: string, text: string | null, html = false): void => {
     const n = $(id); n.hidden = !text;
     if (html) n.innerHTML = text ?? ''; else n.textContent = text ?? '';
@@ -310,13 +302,28 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     if (on && !asked) { asked = true; void loadTeamRoom().then(m => { room = m.mountTeamRoom(el, ctx); render(); }, () => { asked = false; }); }
     return room?.draw(on ? v : null) ?? null;
   }
+  /** The invite row (#3249) loads with the board: the first load of the game has no use for it. */
+  let invite: InviteRowHandle | null = null, inviteAsked = false;
+  /** Whether the room code is on offer to others now. */
+  let offer = false;
+  function loadInvite(): void {
+    if (inviteAsked) return;
+    inviteAsked = true;
+    void import('../components/invite-row').then(({ mountInviteRow }) => {
+      invite = mountInviteRow({
+        row: $('os-invite'), host: el, id: 'os', shareTitle: 'online.status.shareTitle',
+        label: '<span data-i18n="online.invite.code"></span> <b id="os-code" class="invite-code"></b>',
+        link: () => offer ? roomLink(location, ctx.query.online.conn.code) : null,
+      });
+      render();
+    }, () => { inviteAsked = false; });
+  }
   function render(): void {
     const m = { ...statusModel(ctx.query.online, visibleFeatures(ctx.session).progression, performance.now()), ...teamRoom(ctx.query.online) };
     syncRating();
     if (!el.hidden) setCardTitle(t('online.title'));
     set('os-title', m.title);
     set('os-detail', m.detail);
-    set('os-code', m.code);
     set('os-players', m.players.length ? m.players.map((p, i) => `<span class="osp" style="color:${playerTextColorOnWhite(COLORS[p.color as keyof typeof COLORS]?.[0] ?? '#8e9aa8')}" role="img" aria-label="${esc(p.spoken)}">${participantLabelHtml(p.label)}</span>${i === 0 ? ` <small>${esc(t('online.status.vs'))}</small> ` : ''}`).join('') : null, true);
     const rules = (ctx.query.online.conn.policy === TEAM_ROOM ? null : ctx.spectators?.pills(ctx.query.online, m.rules)) ?? m.rules;
     set('os-rules', rules.length ? rulePills(rules) : null, true);
@@ -325,7 +332,6 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     if (m.spinning) spinner.start(); else spinner.stop();
     $('os-start').hidden = !m.canStart;
     $('os-reload').hidden = !m.canReload;
-    $('os-share').hidden = !m.canShare;
     $('os-bot').hidden = !m.canBot;
     $('os-standard').hidden = !m.canStandard;
     $('os-quick-instead').hidden = !m.canQuickInstead;
@@ -340,43 +346,18 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     // One next step leads each failure; secondary ways out remain available.
     const primaryActions = m.kind === 'failed'
       ? [m.canReload ? 'os-reload' : m.canSignIn && ctx.cloud?.account ? 'os-signin' : m.canRetry ? 'os-retry' : m.canClassicInstead ? 'os-classic' : 'os-quick-instead']
-      : ['os-start', 'os-switch', 'os-share', 'os-reload', 'os-signin', 'os-retry'];
+      : ['os-start', 'os-switch', 'os-reload', 'os-signin', 'os-retry'];
     for (const button of [...$('os-actions').children] as HTMLElement[]) button.classList.toggle('primary', primaryActions.includes(button.id));
-    const link = m.showLink ? roomLink(location, ctx.query.online.conn.code) : null;
-    if (m.showLink) showUrl(link); else if (!m.canShare) showUrl(null);
-    // The QR code of the room link stands with the link (#2586): a room opened by code, nothing before its code or in a quick search.
+    // The invite row (#3249): the code, and Copy, QR code and Share while the room can take a guest. Nothing in a private room.
+    offer = m.canShare;
+    $('os-invite').hidden = !m.code || !invite;
+    if (invite) { $('os-code').textContent = m.code; invite.update(); }
+    // The row and the QR code load with the board, so neither waits once the room has its code.
+    if (m.code || !el.hidden) loadInvite();
     if (!el.hidden) preloadQr();
-    void qr.set(link);
     // The foot (dashed rule) stands only under a visible action.
     $('os-actions').hidden = ![...$('os-actions').children].some(b => !(b as HTMLElement).hidden);
   }
-  /** The room link in the read-only box (hidden when null). */
-  function showUrl(url: string | null): void {
-    $('os-url').hidden = !url;
-    $<HTMLInputElement>('os-url-box').value = url ?? '';
-  }
-  async function copy(url: string): Promise<boolean> {
-    if (!navigator.clipboard?.writeText) return false;
-    try { await navigator.clipboard.writeText(url); toast(t('online.status.copied')); return true; } catch { return false; }
-  }
-  /** `navigator.share`, else the clipboard with a toast, else the address as text under the code. */
-  async function share(): Promise<void> {
-    const url = roomLink(location, ctx.query.online.conn.code);
-    if (!url) return;
-        if (navigator.share) {
-      try { await navigator.share({ title: t('online.status.shareTitle'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; }
-    }
-    if (!await copy(url)) showUrl(url);
-  }
-  $('os-share').addEventListener('click', () => { void share(); });
-  const box = $<HTMLInputElement>('os-url-box');
-  box.addEventListener('focus', () => box.select());
-  box.addEventListener('click', () => box.select());
-  $('os-copy').addEventListener('click', () => {
-    const url = roomLink(location, ctx.query.online.conn.code);
-    if (!url) return;
-    void copy(url).then(ok => { if (!ok) box.select(); });
-  });
   $('os-standard').addEventListener('click', () => {
     if (statusModel(ctx.query.online, visibleFeatures(ctx.session).progression).canStandard) ctx.actions.online.quick();
   });

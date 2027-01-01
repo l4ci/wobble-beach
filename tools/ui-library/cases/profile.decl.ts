@@ -44,10 +44,6 @@ const REF = 'src/ui/screens/referral.ts', REF_VIEW = 'src/ui/contracts/referral.
 export const obligations: readonly Obligation[] = [
   // Invite friends (#1703): the tab module, its controls (ids carry the host's prefix, so the scan keys them by text), the view status and the profile tab id.
   at(REF, 'ui-module', 'invite on the Friends screen', ['link', 'empty', ...INVITE_ROW_STATES, 'loading', 'error', 'reward'], ['profile-invite', 'profile-invite-rows', 'profile-invite-loading', 'profile-invite-error', 'profile-invite-toast']),
-  at(REF, 'control:button~online.status.copy', 'copy invite link', ['link'], ['profile-invite']),
-  at(REF, 'control:button~referral.qr', 'opens the QR code of the invite link', ['link'], ['profile-invite']),
-  at(REF, 'control:input', 'read-only field of the invite link', ['link'], ['profile-invite']),
-  at(REF, 'control:button~referral.share', 'share invite link', ['link'], ['profile-invite']),
   at(REF, 'control:button.ref-retry', 'retry reading the invitations', ['error'], ['profile-invite-error']),
   at(REF_VIEW, 'state:ReferralView.status.loading', 'invitation status', ['loading'], ['profile-invite-loading']),
   at(REF_VIEW, 'state:ReferralView.status.ready', 'invitation status', ['link', 'empty'], ['profile-invite']),

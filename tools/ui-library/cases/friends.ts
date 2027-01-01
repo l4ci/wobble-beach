@@ -181,10 +181,10 @@ const friendsCase: LibraryCase = {
     { state: 'friends-empty-invite', selector: '#fr-tab-invite[role="tab"]', text: key('screens.friends.tabInvite') },
     { state: 'invite-qr', selector: '#fr-ref-pop:not([hidden]) #fr-ref-qr:not([hidden]) svg[role="img"]', role: 'img', attribute: ['aria-label', key('online.qr.label')], act: async () => { await inviteShown(); click('#fr-ref-qr-open'); await until('#fr-ref-qr:not([hidden]) svg'); } },
     { state: 'invite-qr', selector: '#fr-ref-qr', attribute: ['data-qr-link', INVITE_LINK] },
-    { state: 'invite-qr', selector: '#fr-ref-pop-title', text: key('referral.qr') },
-    { state: 'invite-phone', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('online.status.copy'), act: inviteShown },
-    { state: 'invite-desktop', selector: '#fr-invite:not([hidden]) #fr-ref-copy', text: key('online.status.copy'), act: inviteShown },
-    { state: 'invite-pad-focus', selector: '#fr-ref-url-box', focused: true, act: async () => {
+    { state: 'invite-qr', selector: '#fr-ref-pop-title', text: key('online.qr.title') },
+    { state: 'invite-phone', selector: '#fr-invite:not([hidden]) #fr-ref-copy', attribute: ['aria-label', key('online.status.copy')], act: inviteShown },
+    { state: 'invite-desktop', selector: '#fr-invite:not([hidden]) #fr-ref-copy', attribute: ['aria-label', key('online.status.copy')], act: inviteShown },
+    { state: 'invite-pad-focus', selector: '#fr-ref-copy', focused: true, act: async () => {
       await inviteShown();
       document.getElementById('fr-tab-invite')!.focus();
       live!.pad('down');

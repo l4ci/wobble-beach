@@ -5,7 +5,7 @@ import type { ChallengesUi } from '../../../src/ui/contracts/challenges';
 import { friendRow, friendsBody, friendsTabs, mountFriends, searchBody, type FriendsPorts } from '../../../src/ui/screens/friends';
 import { icon } from '../../../src/ui/components/icon';
 import { registry as actions } from '../../../src/render/icons/action-registry';
-import { LANGS, t } from '../../../src/i18n';
+import { t } from '../../../src/i18n';
 import { tabRow } from '../../../src/ui/components/tab-row';
 import type { ReferralView } from '../../../src/ui/contracts/referral';
 import { fakeDom } from './fake-dom';
@@ -317,7 +317,8 @@ describe('3180 the Invite tab', () => {
   it('the tab shows the loaded invite link at once and reads nothing', () => {
     const s = mount(reply());
     expect(s.get('fr-invite').hidden).toBe(false);
-    expect(s.get('fr-ref-url-box').value).toBe(LINK);
+    expect(s.get('fr-ref-link').hidden).toBe(false);
+    expect(s.get('fr-ref-copy').hidden).toBe(false);
     expect(s.get('fr-list').innerHTML).toBe('');
     expect(s.get('fr-search').hidden).toBe(true);
     expect(s.referrals.refresh).not.toHaveBeenCalled();
@@ -377,6 +378,13 @@ describe('3180 the Invite tab', () => {
     expect(s.get('fr-list').innerHTML).toContain('data-act="accept"');
   });
   const fire = (node: unknown): void => { (node as { fire(e: string): void }).fire('click'); };
+  it('a refused copy shows the link itself', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: async () => { throw new Error('denied'); } } });
+    const s = mount(reply());
+    fire(s.get('fr-ref-copy'));
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(LINK));
+    vi.unstubAllGlobals();
+  });
   it('Copy writes the link; Share shows only where the device can share', async () => {
     const writeText = vi.fn(async (_text: string) => {});
     vi.stubGlobal('navigator', { clipboard: { writeText } });
@@ -389,11 +397,5 @@ describe('3180 the Invite tab', () => {
     s.handle.render();
     expect(s.get('fr-ref-share').hidden).toBe(false);
     vi.unstubAllGlobals();
-  });
-  it('the QR code words of the tab are those of a team room, in every language', async () => {
-    for (const lang of LANGS) {
-      const load = async (file: string) => Object.values(await import(`../../../src/i18n/lang/${lang}/${file}.ts`))[0] as Record<string, string>;
-      expect((await load('referral'))['referral.qr']).toBe((await load('team'))['team.online.qr']);
-    }
   });
 });

@@ -201,14 +201,14 @@ for (const { state, width, height, bottom, side } of [
   });
 }
 
-// #3235: the iPhone Duo's bar covers the top right 84 x 166 px, but the phone reports a right safe area over the full height.
-test('front display of the iPhone Duo: the sheet uses the full width, and pulled up no control lies under the bar', async ({ page }) => {
+// #3235, #3263: the iPhone Duo reports a right safe area of 84 px over the full height; its system takes the taps there down to about 256 px.
+test('front display of the iPhone Duo: the lowered sheet uses the full width, and no control lies where the system takes the taps', async ({ page }) => {
   await page.setViewportSize({ width: 466, height: 678 });
   await openVerifiedFrame(page, 'wardrobe-sizes', 'size-466x678-inset');
   const strip = () => page.locator('#inv-grid .inv-tile').evaluateAll(tiles => innerWidth - Math.max(...tiles.map(tile => tile.getBoundingClientRect().right)));
   const underBar = () => page.locator('#m-inventory button, .cardwrap .pclose, #m-inventory .gold-chip').evaluateAll(els => els.filter(el => {
     const nav = el.closest('.cat-nav')?.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return r.width > 0 && r.top < 166 && Math.min(r.right, nav?.right ?? Infinity) > innerWidth - 84;
+    return r.width > 0 && r.top < 260 && Math.min(r.right, nav?.right ?? Infinity) > innerWidth - 84;
   }).map(el => el.id || el.className));
   expect(await strip(), 'no empty strip beside the items').toBeLessThan(40);
   expect(await underBar()).toEqual([]);
@@ -216,7 +216,6 @@ test('front display of the iPhone Duo: the sheet uses the full width, and pulled
   await page.locator('#inv-pull').click();
   await expect.poll(() => page.locator('.cardwrap').evaluate(el => el.getAnimations().length)).toBe(0);
   expect((await box(page, '.cardwrap')).y, 'the list is pulled up beside the bar').toBeLessThan(166);
-  expect(await strip(), 'no empty strip when pulled up').toBeLessThan(40);
   expect(await underBar()).toEqual([]);
 });
 

@@ -9,7 +9,7 @@ for (const locale of LANGS) {
     await openVerifiedFrame(page, 'profile-invite', 'link', 'noon', { locale });
     await expect(page.locator('#fr-ref-intro')).toHaveText(t('referral.intro'));
     // Share shows only where the device can share, so the headless frame may not have it.
-    for (const [id, name] of [['#fr-ref-copy', t('online.status.copy')], ['#fr-ref-qr-open', t('referral.qr')]] as const) {
+    for (const [id, name] of [['#fr-ref-copy', t('online.status.copy')], ['#fr-ref-qr-open', t('online.qr.title')]] as const) {
       const button = page.locator(id);
       await expect(button).toBeVisible();
       await expect(button).toHaveAccessibleName(name);

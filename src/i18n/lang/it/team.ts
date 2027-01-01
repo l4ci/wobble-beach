@@ -12,7 +12,6 @@ export const itTeam = {
   'team.online.here': '{name} è qui',
   'team.online.lead': 'Tocca un posto per giocare lì.',
   'team.online.gone': 'L’altra persona ha lasciato la stanza.',
-  'team.online.qr': 'Codice QR',
   'team.online.left': "L'altra persona è uscita. La partita finisce senza vincitore.",
   'team.online.gaveUp': 'Ti sei arreso. La partita finisce senza vincitore.',
   'team.online.afk': 'Qualcuno è stato assente troppo a lungo. La partita finisce senza vincitore.',
