@@ -1,0 +1,113 @@
+/* The two result boards (game over and online end, #1204, #3259). They load with the game view, which every match waits for
+   (app/game-view-load.ts): no first load pays for them. The UI library imports this file beside index.css. */
+  /* The parts of a reward card (#581); the card itself is styled with the result board below. */
+  .award{display:flex;font-variant-numeric:tabular-nums}
+  .award .awtotals{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 12px;max-width:100%}
+  /* Gold is outlined; the XP amount is plain ink like the set score, white letters would leave only their outline (#2810). */
+  .award .plus{font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:24px;line-height:1;color:var(--ink)}
+  .award .plus.gold{color:#f2a900;-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;text-shadow:0 .06em 0 var(--ink)}
+  .award .lvpill{display:flex;align-items:center;gap:8px;box-sizing:border-box;background:#fff;border:3px solid var(--ink);border-radius:999px;padding:3px 10px 3px 3px;box-shadow:0 3px 0 var(--ink)}
+  .award .lvbadge{flex:none;background:var(--ink);color:#fff;border-radius:999px;box-sizing:border-box;height:var(--badge-h);padding:0 9px;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:var(--badge-font);line-height:calc(var(--badge-h) + 2px)}
+  .award .lvpill .xpbar{flex:1;min-width:0}
+  .award .awline.streak svg{display:inline-block;width:1.25em;height:1em;vertical-align:-.125em}
+  .award .awslot{visibility:hidden}
+  /* Upright, a long winner's name takes two ribbon lines: the board stands lower, clear of the menu button (#3259). */
+  @media (orientation:portrait){:is(#gameover,#online-end).board-host{padding-top:calc(88px + var(--safe-area-top))}}
+  /* Result (#1204 T6, #3259): a board on the game overlay host (board-overlay.css). No X (no neutral "go back"); the ribbon names
+     the winner. The body reads from top to bottom: both wobbles on the beach, the score, the rewards, the folded match facts.
+     Leave is an icon left of the main button (components/foot-bar.css). The online end board (online.css) shares all of it. */
+  #gameover{z-index:8}
+  /* The picture (#2809): side 0 left and side 1 right, the winner large, the loser small, both alike when nobody won. */
+  :is(#gameover,#online-end) .go-stage{height:clamp(104px,calc(22 * var(--vh)),210px);margin:0 0 var(--space-3);border:3px solid var(--ink);border-radius:var(--card-corner)}
+  :is(#gameover,#online-end) .board-figures{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:12%;padding-bottom:3%;box-sizing:border-box;pointer-events:none}
+  :is(#gameover,#online-end) .go-stage .board-figure{position:static;inset:auto;display:block;width:auto;aspect-ratio:128/140;height:74%;max-width:44%;object-fit:contain;object-position:50% 100%;transform-origin:50% 100%}
+  :is(#gameover,#online-end) .go-stage .board-figure[data-place=winner]{height:86%;animation:figure-hop 1.3s ease-in-out 3}
+  :is(#gameover,#online-end) .go-stage .board-figure[data-place=loser]{height:56%;animation:figure-sigh 3.2s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){:is(#gameover,#online-end) .go-stage .board-figure[data-place]{animation:none}}
+  /* The board sits outside #menu, so the footer takes the menu's button font itself (#1578). */
+  :is(#gameover,#online-end) .board-foot{padding-block:var(--space-2) var(--space-4)}
+  #gameover .board-foot{align-items:center;font-family:Fredoka,"Fredoka Fallback",system-ui,sans-serif}
+  /* The primary button comes first in the DOM (first Tab stop, as before the board); the Exit group sits left by order. */
+  #gameover .board-foot > .left{order:-1}
+  :is(#gameover,#online-end) .go-score{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:0 0 var(--space-3);text-align:center}
+  :is(#gameover,#online-end) .go-sets{font:400 44px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:1px;font-variant-numeric:tabular-nums}
+  :is(#gameover,#online-end) .go-score small{flex-basis:100%;font:700 13px/1.3 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint)}
+  #gameover .go-note{margin:0 0 var(--space-3);font:700 15px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;text-align:center}
+  #gameover .go-note[hidden]{display:none}
+  :is(#gameover,#online-end) .awards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  /* Two cards side by side from 640px, so a phone in landscape keeps both beside each other. */
+  @media (min-width:640px){#gameover.twoawards .awards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+  /* The match facts are folded: one line that opens them. */
+  :is(#gameover,#online-end) .go-facts{margin:var(--space-3) 0 0;border-radius:var(--card-corner);background:rgba(255,255,255,.55);border:3px solid var(--ink)}
+  :is(#gameover,#online-end) .go-facts[hidden]{display:none}
+  :is(#gameover,#online-end) .go-facts-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:4px 14px;border:0;border-radius:var(--card-corner);background:none;font:700 15px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-align:start;cursor:pointer}
+  :is(#gameover,#online-end) .go-facts-toggle::after{content:"";flex:none;width:8px;height:8px;border:solid currentColor;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+  :is(#gameover,#online-end) .go-facts-toggle[aria-expanded=true]::after{transform:translateY(2px) rotate(-135deg)}
+  :is(#gameover,#online-end) .go-stats{display:flex;flex-wrap:wrap;justify-content:center;gap:0 14px;margin:0;padding:0 12px 8px;font:600 13px/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--text-hint);text-align:center;white-space:pre-wrap}
+  :is(#gameover,#online-end) .go-stats[hidden]{display:none}
+  /* The reward card: the side's name beside its gain, the level bar below, then the lines (streak, level-up, new item). A name
+     too long to share the row takes its own. */
+  :is(#gameover,#online-end) .award{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:start;align-items:center;gap:6px 10px;min-width:0;padding:10px 12px;background:rgba(255,255,255,.55);border:3px solid var(--ink);border-radius:var(--card-corner)}
+  :is(#gameover,#online-end) .award > *{flex:1 1 100%}
+  :is(#gameover,#online-end) .award .who{order:1;flex:1 1 auto;display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;font-weight:700;overflow-wrap:break-word}
+  :is(#gameover,#online-end) .award .av{flex:none;box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:var(--av);border:3px solid var(--ink)}
+  :is(#gameover,#online-end) .award .awtotals{order:2}
+  :is(#gameover,#online-end) .award .who ~ .awtotals{flex:0 1 auto;margin-left:auto}
+  :is(#gameover,#online-end).twoawards .award .plus{font-size:20px}
+  :is(#gameover,#online-end) .award .lvpill{order:3}
+  /* Longhands, not the font shorthand: it would reset the tabular figures the changing numbers need (.award). */
+  :is(#gameover,#online-end) .award :is(.awline,.awslot){order:5;font-size:14px;font-weight:700;line-height:1.25}
+  :is(#gameover,#online-end) .award .awline{display:flex;align-items:center;justify-content:center;gap:6px}
+  /* The ribbon's dark blue: 14px text needs 4.5:1 on the light reward card, which --o-fill misses (#2647). */
+  :is(#gameover,#online-end) .award .awline:is(.levelup,.levelgold,.levelitem){color:var(--ribbon-end)}
+  /* A rated online end carries the rating and the reward: a lower picture keeps both above the facts. */
+  @media (min-height:601px){#online-end.rated .go-stage{height:clamp(96px,calc(19 * var(--vh)),200px)}}
+  /* A short upright phone: a lower picture and a smaller score; the picture also pays for the room above the board. */
+  @media (max-height:600px) and (min-height:451px){
+    :is(#gameover,#online-end) .go-stage{height:68px;margin-bottom:var(--space-2)}
+    :is(#gameover,#online-end) .go-score{margin-bottom:var(--space-2)}
+    :is(#gameover,#online-end) .go-sets{font-size:32px}
+    :is(#gameover,#online-end) .go-facts{margin-top:var(--space-2)}
+  }
+  /* A low sideways window (#3259): the picture left, score, reward and facts right, so all of it shows without scrolling. */
+  @media (max-height:520px) and (min-width:640px){
+    #gameover > .board.narrow{--board-w:720px}
+    /* A rated online end: the rating row and the reward card stand side by side. */
+    #online-end.rated.hasawards .board-body{grid-template-columns:minmax(0,3fr) repeat(2,minmax(0,4fr));column-gap:10px}
+    #online-end.rated.hasawards > .board{--board-w:820px}
+    #online-end.rated.hasawards #oe-rating{align-self:stretch;align-content:center}
+    #online-end.rated.hasawards .board-body > *{grid-column:2/-1}
+    #online-end.rated.hasawards .board-body > .go-stage{grid-column:1}
+    #online-end.rated.hasawards .board-body > #oe-rating{grid-column:2;margin:0}
+    #online-end.rated.hasawards .board-body > .awards{grid-column:3}
+    /* Two reward cards need the width: a wider board, a narrower picture, smaller card lines. */
+    #gameover.twoawards > .board{--board-w:820px}
+    #gameover.twoawards .board-body{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+    #gameover.twoawards .awards{gap:8px}
+    #gameover.twoawards .award{padding:3px 6px;gap:2px 8px}
+    #gameover.twoawards .award .who{justify-content:center;line-height:1.1}
+    #gameover.twoawards .go-sets{font-size:24px}
+    #gameover.twoawards .go-score{margin-bottom:0}
+    #gameover.twoawards .go-facts{margin-top:2px}
+    #gameover.twoawards .award :is(.awline,.awslot){line-height:1.05}
+    #gameover.twoawards .award .plus{font-size:18px;line-height:1}
+    :is(#gameover,#online-end) .board-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-content:start;column-gap:14px;padding-bottom:var(--space-2)}
+    :is(#gameover,#online-end) .board-body > *{grid-column:2;min-width:0}
+    :is(#gameover,#online-end) .board-body > .go-stage{grid-column:1;grid-row:1/span 12;align-self:start;height:clamp(120px,calc(100 * var(--vh) - 210px),180px);margin:0}
+    :is(#gameover,#online-end) .go-sets{font-size:28px}
+    :is(#gameover,#online-end) .go-score{margin-bottom:4px}
+    :is(#gameover,#online-end) .go-facts{margin-top:4px}
+    :is(#gameover,#online-end) .award{gap:3px 8px;padding:3px 6px}
+    /* A milestone brings several lines: they stand beside each other, and the set results beside the score, so nothing scrolls. */
+    :is(#gameover,#online-end) .award .awline:not(.weekend){flex:0 1 auto}
+    :is(#gameover,#online-end) .go-score small{flex-basis:auto}
+    #online-end .go-score{margin-bottom:0}   /* the Add friend row under the rewards stays above the footer at 640x360 */
+    #online-end .award{padding-top:6px;padding-bottom:1px}   /* no name row above the totals: their capitals need room under the border */
+  }
+  .award .lvnum{font-variant-numeric:tabular-nums;display:inline-grid}
+  .award .lvnum b{grid-area:1/1;display:inline-block}
+  .award .lvnum .old{opacity:0}
+
+:is(#gameover,#online-end) .award .awline.weekend{order:1;flex-wrap:wrap;gap:0 6px;font-size:12px}
+:is(#gameover,#online-end) .award .awline.weekend b{font-weight:700}
+:is(#gameover,#online-end) .award:has(.weekend) :is(.who,.awtotals){flex:1 1 100%;justify-content:center;margin-left:0}   /* the name, the weekend line, the totals */

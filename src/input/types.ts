@@ -72,6 +72,8 @@ export interface InputHost {
   escape(): void;                       // Escape key (menu: one level back, else pause)
   menuKey(e: KeyboardEvent): void;      // keyboard navigation in the menu
   menuAction?(action: MenuAction): void;
+  /** A result board over the court takes the pad (#3259): whether one is on top, and with an action, runs it there. */
+  resultBoard?(action?: MenuAction): boolean;
   pauseGame(): void;
   /** Explicit standard-pad Start press; other pause causes retain their input modality. */
   padPause?(): void;

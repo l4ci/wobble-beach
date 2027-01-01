@@ -199,7 +199,8 @@ export function createGamepad(
 
   function poll(): void {
     const live = livePads();
-    const menuOpen = host.menuOpen(), action = readMenu(live, menuOpen);
+    const menuOpen = host.menuOpen(), board = !menuOpen && (host.resultBoard?.() ?? false);
+    const action = readMenu(live, menuOpen || board);
     if (freshPress(live)) host.padPress?.();
     const gone = order.filter(ix => !live.has(ix));
     order = order.filter(ix => live.has(ix));
@@ -242,9 +243,10 @@ export function createGamepad(
 
     let paused = false;
     if (menuOpen) { if (action && host.menuOpen()) host.menuAction?.(action); }
+    else if (board) { if (action && action !== 'pause' && action !== 'back') host.resultBoard!(action); }
     else if (action === 'pause' && !host.menuOpen() && isMatchRunning(host.phase())) { (host.padPause ?? host.pauseGame)(); paused = true; }
     // The menu owns this entire poll, even when its action starts/resumes play.
-    if (menuOpen || host.menuOpen() || paused) releaseAll();
+    if (menuOpen || host.menuOpen() || paused || board && action === 'confirm') releaseAll();
     else {
       for (const [ix, down] of spent) spent.set(ix, down.map((d, b) => d && !!buttonsHeld.get(ix)?.[b]));
       for (let i = 0; i < 2; i++) {

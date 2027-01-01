@@ -185,6 +185,7 @@ export const daScreens = {
   'screens.go.endedEarly': 'Kampen blev afsluttet tidligt',
   'screens.go.gaveUp': '{name} gav op',
   'screens.go.setResults': "Sæt · {list}",
+  'screens.go.facts': 'Fakta om kampen',
   'screens.go.xp': "+{n} XP",
   'screens.go.gold': "+{n} guld",
   "screens.go.firstWinGold": "Første sejr: +{n} guld",

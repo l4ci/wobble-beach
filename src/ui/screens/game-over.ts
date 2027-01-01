@@ -5,10 +5,12 @@ import type { ScreenHandle } from './types';
 import { insertBefore } from './types';
 import { getLang, t } from '../../i18n';
 import { esc } from '../dom';
+import { applyI18n } from '../i18n-dom';
 import { boardHtml, setBoardTitle } from '../components/board';
 import { createBoardFocus } from '../board-focus';
 import { createResultFigures } from '../components/result-figures';
 import { createAwardPresenter } from '../components/award-presenter';
+import { bindMatchFacts, resultBodyHtml } from '../components/result-board';
 
 export interface GameOverButton { id: string; label: string; primary: boolean }
 
@@ -92,12 +94,11 @@ export function createScoreFloor(): (score: HTMLElement | null, row?: HTMLElemen
     const need = row ? noticeHeight() : 0;
     if (!row || !(need > 0)) { closeRow(); publish(`${layoutBottom(score) + 8}px`); return; }
     const board = row.closest<HTMLElement>('.board'), body = row.parentElement;
-    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}|${board?.parentElement?.style?.getPropertyValue('--figure-free') ?? ''}`;
+    const key = (): string => `${need}|${window.innerWidth}|${window.innerHeight}|${body?.scrollHeight ?? 0}`;
     if (key() !== measured) {
       // Measure the board without the row, then with it: the difference in its bottom edge is what the row pushed down.
       row.hidden = true;
       if (board) { board.style.maxHeight = ''; board.style.translate = ''; }
-      // The board's own top margin is the room of the result figures (#2809).
       const host = board?.parentElement, px = (value: string): number => parseFloat(value) || 0;
       const roof = host && board ? px(getComputedStyle(host).paddingTop) + px(getComputedStyle(board).marginTop) : 0;
       const bottom = board ? board.offsetTop + board.offsetHeight : 0;
@@ -141,11 +142,11 @@ function layoutTop(el: HTMLElement): number {
   return top;
 }
 
-// The result board (#1204 T6, mockup section C): centred on the game overlay host, no X (no neutral "go back" exists),
-// the winner in the ribbon, the set score, a reward card per side, the labelled buttons in the footer.
+// The result board (#1204 T6, #3259): centred on the game overlay host, no X (no neutral "go back" exists), the winner in the
+// ribbon, then the body of components/result-board.ts, and in the footer the main button with Leave as an icon.
 /**
- * The match stats line under the set score, in the texts the court paints today (`render/hud.ts`). The centred board covers
- * that area, so the line repeats them (orchestrator call, round 26, open for the maintainer's look): one element, one read.
+ * The match facts of the result board, in the texts the court paints today (`render/hud.ts`). The centred board covers
+ * that area, so the board repeats them in its folded match facts (#3259).
  */
 export function statsHtml(score: MatchScore): string {
   const { longest, smashes, faults } = score.stats;
@@ -153,12 +154,8 @@ export function statsHtml(score: MatchScore): string {
 }
 
 const HTML = boardHtml({
-  id: 'gameover', titleKey: 'screens.go.winner', figures: true,
-  body: `<div class="go-score"></div>
-      <div class="go-notice" hidden></div>
-      <p class="go-note" hidden></p>
-      <p class="go-stats"></p>
-      <div class="awards"></div>`,
+  id: 'gameover', titleKey: 'screens.go.winner',
+  body: resultBodyHtml({ notes: '<p class="go-note" hidden></p>' }),
   foot: '',
 });
 
@@ -173,8 +170,9 @@ export interface GameOverPorts {
 /** Overlay above the canvas; not a router screen (the menu stays closed, input keeps running). */
 export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
   const el = insertBefore('help', 'gameover', HTML);
+  applyI18n(el);
   const foot = el.querySelector<HTMLElement>('.board-foot')!, score = el.querySelector<HTMLElement>('.go-score')!;
-  const stats = el.querySelector<HTMLElement>('.go-stats')!, note = el.querySelector<HTMLElement>('.go-note')!;
+  const showFacts = bindMatchFacts(el), note = el.querySelector<HTMLElement>('.go-note')!;
   const presentAwards = createAwardPresenter(el), board = el.querySelector<HTMLElement>('.board');
   const drawFigures = createResultFigures(el), scoreFloor = createScoreFloor(), noticeRow = el.querySelector<HTMLElement>('.go-notice');
   const act: Record<string, () => void> = {
@@ -183,7 +181,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
     'go-plan': () => ctx.actions.showTournament(),
   };
   let shownMode: GameMode | null = null, shownLang = getLang(), shownResult = '';
-  const focus = createBoardFocus(el, 'button');
+  const focus = createBoardFocus(el, '.board-foot button', '.board-body button');
   const def = screenDef('gameover');
   return {
     el, def,
@@ -197,7 +195,7 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
       presentAwards(ctx.session.lastAwards, ctx.query.features.progression, [overview.participants[0].color, overview.participants[1].color]);
       // One card (or none) fits the narrow board, two cards take the default width (mockup C).
       if (board) board.classList.toggle('narrow', !el.classList.contains('twoawards'));
-      if (shownLang !== getLang()) { shownLang = getLang(); shownMode = null; shownResult = ''; }
+      if (shownLang !== getLang()) { shownLang = getLang(); shownMode = null; shownResult = ''; applyI18n(el); }
       const key = JSON.stringify([overview.participants.map(p => p.name), overview.maxSets, result.sets, result.setScores, result.stats, result.result, mode]);
       if (key !== shownResult) {
         shownResult = key;
@@ -205,9 +203,9 @@ export function mountGameOver(ctx: GameOverPorts): ScreenHandle {
         const line = resultNote(overview, result, mode);
         note.textContent = line; note.hidden = line === '';
         score.innerHTML = setScoreHtml(result, overview.maxSets);
-        stats.innerHTML = statsHtml(result);
+        showFacts(statsHtml(result));
       }
-      drawFigures(overview, result.result.winner, ctx.query.features.skins);
+      drawFigures(overview, result.result.winner, ctx.query.features.skins, mode === 'bot' || mode === 'tournament' ? 'solo' : 'local');
       scoreFloor(score, noticeRow);
       if (shownMode !== mode) {
         shownMode = mode;

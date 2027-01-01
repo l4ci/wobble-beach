@@ -69,6 +69,8 @@
   /* Toasts stack downwards from there (toast.css, app-controls.css), and a panel's title ribbon (18px above the panel's edge) starts there. */
   body:has(#online-quick-bar:not([hidden])) #menu{--panel-floor:calc((var(--oq-end,0px) + 18px) / var(--ui-scale,1))}
   body:has(#online-quick-bar:not([hidden])) .board-host{padding-top:max(calc(72px + var(--safe-area-top)),calc(var(--oq-end,0px) + 18px))}
+  /* A result board fills the window and its title may take two lines (#3259): room for the whole ribbon under the pill. */
+  @media (orientation:portrait){body:has(#online-quick-bar:not([hidden])) :is(#gameover,#online-end).board-host{padding-top:max(calc(88px + var(--safe-area-top)),calc(var(--oq-end,0px) + 46px))}}
   body:has(#menu.hidden) #online-quick-bar[data-dock="corner"]{top:max(12px,var(--safe-area-top));left:max(12px,var(--safe-area-left));right:auto;margin:0;max-width:calc(var(--oq-score-left) - 8px - max(12px,var(--safe-area-left)))}
   body:has(#menu.hidden) #online-quick-bar[data-dock="below"]{top:calc(var(--oq-score-bottom) + 8px);max-width:calc(100% - 24px - var(--safe-area-left) - var(--safe-area-right))}
   #online-quick-bar .oq-dot{flex:none;width:8px;height:8px;margin-right:2px;border-radius:50%;background:var(--o);animation:oq-pulse 1.2s ease-in-out infinite}

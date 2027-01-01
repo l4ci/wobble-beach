@@ -12,6 +12,7 @@ test('local result board: Tab enters from the court and wraps through the toolba
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Tab'); await expect(page.locator('#go-new')).toBeFocused();
   await page.keyboard.press('Tab'); await expect(page.locator('#go-exit')).toBeFocused();
+  await page.keyboard.press('Tab'); await expect(page.locator('#gameover .go-facts-toggle')).toBeFocused();   // the folded match facts (#3259)
   await page.keyboard.press('Tab'); await expect(page.locator('#menubtn')).toBeFocused();
   await page.keyboard.press('Tab'); await expect(page.locator('#settings-button')).toBeFocused();
   await page.keyboard.press('Tab'); await expect(page.locator('#go-new')).toBeFocused();

@@ -49,10 +49,10 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
           const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
           const shown = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
           const row = document.querySelector<HTMLElement>('#oe-rating')!;
-          const lines = [...document.querySelectorAll<HTMLElement>('#online-end :is(.go-score, .go-stats > span, #oe-note, .award)')].filter(shown)
+          const lines = [...document.querySelectorAll<HTMLElement>('#online-end :is(.go-score, .go-facts, #oe-note, .award)')].filter(shown)
             .map(el => ({ text: el.textContent ?? '', ...box(el) }));
-          const stats = document.querySelector('#online-end .go-stats')!, foot = document.querySelector('#online-end .board-foot')!;
-          return { lines, row: box(row), stats: box(stats), foot: box(foot), position: getComputedStyle(row).position, rowShown: !row.hidden, text: row.textContent, font: getComputedStyle(row).fontFamily,
+          const score = document.querySelector('#online-end .go-score')!, facts = document.querySelector('#online-end .go-facts')!, foot = document.querySelector('#online-end .board-foot')!;
+          return { lines, row: box(row), score: box(score), facts: box(facts), stats: [...facts.querySelectorAll('.go-stats > span')].map(el => el.textContent ?? ''), foot: box(foot), position: getComputedStyle(row).position, rowShown: !row.hidden, text: row.textContent, font: getComputedStyle(row).fontFamily,
             page: document.documentElement.clientWidth, inner: innerWidth, overflow: row.scrollWidth > row.clientWidth,
             buttons: [...document.querySelectorAll<HTMLElement>('button')].filter(shown).map(box) };
         });
@@ -60,11 +60,12 @@ for (const [lang, game] of Object.entries(GAME)) for (const [width, height] of W
         console.log(`MEASURE ${info.project.name} ${at}: row ${m.row.left.toFixed(1)}..${m.row.right.toFixed(1)} x ${m.row.top.toFixed(1)}..${m.row.bottom.toFixed(1)}, page ${m.page}, inner ${m.inner}, font ${m.font}`);
         expect(m.rowShown, `${at}: row shown`).toBe(true);
         expect(m.page, `${at}: the page is as wide as the screen`).toBe(width);
-        expect(m.lines.filter(l => stats.some(s => l.text.startsWith(s))), `${at}: the board repeats both stats lines`).toHaveLength(2);
+        expect(m.stats.filter(l => stats.some(s => l.startsWith(s))), `${at}: the folded facts repeat both stats lines`).toHaveLength(2);
         expect(m.buttons.length, `${at}: Nochmal Ranked, Verlassen and the header buttons`).toBeGreaterThanOrEqual(3);
-        // In-flow siblings never overlap, so the order is what can fail: the row is static, under the repeated stats, above the footer.
+        // In-flow siblings never overlap, so the order is what can fail: the row is static, under the score, above the folded facts and the footer.
         expect(m.position, `${at}: a row in the board body`).toBe('static');
-        expect(m.row.top, `${at}: under the stats line`).toBeGreaterThanOrEqual(m.stats.bottom);
+        expect(m.row.top, `${at}: under the score`).toBeGreaterThanOrEqual(m.score.bottom);
+        expect(m.row.bottom, `${at}: above the match facts`).toBeLessThanOrEqual(m.facts.top);
         expect(m.row.bottom, `${at}: above the footer`).toBeLessThanOrEqual(m.foot.top);
         for (const line of m.lines) expect(overlaps(m.row, line), `${at}: row ${JSON.stringify(m.row)} covers "${line.text}" ${JSON.stringify(line)}`).toBe(false);
         for (const button of m.buttons) expect(overlaps(m.row, button), `${at}: row covers a button`).toBe(false);
@@ -146,7 +147,7 @@ for (const [width, height] of [[390, 664], [844, 390]] as const) for (const lang
       const shown = (el: HTMLElement) => el.checkVisibility({ visibilityProperty: true }) && el.getClientRects().length > 0;
       const body = box(document.querySelector('#online-end .board-body')!), item = document.querySelector<HTMLElement>('#toast .toast-item.probe');
       // What the scrolling body clips is not on show: only the visible part of a line counts.
-      const lines = [...document.querySelectorAll<HTMLElement>('#online-end :is(.go-score, .go-stats > span, #oe-note, #oe-rating, .award)')].filter(shown)
+      const lines = [...document.querySelectorAll<HTMLElement>('#online-end :is(.go-score, .go-facts, #oe-note, #oe-rating, .award)')].filter(shown)
         .map(el => { const b = box(el); return { text: el.textContent ?? '', ...b, top: Math.max(b.top, body.top), bottom: Math.min(b.bottom, body.bottom) }; })
         .filter(b => b.bottom > b.top);
       const row = document.querySelector<HTMLElement>('#online-end .go-notice')!;
