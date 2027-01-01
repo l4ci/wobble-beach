@@ -54,6 +54,8 @@ export const OWN_HEIGHT: readonly { selector: string; height: number | 'ctl-h' |
   { selector: '.quest-claim, .achr .ach-claim', height: 'ctl-h', reason: 'the large claim buttons of the calm list on Goals (#3179): 48px on a quest in a wide card, else 44px' },
   { selector: ':is(.cardwrap > .cv, .cardwrap > .cv > .ob-body, .board, .foot-bar) > .actions .primary, :is(.actions:has(.primary:not([hidden])), .board:has(> .board-foot > .primary:not([hidden])) > .board-foot-start) [data-foot-icon]:not(.primary, [hidden])', height: 'ctl-h', reason: 'footer rule of the menu screens (#3253, foot-bar.css): the main button and its icon buttons are 48px, 40px on low sideways windows' },
   { selector: '.fold-head', height: 'content', reason: 'the line of a folded card (#3260): a button with a title and a second line of text, which may wrap' },
+  { selector: '#t-players > .ptile', height: 'content', reason: 'a player of the local tournament (#3257): a tile with the figure, the name and the input; the dashed one adds a player' },
+  { selector: '#ol-create-card > .ol-team', height: 'content', reason: 'the way to a 2v2 room in the online lobby (#3257): a button that stands alone, at least 44px for a finger' },
   { selector: '#m-pause #p-resume, #m-pause .pause-icons .btn', height: 'ctl-h', reason: 'the pause board has no footer (#3259, screens/pause.css): Continue and the three menu icons keep the size of a footer button' },
   { selector: '.go-facts-toggle', height: 44, reason: 'the folded match facts of a result board (#3259): one full-width line, high enough to touch' },
   { selector: '#m-pause #p-main', height: 44, reason: 'Give up or Leave on the pause is a quiet link (#3259), as high as a touch needs' },
