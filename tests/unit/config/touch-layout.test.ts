@@ -59,3 +59,20 @@ describe('overlap of two controls (#3247)', () => {
     expect(tooClose(cross, round(54, 140, 48))).toBe(true);
   });
 });
+
+describe('a first touch in a corner of the cross (#3247)', () => {
+  const cross = { as: 'move', shape: 'cross' as const, box: { left: 0, top: 0, width: 156, height: 156 } };
+
+  it('counts in the whole square and 10px beside it', () => {
+    expect(pickTarget(10, 150, [cross])).toBe('move');
+    expect(pickTarget(-7, 163, [cross])).toBe('move');
+    expect(pickTarget(-8, 164, [cross])).toBeNull();
+  });
+
+  it('gives a tap to the control on which it lies, then to the nearest', () => {
+    const button = { as: 'crouch', shape: 'capsule' as const, box: { left: 118, top: 118, width: 38, height: 38 } };
+    expect(pickTarget(137, 137, [cross, button])).toBe('crouch');
+    expect(pickTarget(137, 114, [cross, button])).toBe('crouch');
+    expect(pickTarget(145, 80, [cross, button])).toBe('move');
+  });
+});
