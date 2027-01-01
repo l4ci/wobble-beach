@@ -12,10 +12,6 @@
 :is(.quest-check,.quest-saving){fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .quest-check{stroke-width:3.4}
 #m-quests-badge :is(.quest-check,.quest-saving){position:static;width:14px;height:14px;padding:0;border:0;border-radius:0;background:none}
-/* Gold to collect (#1680): the ink number reads at 7.1:1. */
-.tab-badge{background:#f0a000;color:var(--ink)}
-/* The number on a tab of Goals (#3085): the size of every badge (rule 11), in the tab's line. */
-.tab-badge{display:inline-block;box-sizing:border-box;min-width:var(--badge-h);height:var(--badge-h);margin:-3px 0 -3px 6px;padding:0 5px;border:2px solid var(--ink);border-radius:calc(var(--badge-h)/2);font:700 var(--badge-font)/calc(var(--badge-h) - 4px) Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;text-align:center;vertical-align:middle}
 #m-quests[hidden],#m-quests-badge[hidden],#m-friends1-badge[hidden],#m-friends1-online[hidden]{display:none}
 /* Friends online or in a match (#2327): quieter than the requests mark, a small green dot with the number on the tile's other corner. */
 #m-friends1-online{position:absolute;left:2px;top:-4px;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;border:2px solid var(--ink);border-radius:9px;background:#2ecc71;color:var(--ink);font:700 11px/14px Fredoka,"Fredoka Fallback",sans-serif;font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
@@ -133,12 +129,9 @@
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-main{min-height:3rem;padding-block:5px}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-dot{margin:0 3px}
 }
-/* Upright phones: the three tabs stay in one row in every language (#3085), so the number sits on the corner of its tab. */
-@media(max-width:480px){
-#goals-tabs{flex-wrap:nowrap;width:100%;margin-top:10px;overflow:visible}
-#goals-tabs [role=tab]{flex:1 1 auto;min-width:0;padding-inline:4px;white-space:normal;line-height:1.1}
-#goals-tabs .tab-badge{position:absolute;top:-15px;right:0;margin:0}
-}
+/* The three names stay whole on the narrowest phones (#3085). */
+#goals-tabs{margin-top:10px}
+#goals-tabs [role=tab]{padding-inline:4px}
 @media(max-width:359px){#goals-tabs [role=tab]{font-size:.8125rem}}
 /* The time until new quests (#3179): a clock and dark text; red is left to the clock once time runs short. */
 .quest-footer .quest-reset{display:flex;align-items:center;gap:7px;font:600 .875rem/1.25 Fredoka,"Fredoka Fallback",sans-serif;color:#4e4a3f;font-variant-numeric:tabular-nums}

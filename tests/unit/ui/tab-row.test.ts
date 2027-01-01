@@ -78,3 +78,28 @@ describe('tabRow', () => {
     expect(f.tabs().map(b => b.attr('aria-selected'))).toEqual(['false', 'false', 'true']);
   });
 });
+
+describe('tabRow counts and icons (#3253)', () => {
+  const withAppend = (): N => Object.assign(node(), { append(this: N, ...items: (N | string)[]) { this.children.push(...items.filter((x): x is N => typeof x !== 'string')); } });
+  const draw = (host: N, tabs: Parameters<typeof tabRow>[1]) => tabRow(host as unknown as HTMLElement, tabs, 'a', () => {});
+  it('shows a quiet number after the word and changes it without rebuilding the buttons', () => {
+    stubDocument({ createElement: withAppend });
+    const host = withAppend();
+    draw(host, [{ id: 'a', label: 'A', count: 2 }, { id: 'b', label: 'B', count: 0 }]);
+    const [a, b] = host.children, count = a.children[0] as N & { hidden?: boolean };
+    expect([count.className, count.textContent, count.hidden]).toEqual(['tab-count', '2', false]);
+    expect(b.children).toHaveLength(0);
+    draw(host, [{ id: 'a', label: 'A', count: 0 }, { id: 'b', label: 'B', count: 5, gold: true }]);
+    expect(host.children[0]).toBe(a);
+    expect(count.hidden).toBe(true);
+    expect([b.children[0].className, b.children[0].textContent]).toEqual(['tab-count tab-gold', '5']);
+  });
+  it('sets the icon, hidden from assistive technology, above the word', () => {
+    stubDocument({ createElement: withAppend });
+    const host = withAppend();
+    draw(host, [{ id: 'a', label: 'Sound', icon: '<svg></svg>' }]);
+    expect(host.className).toBe('tabrow tabrow-icons');
+    const [mark, word] = host.children[0].children;
+    expect([mark.className, mark.attr('aria-hidden'), mark.innerHTML, word.textContent]).toEqual(['tab-ico', 'true', '<svg></svg>', 'Sound']);
+  });
+});

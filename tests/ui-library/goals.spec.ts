@@ -28,9 +28,9 @@ test('Goals: the numbers do not take the focus from the tabs, and arrow keys rea
   await expect(frame.locator('#goals-tab-weekly')).toBeFocused();
   await frame.locator('#goals-tab-weekly').press('ArrowRight');
   await expect(frame.locator('#goals-tab-ach')).toBeFocused();
-  await expect(frame.locator('#goals-tab-ach .tab-badge')).toHaveText('16');
+  await expect(frame.locator('#goals-tab-ach .tab-count')).toHaveText('16');
   await frame.locator('#pf-ach button[data-claim]').first().click();
-  await expect(frame.locator('#goals-tab-ach .tab-badge')).toHaveText('15');
+  await expect(frame.locator('#goals-tab-ach .tab-count')).toHaveText('15');
 });
 
 for (const viewport of ['390x844', '844x390', '1280x800']) {

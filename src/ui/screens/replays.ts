@@ -210,12 +210,8 @@ export function mountReplays(root: HTMLElement, ctx: ReplaysPorts): ReplaysHandl
     if (!on || !list) { own.removeAttribute('role'); own.removeAttribute('aria-labelledby'); if (held) $('m-replays-back').focus({ preventScroll: true }); return; }
     own.setAttribute('role', 'tabpanel'); own.setAttribute('aria-labelledby', 'watch-tab-replays');
     tabs.setAttribute('aria-label', t('menu.main.watch'));
-    tabRow(tabs, [{ id: 'live', label: t('watch.live'), controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
+    tabRow(tabs, [{ id: 'live', label: t('watch.live'), count: list.running, controls: 'wl-live', elId: 'watch-tab-live' }, { id: 'replays', label: t('screens.title.replays'), controls: 'rp-own', elId: 'watch-tab-replays' }], tab,
       id => { stopChoosing(); hideActions(); tab = id as WatchTab; renderLive(); });
-    // The number stands beside the label, so a new one does not build the tabs again and the focus stays.
-    let count = tabs.querySelector<HTMLElement>('.tab-count');
-    if (!count) { count = document.createElement('span'); count.className = 'tab-count'; $('watch-tab-live').append(count); }
-    count.hidden = !list.running; count.textContent = String(list.running);
   }
   function renderLive(): void { renderTabs(); if (shownTab() === 'live') live?.render(); }
   let shown: string[] = [];

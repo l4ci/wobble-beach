@@ -92,7 +92,7 @@ export function friendsTabs(view: FriendsView, invite = false): TabSpec[] {
   const n = view.reply?.incoming.length ?? 0;
   return [
     { id: 'friends', label: t('screens.friends.tabFriends'), controls: 'fr-body', elId: 'fr-tab-friends' },
-    { id: 'requests', label: n > 0 ? t('screens.friends.requestsCount', { n }) : t('screens.friends.requests'), controls: 'fr-body', elId: 'fr-tab-requests' },
+    { id: 'requests', label: t('screens.friends.requests'), count: n, controls: 'fr-body', elId: 'fr-tab-requests' },
     ...(invite ? [{ id: 'invite', label: t('screens.friends.tabInvite'), controls: 'fr-body', elId: 'fr-tab-invite' }] : []),
   ];
 }

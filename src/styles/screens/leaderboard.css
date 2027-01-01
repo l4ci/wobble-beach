@@ -104,9 +104,6 @@
   /* Upright phone: the podium above the list, one scroll for both. */
   @media (max-width:640px) and (min-height:451px){
     #menu #m-leaderboard{--px:14px}
-    /* Long names of a continent and a country wrap inside their tabs. */
-    #lb-top .tabrow{width:100%;height:auto;min-height:var(--ctl-h);border-radius:18px}
-    #lb-top .tabrow > [role=tab]{flex:1 1 auto;min-width:0;height:auto;padding:4px 8px;border-radius:15px;white-space:normal;line-height:1.1}
     #lb-when{margin-left:0}
     /* Tabs may still come above it: the window shows with the board, so it does not move. */
     #lb-top.pending #lb-when{visibility:hidden}

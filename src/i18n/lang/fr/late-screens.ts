@@ -138,7 +138,6 @@ export const frLateScreens = {
   "screens.friends.tabInvite": "Inviter",
   "screens.friends.inviteAction": "Inviter des amis",
   "screens.friends.requests": "Demandes",
-  "screens.friends.requestsCount": "Demandes ({n})",
   "screens.friends.loading": "Chargement de tes amis…",
   "screens.friends.error": "Impossible de charger tes amis.",
   "screens.friends.retry": "Réessayer",

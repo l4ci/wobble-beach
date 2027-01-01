@@ -142,7 +142,6 @@ export const ctxLateScreens = {
   'screens.friends.tabInvite': "Tab on the friends screen with the invite link and the invited players. One word, max ~10 characters.",
   'screens.friends.inviteAction': "Button under the empty friends list that opens the Invite tab. Keep under 24 characters.",
   'screens.friends.requests': "Tab on the friends screen with open friend requests (received and sent). One word, max ~14 characters.",
-  'screens.friends.requestsCount': "The Requests tab while {n} received requests wait for an answer. Keep the tab word of screens.friends.requests. Max ~18 characters.",
   'screens.friends.loading': "Status line while the friends list loads. Max ~40 characters.",
   'screens.friends.error': "Status line when the friends list could not be loaded; a Retry button follows. Max ~50 characters.",
   'screens.friends.retry': "Button that loads the friends list again after an error. One word, max ~14 characters.",

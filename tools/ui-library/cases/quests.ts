@@ -297,8 +297,8 @@ const questCases: LibraryCase[] = [
     ...decl('goals-tabs'), title: 'Goals · tabs with the gold to collect', group: 'Screens', sources: [...sources, { file: 'src/ui/components/goal-claims.ts', symbol: 'goalClaims / openingTab' }, { file: 'src/ui/components/achievement-list.ts', symbol: 'mountAchievementList' }], owners: ['m-quests-screen'],
     description: 'Goals (#3085) has three tabs in one row. A gold number says how many entries of a tab have gold to collect. It opens on the first tab with a number, here This week, else on Today. The panel stays in place when the tab changes.', capabilities: NOTE,
     expectations: [
-      { state: 'opens-on-gold', selector: '#goals-tab-weekly[aria-selected="true"][aria-label] .tab-badge', text: '1', absent: '#goals-tab-daily .tab-badge' },
-      { state: 'achievements', selector: '#goals-ach:not([hidden]) .achr.claimable', also: '#goals-tab-ach[aria-selected="true"] .tab-badge', absent: '#quest-content:not([hidden])', act: () => click('#goals-tab-ach') },
+      { state: 'opens-on-gold', selector: '#goals-tab-weekly[aria-selected="true"][aria-label] .tab-count', text: '1', absent: '#goals-tab-daily .tab-count' },
+      { state: 'achievements', selector: '#goals-ach:not([hidden]) .achr.claimable', also: '#goals-tab-ach[aria-selected="true"] .tab-count', absent: '#quest-content:not([hidden])', act: () => click('#goals-tab-ach') },
       { state: 'today', selector: '#goals-tab-daily[aria-selected="true"]', also: '#quest-content [data-quest-period="daily"]', absent: '#goals-ach:not([hidden])', act: () => click('#goals-tab-daily') },
     ],
     mount: fixture => mount(fixture, 'daily', 'goals-tabs', true),

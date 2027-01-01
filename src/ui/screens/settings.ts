@@ -48,6 +48,16 @@ export type SettingsTab = typeof TABS[number];
 const TAB_LABEL: Record<SettingsTab, TextKey> = {
   general: 'screens.settings.general', input: 'screens.settings.device', display: 'screens.settings.display', sound: 'screens.settings.sound', alerts: 'screens.settings.alerts',
 };
+/** The signs above the five short names. */
+const TAB_ICON: Record<SettingsTab, string> = {
+  general: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.4"/><circle cx="10" cy="17" r="2.4"/>',
+  input: '<path d="M7 7h10a5 5 0 0 1 4.6 7l-1 2.4a2.4 2.4 0 0 1-4 .6L15 15H9l-1.6 2a2.4 2.4 0 0 1-4-.6L2.4 14A5 5 0 0 1 7 7zM8 9.5v4M6 11.5h4M16 11h.5"/>',
+  display: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6M12 17v4"/>',
+  sound: '<path d="M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/>',
+  alerts: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+};
+const tabIcon = (id: SettingsTab): string =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${TAB_ICON[id]}</svg>`;
 
 const switchHost = (id: string): string => `<span class="swhost" id="${id}"></span>`;
 const dropdownHost = (id: string): string => `<span class="ddhost" id="${id}"></span>`;
@@ -268,7 +278,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   }
   /** Shows the panel of the active tab and repaints the tab row; the controls keep their state across tab changes. */
   function renderTabs(): void {
-    tabRow($('settings-tabs'), tabs.map(id => ({ id, label: t(TAB_LABEL[id]), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; editor?.cancel(); renderTabs(); renderBindings(); renderAlerts(); });
+    tabRow($('settings-tabs'), tabs.map(id => ({ id, label: t(TAB_LABEL[id]), icon: tabIcon(id), controls: 's-' + id, elId: 'settings-tab-' + id })), tab, id => { tab = id as SettingsTab; editor?.cancel(); renderTabs(); renderBindings(); renderAlerts(); });
     for (const id of tabs) $('s-' + id).hidden = id !== tab;
   }
   function renderSettings(): void {

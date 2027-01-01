@@ -138,7 +138,6 @@ export const trLateScreens = {
   "screens.friends.tabInvite": "Davet",
   "screens.friends.inviteAction": "Arkadaş davet et",
   "screens.friends.requests": "İstekler",
-  "screens.friends.requestsCount": "İstekler ({n})",
   "screens.friends.loading": "Arkadaşların yükleniyor…",
   "screens.friends.error": "Arkadaşların yüklenemedi.",
   "screens.friends.retry": "Yeniden dene",

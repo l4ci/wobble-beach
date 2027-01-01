@@ -139,7 +139,6 @@ export const deLateScreens = {
   "screens.friends.tabInvite": "Einladen",
   "screens.friends.inviteAction": "Freunde einladen",
   "screens.friends.requests": "Anfragen",
-  "screens.friends.requestsCount": "Anfragen ({n})",
   "screens.friends.loading": "Deine Freunde werden geladen …",
   "screens.friends.error": "Deine Freunde ließen sich nicht laden.",
   "screens.friends.retry": "Nochmal",

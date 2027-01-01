@@ -138,7 +138,6 @@ export const plLateScreens = {
   "screens.friends.tabInvite": "Zaproś",
   "screens.friends.inviteAction": "Zaproś znajomych",
   "screens.friends.requests": "Zaproszenia",
-  "screens.friends.requestsCount": "Zaproszenia ({n})",
   "screens.friends.loading": "Wczytywanie twoich znajomych…",
   "screens.friends.error": "Nie udało się wczytać twoich znajomych.",
   "screens.friends.retry": "Spróbuj ponownie",

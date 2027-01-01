@@ -156,7 +156,7 @@ describe('2326 friends body', () => {
   it('the Requests tab names the number of incoming requests', () => {
     const tabs = friendsTabs(ready(reply({ incoming: [{ player: p('Bo', B), at: 1 }, { player: p('Cy', C), at: 2 }] })));
     expect(tabs.map(x => x.id)).toEqual(['friends', 'requests']);
-    expect(tabs[1].label).toBe(t('screens.friends.requestsCount', { n: 2 }));
+    expect(tabs[1]).toMatchObject({ label: t('screens.friends.requests'), count: 2 });
     expect(friendsTabs(ready(reply()))[1].label).toBe(t('screens.friends.requests'));
   });
 });

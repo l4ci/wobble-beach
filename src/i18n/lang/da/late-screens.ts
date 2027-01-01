@@ -138,7 +138,6 @@ export const daLateScreens = {
   "screens.friends.tabInvite": "Inviter",
   "screens.friends.inviteAction": "Inviter venner",
   "screens.friends.requests": "Anmodninger",
-  "screens.friends.requestsCount": "Anmodninger ({n})",
   "screens.friends.loading": "Henter dine venner …",
   "screens.friends.error": "Dine venner kunne ikke hentes.",
   "screens.friends.retry": "Prøv igen",

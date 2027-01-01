@@ -138,7 +138,6 @@ export const enLateScreens = {
   "screens.friends.tabInvite": "Invite",
   "screens.friends.inviteAction": "Invite friends",
   "screens.friends.requests": "Requests",
-  "screens.friends.requestsCount": "Requests ({n})",
   "screens.friends.loading": "Loading your friends…",
   "screens.friends.error": "Could not load your friends.",
   "screens.friends.retry": "Retry",

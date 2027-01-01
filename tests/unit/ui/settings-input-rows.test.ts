@@ -232,7 +232,8 @@ describe('settings tabs (#1101)', () => {
 
   it('draws General, Input, Display, Sound and starts on General', () => {
     const d = render(['mouse'], { hasTilt: false, hasCoarse: false });
-    expect(tabs(d).map(b => b.textContent)).toEqual(['Allgemein', 'Eingabe', 'Anzeige', 'Ton']);
+    // Five-tab row (#3253): the word stands under its icon.
+    expect(tabs(d).map(b => (b as unknown as { children: { textContent: string }[] }).children[1].textContent)).toEqual(['Allgemein', 'Eingabe', 'Anzeige', 'Ton']);
     expect(shown(d)).toEqual(['s-general']);
   });
 
