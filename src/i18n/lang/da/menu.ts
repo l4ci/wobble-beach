@@ -88,7 +88,6 @@ export const daMenu = {
   'menu.online.offline': 'Ingen internetforbindelse',
   'menu.online.retry': 'Prøv igen',
   // match setup
-  'menu.setup.game': "Kamp",
   'menu.setup.rules': "Regler",
   'menu.setup.resetRules': 'Nulstil til standard',
   'menu.setup.reset': 'Nulstil',

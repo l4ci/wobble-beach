@@ -12,6 +12,8 @@ test.describe('interaction polish', () => {
   test('a help button paints 32px and a menu button 40px high and the touch target covers the painted box (#1114, #2014)', async ({ page }) => {
     for (const [id, selector, size] of [['help-tip', '.helpbtn', 32], ['tournament-setup', '.chip.rm', null]] as const) {
       const frame = await open(page, id);
+      // Remove stands on the card of a player (#3257).
+      if (id === 'tournament-setup') await frame.locator('#t-tile-1').click();
       const control = frame.locator(selector).first();
       await expect(control).toBeVisible();
       await frame.locator('body').evaluate(async () => {
@@ -44,11 +46,15 @@ test.describe('interaction polish', () => {
         // measured 125 hits for 123 painted at 1280x800, 0.6 px a side, so one more pixel than the existing allowance.
         expect(hit).toBeLessThanOrEqual(Math.max(painted, 44 * k) + (k === 1 ? 1 : 2));
       }
-      const before = await frame.locator(selector).count();
+      const before = await frame.locator('.ptile:not(.add)').count();
       const box = (await control.boundingBox())!;
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
       if (id === 'help-tip') await expect(control).toHaveAttribute('aria-expanded', 'true');
-      else await expect(frame.locator(selector)).toHaveCount(before - 1);
+      // Removing a player closes the card.
+      else {
+        await expect(frame.locator('#t-player-pop')).toBeHidden();
+        await expect(frame.locator('.ptile:not(.add)')).toHaveCount(before - 1);
+      }
     }
   });
 

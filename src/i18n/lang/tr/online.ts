@@ -22,6 +22,7 @@ export const trOnline = {
   "online.join.codePlaceholder": "Kod",
   "online.join.codeAria": "Oda kodu",
   "online.join.go": "Katıl",
+  "online.join.lead": "Sana gönderilen kodu yaz.",
   "online.status.searching": "Rakip aranıyor …",
   "online.status.rankedSearching": "Ranked rakibi aranıyor …",
   "online.status.rankedSearchingIn": "Ranked {mode} rakibi aranıyor …",

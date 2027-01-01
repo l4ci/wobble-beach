@@ -96,7 +96,7 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     online: () => { const ui = ctx.openMatch?.online?.(); return ui ? { view: offered, go: ui.go, dismiss: ui.dismiss } : null; },
   });
   /** The host changes the open room; the host's chosen player; the question before giving up. */
-  let editing = false, inviting = false, picked: number | null = null, asking = false, shownFoot = '', shownTurn = '', until: number | null = null;
+  let editing = false, inviting = false, picked: number | null = null, asking: CupView['phase'] | null = null, shownFoot = '', shownTurn = '', until: number | null = null;
   const drawRules = mountRuleControls('cup-', 'cupcu-', draft.rules, () => { render(); }, () => cupMaxSets(draft.places));
 
   const figure = (look: Pick<WatchLook, 'skin' | 'color'>, face: ResultFigure['face'] = 'neutral', side: 0 | 1 = 0): ResultFigure =>
@@ -165,7 +165,9 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     main.querySelector('.cup-note')!.textContent = [say, v.players.some(p => p.guest) ? t('cup.guestPay') : ''].filter(Boolean).join(' ');
     refocus(main, held);
     // A guest has no start: sharing the room is then the main action.
-    writeFoot(`<span class="left">${side('leave', 'cup.leave', 'exit')}</span>${ctx.invites?.canInvite() ? side('invite', 'cup.invite', 'invite') : ''}${host ? side('share', 'cup.share', 'share') + button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : button('share', 'cup.share', 'primary')}`);
+    // With others in the room a tournament is under way (#3257): the door icon asks first.
+    writeFoot(asking ? `<p>${esc(t('cup.leaveAsk'))}</p><span class="left">${button('stay', 'screens.common.back')}</span>${button('leave', 'cup.leave', 'danger-fill')}`
+      : `<span class="left">${side(v.players.length > 1 ? 'ask' : 'leave', 'cup.leave', 'exit')}</span>${ctx.invites?.canInvite() ? side('invite', 'cup.invite', 'invite') : ''}${host ? side('share', 'cup.share', 'share') + button('start', 'cup.start', 'primary', { n: v.players.length }, !canStart(v)) : button('share', 'cup.share', 'primary')}`);
   }
 
   /** The friends who are online, each with the way to ask them; the others get the link. */
@@ -290,7 +292,9 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     if (v.page !== 'room' || v.phase !== 'room' || !v.players.some(p => p.me && p.host)) { editing = false; picked = null; }
     const invites = ctx.invites;
     if (!invites?.canInvite()) inviting = false;
-    if (v.phase !== 'running') { asking = false; shownTurn = ''; until = null; }
+    // A question stands only for the phase it was asked in (#3257): a start turns "leave" into "give up", which is asked anew.
+    if (asking !== v.phase || v.page !== 'room' || (v.phase === 'room' && v.players.length < 2)) asking = null;
+    if (v.phase !== 'running') { shownTurn = ''; until = null; }
     const listing = v.page === 'list', making = v.page === 'form' || editing;
     if (v.page !== 'room') inviting = false;
     // The form asks as well: only a server that has the list knows public rooms.
@@ -335,11 +339,12 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     change: () => { const now = cup.view().settings; editing = true; draft.open = now.open === true; draft.places = now.places; Object.assign(draft.rules, { turbo: now.rules.turbo, setsMode: now.rules.setsMode }); Object.assign(draft.rules.custom, now.rules.custom); },
     share: () => { void share(); },
     start: () => { cup.start(); },
-    leave: () => { cup.leave(); ctx.home.to('m-sub'); },
+    // The answer to a question of an earlier phase does nothing: the room may have started meanwhile, and leaving would give up.
+    leave: () => { if (asking && asking !== cup.view().phase) return; cup.leave(); ctx.home.to('m-sub'); },
     kick: () => { if (picked !== null) cup.kick(picked); picked = null; },
     ban: () => { if (picked !== null) cup.ban(picked); picked = null; },
     ready: () => { const turn = cupTurn(cup.view(), ''); if (turn.kind === 'ready') cup.ready(turn.index); },
-    ask: () => { asking = true; }, stay: () => { asking = false; },
+    ask: () => { asking = cup.view().phase; }, stay: () => { asking = null; },
     menu: () => { if (cup.view().phase !== 'running') cup.leave(); ctx.home.to('m-sub'); },
     new: () => { cup.leave(); cup.go('form'); },
     create: () => { cup.go('form'); },
@@ -354,6 +359,9 @@ export function mountCup(root: HTMLElement, ctx: CupPorts): ScreenHandle & { ope
     if (watch !== undefined) { cup.watch(Number(watch)); return; }
     if (friend !== undefined) ctx.invites?.invite(friend); else if (room !== undefined) cup.join(room); else if (act) acts[act](); else if (player !== undefined) picked = picked === Number(player) ? null : Number(player); else return;
     if (!el.hidden) render();
+    // The door asks with the focus on "Back"; "Back" returns it to the door.
+    const next = act === 'ask' ? 'stay' : act === 'stay' ? 'ask' : null;
+    if (next) foot.querySelector<HTMLElement>(`[data-act="${next}"]`)?.focus({ preventScroll: true });
   });
   // Back goes from the list of friends and from the settings to the room first, from the form and the room to the list.
   $('cup-back').addEventListener('click', () => {

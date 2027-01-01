@@ -22,6 +22,7 @@ export const frOnline = {
   "online.join.codePlaceholder": "Code",
   "online.join.codeAria": "Code du salon",
   "online.join.go": "Rejoindre",
+  "online.join.lead": "Saisis le code que tu as reçu.",
   "online.status.searching": "Recherche d’un adversaire …",
   "online.status.rankedSearching": "Recherche d’un adversaire Ranked …",
   "online.status.rankedSearchingIn": "Recherche d’un adversaire Ranked {mode} …",

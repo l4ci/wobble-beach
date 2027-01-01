@@ -25,6 +25,7 @@ export const deCup = {
   'cup.waitHost': "{name} startet das Turnier.",
   'cup.watchNote': "Alle hier können bei den Matches zusehen.",
   'cup.leave': "Raum verlassen",
+  'cup.leaveAsk': 'Diesen Turnierraum wirklich verlassen?',
   'cup.giveUp': "Aufgeben",
   'cup.giveUpAsk': "Wirklich aufgeben? Du bist dann raus, dein Gegner kommt weiter.",
   'cup.giveUpGo': "Ja, aufgeben",

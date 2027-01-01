@@ -93,7 +93,6 @@ export const deMenu = {
   'menu.online.retry': 'Erneut versuchen',
 
   // match setup
-  'menu.setup.game': 'Match',
   'menu.setup.rules': 'Regeln',
   'menu.setup.resetRules': 'Auf Standard zurücksetzen',
   'menu.setup.reset': 'Zurücksetzen',

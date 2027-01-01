@@ -1,27 +1,30 @@
-  .olcard{background:rgba(255,255,255,.92);border:4px solid var(--ink);border-radius:20px;box-shadow:0 8px 0 var(--ink),0 20px 36px rgba(0,0,0,.3);padding:16px 18px;width:min(440px,calc(92 * var(--vw)));display:flex;flex-direction:column;gap:10px;color:var(--ink);box-sizing:border-box;min-width:0}
-  .olcard .row[hidden]{display:none}
-  #ol-code{font:inherit;font-family:"Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;font-size:clamp(34px,calc(8 * var(--vw)),52px);letter-spacing:.3em;text-align:center;text-transform:uppercase;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;width:100%;box-sizing:border-box}
-  #ol-join:disabled{opacity:.5;cursor:not-allowed}
-  /* Lobby (#1204 T9): the shared menu board contains two small cards on sand. */
-  #m-online .olcols{display:grid;gap:var(--space-4);align-items:start}
-  #m-online .olcard{width:auto;padding:10px 12px;gap:var(--space-2);border-width:3px;border-radius:var(--card-corner);background:rgba(255,255,255,.55);box-shadow:none}
-  #m-online .olcard>.section-head{margin:0}
-  #m-online .row:not(.card-row){margin:0;gap:var(--space-2);align-items:center}
-  #m-online .row:not(.card-row) .rl{min-width:0;font:700 16px/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:0}
-  /* The tab bar of the rules covers the card, which is lighter than the panel behind it. */
-  #m-online .custom-rule-controls{--cv-pad:12px}
-  #m-online .tab-head{background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.55)),linear-gradient(var(--panel-fill),var(--panel-shade)) 0 calc(-1 * var(--head-y,0px))/100% var(--panel-h,100%) no-repeat var(--panel-fill)}
-  /* On a phone in portrait the rules are a card in a card: with less side padding the three set options stay on one line. */
-  @container app-viewport (max-width:480px){#m-online .strip-opt{padding-inline:8px}}
+  /* Lobby (#3257): two tabs, Create and Join, each with its beach picture; one column at every width. */
+  #menu:has(#m-online:not([hidden])) .cardwrap{width:min(520px,100%)}
+  .ol-panel{display:flex;flex-direction:column;gap:var(--space-2)}
+  .ol-panel[hidden]{display:none}
+  .ol-team{align-self:center;min-height:44px}
+  .ol-pic{margin-bottom:var(--space-2)}
+  .ol-scene{--fig:74px;height:104px;border:3px solid var(--ink);border-radius:var(--card-corner)}
+  .ol-scene .beach-figure{left:calc(50% - 104px);bottom:9px}
+  .ol-lead{margin:0;text-align:center;font:600 var(--text-small)/1.35 Fredoka,"Fredoka Fallback",system-ui,sans-serif;color:var(--ink);text-wrap:balance}
+  @media (max-height:600px){.ol-scene{--fig:58px;height:80px}.ol-scene .beach-figure{left:calc(50% - 90px);bottom:7px}}
+  @media (max-height:450px){.ol-pic{display:none}}
+  /* A low wide screen: 2 against 2 stands beside the rules, so the tab needs no scrolling. */
+  @media (max-height:450px) and (min-width:640px){
+    #menu:has(#m-online:not([hidden])) .cardwrap{width:min(700px,100%)}
+    #ol-create-card{position:relative;padding-right:172px}
+    #ol-create-card .ol-team{position:absolute;right:0;top:0;width:164px}
+    #m-online #ol-create-card .card-row{min-height:56px;padding-block:6px 10px}
+    #m-online #ol-tabs .tabrow{margin-bottom:0}
+    #m-online .ol-go{margin-top:0;padding-top:4px}
+  }
+  /* The tab bar of the rules covers the panel behind it. */
   @container app-viewport (max-width:360px){#m-online .strip-opt{padding-inline:3px} #m-online .card-row{padding-inline:8px}}
-  /* Stacked, the main button is on top. */
-  .ol-go{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:var(--space-2) var(--ctl-gap)}
   #m-online .btn.primary{background:linear-gradient(#fff09a,var(--sun))}
   #m-online .ol-code-row{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
-  #m-online #ol-code{flex:1 1 110px;min-width:0;width:110px;font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:.2em}
-  @media (min-width:640px){#m-online .olcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}}
-  /* The rules need more room than the code field (#2865); the join button stays beside the field. */
-  @media (min-width:740px){#m-online .olcols{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+  #m-online #ol-code{flex:1 1 110px;min-width:0;width:110px;box-sizing:border-box;border:3px solid var(--ink);border-radius:14px;padding:6px 8px;text-align:center;text-transform:uppercase;font:700 var(--ctl-font) Fredoka,"Fredoka Fallback",system-ui,sans-serif;letter-spacing:.2em}
+  #m-online #ol-join{flex:none}
+  #ol-join:disabled{opacity:.5;cursor:not-allowed}
   /* Online status (#1204 T10, #1623): a board card in #cardwrap; one centred column, the actions stand in the dashed foot. */
   #menu:has(#m-online-status:not([hidden])) .cardwrap{width:min(520px,100%)}
   #m-online-status:not([hidden]){display:flex;flex-direction:column;align-items:center;gap:var(--space-2);text-align:center}

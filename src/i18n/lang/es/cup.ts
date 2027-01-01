@@ -25,6 +25,7 @@ export const esCup = {
   'cup.waitHost': "{name} empieza el torneo.",
   'cup.watchNote': "Todos aquí pueden ver los partidos.",
   'cup.leave': "Salir de la sala",
+  'cup.leaveAsk': '¿Salir de verdad de la sala del torneo?',
   'cup.giveUp': "Rendirse",
   'cup.giveUpAsk': "¿Seguro que te rindes? Quedas fuera y tu rival avanza.",
   'cup.giveUpGo': "Sí, rendirme",

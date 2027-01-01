@@ -156,12 +156,14 @@ function perform(h: NavigationContext, fx: NavEffect, button?: HTMLElement): voi
     case 'join-room':
       // The address of a closed page (#2964): the menu offers the way back into its match.
       if (h.returns.stored()?.includes(`"code":"${fx.code}"`)) { updateRoomAddress(location, history, null); return; }
+      // A link that fails (full, not found) comes back to the code.
+      offerCode(h, fx.code);
       joinRoomLink({ onlineStatus: h.onlineStatus, join: h.uiCtx.actions.online.join }, fx.code); return;
     case 'leave-room': h.uiCtx.actions.online.leave(); return;
     case 'drop-online-service': h.online.service?.leave(); return;
     case 'main-menu': h.session.toMainMenu(); return;
     case 'open-replay': h.openSharedReplay(fx.doc); return;
-    case 'fill-room-code': ($('ol-code') as HTMLInputElement).value = fx.code; h.onlineLobby.render(); return;
+    case 'fill-room-code': offerCode(h, fx.code); return;
     case 'notice': toast(t(fx.key)); return;
     case 'drop-first-match': S.firstMatch = null; return;
     case 'show-start': h.menu.openMenu('start'); h.session.announce(); return;
@@ -209,6 +211,11 @@ function onBackClick(h: NavigationContext, event: MouseEvent, backButtons: strin
   if (!button || h.navigation.applying) return;
   event.preventDefault(); event.stopImmediatePropagation();
   run(h, { kind: 'back', button: button.id }, button);
+}
+
+/** The lobby's "Enter code" tab with this code in its field: where a room link arrives, and where a failed one returns. */
+function offerCode(h: { onlineLobby: Pick<MenuScreens['onlineLobby'], 'showJoin' | 'render'> }, code: string): void {
+  ($('ol-code') as HTMLInputElement).value = code; h.onlineLobby.showJoin(); h.onlineLobby.render();
 }
 
 /** A room link on first load joins from the lobby's side: Back without a history entry lands in the lobby (#1666). */

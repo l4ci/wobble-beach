@@ -205,7 +205,7 @@ test('URL navigation settings Back restores a paused match and tournament withou
   await expect(page.locator('#navigation-leave')).not.toBeVisible();
   await page.click('#p-main');
   await page.goto('/dist/de/#/play/tournament');
-  await page.click('#t-players .add');
+  await page.click('#t-add');
   await page.click('#t-start');
   await expect(page.locator('#tour')).not.toHaveClass(/hidden/);
   await expect(page).toHaveURL(/#\/tournament$/);

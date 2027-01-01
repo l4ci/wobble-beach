@@ -23,6 +23,7 @@ export const plOnline = {
   'online.join.codePlaceholder': "Kod",
   'online.join.codeAria': "Kod pokoju",
   'online.join.go': "Dołącz",
+  'online.join.lead': 'Wpisz otrzymany kod.',
   // ----- status -----
   'online.status.searching': "Szukanie rywala …",
   'online.status.rankedSearching': 'Szukanie rywala w Ranked …',

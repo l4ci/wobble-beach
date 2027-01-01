@@ -101,7 +101,7 @@ async function pair(a: Side, b: Side, pick: (page: Page) => Promise<void>): Prom
   await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
   const code = (await a.page.locator('#os-code').textContent())!;
   await openLobby(b.page);
-  await b.page.fill('#ol-code', code);
+  await b.page.click('#ol-tab-join'); await b.page.fill('#ol-code', code);
   await b.page.click('#ol-join');
   // WebRTC handshake between two fresh contexts; the default 5 s runs out under load.
   for (const p of [a.page, b.page]) await expect(p.locator('#os-title')).toHaveText('Match gefunden', { timeout: 20_000 });
@@ -587,8 +587,9 @@ test.describe('online duel in the app', () => {
     });
     console.log(`272 Settings controls on main: ${JSON.stringify(controls)}`);
     await openLobby(a.page);
-    await a.page.fill('#ol-code', 'AB');
+    await a.page.click('#ol-tab-join'); await a.page.fill('#ol-code', 'AB');
     await expect(a.page.locator('#settings-button')).toBeVisible();
+    await a.page.click('#ol-tab-create');   // the rules stand in the other tab (#3257); the code stays
     await turboBo3(a.page);
     await a.page.click('#settings-button');
     await shown(a.page, '#m-settings');
@@ -733,7 +734,7 @@ test.describe('online duel in the app', () => {
     const a = await openApp(browser, 'Anna', 0), b = await openApp(browser, 'Ben', 3), c = await openApp(browser, 'Cleo', 4);
 
     await openLobby(b.page);
-    await b.page.fill('#ol-code', 'ZZZZ');
+    await b.page.click('#ol-tab-join'); await b.page.fill('#ol-code', 'ZZZZ');
     await b.page.click('#ol-join');
     await expect(b.page.locator('#os-title')).toHaveText('Raum nicht gefunden');
     await b.page.click('#os-back');
@@ -754,7 +755,7 @@ test.describe('online duel in the app', () => {
       (window as unknown as { __idle: WebSocket }).__idle = ws;
     }), [signalingUrl(), code]);
     await openLobby(c.page);
-    await c.page.fill('#ol-code', code);
+    await c.page.click('#ol-tab-join'); await c.page.fill('#ol-code', code);
     await c.page.click('#ol-join');
     await expect(c.page.locator('#os-title')).toHaveText('Raum ist voll');
 
@@ -766,7 +767,7 @@ test.describe('online duel in the app', () => {
     await expect(d.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
     const code2 = (await d.page.locator('#os-code').textContent())!;
     await openLobby(e.page);
-    await e.page.fill('#ol-code', code2);
+    await e.page.click('#ol-tab-join'); await e.page.fill('#ol-code', code2);
     await e.page.click('#ol-join');
     for (const p of [d.page, e.page]) {
       await expect(p.locator('#os-title')).toHaveText('Andere Version – Seite neu laden');
@@ -1681,7 +1682,7 @@ test.describe('online duel in the app', () => {
     test('quick match and the code field are reachable on a phone in landscape', async ({ browser }) => {
       const a = await openApp(browser, 'Anna', 0, { hasTouch: true, viewport: { width: 844, height: 390 } });
       const openOnline = async (page: Page) => { await openPlay(page); await showTile(page, '#oc-quick'); };
-      for (const [open, sel] of [[openOnline, '#oc-quick'], [openLobby, '#ol-join']] as const) {
+      for (const [open, sel] of [[openOnline, '#oc-quick'], [async (page: Page) => { await openLobby(page); await page.click('#ol-tab-join'); }, '#ol-join']] as const) {
         await open(a.page);
         await a.page.locator(sel).scrollIntoViewIfNeeded();
         await expect(a.page.locator(sel)).toBeInViewport();
@@ -2038,6 +2039,8 @@ test('URL navigation history offers an inactive code without joining; deliberate
   }, code);
   await shown(b.page, '#m-online');
   await expect(b.page.locator('#ol-code')).toHaveValue(code);
+  await expect(b.page.locator('#ol-code'), 'the link opens "Enter code"').toBeVisible();
+  await expect(b.page.locator('#ol-tab-join')).toHaveAttribute('aria-selected', 'true');
   await expect(a.page.locator('#os-title')).toHaveText('Warte auf Gegner');
   await b.page.click('#ol-join');
   // WebRTC handshake between two fresh contexts; the default 5 s runs out under load.

@@ -25,6 +25,7 @@ export const enCup = {
   'cup.waitHost': "{name} starts the tournament.",
   'cup.watchNote': "Everyone here can watch the matches.",
   'cup.leave': "Leave room",
+  'cup.leaveAsk': 'Really leave this tournament room?',
   'cup.giveUp': "Give up",
   'cup.giveUpAsk': "Really give up? You are out then, and your opponent advances.",
   'cup.giveUpGo': "Yes, give up",

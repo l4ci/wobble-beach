@@ -101,7 +101,7 @@ for (const layout of LAYOUTS) test.describe(layout.name, () => {
 
   test('"+ Player" in the tournament setup sinks and gets lighter', async ({ page }) => {
     await openCase(page, 'tournament-setup', { frame: true, query: 'verify=off' });
-    const result = await press(page, page.locator('#t-players > .slot.add'));
+    const result = await press(page, page.locator('#t-add'));
     sinks(result);
     expect(result.held.fill).not.toBe(result.rest.fill);
   });

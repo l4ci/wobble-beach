@@ -31,6 +31,8 @@ export interface SessionView extends Pick<Settings, 'mode' | 'setsMode' | 'turbo
   /** The active numbers of the playtest moves (#3065); null: the standard ones. */
   readonly playtestNumbers: MovesRules | null;
   tour: Tournament;
+  /** The bots drawn for the next or running match, by side; the setup shows their looks. */
+  readonly botIdentities: readonly ({ readonly skin: SkinRef } | null)[];
   /** Phase before the pause (null if never paused). */
   readonly pausedFrom: string | null;
   /** Award of the last game per side (new tuple per game). */

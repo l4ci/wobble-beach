@@ -92,7 +92,7 @@ test('weekly event code-room guest receives the locked canonical rules and event
   const name = await eventEntry(a.page); await a.page.click('#weekly-event-host');
   await expect(a.page.locator('#os-code')).toHaveText(/^[A-HJ-NP-Z2-9]{4}$/);
   const code = (await a.page.locator('#os-code').textContent())!;
-  await lobby(b.page); await b.page.fill('#ol-code', code); await b.page.click('#ol-join');
+  await lobby(b.page); await b.page.click('#ol-tab-join'); await b.page.fill('#ol-code', code); await b.page.click('#ol-join');
   // WebRTC handshake between two fresh contexts; the default 5 s runs out under load.
   for (const peer of [a, b]) await expect(peer.page.locator('#os-title')).toContainText('Match gefunden', { timeout: 20_000 });
   const event = await assertRealEvent(a, b, name);

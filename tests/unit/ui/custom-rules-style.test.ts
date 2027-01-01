@@ -1,3 +1,7 @@
+// The rules block stands open here: the reset button hides with the folded rows (#3257).
+vi.mock('../../../src/ui/components/summary-fold', () => ({ mountSummaryFold: () => ({ render() {}, reset() {}, open: () => true }) }));
+vi.mock('../../../src/ui/components/setup-court', async original => ({ ...await original<typeof import('../../../src/ui/components/setup-court')>(), mountSetupCourt: () => ({ draw() {} }) }));
+vi.mock('../../../src/ui/components/player-tiles', () => ({ mountPlayerTiles: () => ({ draw() {}, rename() {}, at: () => ({ focus() {} }) }) }));
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';

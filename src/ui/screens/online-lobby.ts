@@ -12,25 +12,33 @@ import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
-import { sectionHeading } from '../components/setting-card';
+import { tabRow } from '../components/tab-row';
+import { beachPart, beachPicture, profileFigure } from '../components/beach-picture';
+import { defaultSkinRef } from '../../config/skin';
+import { DEFAULT_COLOR } from '../../data/colors';
+import { visibleFeatures } from '../../profile/features';
+import type { SessionView } from '../context';
 
 const HTML = `<div id="m-online" class="cv menu-style" hidden>
     ${closeButton('ol-back', 'menu.back')}
-    <div class="olcols">
-      <div class="olcard" id="ol-create-card">
-        ${sectionHeading('online.create.title')}
-        ${ruleControlsHtml('ol-', 'olcu-')}
-        <div class="ol-go" id="ol-go">${resetButtonHtml('olcu-')}<button class="btn" id="ol-team" data-i18n="online.create.team"></button><button class="btn primary" id="ol-create" data-i18n="online.create.go"></button></div>
-      </div>
-      <div class="olcard" id="ol-join-card">
-        ${sectionHeading('online.join.title')}
-        <div class="ol-code-row"><input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="online.join.codePlaceholder" data-i18n-aria-label="online.join.codeAria">
-        <button class="btn" id="ol-join" data-i18n="online.join.go" disabled></button></div>
-      </div>
+    <div id="ol-tabs" data-pad-tabs></div>
+    <div class="ol-pic" id="ol-pic" aria-hidden="true"></div>
+    <div role="tabpanel" class="ol-panel" id="ol-create-card" aria-labelledby="ol-tab-create">
+      ${ruleControlsHtml('ol-', 'olcu-')}
+      <span id="ol-rows-end" hidden></span>
+      <button class="btn ol-team" id="ol-team" data-i18n="online.create.team"></button>
     </div>
+    <div role="tabpanel" class="ol-panel" id="ol-join-card" aria-labelledby="ol-tab-join" hidden>
+      <p class="ol-lead" id="ol-lead" data-i18n="online.join.lead"></p>
+      <div class="ol-code-row"><input id="ol-code" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-placeholder="online.join.codePlaceholder" data-i18n-aria-label="online.join.codeAria" aria-describedby="ol-lead">
+      <button class="btn primary" id="ol-join" data-i18n="online.join.go" disabled></button></div>
+    </div>
+    <div class="actions ol-go" id="ol-go">${resetButtonHtml('olcu-')}<button class="btn primary" id="ol-create" data-i18n="online.create.go"></button></div>
   </div>`;
 
 export const ONLINE_LOBBY_DEF: ScreenDef = screenDef('m-online');
+const WAYS = ['create', 'join'] as const;
+type Way = (typeof WAYS)[number];
 
 /** Turns what was typed into a room code: upper case, only characters the server hands out, at most `ROOM_CODE_LENGTH`. */
 export function normalizeCode(raw: string): string {
@@ -40,23 +48,38 @@ export const isCompleteCode = (code: string): boolean => code.length === ROOM_CO
 
 /** The slice of `UiContext` this screen reads; wiring passes the full context. */
 export interface OnlineLobbyPorts {
-  router: Pick<ScreenRouter, 'show'>;
+  router: Pick<ScreenRouter, 'show' | 'onShown'>;
   home: Pick<HomeReturn, 'to'>;
   actions: Pick<UiActions, 'online'>;
   screens: Pick<ScreenRegistry, 'onlineStatus'>;
   spectators?: Pick<SpectatorsUi, 'mountRow'>;
+  session: Pick<SessionView, 'profile' | 'purist'>;
 }
 
-/** Lobby card in #cardwrap ("Online"): the host's rules block and the code field. The rule draft is local to the screen (D28). */
-export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): ScreenHandle {
+/** Lobby card in #cardwrap ("Online"): the host's rules block, or the code field. The rule draft is local to the screen (D28). */
+export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): ScreenHandle & { showJoin(): void } {
   const el = insertCard(root, ONLINE_LOBBY_DEF.id, HTML);
   applyI18n(el);
   const rules: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT } };
   const code = $<HTMLInputElement>('ol-code'), join = $<HTMLButtonElement>('ol-join');
   const custom = rules.custom;
 
+  // A visit from Home or Play starts on "Create room"; the way back from a room or from Settings keeps the tab.
+  ctx.router.onShown(id => { if (id === 'm-step1' || id === 'm-sub') tab = 'create'; });
   const drawRules = mountRuleControls('ol-', 'olcu-', rules, render);
-  const drawSpectators = ctx.spectators?.mountRow($('ol-go'), render);
+  const drawSpectators = ctx.spectators?.mountRow($('ol-rows-end'), render);
+  // Two ways, one at a time (#3257). The tab is a choice of this visit and is stored nowhere.
+  let tab: Way = 'create';
+  const picture = beachPart($('ol-pic'));
+  function drawWay(): void {
+    tabRow($('ol-tabs'), WAYS.map(id => ({ id, label: t(`online.${id}.title`), elId: `ol-tab-${id}`, controls: `ol-${id}-card` })), tab, id => { tab = id as Way; render(); });
+    for (const id of WAYS) $(`ol-${id}-card`).hidden = id !== tab;
+    $('ol-go').hidden = tab !== 'create';
+    if (el.hidden) return;
+    const skins = visibleFeatures(ctx.session).skins, me = ctx.session.profile;
+    picture(beachPicture({ frame: 'scene', sky: 'online', motif: tab === 'create' ? 'cup' : 'mailbox', figures: 1, className: 'ol-scene' }),
+      [profileFigure({ skin: (skins && me?.skin) || defaultSkinRef(), color: me?.color ?? DEFAULT_COLOR }, 'neutral', skins)]);
+  }
 
   /** Picks rebuild the controls; keep keyboard/pad focus on the same control. */
   function render(): void { keepControlFocus(el, draw); }
@@ -64,6 +87,7 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
     if (!el.hidden) setCardTitle(t('online.title'));
     drawRules();
     drawSpectators?.(custom.on);
+    drawWay();
   }
 
   const sync = (): void => { code.value = normalizeCode(code.value); join.disabled = !isCompleteCode(code.value); };
@@ -89,5 +113,5 @@ export function mountOnlineLobby(root: HTMLElement, ctx: OnlineLobbyPorts): Scre
   });
   $('ol-back').addEventListener('click', () => ctx.home.to('m-sub'));
   render();
-  return { el, def: ONLINE_LOBBY_DEF, render: () => { render(); sync(); } };
+  return { el, def: ONLINE_LOBBY_DEF, render: () => { render(); sync(); }, showJoin: () => { tab = 'join'; render(); } };
 }

@@ -83,7 +83,6 @@ export const esMenu = {
   'menu.online.unreachable': 'Servidor no disponible',
   'menu.online.offline': 'Sin conexión a internet',
   'menu.online.retry': 'Reintentar',
-  'menu.setup.game': 'Partido',
   'menu.setup.rules': 'Reglas',
   'menu.setup.resetRules': 'Restaurar predeterminados',
   'menu.setup.reset': 'Restaurar',
