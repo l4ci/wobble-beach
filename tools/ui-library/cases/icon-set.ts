@@ -22,7 +22,7 @@ const groups = [
 ] as const;
 // Source emoji belong to this comparison fixture, never to the drawing registries.
 const emojiLabels: Record<string, Record<string, string>> = {
-  "action": { "challenge": "⚔", "watch": "👁" },
+  "action": { "challenge": "🏐", "watch": "👁" },
   "device": {
     "gamepad": "🎮",
     "mouse": "🖱",

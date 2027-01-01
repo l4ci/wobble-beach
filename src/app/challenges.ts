@@ -3,7 +3,7 @@ import { QUICK_RULES, type RuleInputs } from '../config/rules';
 import type { TeamPlace } from '../config/team';
 import type { OnlineView } from '../config/online-view';
 import { teamRoomRules } from '../game/team-match';
-import type { ChallengesUi, ChallengeView } from '../ui/contracts/challenges';
+import type { ChallengeBlock, ChallengesUi, ChallengeView } from '../ui/contracts/challenges';
 import type { FriendsView } from '../ui/contracts/friends';
 
 export interface ChallengeRoom { code: string; seat: string; role: 'host' | 'guest'; rules: RuleInputs }
@@ -74,6 +74,15 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
     return state === 'online' || (state === 'offline' && d.friends().reply?.friends.find(f => f.publicId === who)?.offlineInvite === true);
   };
   const canChallenge = (who: string): boolean => available() && !active() && !(d.occupied?.() ?? false) && !!player(who) && invitable(who);
+  const blocked = (): ChallengeBlock | null => {
+    const friends = d.friends(), own = friends.ownPresence;
+    if (!ready) return 'connecting';
+    if (own ? !own.showStatus : friends.reply?.showStatus === false) return 'hidden';
+    if (d.inMatch() || own?.state === 'match') return 'match';
+    if (own && own.state !== 'online') return 'connecting';
+    // An open challenge of the list has its dialog; an invitation from a room has none.
+    return (d.occupied?.() ?? false) || (active() && invited !== null) ? 'busy' : null;
+  };
   function show(state: ChallengeView['state'], name = view.name, seconds = 0, displayRules = rules): void {
     view = { state, name, seconds, ...(displayRules ? { rules: copyRules(displayRules) } : {}), ...(invited && state !== 'idle' ? { invited } : {}) };
     d.changed();
@@ -121,6 +130,7 @@ export function createChallenges(d: ChallengeDeps): ChallengeService {
   const svc: ChallengeService = {
     view: () => view,
     canChallenge,
+    blocked,
     canTeam: () => teams,
     canInvite,
     invite(who) {

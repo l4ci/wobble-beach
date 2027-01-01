@@ -77,7 +77,8 @@ function placeScrollFade(el: HTMLElement): void {
   const box = el.offsetParent;
   if (!(box instanceof HTMLElement)) return;
   const footer = el.querySelector<HTMLElement>(FOOTER_SELECTOR);
-  const foot = footer ? footer.offsetHeight : 0;
+  // A footer that scrolls with the content (a low sideways window, #3254) covers nothing: the fade stays on the area's edge.
+  const foot = footer && getComputedStyle(footer).position !== 'static' ? footer.offsetHeight : 0;
   const head = el.querySelector<HTMLElement>(HEAD_SELECTOR)?.offsetHeight ?? 0;
   const left = el.offsetLeft, top = el.offsetTop, width = el.clientWidth, height = el.clientHeight;
   const right = box.clientWidth - (left + width), bottom = box.clientHeight - (top + height - foot);
