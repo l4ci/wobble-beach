@@ -104,3 +104,32 @@ test('2987 a mouse shows the name of the dots; a button with its text has no hin
   await dots(page).first().hover(); await expect(tip).toHaveText('More');
   await page.locator('#fr-list [data-act="challenge"]').first().hover(); await expect(tip).toHaveCount(0);
 });
+
+test.describe('3250 a request on a phone', () => {
+  test.use({ hasTouch: true });
+  for (const width of [320, 360, 393, 430]) test(`3250 a received and a sent request show the name in all languages (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    for (const locale of LOCALES) {
+      await openVerifiedFrame(page, 'friends', 'requests', 'noon', { locale });
+      const rows = await page.locator('#fr-list .fr-row').evaluateAll(items => items.map(row => {
+        const name = row.querySelector<HTMLElement>('.lb-name')!;
+        // Ten characters and the ellipsis must fit without being cut again.
+        name.textContent = 'Wellenreit…';
+        const box = row.getBoundingClientRect();
+        const buttons = [...row.querySelectorAll<HTMLElement>('.fr-btn')].map(button => {
+          button.scrollIntoView({ block: 'center' });
+          const b = button.getBoundingClientRect(), r = row.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+          return { inside: b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.top >= r.top - 0.5 && b.bottom <= r.bottom + 0.5,
+            touch: [[x, y - 21.5], [x, y + 21.5], [x - 21.5, y], [x + 21.5, y]].every(([px, py]) => document.elementFromPoint(px, py) === button) };
+        });
+        return { width: box.width, cut: name.scrollWidth - name.clientWidth, name: name.clientWidth, buttons };
+      }));
+      expect(rows, locale).toHaveLength(4);
+      for (const { cut, name, buttons } of rows) {
+        expect(name, locale).toBeGreaterThan(0);
+        expect(cut, `${locale}: ten characters of the name`).toBeLessThanOrEqual(0);
+        for (const button of buttons) expect(button, locale).toEqual({ inside: true, touch: true });
+      }
+    }
+  });
+});
