@@ -9,7 +9,8 @@ import { closeButton } from '../components/close-button';
 import { beachPart, profileFigure } from '../components/beach-picture';
 import { profileRanks, rankLabel, rankTitle, type ModeRank } from '../components/profile-rank';
 import { heroTag, profileHero } from '../components/profile-hero';
-import { statsOverviewHtml } from '../components/stats-overview';
+import { paintNumberTabs, statsOverviewHtml, type NumbersTab } from '../components/stats-overview';
+import { ownVisibility, shareProfile } from './player';
 import { emptyKey, paintEmptyStates } from '../components/empty-state';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { $, closestTarget, esc } from '../dom';
@@ -19,11 +20,14 @@ import { t } from '../../i18n';
 import { OWN_PROFILE_DEF } from './defs';
 
 const HTML = `<div id="m-me" class="cv menu-style" hidden>
-  <div id="me-body"></div>
+  <div id="me-top">
+    <div id="me-body"></div>
+    <button class="btn me-edit" id="me-edit" type="button" data-i18n-title="screens.ownProfile.edit" data-i18n-aria-label="screens.ownProfile.edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3"/></svg></button>
+  </div>
   <div id="pf-stats"></div>
   <div class="actions" id="me-actions">
-    <button class="btn" id="me-public" type="button" data-foot-icon="eye" data-i18n="screens.ownProfile.public" data-i18n-title="screens.ownProfile.public" hidden></button>
-    <button class="btn primary" id="me-edit" type="button" data-i18n="screens.ownProfile.edit"></button>
+    <button class="btn" id="me-share" type="button" data-foot-icon="share" data-i18n="screens.ownProfile.share" data-i18n-title="screens.ownProfile.share" hidden></button>
+    <button class="btn primary" id="me-public" type="button" data-i18n="screens.ownProfile.public" hidden></button>
   </div>
   ${closeButton('me-back', 'screens.common.close')}
 </div>`;
@@ -78,14 +82,14 @@ export function ownHeroHtml(profile: Pick<Profile, 'name' | 'country'>, xp: numb
 }
 
 /**
- * "My profile" (#2325, #2888, #3076): the active player, all statistics, and in the bottom row Edit and, for the profile the account
- * shows, the public profile. Over a paused match the statistics count it, and the bottom row, whose
- * buttons would leave the match, is away.
+ * "My profile" (#2325, #2888, #3076): the active player and all statistics, Edit as a pencil on the picture and, for the profile the
+ * account shows, the public profile and its link in the bottom row. Over a paused match the statistics count it, and the pencil and the
+ * bottom row, whose buttons would leave the match, are away.
  */
 export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts, back: (from: OwnProfileFrom) => void): OwnProfileHandle {
   const el = insertCard(root, OWN_PROFILE_DEF.id, HTML);
   const writeHero = beachPart($('me-body'));
-  let from: OwnProfileFrom = 'menu', shownStats = '';
+  let from: OwnProfileFrom = 'menu', shownStats = '', tab: NumbersTab = 'highlights';
   const publicId = (): string | null => ownPublicId(ctx.cloud, ctx.session.profile?.id);
   function render(): void {
     const profile = ctx.session.profile;
@@ -96,12 +100,16 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts, back: (
     const xp = progression ? shownEconomy(cloud?.economy?.shown(profile.id), stored).xp : null;
     const ranks = cloud?.account.view.session ? profileRanks(cloud.leaderboard.view(), cloud.board.view().boardProfileId, profile.id) : [];
     writeHero(ownHeroHtml(profile, xp, ranks), [profileFigure(profile, 'neutral', skins)]);
+    $('me-edit').hidden = paused;
     const html = statsOverviewHtml((paused ? ctx.statsPreview?.running(profile.id) : null) ?? stored, !paused);
     // The same markup keeps its nodes: a board read renders the screen again and must not take the focus from Play.
     const statsKey = emptyKey(html, profile, skins);
     if (statsKey !== shownStats) { shownStats = statsKey; $('pf-stats').innerHTML = html; paintEmptyStates($('pf-stats'), profile, skins); }
-    $('me-actions').hidden = paused;
-    $('me-public').hidden = publicId() === null;
+    paintNumberTabs($('pf-stats'), tab, id => { tab = id; });
+    const id = publicId();
+    $('me-actions').hidden = paused || id === null;
+    $('me-public').hidden = id === null;
+    $('me-share').hidden = id === null || ownVisibility(ctx.cloud, id)?.visibility === 'private';
     applyI18n(el);
   }
   function open(opener: OwnProfileFrom = 'menu'): void {
@@ -113,6 +121,7 @@ export function mountOwnProfile(root: HTMLElement, ctx: OwnProfilePorts, back: (
     if (cloud?.account.view.session && ctx.session.profile && cloud.board.view().status !== 'off' && cloud.board.view().boardProfileId === ctx.session.profile.id) void cloud.leaderboard.refresh();
   }
   $('me-edit').addEventListener('click', () => ctx.actions.showProfile('card'));
+  $('me-share').addEventListener('click', () => { const id = publicId(); if (id) shareProfile(id); });
   $('me-public').addEventListener('click', () => { const id = publicId(); if (id) ctx.actions.openPlayer(id); });
   $('pf-stats').addEventListener('click', e => { if (closestTarget(e, '#st-play')) ctx.home.to('m-sub'); });
   $('me-back').addEventListener('click', () => { const opener = from; from = 'menu'; back(opener); });

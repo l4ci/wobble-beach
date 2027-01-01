@@ -4,6 +4,7 @@ import type { FriendActionResult, FriendsUi } from '../contracts/friends';
 import { friendActionHtml, friendActionState, friendRefusalText, type FriendActionState } from '../components/friend-action';
 import { toast } from '../components/toast';
 import { beachPart, lookFigure } from '../components/beach-picture';
+import { emptyFigure } from '../components/empty-state';
 import { closeButton } from '../components/close-button';
 import { profileCard, type ProfileCardModel } from '../components/profile-card';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
@@ -60,9 +61,20 @@ export function playerFriendState(read: PlayerRead): FriendActionState {
 }
 
 /** The visibility of the profile `publicId` when it is the one the own account shows, else null. */
-export function ownVisibility(cloud: PlayerPorts['cloud'], publicId: string | null): { visibility: BoardVisibility; profileId: string } | null {
+export function ownVisibility(cloud: Pick<NonNullable<PlayerPorts['cloud']>, 'account' | 'board'> | { account: Pick<AccountUi, 'view'>; board: Pick<BoardUi, 'view' | 'publicIdOf'> } | null | undefined, publicId: string | null): { visibility: BoardVisibility; profileId: string } | null {
   const view = cloud?.account.view.session ? cloud.board.view() : null, profileId = view?.boardProfileId;
   return view && view.status !== 'off' && profileId && publicId !== null && cloud!.board.publicIdOf(profileId) === publicId ? { visibility: view.visibility, profileId } : null;
+}
+
+/** Shares the address of a public profile: the share sheet where the browser has one, else the clipboard (#2888). */
+export function shareProfile(publicId: string): void {
+  const url = profileLink(location, publicId);
+  void (async () => {
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: t('screens.ownProfile.title'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); toast(t('screens.ownProfile.copied')); } catch { toast(t('screens.ownProfile.copyFailed')); }
+  })();
 }
 
 export type PlayerHandle = ScreenHandle & {
@@ -98,7 +110,9 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     const look = model.state === 'public' ? model.profile.look : null;
     // Retry replaces its own button: keep the focus inside the card (on Retry again, else on the X).
     const hadFocus = el.contains(document.activeElement);
-    if (writeCard(profileCard(model), look ? [lookFigure(look, 'neutral', ctx.query.features.skins)] : [])) {
+    // A private profile and one without an outfit show the plain wobble, which carries nothing of the player.
+    const skins = ctx.query.features.skins;
+    if (writeCard(profileCard(model), [look ? lookFigure(look, 'neutral', skins) : emptyFigure(null, skins)])) {
       body.querySelector('.pcard-retry')?.addEventListener('click', () => { void load(); });
       if (hadFocus && !el.contains(document.activeElement)) (body.querySelector<HTMLElement>('.pcard-retry') ?? $('pl-back')).focus();
     }
@@ -110,17 +124,7 @@ export function mountPlayer(root: HTMLElement, ctx: PlayerPorts): PlayerHandle {
     $('pl-share').hidden = visibility === 'private';
     if (visibility !== null) $('pl-own-text').textContent = visibility === 'public' ? '' : t(visibility === 'private' ? 'screens.ownProfile.privateNote' : 'screens.ownProfile.friendsNote');
   }
-  // The share sheet where the browser has one, else the clipboard.
-  $('pl-share').addEventListener('click', () => {
-    if (id === null) return;
-    const url = profileLink(location, id);
-    void (async () => {
-      if (typeof navigator.share === 'function') {
-        try { await navigator.share({ title: t('screens.ownProfile.title'), url }); return; } catch (e) { if ((e as DOMException).name === 'AbortError') return; }
-      }
-      try { await navigator.clipboard.writeText(url); toast(t('screens.ownProfile.copied')); } catch { toast(t('screens.ownProfile.copyFailed')); }
-    })();
-  });
+  $('pl-share').addEventListener('click', () => { if (id !== null) shareProfile(id); });
   $('pl-change').addEventListener('click', () => ctx.cloud?.account.open('visibility'));
   /** The friend action; rebuilt only when it changes, so a focused button keeps its node. */
   function renderFriend(): void {

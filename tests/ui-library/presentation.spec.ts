@@ -56,9 +56,14 @@ test('catalog fits offscreen wardrobe previews and verifies them without scrolli
 test('long numbers stay in their statistics tile where the menu is zoomed', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openVerifiedFrame(page, 'stats-numbers', 'high', 'noon', { locale: 'en' });
-  await expect(page.locator('.st-tile[data-stat="touches"] b')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const over = await page.locator('.st-tile b').evaluateAll(all => all.map(b => { const run = document.createRange(); run.selectNodeContents(b); return Math.round(run.getBoundingClientRect().right - b.parentElement!.getBoundingClientRect().right); }));
-  expect(over.length).toBeGreaterThan(3);
-  expect(Math.max(...over)).toBeLessThanOrEqual(0);
+  // Both tabs (#3258): a hidden tile measures as zero, so each is measured while it shows.
+  for (const [tab, least] of [['highlights', 3], ['all', 9]] as const) {
+    await page.locator(`#st-tab-${tab}`).click();
+    const tiles = page.locator(`#st-${tab} .st-tile b`);
+    await expect(tiles.first()).toBeVisible();
+    const over = await tiles.evaluateAll(all => all.map(b => { const run = document.createRange(); run.selectNodeContents(b); return Math.round(run.getBoundingClientRect().right - b.parentElement!.getBoundingClientRect().right); }));
+    expect(over.length).toBeGreaterThanOrEqual(least);
+    expect(Math.max(...over)).toBeLessThanOrEqual(0);
+  }
 });

@@ -350,8 +350,11 @@ test('achievements: they are the third tab of Goals and Close reports its opener
   await frame.locator('#quest-close').click();
   await expect(page.locator('#events')).toContainText('goals.back');
   frame = await openCase(page, 'stats-purist', { query: '&verify=off' });
-  await expect(frame.locator('#m-me [role=tablist]')).toHaveCount(0);
-  await expect(frame.locator('#pf-stats .st-tile')).toHaveCount(9);
+  // The only tabs of My profile are those of its numbers (#3258), none for achievements.
+  await expect(frame.locator('#m-me [role=tab]')).toHaveCount(2);
+  await expect(frame.locator('#m-me #pf-ach')).toHaveCount(0);
+  await expect(frame.locator('#st-highlights .st-tile')).toHaveCount(3);
+  await expect(frame.locator('#st-all .st-tile')).toHaveCount(9);
 });
 
 for (const viewport of ['390x844', '844x390', '1280x800']) {
