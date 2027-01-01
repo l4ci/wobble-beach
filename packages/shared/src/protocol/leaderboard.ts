@@ -116,7 +116,7 @@ const withoutBrokenLooks = (board: unknown): unknown => !isObj(board) || !Array.
   const { look: _broken, ...row } = r;
   return row;
 }) };
-/** The reply as the client reads it (#2936): a broken look costs only itself, so its place shows the flag; null when anything else is wrong. */
+/** The reply as the client reads it (#2936): a broken look costs only itself, so its place shows the plain wobble; null when anything else is wrong. */
 export function readLeaderboardReply(body: unknown): LeaderboardReply | null {
   const read = withoutBrokenLooks(body);
   const reply = isObj(read) && Array.isArray(read.regional) ? { ...read, regional: read.regional.map(withoutBrokenLooks) } : read;

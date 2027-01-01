@@ -8,7 +8,7 @@ import { leaderboardReader, type LeaderboardReader } from '../leaderboard';
 /** Reads without an account per client address and minute (#2322). */
 export const LEADERBOARD_GUEST_PER_MINUTE = 60;
 
-/** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries; the public id (#2325) and the look of a podium place without its ball (#2936) may. */
+/** Field by field: no e-mail, account id or profile id can reach the reply, whatever a store row carries; the public id (#2325) and the look of a listed row without its ball (#2936) may. */
 const row = (r: LeaderboardRow): LeaderboardRow => ({ rank: r.rank, name: r.name, country: r.country, rating: r.rating, games: r.games, provisional: r.provisional, you: r.you, ...(r.publicId === undefined ? {} : { publicId: r.publicId }), ...(r.look ? { look: { skin: r.look.skin, parts: [...r.look.parts], color: r.look.color } } : {}) });
 const mine = (m: LeaderboardMe): LeaderboardMe => {
   switch (m.state) {
@@ -27,11 +27,17 @@ const wire = (read: LeaderboardReply): LeaderboardReply => ({
  * The board of the asked `?mode=` (#2926; anything but `turbo` is Classic) with the own position in both modes. Switched off: the
  * Classic board, whatever was asked, in the shape from before the modes.
  */
-async function inMode(query: unknown, turboOn: boolean, read: (mode: RankedMode) => Promise<LeaderboardReply>, dress: LeaderboardReader['dress']): Promise<LeaderboardReply> {
-  const classic = await read('classic');
-  if (!turboOn) return wire(await dress(classic));
-  const turbo = await read('turbo'), mode = (query as { mode?: unknown } | undefined)?.mode === 'turbo' ? 'turbo' : 'classic';
-  return { ...wire(await dress(mode === 'turbo' ? turbo : classic, mode)), mode, modes: { classic: mine(classic.me), turbo: mine(turbo.me) } };
+async function inMode(query: unknown, turboOn: boolean, read: (mode: RankedMode) => Promise<LeaderboardReply>, dress: LeaderboardReader['dress'], bodies?: WeakMap<LeaderboardReply, string>): Promise<LeaderboardReply | string> {
+  const classic = await read('classic'), turbo = turboOn ? await read('turbo') : null;
+  const mode: RankedMode = turbo && (query as { mode?: unknown } | undefined)?.mode === 'turbo' ? 'turbo' : 'classic';
+  const dressed = await dress(mode === 'turbo' ? turbo! : classic, mode);
+  const kept = bodies?.get(dressed);
+  if (kept !== undefined) return kept;
+  const answer = turbo ? { ...wire(dressed), mode, modes: { classic: mine(classic.me), turbo: mine(turbo.me) } } : wire(dressed);
+  if (!bodies) return answer;
+  const body = JSON.stringify(answer);
+  bodies.set(dressed, body);
+  return body;
 }
 /** The guest's `?country=`: a board country other than `XX`, else none (Global only). */
 const guestCountry = (query: unknown): string | null => {
@@ -54,13 +60,16 @@ const guestCountry = (query: unknown): string | null => {
 export function leaderboardRoutes(app: FastifyInstance, deps: DepsOf<'leaderboard' | 'rankedTurbo' | 'hashSecret', 'accounts' | 'leaderboard' | 'publicProfiles'>, deviceOf: (req: FastifyRequest) => Promise<string | null>): LeaderboardReader {
   const board = leaderboardReader(deps.store.leaderboard, undefined, deps.leaderboard, deps.store.publicProfiles);
   const guestBudget = app.createRateLimit({ max: LEADERBOARD_GUEST_PER_MINUTE, timeWindow: '1 minute', keyGenerator: req => `leaderboard-guest:${clientKey(req.ip)}` });
+  /** The answer for guests is kept, as text, with the reply the reader keeps. */
+  const guestBodies = new WeakMap<LeaderboardReply, string>();
   app.get(ROUTES.leaderboard.path, { config: { rateLimit: false, surface: 'board' as const } }, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
     if (bearer(req) === null && cookieSecret(req) === undefined) {
       const budget = await guestBudget(req);
       if (!budget.isAllowed && budget.isExceeded) return reply.code(429).header('Retry-After', budget.ttlInSeconds).send({ error: 'rate-limited' });
       const now = app.now(), country = guestCountry(req.query);
-      return inMode(req.query, deps.rankedTurbo === true, mode => board.readGuest(now, country, mode), board.dress);
+      reply.type('application/json; charset=utf-8');
+      return inMode(req.query, deps.rankedTurbo === true, mode => board.readGuest(now, country, mode), board.dress, guestBodies);
     }
     const { proof, device } = await authenticate(app, req, deps, deviceOf);
     return inMode(req.query, deps.rankedTurbo === true, mode => board.read(proof, device, mode), board.dress);

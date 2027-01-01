@@ -203,8 +203,41 @@ describe('2936 the looks of the board rows', () => {
   });
 });
 
+describe('3258 the kept answer for guests', () => {
+  const NOW = 1_000_000;
+  const listed: Listed[] = [{ id: 'a', rating: 1500, games: 12, at: 0, name: 'ann', country: 'DE', lastRankedAt: NOW, publicId: 'annPublicId00000000001' }];
+  const readerOf = (strangerLooks: (ids: readonly string[]) => Promise<Map<string, typeof LOOK>>) =>
+    leaderboardReader({ listed: async () => listed } as unknown as LeaderboardStore, 30_000, DEFAULT_LEADERBOARD_CONFIG, { strangerLooks });
+  const found = async (ids: readonly string[]) => new Map(ids.map(id => [id, LOOK]));
+  const guest = async (reader: ReturnType<typeof readerOf>, now = NOW) => reader.dress(await reader.readGuest(now, 'DE'));
+
+  it('is the same one for its country while the ranking lives, and a new one after it', async () => {
+    const reader = readerOf(found);
+    const first = await guest(reader);
+    expect(await guest(reader, NOW + 29_999)).toBe(first);
+    expect(await guest(reader, NOW + 30_000)).not.toBe(first);
+  });
+  it('does not keep an answer whose looks failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let down = true;
+    const reader = readerOf(async ids => { if (down) throw new Error('down'); return found(ids); });
+    expect((await guest(reader)).top[0]!.look).toBeUndefined();
+    down = false;
+    expect((await guest(reader)).top[0]!.look).toBeDefined();
+  });
+  it('does not keep an answer whose looks were late, and takes them once they are there', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let release = (): void => {};
+    const reader = readerOf(ids => new Promise(done => { release = () => { void found(ids).then(done); }; }));
+    expect((await guest(reader)).top[0]!.look).toBeUndefined();
+    release();
+    await new Promise(done => setTimeout(done, 0));
+    expect((await guest(reader)).top[0]!.look).toBeDefined();
+  });
+});
+
 describe('3258 the looks of a full reply', () => {
-  it('asks once for every row of three full boards, ${LEADERBOARD_TOP} rows each, and dresses them all', async () => {
+  it(`asks once for every row of three full boards, ${LEADERBOARD_TOP} rows each, and dresses them all`, async () => {
     const now = 1_000_000;
     const listed: Listed[] = ['US', 'FR', 'DE'].flatMap((country, block) => Array.from({ length: LEADERBOARD_TOP + 5 }, (_, i) => {
       const n = block * 1000 + i;
