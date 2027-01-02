@@ -45,6 +45,37 @@ export async function openSetup(page: Page, mode: 'bot' | '2p' | 'bots' = 'bot')
 }
 
 /**
+ * Starts a match from the home screen and returns with the court in view: Play, the tile of the mode, Start.
+ * `setup` changes the match setup before Start, for example the devices of the players.
+ */
+export async function startMatch(page: Page, mode: 'bot' | '2p' | 'bots' = 'bot', setup?: () => Promise<void>): Promise<void> {
+  await openSetup(page, mode);
+  await setup?.();
+  await page.locator('#m-play').click();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+}
+
+export type SettingsTab = 'general' | 'display' | 'sound' | 'input';
+
+/** Opens Settings with the button of the screen in view, and one of its tabs. */
+export async function openSettings(page: Page, tab?: SettingsTab): Promise<void> {
+  await page.locator('#settings-button').click();
+  await expectSettings(page, tab);
+}
+
+/** Opens Settings during a match: the menu button pauses it, then Settings on the pause board. */
+export async function openPauseSettings(page: Page, tab?: SettingsTab): Promise<void> {
+  await page.locator('#menubtn').click();
+  await page.locator('#p-settings').click();
+  await expectSettings(page, tab);
+}
+
+async function expectSettings(page: Page, tab?: SettingsTab): Promise<void> {
+  await expect(page.locator('#m-settings')).toBeVisible();
+  if (tab) await page.locator(`#settings-tab-${tab}`).click();
+}
+
+/**
  * Clicks an entry of the home nav once its fly-in has finished. A press before the slide and a release during it land on
  * different elements, so the click goes to their common ancestor and the entry's handler never runs (#1313, #1738: after
  * onboarding the home screen shows and the nav flies in again). Wait for the home screen first: a hidden nav has no animations.
@@ -66,7 +97,7 @@ export async function clickHomeEntry(page: Page, selector: string): Promise<void
  */
 export async function settleHome(root: Pick<Page, 'locator'>): Promise<void> {
   await expectBooted(root);   // a hidden block has no animations, so the check below would pass before the entrance starts
-  await atRest(root.locator('#m-brand .fly, #m-step1 .fly'), { finish: true });
+  await atRest(root.locator('#m-brand .fly, #m-step1 .fly'), { finish: true, fonts: false });   // arenas holds a font back
 }
 
 
@@ -74,7 +105,7 @@ export async function settleHome(root: Pick<Page, 'locator'>): Promise<void> {
 export async function pickSetupInput(picker: Locator, name: RegExp, options: { waitForSelection?: boolean } = {}): Promise<void> {
   // A pending auto-scroll during the panel lift can move the opener after the list is placed,
   // correctly closing it. Settle the real entrance before asking the browser to scroll/open it.
-  await atRest(picker);
+  await atRest(picker, { fonts: false });
   const combo = picker.getByRole('combobox');
   if (await combo.count()) {
     await combo.scrollIntoViewIfNeeded();

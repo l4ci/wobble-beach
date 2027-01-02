@@ -3,7 +3,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations, SCENARIOS } from './scenarios';
-import { openPlay, openSetup } from './menu-entry';
+import { openPlay, openSetup, startMatch } from './menu-entry';
 
 async function boot(page: Page, preset = PRESETS.player) {
   await seedPage(page, { preset });
@@ -167,7 +167,7 @@ test('shared settings and menu leave the native tilt permission action clear @mo
   settings.devs = ['tilt', 'arrows'];
   settings.inputPreferences = { version: 1, choices: { 'profile:prof0001': ['tilt'] }, recovery: {}, deleted: [] };
   await boot(page, { ...PRESETS.player, 'bv.settings': JSON.stringify(settings) });
-  await openSetup(page); await page.click('#m-play');
+  await startMatch(page);
   const permission = page.locator('#tiltperm');
   await expect(permission).toBeVisible();
   const overlaps = await permission.evaluate(el => {

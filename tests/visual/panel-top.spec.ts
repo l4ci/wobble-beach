@@ -1,9 +1,8 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
-import { openPlay } from './menu-entry';
 import { atRest } from '../support/rest';
+import { startMatch, openPauseSettings } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -14,13 +13,8 @@ test.use({ locale: 'de-DE' });
 test('settings opened from a pause leave the close X clear of the menu button @desktop @mobile', async ({ page }) => {
   await seedPage(page, { preset: PRESETS.player, clear: true });
   await page.goto('/dist/index.html?wbdebug=1');
-  await openPlay(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
-  await page.click('#menubtn');
-  await page.click('#p-settings');
-  await expect(page.locator('#m-settings')).toBeVisible();
+  await startMatch(page);
+  await openPauseSettings(page);
   // The panel opens with a 200 ms lift and scale (#1116); read the settled box.
   await atRest(page.locator('#cardwrap'));
   const facts = await page.evaluate(() => {

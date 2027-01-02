@@ -3,7 +3,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { expectBooted, waitForBuildBoot } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { openPlay, startMatch } from './menu-entry';
 
 /**
  * A started bot match survives a reload (#2407). Knowledge-base traps: wait for the booted menu after a reload, `expect.poll`
@@ -19,12 +19,6 @@ async function boot(page: Page, custom: Record<string, unknown> | null): Promise
   await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
-}
-async function startBotMatch(page: Page): Promise<void> {
-  await openPlay(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
 }
 /** What a continued match must give back exactly: the state at the tick it was stored at. */
 const summary = (page: Page) => page.evaluate(() => {
@@ -51,7 +45,7 @@ const tickUntil = (page: Page, until: string, max = 60_000) => page.evaluate(([c
 test('a reload in the middle of a rally continues the same match from the pause screen @desktop', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page, { sets: 1, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   // Past the first point, in the middle of the next rally.
   await tickUntil(page, 'm.score[0] + m.score[1] >= 1 && m.phase === "play"');
   await page.evaluate(() => window.__tick(25));
@@ -97,7 +91,7 @@ test('a reload in the middle of a rally continues the same match from the pause 
 test('a reload during a set break keeps the sets and carries on into the next set @desktop', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page, { sets: 3, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   await tickUntil(page, 'm.phase === "setend"');
   await page.locator('#menubtn').click();
   await expect(page.locator('#m-pause')).toBeVisible();
@@ -120,7 +114,7 @@ test('a reload during a set break keeps the sets and carries on into the next se
 test('closing the tab without a pause continues from the last point end @desktop', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page, { sets: 1, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   await tickUntil(page, 'm.score[0] + m.score[1] >= 2');
   const atPoint = await summary(page);
   await page.evaluate(() => window.__tick(15));
@@ -136,7 +130,7 @@ test('closing the tab without a pause continues from the last point end @desktop
 test('giving the match up from the notice ends it with its score and frees the starts @desktop', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page, { sets: 1, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   await tickUntil(page, 'm.score[0] + m.score[1] >= 1');
   await page.locator('#menubtn').click();
   await reload(page);
@@ -159,7 +153,7 @@ test('giving the match up from the notice ends it with its score and frees the s
 // #2734: Give up on the pause screen of a bot match asks once, like the notice.
 async function pausedAfterAPoint(page: Page): Promise<void> {
   await boot(page, { sets: 1, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   await tickUntil(page, 'm.score[0] + m.score[1] >= 1');
   await page.locator('#menubtn').click();
   await expect(page.locator('#m-pause')).toBeVisible();
@@ -246,7 +240,7 @@ test('a damaged stored match does not break the boot and is closed with a messag
 test('a full storage shows one notice on the pause screen and nothing over the court @desktop', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page, { sets: 1, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   const full = (on: boolean) => page.evaluate(blocked => {
     const w = window as unknown as { __setItem?: Storage['setItem'] };
     const write = w.__setItem ??= Storage.prototype.setItem;
@@ -280,7 +274,7 @@ test('a full storage shows one notice on the pause screen and nothing over the c
 test('a hidden tab pauses a running bot match through the page\'s own listener and keeps it at that tick (#2736) @desktop', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page, { sets: 1, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   await tickUntil(page, 'm.phase === "play"');
   await page.evaluate(() => window.__tick(25));
   const stored = () => page.evaluate(() => localStorage.getItem('bv.openMatch.v1'));
@@ -314,7 +308,7 @@ test('a hidden tab pauses a running bot match through the page\'s own listener a
 test('an open bot match leaves the online and the tournament start free and closes the bot start (#2736) @desktop', async ({ page }) => {
   test.setTimeout(120_000);
   await boot(page, { sets: 1, points: 5 });
-  await startBotMatch(page);
+  await startMatch(page);
   await tickUntil(page, 'm.phase === "play"');
   await page.locator('#menubtn').click();
   await expect(page.locator('#m-pause')).toBeVisible();

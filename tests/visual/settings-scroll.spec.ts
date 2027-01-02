@@ -2,16 +2,16 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { openSettings } from './menu-entry';
 
-async function openSettings(page: Page) {
+async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
   await finishAnimations(page);
   // With these presets (no touch rows) Input shows no scroller at 390, 320, 280, 240 or 200 high; 160px is kept to force one.
   await page.setViewportSize({ width: 720, height: 160 });
-  await page.locator('#settings-button').click();
-  await expect(page.locator('#m-settings')).toHaveJSProperty('hidden', false);
+  await openSettings(page);
 }
 
 /** The settings card's scroller: the nearest ancestor of the host that overflows. */
@@ -25,7 +25,7 @@ function scrollerTop(page: Page, hostId: string) {
 }
 
 test('toggling a Settings switch keeps scroll position and focus @desktop @mobile', async ({ page }) => {
-  await openSettings(page);
+  await boot(page);
   for (const [id, tab] of [['c-purist', 'general'], ['c-sound', 'sound']]) {
     await page.click(`#settings-tab-${tab}`);
     const sw = page.locator(`#${id} .swt`);

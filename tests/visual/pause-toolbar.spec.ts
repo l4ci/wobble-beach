@@ -1,10 +1,9 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { openPlay } from './menu-entry';
 import { collectPageErrors } from '../support/page-errors';
+import { startMatch } from './menu-entry';
 
 async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
@@ -13,7 +12,7 @@ async function boot(page: Page) {
   await finishAnimations(page);
 }
 async function startBotMatch(page: Page) {
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(200));
 }
 /*
