@@ -12,23 +12,23 @@ function fakeSignaling() {
 }
 
 function setup(over: Partial<OnlineSessionPorts> = {}) {
-  const event = { release: vi.fn() };
+  const event = { release: vi.fn() }, rematch = { release: vi.fn() };
   const ranked = { profileId: null, mode: 'classic' as const, deliver: () => {}, next: () => Promise.resolve(null) };
   const sockets: Array<ReturnType<typeof fakeSignaling>> = [];
   const ports: OnlineSessionPorts = {
     connect: vi.fn(() => { const s = fakeSignaling(); sockets.push(s); return s; }),
     isHost: () => false, running: () => false,
-    freshParts: vi.fn(() => ({ event: event as never, ranked })),
+    freshParts: vi.fn(() => ({ event: event as never, ranked, rematch: rematch as never })),
     setLink: vi.fn(), ...over,
   };
-  return { session: createOnlineSession(ports), ports, event, ranked, sockets };
+  return { session: createOnlineSession(ports), ports, event, ranked, rematch, sockets };
 }
 
 describe('createOnlineSession attempts', () => {
   it('a fresh attempt owns nothing yet and holds the parts the other modules gave it', () => {
-    const { session, event, ranked } = setup();
-    expect(session.attempts.current().run(r => ({ ...r, event: r.event === (event as never), ranked: r.ranked === ranked })))
-      .toEqual({ event: true, ranked: true, rematchToken: 0, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null });
+    const { session, event, ranked, rematch } = setup();
+    expect(session.attempts.current().run(r => ({ ...r, event: r.event === (event as never), ranked: r.ranked === ranked, rematch: r.rematch === (rematch as never) })))
+      .toEqual({ event: true, ranked: true, rematch: true, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null });
   });
 
   it('superseding releases the old attempt and starts a new current one with its own parts', () => {
@@ -40,8 +40,8 @@ describe('createOnlineSession attempts', () => {
     expect(ports.freshParts).toHaveBeenCalledTimes(2);
   });
 
-  it('releasing closes the handshake, the link and the inbox, and tells the match the link is gone', () => {
-    const { session, ports, event } = setup();
+  it('releasing closes the handshake, the rematch, the link and the inbox, and tells the match the link is gone', () => {
+    const { session, ports, event, rematch } = setup();
     const first = session.attempts.current();
     const link = { close: vi.fn() } as unknown as PeerLink & { close: ReturnType<typeof vi.fn> };
     const shake = { close: vi.fn() };
@@ -52,6 +52,7 @@ describe('createOnlineSession attempts', () => {
     expect(shake.close).toHaveBeenCalledTimes(1);
     expect(inbox.dispose).toHaveBeenCalledTimes(1);
     expect(event.release).toHaveBeenCalledTimes(1);
+    expect(rematch.release).toHaveBeenCalledTimes(1);
     expect(ports.setLink).toHaveBeenCalledWith(false);
     expect(first.run(() => 1)).toBeUndefined();
   });

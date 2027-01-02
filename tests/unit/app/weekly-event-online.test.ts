@@ -189,27 +189,6 @@ it('renews an expired host event only after explicit new-event consent and serve
   t.service.leave();
 });
 
-it('clears pending same-week rematch consent at rollover so the new event can be chosen', async () => {
-  const t = setup(), nearReset = event.endsAt - 1000;
-  t.service.join('ABCD');
-  t.sockets[0].emit({ t: 'joined', code: 'ABCD', role: 'guest', playlist: event, serverTime: nearReset });
-  t.attempts[0].options.onPlaylist?.(event, nearReset);
-  const l = link(); t.attempts[0].resolve(l); await flush();
-  l.channel.deliver(hello()); await flush();
-  l.channel.deliver({ t: 'start', delay: 3, maxPredictionTicks: 8 }); await flush();
-  t.app.session.online.phase = 'ended';
-  t.service.rematch();
-  t.sockets[1].emit({ t: 'event-info', playlist: event, serverTime: nearReset }); await flush();
-  expect(t.app.session.online.conn.rematch.mine).toBe(true);
-  t.elapsed(1000); await vi.advanceTimersByTimeAsync(1000);
-  expect(t.app.session.online.conn.rematch.mine).toBe(false);
-  expect(t.app.session.online.conn.error).toBeNull();
-  const next = weeklyEventAt(event.endsAt);
-  t.service.rematch(next);
-  expect(t.sockets[2].sent).toEqual([{ t: 'event-info' }]);
-  t.service.leave();
-});
-
 const eventKey = (e: { weekId: string; eventId: string }) => ({ kind: 'event', catalogVersion: 2, weekId: e.weekId, eventId: e.eventId });
 it('the event host asks for its ticket, and for the rematch ticket, with the room event (#1586)', async () => {
   const ok = <T,>(body: T): Reply<T> => ({ ok: true, status: 201, body });

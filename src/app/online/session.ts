@@ -6,6 +6,7 @@ import type { PeerLink } from '../../net/webrtc';
 import { createAttempts, type Attempt, type Attempts } from './attempt';
 import type { ConnectAttempt } from './connect-report';
 import type { EventAttempt } from './event-session';
+import type { Rematch } from './rematch';
 import type { RankedWait } from './seat-tickets';
 import { createSignalLifecycle, type SignalLifecycle, type SignalLifecyclePorts } from './signal-lifecycle';
 import type { LinkState } from './reconnect';
@@ -13,8 +14,9 @@ import type { LinkState } from './reconnect';
 /** What one connect attempt owns; a fresh record is where every reset starts. Reached only through `Attempt.run`. */
 export interface OnlineAttemptState {
   event: EventAttempt;
-  rematchToken: number;
-  /** The running handshake, tagged by role so the host side is reached without a cast. */
+  /** The rematch after a match of this attempt, with its own handshake. */
+  rematch: Rematch;
+  /** The running handshake of the first match, tagged by role so the host side is reached without a cast. */
   hs: { role: 'host'; shake: HandshakeHost } | { role: 'guest'; shake: HandshakeGuest } | null;
   link: PeerLink | null;
   /** Where the link is: none yet, up, down since its close, or being looked for again. */
@@ -44,11 +46,12 @@ export type OnlineAttempt = Attempt<OnlineAttemptState>;
 export interface FreshParts {
   event: EventAttempt;
   ranked: RankedWait;
+  rematch: Rematch;
 }
 
 /** The signalling socket's three ports, plus the two the attempt itself needs. */
 export interface OnlineSessionPorts extends SignalLifecyclePorts {
-  /** The event admission and the ranked wait of a fresh attempt. */
+  /** The event admission, the ranked wait and the rematch of a fresh attempt. */
   freshParts(): FreshParts;
   /** The link flag of the match: the attempt released its link. */
   setLink(up: boolean): void;
@@ -64,10 +67,11 @@ export interface OnlineSession {
 export function createOnlineSession(ports: OnlineSessionPorts): OnlineSession {
   const signalLife = createSignalLifecycle(ports);
   const attempts = createAttempts<OnlineAttemptState>({
-    fresh: () => ({ ...ports.freshParts(), rematchToken: 0, hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null }),
+    fresh: () => ({ ...ports.freshParts(), hs: null, link: null, linkState: 'none', inbox: null, ready: null, pinned: null, viaLink: false, challengeRules: null, report: null, ticket: null }),
     release(r) {
       r.event.release();
       r.hs?.shake.close(); r.hs = null;
+      r.rematch.release();
       signalLife.leave();
       r.link?.close(); r.link = null; r.linkState = 'none'; ports.setLink(false);
       r.inbox?.dispose(); r.inbox = null;
