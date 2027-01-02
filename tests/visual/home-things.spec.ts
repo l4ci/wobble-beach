@@ -58,7 +58,7 @@ async function openHome(page: Page, { width, height, insets: [top, right, bottom
   await expect(page.locator('#m-figure svg')).toBeAttached();
   // From here the test alone says what is there: the redraws of the menu no longer write `hidden`.
   await page.evaluate(() => {
-    for (const el of document.querySelectorAll<HTMLElement>('#m-week, #m-step1 .weekend-bonus, #m-account-nudge, #m-step1 > .open-match')) Object.defineProperty(el, 'hidden', { get: () => el.hasAttribute('hidden'), set() {} });
+    for (const el of document.querySelectorAll<HTMLElement>('.week-flag, #m-step1 .weekend-bonus, #m-account-nudge, #m-step1 > .open-match')) Object.defineProperty(el, 'hidden', { get: () => el.hasAttribute('hidden'), set() {} });
     const text = (selector: string, value: string) => { document.querySelector(selector)!.textContent = value; };
     text('#m-account-nudge', 'Keep your progress: create an account!');
     text('#m-step1 > .open-match [data-om-title]', 'Match in progress'); text('#m-step1 > .open-match [data-om-line]', 'Coconut Carl · Sets 1:1 · Points 14:13'); text('#m-step1 > .open-match [data-om-time]', 'Continue within 23 hours 59 minutes');
@@ -71,7 +71,8 @@ async function look(page: Page, on: readonly string[], at: Record<string, string
   const open = await page.locator('#m-sub').isVisible();
   if (open !== on.includes('panel')) { await page.evaluate(id => { document.getElementById(id)!.click(); }, open ? 'm-sub-back' : 'm-playbig'); await expect(page.locator('#m-sub')).toBeVisible({ visible: !open }); }
   return page.evaluate(async ({ on, at, reach }) => {
-    for (const [thing, selector] of [['flag', '#m-week'], ['medal', '#m-step1 .weekend-bonus'], ['hint', '#m-account-nudge'], ['openMatch', '#m-step1 > .open-match']] as const) document.querySelector(selector)!.toggleAttribute('hidden', !on.includes(thing));
+    for (const [thing, selector] of [['medal', '#m-step1 .weekend-bonus'], ['hint', '#m-account-nudge'], ['openMatch', '#m-step1 > .open-match']] as const) document.querySelector(selector)!.toggleAttribute('hidden', !on.includes(thing));
+    document.querySelectorAll('.week-flag[data-week]').forEach(flag => { flag.toggleAttribute('hidden', !on.includes('flag')); });
     const kept = window as unknown as { card?: Element }, card = kept.card ??= document.querySelector('.ra-line')!;
     if (on.includes('ratingCard')) document.querySelector('.home-quick')!.prepend(card); else card.remove();
     // The layout settles in a task after the observers, and the signpost can then change the row.
@@ -98,7 +99,7 @@ async function look(page: Page, on: readonly string[], at: Record<string, string
       // On an upright phone it keeps about its size and stays off the logo, its line, the flag and the row's icons.
       const size = medal.getBoundingClientRect();
       if (innerHeight > innerWidth && innerWidth <= 430 && size.width < 88) clash.push(`medal small: ${Math.round(size.width)}`);
-      for (const other of document.querySelectorAll('#m-brand .logo .w, #m-brand .menu-subtitle, #m-week, #app-controls button')) {
+      for (const other of document.querySelectorAll('#m-brand .logo .w, #m-brand .menu-subtitle, .week-flag, #app-controls button')) {
         if (!drawn(other)) continue;
         const range = document.createRange(); range.selectNodeContents(other);
         const o = other.matches('.menu-subtitle, .w') ? range.getBoundingClientRect() : other.getBoundingClientRect();

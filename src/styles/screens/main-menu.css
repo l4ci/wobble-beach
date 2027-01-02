@@ -82,21 +82,58 @@
 
   /* The wobble as a button (#3262): ui/screens/home-figure.ts fills it and brings its look after the home is up. */
   .home-figure:empty{display:none}
-  /* Flag of a theme week (#2950) or a holiday (#3142) under the profile chip. */
-  .week-flag{position:absolute;left:var(--home-edge);top:calc(var(--home-top) + var(--ctl-h) + 12px);box-sizing:border-box;width:76px;height:auto;min-height:80px;padding:7px 3px 24px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:#fff;cursor:pointer;font-family:Fredoka,"Fredoka Fallback",sans-serif;text-align:center;filter:drop-shadow(0 4px 0 var(--ink))}
-  .week-flag[hidden]{display:none}
-  .week-flag::before,.week-flag::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 16px),0 100%)}
-  .week-flag::after{inset:3px 3px 5px;background:linear-gradient(#7a5be0,#5a3cc0);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 15px),0 100%)}
-  .week-flag img{width:44px;height:44px;flex:none}
-  .week-flag span{display:flex;flex-direction:column;gap:2px;width:100%}
+  /* The flags of the running seasons (#3309): pennants that come out of the left border of the window and point to the right. The first one ends
+     first and is the large one. `data-room` (menu-scene-layout.ts) says how many stand above the umbrella. Their cloth starts at the border,
+     what they show starts beside the safe area. */
+  .week-flags{--tip:14px;position:absolute;left:0;top:calc(var(--home-top) + var(--ctl-h) + 8px);display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none}
+  .week-flag{position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:calc(var(--safe-area-left) + 74px + var(--tip));padding:4px calc(var(--tip) + 1px) 4px calc(var(--safe-area-left) + 3px);border:0;background:none;color:#fff;cursor:pointer;pointer-events:auto;font-family:Fredoka,"Fredoka Fallback",sans-serif;text-align:center;filter:drop-shadow(0 4px 0 var(--ink))}
+  .week-flag[hidden],.week-flags[data-room="1"] .week-flag:nth-child(n+2),.week-flags[data-room="2"] .week-flag:nth-child(n+3){display:none}
+  .week-flag.fly{animation-name:flag-out;animation-timing-function:cubic-bezier(.2,.8,.3,1)}
+  .week-flag.fly:nth-child(2){animation-delay:.14s}
+  .week-flag.fly:nth-child(3){animation-delay:.2s}
+  @keyframes flag-out{from{transform:translateX(-100%)}}
+  .week-flag::before,.week-flag::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);clip-path:polygon(0 0,calc(100% - var(--tip)) 0,100% 50%,calc(100% - var(--tip)) 100%,0 100%)}
+  /* The shade at the left is that of the slot in the border. */
+  .week-flag::after{inset:3px 5px 3px 0;background:linear-gradient(90deg,rgba(20,14,50,.5),transparent 12px),linear-gradient(#7a5be0,#5a3cc0)}
+  .week-flag img{width:42px;height:42px;flex:none}
+  .week-flag span{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0}
   .week-flag b{font-weight:700;font-size:13px;line-height:1.1}
   .week-flag small{font-weight:600;font-size:11px;line-height:1.1;color:#ffe9a8}
   .week-flag:is(:active,.pressed){transform:translateY(3px)}
-  @media (min-width:601px){.week-flag{width:100px}.week-flag b{font-size:14px}.week-flag small{font-size:12px}}
-  @media (min-width:901px) and (min-height:501px){.week-flag{width:128px;padding:9px 8px 28px}.week-flag img{width:60px;height:60px}.week-flag b{font-size:18px}.week-flag small{font-size:14px}}
+  /* The cloth's edge takes the focus colour, as on the signpost. */
+  .week-flag:is(#menu :is(:focus-visible,.focus),#menu.kb :focus){outline:none}
+  .week-flag:is(#menu :is(:focus-visible,.focus),#menu.kb :focus)::before{background:var(--focus)}
+  /* The second and the third one: the ball, and the name where the window is wide enough. */
+  .week-flag+.week-flag{--tip:12px;width:auto;min-height:40px;padding-block:4px 5px;padding-left:calc(var(--safe-area-left) + 6px)}
+  .week-flag+.week-flag img{width:30px;height:30px}
+  .week-flag+.week-flag :is(span,small){display:none}
+  /* Beside the logo of a wider window the ball and the text stand side by side. */
+  @media (min-width:601px){
+    .week-flags{--tip:20px}
+    .week-flag{flex-direction:row;gap:6px;width:auto;padding:4px calc(var(--tip) + 2px) 5px calc(var(--safe-area-left) + 7px);text-align:left}
+    .week-flag img{width:40px;height:40px}
+    .week-flag span{width:auto;max-width:104px}
+    .week-flag b{font-size:14px}
+    .week-flag small{font-size:12px}
+    .week-flag+.week-flag{--tip:16px}
+    .week-flag+.week-flag span{display:flex}
+    .week-flag+.week-flag b{font-size:13px}
+  }
+  @media (min-width:901px) and (min-height:501px){
+    .week-flag{gap:8px;padding:4px calc(var(--tip) + 4px) 5px calc(var(--safe-area-left) + 10px)}
+    .week-flag img{width:60px;height:60px}
+    .week-flag span{max-width:136px}
+    .week-flag b{font-size:18px}
+    .week-flag small{font-size:14px}
+    .week-flag+.week-flag{min-height:44px}
+    .week-flag+.week-flag img{width:34px;height:34px}
+    .week-flag+.week-flag b{font-size:15px}
+  }
   /* The flag reaches down to the slogan on a phone: long slogans break into two lines beside it. */
-  @media (min-width:390px) and (max-width:600px) and (min-height:375px){#menu:has(#m-week:not([hidden])) .menu-brand .menu-subtitle{max-width:200px}}
-  @media (max-width:389px),(max-height:374px){.week-flag{width:58px;padding:6px 4px 20px}.week-flag span{display:none}}
+  @media (min-width:390px) and (max-width:700px) and (min-height:375px){#menu:has(#m-week:not([hidden])) .menu-brand .menu-subtitle{max-width:200px}}
+  @media (max-width:389px) and (min-height:375px){#menu:has(#m-week-2:not([hidden])) .menu-brand .menu-subtitle{max-width:200px}}
+  /* The smallest windows: the balls alone. */
+  @media (max-width:389px),(max-height:374px){.week-flag{width:auto;padding:3px calc(var(--tip) + 1px) 3px calc(var(--safe-area-left) + 6px)}.week-flag.week-flag span{display:none}}
 
   /* The signpost on the beach of a desktop (#3083). menu-scene-layout.ts gives it its place and factor and sets `has-sign`; without room it stays
      invisible but keeps its size, which the layout measures. The boards take the light of the hour (`--sign-tint`) at the share of

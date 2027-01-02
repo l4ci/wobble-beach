@@ -142,6 +142,7 @@ export function recordProfileSide(st: ProfileStats, side: 0 | 1, r: MatchResult)
  */
 export function recordRunSide(st: ProfileStats, r: MatchResult, run: RunRules, gaveUp: boolean): void {
   const won = !gaveUp && r.winner === 0, [own, rival] = runStart(run), secret = st.secret ??= {};
+  secret.ran = 1;
   if (run.step === 1) st.games++;
   if (won && run.step === RUN_WIN_STEP) st.wins++;
   if (!won && run.step <= RUN_WIN_STEP) st.losses++;

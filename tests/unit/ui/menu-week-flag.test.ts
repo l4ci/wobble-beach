@@ -119,3 +119,36 @@ describe('menu flag of a holiday (#3142)', () => {
     expect(menu({ seasons: ['easter'], remaining: 80 * HOUR, ...state }).d.get('m-week').hidden).toBe(true);
   });
 });
+
+describe('a flag for each running season (#3309)', () => {
+  const IDS = ['m-week', 'm-week-2', 'm-week-3'];
+  const shown = (d: ReturnType<typeof menu>['d']) => IDS.filter(id => !d.get(id).hidden).map(id => d.get(id).dataset.week);
+  it.each([
+    ['2026-12-25', ['christmas', 'winter']], ['2026-12-26', ['christmas', 'newYear', 'winter']], ['2026-12-27', ['newYear', 'winter']], ['2027-01-09', ['winter']],
+    ['2027-03-16', ['stPatrick', 'easter', 'spring']], ['2027-04-22', ['weekFairy', 'spring']], ['2027-10-31', ['halloween', 'autumn']],
+  ])('%s: %j, the one that ends first on top', (day, seasons) => {
+    vi.setSystemTime(new Date(`${day}T12:00:00`));
+    expect(shown(menu({ seasons: [...itemSeasons()], ends: id => seasonRemainingMs(id) }).d)).toEqual(seasons);
+  });
+  it('shows three at most, and none in Purist', () => {
+    const seasons: SeasonId[] = ['winter', 'easter', 'weekFairy', 'christmas'], ends = (id: SeasonId) => (seasons.indexOf(id) + 1) * 24 * HOUR;
+    expect(shown(menu({ seasons: [...seasons].reverse(), ends }).d)).toEqual(['winter', 'easter', 'weekFairy']);
+    expect(shown(menu({ seasons, ends, inventory: false }).d)).toEqual([]);
+  });
+  it('moves the others up when the first season ends', () => {
+    const state = { seasons: ['christmas', 'winter'] as SeasonId[], ends: (id: SeasonId) => (id === 'winter' ? 59.5 : 1) * 24 * HOUR }, { d, tick } = menu(state);
+    state.seasons.shift(); tick();
+    expect(shown(d)).toEqual(['winter']);
+    expect(d.get('m-week').attrs.get('aria-label')).toBe('Winter, noch 60 Tage, Umkleide');
+  });
+  it('each opens the wardrobe at its own season and gets the focus back; the reminder opens the first', () => {
+    const { d, openWardrobe, handle } = menu({ seasons: ['winter', 'easter', 'weekFairy'], ends: id => ({ weekFairy: 1, easter: 2 } as Partial<Record<SeasonId, number>>)[id] ?? 3 });
+    for (const [id, season] of [['m-week', 'weekFairy'], ['m-week-2', 'easter'], ['m-week-3', 'winter']]) {
+      d.get(id).fire('click');
+      expect(openWardrobe).toHaveBeenLastCalledWith({ tab: `seasonal:${season}` });
+      expect(d.get('m-step1').dataset.returnFocus).toBe(id);
+    }
+    handle.openSeason();
+    expect(openWardrobe).toHaveBeenLastCalledWith({ tab: 'seasonal:weekFairy' });
+  });
+});
