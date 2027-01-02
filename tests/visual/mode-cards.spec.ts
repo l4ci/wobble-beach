@@ -58,7 +58,7 @@ for (const locale of ['de-DE', 'en-US']) {
         await expect(card).toHaveAttribute('title', /\S/);
         drawn.add(await card.locator('.mode-scene').evaluate(el => (el as HTMLCanvasElement).toDataURL()));
         if ((mode === '2p' || mode === 'tournament') && info.project.use.hasTouch) {
-          await expect(card).toHaveAttribute('aria-disabled', 'true');
+          await expect(card).toBeHidden();   // the Local tab shows its message instead (#3329)
           continue;
         }
         await showTile(page, `.modebtn[data-mode="${mode}"]`);

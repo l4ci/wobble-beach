@@ -12,17 +12,17 @@ const scenes = (doc: { getElementById(id: string): Node | null }) =>
   doc.getElementById('m-sub')!.querySelectorAll('canvas').map(cv => cv.getAttribute('data-scene'));
 
 describe('play tile pictures (#2812)', () => {
-  it('gives each of the thirteen tiles its own picture, in the tile order, and the playtest its five', () => {
+  it('gives each of the thirteen tiles its own picture, in the tile order, and the playtest its four', () => {
     const { doc } = playScreen();
-    expect(scenes(doc)).toEqual(['online', 'ranked', 'friend', '2v2-room', 'cup', 'bot', 'career', 'run', '2v2-solo', 'bots', '2p', '2v2', 'tournament', 'bot', '2v2-solo', 'online', 'friend', 'spike']);
+    expect(scenes(doc)).toEqual(['online', 'ranked', 'friend', '2v2-room', 'cup', 'bot', 'career', 'run', '2v2-solo', 'bots', '2p', '2v2', 'tournament', 'bot', '2v2-solo', 'online', 'friend']);
   });
   it('draws the pictures of the playtest when its tab opens (#3084)', async () => {
     const { doc } = playScreen(undefined, { playtest: { online: true } });
     await vi.dynamicImportSettled();
-    expect(drawn()).not.toContain('spike');
+    const before = drawn().length;
     doc.getElementById('play-tab-playtest')!.click();
     await vi.dynamicImportSettled();
-    expect(drawn().slice(-5)).toEqual(['bot', '2v2-solo', 'online', 'friend', 'spike']);
+    expect(drawn().slice(before)).toEqual(['bot', '2v2-solo', 'online', 'friend']);
   });
   it('loads and draws nothing until the Play screen opens, then each picture once', async () => {
     const { router } = playScreen(undefined, { closed: true });

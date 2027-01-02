@@ -207,13 +207,19 @@ test('@desktop @mobile #3084: a search, a room and the card opened from the Play
   await stubApi(page, { answer: (route, path) => path === '/api/playtest' ? route.fulfill({ json: { votes: true, online: true } }) : undefined });
   await boot(page, {}, 'dist-cloud');
   await openTab(page);
-  for (const [tile, screen, back] of [['play-pt-quick', '#m-online-status', '#os-back'], ['play-pt-friend', '#m-online-status', '#os-back'], ['play-pt-moves', '#m-playtest', '#pt-back']] as const) {
+  for (const [tile, screen, back] of [['play-pt-quick', '#m-online-status', '#os-back'], ['play-pt-friend', '#m-online-status', '#os-back']] as const) {
     await page.locator(`#${tile}`).click();
     await expect(page.locator(screen)).toBeVisible();
     await page.locator(back).click();
     await onTab(page, tile);
     await expect(page).toHaveURL(/#\/play$/);
   }
+  // The info card of the moves (#3330): the focus comes back to it, the yellow card stays the one played last.
+  await page.locator('#play-pt-moves').click();
+  await expect(page.locator('#m-playtest')).toBeVisible();
+  await page.locator('#pt-back').click();
+  await onTab(page, 'play-pt-friend');
+  await expect(page.locator('#play-pt-moves')).toBeFocused();
 });
 test('@desktop @mobile #3084: a match from the Playtest tab has the moves and leads back to it, also after a reload', async ({ page }) => {
   await boot(page, {}, 'dist', true);   // the reload keeps the tile played last

@@ -7,7 +7,10 @@ const primaryResolvers: Record<PrimaryResolver, (root: HTMLElement) => HTMLEleme
     const id = root.dataset.returnFocus;
     delete root.dataset.returnFocus;
     const tiles = [...root.querySelectorAll<HTMLButtonElement>('.modebtn')].filter(tile => !tile.hidden && !tile.disabled && !tile.parentElement?.hidden);
-    return (id ? root.querySelector<HTMLElement>(`#${id}`) : null) ?? tiles.find(tile => tile.classList.contains('on')) ?? tiles[0] ?? root.querySelector<HTMLElement>('#oc-retry');
+    const back = id ? root.querySelector<HTMLElement>(`#${id}`) : null;
+    // The Local tab with its message (#3329) has no tile: its own tab takes the focus.
+    const own = root.querySelector('#mg-local:not([hidden]) > #play-two-empty:not([hidden])') ? root.querySelector<HTMLElement>('#play-tab-two') : root.querySelector<HTMLElement>('#oc-retry');
+    return (back && !back.hidden ? back : null) ?? tiles.find(tile => tile.classList.contains('on')) ?? tiles[0] ?? own;
   },
   // The main button of the open tab (#3257); on "Enter code" the field until the code is complete.
   'online-lobby': root => root.querySelector<HTMLElement>('#ol-go:not([hidden]) #ol-create') ?? root.querySelector<HTMLElement>('#ol-join:not(:disabled)') ?? root.querySelector<HTMLElement>('#ol-code'),
