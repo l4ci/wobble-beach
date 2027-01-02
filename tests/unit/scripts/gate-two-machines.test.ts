@@ -4,7 +4,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// The whole `gate.mjs --remote` in a small repository. Playwright is a stand-in that knows two tests per suite (one Chromium, one Safari),
+// The whole `gate.mjs`, with and without `--remote`, in a small repository. Playwright is a stand-in that knows two tests per suite (one Chromium, one Safari),
 // honours --list and --test-list and writes the record the real reporter writes; the second machine is a clone behind a local bash.
 const source = new URL('../../../', import.meta.url);
 const PLAYWRIGHT = `#!/usr/bin/env node
@@ -38,16 +38,16 @@ function makeRepo() {
   for (const [name, text] of [['playwright', PLAYWRIGHT], ['pnpm', PNPM], ['flock', '#!/bin/sh\nexit 0\n']] as const) { writeFileSync(join(bin, name), text); chmodSync(join(bin, name), 0o755); }
   writeFileSync(join(here, '.gitignore'), 'tests/visual/__out__/\n');
   writeFileSync(join(here, 'package.json'), JSON.stringify({ type: 'module', scripts: {
-    'build:test': 'true', 'build:cloud:test': 'true', check: 'true', 'check:ui-library': 'true', 'test:assets': 'true', 'test:deploy': 'sh "${FAKE_DEPLOY:-/dev/null}"',
+    'build:test': 'true', 'build:cloud:test': 'sh "${FAKE_BUILD:-/dev/null}"', check: 'sh "${FAKE_CHECK:-/dev/null}"', 'check:ui-library': 'true', 'test:assets': 'true', 'test:deploy': 'sh "${FAKE_DEPLOY:-/dev/null}"',
     'test:visual': 'pnpm build:test && pnpm build:cloud:test && playwright test', 'test:engines': 'playwright test -c engines.config',
     'test:ui-library': 'playwright test -c ui.config', 'test:accounts': 'playwright test -c accounts.config',
   } }));
   git(here, 'init', '-q'); git(here, 'add', '.'); git(here, 'commit', '-qm', 'one'); git(dir, 'clone', '-q', here, 'there');
   const path = `${bin}:${process.env.PATH}`;
-  const gate = (options: { run?: string; env?: Record<string, string> } = {}) => new Promise<{ code: number; out: string; history: { ok: boolean; tree: string; results: Record<string, { machine?: string; exit?: number }> } }>((resolve, reject) => {
+  const gate = (options: { run?: string; env?: Record<string, string>; alone?: boolean } = {}) => new Promise<{ code: number; out: string; history: { ok: boolean; tree: string; notRun?: Record<string, string>; results: Record<string, { machine?: string; exit?: number }> } }>((resolve, reject) => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ name: 'box', run: options.run ?? `env PATH='${bin}':"$PATH" bash -s`, directory: join(dir, 'there') }));
     const { PORT: _port, ROTA_PORT_BASE: _base, ...env } = process.env;
-    execFile(process.execPath, ['scripts/gate.mjs', '--serial', '--remote'], { cwd: here, encoding: 'utf8', env: { ...env, PATH: path, WB_BROWSER_WORKERS: '0', WB_GATE_REMOTE: join(dir, 'settings.json'), WB_GATE_HISTORY: join(dir, 'history.jsonl'), ...options.env } },
+    execFile(process.execPath, ['scripts/gate.mjs', '--serial', ...(options.alone ? [] : ['--remote'])], { cwd: here, encoding: 'utf8', env: { ...env, PATH: path, WB_BROWSER_WORKERS: '0', WB_GATE_REMOTE: join(dir, 'settings.json'), WB_GATE_HISTORY: join(dir, 'history.jsonl'), ...options.env } },
       (error, stdout, stderr) => existsSync(join(dir, 'history.jsonl')) ? resolve({ code: error ? 1 : 0, out: stdout + stderr, history: JSON.parse(readFileSync(join(dir, 'history.jsonl'), 'utf8').trim().split('\n').at(-1)!) }) : reject(new Error(stdout + stderr)));
   });
   return { dir, gate, tree: execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { cwd: here, encoding: 'utf8' }).trim() };
@@ -114,5 +114,52 @@ describe.concurrent('gate --remote', { timeout: 60_000 }, () => {
     expect(out).toMatch(/the tree of this checkout changed during the run/);
     expect(code).toBe(1);
     expect(history).toMatchObject({ ok: false, tree: repo.tree });
+  });
+});
+
+describe.concurrent('gate after a red step', { timeout: 60_000 }, () => {
+  /** A script that fails, for the step that names it. */
+  const red = (dir: string) => { const script = join(dir, 'red.sh'); writeFileSync(script, 'exit 1\n'); return script; };
+  const started = (out: string) => [...out.matchAll(/^> (\S+) started/gm)].map(m => m[1]);
+
+  it('runs every other step, shortest first, and stays red', async ({ repo, expect }) => {
+    const { code, out, history } = await repo.gate({ alone: true, env: { FAKE_CHECK: red(repo.dir) } });
+    expect(started(out)).toEqual(['build-dist', 'build-cloud', 'assets', 'check', 'accounts', 'deploy', 'engines', 'ui-library', 'visual']);
+    expect(out).toMatch(/x check FAILED/);
+    expect(out).not.toContain('not run');
+    expect(code).toBe(1);
+    expect(history.ok).toBe(false);
+    expect(Object.keys(history.results)).toHaveLength(9);
+  });
+
+  it('names the steps whose need failed, in the summary and the history', async ({ repo, expect }) => {
+    const { code, out, history } = await repo.gate({ alone: true, env: { FAKE_BUILD: red(repo.dir) } });
+    expect(started(out)).toEqual(['build-dist', 'build-cloud', 'assets', 'check', 'accounts', 'deploy', 'ui-library']);
+    expect(out).toContain('  visual: not run (needs build-cloud, which failed)\n');
+    expect(out).toContain('  engines: not run (needs build-cloud, which failed)\n');
+    expect(code).toBe(1);
+    expect(history.notRun).toEqual({ visual: 'needs build-cloud, which failed', engines: 'needs build-cloud, which failed' });
+  });
+
+  it('goes on after a red step on the second machine and after one here', async ({ repo, expect }) => {
+    const { code, out, history } = await repo.gate({ env: { FAKE_FAIL: 'visualdesktop', FAKE_CHECK: red(repo.dir) } });
+    expect(Object.values(machines(history))).toEqual(['box', 'box', 'box', 'box']);
+    expect(Object.keys(history.results)).toEqual(expect.arrayContaining(['visual', 'engines', 'ui-library', 'accounts-away', 'assets', 'deploy']));
+    expect(out).not.toContain('not run');
+    expect(code).toBe(1);
+  });
+
+  it('runs what the second machine could not do here, also after a red step', async ({ repo, expect }) => {
+    const { code, out, history } = await repo.gate({ run: 'false', env: { FAKE_CHECK: red(repo.dir) } });
+    expect(started(out)).toEqual(expect.arrayContaining(['visual-away', 'engines-away', 'ui-library-away', 'accounts-away']));
+    expect(out).not.toContain('not run');
+    expect(Object.keys(history.results)).toHaveLength(12);
+    expect(code).toBe(1);
+  });
+
+  it('says both reasons for a step that neither machine could run', async ({ repo, expect }) => {
+    const { code, out } = await repo.gate({ env: { FAKE_BUILD: red(repo.dir) } });
+    expect(out).toContain('visual-away: not run (needs build-cloud, which failed; it did not finish on box: the build ended with exit 1)');
+    expect(code).toBe(1);
   });
 });

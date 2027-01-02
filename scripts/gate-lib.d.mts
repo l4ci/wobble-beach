@@ -6,7 +6,10 @@ export interface GateStep {
 export const GATE_STEPS: GateStep[];
 export const STEPS: string[];
 export const BROWSER: string[];
-export interface GateGroup { name: string; commands: string[]; needs: string[]; env: Record<string, string>; suite?: string; away?: boolean }
+export interface GateGroup { name: string; commands: string[]; needs: string[]; after: string[]; env: Record<string, string>; suite?: string; away?: boolean; lost?: string }
+export function scheduleGate<G extends { name: string; needs: string[]; after: string[]; away?: boolean; lost?: string }>(input: {
+  groups: G[]; results: Map<string, { ok: boolean }>; running: { has(name: string): boolean; size: number }; concurrency: number;
+}): { start: G[]; notRun: Map<string, string>; finished: boolean };
 export function gateGroups(steps: string[], script: (name: string) => string, ports: ReturnType<typeof portPlan>): GateGroup[];
 export interface GateRule { name: string; test: (path: string) => boolean; steps: string[]; small?: string }
 export const RULES: GateRule[];
@@ -20,7 +23,7 @@ export function withoutSharedBuilds(script: string): string[];
 export const PRODUCTION_BUILD_DIR: string;
 export function withIsolatedProductionBuild(script: string): string[];
 export const TYPICAL_SECONDS: Record<string, number>;
-export function serialOrder<G extends { name: string; needs: string[] }>(groups: G[], seconds?: Record<string, number>): G[];
+export function serialOrder<G extends { name: string; needs: string[]; after: string[] }>(groups: G[], seconds?: Record<string, number>): G[];
 export function portPlan(env: Record<string, string | undefined>): { base: number; steps: Record<string, Record<string, string>>; ports: number[] } | null;
 export function summaryLines(log: string): string[];
 export interface DriftCompare { scenario: string; project: string; ratio: number; cluster: number; x: number; y: number }
@@ -37,6 +40,7 @@ export interface HistoryRecord {
 export interface HistoryReport {
   runs: number; redRuns: number; redShare: number; wallMedianSeconds: number | null; wallP90Seconds: number | null;
   stepRed: Record<string, number>;
+  stepNotRun: Record<string, number>;
   drift: { id: string; runs: number; first: string; last: string; maxCluster: number; lastCluster: number }[];
   tests: { id: string; failedRuns: number; flakyRuns: number; first: string; last: string; steps: string[]; alsoPassedAtSameSha: boolean }[];
 }
@@ -46,6 +50,7 @@ export function parseStepLog(log: string, exitCode?: number): { counts: StepCoun
 export function historyRecord(input: {
   time: string; sha: string; tree?: string; branch: string; steps: string[]; wallMs: number; changed: boolean; jobs: number; load1: number; cpus: number;
   groups: { name: string; ok: boolean; code?: number; ms: number; log: string; machine?: string }[];
+  notRun?: Map<string, string>;
 }): HistoryRecord;
 export function parseHistory(text: string): HistoryRecord[];
 export function aggregateHistory(records: HistoryRecord[], options?: { since?: string }): HistoryReport;

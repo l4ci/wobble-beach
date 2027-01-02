@@ -1,6 +1,6 @@
 import { describe, expect, it as base } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadSettings, startRemote } from '../../../scripts/gate-remote.mjs';
@@ -133,12 +133,10 @@ describe.concurrent('startRemote', { timeout: 60_000 }, () => {
     expect(readFileSync(log, 'utf8')).toBe('pause\nresume\npause\nresume\n');
   });
 
-  it('starts no further step after finish()', async ({ box: { dir, here, settings }, expect }) => {
-    const run = startRemote({ settings: settings(), root: here, job: { builds: [], lanes: [[step('a', 'sleep 1', green), step('b', `touch '${dir}/b-ran'`, green)]] }, onEvent: e => { if (e.started === 'a') run.finish(); } });
-    expect(await run.steps.get('a')).toMatchObject({ code: 0 });
-    expect(await run.steps.get('b')).toEqual({ lost: 'it did not start this step' });
-    await run.ended;
-    expect(existsSync(join(dir, 'b-ran'))).toBe(false);
+  it('runs the rest of a lane after a red step', async ({ box: { start }, expect }) => {
+    const result = await start([[step('a', green, 'exit 3'), step('b', green)]]);
+    expect(result.a).toMatchObject({ code: 3 });
+    expect(result.b).toMatchObject({ code: 0 });
   });
 });
 

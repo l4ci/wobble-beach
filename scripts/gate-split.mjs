@@ -100,7 +100,7 @@ const withList = commands => commands.map((command, i) => i === commands.length 
 /**
  * The groups of a gate (gateGroups) for two machines. `parts` holds the split lists per suite (`{ local, remote }`). A suite's group keeps
  * the tests that stay here (it goes when none do), and `<suite>-away` holds the others. An away group can come back to this machine,
- * so it waits for the steps that use its ports. `files(name)` names the list and record file of a group.
+ * so it starts after the steps that use its ports are over. `files(name)` names the list and record file of a group.
  */
 export function twoMachineGroups(groups, parts, files) {
   const listed = (group, name) => {
@@ -111,12 +111,13 @@ export function twoMachineGroups(groups, parts, files) {
   return groups.flatMap(group => {
     const part = parts[group.name];
     const needs = group.needs.filter(stays);
-    if (!part) return [{ ...group, needs }];
+    const after = group.after.filter(stays);
+    if (!part) return [{ ...group, needs, after }];
     const samePorts = [group.name, ...GATE_STEPS.filter(s => s.portsOf === group.name).map(s => s.name)]
       .filter(name => stays(name) && groups.some(g => g.name === name));
     return [
-      ...(part.local.length ? [{ ...listed(group, group.name), needs }] : []),
-      ...(part.remote.length ? [{ ...listed(group, `${group.name}-away`), needs: [...needs, ...samePorts], away: true }] : []),
+      ...(part.local.length ? [{ ...listed(group, group.name), needs, after }] : []),
+      ...(part.remote.length ? [{ ...listed(group, `${group.name}-away`), needs, after: [...after, ...samePorts], away: true }] : []),
     ];
   });
 }
