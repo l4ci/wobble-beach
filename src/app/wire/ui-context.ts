@@ -17,7 +17,6 @@ import { loadFailed } from '../load-failed';
 import { loadPlaytestCode } from '../playtest-load';
 import * as G from '../../game/session';
 import { onlineMatch, onlineView } from '../../game/online-match';
-import { assignSkins } from '../../game/skins';
 import { visibleFeatures } from '../../profile/features';
 import { COSMETIC_SETS } from '../../data/cosmetic-sets';
 import { deviceEnv, hasFine, hasCoarse, hasTilt, hasGamepadApi } from '../../ui/device';
@@ -335,14 +334,14 @@ function accountContext(h: UiContextInputs): CloudPorts['account'] {
 function actionsContext(h: UiContextInputs, setLanguage: UiContextGroup['setLanguage']): Omit<UiContext['actions'], 'playAgain'> {
   const { app, S, applyColors } = h.core.host;
   const { saveSettings } = h.core.persistence;
-  const { profileAt, applyCoopProfiles, applyProfileToPlayer1, secret, buyItem } = h.core.profiles;
+  const { applyCoopProfiles, applyProfileToPlayer1, secret, buyItem } = h.core.profiles;
   const { newGame, resumeGame, startMatch, toMainMenu, giveUp, showTournament, leaveTournament, startOrRestart } = h.match.session;
   const saveBindings = async (b: Bindings): Promise<boolean> => {
     S.bindings = b;   // the input adapters read the session table on every event
     h.menu.menu.refreshHelp();
     return (await saveSettings()).ok;
   };
-  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearMatchVariant(S); h.menu.menu.applyModeDefaults(); h.match.matchDay.begin(); G.prepareBotIdentities(app, h.match.deps.generateBot); assignSkins(app, profileAt); },
+  return { requestTilt: () => h.input.inputApi.tilt.request(), recalibrateTilt: () => h.input.inputApi.tilt.recalibrate(), saveSettings, saveBindings, applyColors, applyCoopProfiles, applyModeDefaults: () => { clearMatchVariant(S); h.menu.menu.applyModeDefaults(); h.match.matchDay.begin(); G.prepareBotIdentities(app, h.match.deps.generateBot); },
     showProfile: from => h.profileScreens.profileScreen.show(from), openNewProfile: () => h.profileScreens.newProfileScreen.open(), showOwnProfile: from => h.profileScreens.ownProfileScreen.open(from), showQuests: (from, opener, tab) => h.profileScreens.questScreen.open(from, opener, tab), showSettings: () => { h.input.settingsUi.showSettings(); },
     returnFromSettings: target => { h.input.settingsUi.returnFromSettings(target); },
     openCredits: () => h.profileScreens.credits.open(), openFeedback: (from, rating) => { h.profileScreens.feedbackScreen.open(from, rating); }, openNews: id => { h.profileScreens.news.open(id); }, openLeaderboard: from => h.profileScreens.leaderboardScreen.show(from), openPlayer: id => h.profileScreens.playerScreen.open(id), openFriends: () => h.profileScreens.friendsScreen.open(), openInventory: h.routing.screenNav.openInventory, openWardrobe: h.routing.screenNav.openWardrobe, openReplays: h.routing.screenNav.openReplays, openRankedChoice: () => { h.profileScreens.rankedChoice.open(); }, openPlaytest: () => { h.profileScreens.playtestScreen.open(); }, openTeam: from => { h.profileScreens.teamScreen.open(from); }, openWatchList: () => { h.live.others(); }, focusMenuFigure: h.routing.wardrobe.focus, setPurist: h.routing.setPurist, setLanguage, buyItem, resumeGame, startMatch, toMainMenu, showTournament,

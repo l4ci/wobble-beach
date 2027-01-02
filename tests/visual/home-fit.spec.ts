@@ -254,3 +254,42 @@ for (const { label, weekend } of CLOCKS) test(`home row above the bar${label}: e
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(page.locator('#m-again')).toBeFocused();
 });
+
+/**
+ * #3315: the free area at the lower edge (the system's home indicator) is kept once. The floating bar stands on it and centres its
+ * entries; a bar on the edge lets the air under its names lie in the free area, and keeps icons and names above it.
+ */
+const BARS = [
+  { width: 951, height: 669, insets: [0, 84, 34, 0], floats: true },
+  { width: 390, height: 844, insets: [47, 0, 34, 0], floats: false },
+  { width: 466, height: 678, insets: [0, 84, 34, 0], floats: false },
+  { width: 844, height: 390, insets: [0, 47, 21, 47], floats: false },
+] as const;
+test('home #3315: the bottom bar keeps the free area at the lower edge once @desktop', async ({ page }) => {
+  for (const { width, height, insets, floats } of BARS) {
+    const size = `${width}x${height}`;
+    await openHome(page, width, height);
+    await page.evaluate(insets => ['top', 'right', 'bottom', 'left'].forEach((side, i) => document.documentElement.style.setProperty(`--safe-raw-${side}`, `${insets[i]}px`)), insets);
+    const found = await page.evaluate(() => {
+      const bar = document.querySelector('#m-step1 .home-nav')!.getBoundingClientRect();
+      const entry = document.querySelector('#m-step1 .home-nav-side>button:not([hidden])')!;
+      const icon = entry.querySelector('.dock-icon')!.getBoundingClientRect();
+      const name = document.createRange();
+      name.selectNodeContents(entry);
+      const again = document.querySelector('#m-again')!.getBoundingClientRect();
+      return { top: bar.top, bottom: bar.bottom, iconTop: icon.top, nameBottom: name.getBoundingClientRect().bottom, rowBottom: again.bottom };
+    });
+    const free = insets[2];
+    if (floats) {
+      expect(height - found.bottom, `${size}: the bar stands on the free area`).toBeCloseTo(free, 0);
+      expect(Math.abs((found.iconTop - found.top) - (found.bottom - found.nameBottom)), `${size}: the entries are centred`).toBeLessThanOrEqual(4);
+    } else {
+      expect(found.bottom, `${size}: the bar is on the edge`).toBeCloseTo(height, 0);
+      const air = height - free - found.nameBottom;
+      expect(air, `${size}: the names are above the free area`).toBeGreaterThanOrEqual(0);
+      expect(air, `${size}: no more room than needed`).toBeLessThanOrEqual(4);
+    }
+    expect(found.top - found.rowBottom, `${size}: the row stays just above the bar`).toBeGreaterThan(0);
+    expect(found.top - found.rowBottom, `${size}: the row moves with the bar`).toBeLessThanOrEqual(30);
+  }
+});
