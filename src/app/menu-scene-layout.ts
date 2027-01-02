@@ -1,7 +1,11 @@
 import { cameraTransform, homeTarget, HOME_BLOB_X, type HomeViewport, type WardrobeViewport } from '../game/camera';
+import { createCodeLoader } from '../ui/late-code';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { signpostPlacement, type SignpostPlacement } from '../render/menu-signpost';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
+
+/** Where the figure button lies on the canvas; `main-menu.ts` loads what the button does. */
+const figurePlace = createCodeLoader(() => import('./home-figure'));
 
 /** The wobble keeps at least this share of the size it has at menu factor 1; the logo block and the bottom rows give way before it shrinks more (#2584). */
 export const WOBBLE_FLOOR = 0.9;
@@ -162,7 +166,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const free: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
     placeSign(rects.sign, free);
     const figure = document.querySelector<HTMLElement>('#m-figure');
-    if (figure) void import('./home-figure').then(m => m.placeFigure(figure, free, root, menuScale()), () => {});   // the home screen puts a button without its code away
+    if (figure) void figurePlace.use(m => m.placeFigure(figure, free, root, menuScale()));
     // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
     if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = free;
     return free;

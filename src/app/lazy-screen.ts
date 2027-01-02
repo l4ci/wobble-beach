@@ -1,4 +1,5 @@
 import type { ScreenId } from '../config/screens';
+import { createCodeLoader } from '../ui/late-code';
 import type { HiddenHost, ScreenDef } from '../ui/router';
 import type { LazyPart, ScreenHandle } from '../ui/screens/types';
 
@@ -84,22 +85,22 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
   }
 
   function screen<H extends ScreenHandle>(def: ScreenDef, module: () => Promise<() => H>, idle: Idle<H>, options: LazyScreenOptions = {}): LazyScreen<H> {
-    let mounted: H | null = null;
-    let loading: Promise<H> | null = null;
     const assigned = new Map<PropertyKey, unknown>();
     const placeholder = document.createElement('section');
     placeholder.hidden = true;
-    let warming: Promise<() => H> | null = null;
-    const warm = (): Promise<() => H> => warming ??= Promise.all([module(), d.texts()]).then(([mount]) => mount).catch((error: unknown) => { warming = null; throw error; });
-    const load = (): Promise<H> => loading ??= warm().then(mount => {
-      const h = mount();
-      d.mounted(h);
-      for (const [key, value] of assigned) Reflect.set(h, key, value);
-      mounted = h;
-      return h;
-    }, (error: unknown) => { loading = null; throw error; });
+    /** The fetch alone, without the mount: what `warm` needs. */
+    const code = createCodeLoader(() => Promise.all([module(), d.texts()]).then(([mount]) => mount));
+    const view = createCodeLoader(code.load, {
+      setup: mount => {
+        const h = mount();
+        d.mounted(h);
+        for (const [key, value] of assigned) Reflect.set(h, key, value);
+        return h;
+      },
+    });
     const handle = new Proxy({} as H, {
       get(_, key) {
+        const mounted = view.current();
         if (mounted) {
           const value: unknown = Reflect.get(mounted, key);
           return typeof value === 'function' ? (value as Method).bind(mounted) : value;
@@ -110,34 +111,34 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
         if (key in idle) return (idle as Record<PropertyKey, unknown>)[key];
         if (key === 'render') return () => {};
         if (typeof key === 'symbol' || key === 'then') return undefined;
-        return (...args: unknown[]) => { after(load, () => { (Reflect.get(mounted!, key) as (...a: unknown[]) => void).apply(mounted, args); }); };
+        return (...args: unknown[]) => { after(view.load, () => { const h = view.current()!; (Reflect.get(h, key) as (...a: unknown[]) => void).apply(h, args); }); };
       },
       set(_, key, value) {
+        const mounted = view.current();
         if (mounted) return Reflect.set(mounted, key, value);
         assigned.set(key, value);
         return true;
       },
     });
     hosts.set(handle, {
-      get hidden() { return mounted ? ownHost(mounted).hidden : true; },
-      set hidden(value) { if (mounted) ownHost(mounted).hidden = value; },
+      get hidden() { const h = view.current(); return h ? ownHost(h).hidden : true; },
+      set hidden(value) { const h = view.current(); if (h) ownHost(h).hidden = value; },
     });
-    loaders.set(def.id, { load, warm: () => { if (!mounted) warm().catch(() => undefined); }, ready: () => mounted !== null, onOpen: options.onOpen === true });
-    return { handle, load };
+    loaders.set(def.id, { load: view.load, warm: () => { if (!view.current()) void code.warm(); }, ready: () => view.current() !== null, onOpen: options.onOpen === true });
+    return { handle, load: view.load };
   }
 
   return {
     screen,
     part<T>(module: () => Promise<T>, onArrive?: (module: T) => void): LazyPart<T> {
       let arrived: { module: T } | null = null;
-      let loading: Promise<T> | null = null;
-      const load = (): Promise<T> => loading ??= module().then(m => { arrived = { module: m }; onArrive?.(m); return m; }, (error: unknown) => { loading = null; throw error; });
-      parts.push({ load, warm: () => { load().catch(() => undefined); } });
+      const code = createCodeLoader(module, { setup: m => { arrived = { module: m }; onArrive?.(m); return m; } });
+      parts.push({ load: code.load, warm: () => { void code.warm(); } });
       return {
         ready: () => arrived?.module ?? null,
         use(then) {
           if (arrived) then(arrived.module);
-          else after(load, () => { then(arrived!.module); });
+          else after(code.load, () => { then(arrived!.module); });
         },
       };
     },

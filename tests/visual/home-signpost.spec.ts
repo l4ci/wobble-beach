@@ -9,15 +9,14 @@ import { CAREER_LENGTH } from '../../src/data/career';
 import { umbrellaRects } from '../../src/render/menu-signpost';
 import type { Rect } from '../../src/render/menu-ball';
 
-/** The signpost of the desktop home (#3083). The clock is a Thursday, so no weekend medal stands on the beach. */
-const NOW = Date.parse('2026-11-19T12:00:00Z');
+/** The signpost of the desktop home (#3083). */
 /** A weekday in a theme week, whose flag hangs on the home. */
 const THEME_WEEK = Date.parse('2027-04-22T12:00:00Z');
 const BOARDS = ['#m-sign-event', '#m-sign-career', '#m-sign-quests'];
 interface Options { now?: number; lang?: string; purist?: boolean; preset?: Record<string, string> }
 
-async function openHome(page: Page, width: number, height: number, { now = NOW, lang = 'en', purist = false, preset = playedPreset() }: Options = {}): Promise<void> {
-  await page.clock.setFixedTime(now);
+async function openHome(page: Page, width: number, height: number, { now, lang = 'en', purist = false, preset = playedPreset() }: Options = {}): Promise<void> {
+  if (now) await page.clock.setFixedTime(now);
   await seedPage(page, { preset }, ({ lang, purist }) => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...st, lang, purist, lastPlayedMode: 'tournament', playCounts: { tournament: 5 } }));

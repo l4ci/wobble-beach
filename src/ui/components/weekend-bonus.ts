@@ -1,19 +1,8 @@
 import { weekendBonusAt } from '@wobble/shared';
+import { createCodeLoader } from '../late-code';
 
-type MedalCode = typeof import('./weekend-medal');
-
-/**
- * Fetches the medal's code for both screens. WebKit keeps a failed import of an address until the page loads again (#3061), so
- * each try after a failure asks for a new address. The build names the first one in the preload link it adds. This is safe for
- * this file only: the failed copy never ran, and all it imports is part of the first load, so no shared state gets a second copy.
- */
-let failures = 0;
-async function loadMedal(): Promise<MedalCode> {
-  const link = failures ? document.querySelector<HTMLLinkElement>('link[rel="modulepreload"][href*="/weekend-medal-"]') : null;
-  try {
-    return await (link ? import(/* @vite-ignore */ `${link.href}?again=${failures}`) as Promise<MedalCode> : import('./weekend-medal'));
-  } catch (error) { failures++; throw error; }
-}
+/** For both screens. The fresh address for WebKit is safe here: all this file imports is part of the first load. */
+const medalCode = createCodeLoader(() => import('./weekend-medal'), { webkitChunk: 'weekend-medal' });
 
 /**
  * The UTC weekend bonus on the home screen (#1968). The first load holds only this date check; the medal, its popup
@@ -21,14 +10,14 @@ async function loadMedal(): Promise<MedalCode> {
  * Display only: the credited match award owns the bonus fixed at match start.
  */
 export function mountWeekendBonus(container: HTMLElement, popupHost: HTMLElement, now: () => number, purist: () => boolean, visible: () => boolean): { render(): void } {
-  let medal: ReturnType<MedalCode['mountWeekendMedal']> | null = null;
+  let medal: ReturnType<typeof import('./weekend-medal')['mountWeekendMedal']> | null = null;
   let load: 'idle' | 'running' | 'failed' = 'idle';
   function render(): void {
     const ms = now(), { factor, endsAt } = weekendBonusAt(ms), end = purist() || factor === 1 ? null : endsAt;
     medal?.render(factor, end, ms);
     if (medal || end === null || load === 'running') return;
     load = 'running';
-    loadMedal().then(m => {
+    void medalCode.use(m => {
       load = 'idle';
       if (!container.isConnected) return;   // the screen went away during the fetch
       medal = m.mountWeekendMedal(container, popupHost); render();

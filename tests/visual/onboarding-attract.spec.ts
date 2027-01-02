@@ -9,7 +9,7 @@ async function state(page: Page) {
   return page.evaluate(() => {
     const S = window.__wbDebug!.session();
     return { attract: S.attract, mode: S.mode, phase: S.match.phase, frame: S.match.frame, identity: S.matchIdentity,
-      bots: S.botIdentities.map(b => b?.name ?? null), recorder: S.replayRecorder !== null };
+      bots: S.botIdentities.map(b => b?.name ?? null), recorder: (S.record?.snapshot(S.match, 'play') ?? null) !== null };
   });
 }
 const storage = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));

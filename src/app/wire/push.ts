@@ -1,5 +1,5 @@
 import { loadLateTexts, onLangChange } from '../../i18n';
-import type { PushOfferView } from '../../ui/contracts/alerts';
+import { createCodeLoader } from '../../ui/late-code';
 import { loadLateStyles } from '../late-styles';
 import { createPushFlow, ROOM_BEAT_MS, type PushFlow, type PushFlowDeps } from '../push/flow';
 import type { PushGate } from '../push/gate';
@@ -13,7 +13,8 @@ export type PushWiring = Omit<PushFlowDeps, 'push' | 'inviteOver' | 'roomGone' |
 /** Wires the messages of #3210 to the page: the service worker's taps, the language and the offer card. */
 export function buildPush(h: PushWiring): PushFlow {
   const push = h.push;
-  const say = (notice: 'sayInviteOver' | 'sayRoomGone'): void => { void Promise.all([import('../../ui/components/push-offer'), loadLateTexts()]).then(([m]) => m[notice]()).catch(() => {}); };
+  const offerCode = createCodeLoader(() => Promise.all([import('../../ui/components/push-offer'), loadLateTexts()]).then(([m]) => m));
+  const say = (notice: 'sayInviteOver' | 'sayRoomGone'): void => { void offerCode.use(m => m[notice]()).catch(() => {}); };
   let touched = false;
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, once: true });
   const flow = createPushFlow({
@@ -30,16 +31,13 @@ export function buildPush(h: PushWiring): PushFlow {
   });
   worker?.startMessages();
   onLangChange(() => push.language());
-  let card: { render(view: PushOfferView | null): void } | null = null, loading = false;
+  const card = createCodeLoader(() => Promise.all([offerCode.load(), loadLateStyles()]), {
+    setup: ([m]) => m.mountPushOffer({ waiting: document.getElementById('os-room')!, floating: document.getElementById('menu')! }, yes => push.answer(yes)),
+  });
   push.subscribe(() => {
-    const view = push.offered();
-    if (card) { card.render(view); return; }
-    if (!view || loading) return;
-    loading = true;
-    void Promise.all([import('../../ui/components/push-offer'), loadLateTexts(), loadLateStyles()]).then(([m]) => {
-      card = m.mountPushOffer({ waiting: document.getElementById('os-room')!, floating: document.getElementById('menu')! }, yes => push.answer(yes));
-      card.render(push.offered());
-    }, () => { loading = false; });
+    const view = push.offered(), mounted = card.current();
+    if (mounted) mounted.render(view);
+    else if (view) void card.once(c => c.render(push.offered()));
   });
   return flow;
 }

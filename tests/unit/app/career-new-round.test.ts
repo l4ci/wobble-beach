@@ -117,7 +117,7 @@ describe('career "New round" (#1836)', () => {
     r.facade.startOrRestart();
     await vi.waitFor(() => expect(requests.at(-1)?.career).toBe(CAREER_OPPONENTS[1]!.id));
     await vi.waitFor(() => expect(r.opened.started).toBe(2));
-    expect(r.s.ticketLog).not.toBeNull();
+    expect(r.s.record?.ticket).toBeTruthy();
   });
 
   it('outside a career match, "New round" keeps the match context as today', () => {

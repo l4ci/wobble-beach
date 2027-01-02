@@ -121,7 +121,7 @@ async function bootSteps(wireApp: (core: AppCore) => Wired, makeCore: () => Prom
   // Late screens (#1878) and the game view (#2088) load at idle once the menu works. Test builds load them before it instead, so
   // every harness wait that sees the start screen also sees them and matches start at once; `?wblazy=1` leaves both on demand.
   // A failed fetch (offline, a reload mid-import) is left for the first start, as for the screens: it never fails the boot.
-  if (mountEarly) await Promise.all([preloadScreens(), onlineCode.load().catch(() => undefined)]);
+  if (mountEarly) await Promise.all([preloadScreens(), onlineCode.warm()]);
   menu.openMenu('start');
   // A stored match in progress that did not read or that this build cannot rebuild is closed; it has no score to settle (#2407).
   const dropClosedMatches = (): void => { const lost = sweepOpenMatches(); if (lost.damaged + lost.unusable > 0) toast(t('screens.menu.openMatchLost')); };

@@ -1,10 +1,10 @@
 /** The illustrated courts load alongside the game view for every match and replay.
  * The same start gate that waits for the match chunk handles retries and cancellation. */
-type Artwork = typeof import('../render/arenas');
-let current: Artwork | undefined;
-export const arenaArt = (): Artwork | undefined => current;
+import { arenaCode } from '../ui/late-code';
+
+export const arenaArt = () => arenaCode.current() ?? undefined;
 export async function loadArenaArt(): Promise<void> {
-  current ??= await import('../render/arenas');
+  await arenaCode.load();
 }
 
 /** How long the boot screen waits for the arena art before the old home scene stands in. */
@@ -22,5 +22,5 @@ export async function arenaArtWithin(ms: number, load: () => Promise<void> = loa
  */
 let booted = false, homeHeld = false;
 export const settleHomeArena = (inTime: boolean): void => { booted = true; homeHeld = !inTime; };
-export const menuSceneChanged = (): void => { if (booted) homeHeld = !current; };
+export const menuSceneChanged = (): void => { if (booted) homeHeld = !arenaCode.current(); };
 export const homeArenaHeld = (): boolean => homeHeld;

@@ -1,6 +1,7 @@
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
 import { expect, test, type Page } from '../support/test';
+import { pauseClock } from '../support/test-day';
 import { da } from '../../src/i18n/lang/da';
 import { de } from '../../src/i18n/lang/de';
 import { en } from '../../src/i18n/lang/en';
@@ -682,7 +683,7 @@ test('compact popups restore focus after timed expiry', async ({ page }) => {
   await openCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   const origin = page.getByRole('button', { name: 'Show toast', exact: true });
   await origin.focus();
-  await page.clock.install(); await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   await page.keyboard.press('Enter');
   await page.locator('#toast .toast-item').focus();
   await page.clock.runFor(4001);
@@ -694,7 +695,7 @@ test('compact popups move timed-expiry focus to a remaining popup without steali
   await openCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
   const origin = page.getByRole('button', { name: 'Show toast', exact: true });
   await origin.focus();
-  await page.clock.install(); await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   await page.keyboard.press('Enter');
   await page.clock.runFor(1000);
   await page.evaluate(async () => {

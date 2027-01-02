@@ -1,4 +1,5 @@
 import { ARENAS, type Arena } from '../../config/arenas';
+import { arenaCode } from '../late-code';
 import { DAYTIMES, type Daytime } from '../../config/sky';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { icon } from './icon';
@@ -24,7 +25,7 @@ let queue: Promise<void> = Promise.resolve();
 function enqueue(id: Arena, daytime: Daytime, width: number, wanted: () => boolean, done: (picture: HTMLCanvasElement) => void): void {
   queue = queue.then(async () => {
     if (!wanted()) return;
-    const { paintArenaPicture } = await import('../../render/arenas');
+    const { paintArenaPicture } = await arenaCode.load();
     await new Promise<void>(resolve => { requestAnimationFrame(() => setTimeout(resolve)); });
     if (!wanted()) return;
     const canvas = canvasOf(width);

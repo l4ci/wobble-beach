@@ -5,7 +5,6 @@ import { DEFAULT_BALL } from '../data/balls';
 import type { Daytime } from '../data/daytime';
 import { levelFor, shownEconomy } from '../profile/economy';
 import { checksumMatch } from '../sim/checksum';
-import { hasIntent } from '../sim/input-intent';
 import { replayCursor, type FramePair } from '../sim/replay';
 import type { SeededRng } from '../sim/rng';
 import { copyMatch } from '../sim/snapshot';
@@ -14,7 +13,8 @@ import type { MatchState, Side } from '../sim/types';
 import { decodeReplay, type ReplayDoc } from '../storage/replay-codec';
 import type { OpenMatchVariant } from '../storage/open-match';
 import { careerOpponent } from '../data/career';
-import { ReplayRecorder } from './replay-recorder';
+import { LocalRecord } from './local-record';
+import { beginMatch } from './match-lifecycle';
 import { applyCustomRules, resetMatchHud } from './match-rules';
 import { resetFaces } from './faces';
 import { resetCamera } from './camera';
@@ -60,11 +60,13 @@ const variantOf = (v: MatchVariant | null): OpenMatchVariant | null => !v || v.k
 export function snapshotOpenMatch(app: AppState): OpenMatchSnapshot | null {
   const s = app.session, m = s.match;
   const phase = m.phase === 'paused' ? s.pausedFrom : m.phase;
-  if (s.mode !== 'bot' || s.attract || teamMatch(s) || s.giveUp || !s.replayRecorder || phase === null || !isMatchRunning(phase)) return null;
+  if (s.mode !== 'bot' || s.attract || teamMatch(s) || s.giveUp || phase === null || !isMatchRunning(phase)) return null;
+  const replay = s.record?.snapshot(m, phase);
+  if (!replay) return null;
   const bot = s.botIdentities[1];
   return {
-    replay: s.replayRecorder.snapshot(m, phase), variant: variantOf(s.matchVariant), daytime: s.daytime, weekendFactor: s.weekendFactor,
-    bot: bot ? { name: bot.name, skin: { id: bot.skin.id, parts: [...bot.skin.parts] } } : null, ticketId: s.ticketLog?.id ?? null,
+    replay, variant: variantOf(s.matchVariant), daytime: s.daytime, weekendFactor: s.weekendFactor,
+    bot: bot ? { name: bot.name, skin: { id: bot.skin.id, parts: [...bot.skin.parts] } } : null, ticketId: s.record?.ticket?.id ?? null,
   };
 }
 /** Keeps the open match now; a failed snapshot never interrupts the match. */
@@ -115,7 +117,8 @@ export interface AdoptDeps {
  */
 export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, rebuilt: RebuiltMatch, variant: OpenMatchVariant | null, extra: { daytime: Daytime; weekendFactor: number; bot: OpenMatchSnapshot['bot']; /** Of a match of a Bonus Run. */ rival?: RunRival | null; ticketId: string | null }): void {
   const s = app.session, blobs = s.match.blobs, running = rebuilt.state.phase;
-  s.mode = 'bot'; s.attract = null; s.giveUp = null;
+  beginMatch(s);
+  s.mode = 'bot'; s.attract = null;
   s.matchVariant = variant === null ? null : variant.kind === 'career' && careerOpponent(variant.opponent) ? { kind: 'career', opponent: variant.opponent }
     : variant.kind === 'event' ? { kind: 'event', event: eventForWeek(variant.weekId) as WeeklyEventDescriptor, level: variant.level }
       : variant.kind === 'run' && extra.rival && doc.rules.run ? { kind: 'run', seed: variant.seed, again: variant.again, rules: doc.rules.run, rival: extra.rival } : null;
@@ -131,7 +134,6 @@ export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, r
     const p = deps.profileOf(i);
     s.playerLevels[i] = p ? levelFor(shownEconomy(deps.serverEconomy?.(p.id), s.stats[p.id]).xp) : null;
     s.playerCountries[i] = p ? p.country : null;
-    s.inputSeen[i] = rebuilt.frames.some(f => hasIntent(f[i]));
   }
   s.botIdentities = [null, extra.bot ? { name: extra.bot.name, skin: { id: extra.bot.skin.id, parts: [...extra.bot.skin.parts] } } : null];
   s.botsPrepared = false;
@@ -140,10 +142,7 @@ export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, r
   // the replay document holds them. A record from before arenas has none, which plays as the original beach with the stored light.
   s.arena = doc.scenery?.arena;
   s.setDaytimes = doc.scenery ? [doc.scenery.daytime, ...(doc.scenery.later ?? [])] : [extra.daytime];
-  s.matchIdentity++; s.lastAwards = [null, null]; s.botWatchRecordedSeconds = 0;
-  s.localRng = rebuilt.rng;
-  s.replayRecorder = deps.records ? ReplayRecorder.resume(doc, rebuilt.rng) : null;
-  s.ticketLog = extra.ticketId ? { id: extra.ticketId, frames: rebuilt.frames.map(([a, b]) => [{ ...a }, { ...b }]) } : null;
+  s.record = LocalRecord.resume(s.inputSeen, rebuilt.rng, deps.records ? doc : null, extra.ticketId, rebuilt.frames);
   resetMatchHud(app); applyCustomRules(app);
   resetFaces(s.faces); resetCamera(s.camera); clearZoom(s.hud); clearReason(s.hud);
   s.pausedFrom = running; s.match.phase = 'paused';

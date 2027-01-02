@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test';
+import { TEST_DAY } from '../support/test-day';
 import { bootPage, seedPage } from './boot-page';
 
 test.beforeEach(async ({ page }) => {
@@ -61,6 +62,27 @@ test('guarded reload reinstalls the deterministic clock after custom setup @desk
   await page.reload();
   expect(await clock()).toEqual({ time: Date.UTC(2026, 0, 15, 12), random: 0.5, tick: 'function' });
   expect(await page.evaluate(() => [localStorage.getItem('saved'), localStorage.getItem('setup-random')])).toEqual(['edited', 'kept']);
+});
+
+test('every page, frame and reload starts on the test day, and a spec\'s own clock wins (#3285) @desktop', async ({ page, browser }) => {
+  await page.route('**/day-fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Day</title><script>window.first = Date.now()</script><iframe src="/seed-fixture"></iframe>' }));
+  await page.route('**/seed-fixture', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Frame</title>' }));
+  const days = () => page.evaluate(() => [Reflect.get(window, 'first') as number, new Date().getTime(), (frames[0] as unknown as typeof globalThis).Date.now()]);
+  const onTestDay = (times: number[]) => { for (const time of times) expect(Math.abs(time - TEST_DAY)).toBeLessThan(60_000); };
+  await page.goto('/day-fixture');
+  onTestDay(await days());
+  const before = await page.evaluate(() => Date.now());
+  await page.reload();
+  onTestDay(await days());
+  await expect.poll(() => page.evaluate(() => Date.now())).toBeGreaterThan(before);   // time goes on
+  const other = await browser.newContext(), second = await other.newPage();
+  onTestDay([await second.evaluate(() => Date.now())]);
+  await other.close();
+  await page.clock.install();   // no time named: still the test day
+  await page.reload();
+  onTestDay(await days());
+  await page.clock.setFixedTime(new Date('2027-04-22T12:00:00Z'));
+  expect(await page.evaluate(() => Date.now())).toBe(Date.parse('2027-04-22T12:00:00Z'));
 });
 
 test('boot waits for the frozen page before pinning daytime, season and frames @desktop', async ({ page }) => {
