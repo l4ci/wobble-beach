@@ -131,6 +131,13 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
     // Above the control; below it at the top edge, where the tag would leave the screen.
     tag.classList.toggle('below', box.top < 30);
     tag.style.top = `${box.top < 30 ? box.bottom : box.top}px`;
+    // The tag covers no other control where there is room beside it: it moves off, away from that control.
+    for (const c of shown) {
+      const other = copies[c].getBoundingClientRect(), own = tag.getBoundingClientRect();
+      if (c === selected || own.right <= other.left || own.left >= other.right || own.bottom <= other.top || own.top >= other.bottom) continue;
+      const beside = other.left + other.width / 2 > box.left + box.width / 2 ? other.left - 4 - half : other.right + 4 + half;
+      tag.style.left = `${Math.max(half, Math.min(innerWidth - half, beside))}px`;
+    }
     for (const [input, value] of [[size, place?.s ?? 100], [visibility, place?.o ?? 100]] as const) {
       input.value = String(value);
       input.style.setProperty('--pct', `${(value - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100}%`);

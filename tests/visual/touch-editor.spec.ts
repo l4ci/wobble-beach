@@ -8,7 +8,7 @@ import { clickTile } from '../support/play-panel';
 
 const UPRIGHT = { width: 393, height: 851 }, SIDEWAYS = { width: 851, height: 393 };
 
-async function boot(page: Page, overrides: Record<string, unknown> = {}): Promise<void> {
+async function boot(page: Page, overrides: Record<string, unknown> = {}, language?: string): Promise<void> {
   // Seed once per tab: sessionStorage survives reloads, so a reload keeps what the editor saved.
   await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' }, clear: true }, extra => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
@@ -16,7 +16,7 @@ async function boot(page: Page, overrides: Record<string, unknown> = {}): Promis
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, overrides);
   await page.setViewportSize(UPRIGHT);
-  await page.goto('/dist/index.html?wbdebug=1');
+  await page.goto(`/dist/${language ? `${language}/` : ''}index.html?wbdebug=1`);
   await expectBooted(page);
 }
 
@@ -340,3 +340,31 @@ for (const where of ['the home screen', 'a paused match', 'a paused playtest'] a
   });
 }
 
+
+// The name tag of the selected control stays off the other controls at the standard places, in the longest language too.
+const OVERLAID = ['en', 'da', 'de', 'es', 'fr', 'it', 'pl', 'tr'] as const;
+for (const language of OVERLAID) {
+  test(`the name tag covers no other control, ${language} @mobile`, async ({ page }) => {
+    await boot(page, {}, language);
+    await page.locator('#settings-button').click();
+    await page.locator('#settings-tab-input').click();
+    await page.click('#settings-arrange');
+    for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const control of CONTROLS) {
+        // The editor lays itself out again after the turn.
+        await expect.poll(async () => {
+          await copy(page, control).click({ force: true });
+          const tag = await page.locator('#te-tag').boundingBox(), wrong: string[] = [];
+          if (!tag) return ['no tag'];
+          if (tag.x < 0 || tag.x + tag.width > width) wrong.push('off screen');
+          for (const other of CONTROLS.filter(c => c !== control)) {
+            const box = (await copy(page, other).boundingBox())!;
+            if (tag.x < box.x + box.width && box.x < tag.x + tag.width && tag.y < box.y + box.height && box.y < tag.y + tag.height) wrong.push(other);
+          }
+          return wrong;
+        }, { message: `tag of ${control} at ${width}x${height}`, timeout: 5000 }).toEqual([]);
+      }
+    }
+  });
+}
