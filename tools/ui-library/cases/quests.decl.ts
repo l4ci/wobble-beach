@@ -40,6 +40,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}quests.ts`, 'state:QuestsFrom.pause', 'quest pause origin', ['open', 'closed'], ['quests-pause']),
   at(`${U}quests.ts`, 'control:button#quest-play', 'opens the Play panel, not over a paused match (#3255)', ['today'], ['goals-tabs']),
   at(`${U}quests.ts`, 'control:select#quest-profile', 'quest participant selection', ['participants'], ['quests-participants']),
+  at(`${C}quests.ts`, 'control:button.helpbtn', 'help button of a quest row that is a wardrobe link (#3313)', ['normal-names'], ['quests-normal-names']),
   at(`${C}quests.ts`, 'control:button.quest-hit', 'quest row that opens its help', ['closed', 'open'], [...QUEST_HELP_CASES]),
   at(`${C}quest-help.ts`, 'ui-module', 'quest help panel content', ['closed', 'open'], [...QUEST_HELP_CASES]),
   at(`${U}main-menu.ts`, 'screen:m-step1', 'mark on Goals (#3176)', ['goals-coin', 'goals-number', 'goals-check', 'goals-saving'], ['home-menu-badges']),

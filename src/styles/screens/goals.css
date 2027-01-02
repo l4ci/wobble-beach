@@ -89,7 +89,10 @@
 #menu .cv .quest-hit:focus-visible,#menu.kb .cv .quest-hit:focus{outline:3px solid var(--focus);outline-offset:-5px}
 @media(hover:hover){.quest-main>.quest-hit:hover{background:rgba(29,35,64,.045)}}
 .quest-main>:not(.quest-hit),.quest-body>*{position:relative;z-index:1;pointer-events:none}
-.quest-main>.quest-claim{pointer-events:auto}
+.quest-main>:is(.quest-claim,button.quest-info){pointer-events:auto}
+.quest-wear{margin-left:10px;color:var(--ink);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+/* A narrow row has no room for the word beside the gold: the arrow alone marks the link. */
+@media(max-width:360px){.quest-wear-word{display:none}.quest-wear{font-size:1.5em;line-height:0;text-decoration:none}}
 .quest-dot{grid-area:dot;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;border:3px solid var(--ink);border-radius:50%;background:#fff}
 .quest-dot .quest-ico{width:60%;height:60%}
 .quest-dot .quest-ico svg{width:100%;height:100%}
@@ -109,7 +112,7 @@
 /* One width for every amount up to +150, so the coins of a list stand in one column (#3224). */
 .quest-amount{min-width:2.4em}
 .quest-info{grid-area:help;--ctl-h:32px;--ctl-font:1.0625rem;display:grid;place-items:center}
-.quest-hit[aria-expanded=true]~.quest-info{background:var(--ink);color:#fff}
+:is(.quest-hit[aria-expanded=true]~.quest-info,button.quest-info[aria-expanded=true]){background:var(--ink);color:#fff}
 :is(.quest-main,.quest-sum)>.quest-claim{justify-content:center;gap:6px;--ctl-h:48px;padding:0 8px;border-width:3px;font-size:1.1875rem;box-shadow:0 4px 0 var(--ink)}
 :is(.quest-main,.quest-sum) .quest-claim .gold-icon{width:26px;height:26px}
 :is(.quest-main,.quest-sum)>.quest-claim:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}

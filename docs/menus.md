@@ -28,7 +28,7 @@ Bot-versus-bot shows End game; matches with humans show Give up.
 
 Home shows [daily/weekly quests](quests.md), progress and gold. The Goals button in the home bottom navigation opens the quests and the achievements. Its mark is a gold coin while a quest or an achievement has gold to collect, otherwise a yellow number: the quests of today and this week that are not finished. Once all are finished and collected it is a green check, with a clock before it while the last reward is saved. It is never red. Ranking beside it opens the leaderboard when the account service is on. Pause's Goals entry follows Statistics. Close/Escape restores trigger focus without resuming; local two-player allows participant-profile selection.
 
-[Quest rules](quests.md) define mode eligibility, Custom minimum length, completed-match progress, explicit reward claims, saving/failure states and Purist visibility. Rewards require claiming; Purist hides the interface while progress continues.
+[Quest rules](quests.md) define mode eligibility, Custom minimum length, completed-match progress, explicit reward claims, saving/failure states and Purist visibility. Rewards require claiming; Purist hides the interface while progress continues. An unfinished quest to wear a colour, item or ball also opens the wardrobe from its card: the search holds the name, the item is selected in an owned colour, and Back returns to that quest. Its help then opens from the "?" alone. A paused match has no such link.
 
 ## Menu taglines
 

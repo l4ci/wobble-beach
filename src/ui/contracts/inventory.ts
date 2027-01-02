@@ -9,8 +9,11 @@ import type { CosmeticCategory } from '../../profile/categories';
 import type { FootAction } from '../item-foot-model';
 
 export type InventoryTab = CosmeticCategory | ShopTabId;
-/** `search`: the wardrobe opens with the search field filled with this text (#3312). */
-export interface WardrobeOpenOptions { tab?: InventoryTab; search?: string }
+/**
+ * `search`: the wardrobe opens with the search field filled with this text (#3312). `pick`: the item id it selects there
+ * (#3313), in an owned colour.
+ */
+export interface WardrobeOpenOptions { tab?: InventoryTab; search?: string; pick?: string }
 
 /** `status`: why the player does not own it and whether they can buy it now (#2804); `inventoryView` sets it, owned entries have none. */
 export interface Swatch { id: string; tint?: Tint; owned: boolean; on: boolean; price: number; level?: number; status?: BuyStatus }

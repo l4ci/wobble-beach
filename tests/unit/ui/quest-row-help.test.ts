@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { QuestInstance } from '../../../src/config/quests';
 import { setLang } from '../../../src/i18n';
 import { mountQuestList, questLineRow, type QuestPorts } from '../../../src/ui/components/quests';
+import { questWear } from '../../../src/ui/components/quest-help';
 
 const quest: QuestInstance = { id: 'q1', typeId: 'D02', slot: 'A', target: 10, progress: 3, gold: 5, distinct: [], params: {} };
 const done: QuestInstance = { ...quest, id: 'q2', progress: 10, receipt: 'receipt:q2' };
@@ -91,4 +92,28 @@ it('a claim that ends without a booking frees its button; one claim at a time un
   await vi.waitFor(() => expect(button.dataset.claiming).toBeUndefined());
   click({ target: button });
   expect(claim).toHaveBeenCalledTimes(2);
+});
+
+const wear: QuestInstance = { ...quest, id: 'q3', typeId: 'D06', target: 1, progress: 0, params: { item: 'cap' } };
+
+it('an unfinished wear quest is a link to the wardrobe with its own help button; every other row is not (#3313)', () => {
+  setLang('en');
+  const row = questLineRow(wear, [], 'clock', false, undefined, true);
+  expect(row).toMatch(/class="quest-hit" data-quest-wear="q3" aria-label="[^"]+ · Wardrobe"/);
+  expect(row).toMatch(/<button type="button" class="helpbtn quest-info" data-quest-toggle="q3" aria-expanded="false" aria-controls="quest-more-q3" aria-label="[^"]+">\?<\/button>/);
+  expect(row).toContain('<span class="quest-wear" aria-hidden="true"><span class="quest-wear-word">Wardrobe </span>›</span>');
+  // Not linked (paused match, no wardrobe), finished, or not about wearing: the card opens the help as before.
+  for (const other of [questLineRow(wear, []), questLineRow({ ...wear, progress: 1 }, [], 'clock', false, undefined, true), questLineRow(quest, [], 'clock', false, undefined, true)]) {
+    expect(other).not.toContain('data-quest-wear');
+    expect(other).not.toContain('quest-wear');
+  }
+});
+
+it('a wear quest names the item its search and selection go by (#3313)', () => {
+  setLang('en');
+  expect(questWear(wear)).toEqual({ search: 'Cap', pick: 'cap' });
+  expect(questWear({ ...wear, params: { item: 'cap:rot' } })?.pick).toBe('cap');
+  expect(questWear({ ...wear, typeId: 'D05', params: { color: 'Blau' } })?.pick).toBe('color:Blau');
+  expect(questWear({ ...wear, typeId: 'D07', params: { ball: 'ball:marble' } })?.pick).toBe('ball:marble');
+  expect(questWear(quest)).toBeNull();
 });
