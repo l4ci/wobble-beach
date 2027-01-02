@@ -329,7 +329,7 @@ async function issueIn(client: Client, accountId: string, t: NewTicket, maxOpen:
 }
 
 /** `afterBooked`: the invite reward's payout (#1703), run after each settlement that booked commits. */
-export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked?: AfterBooked): MatchStore {
+export function pgMatchStore(pool: pg.Pool, isLive: EconomyReader, afterBooked: AfterBooked): MatchStore {
   // Career gold asks the store's reader with this settlement transaction's epoch query (#1725).
   const commit = <T>(run: (after: AfterCommit) => Promise<T>): Promise<T> => committed(pool, run, isLive, afterBooked);
   return {

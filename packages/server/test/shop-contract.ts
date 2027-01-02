@@ -315,6 +315,7 @@ export function shopContract(name: string, make: () => Promise<{ f: Harness; fun
 
     // Row locks only exist on PostgreSQL: a booking that holds the profile's balance row (a ticket settling) makes the
     // purchase wait for it, then the purchase reads the booked balance; neither waits on a lock the other holds.
+    // PostgreSQL only: memory has no balance row lock to wait for.
     it.runIf(!!holdBalance)('waits for a booking that holds the balance row and spends what it left', async () => {
       const { f, fund } = await make(), s = f.store.shop, l = f.store.ledger, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');
