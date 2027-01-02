@@ -19,6 +19,9 @@ for (const mode of ['bot', 'bots'] as const) {
     await clickTile(page, `.modebtn[data-mode="${mode}"]`);
     const looks = () => page.evaluate(() => window.__wbDebug!.botLooks());
     const initial = await looks();
+    // The setup holds who plays; `skin` is the menu figure there (#3334) and becomes the players' at the start.
+    const players = async () => (await looks()).map(({ name, storedSkin }) => ({ name, storedSkin }));
+    const setup = await players();
     await page.evaluate(() => document.fonts.ready);
     const assertTitleFits = async () => {
       const geometry = await page.evaluate(() => {
@@ -50,16 +53,18 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.locator('#c-purist .swt').click();
     await page.locator('#c-purist .swt').click();
     await page.click('#m-settings-back');
-    expect(await looks()).toEqual(initial);
+    expect(await players()).toEqual(setup);
     for (const difficulty of [0, 1, 2]) {
       await page.locator('#c-diff button').nth(difficulty).click();
       const label = ['Leicht', 'Mittel', 'Schwer'][difficulty];
       await expect(page.locator('#m-vs .pl:last-child .pn > small')).toHaveText(label);
-      expect(await looks()).toEqual(initial);
+      expect(await players()).toEqual(setup);
     }
     await page.click('#m-play');
     await page.evaluate(() => window.__tick(1));
-    expect(await looks()).toEqual(initial);
+    const playing = await looks();
+    expect(await players()).toEqual(setup);
+    for (const bot of playing.filter(b => b.name !== null)) expect(bot.skin).toEqual(bot.storedSkin);
     const painted = await page.evaluate(() => {
       const texts: string[] = [], original = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) { texts.push(text); return original.call(this, text, x, y, ...rest); };
@@ -77,7 +82,7 @@ for (const mode of ['bot', 'bots'] as const) {
     await page.screenshot({ path: info.outputPath(`${mode}-hud.png`) });
     await page.keyboard.press('Escape');
     await expect(page.locator('#p-overview')).toContainText('Schwer');
-    expect(await looks()).toEqual(initial);
+    expect(await looks()).toEqual(playing);
     await page.click('#p-resume');
     await page.keyboard.press('Escape');
     await page.click('#p-settings');
@@ -88,12 +93,12 @@ for (const mode of ['bot', 'bots'] as const) {
     }
     await pickLang(page, 'English');
     await page.locator('#c-purist .swt').click();
-    expect(await looks()).toEqual(initial);
+    expect(await looks()).toEqual(playing);
     await page.click('#m-settings-back');
     await expect(page.locator('#p-overview')).toContainText('Hard');
     for (const bot of initial.filter(b => b.name !== null)) await expect(page.locator('#p-overview')).toContainText(bot.name!);
     await page.click('#p-resume');
-    expect(await looks()).toEqual(initial);
+    expect(await looks()).toEqual(playing);
     expect(errors).toEqual([]);
   });
 }
@@ -109,11 +114,11 @@ for (const [date, dressed] of [['2027-04-22', true], ['2027-04-18', false]] as c
     await expectBooted(page);
     await openPlay(page);
     await clickTile(page, '.modebtn[data-mode="bots"]');
-    const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.skin.parts.filter(id => DRESSED.has(id)));
+    const costumes = (await page.evaluate(() => window.__wbDebug!.botLooks())).map(bot => bot.storedSkin!.parts.filter(id => DRESSED.has(id)));
     if (dressed) { expect(costumes.map(parts => parts.length)).toEqual([1, 1]); expect(costumes[0]).not.toEqual(costumes[1]); }
     else {
       const looks = await page.evaluate(() => window.__wbDebug!.botLooks());
-      for (const bot of looks) expect(bot.skin.parts.length).toBeGreaterThanOrEqual(3);
+      for (const bot of looks) expect(bot.storedSkin!.parts.length).toBeGreaterThanOrEqual(3);
     }
   });
 
