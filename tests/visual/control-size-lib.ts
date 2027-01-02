@@ -32,7 +32,7 @@ export const EXEMPT: readonly { selector: string; reason: string }[] = [
   { selector: '.home-nav button', reason: 'Lobby home bottom bar (#1126): icon-over-label entries of at least 44px and the raised Spielen button (display type); the 44px touch rule of the mockup, not the 32px menu rule' },
   { selector: '.home-quick button', reason: 'Lobby home chips, event and Again (#1126, #3080): 40px pills (36px on a short landscape); mockup sizes, checked by menu-taglines.spec.ts' },
   { selector: '.sign-board', reason: 'boards of the signpost on the desktop home (#3083): two lines of text on a plank, larger than the 32px control' },
-  { selector: '.week-flag', reason: 'flag of a holiday or a theme week on the home (#2950, #3142): a ball over a name and the time left, larger than the 32px control' },
+  { selector: '.week-flag', reason: 'flag of a running season on the home (#2950, #3142, #3309): a ball with a name and the time left, larger than the 32px control' },
   { selector: '.pm-row, .pm-account', reason: 'rows of the profile menu (#2888): rows with a figure or an icon, not menu controls' },
   { selector: '#me-top > .me-edit', reason: 'round pencil on the picture of the own profile (#3258): an icon of 44px for a finger, no menu row' },
   { selector: '#inv-cats.cat-nav > .chip', reason: 'category row or column of the wardrobe (#2934): icon-over-label buttons of at least 44px like the home bottom bar; sizes and spacing checked by wardrobe-upright.spec.ts and wardrobe-side.spec.ts' },

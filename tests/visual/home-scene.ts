@@ -23,5 +23,5 @@ export async function homeLayout(page: Page) {
   const viewport = { width: dom.width, height: dom.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: dom.width, bottom } };
   const view = cameraTransform(dom.width, dom.height, homeTarget(HOME_BLOB_X, viewport));
   const placement = homeBallPlacement(dom.width, dom.height, HOME_BLOB_X, obstacles, view);
-  return { width: dom.width, height: dom.height, obstacles, placement };
+  return { width: dom.width, height: dom.height, obstacles, placement, view };
 }

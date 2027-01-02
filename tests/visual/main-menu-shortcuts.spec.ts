@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
-import { settleHome } from './menu-entry';
+import { allowLocalModes, settleHome } from './menu-entry';
 
 const BUILD = '/dist/index.html';
 const shown = (page: Page, selector: string) => expect(page.locator(selector)).toHaveJSProperty('hidden', false);
@@ -168,10 +168,15 @@ test('bottom bar follows profile and Purist through settings and menu returns; i
 test('2-player and tournament stay reachable through Spielen @desktop @mobile', async ({ page }, info) => {
   await page.click('#m-playbig');
   await shown(page, '#m-sub');
-  // A phone without a gamepad or keyboard locks both (#3164).
+  // A phone without a second input device shows the message in their place (#3329); with one they are reachable as everywhere.
   if (info.project.use.hasTouch) {
-    for (const mode of ['2p', 'tournament']) await expect(page.locator(`.modebtn[data-mode="${mode}"]`)).toHaveAttribute('aria-disabled', 'true');
-    return;
+    await page.click('#play-tab-two');
+    await expect(page.locator('#play-two-empty')).toBeVisible();
+    for (const mode of ['2p', 'tournament']) await expect(page.locator(`.modebtn[data-mode="${mode}"]`)).toBeHidden();
+    await page.click('#m-sub-back');
+    await allowLocalModes(page);
+    await page.click('#m-playbig');
+    await shown(page, '#m-sub');
   }
   await clickTile(page, '.modebtn[data-mode="tournament"]');
   await shown(page, '#m-tour');
