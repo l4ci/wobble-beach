@@ -16,6 +16,7 @@
 @import './components/empty-state.css';
 @import './screens/main-menu.css';
 @import './screens/mode-select.css';
+@import './screens/home-gives-way.css';
 @import './components/weekly-event.css';
 @import './screens/ranked-choice.css';
 @import './screens/match-setup.css';

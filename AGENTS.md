@@ -29,6 +29,7 @@ node scripts/affected-specs.mjs [--base REF] [--run] [--json] [files]  # specs t
 pnpm asset:sheet <part-id> [--out f.png]  # contact sheet + fit check of a cosmetic part (skill new-cosmetic)
 pnpm gen:golden   # regenerate golden fixtures from instrumented legacy copy
 pnpm gen:part-files  # regenerate src/render/skins/part-files.ts (part id -> file) after adding, renaming or removing a skin part
+pnpm gen:home-css  # regenerate src/styles/screens/home-gives-way.css after a change of the table in src/ui/home-arrangement.ts (what gives way on the home screen)
 ```
 
 ## Verification

@@ -1,4 +1,5 @@
 import { cameraTransform, homeTarget, HOME_BLOB_X, type HomeViewport, type WardrobeViewport } from '../game/camera';
+import { needsRoomBeside } from '../ui/home-arrangement';
 import { createCodeLoader } from '../ui/late-code';
 import { screenMeta, type ScreenId } from '../config/screens';
 import { signpostPlacement, type SignpostPlacement } from '../render/menu-signpost';
@@ -29,8 +30,8 @@ export function homeScale(k: number, m: { width: number; height: number }, brand
 /** In a lower upright window the pulled-up wardrobe leaves 26px of beach (wardrobe-upright.css, `max-height:599px`), no room for a figure (#2934). */
 const FIGURE_WINDOW = 600;
 
-/** What the signpost (#3083) keeps clear of, beside the logo's letters. The account hint is not here: it goes by itself and lies on top. */
-const SIGN_OBSTACLES = ['#m-step1 .home-top', '#m-step1 .week-flag', '#m-step1 > .open-match', '#m-step1 .home-quick', '#m-step1 .home-nav', '#m-purist'];
+/** What the signpost (#3083) keeps clear of, beside the logo's letters. */
+const SIGN_OBSTACLES = needsRoomBeside('sign');
 interface SignRead { size: { width: number; height: number }; k: number; obstacles: Rect[] }
 
 /** DOM boundary for scene geometry; rendering and camera math only receive numbers. */
@@ -122,7 +123,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
       .map(r => ({ left: r.left - m.left, top: r.top - m.top, right: r.right - m.left, bottom: r.bottom - m.top }));
     return { size: { width: (box.right - box.left) / drawn, height: (box.bottom - box.top) / drawn }, k, obstacles: [...others.flatMap(o => o ? [rect(o, m)] : []), ...letters].filter(boxed) };
   }
-  /** Puts the signpost on the beach, or takes it away and lets the event button show (main-menu.css, `has-sign`). */
+  /** Puts the signpost on the beach, or takes it away and lets the event button show (`has-sign`, ui/home-arrangement.ts). */
   function placeSign(read: SignRead | null, stage: HomeViewport): void {
     const next = read && signpostPlacement(stage.width, cameraTransform(stage.width, stage.height, homeTarget(HOME_BLOB_X, stage)), HOME_BLOB_X, read.size, read.k, read.obstacles);
     const turned = !next !== !sign;
@@ -225,7 +226,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
           const r = el && rect(el, m);
           return boxed(r) ? [r] : [];
         }));
-        if (sign && !open) obstacles.push(sign);   // hidden under the panel (mode-select.css)
+        if (sign && !open) obstacles.push(sign);   // hidden under the panel
         // The prop stands in the zoomed home view, next to the large wobble (#1126).
         const view = cameraTransform(m.width, m.height, homeTarget(blobX, free));
         const placement = homeBallPlacement(m.width, m.height, blobX, obstacles, view);
