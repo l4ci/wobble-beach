@@ -167,3 +167,35 @@ describe('3179 achievement row: the quiet maxed row', () => {
     expect(achievementRow(ach('wins'), stats({ wins: 20 }), owned, {})).not.toContain('is-max');
   });
 });
+
+describe('3319 achievement row: icon and description without a press', () => {
+  const parts = (id: string, st: Partial<ProfileStats>, opts: Parameters<typeof achievementRow>[3] = {}) => {
+    const html = achievementRow(ach(id), stats(st), owned, opts);
+    const [row = '', more] = html.split('<div class="ach-more"');
+    const text = (markup: string): string => markup.replace(/<[^>]*>/g, '');
+    return { icons: html.match(/class="aic"/g)?.length ?? 0, inRow: row.includes('class="aic"'), desc: /<small class="ach-desc">(.*?)<\/small>/.exec(row)?.[1] ?? null, behind: more === undefined ? null : text('<' + more), toggle: html.includes('data-ach-toggle') };
+  };
+
+  it('a started row names what is counted; the detail holds only the next level', () => {
+    const row = parts('wins', { wins: 3 });
+    expect(row).toMatchObject({ icons: 1, inRow: true, toggle: true });
+    expect(row.desc).toContain(ach('wins').name);
+    expect(row.desc).toContain('3 / ');
+    expect(row.behind).toContain(ach('wins').tiers[1]![1]);
+    expect(row.behind).not.toContain('3 / ');
+  });
+
+  it('a first level repeats no title: the detail is the reward, and without one the row has no press target', () => {
+    const withGold = parts('wins', {}, ON);
+    expect(withGold.behind).not.toContain(ach('wins').tiers[0]![1]);
+    expect(withGold.behind).toContain('+');
+    expect(withGold.behind).not.toContain('·');
+    expect(parts('wins', {})).toMatchObject({ inRow: true, toggle: false, behind: null });
+  });
+
+  it('a complete row has no description; its detail names what was counted', () => {
+    const row = parts('wins', { wins: 100000 });
+    expect(row).toMatchObject({ inRow: true, desc: null, toggle: true });
+    expect(row.behind).toBe(ach('wins').name);
+  });
+});
