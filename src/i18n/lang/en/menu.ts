@@ -68,6 +68,7 @@ export const enMenu = {
   'menu.mode.playtestMoves': 'New moves',
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "New",
+  'menu.mode.localEmpty': "Play together",
   'menu.mode.groupSolo': 'Solo',
   'menu.mode.groupLocal': "Local",
   'menu.mode.online': 'Online',

@@ -68,6 +68,7 @@ export const plMenu = {
   'menu.mode.playtestMoves': 'Nowe akcje',
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "Nowość",
+  'menu.mode.localEmpty': "Grajcie razem",
   'menu.mode.groupSolo': 'Solo',
   'menu.mode.groupLocal': "Lokalnie",
   'menu.mode.online': "Online",

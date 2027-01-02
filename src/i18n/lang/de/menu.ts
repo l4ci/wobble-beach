@@ -67,6 +67,7 @@ export const deMenu = {
   'menu.mode.playtestMoves': 'Neue Aktionen',
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "Neu",
+  'menu.mode.localEmpty': "Zusammen spielen",
   'menu.mode.groupSolo': 'Allein',
   'menu.mode.groupLocal': "Lokal",
   'menu.mode.online': 'Online',

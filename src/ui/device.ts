@@ -1,6 +1,6 @@
 import { $ } from './dom';
 import type { InputCapabilities } from '../profile/input-selection';
-import type { TwoPlayerEnv } from './device-lock';
+import { isHardwareKey, type TwoPlayerEnv } from './device-lock';
 
 /** DOM handles of the page shell: the elements exist in index.html for the whole session, so they are looked up once. */
 export const menuEl = $('menu');
@@ -27,6 +27,13 @@ export function localInputCapabilities(): InputCapabilities {
   return { hasFine: hasFine(), hasCoarse: hasCoarse(), hasTilt: hasTilt(), hasGamepadApi: hasGamepadApi() };
 }
 
+let keyboard = false;
+/** A browser cannot ask for a keyboard (#3329), so it shows itself by a key. True once, on that key. A keyboard that leaves again is not noticed. */
+export function noteKey(e: Pick<KeyboardEvent, 'code' | 'target'>): boolean {
+  if (keyboard || !isHardwareKey(e)) return false;
+  return keyboard = true;
+}
+
 /** Collects the browser queries for `twoPlayerLock` (only here, never in the pure function). */
 export function deviceEnv(): TwoPlayerEnv {
   const fine = hasFine() || matchMedia('(any-hover:hover)').matches;
@@ -35,5 +42,6 @@ export function deviceEnv(): TwoPlayerEnv {
     coarseOnly: hasCoarse() && !fine,
     shortSide: Math.min(innerWidth, innerHeight),
     gamepads: pads.reduce((n, g) => n + (g?.connected ? 1 : 0), 0),
+    keyboard,
   };
 }
