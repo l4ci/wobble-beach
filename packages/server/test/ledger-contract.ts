@@ -170,6 +170,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
     // Row locks only exist on PostgreSQL. Seat A's request holds A's account row (as every account write does) and waits;
     // seat B settles their shared ticket meanwhile. Its booking writes rows that reference A's account: it must not wait
     // for A's request, which on the way to the same ticket would close a deadlock (ticket -> account A -> ticket).
+    // PostgreSQL only: memory has no row lock a second request could hold.
     it.runIf(!!holdDevice)('settles and books a shared ticket while the other seat\'s request holds its account row', async () => {
       const f = await make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');
@@ -338,6 +339,7 @@ export function ledgerContract(name: string, make: () => Promise<Harness>, holdD
 
     // A statement timeout (57014) while the booking waits for a balance row cancels the booking; like the other lock errors it
     // must fail the settlement, so the ticket never settles without its ledger rows (#1364).
+    // PostgreSQL only: memory has no statement timeout and no rollback.
     it.runIf(!!timeout)('does not settle a ticket whose booking a statement timeout cancelled; the next read settles and books it', async () => {
       const f = await timeout!.make(), m = f.store.matches, l = f.store.ledger, me = f.proof.accountId;
       await withProfile(f, f.proof, f.device, 'p1');

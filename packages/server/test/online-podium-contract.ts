@@ -12,7 +12,7 @@ type Harness = Awaited<ReturnType<typeof accountHarness>>;
 interface Player { proof: Harness['proof']; device: string; id: string }
 const DAY = 86_400_000, NOON = Date.UTC(2026, 11, 28, 12), GOLD = tournamentAward(1).gold;
 
-export function onlinePodiumContract(name: string, make: (economy?: { live?: boolean; openedAt?: number }) => Promise<Harness>, /** Marks an account as being deleted. */ fence?: (account: string) => Promise<void>): void {
+export function onlinePodiumContract(name: string, make: (economy?: { live?: boolean; openedAt?: number }) => Promise<Harness>, /** Leaves the account of `proof` in a pending deletion. */ fence: (f: Harness, proof: Harness['proof']) => Promise<void>): void {
   contractSuite(`2892 ${name} gold for the first place of an online tournament`, () => {
     /** `n` signed-in players with a profile `p`; the first one also has the profile `q`. */
     async function players(f: Harness, n: number): Promise<Player[]> {
@@ -117,9 +117,9 @@ export function onlinePodiumContract(name: string, make: (economy?: { live?: boo
       const matches = [{ host: c.id, guest: d.id, seed: 4_000_000_000, winner: 0 as const }, { host: d.id, guest: c.id, seed: 4_294_967_295, winner: 1 as const }, ...claim.matches];
       expect(await bookOnlinePrize(f.store, { ...claim, matches })).toEqual({ kind: 'paid', gold: 60 });
     });
-    it.runIf(fence)('books nothing for an account that is being deleted', async () => {
-      const f = await make(), { claim } = await cup(f);
-      await fence!(claim.winner);
+    it('books nothing for an account that is being deleted', async () => {
+      const f = await make(), { all, claim } = await cup(f);
+      await fence(f, all.find(p => p.id === claim.winner)!.proof);
       expect(await bookOnlinePrize(f.store, claim)).toEqual({ kind: 'none' });
       expect(await prizes(f, claim.winner)).toEqual([]);
     });
