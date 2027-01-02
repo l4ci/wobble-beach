@@ -1,7 +1,6 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '../support/test';
 import { PRESETS } from './presets';
-import { expectBooted } from './wait-for-state';
 import { startMatch, openPauseSettings } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
@@ -38,52 +37,50 @@ async function shape(el: Locator) {
 /** The lit arrows of the cross, in the order up, down, left, right. */
 const lit = (stick: Locator) => stick.evaluate(e => ['u', 'd', 'l', 'r'].filter(a => e.classList.contains(`go-${a}`)).join(''));
 
-// The preset player has floating controls with auto-hide: the cross appears under the finger, anywhere.
+// One person's cross stands at its place, on show, and takes the finger that lands on it (#3247).
 test('stick-jump mode has a cross of four arrows and a matching hint @mobile', async ({ page }, testInfo) => {
   await bootMatch(page, 'stick');
   const hint = page.locator('.ghoststick');
   await expect(hint).toBeVisible();
   const ghost = await shape(hint);
-  await pointer(page, 'pointerdown', 110, 500);
   const stick = page.locator('#stick');
   await expect(stick).toBeVisible();
+  const at = (await stick.boundingBox())!, cx = at.x + at.width / 2, cy = at.y + at.height / 2;
+  await pointer(page, 'pointerdown', cx, cy);
   console.log('touch cross dimensions', { hint: ghost, stick: await shape(stick) });
   expect(ghost).toEqual({ width: '156px', height: '156px', radius: '0px', before: 'none', after: 'none' });
   expect(await shape(stick)).toEqual(ghost);
-  const box = (await stick.boundingBox())!;
-  expect(Math.abs(box.x + box.width / 2 - 110)).toBeLessThan(5);
-  expect(Math.abs(box.y + box.height / 2 - 500)).toBeLessThan(5);
   await expect(stick.locator('.knob')).toBeHidden();
   await expect(stick.locator('.crossart .u')).toBeVisible();
   await expect(stick.locator('.crossart .d')).toBeHidden();
 
   for (const [dx, dy, arrows] of [[0, -51, 'u'], [-51, -51, 'ul'], [51, -51, 'ur'], [-51, 0, 'l'], [51, 0, 'r']] as const) {
-    await pointer(page, 'pointermove', 110 + dx, 500 + dy);
+    await pointer(page, 'pointermove', cx + dx, cy + dy);
     expect(await lit(stick)).toBe(arrows);
   }
-  await pointer(page, 'pointermove', 161, 449);
+  await pointer(page, 'pointermove', cx + 51, cy - 51);
   await page.screenshot({ path: testInfo.outputPath('cross-diagonal.png') });
-  await pointer(page, 'pointerup', 161, 500);
-  await expect(stick).toBeHidden();
+  await pointer(page, 'pointerup', cx + 51, cy);
+  await expect(stick).toBeVisible();
   expect(await lit(stick)).toBe('');
 });
 
 test('button mode keeps the pill and arrows after changing from stick mode @mobile', async ({ page }) => {
   await bootMatch(page, 'stick');
-  await pointer(page, 'pointerdown', 110, 500);
-  await pointer(page, 'pointerup', 110, 500);
   await openPauseSettings(page, 'input');
   await page.locator('#c-tj .strip-opt').first().click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');
 
   const pill = { width: '170px', height: '84px', radius: '42px', before: '"◀"', after: '"▶"' };
-  await pointer(page, 'pointerdown', 110, 500);
+  // The pill stands at the bottom left.
+  const y = page.viewportSize()!.height - 60;
+  await pointer(page, 'pointerdown', 110, y);
   expect(await shape(page.locator('#stick'))).toEqual(pill);
-  await pointer(page, 'pointermove', 161, 449);
+  await pointer(page, 'pointermove', 161, y - 51);
   await expect(page.locator('#stick .knob')).toHaveCSS('left', '136px');
   await expect(page.locator('#stick .knob')).toHaveCSS('top', '42px');
-  await pointer(page, 'pointerup', 161, 449);
+  await pointer(page, 'pointerup', 161, y - 51);
 
   // Hints are refreshed at match start; resuming keeps the original hint's fade timer.
   await page.click('#menubtn');
@@ -93,15 +90,13 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   expect(await shape(page.locator('.ghoststick'))).toEqual(pill);
 });
 
-const FIXED_DEFAULTS = { touchFixed: true, touchAutoHide: false };
-
 async function corner(el: Locator) {
   const r = await el.evaluate(e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, b: b.bottom, w: innerWidth, h: innerHeight }; });
   return { fromLeft: r.l, fromRight: r.w - r.r, fromBottom: r.h - r.b };
 }
 
-test('touch controls: defaults show fixed stick bottom-left and jump button bottom-right @mobile', async ({ page }) => {
-  await bootMatch(page, 'button', FIXED_DEFAULTS);
+test('touch controls: defaults show the stick bottom-left and jump button bottom-right @mobile', async ({ page }) => {
+  await bootMatch(page, 'button');
   const stick = page.locator('#stick'), jump = page.locator('#jumpbtn');
   await expect(stick).toBeVisible();
   await expect(jump).toBeVisible();
@@ -137,8 +132,8 @@ test('touch controls: defaults show fixed stick bottom-left and jump button bott
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.blobY(0)), { intervals: [30], timeout: 3000 }).toBeLessThan(ground - 20);
 });
 
-test('touch controls: the fixed cross takes only its own taps @mobile', async ({ page }) => {
-  await bootMatch(page, 'stick', FIXED_DEFAULTS);
+test('touch controls: the cross takes only its own taps @mobile', async ({ page }) => {
+  await bootMatch(page, 'stick');
   const stick = page.locator('#stick');
   await expect(stick).toBeVisible();
   await expect(page.locator('#help .touch')).toContainText('Steuerkreuz');
@@ -152,104 +147,4 @@ test('touch controls: the fixed cross takes only its own taps @mobile', async ({
   expect(await lit(stick)).toBe('r');
   expect(await stick.boundingBox()).toEqual(box);
   await pointer(page, 'pointerup', box.x + box.width - 20, box.y + box.height / 2);
-});
-
-test('touch controls: auto-hide on hides idle controls @mobile', async ({ page }) => {
-  await bootMatch(page, 'button', { touchFixed: true, touchAutoHide: true });
-  const stick = page.locator('#stick');
-  await expect(stick).toBeHidden();
-  await expect(page.locator('#jumpbtn')).toBeHidden();
-  const h = page.viewportSize()!.height;
-  await pointer(page, 'pointerdown', 150, h / 2);
-  await expect(stick).toBeVisible();
-  await pointer(page, 'pointerup', 150, h / 2);
-  await expect(stick).toBeHidden();
-});
-
-test('touch controls: fixed off + auto-hide off keeps stick at touch point @mobile', async ({ page }) => {
-  await bootMatch(page, 'button', { touchFixed: false, touchAutoHide: false });
-  const stick = page.locator('#stick');
-  await expect(stick).toBeVisible();
-  await expect(page.locator('#jumpbtn')).toBeHidden();
-  const h = page.viewportSize()!.height;
-  await pointer(page, 'pointerdown', 120, h / 3);
-  await pointer(page, 'pointerup', 120, h / 3);
-  await expect(stick).toBeVisible();
-  const box = (await stick.boundingBox())!;
-  expect(Math.abs(box.x + box.width / 2 - 120)).toBeLessThan(5);
-  expect(Math.abs(box.y + box.height / 2 - h / 3)).toBeLessThan(5);
-});
-
-test('touch controls: settings chips persist across reload @mobile', async ({ page }) => {
-  await bootMatch(page, 'button', FIXED_DEFAULTS);
-  await openPauseSettings(page, 'input');
-  await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'false');
-  await page.locator('#c-tf .swt').click();
-  await page.locator('#c-ta .swt').click();
-  await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'true');
-  // saveSettings writes asynchronously: wait for the stored value instead of reading once
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!)))
-    .toMatchObject({ touchFixed: false, touchAutoHide: true });
-
-  await page.reload();
-  await expectBooted(page, '#m-settings');
-  await page.click('#settings-tab-input');
-  await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'true');
-});
-
-test('stick jump with floating controls starts the stick on the right half (#345) @mobile', async ({ page }) => {
-  await bootMatch(page, 'stick', { touchFixed: false, touchAutoHide: true });
-  const stick = page.locator('#stick');
-  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  await pointer(page, 'pointerdown', w * 0.75, h / 2);
-  await expect(stick).toHaveClass(/active/);
-  const box = (await stick.boundingBox())!;
-  expect(Math.abs(box.x + box.width / 2 - w * 0.75)).toBeLessThan(5);
-  await pointer(page, 'pointerup', w * 0.75, h / 2);
-});
-
-for (const touchFixed of [true, false]) test(`solo stick jump ignores taps and extra fingers (fixed=${touchFixed}) (#429) @mobile`, async ({ page }) => {
-  await page.addInitScript({ path: 'tests/visual/determinism.js' });
-  await bootMatch(page, 'stick', { touchFixed, touchAutoHide: true });
-  await page.evaluate(() => window.__tick(200));
-  await expect(page.locator('#help .touch')).toContainText('Überall auf dem Bildschirm');
-  await expect(page.locator('#help .touch')).toContainText('nach oben ziehen = springen');
-  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  const x = w * 0.75, y = h * 0.8;
-  const ground = await page.evaluate(() => window.__wbDebug!.online.blobY(0));
-
-  // A native right-side tap must neither jump nor leave a held input behind.
-  await page.touchscreen.tap(x, y);
-  await page.evaluate(() => window.__tick(5));
-  expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBe(ground);
-  await expect(page.locator('.jumpfx')).toHaveCount(0);
-
-  const stick = page.locator('#stick');
-  await pointer(page, 'pointerdown', x, y);
-  await expect(stick).toHaveClass(/active/);
-  const beforeBox = await stick.boundingBox();
-  const beforeX = await page.evaluate(() => window.__wbDebug!.online.blobX(0));
-  await pointer(page, 'pointermove', x + 35, y);
-  await page.evaluate(() => window.__tick(5));
-  expect(await page.evaluate(() => window.__wbDebug!.online.blobX(0))).toBeGreaterThan(beforeX);
-  expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBe(ground);
-  expect(await stick.boundingBox()).toEqual(beforeBox);
-
-  // The extra finger cannot jump or steal control, even when dragged up.
-  for (const [type, cy] of [['pointerdown', y], ['pointermove', y - 51], ['pointerup', y - 51]] as const) {
-    await page.locator('canvas').first().dispatchEvent(type, {
-      pointerId: 2, pointerType: 'touch', isPrimary: false, clientX: w * 0.25, clientY: cy, bubbles: true,
-    });
-    await page.evaluate(() => window.__tick(1));
-    expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBe(ground);
-  }
-  await expect(page.locator('.jumpfx')).toHaveCount(0);
-  await pointer(page, 'pointermove', x + 35, y - 51);
-  await page.evaluate(() => window.__tick(2));
-  expect(await page.evaluate(() => window.__wbDebug!.online.blobY(0))).toBeLessThan(ground);
-  await pointer(page, 'pointerup', x + 35, y - 51);
-  await expect(stick).toBeHidden();
 });

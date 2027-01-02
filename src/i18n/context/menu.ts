@@ -182,8 +182,6 @@ export const ctxMenu = {
   'menu.help.touch.twoStick': 'Help line for two players on one touch screen with sticks: left half is P1, right half is P2; drag to walk, drag up or tap to jump. Keep under 130 characters.',
   'menu.help.touch.two': 'Help line for two players on one touch screen: left half P1, right half P2; drag to walk, a second finger or a tap to jump. Keep under 130 characters.',
   'menu.help.touch.tilt': 'Help line for tilt control: tilt to walk, tap to jump, recalibrate in settings. Keep under 90 characters.',
-  'menu.help.touch.soloStick': 'Help line for one touch player with a floating cross control: touch anywhere and drag; dragging up jumps. Keep under 110 characters.',
-  'menu.help.touch.solo': 'Help line for one touch player: left half is a stick (touch and drag), right half jumps by tap. Keep under 110 characters.',
   'menu.help.touch.soloFixed': 'Help line for one touch player with a fixed on-screen stick and a jump button; only these controls react. Keep under 110 characters.',
   'menu.help.touch.crossFixed': 'Help line for one touch player with a fixed on-screen cross of four arrows (directional pad). Keep under 110 characters.',
   'menu.help.keys': 'Fragment of the help line under the court for one input device (#2645): {move} are its move keys or the stick (e.g. "A D", "Stick / D-Pad"), {jump} its jump keys or buttons (e.g. "W Space", "A"). Lower case start, no full stop; it follows "P1: " or stands alone. Keep both placeholders. Keep under 50 characters.',

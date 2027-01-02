@@ -181,8 +181,6 @@ export const plMenu = {
   'menu.help.touch.twoStick': "Lewa połowa = G1, prawa = G2: przeciągnij palcem = bieg, przeciągnij w górę lub szybko dotknij = skok",
   'menu.help.touch.two': "Lewa połowa = G1, prawa = G2: przeciągnij palcem = bieg · drugi palec lub szybkie dotknięcie = skok",
   'menu.help.touch.tilt': "Przechyl urządzenie = bieg · Dotknij = skok · Kalibracja w Ustawieniach",
-  'menu.help.touch.soloStick': "Gdziekolwiek na ekranie: dotknij i przeciągnij = bieg · w górę = skok",
-  'menu.help.touch.solo': "Lewa połowa: dotknij i przeciągnij = drążek · Prawa połowa: dotknij = skok",
   'menu.help.touch.soloFixed': 'Przeciągnij drążek = bieg · Dotknij przycisku skoku = skok',
   'menu.help.touch.crossFixed': 'Krzyżak: strzałki w lewo i prawo = bieg · strzałka w górę = skok',
   'menu.help.keys': "{move} ruch, {jump} skok",

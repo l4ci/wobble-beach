@@ -203,7 +203,7 @@ describe('boolean settings rows are switches', () => {
     const setPurist = vi.fn(), saveSettings = vi.fn();
     const ctx = fakePorts<SettingsPorts>({
       hasFine: true, hasCoarse: true, hasTilt: false,
-      session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false, vibration: true, touchFixed: true, touchAutoHide: false,  },
+      session: { bindings: DEFAULT_BINDINGS, tiltSensitivity: 5, touchJump: 'button' as const, fx: {}, profile: null, purist: false, vibration: true,  },
       query: { features: { gimmicks: true }, twoHumans: () => false, tiltReady: true, tiltDenied: false, inputSelection: () => ['touch'] },
       actions: { setPurist, saveSettings }, profileActions: {}, router: { show() {} },
     });
@@ -212,7 +212,7 @@ describe('boolean settings rows are switches', () => {
   }
   const buttonOf = (d: ReturnType<typeof dom>, id: string) => (d.get(id).children as unknown as { className: string }[]);
 
-  it.each(['c-purist', 'c-sound', 'c-tf', 'c-ta'])('%s holds one .swt and no .chip', id => {
+  it.each(['c-purist', 'c-sound'])('%s holds one .swt and no .chip', id => {
     const d = mount().d;
     expect(buttonOf(d, id).map(b => b.className)).toEqual(['swt']);
   });
@@ -282,7 +282,7 @@ describe('settings tabs (#1101)', () => {
 
   it.each([
     ['general', ['c-lang', 'c-purist']],
-    ['input', ['c-devs', 'r-tj', 'settings-tilt', 'r-vib', 'r-tf', 'r-ta']],
+    ['input', ['c-devs', 'r-tj', 'settings-tilt', 'r-vib']],
     ['display', ['c-graphics', 'settings-fx', 'c-gimmicks', 'c-fps']],
     ['sound', ['c-sound', 'settings-volume-row', 'settings-ambience-volume-row', 'settings-music-volume-row', 'settings-ui-volume-row', 'c-point-sound']],
   ])('%s panel holds its controls', (panel, rows) => {

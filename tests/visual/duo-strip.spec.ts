@@ -9,7 +9,7 @@ const OTHERS = [
   { width: 393, height: 740, insets: { top: 0, right: 0, bottom: 0, left: 0 } },
   { width: 844, height: 390, insets: { top: 0, right: 47, bottom: 21, left: 47 } },
 ];
-const TOUCH = { touchFixed: true, touchAutoHide: false, touchJump: 'button' };
+const TOUCH = { touchJump: 'button' };
 
 async function boot(page: Page, { width, height, insets } = DUO): Promise<void> {
   const cdp = await page.context().newCDPSession(page);

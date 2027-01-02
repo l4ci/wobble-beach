@@ -10,9 +10,9 @@ type Input = 'pad' | 'tilt' | 'arrows' | 'keys-swapped';
 
 type Pair = readonly ['wasd' | 'arrows' | 'mouse' | 'gamepad', 'wasd' | 'arrows' | 'mouse' | 'gamepad'];
 
-async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHide = false, local = false, input?: Input | Pair) {
+async function start(page: Page, jump: 'button' | 'stick', local = false, input?: Input | Pair) {
   const preset = { ...PRESETS[local ? 'twoPlayers' : 'player'] };
-  const settings = { ...JSON.parse(preset['bv.settings']), touchJump: jump, touchFixed: fixed, touchAutoHide: autoHide };
+  const settings = { ...JSON.parse(preset['bv.settings']), touchJump: jump };
   // Real activation paths: a connected pad takes side 0 via the gamepad poll, tilt is the chosen device with a granted-style API.
   if (input === 'tilt') {
     settings.devs = ['tilt', 'arrows'];
@@ -84,10 +84,10 @@ async function anchorBottom(page: Page) {
   });
 }
 
-for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, true]) {
-  test(`fixed ${jump} hint matches controls, auto-hide ${autoHide} @mobile`, async ({ page }) => {
-    await start(page, jump, true, autoHide);
-    // Exercise native input through the visible hint; auto-hide controls acquire their fixed anchor on touch.
+for (const jump of ['button', 'stick'] as const) {
+  test(`${jump} hint matches the controls of one person @mobile`, async ({ page }) => {
+    await start(page, jump);
+    // Exercise native input through the visible hint.
     const x = 85, y = page.viewportSize()!.height - 60;
     await page.touchscreen.tap(x, y);
     await page.locator('canvas').first().dispatchEvent('pointerdown', { pointerId: 77, pointerType: 'touch', clientX: x, clientY: y, bubbles: true });
@@ -96,7 +96,7 @@ for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, 
       expect(ghost).toEqual(actual);
     await expect(page.locator('.ghoststick')).toBeVisible();
     if (jump === 'button') {
-      // The jump decoration is deliberately hidden with auto-hide on; its CSS box remains the anchor contract.
+      // No frame has run yet: the jump button's CSS box is the anchor contract.
       const actualJump = await page.locator('#jumpbtn').evaluate(el => {
         const style = (el as HTMLElement).style, before = style.display;
         style.display = 'block';
@@ -131,31 +131,8 @@ for (const jump of ['button', 'stick'] as const) for (const autoHide of [false, 
   });
 }
 
-test('floating touch hints keep their hint boxes @mobile', async ({ page }) => {
-  await start(page, 'button', false);
-  await expect(page.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
-  const viewport = page.viewportSize()!;
-  const left = await rect(page, '#hintL'), right = await rect(page, '#hintR');
-  expect(left.x).toBeCloseTo(viewport.width * 0.12, 1);
-  expect(viewport.width - right.x - right.width).toBeCloseTo(viewport.width * 0.12, 1);
-  // Floating hints sit 22% above the bottom edge, not on the fixed-control anchor.
-  expect(viewport.height - (left.y + left.height)).toBeCloseTo(viewport.height * 0.22, 1);
-  expect(viewport.height - (right.y + right.height)).toBeCloseTo(viewport.height * 0.22, 1);
-  await expect(page.locator('.ghoststick')).toBeVisible();
-  await expect(page.locator('.ghostjump')).toBeVisible();
-  const stick = await rect(page, '.ghoststick'), jump = await rect(page, '.ghostjump');
-  // Floating hints must not sit on the fixed-control anchor.
-  const anchor = await anchorBottom(page);
-  expect(stick.y + stick.height).toBeLessThan(anchor - 1);
-  expect(jump.y + jump.height).toBeLessThan(anchor - 1);
-  expect(stick.x).toBeGreaterThanOrEqual(left.x);
-  expect(stick.x + stick.width).toBeLessThanOrEqual(left.x + left.width);
-  expect(jump.x).toBeGreaterThanOrEqual(right.x);
-  expect(jump.x + jump.width).toBeLessThanOrEqual(right.x + right.width);
-});
-
 test('hint flash lasts three seconds @mobile', async ({ page }) => {
-  await start(page, 'button', false);
+  await start(page, 'button');
   await page.evaluate(() => window.__tick(178));
   await expect(page.locator('#ctrlhint')).not.toHaveClass(/\boff\b/);
   await page.evaluate(() => window.__tick(2));
@@ -182,7 +159,7 @@ function expectClearOfWobbles(page: Page, box: { y: number; height: number }): v
 
 // #2645: two people at one device get one legend per court half, each with the controls of that side only.
 test('local two-player shows one touch legend in each half, clear of the wobbles, with fixed setting on @mobile', async ({ page }) => {
-  await start(page, 'button', true, false, true);
+  await start(page, 'button', true);
   const hint = page.locator('#ctrlhint');
   await expect(hint).toHaveClass(/\btwo\b/);
   await expect(hint).not.toHaveClass(/fixedctl/);
@@ -209,7 +186,7 @@ test('local two-player shows one touch legend in each half, clear of the wobbles
 });
 
 test('local two-player legends and help line follow the device of each side @desktop', async ({ page }) => {
-  await start(page, 'button', false, false, true, 'keys-swapped');
+  await start(page, 'button', true, 'keys-swapped');
   await expect(page.locator('#ctrlhint')).toHaveClass(/\btwo\b/);
   // Arrows steer the left side here, WASD the right: the legends follow the assignment.
   await expect(page.locator('#hintP1 .key')).toHaveText(['←', '→', '↑']);
@@ -229,7 +206,7 @@ test('local two-player legends and help line follow the device of each side @des
 // upper court; they start under the sand line there, so the score (top) and the serve ball stay free.
 test('narrow portrait window puts both legends under the court, clear of serve ball and score @desktop', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await start(page, 'button', false, false, true, 'keys-swapped');
+  await start(page, 'button', true, 'keys-swapped');
   await expect(page.locator('#ctrlhint')).toHaveClass(/\btwo\b/);
   const unit = Math.min(320 / 800, 568 / 600), ground = 568 / 2 + 200 * unit, ballBottom = 568 / 2 - 100 * unit + 30 * unit;
   const left = await rect(page, '#hintP1'), right = await rect(page, '#hintP2');
@@ -250,7 +227,7 @@ test('narrow portrait window puts both legends under the court, clear of serve b
 const PAIR_SIZES = [[1024, 768], [1280, 800], [1180, 820], [844, 390], [390, 844], [320, 568]] as const;
 const PAIRS: readonly Pair[] = [['wasd', 'arrows'], ['arrows', 'mouse'], ['mouse', 'gamepad'], ['gamepad', 'wasd']];   // each device once per side
 for (const pair of PAIRS) test(`legends of ${pair.join(' and ')} stay inside the window, clear of the wobbles @desktop`, async ({ page }) => {
-  await start(page, 'button', false, false, true, pair);
+  await start(page, 'button', true, pair);
   await expect(page.locator('#ctrlhint')).toHaveClass(/\btwo\b/);
   for (const [width, height] of PAIR_SIZES) await test.step(`${width}x${height}`, async () => {
     await page.setViewportSize({ width, height });
@@ -271,7 +248,7 @@ for (const pair of PAIRS) test(`legends of ${pair.join(' and ')} stay inside the
 });
 
 test('solo legend and help line name only the chosen keyboard set, above the head @desktop', async ({ page }) => {
-  await start(page, 'button', false, false, false, 'arrows');
+  await start(page, 'button', false, 'arrows');
   await expect(page.locator('#ctrlhint')).not.toHaveClass(/\btwo\b/);
   await expect(page.locator('#hintL .kbonly .key')).toHaveText(['←', '→']);
   await expect(page.locator('#hintR .kbonly .key')).toHaveText(['↑']);
@@ -290,40 +267,27 @@ async function hintRects(page: Page) {
 }
 
 // Same input environment with the fixed setting off is the reference: the setting must not move these hints.
-test('fixed setting leaves keyboard hint placement unchanged @desktop', async ({ page, context }) => {
+test('the touch rules leave the keyboard hint placement alone @desktop', async ({ page }) => {
   // Every fixedctl rule sits inside (pointer:coarse), so this guards against a rule leaking out of that media query.
-  await start(page, 'button', true);
+  await start(page, 'button');
   const fixed = await hintRects(page);
   await expect(page.locator('#ctrlhint')).toHaveClass(/fixedctl/);
   await expect(page.locator('#hintL .kbonly')).toBeVisible();
   await expect(page.locator('.ghoststick')).toBeHidden();
-  const other = await context.newPage();
-  // Both pages share the storage: the first page's started bot match would close the start of the second (#2407).
-  await other.addInitScript(() => { localStorage.removeItem('bv.openMatch.v1'); });
-  await start(other, 'button', false);
-  await expect(other.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
-  expect(fixed).toEqual(await hintRects(other));
   // Not on the touch anchor: the hint box bottom is not the fixed-control bottom edge.
   expect(fixed.left.y + fixed.left.height).not.toBeCloseTo(await anchorBottom(page), 1);
 });
 
-for (const input of ['pad', 'tilt'] as const) test(`fixed setting leaves ${input} hint placement unchanged @mobile`, async ({ page, context }) => {
-  await start(page, 'stick', true, false, false, input);
+for (const input of ['pad', 'tilt'] as const) test(`${input} hint stays off the touch anchor @mobile`, async ({ page }) => {
+  await start(page, 'stick', false, input);
   await expect(page.locator('#ctrlhint')).toHaveClass(new RegExp(`\\b${input}\\b`));
   await expect(page.locator('#ctrlhint')).toHaveClass(/fixedctl/);
-  const fixed = await hintRects(page);
   const kind = input === 'pad' ? 'padonly' : 'tiltonly';
   await expect(page.locator(`#hintL .${kind}`)).toBeVisible();
   await expect(page.locator(`#hintR .${kind}`)).toBeVisible();
   await expect(page.locator('.ghoststick')).toBeHidden();
-  const other = await context.newPage();
-  // Both pages share the storage: the first page's started bot match would close the start of the second (#2407).
-  await other.addInitScript(() => { localStorage.removeItem('bv.openMatch.v1'); });
-  await start(other, 'stick', false, false, false, input);
-  await expect(other.locator('#ctrlhint')).toHaveClass(new RegExp(`\\b${input}\\b`));
-  await expect(other.locator('#ctrlhint')).not.toHaveClass(/fixedctl/);
-  expect(fixed).toEqual(await hintRects(other));
-  expect(fixed.left.y + fixed.left.height).not.toBeCloseTo(await anchorBottom(page), 1);
+  const box = (await hintRects(page)).left;
+  expect(box.y + box.height).not.toBeCloseTo(await anchorBottom(page), 1);
 });
 
 // #2160: a new player's first match keeps the hint until the first ball touch, both keyboard boxes on the own (left) half.

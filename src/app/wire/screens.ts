@@ -349,7 +349,7 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
     // Two people at one device: each court half shows the controls of its own device (#2645).
     hint.setSides(!two ? null : seats ? [sideDevices(seats, 0), sideDevices(seats, 1)] : [devs[0], devs[1]], S.bindings);
     hint.setCourtZoom(effectiveCourtZoom(S.viewZoom ?? 1, fitView.s));
-    hint.setTouchJump(S.touchJump); hint.setTouchLayout(S.touchFixed && !two); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease());
+    hint.setTouchJump(S.touchJump); hint.setTouchLayout(!two); hint.flash(humans && controlHintDue(seatGames()), firstMatchRelease());
   };
   const tiltHud = mountTiltHud(() => { void h.input.inputApi.tilt.request(); });
   const gameOver = mountGameOver(uiCtx);

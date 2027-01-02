@@ -180,8 +180,6 @@ export const deMenu = {
   'menu.help.touch.twoStick': 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen, nach oben ziehen oder kurz tippen = springen',
   'menu.help.touch.two': 'Linke Hälfte = P1, rechte Hälfte = P2: Finger ziehen = laufen · zweiter Finger oder kurz tippen = springen',
   'menu.help.touch.tilt': 'Gerät kippen = laufen · Tippen = Springen · Neu ausrichten unter Einstellungen',
-  'menu.help.touch.soloStick': 'Überall auf dem Bildschirm Finger auflegen & ziehen = laufen · nach oben ziehen = springen',
-  'menu.help.touch.solo': 'Linke Hälfte: Finger auflegen & ziehen = Stick · Rechte Hälfte: Tippen = Springen',
   'menu.help.touch.soloFixed': 'Stick ziehen = laufen · Sprungtaste tippen = springen',
   'menu.help.touch.crossFixed': 'Steuerkreuz: Pfeil links und rechts = laufen · Pfeil oben = springen',
   'menu.help.keys': '{move} bewegen, {jump} springen',

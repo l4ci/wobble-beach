@@ -168,8 +168,6 @@ export const daMenu = {
   'menu.help.touch.twoStick': "Venstre halvdel = P1, højre halvdel = P2: træk med fingeren = løb, træk op eller tryk kort = hop",
   'menu.help.touch.two': "Venstre halvdel = P1, højre halvdel = P2: træk med fingeren = løb · anden finger eller kort tryk = hop",
   'menu.help.touch.tilt': "Hæld enheden = løb · Tryk = hop · Kalibrer igen under Indstillinger",
-  'menu.help.touch.soloStick': "Hvor som helst på skærmen: rør og træk = løb · træk op = hop",
-  'menu.help.touch.solo': "Venstre halvdel: læg fingeren og træk = stick · Højre halvdel: tryk = hop",
   'menu.help.touch.soloFixed': 'Træk i styrepinden = løb · Tryk på hopknappen = hop',
   'menu.help.touch.crossFixed': 'Styrekryds: venstre og højre pil = løb · pil op = hop',
   'menu.help.keys': "{move} bevæg, {jump} hop",

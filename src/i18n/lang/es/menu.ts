@@ -160,8 +160,6 @@ export const esMenu = {
   'menu.help.touch.twoStick': 'Mitad izquierda = P1, derecha = P2: arrastra para correr, arrastra arriba o da un toque rápido para saltar',
   'menu.help.touch.two': 'Mitad izquierda = P1, derecha = P2: arrastra para correr · segundo dedo o toque rápido para saltar',
   'menu.help.touch.tilt': 'Inclina para correr · Toca para saltar · Recalibra en Ajustes',
-  'menu.help.touch.soloStick': 'En cualquier parte de la pantalla: toca y arrastra = correr · arrastra arriba = saltar',
-  'menu.help.touch.solo': 'Mitad izquierda: toca y arrastra para usar el stick · Mitad derecha: toca para saltar',
   'menu.help.touch.soloFixed': 'Arrastra el stick = correr · Toca el botón de salto = saltar',
   'menu.help.touch.crossFixed': 'Cruceta: flechas izquierda y derecha = correr · flecha arriba = saltar',
   'menu.help.keys': '{move} moverse, {jump} saltar',

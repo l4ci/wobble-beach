@@ -15,11 +15,11 @@ export function readInsets(): Screen['inset'] {
 }
 
 /**
- * One person on touch with fixed controls and auto-hide off (#3247): a tap counts only on a control, and a control may
- * have a place of its own. Floating controls, auto-hide and two people keep the wide areas and the standard places.
+ * One person on touch (#3247): a tap counts only on a control, and a control may have a place of its own. Two people
+ * keep the wide areas and the standard places.
  */
 export function createTouchPlaces(host: InputHost): TouchPlaces {
-  const active = (): boolean => { const l = host.touchLayout(); return l.fixed && !l.autoHide && !host.env.twoHumans(); };
+  const active = (): boolean => !host.env.twoHumans();
   const cross = (): boolean => host.touchJump() === 'stick';
 
   /**

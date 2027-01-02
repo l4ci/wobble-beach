@@ -16,12 +16,12 @@ function element(): HTMLElement {
   } as unknown as HTMLElement;
 }
 
-function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 600 }, fixed = false, two = false, autoHide = false) {
+function setup(mode: TouchJump, bounds = { left: 0, top: 0, width: 800, height: 600 }, two = false) {
   vi.useFakeTimers();
   const effects: HTMLElement[] = [];
   vi.stubGlobal('document', { createElement: element, body: { appendChild(el: HTMLElement) { effects.push(el); } } });
   const core: InputCore = {
-    host: { env: { twoHumans: () => two }, touchJump: () => mode, touchLayout: () => ({ fixed, autoHide }), canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
+    host: { env: { twoHumans: () => two }, touchJump: () => mode, canvas: { getBoundingClientRect: () => bounds } } as unknown as InputHost,
     sources: newSourceInputs(), resetSource: {}, sides: [mkSide(), mkSide()],
     sticks: [element(), element()], knobs: [element(), element()],
   };
@@ -34,7 +34,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('touch stick travel and jump stay unchanged (#227)', () => {
   it('places stick and effects locally while preserving 51 client-pixel travel (#294)', () => {
-    const { core, sticks, at, effects } = setup('stick', { left: 100, top: 70, width: 800, height: 600 }, false, true);
+    const { core, sticks, at, effects } = setup('stick', { left: 100, top: 70, width: 800, height: 600 }, true);
     sticks.beginStick(0, at(300, 470));
     expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
     sticks.stickMove(0, at(400, 439));
@@ -44,7 +44,7 @@ describe('touch stick travel and jump stay unchanged (#227)', () => {
   });
 
   it.each([0, 1])('keeps independent 51px axes and jump/re-arm thresholds on side %i', si => {
-    const { core, sticks, at } = setup('stick', undefined, false, true);   // two people keep the round stick (#3247)
+    const { core, sticks, at } = setup('stick', undefined, true);   // two people keep the round stick (#3247)
     const input = core.sources.touch[si], knob = core.knobs[si];
     sticks.beginStick(si, at(200, 400));
     expect(core.sticks[si].classList.contains('tj-stick')).toBe(true);
@@ -76,7 +76,7 @@ describe('touch stick travel and jump stay unchanged (#227)', () => {
   });
 
   it('button mode ignores vertical drag and keeps horizontal saturation/following', () => {
-    const { core, sticks, at } = setup('button');
+    const { core, sticks, at } = setup('button', undefined, true);   // a floating box follows the finger: two people
     sticks.beginStick(0, at(200, 400));
     expect(core.sticks[0].classList.contains('tj-stick')).toBe(false);
     sticks.stickMove(0, at(217.85, 300));
@@ -90,10 +90,10 @@ describe('touch stick travel and jump stay unchanged (#227)', () => {
   });
 });
 
-describe('fixed touch layout (#344)', () => {
-  it('fixed beginStick leaves style.left/top untouched and knob offset equals finger delta; over-drag moves origin, not the box', () => {
-    const { core, sticks, at } = setup('button', undefined, true);
-    core.sticks[0].style.left = '300px'; core.sticks[0].style.top = '200px';   // stale floating coords
+describe('one person: the box stands at its place (#344)', () => {
+  it('beginStick leaves style.left/top untouched and knob offset equals finger delta; over-drag moves origin, not the box', () => {
+    const { core, sticks, at } = setup('button');
+    core.sticks[0].style.left = '300px'; core.sticks[0].style.top = '200px';   // coords of a floating stick
     sticks.beginStick(0, at(200, 400));
     expect(core.sticks[0].style.left).toBeFalsy();   // stale inline coords cleared
     expect(core.sticks[0].style.top).toBeFalsy();
@@ -106,48 +106,31 @@ describe('fixed touch layout (#344)', () => {
     expect(core.sticks[0].style.left).toBeFalsy();
   });
 
-  it('floating mode still sets coords and has no fixed class', () => {
-    const { core, sticks, at } = setup('button');
-    core.sticks[0].classList.add('fixed');
-    sticks.beginStick(0, at(200, 400));
-    expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
-    expect(core.sticks[0].classList.contains('fixed')).toBe(false);
-  });
 });
 
-describe('fixed layout ignores local two-player split screen (#344)', () => {
-  it('two humans keep floating sticks even when fixed is on', () => {
-    const { core, sticks, at } = setup('button', undefined, true, true);
+describe('two people at one screen have floating sticks (#344)', () => {
+  it('the box appears under the finger and has no fixed class', () => {
+    const { core, sticks, at } = setup('button', undefined, true);
+    core.sticks[1].classList.add('fixed');
     sticks.beginStick(1, at(600, 300));
     expect(core.sticks[1].style).toMatchObject({ left: '600px', top: '300px' });
     expect(core.sticks[1].classList.contains('fixed')).toBe(false);
   });
 });
 
-describe('release honours auto-hide (#344)', () => {
-  it('release keeps .active when autoHide off, removes it when on; knob re-centres either way', () => {
-    for (const autoHide of [false, true]) {
-      const { core, sticks, at } = setup('button', undefined, true, false, autoHide);
-      sticks.beginStick(0, at(200, 400));
-      sticks.stickMove(0, at(230, 400));
-      sticks.stickRelease(0);
-      expect(core.sticks[0].classList.contains('active')).toBe(!autoHide);
-      expect(core.knobs[0].style.left).toBe('50%');
-      expect(core.knobs[0].style.top).toBe('50%');
-    }
-  });
-
-  it('floating, autoHide off: box stays at last touch point after release', () => {
+describe('release (#344)', () => {
+  it('one person keeps the box on show; the knob re-centres', () => {
     const { core, sticks, at } = setup('button');
     sticks.beginStick(0, at(200, 400));
+    sticks.stickMove(0, at(230, 400));
     sticks.stickRelease(0);
-    expect(core.sticks[0].style).toMatchObject({ left: '200px', top: '400px' });
     expect(core.sticks[0].classList.contains('active')).toBe(true);
     expect(core.knobs[0].style.left).toBe('50%');
+    expect(core.knobs[0].style.top).toBe('50%');
   });
 
   it('two humans always hide the box on release', () => {
-    const { core, sticks, at } = setup('button', undefined, false, true, false);
+    const { core, sticks, at } = setup('button', undefined, true);
     sticks.beginStick(1, at(600, 300));
     sticks.stickRelease(1);
     expect(core.sticks[1].classList.contains('active')).toBe(false);

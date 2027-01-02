@@ -87,8 +87,6 @@ const INPUT = settingCard(
     note: note('id="settings-tilt-help" data-i18n="screens.settings.tiltCalibrationHelp"') + note('id="settings-tilt-permission" hidden data-i18n="screens.settings.tiltPermission"') + note('id="settings-tilt-status" role="status"'),
     control: '<button id="settings-tilt-calibrate" type="button" class="btn" aria-describedby="settings-tilt-help" data-i18n="screens.settings.tiltRecalibrate"></button>' })}</div>`,
   cardRow({ id: 'r-vib', text: 'screens.settings.haptics', nameId: 'l-vib', control: switchHost('c-vib') }),
-  cardRow({ id: 'r-tf', text: 'screens.settings.touchFixed', nameId: 'l-tf', control: switchHost('c-tf') }),
-  cardRow({ id: 'r-ta', text: 'screens.settings.touchAutoHide', nameId: 'l-ta', control: switchHost('c-ta') }),
   cardRow({ id: 'r-tc', hidden: true, text: 'screens.touchEditor.title', nameId: 'l-tc', layout: 'wraps',
     note: note('id="settings-arrange-note"'),
     control: '<button id="settings-arrange" type="button" class="btn" aria-labelledby="l-tc settings-arrange" aria-describedby="settings-arrange-note" aria-haspopup="dialog" data-i18n="screens.touchEditor.open"></button>' }),
@@ -179,7 +177,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   let fullscreenFailed = false;
   let fullscreenPending = false;
   let tab: SettingsTab = 'general';
-  let arrangeBlocked: Parameters<typeof t>[0] | null = null;
+  let arrangeBlocked = false;
   /** The bindings panel (#2589): closed whenever Settings opens or is left; the button opens it in place. */
   let bindingsOpen = false;
   /** "Own choice" was picked for the graphics: the single effects stay open, also while they are all on or all off. */
@@ -380,17 +378,12 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     toggleSwitch($('c-vib'), s.vibration, v => { s.vibration = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-vib' });
     $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // only on devices with touch and only when touch is chosen
     choiceStrip<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); renderSettingsKeepingPlace(); }, 'l-tj');
-    for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // like r-tj: only on devices with touch
-    // Own places apply to one person on touch with fixed controls and auto-hide off. Only a match can have two people:
-    // on the other screens the mode of the last one still stands. The button stays pressable and says what is in the way.
-    const blocked = participants ? 'screens.touchEditor.blocked.two' : !s.touchFixed ? 'screens.touchEditor.blocked.floating'
-      : s.touchAutoHide ? 'screens.touchEditor.blocked.autoHide' : null;
     $('r-tc').hidden = !touchEditor || !ctx.hasCoarse || !inputs.includes('touch');
-    arrangeBlocked = blocked;
-    $('settings-arrange').setAttribute('aria-disabled', String(blocked !== null));
-    $('settings-arrange-note').textContent = t(blocked ?? 'screens.touchEditor.note');
-    toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-tf' });
-    toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-ta' });
+    // Own places count for one person: only a running match with two people is in the way. Elsewhere the mode of the
+    // last card still stands and says nothing (#3326).
+    arrangeBlocked = participants;
+    $('settings-arrange').setAttribute('aria-disabled', String(participants));
+    $('settings-arrange-note').textContent = t(participants ? 'screens.touchEditor.blocked' : 'screens.touchEditor.note');
     const fx = s.fx;
     renderGraphics(fx);
     // Purist masks the stored choice; unlocking restores it without rewriting settings.
@@ -468,7 +461,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();
   }));
   $('settings-arrange').addEventListener('click', () => {
-    if (arrangeBlocked) { toast(t(arrangeBlocked)); return; }
+    if (arrangeBlocked) { toast(t('screens.touchEditor.blocked')); return; }
     touchEditor?.open(() => ctx.router.show('m-touch'), () => {
       ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-arrange').focus();
     });

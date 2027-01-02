@@ -31,7 +31,7 @@ function setup(layout: TouchLayout, width = 844, height = 390, jump: 'button' | 
   els.crouchbtn = element(68, () => ({ x: innerWidth - 168, y: innerHeight - 58 }), 'show');
   if (shown) { els.stick!.classes.add('idle'); els.jumpbtn!.classes.add('idle'); }
   vi.stubGlobal('document', { getElementById: (id: string) => els[id] ?? null, createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} } });
-  const host = { env: { devs: ['touch', 'touch'], isBot: (i: number) => i === 1, twoHumans: () => false }, touchLayout: () => ({ fixed: true, autoHide: false }), touchJump: () => jump, touchPlaces: () => layout } as unknown as InputHost;
+  const host = { env: { devs: ['touch', 'touch'], isBot: (i: number) => i === 1, twoHumans: () => false }, touchJump: () => jump, touchPlaces: () => layout } as unknown as InputHost;
   const places = createTouchPlaces(host);
   places.sync();
   return { places, els, heard, placed: () => Object.keys(els).filter(id => els[id]!.classes.has('tp-placed')) };

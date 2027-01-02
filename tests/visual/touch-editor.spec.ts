@@ -12,7 +12,7 @@ async function boot(page: Page, overrides: Record<string, unknown> = {}): Promis
   // Seed once per tab: sessionStorage survives reloads, so a reload keeps what the editor saved.
   await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' }, clear: true }, extra => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
-    Object.assign(settings, { touchFixed: true, touchAutoHide: false, touchJump: 'button' }, extra);
+    Object.assign(settings, { touchJump: 'button' }, extra);
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, overrides);
   await page.setViewportSize(UPRIGHT);
@@ -42,6 +42,15 @@ async function drag(page: Page, el: Locator, x: number, y: number): Promise<void
 const near = async (el: Locator, expected: { x: number; y: number }): Promise<void> => {
   await expect.poll(async () => { const at = await centre(el); return Math.max(Math.abs(at.x - expected.x), Math.abs(at.y - expected.y)); }).toBeLessThan(3);
 };
+/** From the home screen (news, the entry above the post) or from the entry a left playtest returns to. */
+async function startPlaytest(page: Page): Promise<void> {
+  if (!await page.locator('#m-playtest').isVisible()) {
+    await page.locator('#m-news-icon').click();
+    await page.locator('#m-news-playtest').click();
+  }
+  await page.locator('#pt-bot').click();
+  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+}
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bv.touchLayout.v1') ?? 'null'));
 
 test('a control is dragged, resized and refused on another one @mobile', async ({ page }) => {
@@ -139,36 +148,20 @@ test('stick mode "cross" arranges the cross, without a jump button @mobile', asy
   await near(copy(page, 'cross'), { x: 200, y: 500 });
 });
 
-/** The button is off but answers: a tap says the reason that stands under it (#3326). */
-async function expectOff(page: Page, reason: string): Promise<void> {
-  const arrange = page.locator('#settings-arrange');
-  await expect(arrange).toHaveAttribute('aria-disabled', 'true');
-  await expect(arrange).toHaveCSS('opacity', '0.45');
-  await expect(page.locator('#settings-arrange-note')).toHaveText(reason);
-  // `force`: Playwright counts aria-disabled as not enabled, a finger does not.
-  await arrange.click({ force: true });
-  await expect(page.locator('#toast')).toContainText(reason);
-  await expect(page.locator('#m-touch')).toBeHidden();
-}
-
-for (const [name, settings, reason] of [
-  ['floating controls', { touchFixed: false }, 'Switch on “Fixed controls” first: floating controls appear where your thumb is.'],
-  ['auto-hide', { touchAutoHide: true }, 'Switch off “Auto-hide controls” first: hidden controls have no place to arrange.'],
-] as const) {
-  test(`with ${name} the entry is off and a tap says why @mobile`, async ({ page }) => {
-    await boot(page, settings);
-    await openSettings(page, 'input');
-    await expectOff(page, reason);
-  });
-}
-
 test('two people in a match switch the entry off, the home screen after it does not @mobile', async ({ page }) => {
   await boot(page);
   await page.setViewportSize({ width: 951, height: 669 });
   await allowLocalModes(page);
   await startMatch(page, '2p');
   await openPauseSettings(page, 'input');
-  await expectOff(page, 'Not while two people are playing.');
+  const arrange = page.locator('#settings-arrange');
+  await expect(arrange).toHaveAttribute('aria-disabled', 'true');
+  await expect(arrange).toHaveCSS('opacity', '0.45');
+  await expect(page.locator('#settings-arrange-note')).toHaveText('Not while two people are playing.');
+  // `force`: Playwright counts aria-disabled as not enabled, a finger does not.
+  await arrange.click({ force: true });
+  await expect(page.locator('#toast')).toContainText('Not while two people are playing.');
+  await expect(page.locator('#m-touch')).toBeHidden();
   await page.click('#m-settings-back');
   await page.click('#p-main');
   await openSettings(page, 'input');
@@ -292,3 +285,58 @@ test('full site storage: Done still leaves, says so, and keeps the arrangement @
   await page.click('#settings-arrange');
   await near(copy(page, 'jump'), { x: 300, y: 500 });
 });
+
+const CONTROLS = ['stick', 'jump', 'crouch', 'react'];
+/** No two controls of the editor lie on each other, and all of them are on the screen. */
+async function expectApart(page: Page, controls: readonly string[]): Promise<void> {
+  const size = page.viewportSize()!;
+  const boxes = await Promise.all(controls.map(async c => (await copy(page, c).boundingBox())!));
+  for (const [i, a] of boxes.entries()) {
+    expect(a.x >= 0 && a.y >= 0 && a.x + a.width <= size.width && a.y + a.height <= size.height, `${controls[i]} on screen`).toBe(true);
+    for (const [j, b] of boxes.entries()) if (j > i) {
+      expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, `${controls[i]} on ${controls[j]}`).toBe(false);
+    }
+  }
+  await expect(page.locator('#m-touch .te-bad')).toHaveCount(0);
+}
+
+for (const [width, height, insets] of [[320, 568, null], [466, 678, { top: 0, right: 84, bottom: 34, left: 0 }]] as const) {
+  for (const jump of ['button', 'stick'] as const) {
+    test(`the standard places stand apart at ${width}x${height}, ${jump} jump @mobile`, async ({ page }) => {
+      await boot(page, { touchJump: jump });
+      if (insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+      await page.setViewportSize({ width, height });
+      await openEditor(page);
+      if (jump === 'button') await expectApart(page, CONTROLS);
+      else {
+        await expect(copy(page, 'crouch')).toBeHidden();
+        await expect(copy(page, 'cross').locator('.crossart .d')).toBeVisible();
+        await expectApart(page, ['cross', 'react']);
+      }
+    });
+  }
+}
+
+// The playtest puts up Crouch: the editor has it with no match, in a normal match and during a playtest (#3326).
+for (const where of ['the home screen', 'a paused match', 'a paused playtest'] as const) {
+  test(`the crouch button is arranged from ${where} and counts in the next playtest without a reload @mobile`, async ({ page }) => {
+    await boot(page);
+    if (where === 'a paused match') await startMatch(page);
+    if (where === 'a paused playtest') await startPlaytest(page);
+    if (where === 'the home screen') await openSettings(page, 'input');
+    else await openPauseSettings(page, 'input');
+    await page.click('#settings-arrange');
+    const crouch = copy(page, 'crouch');
+    await expect(crouch.locator('svg')).toBeVisible();
+    await expectApart(page, CONTROLS);
+    await drag(page, crouch, 120, 520);
+    await expect(page.locator('#te-tag')).toHaveText('Crouch · only in the playtest');
+    await page.click('#te-done');
+    await page.click('#m-settings-back');
+    if (where !== 'the home screen') await page.click('#p-main');
+    await startPlaytest(page);
+    await expect(page.locator('#crouchbtn')).toBeVisible();
+    await near(page.locator('#crouchbtn'), { x: 120, y: 520 });
+  });
+}
+
