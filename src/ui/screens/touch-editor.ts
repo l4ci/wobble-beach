@@ -62,6 +62,8 @@ export interface TouchEditorPorts { touchEditor?: TouchEditorUi }
 export interface TouchEditorHandle extends ScreenHandle {
   /** Starts a draft from the saved places; `done` runs after Done or Cancel has closed the editor. */
   open(show: () => void, done: () => void): void;
+  /** Closes without saving, from Try as well; `done` runs. Nothing while the editor is closed. */
+  close(): void;
 }
 
 const copy = (layout: TouchLayout): TouchLayout => {
@@ -318,6 +320,7 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
   }
   return {
     el, def: TOUCH_EDITOR_DEF, render,
+    close() { if (!el.hidden) finish(false); },
     open(showScreen, then) {
       if (!ctx.touchEditor) return;
       draft = copy(ctx.touchEditor.load());

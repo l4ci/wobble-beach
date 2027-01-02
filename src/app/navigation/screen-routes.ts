@@ -139,6 +139,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!path) { show('m-step1'); if (previous === 'm-quests-screen') d.focusQuests('menu'); return; }
     if (path === screenPath('m-onboard')) { show('m-step1'); return; }
     if (path === screenPath('m-settings')) {
+      // The controls editor lies over the Settings without an address of its own: Back onto theirs closes it (#3326).
+      if (previous === 'm-touch') { d.screenHandles.get(previous)?.close?.(); return; }
       if ((previous === 'm-profile' || previous === 'm-account') && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
         if (!(previous && (['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'] as ScreenId[]).includes(previous)) && !hasMatch()) show('m-step1');

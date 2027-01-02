@@ -9,6 +9,7 @@ import { inputSelectionChips } from '../components/input-selection';
 import { deviceOptions } from '../components/device-options';
 import { canAssignInput } from '../../profile/player-slots';
 import { padClaimRow } from '../components/pad-claim';
+import { toast } from '../components/toast';
 import { mountTiltSensitivity } from '../components/tilt-sensitivity';
 import { mountRangeNumber } from '../components/range-number';
 import type { AdminUi } from '../contracts/admin';
@@ -178,6 +179,7 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   let fullscreenFailed = false;
   let fullscreenPending = false;
   let tab: SettingsTab = 'general';
+  let arrangeBlocked: Parameters<typeof t>[0] | null = null;
   /** The bindings panel (#2589): closed whenever Settings opens or is left; the button opens it in place. */
   let bindingsOpen = false;
   /** "Own choice" was picked for the graphics: the single effects stay open, also while they are all on or all off. */
@@ -379,11 +381,14 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
     $('r-tj').style.display = ctx.hasCoarse && inputs.includes('touch') ? '' : 'none';   // only on devices with touch and only when touch is chosen
     choiceStrip<TouchJump>($('c-tj'), [{ value: 'button', label: t('screens.settings.jump.button') }, { value: 'stick', label: t('screens.settings.jump.stick') }], s.touchJump, v => { s.touchJump = v; a.saveSettings(); renderSettingsKeepingPlace(); }, 'l-tj');
     for (const row of ['r-tf', 'r-ta']) $(row).style.display = ctx.hasCoarse ? '' : 'none';   // like r-tj: only on devices with touch
-    // Own places apply to one person on touch with fixed controls and auto-hide off.
-    const ready = s.touchFixed && !s.touchAutoHide && !ctx.query.twoHumans();
+    // Own places apply to one person on touch with fixed controls and auto-hide off. Only a match can have two people:
+    // on the other screens the mode of the last one still stands. The button stays pressable and says what is in the way.
+    const blocked = participants ? 'screens.touchEditor.blocked.two' : !s.touchFixed ? 'screens.touchEditor.blocked.floating'
+      : s.touchAutoHide ? 'screens.touchEditor.blocked.autoHide' : null;
     $('r-tc').hidden = !touchEditor || !ctx.hasCoarse || !inputs.includes('touch');
-    $<HTMLButtonElement>('settings-arrange').disabled = !ready;
-    $('settings-arrange-note').textContent = t(ready ? 'screens.touchEditor.note' : 'screens.touchEditor.blocked');
+    arrangeBlocked = blocked;
+    $('settings-arrange').setAttribute('aria-disabled', String(blocked !== null));
+    $('settings-arrange-note').textContent = t(blocked ?? 'screens.touchEditor.note');
     toggleSwitch($('c-tf'), s.touchFixed, v => { s.touchFixed = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-tf' });
     toggleSwitch($('c-ta'), s.touchAutoHide, v => { s.touchAutoHide = v; a.saveSettings(); renderSettingsKeepingPlace(); }, { labelledBy: 'l-ta' });
     const fx = s.fx;
@@ -462,9 +467,12 @@ export function mountSettings(root: HTMLElement, ctx: SettingsPorts, zoomBar?: P
   $('settings-zoom').addEventListener('click', () => zoomBar?.open(() => ctx.router.show('m-zoom'), () => {
     ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-zoom').focus();
   }));
-  $('settings-arrange').addEventListener('click', () => touchEditor?.open(() => ctx.router.show('m-touch'), () => {
-    ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-arrange').focus();
-  }));
+  $('settings-arrange').addEventListener('click', () => {
+    if (arrangeBlocked) { toast(t(arrangeBlocked)); return; }
+    touchEditor?.open(() => ctx.router.show('m-touch'), () => {
+      ctx.router.show('m-settings'); renderSettingsKeepingPlace(); $('settings-arrange').focus();
+    });
+  });
   $('settings-admin').addEventListener('click', () => { if (ctx.cloud?.admin.view.allowed) ctx.cloud?.admin.open(); });
   function openTab(next: SettingsTab): void {
     if (el.hidden || !tabs.includes(next)) return;

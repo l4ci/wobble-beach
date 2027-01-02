@@ -3,7 +3,8 @@ import { expect, test, type Locator, type Page } from '../support/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
-import { startMatch, openSettings, openPauseSettings } from './menu-entry';
+import { startMatch, openSettings, openPauseSettings, openPlay, openSetup, allowLocalModes } from './menu-entry';
+import { clickTile } from '../support/play-panel';
 
 const UPRIGHT = { width: 393, height: 851 }, SIDEWAYS = { width: 851, height: 393 };
 
@@ -138,14 +139,103 @@ test('stick mode "cross" arranges the cross, without a jump button @mobile', asy
   await near(copy(page, 'cross'), { x: 200, y: 500 });
 });
 
-test('with floating controls the entry is off and says why @mobile', async ({ page }) => {
-  await boot(page, { touchFixed: false });
+/** The button is off but answers: a tap says the reason that stands under it (#3326). */
+async function expectOff(page: Page, reason: string): Promise<void> {
+  const arrange = page.locator('#settings-arrange');
+  await expect(arrange).toHaveAttribute('aria-disabled', 'true');
+  await expect(arrange).toHaveCSS('opacity', '0.45');
+  await expect(page.locator('#settings-arrange-note')).toHaveText(reason);
+  // `force`: Playwright counts aria-disabled as not enabled, a finger does not.
+  await arrange.click({ force: true });
+  await expect(page.locator('#toast')).toContainText(reason);
+  await expect(page.locator('#m-touch')).toBeHidden();
+}
+
+for (const [name, settings, reason] of [
+  ['floating controls', { touchFixed: false }, 'Switch on “Fixed controls” first: floating controls appear where your thumb is.'],
+  ['auto-hide', { touchAutoHide: true }, 'Switch off “Auto-hide controls” first: hidden controls have no place to arrange.'],
+] as const) {
+  test(`with ${name} the entry is off and a tap says why @mobile`, async ({ page }) => {
+    await boot(page, settings);
+    await openSettings(page, 'input');
+    await expectOff(page, reason);
+  });
+}
+
+test('two people in a match switch the entry off, the home screen after it does not @mobile', async ({ page }) => {
+  await boot(page);
+  await page.setViewportSize({ width: 951, height: 669 });
+  await allowLocalModes(page);
+  await startMatch(page, '2p');
+  await openPauseSettings(page, 'input');
+  await expectOff(page, 'Not while two people are playing.');
+  await page.click('#m-settings-back');
+  await page.click('#p-main');
   await openSettings(page, 'input');
-  await expect(page.locator('#settings-arrange')).toBeDisabled();
-  // An off button that looks like the others reads as one that does nothing (#3326).
-  await expect(page.locator('#settings-arrange')).toHaveCSS('opacity', '0.45');
-  await expect(page.locator('#settings-arrange-note')).not.toBeEmpty();
+  await expect(page.locator('#settings-arrange')).toHaveAttribute('aria-disabled', 'false');
 });
+
+// The mode of the last card is stored: on the screens it says nothing about how many people are here (#3326).
+for (const after of ['going back home', 'a reload'] as const) {
+  test(`after choosing 1v1 and ${after} the editor opens from the home screen @mobile`, async ({ page }) => {
+    await boot(page);
+    await page.setViewportSize({ width: 951, height: 669 });
+    await allowLocalModes(page);
+    await openSetup(page, '2p');
+    await page.click('#m-back');
+    await page.click('#m-sub-back');
+    if (after === 'a reload') {
+      await page.reload();
+      await expectBooted(page);
+    }
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).mode)).toBe('2p');
+    await openSettings(page, 'input');
+    await expect(page.locator('#settings-arrange')).toHaveAttribute('aria-disabled', 'false');
+    await page.click('#settings-arrange');
+    await expect(page.locator('#m-touch')).toBeVisible();
+  });
+}
+
+for (const [mode, start] of [
+  ['a career match', async (page: Page) => {
+    await page.locator('#mode-career').click();
+    await page.locator('#m-career .career-opp[data-state="next"] button[data-career]').click();
+  }],
+  ['2v2 with one person', async (page: Page) => {
+    await clickTile(page, '#mode-team-solo');
+    await page.locator('#tm-go').click();
+  }],
+] as const) {
+  test(`${mode} leaves the entry on in its pause @mobile`, async ({ page }) => {
+    await boot(page);
+    await openPlay(page);
+    await start(page);
+    await expect(page.locator('#menu')).toHaveClass(/hidden/);
+    await openPauseSettings(page, 'input');
+    await expect(page.locator('#settings-arrange')).toHaveAttribute('aria-disabled', 'false');
+  });
+}
+
+for (const where of ['home', 'a paused match'] as const) {
+  test(`one system Back returns from the editor to the settings, from ${where} @mobile`, async ({ page }) => {
+    await boot(page);
+    if (where === 'home') await openSettings(page, 'input');
+    else { await startMatch(page); await openPauseSettings(page, 'input'); }
+    const arrange = page.locator('#settings-arrange');
+    // Twice, the second time out of Try: the history stays as it was.
+    for (const trying of [false, true]) {
+      await arrange.click();
+      if (trying) await page.click('#te-try');
+      await page.goBack();
+      await expect(page.locator('#m-touch')).toBeHidden();
+      await expect(arrange).toBeVisible();
+      await expect(arrange).toBeFocused();
+    }
+    await page.goBack();
+    await expect(page.locator('#m-settings')).toBeHidden();
+    await expect(page.locator(where === 'home' ? '#m-playbig' : '#p-resume')).toBeVisible();
+  });
+}
 
 for (const [shape, viewport, target] of [['upright', UPRIGHT, { x: 300, y: 500 }], ['sideways', SIDEWAYS, { x: 700, y: 200 }]] as const) {
   test(`from a paused match the editor opens ${shape}, returns to the settings and counts after Resume @mobile`, async ({ page }) => {

@@ -59,15 +59,15 @@ const editor: LibraryCase = {
 
 const settingsArrange: LibraryCase = {
   ...decl('settings-arrange'), title: 'Settings · Arrange controls', group: 'Screens', owners: ['m-settings'],
-  description: 'Input tab row that opens the controls editor: available for one player with fixed controls and auto-hide off, else disabled with the reason.',
+  description: 'Input tab row that opens the controls editor: available for one player with fixed controls and auto-hide off, else off: the reason stands under it and a tap says it.',
   sources: [{ file: 'src/ui/screens/settings.ts', symbol: 'mountSettings', selector: '#r-tc' }],
   capabilities: 'Real Settings screen on a touch device with a fixture port per state.',
   obligations: [],
   expectations: [
-    { state: 'ready', selector: '#settings-arrange:not(:disabled)' },
+    { state: 'ready', selector: '#settings-arrange[aria-disabled=false]' },
     { state: 'ready', selector: '#settings-arrange-note', text: () => t('screens.touchEditor.note') },
-    { state: 'blocked', selector: '#settings-arrange:disabled' },
-    { state: 'blocked', selector: '#settings-arrange-note', text: () => t('screens.touchEditor.blocked') },
+    { state: 'blocked', selector: '#settings-arrange[aria-disabled=true]' },
+    { state: 'blocked', selector: '#settings-arrange-note', text: () => t('screens.touchEditor.blocked.floating') },
   ],
   async mount(fixture) {
     const state = new URLSearchParams(location.search).get('state') ?? 'ready';
