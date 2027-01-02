@@ -58,7 +58,7 @@ export interface QuestPeriod {
    *  3: a daily or weekly list that holds a quest about the Bonus Run (#3100). */
   catalogueVersion: 1 | 2 | 3;
   quests: QuestInstance[];
-  /** Daily lists only: the receipt of the claimed bonus for all quests of the day (#3256). */
+  /** The receipt of the claimed bonus for all quests of the day (#3256) or of the week (#3320). */
   bonus?: string;
 }
 
