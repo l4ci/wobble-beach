@@ -350,12 +350,12 @@ const modeCases: LibraryCase[] = [
       { state: '2p', selector: '#mg-local > .modebtn[data-mode="2p"]:first-child:not(.on)', role: 'button', text: () => t('menu.mode.2p') },
       { state: '2v2', selector: '#mg-local > .modebtn[data-mode="2p"] + #mode-team.modebtn:not(.on)', role: 'button', text: () => t('menu.mode.2v2') },
       { state: '2v2', selector: '#mg-local #mode-team > .mode-flag', text: () => t('menu.mode.flagBeta') },
-      { state: 'tournament', selector: '#mg-local > .modebtn[data-mode="tournament"].on:last-child', role: 'button', text: () => t('menu.mode.tour') },
+      { state: 'tournament', selector: '#mg-local > #mode-team + .modebtn[data-mode="tournament"].on', role: 'button', text: () => t('menu.mode.tour') },
     ],
     mount: fixture => mountModes(fixture, {}, { last: 'tournament' }),
   },
   {
-    ...decl('mode-select-playtest'), title: 'PLAY panel · Playtest', group: 'Screens', description: `The fourth tab, there only while a playtest runs (#2982): a match against the bot, the two ways to play online among its players, and the card with the new moves. Vs Bot was played last and is yellow. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-playtest'), title: 'PLAY panel · Playtest', group: 'Screens', description: `The fourth tab, there only while a playtest runs (#2982): a match against the bot, the two ways to play online among its players, and under the three match cards a flat info card for the new moves (#3330). Vs Bot was played last and is yellow. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: ['A playtest that ends, and the way back from a match, a search and the card, are covered by tests/unit/ui/play-panel.test.ts and tests/visual/playtest.spec.ts.'], capabilities: 'Real mode-select factory over the real home screen; fixture playtest whose server pairs its players.',
     viewports: { phone: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } },
     expectations: [
@@ -364,7 +364,7 @@ const modeCases: LibraryCase[] = [
       { state: 'tab-playtest', selector: '#play-pt-bot.on:first-child', role: 'button', text: () => t('menu.mode.bot') },
       { state: 'tab-playtest', selector: '#play-pt-quick:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.quick') },
       { state: 'tab-playtest', selector: '#play-pt-friend:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.friend') },
-      { state: 'tab-playtest', selector: '#play-pt-moves:last-child', role: 'button', text: () => t('menu.mode.playtestMoves') },
+      { state: 'tab-playtest', selector: '#play-pt-friend + #play-pt-moves.movesinfo:last-child', role: 'button', text: () => t('menu.mode.playtestMoves') },
       { state: 'phone', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
       { state: 'landscape', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
     ],
@@ -534,10 +534,17 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }, { last: 'quick' }),
   },
   {
-    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · 1v1 and tournament locked', group: 'Screens', description: `A phone without a gamepad locks 1v1 and the tournament, which need two people (aria-disabled + .locked, dimmed, the same reason as title). 2v2 stays open: one person plays it with three bots. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · no local play', group: 'Screens', description: `A phone without a second input device cannot be shared (#3329): the Local tab shows one message with a picture in place of its three tiles, and the panel does not open on it. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',
-    expectations: [{ state: '2p-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'tournament-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="tournament"].locked[aria-disabled="true"]' }, { state: '2v2', selector: '#mg-local > #mode-team:not(.locked):not([aria-disabled="true"])', role: 'button' }],
-    mount: fixture => mountModes(fixture, { phone: true }, { last: '2p' }),
+    expectations: [
+      { state: 'local-message', selector: '#mg-local:not([hidden]) > #play-two-empty:not([hidden]) .empty-title', text: () => t('menu.mode.localEmpty') },
+      { state: 'local-message', selector: '#play-two-empty .play-two-text', text: () => t('menu.twoPlayerLock'), absent: '#mg-local > .modebtn:not([hidden])' },
+      { state: 'local-message', selector: '#play-two-empty .empty-scene[data-painted]' },
+    ],
+    mount: async fixture => {
+      await mountModes(fixture, { phone: true }, { last: '2p' });
+      document.getElementById('play-tab-two')!.click();   // the panel opens on Solo, never on a tab with nothing to play
+    },
   },
 ];
 

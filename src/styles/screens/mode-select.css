@@ -47,6 +47,23 @@
   .mode-flag{position:absolute;top:-11px;left:4px;box-sizing:border-box;max-width:calc(100% - 8px);height:16px;padding:0 6px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font-weight:700;font-size:var(--text-smallest);line-height:12px;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .mode-flag[hidden]{display:none}
 
+  /* Playtest (#3330): three cards that start a match in one row, and under them a flat info card over the whole width. */
+  #mg-playtest{--cols:3;--info-h:40px;row-gap:8px}
+  #mg-playtest>.modebtn{height:calc(100% - var(--info-h) - 8px)}
+  .movesinfo{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:var(--info-h);min-width:0;margin:0;padding:0 10px;border:2px solid var(--o-fill);border-radius:10px;background:var(--panel-light);color:var(--ink);font:inherit;font-size:var(--text-small);line-height:1.15;text-align:left;cursor:pointer}
+  @media (hover:hover){.movesinfo:hover{background:#fff}}
+  .movesinfo:active{transform:translateY(1px)}
+  .movesinfo-sign{display:grid;flex:none;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--o-fill);color:#fff;font-weight:700}
+  .movesinfo-name{font-weight:700}
+
+  /* No local mode here (#3329): the message takes the room of the tiles, so the panel keeps its height. Beside each other in one row of tiles. */
+  #play-two-empty{display:flex;width:100%;height:100%;min-height:0}
+  #play-two-empty[hidden]{display:none}
+  #play-two-empty>.empty-state{--u:.45px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-rows:auto auto;align-content:center;justify-items:center;column-gap:var(--space-4);row-gap:2px;align-items:center;margin:0}
+  #play-two-empty .empty-scene{grid-area:1 / 1 / -1 / 2}
+  #play-two-empty .empty-title{grid-area:1 / 2;align-self:end;margin:0;font-size:18px}
+  #play-two-empty .play-two-text{grid-area:2 / 2;align-self:start;font-size:var(--text-small);line-height:1.25;font-weight:700}
+
   /* The server cannot be reached: the reason and Try again stand over the closed tiles, inside the same height. */
   .oc-acts{position:absolute;inset:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--space-2) var(--space-3);box-sizing:border-box;width:max-content;max-width:min(100% - 24px,440px);height:max-content;margin:auto;padding:var(--space-3) var(--space-4);
     border:var(--edge-w) solid var(--edge);border-radius:16px;background:var(--panel-light)}
@@ -58,6 +75,8 @@
   /* An upright phone: two by two, five tiles three over two. */
   @media (max-width:600px) and (orientation:portrait){
     .play-board{--tile-h:92px;--rows:2;--cols:2;--gap:9px;--above-bar:24px;padding:18px 10px 14px}
+    #play-two-empty>.empty-state{display:flex;justify-content:center;gap:6px}
+    #play-two-empty .empty-title,#play-two-empty .play-two-text{align-self:center}
     :is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))){--cols:3}
   }
   /* Four tabs, while a playtest runs, stay in one row on the narrowest phones, so the panel keeps its height. */
@@ -67,6 +86,9 @@
   @media (max-height:500px), (max-width:900px) and (max-height:700px) and (orientation:landscape){
     .play-board{--tile-h:88px;--above-bar:18px;max-width:600px;padding:18px 12px 13px}
     .play-board .tabrow{margin-bottom:8px}
+    #mg-playtest{--info-h:28px;row-gap:6px}
+    #mg-playtest>.modebtn{height:calc(100% - var(--info-h) - 6px)}
+    #mg-playtest .mode-name{padding-block:3px 2px}
     .modebtn .mode-name{font-size:15px;padding:6px 5px 4px}
   }
   /* Five tiles in the width of a phone: smaller names, all of one size. */
