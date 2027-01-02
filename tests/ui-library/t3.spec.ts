@@ -365,10 +365,10 @@ for (const viewport of ['390x844', '844x390', '1280x800']) {
     await frame.locator('#pf-ach .achr:not(.locked) .ach-more small').first().evaluate(el => { el.textContent = 'Siegesserienmeisterschaftsnamemitsehrvielenbuchstaben '.repeat(3); });
     const bad = await frame.locator('#pf-ach .achr').evaluateAll(rows => rows.flatMap(row => {
       const r = row.getBoundingClientRect(), box = (sel: string) => row.querySelector(sel)!.getBoundingClientRect();
-      const txt = box('.ach-txt'), end = box('.ach-main > :last-child'), detail = row.querySelector<HTMLElement>('.ach-more > div');
+      const txt = box('.ach-txt'), end = box('.ach-main > :last-child'), detail = row.querySelector<HTMLElement>('.ach-more');
       const id = (row as HTMLElement).dataset.ach;
       const issues: string[] = [];
-      if (row.querySelector('.aic') && box('.aic').right > (detail ?? row.querySelector('.ach-txt')!).getBoundingClientRect().left + 0.5) issues.push(`${id}: icon overlaps text`);
+      if (row.querySelector('.aic') && box('.aic').right > box('.ach-txt').left + 0.5) issues.push(`${id}: icon overlaps text`);
       if (txt.right > end.left + 0.5) issues.push(`${id}: text overlaps the end of the row`);
       for (const text of [row.querySelector<HTMLElement>('.ach-txt'), detail]) if (text && text.scrollWidth > Math.ceil(text.getBoundingClientRect().width)) issues.push(`${id}: text overflows its column`);
       if (end.right > r.right || txt.bottom > r.bottom + 0.5 || (detail && detail.getBoundingClientRect().bottom > r.bottom + 0.5)) issues.push(`${id}: content leaves the row`);
