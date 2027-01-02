@@ -17,7 +17,7 @@ self.addEventListener('push', event => {
   }));
 });
 
-// Only these paths of the game open; the same list as src/app/push/tap.ts.
+// Only these paths of the game open; the places are PUSH_PLACES of packages/shared (compared by a unit test).
 const PATHS = /^\/(#push=((invite|ready|friends|goals|season|news|playtest)|tournament&room=[A-Za-z0-9_-]{1,64}))?$/;
 // Pages of the site beside the game.
 const OTHER_PAGES = /\/(privacy|datenschutz|imprint|impressum)(\/|$)/;

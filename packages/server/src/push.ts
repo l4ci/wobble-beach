@@ -1,5 +1,5 @@
 import { isCompleteLang, FALLBACK_LANG } from '@wobble/shared/languages';
-import { PUSH_REMINDERS, type PushPayload, type PushSwitch, type PushType } from '@wobble/shared';
+import { PUSH_REMINDERS, type PushPath, type PushPayload, type PushSwitch, type PushType } from '@wobble/shared';
 import { PUSH_COPY, PUSH_TEAM_INVITE } from './push-copy';
 import type { PushRow, PushStore } from './push-store';
 import type { PushSendOptions, SendPush } from './web-push';
@@ -37,7 +37,7 @@ const isReminder = (type: PushType): boolean => (PUSH_REMINDERS as readonly stri
 
 /** `name`: the other player. `url`: the relative address a tap opens. */
 /** `team`: an invite to two against two (#3248); the same type, switch and limits, other words. */
-export interface PushNote { type: PushType; name?: string; path: string; team?: boolean }
+export interface PushNote { type: PushType; name?: string; path: PushPath; team?: boolean }
 
 /** What the server knows of an open game. */
 export interface PushPresence { watching(accountId: string): boolean; inMatch(accountId: string): boolean }
