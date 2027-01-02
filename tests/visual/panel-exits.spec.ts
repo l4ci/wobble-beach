@@ -12,7 +12,10 @@ const snapshot = (page: Page) => page.evaluate((): Panel => {
   const panel = document.getElementById('cardwrap')!;
   return { ribbon: getComputedStyle(panel.querySelector('.ptitle')!).display, pad: getComputedStyle(panel).paddingTop, title: document.getElementById('m-title')!.textContent ?? '', height: panel.offsetHeight };
 });
-/** Records the panel in the frame its close starts in (after every microtask of the change, before the first paint). */
+/**
+ * Records the panel at the start of its close: after every microtask of the change, before any later task or frame. Not in a frame: the
+ * fixed clock of the boot makes `requestAnimationFrame` a timer, which on a busy machine can run after the 200 ms close has already ended.
+ */
 const watch = (page: Page) => page.evaluate(() => {
   const w = window as unknown as { __closed: unknown[] };
   w.__closed = [];
@@ -22,7 +25,8 @@ const watch = (page: Page) => page.evaluate(() => {
     const hadMark = (r: MutationRecord): boolean => (r.oldValue ?? '').includes('is-closing');
     if (!panel.classList.contains('is-closing') && !(records.some(hadMark) && records.some(r => !hadMark(r)))) return;
     const quick = !panel.classList.contains('is-closing');
-    requestAnimationFrame(() => w.__closed.push({ quick,
+    // Queued behind the other observers of this change (the one that keeps the ribbon title), so their work is in the reading.
+    queueMicrotask(() => w.__closed.push({ quick,
       ribbon: getComputedStyle(panel.querySelector('.ptitle')!).display, pad: getComputedStyle(panel).paddingTop, title: document.getElementById('m-title')!.textContent ?? '', height: panel.offsetHeight,
       inert: panel.inert, open: document.querySelectorAll('.cv:not([hidden])').length,
     }));
