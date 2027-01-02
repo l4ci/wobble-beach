@@ -4,6 +4,7 @@ import type { AccountUi } from '../contracts/account';
 import { applyI18n } from '../i18n-dom';
 import { rankLabel, type ModeRank } from './profile-rank';
 import { modeScene } from './mode-icons';
+import { playFlag } from './play-flag';
 
 /** One card action: hidden actions are not rendered, disabled ones stay visible. */
 export interface OnlineCardAction { readonly shown: boolean; readonly disabled: boolean }
@@ -98,7 +99,7 @@ export interface OnlineCardHandle { readonly el: HTMLElement; render(): void }
 const HTML = `<button type="button" class="modebtn" id="oc-quick">${modeScene('online')}<span class="mode-name" data-i18n="menu.online.quick" data-fit></span></button>
   <button type="button" class="modebtn" id="oc-ranked">${modeScene('ranked')}<span class="mode-tag" id="oc-ranked-place" data-fit hidden></span><span class="mode-name" id="oc-ranked-name" data-fit></span></button>
   <button type="button" class="modebtn" id="oc-friend">${modeScene('friend')}<span class="mode-name" data-i18n="menu.online.friend" data-fit></span></button>
-  <button type="button" class="modebtn" id="oc-team">${modeScene('2v2-room')}<span class="mode-tag" data-i18n="menu.online.2v2Tag" data-fit></span><span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span></button>
+  <button type="button" class="modebtn" id="oc-team">${modeScene('2v2-room')}<span class="mode-tag" data-i18n="menu.online.2v2Tag" data-fit></span><span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span>${playFlag('menu.mode.flagBeta')}</button>
   <button type="button" class="modebtn" id="oc-cup">${modeScene('cup')}<span class="mode-name" data-i18n="cup.title" data-fit></span></button>
   <div class="oc-acts">
     <p class="oc-status" id="oc-status" role="status" hidden></p>

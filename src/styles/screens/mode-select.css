@@ -41,6 +41,19 @@
   /* The one fact of a tile: the place on Ranked, the next opponent on Career. */
   .mode-tag{position:absolute;top:5px;right:5px;box-sizing:border-box;max-width:calc(100% - 10px);height:var(--badge-h);padding:0 8px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:#fff;font-weight:700;font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px);text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .mode-tag[hidden]{display:none}
+  /* The flag of a young mode (#3328, play-flag.ts): half above the card, and the picture starts below it. */
+  .modebtn:has(>.mode-flag:not([hidden])){overflow:visible}
+  .modebtn:has(>.mode-flag:not([hidden]))>.mode-scene{margin-top:6px;border-radius:10px 10px 0 0}
+  .mode-flag{position:absolute;top:-11px;left:4px;box-sizing:border-box;max-width:calc(100% - 8px);height:16px;padding:0 6px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font-weight:700;font-size:var(--text-smallest);line-height:12px;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+  .mode-flag[hidden]{display:none}
+
+  /* No local mode here (#3329): the message takes the room of the tiles, so the panel keeps its height. Beside each other in one row of tiles. */
+  #play-two-empty{display:flex;width:100%;height:100%;min-height:0}
+  #play-two-empty[hidden]{display:none}
+  #play-two-empty>.empty-state{--u:.45px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-rows:auto auto;align-content:center;justify-items:center;column-gap:var(--space-4);row-gap:2px;align-items:center;margin:0}
+  #play-two-empty .empty-scene{grid-area:1 / 1 / -1 / 2}
+  #play-two-empty .empty-title{grid-area:1 / 2;align-self:end;margin:0;font-size:18px}
+  #play-two-empty .play-two-text{grid-area:2 / 2;align-self:start;font-size:var(--text-small);line-height:1.25;font-weight:700}
 
   /* The server cannot be reached: the reason and Try again stand over the closed tiles, inside the same height. */
   .oc-acts{position:absolute;inset:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--space-2) var(--space-3);box-sizing:border-box;width:max-content;max-width:min(100% - 24px,440px);height:max-content;margin:auto;padding:var(--space-3) var(--space-4);
@@ -53,6 +66,8 @@
   /* An upright phone: two by two, five tiles three over two. */
   @media (max-width:600px) and (orientation:portrait){
     .play-board{--tile-h:92px;--rows:2;--cols:2;--gap:9px;--above-bar:24px;padding:18px 10px 14px}
+    #play-two-empty>.empty-state{display:flex;justify-content:center;gap:6px}
+    #play-two-empty .empty-title,#play-two-empty .play-two-text{align-self:center}
     :is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))){--cols:3}
   }
   /* Four tabs, while a playtest runs, stay in one row on the narrowest phones, so the panel keeps its height. */

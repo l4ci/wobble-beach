@@ -9,11 +9,14 @@ import type { GameMode } from '../../config/rules';
 import { STRIP_TOP } from '../../config/touch-layout';
 import { PLAY_TABS, tabOfTile, type PlayTab, type PlayTile } from '../../config/play-tiles';
 import { lastPlayTile, needsTwoPeople } from '../../profile/play-history';
+import { careerState } from '../../profile/career';
+import { runPlayed } from '../../data/run-wins';
+import { playFlag } from '../components/play-flag';
 import type { ModeSceneId, SceneLook } from '../../render/mode-scenes';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
 import { toast } from '../components/toast';
-import { describeLock } from '../components/lock-reason';
+import { emptyKey, emptyState, paintEmptyStates } from '../components/empty-state';
 import { twoPlayerLock } from '../device-lock';
 import { applyI18n } from '../i18n-dom';
 import type { PlaytestPorts } from '../contracts/playtest';
@@ -29,7 +32,7 @@ import { CAREER_LOOK_COLOR, careerEntry, type CareerPorts } from './career-model
 
 /** One tile: picture and name (two lines at most; `data-fit` shrinks a longer translation). The one-line subtitle is the tile's title (a tile that can be locked has the reason as its title then: set in render, so a language apply does not overwrite it). */
 const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
-  `<button type="button" class="modebtn" data-mode="${mode}"${mode === 'bots' ? ` data-i18n-title="${sub}"` : ''}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
+  `<button type="button" class="modebtn" data-mode="${mode}"${mode === 'bot' ? '' : ` data-i18n-title="${sub}"`}>${modeScene(mode)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
 /**
  * The career tile (#1725, #1818) has the next opponent in its picture and that opponent's name as its tag. It opens the career screen, never a
@@ -38,10 +41,10 @@ const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
 const careerEntryHtml = `<button type="button" class="modebtn" id="mode-career">${modeScene('career')}<span class="mode-tag" id="mode-career-next" data-fit></span><span class="mode-name" data-i18n="screens.career.title" data-fit></span></button>`;
 
 /** The Bonus Run (#2976): opens its card. Purist keeps it. */
-const runEntryHtml = `<button type="button" class="modebtn" id="mode-run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span></button>`;
+const runEntryHtml = `<button type="button" class="modebtn" id="mode-run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span>${playFlag('menu.mode.flagNew')}</button>`;
 
-/** Two against two on one device (#3000): opens its set-up, from Solo with one person and three bots. A phone plays it with bots, so it has no lock. */
-const teamEntry = (id: string, scene: ModeSceneId, sub: TextKey) => `<button type="button" class="modebtn" id="${id}" data-i18n-title="${sub}">${modeScene(scene)}<span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span></button>`;
+/** Two against two on one device (#3000): opens its set-up, from Solo with one person and three bots. The Solo tile has no device lock. */
+const teamEntry = (id: string, scene: ModeSceneId, sub: TextKey) => `<button type="button" class="modebtn" id="${id}" data-i18n-title="${sub}">${modeScene(scene)}<span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span>${playFlag('menu.mode.flagBeta')}</button>`;
 
 /** A tile of the running playtest (#2982). */
 const playtestTile = (id: string, scene: ModeSceneId, name: TextKey) =>
@@ -74,10 +77,9 @@ const HTML = `<div id="m-sub" class="xhost menu-style" hidden>
       <div id="play-tabs"></div>
       ${tabPanel('online', '')}
       ${tabPanel('solo', `${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${careerEntryHtml}${runEntryHtml}${teamEntry('mode-team-solo', '2v2-solo', 'menu.mode.2v2SoloSub')}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}`)}
-      ${tabPanel('two', `${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${teamEntry('mode-team', '2v2', 'menu.mode.2v2Sub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}`)}
+      ${tabPanel('two', `${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${teamEntry('mode-team', '2v2', 'menu.mode.2v2Sub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}<div id="play-two-empty" hidden></div>`)}
       ${tabPanel('playtest', `${playtestTile('bot', 'bot', 'menu.mode.bot')}${playtestTile('quick', 'online', 'menu.online.quick')}${playtestTile('friend', 'friend', 'menu.online.friend')}${playtestTile('moves', 'spike', 'menu.mode.playtestMoves')}`)}
     </div>
-    <span class="sr-only" id="m-sub-2p-reason"></span>
   </div>`;
 
 export const MODE_SELECT_DEF: ScreenDef = screenDef('m-sub');
@@ -234,6 +236,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   run.addEventListener('click', () => { const reason = bonusRunReason(ctx.openMatch); if (reason) { toast(reason); return; } returnFocus('mode-run'); ctx.bonusRun?.open(); });
   function renderRun(): void {
     run.hidden = !ctx.bonusRun;
+    run.querySelector<HTMLElement>('.mode-flag')!.hidden = runPlayed(s.profile ? s.stats[s.profile.id] : undefined);
     if (ctx.bonusRun) lock(run, bonusRunReason(ctx.openMatch), '');
   }
   const career = $('mode-career'), careerNext = $('mode-career-next');
@@ -244,7 +247,10 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   function renderCareer(): void {
     career.hidden = !ctx.career || !ctx.query.features.career;
     if (career.hidden) { careerLook = null; return; }
-    const p = s.profile, { name, label, thumb } = careerEntry(p ? s.stats[p.id]?.careerStep ?? 0 : 0);
+    const p = s.profile, step = p ? s.stats[p.id]?.careerStep ?? 0 : 0, { name, label, thumb } = careerEntry(step);
+    // A complete career has nothing left to play: its card moves behind the others (#3328), in the markup, so focus follows.
+    const before = careerState(step).complete ? null : run;
+    if (career.nextElementSibling !== before) $('mg-solo').insertBefore(career, before);
     careerNext.textContent = name;
     lock(career, openMatchReason(ctx.openMatch), label);
     career.setAttribute('aria-label', `${t('screens.career.title')}, ${label}`);
@@ -286,7 +292,12 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   $('m-sub-back').addEventListener('click', () => ctx.home.to('m-step1'));
   /** The open tab and the yellow mode. A mode that is hidden here gives its place to the first one of its tab. */
   function renderTabs(): void {
-    if (closed) { chosen = lastPlayTile(s) ?? 'career'; tab = tabOfTile(chosen); }
+    if (closed) {
+      chosen = lastPlayTile(s) ?? 'career';
+      // Not on a tab that holds nothing to play here (#3329): the same sport with bots, or the start of a new player.
+      if (tabOfTile(chosen) === 'two' && tileEl(chosen).hidden) chosen = chosen === '2v2' ? '2v2-solo' : 'career';
+      tab = tabOfTile(chosen);
+    }
     if (!ctx.playtest) {   // it ended, also after the last match or while its tab was open
       if (tabOfTile(chosen) === 'playtest') chosen = 'career';
       if (tab === 'playtest') tab = 'solo';
@@ -302,17 +313,27 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
       }
     }
   }
-  /** Re-evaluate the lock state of the 1v1 and tournament tiles on every open (keyboard, rotation, gamepad). */
+  /** What the message of the Local tab was last drawn from. */
+  let twoDrawn = '';
+  /** Where two people cannot play on one device (#79, #3329), a message stands in place of the Local tiles. */
+  function renderLocal(): void {
+    const { reason } = twoPlayerLock(ctx.deviceEnv()), empty = $('play-two-empty');
+    const focused = PLAY_TABS.two.some(name => tileEl(name) === document.activeElement);
+    for (const name of PLAY_TABS.two) tileEl(name).hidden = reason !== null;
+    empty.hidden = reason === null;
+    const html = reason === null ? '' : emptyState({ scene: 'castle', title: t('menu.mode.localEmpty'), text: reason, textClass: 'play-two-text' });
+    const key = reason === null ? '' : emptyKey(html, s.profile, ctx.query.features.skins);
+    if (key !== twoDrawn) { twoDrawn = key; empty.innerHTML = html; if (reason !== null) paintEmptyStates(empty, s.profile, ctx.query.features.skins); }
+    // A controller that leaves takes the focused tile with it: the tab keeps the focus in the panel.
+    if (focused && reason !== null) $('play-tab-two').focus();
+  }
+  /** Every open and every change of the devices (keyboard, pointer, gamepad) runs it. */
   function render(): void {
     renderRun();
     onlineCard.render();
     renderCareer();
     renderPlaytest();
-    const { reason } = twoPlayerLock(ctx.deviceEnv());
-    for (const [id, sub] of [['2p', 'menu.mode.2pSub'], ['tournament', 'menu.mode.tourSub']] as const) {
-      lock(tileEl(id), reason, t(sub));
-      describeLock(tileEl(id), $('m-sub-2p-reason'), reason);
-    }
+    renderLocal();
     lock(tileEl('bot'), openMatchReason(ctx.openMatch), t('menu.mode.botSub'));
     renderTabs();
     if (ctx.router.visible() === 'm-sub') paint();

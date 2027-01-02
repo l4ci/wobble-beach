@@ -61,9 +61,9 @@ export interface ScreenOptions {
   friends?: FriendsView;
   /** A playtest runs and every news post is read, so only its entry is unread (#3082). */
   playtest?: boolean;
-  /** Seasons of the day (#2950) and the hours left of each. */
+  /** Seasons of the day (#2950) and the hours left: of each, or one number per season in the same order. */
   seasons?: readonly SeasonId[];
-  seasonHours?: number;
+  seasonHours?: number | readonly number[];
   /** The invite port (#1703): `view()` returns this object; `refresh()` emits `referrals.refresh`, `freshen()` (#2524) `referrals.freshen`; neither changes it. */
   referral?: ReferralView;
   /** The weekly event port with a pinned clock: the home shows the event chip (#1126). */
@@ -299,7 +299,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     cloudOf(ctx).referrals = { view: () => view, refresh: async () => emit('referrals.refresh'), freshen: async () => emit('referrals.freshen') };
   }
   const { seasons, seasonHours = 0 } = options;
-  if (seasons) Object.assign(ctx.query, { itemSeasons: () => seasons, itemSeasonRemaining: () => seasonHours * 3_600_000 });
+  if (seasons) Object.assign(ctx.query, { itemSeasons: () => seasons, itemSeasonRemaining: (id: SeasonId) => (typeof seasonHours === 'number' ? seasonHours : seasonHours[seasons.indexOf(id)] ?? 0) * 3_600_000 });
   if (options.weeklyEvent) {
     const clock = Date.parse('2026-11-12T12:00:00Z');
     ctx.weeklyEvent = weeklyEventPorts(fixture, () => clock);

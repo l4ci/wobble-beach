@@ -4,6 +4,7 @@ import type { RunRules } from '../../../src/config/run-bonuses';
 import { ACH_TIERS, achReported, achTierGold } from '../../../src/data/achievement-tiers';
 import { settleVerified, type VerifiedFacts } from '../../../src/profile/canonical-match';
 import { newProfileStats } from '../../../src/profile/model';
+import { runPlayed } from '../../../src/data/run-wins';
 import { recordRunBest } from '../../../src/profile/stats';
 import type { ProfileStats } from '../../../src/config/types';
 import { FULL_SETS } from '../sim/support/strength-run';
@@ -101,6 +102,12 @@ describe('the achievement for won run matches (#3101)', () => {
       expect(value(st)).toBe(6 + step);
     }
     expect(st.runBest).toBe(7);
+  });
+  it('marks a run as played from its first match, also one lost without a win (#3328)', () => {
+    const st = newProfileStats();
+    expect(runPlayed(st)).toBe(false);
+    play(st, 1, facts(0, 5));
+    expect([st.secret.runwins, st.runBest, runPlayed(st)]).toEqual([undefined, undefined, true]);
   });
   it('shows the best run when a merge of two devices kept a smaller count, and still adds a win to that count', () => {
     const st = newProfileStats(); st.runBest = 6; st.secret = { ...st.secret, runwins: 1 };

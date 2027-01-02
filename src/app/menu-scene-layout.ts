@@ -2,7 +2,7 @@ import { cameraTransform, homeTarget, HOME_BLOB_X, type HomeViewport, type Wardr
 import { needsRoomBeside } from '../ui/home-arrangement';
 import { createCodeLoader } from '../ui/late-code';
 import { screenMeta, type ScreenId } from '../config/screens';
-import { signpostPlacement, type SignpostPlacement } from '../render/menu-signpost';
+import { signpostPlacement, umbrellaRects, type SignpostPlacement } from '../render/menu-signpost';
 import { homeBallPlacement, restingMenuBall, type MenuBallPlacement, type Rect } from '../render/menu-ball';
 
 /** Where the figure button lies on the canvas; `main-menu.ts` loads what the button does. */
@@ -143,12 +143,31 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const heir = element(next ? '#m-sign-event' : '#m-event');
     (heir && !heir.hidden ? heir : element('#m-playbig'))?.focus();
   }
+  /** The bottom edges of all season flags that stand, also of those that had no room before. */
+  function readFlags(m: { left: number; top: number }): number[] {
+    const host = element('#m-step1 .week-flags'), room = host?.dataset.room;
+    if (!host) return [];
+    delete host.dataset.room;
+    const bottoms = [...host.children].map(flag => rect(flag, m)).filter(boxed).map(r => r.bottom);
+    if (room) host.dataset.room = room;
+    return bottoms;
+  }
+  /** The lower season flags go where they would lie on the umbrella (#3309); the first one always stands. Says whether the number changed. */
+  function fitFlags(bottoms: readonly number[], stage: HomeViewport): boolean {
+    const host = element('#m-step1 .week-flags');
+    if (!host || !bottoms.length) return false;
+    const view = cameraTransform(stage.width, stage.height, homeTarget(HOME_BLOB_X, stage)), end = umbrellaRects(stage.width, view)[0].top;
+    const fit = Math.max(1, bottoms.filter(bottom => bottom <= end).length), room = fit < bottoms.length ? String(fit) : undefined;
+    if (host.dataset.room === room) return false;
+    if (room) host.dataset.room = room; else delete host.dataset.room;
+    return true;
+  }
   /** The free stage of the Lobby home: below the logo and the top bar, above the box of the row with the event and Again, whose height does not depend on its buttons (#1126, #3080). */
   function homeViewport(): HomeViewport {
     const m = metrics();
     if (homeStage?.width === m.width && homeStage.height === m.height) return homeStage;
     const brand = element('#m-brand .menu-brand'), quick = element('#m-step1 .home-quick'), root = element('#menu')!;
-    const read = () => withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m), sign: readSign(root, m) })));
+    const read = () => withHomeLayout(() => settled(root, () => ({ brand: brand && rect(brand, m), quick: quick && rect(quick, m), flags: readFlags(m), sign: readSign(root, m) })));
     const k = menuScale();   // the rects are in window pixels, laid out `cur` times larger than at factor 1
     // A window back at factor 1 drops the inner factor before the read: the rects below are then the final ones, and the camera aims once.
     if (k <= 1 && homeKPublished) { publishHomeK(null); homeKPublished = false; }
@@ -165,6 +184,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const top = Math.max(boxed(rects.brand) ? rects.brand.bottom : 0, 0) + 4;
     const bottom = boxed(rects.quick) ? rects.quick.top - 8 : m.height * 0.7;
     const free: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
+    if (fitFlags(rects.flags, free)) ({ value: rects, probed } = read());   // the signpost may use the room of a flag that went
     placeSign(rects.sign, free);
     const figure = document.querySelector<HTMLElement>('#m-figure');
     if (figure) void figurePlace.use(m => m.placeFigure(figure, free, root, menuScale(), rects.quick));

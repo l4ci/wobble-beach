@@ -58,6 +58,9 @@ export const ctxMenu = {
   // mode selection
   'menu.mode.playtest': 'Wide entry above the posts in the news, title of the card it opens, and last tab of the PLAY panel: a test of new game mechanics with the players. A name; keep "Playtest" where it is understood. Keep under 14 characters.',
   'menu.mode.playtestSub': 'Line beside the Playtest entry: what is tested now. A "move" is something a player does in a match. Keep under 34 characters.',
+  'menu.mode.flagBeta': 'Tiny flag on the edge of a 2v2 card of the PLAY panel: this mode is still young (a beta version). Keep under 8 characters.',
+  'menu.mode.flagNew': 'Tiny flag on the edge of the Bonus Run card of the PLAY panel, until the first run: this mode is new to the player. Keep under 8 characters.',
+  'menu.mode.localEmpty': 'Heading of the message in the Local tab of the PLAY panel on a phone where two people cannot play on one device; the line below says what is needed. Keep under 20 characters.',
   'menu.mode.playtestMoves': 'Tile in the Playtest tab of the PLAY panel, beside Vs Bot, Quick match and Invite a friend: opens the card that explains the new moves and takes the rating. The same word for "move" as menu.mode.playtestSub. Keep under 18 characters.',
   'menu.mode.groupSolo': 'Tab of the PLAY panel over the modes for one player (against a bot, career, Bonus Run, bot vs bot). Keep under 12 characters.',
   'menu.mode.groupLocal': 'Tab of the PLAY panel over the modes on one device (1v1, 2v2, tournament). It names where you play. Keep under 14 characters.',

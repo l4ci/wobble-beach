@@ -211,13 +211,22 @@ const homeCases: LibraryCase[] = [
   // Half a day off a whole number of days: the count is the same at every time of the day.
   ...([['home-holiday', 'Home · holiday', 'christmas', 9, 'holiday-flag'], ['home-winter', 'Home · winter', 'winter', 60, 'winter-flag'],
     ['home-spring', 'Home · spring', 'spring', 92, 'spring-flag'], ['home-summer', 'Home · summer', 'summer', 45, 'summer-flag'], ['home-autumn', 'Home · autumn', 'autumn', 9, 'autumn-flag']] as const).map(([id, title, season, days, state]) =>
-    home(id, title, 'The flag of a holiday (#3142) or of one of the four long seasons (#3143): the flag of a theme week with the ball of the season, its name and the days that are left. Of two that run at once it shows the one that ends first.',
+    home(id, title, 'The flag of a holiday (#3142) or of one of the four long seasons (#3143): the flag of a theme week with the ball of the season, its name and the days that are left. It comes out of the left border of the window.',
       { profile: true, weeklyEvent: true, seasons: [season], seasonHours: days * 24 - 12 }, [
         { state, selector: `#m-week:not([hidden])[data-week="${season}"] img[src^="data:"]` },
         { state: 'days-left', selector: '#m-week-end', text: () => t('menu.week.daysLeft', { n: days }) },
       ], false, true)),
+  // #3309: one flag for each running season. They come in any order; the one that ends first is on top.
+  ...([['home-two-seasons', 'Home · two seasons', ['spring', 'weekFairy'], [900, 80], ['weekFairy', 'spring'], 'two-flags'],
+    ['home-three-seasons', 'Home · three seasons', ['newYear', 'winter', 'christmas'], [324, 1548, 12], ['christmas', 'newYear', 'winter'], 'three-flags']] as const).map(([id, title, seasons, seasonHours, shown, state]) => ({
+    ...home(id, title, 'Each running season has a flag at the left border, at most three. The one that ends first is on top and large; the others show the ball and the name, on an upright phone only the ball. In a window without room above the umbrella the lower ones go.',
+      { profile: true, weeklyEvent: true, seasons, seasonHours }, [
+        ...shown.map((season, at) => ({ state, selector: `#m-week${at ? `-${at + 1}` : ''}:not([hidden])[data-week="${season}"] img[src^="data:"]` })),
+      ], false, true),
+    viewports: { [state]: { width: 1280, height: 800 } },
+  })),
   ...([['home-theme-week', 'Home · theme week', 80], ['home-theme-week-last-day', 'Home · theme week, last day', 9]] as const).map(([id, title, hours]) =>
-    home(id, title, 'The violet flag under the profile chip in a theme week (#2950): the ball of the week, its name and its end in words. It opens the wardrobe at the week. Below 390 px width or 375 px height it shows only the ball. It hides in Purist, without a profile, and while the notice of a match in progress takes its place.',
+    home(id, title, 'The violet flag at the left border in a theme week (#2950): the ball of the week, its name and its end in words. It opens the wardrobe at the week. Below 390 px width or 375 px height it shows only the ball. It hides in Purist, without a profile, and while the notice of a match in progress takes its place.',
       { profile: true, weeklyEvent: true, seasons: ['weekFairy'], seasonHours: hours }, id === 'home-theme-week'
         ? [{ state: 'week-flag', selector: '#m-week:not([hidden])[data-week="weekFairy"] img[src^="data:"]' }, { state: 'until-sunday', selector: '#m-week-end', text: () => t('menu.week.until') }]
         : [{ state: 'last-day', selector: '#m-week-end', text: () => t('menu.week.lastDay') }], false, true)),
@@ -324,7 +333,9 @@ const modeCases: LibraryCase[] = [
       { state: 'career', selector: '#mg-solo > .modebtn[data-mode="bot"] + #mode-career.on[aria-current="true"]:not([hidden]) > .mode-tag', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
       { state: 'run', selector: '#mode-career + #mode-run:not([hidden]) > .mode-name', text: () => t('menu.mode.run') },
+      { state: 'run', selector: '#mode-run > .mode-flag:not([hidden])', text: () => t('menu.mode.flagNew') },
       { state: '2v2', selector: '#mode-run + #mode-team-solo.modebtn > .mode-scene[data-ready]' },
+      { state: '2v2', selector: '#mode-team-solo > .mode-flag', text: () => t('menu.mode.flagBeta') },
       { state: '2v2', selector: '#mode-team-solo', role: 'button', text: () => t('menu.mode.2v2') },
       { state: 'bots', selector: '#mode-team-solo + .modebtn[data-mode="bots"]:last-child', role: 'button', text: () => t('menu.mode.bots') },
     ],
@@ -338,7 +349,8 @@ const modeCases: LibraryCase[] = [
       { state: 'tab-two', selector: '#play-tab-two[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.groupLocal') },
       { state: '2p', selector: '#mg-local > .modebtn[data-mode="2p"]:first-child:not(.on)', role: 'button', text: () => t('menu.mode.2p') },
       { state: '2v2', selector: '#mg-local > .modebtn[data-mode="2p"] + #mode-team.modebtn:not(.on)', role: 'button', text: () => t('menu.mode.2v2') },
-      { state: 'tournament', selector: '#mg-local > .modebtn[data-mode="tournament"].on:last-child', role: 'button', text: () => t('menu.mode.tour') },
+      { state: '2v2', selector: '#mg-local #mode-team > .mode-flag', text: () => t('menu.mode.flagBeta') },
+      { state: 'tournament', selector: '#mg-local > #mode-team + .modebtn[data-mode="tournament"].on', role: 'button', text: () => t('menu.mode.tour') },
     ],
     mount: fixture => mountModes(fixture, {}, { last: 'tournament' }),
   },
@@ -382,6 +394,7 @@ const modeCases: LibraryCase[] = [
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture profile at career step 20, emitting career port.',
     expectations: [
       { state: 'career-complete', selector: '#mode-career #mode-career-next', text: () => t('screens.career.entryDone') },
+      { state: 'career-complete', selector: '#mg-solo > .modebtn[data-mode="bot"] + #mode-run + #mode-team-solo + .modebtn[data-mode="bots"] + #mode-career:last-child' },
       { state: 'career-complete', selector: `#mode-career > .mode-scene[data-drawn="career ${lastBoss.skin.parts[0]}"][data-ready]` },
     ],
     mount: fixture => mountModes(fixture, { profile: true }, { careerStep: CAREER_OPPONENTS.length }),
@@ -419,6 +432,7 @@ const modeCases: LibraryCase[] = [
       { state: 'default', selector: '#mg-online #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
       { state: 'default', selector: '#oc-quick.modebtn + #oc-ranked.modebtn + #oc-friend.modebtn + #oc-team.modebtn + #oc-cup.modebtn > .mode-scene[aria-hidden="true"][data-ready]' },
       { state: 'default', selector: '#mg-online #oc-team:enabled', role: 'button', text: () => t('menu.mode.2v2') },
+      { state: 'default', selector: '#mg-online #oc-team > .mode-flag', text: () => t('menu.mode.flagBeta') },
       { state: 'default', selector: '#mg-online #oc-cup:enabled', role: 'button', text: () => t('cup.title') },
       // Without a place Ranked shows only its name; the leaderboard link is gone from the card.
       { state: 'default', selector: '#oc-ranked #oc-ranked-place[hidden]', absent: '#mg-online #oc-leaderboard, #mg-online .oc-link, #oc-ranked-place:not([hidden])' },
@@ -520,10 +534,17 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, { account: 'signed-in', online: { conn: { phase: 'waiting', quick: true } } }, { last: 'quick' }),
   },
   {
-    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · 1v1 and tournament locked', group: 'Screens', description: `A phone without a gamepad locks 1v1 and the tournament, which need two people (aria-disabled + .locked, dimmed, the same reason as title). 2v2 stays open: one person plays it with three bots. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-two-player-locked'), title: 'PLAY panel · no local play', group: 'Screens', description: `A phone without a second input device cannot be shared (#3329): the Local tab shows one message with a picture in place of its three tiles, and the panel does not open on it. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: [], capabilities: 'Fixture device facts: coarse pointer only, 390 px short side, no gamepad.',
-    expectations: [{ state: '2p-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="2p"].locked[aria-disabled="true"]' }, { state: 'tournament-locked', selector: '#mg-local:not([hidden]) > button.modebtn[data-mode="tournament"].locked[aria-disabled="true"]' }, { state: '2v2', selector: '#mg-local > #mode-team:not(.locked):not([aria-disabled="true"])', role: 'button' }],
-    mount: fixture => mountModes(fixture, { phone: true }, { last: '2p' }),
+    expectations: [
+      { state: 'local-message', selector: '#mg-local:not([hidden]) > #play-two-empty:not([hidden]) .empty-title', text: () => t('menu.mode.localEmpty') },
+      { state: 'local-message', selector: '#play-two-empty .play-two-text', text: () => t('menu.twoPlayerLock'), absent: '#mg-local > .modebtn:not([hidden])' },
+      { state: 'local-message', selector: '#play-two-empty .empty-scene[data-painted]' },
+    ],
+    mount: async fixture => {
+      await mountModes(fixture, { phone: true }, { last: '2p' });
+      document.getElementById('play-tab-two')!.click();   // the panel opens on Solo, never on a tab with nothing to play
+    },
   },
 ];
 

@@ -42,6 +42,6 @@ describe('what gives way on the home screen (#3294)', () => {
     expect([mayCome('hint'), mayCome('flag')], 'the hint waits for the panel alone, the flag for nothing').toEqual([true, true]);
   });
   it('the signpost keeps clear of everything around it but the account hint', () => {
-    expect(needsRoomBeside('sign')).toEqual(['#m-step1 .home-top', '#m-step1 .week-flag', '#m-step1 > .open-match', '#m-step1 .home-quick', '#m-step1 .home-nav', '#m-purist']);
+    expect(needsRoomBeside('sign')).toEqual(['#m-step1 .home-top', '#m-step1 .week-flags', '#m-step1 > .open-match', '#m-step1 .home-quick', '#m-step1 .home-nav', '#m-purist']);
   });
 });
