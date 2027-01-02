@@ -53,7 +53,7 @@ Run `pnpm ui:library` to browse screens and components. Use **Assets** for artwo
 
 ## First-load budget
 
-`node scripts/check-size-budget.mjs` checks an existing production build in `dist-cloud/` (`pnpm build:cloud`); `--dist <folder>` selects another build. It measures the form players download: the build with `VITE_API_ORIGIN=/api`, as the deployed image has it. The account code makes its first load about 20 KB larger than a plain `pnpm build`, so the check rejects a build without that address, and test builds with `WB_DEBUG_HOOK=1`. The gate checks immediately after its isolated production build, without rebuilding. `pnpm check` checks the production build of `tests/unit/build/debug-hook-flag.test.ts`.
+`node scripts/check-size-budget.mjs` checks an existing production build in `dist-cloud/` (`pnpm build:cloud`); `--dist <folder>` selects another build. It measures the form players download: the build with `VITE_API_ORIGIN=/api`, as the deployed image has it. The account code makes its first load about 20 KB larger than a plain `pnpm build`, so the check rejects a build without that address, and test builds with `WB_DEBUG_HOOK=1`. `pnpm check:size` is the one command for the production build and this limit: it builds that form into `tests/visual/__out__/prod-dist/` and checks it, leaving `dist/` and `dist-cloud/` as they are. `pnpm check` runs it, and the gate runs `pnpm check`.
 
 The build writes `.vite/first-load.json` from the import graph. The check splits what a visitor loads into six stages. Each stage has one limit in `build/first-load-budget.json` (`stages.<stage>.gzipBytes`, bytes, not KiB), and every row of the stage must stay under it:
 

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
-import { BROWSER, GATE_STEPS, PORT_BLOCKS, PORT_SPAN, PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, gateGroups, portPlan, selectSteps, serialOrder, smallTierGaps, scheduleGate, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
+import { BROWSER, GATE_STEPS, PORT_BLOCKS, PORT_SPAN, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, gateGroups, portPlan, selectSteps, serialOrder, smallTierGaps, scheduleGate, summaryLines, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
 import { PATH_RULES, specsImporting } from '../../../scripts/affected-specs-lib.mjs';
 import { readTestModules } from '../../../scripts/affected-specs-files.mjs';
 import { KEEP_NAMES } from '../../../scripts/gate-keep.mjs';
@@ -54,7 +54,7 @@ describe('the step table', () => {
 
 describe('gateGroups', () => {
   const scripts: Record<string, string> = {
-    check: 'pnpm typecheck && pnpm build && pnpm test', 'test:visual': 'pnpm build:test && playwright test', 'test:engines': 'pnpm build:cloud:test && playwright test -c e',
+    check: 'pnpm typecheck && pnpm test', 'test:visual': 'pnpm build:test && playwright test', 'test:engines': 'pnpm build:cloud:test && playwright test -c e',
     'check:ui-library': 'x', 'test:ui-library': 'x', 'test:accounts': 'x', 'test:assets': 'x', 'test:deploy': 'x',
   };
   const script = (name: string) => { const s = scripts[name]; if (!s) throw new Error(`gone: ${name}`); return s; };
@@ -66,8 +66,8 @@ describe('gateGroups', () => {
       { name: 'build-cloud', commands: ['pnpm build:cloud:test'], needs: [], after: [], env: {} },
       { name: 'visual', commands: ['playwright test'], needs: ['build-dist', 'build-cloud'], after: [], env: { PORT: '4173' } },
       { name: 'engines', commands: ['playwright test -c e'], needs: ['build-dist', 'build-cloud'], after: [], env: { PORT: '4178' } },
-      { name: 'check', commands: ['pnpm typecheck', `VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'pnpm test'], needs: [], after: [], env: {} },
-      { name: 'ui-library', commands: ['pnpm check:ui-library', 'pnpm test:ui-library'], needs: [], after: [], env: { PORT: '4183' } },
+      { name: 'check', commands: ['pnpm check'], needs: [], after: [], env: {} },
+      { name: 'ui-library', commands: ['pnpm test:ui-library'], needs: [], after: [], env: { PORT: '4183' } },
       { name: 'accounts', commands: ['pnpm test:accounts'], needs: [], after: [], env: { PORT: '4188' } },
       { name: 'assets', commands: ['pnpm test:assets'], needs: [], after: [], env: { ROTA_PORT_BASE: '4189' } },
       { name: 'deploy', commands: ['pnpm test:deploy'], needs: ['build-dist'], after: ['accounts'], env: { PORT: '4188' } },
@@ -207,23 +207,16 @@ describe('script chains', () => {
     expect(withoutSharedBuilds(scripts['test:visual'])).toContain('playwright test');
   });
 
-  it('keeps the production build of check, written outside dist', () => {
+  it('runs `pnpm check` with its library check and size check as they are, each once per gate', () => {
     const scripts = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).scripts as Record<string, string>;
-    expect(withIsolatedProductionBuild('pnpm build && pnpm build:cloud:test && playwright test'))
-      .toEqual([`VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'playwright test']);
-    const check = withIsolatedProductionBuild(scripts.check);
-    expect(check).toContain(`VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`);
+    const check = chainOf(scripts.check!);
+    expect(check).toEqual(expect.arrayContaining(['pnpm check:ui-library', 'pnpm check:size']));
     expect(check.filter(c => SHARED_BUILDS.includes(c))).toEqual([]);
-    expect(PRODUCTION_BUILD_DIR).not.toMatch(/^dist/);
-  });
-
-  it('checks the size budget immediately after the existing production build', () => {
-    expect(withIsolatedProductionBuild('pnpm test && pnpm build && pnpm lint')).toEqual([
-      'pnpm test',
-      `VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`,
-      `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`,
-      'pnpm lint',
-    ]);
+    expect(scripts['check:size']).toMatch(/^VITE_API_ORIGIN=\/api vite build --outDir (\S+) && node scripts\/check-size-budget\.mjs --dist \1$/);
+    expect(scripts['check:size']).not.toMatch(/--outDir dist/);
+    const commands = gateGroups(STEPS, name => scripts[name]!, null).flatMap(g => g.commands);
+    expect(commands.filter(c => c === 'pnpm check')).toHaveLength(1);
+    expect(commands).not.toContain('pnpm check:ui-library');
   });
 });
 
