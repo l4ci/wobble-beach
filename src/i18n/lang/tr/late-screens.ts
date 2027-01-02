@@ -360,7 +360,6 @@ export const trLateScreens = {
   "screens.inv.back": "← Geri",
   "screens.inv.no": "İptal",
   "screens.inv.equip": "Kuşan",
-  "screens.inv.wearSet": "Seti kuşan",
   "screens.inv.setComplete": "Set tamam",
   "screens.inv.equipped": "Kuşanıldı",
   "screens.inv.ownSets": "Senin setlerin",

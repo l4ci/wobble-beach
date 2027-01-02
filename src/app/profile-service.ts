@@ -32,7 +32,7 @@ import { ruleInputs } from '../game/session';
 import { matchLiveness } from '../game/match-liveness';
 import { createFxRng } from './fx-rng';
 import { createProfileFeedback, type FeedbackPorts } from './profile-feedback';
-import { rerollPick, unequip, wearItem, wearSet } from '../profile/inventory';
+import { equipSet as setLoadout, rerollPick, unequip, wearItem, wearSet } from '../profile/inventory';
 import { colorOfItem, cosmeticById, type ItemSlot } from '../data/items';
 import { ACH, ownedCounts } from '../data/achievements';
 import { cosmeticSetById } from '../data/cosmetic-sets';
@@ -268,6 +268,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   function saveOutfit(slot: number): void { if (S.profile) { outfits.saveOutfit(S.profile, slot); saveProfile(); } }
   function wearOutfit(slot: number): void { if (S.profile && outfits.wearOutfit(S.profile, slot)) showWorn(true); }
   function previewOutfit(slot: number): void { const saved = S.profile?.outfits?.[slot]; if (saved) previewWholeSkin(app, saved.skin); }
+
+  function previewSet(id: string): void { if (S.profile) previewWholeSkin(app, setLoadout(S.profile, id).skin); }
 
   /** Tiers reached this page session, for the pause-menu achievements order; memory only. */
   const recentUnlocks = createRecentUnlocks();
@@ -510,7 +512,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     inputSelection, effectiveSelection, setInputs, profileById, refreshProfileButton, announceBookedRarities, newProfile, switchProfile, deleteActiveProfile, createProfile, profileAt,
     applyCoopProfiles, applyProfileToPlayer1, setProfileName, setProfileColor, equipRandom, rerollRandomPicks, rerollAfterQuit,
     refreshMenuBlobColor, setProfileCountry, setProfileDevice,
-    equipItem, equipSet, saveOutfit, wearOutfit, previewOutfit, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
+    equipItem, equipSet, previewSet, saveOutfit, wearOutfit, previewOutfit, recentUnlocks, buyItem, buySet, claimAchievement, claimQuest, xpOf, secret, inviteToken, recordLinkJoin, endMatch,
     recordVerifiedCareerWin, recordRunBest, trackOnlineStreak, heldStreak: matchSettlement.heldStreak, recordLocalDeparture, recordBotWatchTime, runningStats, recordProfileGame, recordGiveUp, tourRecord, profileActions,
   };
 }

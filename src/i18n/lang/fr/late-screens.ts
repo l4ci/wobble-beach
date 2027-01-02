@@ -360,7 +360,6 @@ export const frLateScreens = {
   "screens.inv.back": "← Retour",
   "screens.inv.no": "Annuler",
   "screens.inv.equip": "Équiper",
-  "screens.inv.wearSet": "Équiper l’ensemble",
   "screens.inv.setComplete": "Ensemble complet",
   "screens.inv.equipped": "Équipé",
   "screens.inv.ownSets": "Tes tenues",

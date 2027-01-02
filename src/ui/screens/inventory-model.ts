@@ -209,7 +209,7 @@ function owns(p: Profile, id: string): boolean {
   return p.inventory.includes(id) || (!!color && FREE_COLORS.includes(color));
 }
 /** Whether the saved outfit (not the trial) wears the item; random mode wears no concrete ball or colour. */
-function wearsSaved(p: Pick<Profile, 'skin' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, id: string): boolean {
+export function wearsSaved(p: Pick<Profile, 'skin' | 'color' | 'ball' | 'colorRandom' | 'ballRandom'>, id: string): boolean {
   if (ballById(id)) return !p.ballRandom && id === (p.ball ?? DEFAULT_BALL);
   const color = colorOfItem(id);
   if (color) return !p.colorRandom && color === p.color;

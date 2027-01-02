@@ -14,7 +14,7 @@ A language path such as `/de/` or `/en/` selects one of the eight languages; fra
 
 Back or tapping the scene outside the drawer, including the character, closes Wardrobe, discards unowned previews and restores the home camera. Drawer actions and dragging/scrolling out of it keep it open.
 
-The Sets tab is always shown. Wear set equips owned parts, leaving other slots unchanged; complete sets show Set complete.
+The Sets tab is always shown. A tap on a set only tries it on. For a complete set the item bar offers Equip, which wears its parts and puts the other slots back to default; a second tap ends the trial.
 
 ## Pause menu
 

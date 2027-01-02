@@ -597,7 +597,7 @@ it('a theme week shows its ball first with the end in words, then its sets with 
   let remaining = 2 * 86_400_000;
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
-    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn(), previewSet: vi.fn() },
     query: { blobColor: () => 'Orange', itemSeasons: () => ['weekFairy'], itemSeasonRemaining: () => remaining },
   });
   m.screen.show({ tab: 'seasonal:weekFairy' });
@@ -621,7 +621,7 @@ it.each([
   ['weekTime', 'Zeitreise', ['ball:pocketwatch'], ['caveman', 'pharaoh', 'knight']],
 ] as const)('%s shows its balls before its sets, with a note that fits their number (#2950)', (week, tab, balls, sets) => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
-    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn(), previewSet: vi.fn() },
     query: { blobColor: () => 'Orange', itemSeasons: () => [week], itemSeasonRemaining: () => 2 * 86_400_000 },
   });
   m.screen.show({ tab: `seasonal:${week}` });
@@ -635,7 +635,7 @@ it.each([
 it('spring shows its set, items and ball, then the sets and items that fit, with the level a new player still needs (#3143)', () => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
-    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn(), previewSet: vi.fn() },
     query: { blobColor: () => 'Orange', itemSeasons: () => ['spring'], itemSeasonRemaining: () => 2 * 86_400_000 },
   });
   m.screen.show({ tab: 'seasonal:spring' });
@@ -653,7 +653,7 @@ it('spring shows its set, items and ball, then the sets and items that fit, with
 it('summer shows its set, items and ball, then the sets and items that fit (#3143)', () => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
-    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn(), previewSet: vi.fn() },
     query: { blobColor: () => 'Orange', itemSeasons: () => ['summer'], itemSeasonRemaining: () => 2 * 86_400_000 },
   });
   m.screen.show({ tab: 'seasonal:summer' });
@@ -669,7 +669,7 @@ it('summer shows its set, items and ball, then the sets and items that fit (#314
 it('autumn shows its set, items and ball, then the sets and items that fit (#3143)', () => {
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
     cloud: { economy: { shown: () => ({ gold: 1000, xp: 0, pending: 0 }), mode: () => 'live', busy: () => false } } as never,
-    sets: { list: COSMETIC_SETS, equipSet: vi.fn() },
+    sets: { list: COSMETIC_SETS, equipSet: vi.fn(), previewSet: vi.fn() },
     query: { blobColor: () => 'Orange', itemSeasons: () => ['autumn'], itemSeasonRemaining: () => 2 * 86_400_000 },
   });
   m.screen.show({ tab: 'seasonal:autumn' });
@@ -717,9 +717,9 @@ it.runIf(noBall)('a season without a ball keeps the clock (#3137)', () => {
 
 it('Sets selects an incomplete set in the canonical purchase bar and keeps complete sets wearable (#2296)', () => {
   const chef = COSMETIC_SETS.find(s => s.id === 'chef')!;
-  const buySet = vi.fn(() => true), equipSet = vi.fn();
+  const buySet = vi.fn(() => true), equipSet = vi.fn(), previewSet = vi.fn();
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, { mode: 'live', gold: 10000 }, {
-    sets: { list: [chef], buySet, equipSet },
+    sets: { list: [chef], buySet, equipSet, previewSet },
   });
   m.screen.show({ tab: 'sets' });
   expect(m.grid.innerHTML).toContain('data-buy-set="chef"');
@@ -730,8 +730,10 @@ it('Sets selects an incomplete set in the canonical purchase bar and keeps compl
   expect(buySet).toHaveBeenCalledWith('chef');
   expect(m.grid.innerHTML).toContain('data-wear-set="chef"');
   m.tapSet('chef', true);
+  expect(previewSet).toHaveBeenCalledWith('chef');   // owned and not worn: on trial
+  expect(m.bar()).toMatchObject({ label: t('screens.inv.equip') });
+  m.buy();
   expect(equipSet).toHaveBeenCalledWith('chef');
-
 });
 
 it('no New release opens the first active season, then Sets when none are active (#2296)', () => {
@@ -803,7 +805,7 @@ it.each([
   const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
   const buySet = vi.fn(() => true);
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, live, {
-    sets: { list: [chef], buySet, equipSet() {} },
+    sets: { list: [chef], buySet, equipSet() {}, previewSet() {} },
   });
   m.screen.show({ tab: 'sets' });
   m.tapSet('chef');
@@ -814,19 +816,23 @@ it.each([
 
 it.each([[[]], [['santabeard']]])('Sets hides a seasonal set outside its season unless complete, owned parts %j (#2344)', owned => {
   const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
-  const m = mount({ color: 'Orange', inventory: ['bumps', ...owned] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [santa], buySet: vi.fn(), equipSet() {} } });
+  const m = mount({ color: 'Orange', inventory: ['bumps', ...owned] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [santa], buySet: vi.fn(), equipSet() {}, previewSet() {} } });
   m.screen.show({ tab: 'sets' });
   expect(m.grid.innerHTML).not.toContain('data-set="santa"');
 });
 
 it('Sets keeps a complete seasonal set wearable outside its season, without a price (#2296 relay2)', () => {
   const elf = COSMETIC_SETS.find(set => set.id === 'elf')!;
-  const equipSet = vi.fn();
-  const m = mount({ color: 'Orange', inventory: ['bumps', ...elf.items] }, null, undefined, { sets: { list: [elf], equipSet } });
+  const equipSet = vi.fn(), previewSet = vi.fn();
+  const m = mount({ color: 'Orange', inventory: ['bumps', ...elf.items] }, null, undefined, { sets: { list: [elf], equipSet, previewSet } });
   m.screen.show({ tab: 'sets' });
   expect(m.grid.innerHTML).toContain('data-wear-set="elf"');
   expect(m.grid.innerHTML).not.toContain('inv-set-prices');
   m.tapSet('elf', true);
+  expect(previewSet).toHaveBeenCalledWith('elf');
+  expect(equipSet).not.toHaveBeenCalled();
+  expect(m.bar()).toMatchObject({ label: t('screens.inv.equip'), disabled: false });
+  m.buy();
   expect(equipSet).toHaveBeenCalledWith('elf');
 });
 
@@ -836,7 +842,7 @@ function mountSetSavingCase(positive: boolean) {
   const set = positive ? chef : { ...chef, items: ['bumps'] };
   const offer = setOffer([], set);
   expect(offer.fullPrice - offer.price > 0).toBe(positive);
-  const m = mount({ color: 'Orange', inventory: [] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [set], buySet: vi.fn(), equipSet() {} } });
+  const m = mount({ color: 'Orange', inventory: [] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [set], buySet: vi.fn(), equipSet() {}, previewSet() {} } });
   m.screen.show({ tab: 'sets' });
   return { ...m, offer };
 }
@@ -867,7 +873,7 @@ it.each([true, false])('set card speaks the full-price comparison only for posit
 it('an unowned seasonal set offers its price and Buy during its season (#2296 relay2)', () => {
   const santa = COSMETIC_SETS.find(set => set.id === 'santa')!;
   const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, undefined, {
-    query: { blobColor: () => 'Orange', itemSeasons: () => ['christmas'] }, sets: { list: [santa], buySet: vi.fn(), equipSet() {} },
+    query: { blobColor: () => 'Orange', itemSeasons: () => ['christmas'] }, sets: { list: [santa], buySet: vi.fn(), equipSet() {}, previewSet() {} },
   });
   m.screen.show({ tab: 'sets' });
   expect(m.grid.innerHTML).toContain('data-buy-set="santa"');
@@ -893,7 +899,7 @@ describe('selecting an unowned set tries on the whole set (#2610)', () => {
   const chef = setOf('chef'), santa = setOf('santa');
   const chefParts = ['chefhat', 'apron'];
   const mountSets = (inventory: string[], sets: typeof COSMETIC_SETS, seasons: ('christmas' | 'winter')[] = []) => mount({ color: 'Orange', inventory: ['bumps', ...inventory] }, null, { mode: 'live', gold: 10000 }, {
-    sets: { list: [...sets], buySet: vi.fn(() => true), equipSet: vi.fn() }, query: { blobColor: () => 'Orange', itemSeasons: () => seasons },
+    sets: { list: [...sets], buySet: vi.fn(() => true), equipSet: vi.fn(), previewSet: vi.fn() }, query: { blobColor: () => 'Orange', itemSeasons: () => seasons },
   });
 
   it('puts every part of the set on the figure in one call, in the Sets tab', () => {
@@ -937,7 +943,7 @@ describe('selecting an unowned set tries on the whole set (#2610)', () => {
   it('wearing an owned set ends the trial of the selected one', () => {
     const elf = setOf('elf');
     const m = mount({ color: 'Orange', inventory: ['bumps', ...elf.items] }, null, { mode: 'live', gold: 10000 }, {
-      sets: { list: [chef, elf], buySet: vi.fn(() => true), equipSet: vi.fn() },
+      sets: { list: [chef, elf], buySet: vi.fn(() => true), equipSet: vi.fn(), previewSet: vi.fn() },
     });
     m.screen.show({ tab: 'sets' });
     m.tapSet('chef'); m.tapSet('elf', true);
@@ -946,7 +952,7 @@ describe('selecting an unowned set tries on the whole set (#2610)', () => {
   it('ends on purchase and keeps the trial while the answer is pending or refused', async () => {
     let answer!: (ok: boolean) => void;
     const buySet = vi.fn(() => new Promise<boolean>(r => { answer = r; }));
-    const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [chef], buySet, equipSet: vi.fn() } });
+    const m = mount({ color: 'Orange', inventory: ['bumps'] }, null, { mode: 'live', gold: 10000 }, { sets: { list: [chef], buySet, equipSet: vi.fn(), previewSet: vi.fn() } });
     m.screen.show({ tab: 'sets' });
     m.tapSet('chef'); m.buy();
     expect(m.clearPreview).not.toHaveBeenCalled();
@@ -978,7 +984,7 @@ describe('a purchase answer belongs to the selection that started it (#2714)', (
     const held: Array<(ok: boolean) => void> = [];
     const hold = (book: () => void) => { live.busy = true; return new Promise<boolean>(resolve => { held.push(ok => { live.busy = false; if (ok) book(); resolve(ok); }); }); };
     const buySet = vi.fn(() => hold(() => { m.profile.inventory.push(...chef.items); }));
-    const m = mount({ color: 'Orange', inventory: ['bumps'], skin: { id: 'bumps', parts: [] } }, null, live, { sets: { list: [chef], buySet, equipSet: vi.fn() } });
+    const m = mount({ color: 'Orange', inventory: ['bumps'], skin: { id: 'bumps', parts: [] } }, null, live, { sets: { list: [chef], buySet, equipSet: vi.fn(), previewSet: vi.fn() } });
     const p = m.profile as unknown as Profile;
     m.preview.mockImplementation((ids: string[]) => { dressFigure(app, p, ids); });
     m.clearPreview.mockImplementation(() => { clearFigure(app, p); });

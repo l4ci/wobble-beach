@@ -360,7 +360,6 @@ export const enLateScreens = {
   'screens.inv.back': '← Back',
   'screens.inv.no': 'Cancel',
   'screens.inv.equip': 'Equip',
-  'screens.inv.wearSet': 'Wear set',
   'screens.inv.setComplete': 'Set complete',
   'screens.inv.equipped': 'Equipped',
   'screens.inv.ownSets': 'Your sets',

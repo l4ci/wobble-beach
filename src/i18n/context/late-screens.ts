@@ -364,7 +364,6 @@ export const ctxLateScreens = {
   'screens.inv.back': 'Back button in the wardrobe; keep the arrow. Max ~12 characters.',
   'screens.inv.no': 'Button that dismisses the wardrobe confirm dialog without applying. Max ~12 characters.',
   'screens.inv.equip': 'Primary footer button that wears the previewed owned item. Verb, max ~12 characters.',
-  'screens.inv.wearSet': 'Button on a cosmetic-set card in the wardrobe Sets tab: wears every owned part of the set at once (hat, beard, outfit). Verb phrase, max ~18 characters. "Set" is the cosmetic set, not the volleyball set.',
   'screens.inv.setComplete': 'Mark on a wardrobe set card when the player owns every part of the cosmetic set. Max ~16 characters.',
   'screens.inv.equipped': 'Disabled footer button state when the previewed item is already worn. Max ~14 characters.',
   'screens.inv.ownSets': 'Heading in the wardrobe Sets tab above the five slots in which players keep their own outfits; the built-in cosmetic sets follow below. Max ~18 characters.',

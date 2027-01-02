@@ -145,7 +145,7 @@ const wardrobeShowcases: LibraryCase[] = [
         }
       } },
       { state: 'season-set-bar', selector: '#inv-foot .set-part', act: () => { if (!document.querySelector('#inv-foot .set-part')) click('#inv-grid [data-buy-set="santa"]'); } },
-      { state: 'season-set-worn', selector: '#inv-grid .inv-set[data-set="elf"].on .inv-check', act: () => { if (!document.querySelector('#inv-grid .inv-set[data-set="elf"].on')) click('#inv-grid [data-wear-set="elf"]'); } },
+      { state: 'season-set-worn', selector: '#inv-grid .inv-set[data-set="elf"].on .inv-check', act: () => { if (!document.querySelector('#inv-grid .inv-set[data-set="elf"].on')) click('#inv-grid [data-wear-set="elf"]'); click('#inv-buy'); } },
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: ['christmas'], tab: 'seasonal:christmas', owned: ['santahat', 'elfhat', 'elfoutfit'] }),
   },
@@ -666,7 +666,7 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'set-card-parts', selector: invSet('santa', ' canvas[data-set-thumb="santahat santabeard santaoutfit"]') },
       { state: 'set-incomplete', selector: invSet('lifeguard', ':not(.complete) [data-buy-set="lifeguard"]') },
       { state: 'set-complete-mark', selector: invSet('elf', '.complete > span.sr-only'), text: () => t('screens.inv.setComplete') },
-      { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), act: () => click(`${invSet('santa')} [data-wear-set="santa"]`) },
+      { state: 'set-worn', selector: invSet('santa', '.on .inv-check'), act: () => { click(`${invSet('santa')} [data-wear-set="santa"]`); click('#inv-buy'); } },
       { state: 'wardrobe-set-sections', selector: '#inv-grid > h2.inv-setsec#inv-setsec-holidays' },
       { state: 'set-cards', selector: '#inv-grid .inv-set' },
       { state: 'set-price', selector: invSet('lifeguard', ' .inv-set-prices') },
@@ -711,7 +711,8 @@ const wardrobeSetCases: LibraryCase[] = [
       { state: 'partial-hidden', selector: invSet('elf'), absent: invSet('santa') },
       { state: 'unowned-hidden', selector: invSet('chef'), absent: invSet('snowman') },
       { state: 'complete-wear', selector: invSet('elf', ' [data-wear-set="elf"]') },
-      { state: 'complete-worn', selector: invSet('elf', '.on'), act: () => click('[data-wear-set="elf"]') },
+      { state: 'complete-trial', selector: '#inv-foot:not([hidden]) #inv-buy:not([disabled])', act: () => click('[data-wear-set="elf"]') },
+      { state: 'complete-worn', selector: invSet('elf', '.on'), act: () => click('#inv-buy') },
     ],
     mount: fixture => mountWardrobeShowcase(fixture, { seasons: [], tab: 'sets', owned: ['santabeard', 'elfhat', 'elfoutfit'] }),
   },
@@ -727,7 +728,7 @@ const wardrobeSetCases: LibraryCase[] = [
       const chef = COSMETIC_SETS.find(set => set.id === 'chef')!;
       Object.assign(model.ctx.query, { itemSeasons: () => [] });
       const screen = mountInventory(cardRoot(), { ...model.ctx,
-        sets: { list: [{ ...chef, items: ['bumps'] }], equipSet() { throw new Error('Pricing specimen has no equipment action'); } },
+        sets: { list: [{ ...chef, items: ['bumps'] }], equipSet() { throw new Error('Pricing specimen has no equipment action'); }, previewSet() {} },
       });
       model.ctx.router.register(screen.def, screen.el); screen.show({ tab: 'sets' });
     },

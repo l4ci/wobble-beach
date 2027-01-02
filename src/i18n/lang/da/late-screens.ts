@@ -360,7 +360,6 @@ export const daLateScreens = {
   'screens.inv.back': "← Tilbage",
   'screens.inv.no': "Annuller",
   'screens.inv.equip': 'Udstyr',
-  'screens.inv.wearSet': 'Udstyr sæt',
   'screens.inv.setComplete': 'Sæt komplet',
   'screens.inv.equipped': 'Udstyret',
   'screens.inv.ownSets': 'Dine sæt',

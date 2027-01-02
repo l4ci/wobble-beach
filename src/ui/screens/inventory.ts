@@ -23,7 +23,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, searchTiles, type WardrobeCategory } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, searchTiles, type WardrobeCategory, wearsSaved } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -119,7 +119,7 @@ export interface InventoryPorts {
   newUpTo?: string;
   session: SessionView;
   /** Cosmetic sets (#1282). Fixtures supply the same list and action ports as production. */
-  sets?: Pick<CosmeticSetUi, 'list' | 'equipSet'> & Partial<Pick<CosmeticSetUi, 'buySet'>>;
+  sets?: Pick<CosmeticSetUi, 'list' | 'equipSet' | 'previewSet'> & Partial<Pick<CosmeticSetUi, 'buySet'>>;
   /** The player's own sets (#2687); absent, the Sets tab shows only the built-in ones. */
   outfits?: OutfitUi;
 }
@@ -210,7 +210,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const prices = !w.complete && w.offered ? `<span class="inv-set-prices"><span>${esc(price)}</span>${saving > 0 ? ` <s>${esc(full)}</s>` : ''}</span>` : '';
     const body = `${setThumbHtml(items)}<span id="${nameId}">${cosmeticNameHtml(name, rarityItem, 'card')}</span>${prices}${lock ? tileLockHtml(lock) : ''}${w.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}`;
     const main = w.complete || w.offered
-      ? `<button type="button" class="inv-main${w.complete ? ' inv-set-wear' : ''}" ${w.complete ? 'data-wear-set' : 'data-buy-set'}="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc((w.complete ? t('screens.inv.wearSet') : t('screens.shop.buy')) + ': ' + name)}">${body}</button>`
+      ? `<button type="button" class="inv-main" ${w.complete ? 'data-wear-set' : 'data-buy-set'}="${esc(w.id)}" data-part="set:${esc(w.id)}" aria-label="${esc(w.complete ? name : t('screens.shop.buy') + ': ' + name)}">${body}</button>`
       : `<div class="inv-main">${body}</div>`;
     return `<div class="inv-tile inv-set${selectedSet === w.id ? ' picked' : ''}${w.complete ? ' complete' : ''}${w.worn ? ' on' : ''}" data-set="${esc(w.id)}"${rarityAttributes(rarityItem)} role="group" aria-labelledby="${nameId}">` + main +
       (w.complete ? `<small class="inv-set-done sr-only" aria-hidden="true">${esc(t('screens.inv.setComplete'))}</small>` : '') +
@@ -279,9 +279,16 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const liveBuy = (profileId: string, button: { label: string; disabled: boolean }) =>
     liveButton(button, ctx.cloud?.economy?.mode?.(profileId) ?? 'local', ctx.cloud?.economy?.busy?.(profileId) ?? false);
   function selectedSetBar(sets: readonly WardrobeSet[]): ItemBarView | null {
-    const p = s.profile, chosen = sets.find(set => set.id === selectedSet && !set.complete && set.offered);
+    const p = s.profile, chosen = sets.find(set => set.id === selectedSet && (set.complete || set.offered));
     const definition = ctx.sets?.list.find(set => set.id === selectedSet);
     if (!p || !chosen || !definition) { dropPreview(); selectedSet = null; return null; }
+    const line = () => cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot');
+    // An owned set is on trial like an own set: only this button wears it (#3321).
+    if (chosen.complete) {
+      footAction = { id: chosen.id, action: 'equip' };
+      return { strip: null, stripLabel: t('screens.shop.setItems'), line: { nameHtml: line(), priceText: '', priceShort: false },
+        button: { label: t(chosen.worn ? 'screens.inv.equipped' : 'screens.inv.equip'), disabled: chosen.worn, data: {} } };
+    }
     const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
     if (!own) return null;
     const status = setBuyStatus(p, { ...own, gold, xp }, definition, ctx.query.itemSeasons?.() ?? []);
@@ -290,7 +297,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     const saving = chosen.fullPrice - chosen.price;
     const strip = chosen.parts.map(part => `<${part.owned ? 's' : 'span'} class="set-part${part.owned ? ' owned' : ''}"><b>${esc(itemLabel(part.id))}</b><small>${esc(money(cosmeticById(part.id)?.price ?? 0))}</small></${part.owned ? 's' : 'span'}>`).join('');
     return { strip, stripLabel: t('screens.shop.setItems'),
-      line: { nameHtml: cosmeticNameHtml(t(cosmeticSetKey(chosen.id)), setRarityItem(chosen.parts.map(part => part.id)), 'foot'), priceText: status.kind === 'buyable' && button === named ? '' : money(chosen.price), priceShort: status.kind === 'short',
+      line: { nameHtml: line(), priceText: status.kind === 'buyable' && button === named ? '' : money(chosen.price), priceShort: status.kind === 'short',
         ...saving > 0 ? { fullText: money(chosen.fullPrice), saveText: t('screens.shop.setSave', { gold: money(saving) }) } : {} },
       button: { ...button, disabled: button.disabled || !ctx.sets?.buySet, data: { 'buy-set': chosen.id } }, earning: !hasBoughtItem(p.inventory) };
   }
@@ -369,7 +376,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (cat === SETS_TAB && found === undefined) {
       $('inv-gold').textContent = String(shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
-      renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
+      footAction = null;
+      renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS);
       renderChips();
       $('inv-grid').innerHTML = ownSetsHtml(ownState, p, ownAct) + sets.map(sec => `<h2 class="section-head inv-setsec" id="inv-setsec-${sec.category}">${esc(t(setCategoryKey(sec.category)))}</h2>${sec.entries.map(set => setCardHtml(set)).join('')}`).join('');
       paintEmptyStates($('inv-grid'), p, true);   // the wardrobe is locked where skins are off
@@ -582,17 +590,23 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   document.fonts?.addEventListener('loadingdone', sizeGrid);
   /** Discard the preview: the figure wears the saved skin again. */
   function dropPreview(): void { if (preview || trialSet || ownAct) { preview = null; trialSet = null; ownAct = null; ctx.profileActions.clearPreview(); } }
-  /** Selecting a buyable set puts the whole set on the figure at once (#2610); the previous trial, item or set, ends first. */
-  function tryOnSet(id: string): void {
-    dropPreview(); picked = null; selectedSet = id;
-    const set = ctx.sets?.list.find(set => set.id === id); if (!set) return;
-    trialSet = set;
+  /** A tap on a set card tries the whole set on (#2610, #3321); the previous trial ends first, and a second tap only ends it. */
+  function pickSet(id: string, card: HTMLElement): void {
+    const again = selectedSet === id;
+    dropPreview(); picked = null; previewOrigin = tileFocus(card); selectedSet = again ? null : id;
+    trialSet = ctx.sets?.list.find(set => set.id === selectedSet) ?? null;
     dressTrial();
   }
   /** The figure wears the current trial, if there is one. A colour or ball has its own preview. */
   function dressTrial(): void {
     if (ownAct?.kind === 'preview') ctx.outfits?.preview(ownAct.slot);
-    else if (trialSet) ctx.profileActions.preview(setLoadoutIds(trialSet).parts);
+    else if (trialSet) {
+      const p = s.profile, { id, items } = trialSet;
+      // A set to buy goes over the worn outfit. An owned one shows as Equip leaves it, the other slots back to default;
+      // a worn one has nothing to try, its bar only says so.
+      if (!p || !items.every(item => p.inventory.includes(item))) ctx.profileActions.preview(setLoadoutIds(trialSet).parts);
+      else if (!items.every(item => wearsSaved(p, item))) ctx.sets?.previewSet(id);
+    }
     else if (preview && !colorOfItem(preview)) ctx.profileActions.preview([preview]);
   }
   /** The outfit of the slot on trial; its colour and ball show like those of a set on trial. */
@@ -722,9 +736,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     // Set cards act the same in the Sets tab and in a season tab (#2491); picking a set ends an item trial.
     const found = query();
     if (found === undefined && cat === SETS_TAB || b.dataset.buySet || b.dataset.wearSet) {
-      const id = b.dataset.wearSet;
-      if (b.dataset.buySet) { tryOnSet(b.dataset.buySet); render(); focusTile(tileFocus(b)); return; }
-      if (id && ctx.sets) { dropPreview(); picked = null; selectedSet = null; ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
+      const id = b.dataset.wearSet ?? b.dataset.buySet;
+      if (id) { pickSet(id, b); render(); focusTile(tileFocus(b)); }
       return;
     }
     if (trialSet) dropPreview();   // an item tile ends a set trial; its own trial (`preview`) is still the toggle `tapFor` reads
@@ -773,12 +786,18 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     }
     if (query() === undefined && cat === SETS_TAB || selectedSet) {
       const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
+      if (footAction?.action === 'equip' && ctx.sets) {
+        const { id } = footAction;
+        dropPreview(); ctx.sets.equipSet(id); render(); focusTile({ part: `set:${id}` });
+        return;
+      }
       if (!p || !set || !ctx.sets?.buySet) return;
       const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
       if (!own || setBuyStatus(p, { ...own, gold, xp }, set, seasons).kind !== 'buyable') return;
       if (liveBuy(p.id, { label: '', disabled: false }).disabled) return;
       const buySet = ctx.sets.buySet;
-      purchase(() => buySet(set.id), () => { render(); focusTile({ part: `set:${set.id}` }); });
+      // The bought set is worn: its trial and bar end with the purchase.
+      purchase(() => buySet(set.id), () => { dropPreview(); selectedSet = null; render(); focusTile({ part: `set:${set.id}` }); });
       return;
     }
     const act = footAction; if (!act) return;

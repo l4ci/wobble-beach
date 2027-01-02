@@ -30,7 +30,7 @@ for (const [id, full, price, saving] of [['chef', 190, 152, 38], ['tourist', 260
     const card = page.locator(`.inv-set[data-set="${id}"]`);
     await expect(card.locator('.inv-set-prices s')).toHaveText(`${full} Gold`);
     await expect(card.locator('.inv-set-prices > span')).toContainText(String(price));
-    await card.locator('button[data-buy-set]').click();
+    if (!await card.evaluate(el => el.classList.contains('picked'))) await card.locator('button[data-buy-set]').click();   // the case already selects one; a second tap would end it
     await expect(page.locator('#inv-buy')).toContainText(String(price));
     await expect(page.locator('#inv-foot .item-foot-save')).toContainText(String(saving));
   });
