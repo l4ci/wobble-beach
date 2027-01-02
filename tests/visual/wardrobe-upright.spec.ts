@@ -254,13 +254,14 @@ const HEADER_SIZES = [
   { width: 390, height: 844, insets: { top: 59, right: 59, bottom: 34, left: 47 } },
   { width: 466, height: 678, insets: { top: 0, right: 84, bottom: 34, left: 0 } },
 ];
-test('the header controls of the upright wardrobe lie clear of each other at every free width @desktop', async ({ page, context }) => {
-  const cdp = await context.newCDPSession(page);
+test('the header controls of the upright wardrobe lie clear of each other at every free width @desktop', async ({ page, context, browserName }) => {
+  // Only Chromium can set safe areas; Safari checks the sizes without them.
+  const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null;
   await open(page, 390, 844);
   // The longest word any language has for the filter button, and the most digits of gold.
   await page.evaluate(() => { document.querySelector('.rarity-filter-trigger')!.textContent = 'Seltenheit'; document.querySelector('#inv-gold')!.textContent = '99999'; });
-  for (const { width, height, insets } of HEADER_SIZES) {
-    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+  for (const { width, height, insets } of cdp ? HEADER_SIZES : HEADER_SIZES.filter(s => s.insets === NONE)) {
+    await cdp?.send('Emulation.setSafeAreaInsetsOverride', { insets });
     await page.setViewportSize({ width, height });
     const where = `${width}x${height} ${JSON.stringify(insets)}`;
     await expect.poll(() => page.evaluate(() => {
