@@ -8,8 +8,7 @@ import { botDifficultyName } from '../../profile/bot-label';
 import { questModeRules } from '../../profile/quest-modes';
 import { customQuestModifier } from '../../profile/quest-catalogue';
 import { QUEST_MILD_CUSTOM } from '../../profile/quest-progress';
-import { CUSTOM_DEFAULT } from '../../config/rules';
-import { changedRuleRows, ruleSetting, speedName } from './custom-rule-rows';
+import { ruleText, ruleTitleKey } from './rule-names';
 import { t, type TextKey } from '../../i18n';
 import { questHelpKey } from '../text-keys';
 import { esc } from '../dom';
@@ -32,18 +31,15 @@ export function questModifierText(typeId: string): string {
   const modifier = customQuestModifier(typeId);
   if (!modifier) return '';
   const [rule, value] = modifier;
-  if (rule === 'speed') return ruleSetting(t('menu.setup.speed'), speedName(value));
-  const row = changedRuleRows({ ...CUSTOM_DEFAULT, [rule]: value })[0]!;
-  return ruleSetting(row.label, row.value);
+  return ruleText(rule, value);
 }
 
 /** The changes a mild Custom match may have (`QUEST_MILD_CUSTOM`), by their setup names. */
 function mildNames(): Record<'sets' | 'speed' | 'net' | 'catchup' | 'speedup' | 'jump', string> {
   const { speed, net, jump } = QUEST_MILD_CUSTOM;
-  const [netRow, jumpRow] = changedRuleRows({ ...CUSTOM_DEFAULT, net: net![0]!, jump: jump![0]! });
   return {
-    sets: t('menu.setup.sets'), speed: ruleSetting(t('menu.setup.speed'), speedName(speed![0]!)), net: ruleSetting(netRow!.label, netRow!.value),
-    catchup: t('menu.setup.catchup'), speedup: t('menu.setup.speedup'), jump: ruleSetting(jumpRow!.label, jumpRow!.value),
+    sets: t(ruleTitleKey('sets')), speed: ruleText('speed', speed![0]!), net: ruleText('net', net![0]!),
+    catchup: t(ruleTitleKey('catchup')), speedup: t(ruleTitleKey('speedup')), jump: ruleText('jump', jump![0]!),
   };
 }
 

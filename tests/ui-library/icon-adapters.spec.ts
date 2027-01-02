@@ -137,15 +137,15 @@ test('rule chip boxes retain height and normalize former emoji advances', async 
   await navigateCase(page, 'registry-devices', { query: '&verify=off' });
   const frame = page.frameLocator('iframe[title="Production UI preview"]');
   const measurements = await frame.locator('#library-specimen').evaluate(async host => {
-    const rulesPath = '/src/ui/components/rule-icons.ts', chipsPath = '/src/ui/components/chips.ts';
-    const { ruleLabel } = await import(rulesPath);
+    const rulesPath = '/src/ui/components/rule-names.ts', chipsPath = '/src/ui/components/chips.ts';
+    const { ruleChoice } = await import(rulesPath);
     const { renderChipLabel } = await import(chipsPath);
-    return [
-      ['menu.setup.speed.0', '🐢'], ['menu.setup.speed.2', '⚡'],
-      ['menu.setup.speed.3', '🚀'], ['menu.setup.gravity.moon', '🌙'], ['menu.setup.gravity.jupiter', '🪐'],
-      ['menu.setup.ball.huge', '🏀'], ['menu.setup.ball.mini', '🫧'],
-    ].map(([key, emoji]) => {
-      const option = ruleLabel(key), button = document.createElement('button'); button.className = 'chip';
+    return ([
+      ['speed', 0.75, '🐢'], ['speed', 1.25, '⚡'], ['speed', 1.5, '🚀'], ['gravity', 0.7, '🌙'], ['gravity', 1.4, '🪐'],
+      ['ball', 1.6, '🏀'], ['ball', 0.7, '🫧'],
+    ] as const).map(([field, value, emoji]) => {
+      const key = `${field} ${value}`, { short, icon } = ruleChoice(field, value);
+      const option = { label: short, icon }, button = document.createElement('button'); button.className = 'chip';
       renderChipLabel(button, option); host.append(button);
       const original = button.cloneNode(true) as HTMLElement; original.textContent = `${emoji} ${option.label}`; host.append(original);
       const base = original.getBoundingClientRect(), branch = button.getBoundingClientRect();
