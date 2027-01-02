@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../../src/config/bindings';
 import type { TeamControl, TeamSeats } from '../../../src/config/team';
 import { createTeamInput } from '../../../src/input/team';
-import { IDLE } from '../../../src/sim/input-frame';
+import { flagsOf, IDLE } from '../../../src/sim/input-frame';
 
 const pad = (index: number, down: number[] = [], axes = [0, 0]): Gamepad => ({ index, axes, connected: true, mapping: 'standard', buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), touched: false, value: 0 })) }) as unknown as Gamepad;
-function table(seats: (TeamControl | null)[], moves = true) {
+function table(seats: (TeamControl | null)[], moves = true, bindings = DEFAULT_BINDINGS) {
   let pads: (Gamepad | null)[] = [], lost = 0, on = true;
   const line = seats as unknown as TeamSeats;
-  const input = createTeamInput({ seats: () => on ? line : null, moves: () => moves, bindings: () => DEFAULT_BINDINGS, pads: () => pads, padLost: () => { lost++; } });
+  const input = createTeamInput({ seats: () => on ? line : null, moves: () => moves, bindings: () => bindings, pads: () => pads, padLost: () => { lost++; } });
   const touch = { ...IDLE, axis: 0.5, jump: true };
   return { input, sample: () => input.sample([touch, IDLE]), setPads: (...p: (Gamepad | null)[]) => { pads = p; }, lost: () => lost, off: () => { on = false; } };
 }
@@ -44,6 +44,13 @@ describe('the input of four places (#3000)', () => {
     t.input.key('ArrowDown', false); t.input.key('ArrowDown', true);
     expect(t.sample()[1]).toMatchObject({ crouch: true, dive: true });
     expect(t.sample()[1].dive).toBeUndefined();
+  });
+  it('jumps and never crouches with a second jump key on S in a match without the moves (#3338)', () => {
+    const t = table(['wasd', null, null, null], false, { ...DEFAULT_BINDINGS, wasd: { ...DEFAULT_BINDINGS.wasd, jump2: 'KeyS' } });
+    t.input.key('KeyS', true);
+    expect([t.sample()[0], t.sample()[0]].map(flagsOf)).toEqual([12, 4]);
+    t.input.key('KeyS', false);
+    expect(flagsOf(t.sample()[0])).toBe(0);
   });
   it('knows no key, stick or button of the moves in a match without them (#3338)', () => {
     const t = table([null, 'arrows', 'pad1', null], false);

@@ -47,7 +47,7 @@
   .mode-flag{position:absolute;top:-11px;left:4px;box-sizing:border-box;max-width:calc(100% - 8px);height:16px;padding:0 6px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font-weight:700;font-size:var(--text-smallest);line-height:12px;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .mode-flag[hidden]{display:none}
 
-  /* Playtest (#3330): three cards that start a match in one row, and under them a flat info card over the whole width. */
+  /* Playtest (#3330): the cards that start a match in one row, and under them a flat info card over the whole width. */
   #mg-playtest{--cols:4;--info-h:40px;row-gap:8px}
   #mg-playtest:has(>#play-pt-quick[hidden]){--cols:3}
   #mg-playtest>.modebtn{height:calc(100% - var(--info-h) - 8px)}

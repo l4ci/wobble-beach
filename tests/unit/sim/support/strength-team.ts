@@ -11,7 +11,8 @@ export const custom = (over: Partial<CustomRules>): Partial<ReplayRules> => ({ c
 export const RULES: Record<string, Partial<ReplayRules>> = {
   'standard': {},
   'Turbo': { turbo: true },
-  'Custom, small': custom({ points: 5, golden: true, ball: 0.7, blob: 0.75, gravity: 0.7 }),
+  'Custom, small': custom({ points: 5, ball: 0.7, blob: 0.75, gravity: 0.7 }),
+  'Custom, golden point': custom({ golden: true, ball: 0.7, blob: 0.75, gravity: 0.7 }),
   'Custom, large': custom({ points: 10, ball: 1.6, blob: 1.35, gravity: 1.4, touches: 1, net: 1.3 }),
   'Custom, to the clock': custom({ time: 60, speedup: true, jump: 1.25 }),
 };

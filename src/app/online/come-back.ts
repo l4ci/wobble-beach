@@ -24,7 +24,7 @@ export interface SearchTools {
   holdSeat(token: string): void;
   now(): number;
   timers: SeatTimers;
-  /** Loads the moves when the rules carry them (#2982): the past of a playtest cannot be played without them. */
+  /** Loads the moves (#2982) and the code of two against two (#3000) when the rules carry them: the past of the match cannot be played without them. */
   codeFor(rules: HandshakeResult['rules']): Promise<void>;
   play(g: OnlineAttempt, result: HandshakeResult, side: 0 | 1, l: PeerLink, from: { start(s: OnlineStart): void; weekendFactor: number }): void;
 }

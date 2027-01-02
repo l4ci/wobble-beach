@@ -83,9 +83,10 @@ export function createTeamInput(host: TeamInputHost): TeamInput {
       if (down && keysDown.has(code)) return true;   // key repeat
       if (down) keysDown.add(code); else keysDown.delete(code);
       const h = hand(set), b = host.bindings()[set], has = (k: string | null): boolean => k !== null && keysDown.has(k);
+      const low = host.moves() ? CROUCH_KEYS[set] : null;   // without the moves the key can be a jump key, and the recording takes no crouch
       if (down && (code === b.jump || code === b.jump2)) h.jumps++;
-      if (down && code === CROUCH_KEYS[set]) h.crouches++;
-      h.left = has(b.left); h.right = has(b.right); h.jump = has(b.jump) || has(b.jump2); h.crouch = has(CROUCH_KEYS[set]);
+      if (down && code === low) h.crouches++;
+      h.left = has(b.left); h.right = has(b.right); h.jump = has(b.jump) || has(b.jump2); h.crouch = has(low);
       return true;
     },
     sample(pair) {
