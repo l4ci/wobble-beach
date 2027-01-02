@@ -34,7 +34,7 @@ it('does not start a team match while its code is not loaded (#3000)', () => {
   const { app, s, deps } = setup(), before = s.match.phase;
   selectTeam(s, LINE_UPS[0], 1);
   expect(newGame(app, deps)).toBe(false);
-  expect([s.match.phase, s.match.blobs.length, s.replayRecorder]).toEqual([before, 2, null]);
+  expect([s.match.phase, s.match.blobs.length, s.record]).toEqual([before, 2, null]);
 });
 
 beforeEach(() => { installMoves(MOVES); });
@@ -56,7 +56,7 @@ it('takes no server ticket, which knows two players only', () => {
   const { app, s, deps } = setup();
   selectTeam(s, LINE_UPS[0], 1);
   newGame(app, { ...deps, ticket: { id: 't', seed: 7, initialFrame: 3 } } as unknown as typeof deps);
-  expect(s.ticketLog).toBeNull();
+  expect(s.record?.ticket).toBeNull();
 });
 
 it('records the inputs of all four places', () => {
@@ -64,9 +64,9 @@ it('records the inputs of all four places', () => {
   const { app, s, deps } = setup();
   selectTeam(s, LINE_UPS[3], 1);
   newGame(app, deps);
-  const recorder = s.replayRecorder!;
+  const record = s.record!;
   for (let t = 0; t < 400; t++) tickGame(app, { ...deps, updateDecor() {}, controls: () => [IDLE, IDLE, { ...IDLE, axis: t % 60 < 30 ? 1 : -1 }, IDLE], sinks: new Proxy({ hud: s.hud, faces: s.faces } as Record<string | symbol, unknown>, { get: (o, k) => o[k] ?? (() => 0) }) } as unknown as typeof deps);
-  const doc = recorder.snapshot(s.match);
+  const doc = record.snapshot(s.match, s.match.phase)!;
   expect(new Set(decodeReplay<PlaceFrames>(doc).frames.map(f => f[2]!.axis))).toEqual(new Set([1, -1]));
   expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(doc.finalChecksum);
 });
@@ -93,7 +93,7 @@ it('pays nothing and counts for nothing, played to the end or given up', () => {
     newGame(app, deps);
     expect(offRecord(s)).toBe(true);
     s.match.phase = 'play'; s.match.score = [3, 2];
-    if (end === 'played') { s.replayRecorder = null; s.match.phase = 'over'; gameOver(app, 0, s.match.stats, all); }
+    if (end === 'played') { s.match.phase = 'over'; gameOver(app, 0, s.match.stats, all); }
     else { pauseGame(app, all); expect(giveUp(app, all, null)).toBe(true); }
   }
   for (const f of [calls.recordProfileGame, calls.recordGiveUp, calls.saveStreak]) expect(f).not.toHaveBeenCalled();

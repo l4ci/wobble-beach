@@ -28,7 +28,7 @@ function recorded(day: Date): ReplayDoc {
   const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
   const sinks = new Proxy({ hud: s.hud, faces: s.faces, mode: () => s.mode, rand: () => 0, lost: () => false, blobColor: () => '#fff', nameOf: () => '' }, { get: (t, k) => Reflect.get(t, k) ?? noop }) as never;
   for (let i = 0; i < 200; i++) tickGame(app, { rng, controls: () => [idle, idle], updateDecor: noop, sinks });
-  return JSON.parse(JSON.stringify(s.replayRecorder!.snapshot(s.match, 'play'))) as ReplayDoc;
+  return JSON.parse(JSON.stringify(s.record!.snapshot(s.match, 'play'))) as ReplayDoc;
 }
 
 describe('a match in spring, summer or autumn (#3143)', () => {

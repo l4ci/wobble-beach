@@ -39,11 +39,11 @@ describe('match ball equipment', () => {
     newGame(a.app, { ...a.deps, rng: seededRng(99) }); newGame(b.app, { ...b.deps, rng: seededRng(99) });
     expect(matchConfig(a.app)).toEqual(matchConfig(b.app));
     expect(checksumMatch(a.app.session.match)).toEqual(checksumMatch(b.app.session.match));
-    expect(a.app.session.localRng!.state()).toBe(b.app.session.localRng!.state());
+    expect(a.app.session.record!.rng!.state()).toBe(b.app.session.record!.rng!.state());
     expect(b.app.session.ballBySide[0]).toBe(ball);
     const idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
     for (let frame = 0; frame < 600; frame++) {
-      for (const game of [a, b]) stepMatch(game.app.session.match, matchConfig(game.app), [idle, idle], game.app.session.localRng!);
+      for (const game of [a, b]) stepMatch(game.app.session.match, matchConfig(game.app), [idle, idle], game.app.session.record!.rng!);
       expect(checksumMatch(a.app.session.match)).toEqual(checksumMatch(b.app.session.match));
       expect(a.app.session.match.ball.ang).toBe(b.app.session.match.ball.ang);
     }

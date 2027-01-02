@@ -1,7 +1,6 @@
 import type { RunMatch } from './run-match';
-import type { ResumeCountdown } from './resume-countdown';
 import type { FirstMatch } from '../profile/play-history';
-import { DEFAULT_BALL, type BallId } from '../data/balls';
+import { DEFAULT_BALL } from '../data/balls';
 import type { LivePlayer } from './live-player';
 import type { ReplayPlayer } from './replay-player';
 import type { BotIdentity } from '../profile/bot-identity';
@@ -19,7 +18,6 @@ import { createHud, type HudState } from './hud-state';
 import type { FaceState } from './faces';
 import type { TeamLooks } from '../profile/team-look';
 import type { TeamSeats } from '../config/team';
-import type { ReplayRules } from '../sim/replay';
 import { newMatchState } from '../sim/match';
 import type { SimEvent } from '../sim/events';
 import type { Cosmetics, PauseReason } from '../net/protocol';
@@ -27,13 +25,12 @@ import type { Lockstep } from '../net/lockstep';
 import type { SwitchChannel } from '../net/switch-channel';
 import type { Runner } from '../net/runner';
 import type { Rng, SeededRng } from '../sim/rng';
-import type { InputFrame, MatchState, Phase, Side } from '../sim/types';
+import type { MatchState, Side } from '../sim/types';
 import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
 import { CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import type { AudioField, Device, Settings, SkinRef, Profile, ProfileStats, Streak } from '../config/types';
-import type { GameAwardView } from '../profile/economy';
 import { newTournament, type Tournament } from '../tournament/model';
 import { createReactions, type Reactions } from './reactions';
 import type { PauseControl } from './online-control';
@@ -41,7 +38,7 @@ import { afkView, createAfkProtocol, type AfkProtocol } from './afk-machine';
 import type { AfkSideView } from './online-afk';
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
-import type { ReplayRecorder } from './replay-recorder';
+import { freshMatchFields, type MatchFields } from './match-lifecycle';
 import type { OnlineConnPhase, OnlineEndReason, OnlineFailure, OnlinePhase, OnlineReach, OnlineView, TurnRefusal } from '../config/online-view';
 import type { RankedMode, Spectators, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
@@ -273,18 +270,11 @@ export function restoreDeviceChoice(s: Session): void {
  * `devs`, `playerNames`, `fx`, `streaks`, `resolvedColor`) are created once and only mutated in place.
  * Reassignable fields (`custom`, `coopProf`, `profiles`, `profile`, ...) must be read live from `app.session`.
  */
-export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
+export interface Session extends Omit<Settings, AudioField | 'tourFormat'>, MatchFields {
   /** What this bot match plays instead of the ordinary settings (#1824): a weekly event or a career opponent, never both; never persisted. */
   matchVariant: MatchVariant | null;
   /** The numbers of the moves an admin made active (#3065), as this device knows them; null: the standard ones. The next playtest match uses them. */
   playtestNumbers: MovesRules | null;
-  /**
-   * The rules a continued match plays by (#2407): the stored ones of the match, never the live settings, which may have changed since
-   * the match started. Set by `adoptOpenMatch`, cleared by every new match and by leaving to the menu; null in every other match.
-   */
-  resumedRules: ReplayRules | null;
-  /** The seasons a continued match started in (#2950), as its replay keeps them; set and cleared with `resumedRules`. */
-  resumedSeasons: readonly SeasonId[] | null;
   /** Per side, the saved device a pad fallback replaced for this match (#2715); never persisted, see `chosenDevices`. */
   padStandIn: [PadStandIn | null, PadStandIn | null];
   /**
@@ -294,60 +284,26 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   firstMatch: FirstMatch;
   /** Ephemeral actual-start identity for semantic result announcements; never part of sim snapshots or saves. */
   matchIdentity: number;
-  /** Economy multiplier captured at this match start, independent of later clock changes. */
-  weekendFactor: number;
   /** Emoji reaction gate and bubbles per match side. Presentation only: never part of the sim, checksums or replays. */
   reactions: Reactions;
-  /** Active rally seconds already credited to the bot-match viewer. */
-  botWatchRecordedSeconds: number;
-  /** Per side: any input frame with intent since the match began (local play only). A side that never shows one is idle (#1048). */
-  inputSeen: [boolean, boolean];
-  localRng: SeededRng | null;
-  replayRecorder: ReplayRecorder | null;
-  /** The open server ticket of a signed-in bot match (#1346): its id and the frame pair of every tick that ran the sim. Null without a ticket. */
-  ticketLog: { id: string; frames: [InputFrame, InputFrame][] } | null;
   replayPlayer: ReplayPlayer | LivePlayer | null;
   /** Live court zoom while the zoom bar is open (#1559), not yet saved; null = the bar is closed. Presentation only. */
   viewZoomPreview: number | null;
   // The stored fields come from `Settings`; mute and the volumes (`AudioField`) live in the audio module, `tourFormat` on `tour` (D28).
-  /** Player level per side, set at newGame from the side's profile; null = guest or bot. Not saved. */
-  playerLevels: [number | null, number | null];
-  /** Country code per side, captured like `playerLevels`; null = guest or bot. Not saved. */
-  playerCountries: [string | null, string | null];
   /** Match-local cosmetics; prepared at deliberate setup entry, adopted by the first successful start. */
   botIdentities: [BotIdentity | null, BotIdentity | null];
   botsPrepared: boolean;
   /** Attract match behind onboarding (#1240): a scenery bots match that writes nothing; `prevMode` is the saved mode it replaced. */
   attract: { prevMode: GameMode } | null;
-  /** Award of the last game per side for the game-over overlay; null = side without profile/award. A NEW tuple per game (reference comparison). Not saved. */
-  lastAwards: [GameAwardView | null, GameAwardView | null];
-  /**
-   * The running (or last) local match ended by a give-up (#2410); null otherwise. `giver` is the side that gave up: the human in a
-   * bot match, the named player in a tournament, null for two players on one device (nobody wins). Reset by `newGame` and the menu.
-   */
-  giveUp: { giver: Side | null } | null;
   resolvedColor: [ColorName | null, ColorName | null];
-  /** The concrete personality pair of the running (or last) local match (#1724), set at its start; never `random`. */
-  personality: readonly [BotPersonalityId, BotPersonalityId];
   /**
    * Random draws for the next two match starts (#1724): the first feeds the start now, the second the spare ticket asked ahead
    * for the start after it. A start with a bot consumes the first and queues a new draw. Not saved.
    */
   personalityDraws: [readonly [BotPersonalityId, BotPersonalityId], readonly [BotPersonalityId, BotPersonalityId]];
-  /** Match-start equipment in canonical side order; never simulation state. */
-  ballBySide: [BallId, BallId];
   /** Legacy globals BALL_R / MAX_TOUCHES for render and scene hit tests, set by applyCustomRules(). The sim reads them from `matchConfig`, never from here. */
   ballR: number;
   maxTouches: number;
-  pausedFrom: Phase | null;
-  /** 3, 2, 1 before a paused match goes on (#2966); null at any other time. Presentation: never part of the match, its replay or a save. */
-  resume: ResumeCountdown | null;
-  /** A match keeps one arena through every set. Menus and onboarding use the original beach. */
-  arena?: import('../config/arenas').Arena;
-  /** Time of day of the running set; noon (legacy look) in menu and setup. Not saved. */
-  daytime: Daytime;
-  /** A single entry means the light is fixed. */
-  setDaytimes: Daytime[];
   /** Test hook (`__wbDebug.pinDaytime`): fixed time of day instead of random. Not saved. */
   daytimePin: Daytime | null;
   streaks: Record<number, Streak>;
@@ -385,21 +341,14 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const { muted: _muted, volume: _volume, ambienceVolume: _ambienceVolume, uiVolume: _uiVolume, musicVolume: _musicVolume, tourFormat, ...saved } = defaultSettings();   // single source of the defaults (storage/settings-codec)
   const session: Session = {
     ...saved,
-    matchVariant: null, playtestNumbers: null, resumedRules: null, resumedSeasons: null, padStandIn: [null, null], firstMatch: null,
-    matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
+    matchVariant: null, playtestNumbers: null, padStandIn: [null, null], firstMatch: null,
+    ...freshMatchFields(), matchIdentity: 0, reactions: createReactions(), replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // random, nerdy player names instead of ''
-    playerLevels: [null, null],
-    playerCountries: [null, null],
     botIdentities: [null, null], botsPrepared: false, attract: null,
-    lastAwards: [null, null], giveUp: null,
     resolvedColor: [null, null],
-    personality: CLASSIC_PAIR, personalityDraws: [CLASSIC_PAIR, CLASSIC_PAIR],
-    ballBySide: [DEFAULT_BALL, DEFAULT_BALL],
+    personalityDraws: [CLASSIC_PAIR, CLASSIC_PAIR],
     ballR: BALL_R0,
     maxTouches: DEFAULT_MAX_TOUCHES,
-    pausedFrom: null, resume: null,
-    daytime: 'noon',
-    setDaytimes: ['noon'],
     daytimePin: null,
     streaks: {},   // win streak per level; filled from the repository at boot() so the render path reads synchronously
     tour: newTournament(tourFormat),
