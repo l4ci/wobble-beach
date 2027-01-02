@@ -146,7 +146,8 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) fo
     await expect(entry(page)).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
     await page.evaluate(async () => {
       await document.fonts.ready;
-      await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
+      // The weekend medal shines without an end.
+      await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
     });
     const facts = await page.evaluate(() => {
       const card = document.getElementById('mode-career')!, bot = document.querySelector<HTMLElement>('#mg-solo .modebtn[data-mode="bot"]')!;
