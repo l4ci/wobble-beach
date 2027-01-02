@@ -1082,3 +1082,17 @@ describe('lock lines while the server decides', () => {
     expect(open({ mode: 'live' }).tile).not.toContain('sr-only');
   });
 });
+
+describe('wardrobe opened with a search (#3312)', () => {
+  it('fills the field and shows the matches of every tab instead of the tab', () => {
+    const { screen, get, grid } = mount({ color: 'Orange', inventory: ['bumps', 'cap'] });
+    screen.show({ search: t('screens.item.cap').toUpperCase() });
+    expect((get('inv-search-text') as unknown as { value: string }).value).toBe(t('screens.item.cap').toUpperCase());
+    expect(get('inv-search').hidden).toBe(false);
+    expect(grid.innerHTML).toContain('data-part="cap"');
+    expect(grid.innerHTML).not.toContain('data-part="Pink"');
+    screen.show();   // the next visit has no search
+    expect(get('inv-search').hidden).toBe(true);
+    expect(grid.innerHTML).toContain('data-part="Pink"');
+  });
+});

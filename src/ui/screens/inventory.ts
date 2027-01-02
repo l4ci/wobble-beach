@@ -23,11 +23,14 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, type WardrobeCategory } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, searchTiles, type WardrobeCategory } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
-import { paintEmptyStates } from '../components/empty-state';
+import { emptyState, paintEmptyStates } from '../components/empty-state';
+import { searchFieldHtml, searchIcon } from '../components/search-field';
+import { dismissStack } from '../dismiss-stack';
+import { foldName, nameMatches } from './name-search';
 import { itemLabel, variantName } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { breakNames } from '../components/text-fit';
@@ -47,9 +50,11 @@ import { runPurchase } from '../purchase-flow';
 /** The wardrobe's element ids in the shared selected-item bar (#1683). */
 const BAR_IDS = { strip: 'inv-vbar', row: 'inv-buybar', line: 'inv-buy-line', name: 'inv-buy-name', price: 'inv-buy-price', buy: 'inv-buy', cancel: 'inv-no' } as const;
 const PULL = `<button type="button" class="inv-pull" id="inv-pull" aria-expanded="false" aria-controls="inv-grid" data-i18n-aria-label="screens.inv.largerList"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 15l7-7 7 7"/></svg></button>`;
+const SEARCH_BUTTON = `<button type="button" class="helpbtn inv-search-btn" id="inv-search-open" aria-expanded="false" aria-controls="inv-search" data-i18n-aria-label="screens.inv.search.open">${searchIcon('inv-search-icon')}</button>`;
 const HTML = `<div id="m-inventory" class="cv" hidden>
-      ${overlayHeadHtml('inv', PULL)}
+      ${overlayHeadHtml('inv', PULL + SEARCH_BUTTON)}
       <div class="chip-row inv-cats" id="inv-cats" data-i18n-aria-label="screens.inv.categories"></div>
+      ${searchFieldHtml('inv-search', { label: 'screens.inv.search.label', clear: 'screens.friends.search.clear', maxLength: 40 })}
       <div class="inv-body">
         <div class="chip-row inv-cats inv-subcats" id="inv-subcats" data-i18n-aria-label="screens.inv.subcategories" hidden></div>
         <div class="inv-grid" id="inv-grid" role="tabpanel"></div>
@@ -167,6 +172,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
 
   let ownAct: OwnSetsAction | null = null;   // what the player does with the own sets (#2687): a slot on trial, a slot to choose, or the question before one is replaced
 
+  /** The text of the search field (#3312); null while the field is closed. */
+  let search: string | null = null;
+  let beforeSearch = { scroll: 0, tall: false };   // the tab as the player left it
+  let offSearch: (() => void) | null = null;
+  /** The search that fills the grid: none while the field is closed or holds no text, then the grid shows the tab. */
+  const query = (): string | undefined => search !== null && foldName(search) ? search : undefined;
+  const searchText = $<HTMLInputElement>('inv-search-text');
+
   /** Only parts are tried on the figure; ball and colour have their own previews. */
   const previewSkin = (skin: SkinRef): SkinRef => inventoryPreviewSkin(skin, preview);
   function title(): void { if (!el.hidden) setCardTitle(t('screens.title.wardrobe')); }
@@ -183,6 +196,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   const setSections = () => ctx.sets && s.profile ? wardrobeSetSections(s.profile, ctx.sets.list, ctx.query.itemSeasons?.() ?? [], shown) : [];
   /** A season tab's sets (#2491): the same entries and cards as the Sets tab. */
   const seasonSets = (season: SeasonId | undefined) => season && ctx.sets && s.profile ? wardrobeSeasonSets(s.profile, ctx.sets.list, season, ctx.query.itemSeasons?.() ?? [], shown) : [];
+  /** The sets of the Sets tab whose name holds the search text. */
+  const foundSets = (text: string) => setSections().flatMap(section => section.entries).filter(set => nameMatches(t(cosmeticSetKey(set.id)), text));
   /** One item-sized card per set: a dressed wobble and rarest-member border, with the ownership list spoken.
    * `lock`: the level the player still needs, in a theme week or a season, which show every set. Screen readers get the set name and rarity as the group name, the wear action, and every part with its ownership state. */
   function setCardHtml(w: WardrobeSet, lock?: Parameters<typeof tileLockHtml>[0]): string {
@@ -246,6 +261,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       row.scrollLeft = scrollLeft; row.scrollTop = scrollTop;
     }
   }
+  const noResultHtml = (): string => emptyState({ scene: 'search', title: t('screens.inv.search.none'), text: t('screens.inv.search.noneText'), textClass: 'inv-search-none',
+    action: `<button type="button" class="btn primary" id="inv-search-reset" data-search-reset>${esc(t('screens.friends.search.clear'))}</button>` });
   /** What the footer button does right now; set by render(). Equip wears the item, only then is the outfit saved (#1237). */
   let footAction: { id: string; action: FootAction } | null = null;
   let previewOrigin: { part?: string; id?: string; none?: string } | null = null;
@@ -313,7 +330,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   let disposed = false;
   function stopCountdown(): void { if (ticker !== undefined) { clearInterval(ticker); ticker = undefined; } }
   function syncCountdown(): void {
-    const want = !disposed && !el.hidden && !!shopTabSeason(cat) && !!ctx.query.itemSeasonRemaining;
+    const want = !disposed && !el.hidden && query() === undefined && !!shopTabSeason(cat) && !!ctx.query.itemSeasonRemaining;
     if (!want) stopCountdown();
     else if (ticker === undefined) ticker = setInterval(() => {
       if (el.hidden || !shopTabSeason(cat)) { syncCountdown(); return; }
@@ -322,9 +339,9 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-countdown').textContent = countdownLabel(season);
     }, 1000);
   }
-  const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncCountdown);
+  const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(() => { syncCountdown(); if (el.hidden) placeTitle(); });   // the ribbon belongs to the next screen again
   visibility?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
-  function dispose(): void { legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); stopNav(); portrait?.removeEventListener('change', turned); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
+  function dispose(): void { offSearch?.(); legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); stopNav(); portrait?.removeEventListener('change', turned); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
   function render(): void { draw(); followBar(); }
   function draw(): void {
     const active = document.activeElement;
@@ -348,7 +365,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     // A sign-out or another device's save can take the slot away while it is on trial.
     if (ownAct && (ownState !== 'on' || ownAct.kind !== 'choose' && !p.outfits?.[ownAct.slot])) dropPreview();
     $('inv-foot').classList.toggle('own-bar', !!ownAct);
-    if (cat === SETS_TAB) {
+    const found = query();
+    if (cat === SETS_TAB && found === undefined) {
       $('inv-gold').textContent = String(shownEconomy(ctx.cloud?.economy?.shown(p.id), s.stats[p.id]).gold);   // the server's balance while its economy is live (#1346)
       legend.render();
       renderItemBar($('inv-foot'), ownAct ? ownSetBar(p, ownAct) : selectedSetBar(sets.flatMap(section => section.entries)), BAR_IDS); footAction = null;
@@ -367,14 +385,14 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     }
     // The server's gold while its economy is live (#1346): the price check and the shown balance read the same number.
     const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
-    const view = inventoryView({ profile: p, stats: own && { ...own, gold, xp }, category: cat, picked, preview, seasons, newUpTo: ctx.newUpTo, shown }, inventoryLabels());
+    const view = inventoryView({ profile: p, stats: own && { ...own, gold, xp }, category: cat === SETS_TAB ? 'color' : cat, query: found, picked, preview, seasons, newUpTo: ctx.newUpTo, shown }, inventoryLabels());
     $('inv-gold').textContent = String(gold);
     legend.render();
     const { barTile, variants } = view;
     // The price tags follow the Buy button (#2804): none while the button is off for a reason other than gold, level or season.
     const buyNow = liveBuy(p.id, { label: '', disabled: false }), blocked = buyNow.disabled ? buyNow.label : undefined;
     footAction = null;
-    const season = shopTabSeason(cat), setsOfSeason = seasonSets(season);
+    const season = found === undefined ? shopTabSeason(cat) : undefined, setsOfSeason = found === undefined ? seasonSets(season) : foundSets(found);
     let barView: ItemBarView | null = selectedSet ? selectedSetBar(setsOfSeason) : null;
     const b = view.buyBar;
     if (!barView && !b.hidden && b.actionId && b.status) {
@@ -392,12 +410,17 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       `<div class="inv-tile${view.none.worn ? ' on' : ''}"><button class="inv-main" data-none="${view.none.slot}"><span class="inv-x">∅</span><b>${t('screens.inv.none')}</b>${view.none.worn ? '<span class="inv-check" aria-hidden="true"></span>' : ''}</button></div>` : '';
     // A season with sets shows them first under their own heading, then its single items (#2491); no set, no headings.
     const sectionHead = (id: string, key: 'screens.shop.sets' | 'screens.inv.items') => `<h2 class="section-head inv-setsec" id="inv-season-${id}">${esc(t(key))}</h2>`;
-    const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + sectionHead('items', 'screens.inv.items') : '';
+    const setsHtml = setsOfSeason.length ? sectionHead('sets', 'screens.shop.sets') + setsOfSeason.map(set => setCardHtml(set)).join('') + (view.tiles.length ? sectionHead('items', 'screens.inv.items') : '') : '';
     const tilesHtml = view.tiles.map(tile => itemTileHtml(tile, s.profile, picked === tile.part, blocked));
     const picks = seasonPicks(season);
     $('inv-grid').innerHTML = season && picks ? seasonHtml(season, picks, view.tiles, tilesHtml, setsOfSeason)
       : season && themeWeekOf(season) ? weekHtml(season, tilesHtml, setsOfSeason)
       : (season ? `<p class="inv-countdown" id="inv-countdown" data-season="${esc(season)}">${esc(countdownLabel(season))}</p>` : '') + setsHtml + none + tilesHtml.join('');
+    if (found !== undefined) {
+      $('inv-grid').setAttribute('aria-labelledby', searchText.id);
+      if (!view.tiles.length && !setsOfSeason.length) $('inv-grid').innerHTML = noResultHtml();
+      paintEmptyStates($('inv-grid'), p, true);
+    }
     $('inv-grid').scrollTop = gridScroll;
     const strip = $opt('inv-vbar'); if (strip) revealPickedSwatch(strip);
     focusTile(focusedTile ?? (restoreOrigin && !preview ? previewOrigin : null));
@@ -483,10 +506,44 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (sw.left - room < row.left) strip.scrollLeft -= row.left - sw.left + room;
     else if (sw.right + room > row.right) strip.scrollLeft += sw.right - row.right + room;
   }
+  /** The title ribbon of the side panel stays on the card's middle (#3312). Where the gold or the search button take a part of that
+   * place, it stands in the middle of the room between them, and gets smaller when that room is too narrow for it. */
+  function placeTitle(): void {
+    const ribbon = root.querySelector<HTMLElement>(':scope > .ptitle'); if (!ribbon) return;
+    ribbon.classList.remove('tight'); ribbon.style.left = '';
+    if (el.hidden || !ribbon.getClientRects().length) return;
+    const card = root.getBoundingClientRect(), from = el.querySelector('.gold-chip')!.getBoundingClientRect().right, to = $('inv-search-open').getBoundingClientRect().left;
+    const measure = () => { const box = ribbon.getBoundingClientRect(); return { half: box.width / 2 + 16 * box.height / 44 }; };   // its folds stand 16px past the box
+    let { half } = measure();
+    const middle = (card.left + card.right) / 2;
+    if (middle - half > from && middle + half < to) return;
+    if (2 * half >= to - from) { ribbon.classList.add('tight'); ({ half } = measure()); }
+    ribbon.style.left = `calc(50% + ${((from + to) / 2 - middle) / menuZoom(root)}px)`;
+  }
+  /** The arrow of the upright sheet takes the room its header row really has, after safe areas and the gold's digits (#3312): 64px on
+   * the card's middle, else 44px there, else in the row between gold and search button, and on a sheet too narrow for that above it.
+   * Measured, not a container query: that would also place the fixed filter panel of this row against the row. */
+  function placeArrow(): void {
+    const arrow = $('inv-pull');
+    arrow.classList.remove('small', 'in-row', 'above');
+    if (el.hidden || !arrow.getClientRects().length) return;
+    const rect = (node: Element) => node.getBoundingClientRect(), gap = 8 * menuZoom(arrow) - 1;
+    const fits = (): boolean => {
+      const a = rect(arrow);
+      return a.left - rect(el.querySelector('.gold-chip')!).right >= gap && rect($('inv-search-open')).left - a.right >= gap
+        && rect($('inv-rarity-help')).right <= rect($('inv-back')).left;
+    };
+    for (const form of ['small', 'in-row', 'above']) {
+      if (fits()) return;
+      arrow.classList.remove('small', 'in-row');
+      arrow.classList.add(form);
+    }
+  }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
     const grid = $('inv-grid');
     if (!grid.clientWidth || !grid.clientHeight) return; // hidden screen
+    placeTitle(); placeArrow();
     grid.style.setProperty('--inv-bar', `${grid.offsetWidth - grid.clientWidth}px`);   // a scroll bar that takes room stands inside the right gutter
     const roomy = matchMedia('(min-width:600px) and (min-height:600px)').matches;
     el.classList.toggle('inv-scaled', roomy);
@@ -568,6 +625,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     dropPreview();
     // An entry point that names a tab wins; otherwise the wardrobe opens where the player left it, the first time on Colour (#2608).
     const tabs = p ? wardrobeTabs(ctx.query.itemSeasons?.() ?? [], ctx.newUpTo) : [];
+    leaveSearch(); beforeSearch = { scroll: 0, tall: false };
+    if (options?.search !== undefined) enterSearch(options.search);
     cat = tabOf(options?.tab) ?? (tabs.includes(cat) ? cat : 'color'); selectedSet = null; picked = null; preview = null; previewOrigin = null; render(); ctx.router.show('m-inventory'); title(); syncCountdown();
     sizeGrid();
     revealChips();
@@ -575,12 +634,62 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     a.focusMenuFigure(true);
   }
   function selectTab(next: InventoryTab): void {
-    choices++; browsing = null;
+    choices++; browsing = null; leaveSearch();
     dropPreview(); selectedSet = null; picked = null; cat = next; render();
     $('inv-grid').scrollTop = 0;
     centreCategory($('inv-cats'));
     a.focusMenuFigure(true);
   }
+  /** The field, its buttons and the layout follow `search`. */
+  function showSearch(): void {
+    const open = search !== null;
+    el.classList.toggle('inv-searching', open);
+    $('inv-search').hidden = !open;
+    $('inv-search-open').setAttribute('aria-expanded', String(open));
+    searchText.value = search ?? '';   // the same text leaves the cursor where it is
+    $('inv-search-clear').hidden = !search;
+  }
+  function enterSearch(text: string): void {
+    search = text; showSearch();
+    // Escape and the system's back close the field before they leave the wardrobe.
+    offSearch ??= dismissStack.push({ seen: () => !el.hidden, close: () => { offSearch = null; const seen = !el.hidden; closeSearch(); return seen; } });
+  }
+  /** Closes the field without a draw: the caller draws what comes next. */
+  function leaveSearch(): void { offSearch?.(); offSearch = null; search = null; showSearch(); }
+  /** A new list of results, or none: the trial and the item bar belonged to the old one. */
+  function endChoice(): void { choices++; dropPreview(); picked = null; selectedSet = null; previewOrigin = null; browsing = null; barFor = null; }
+  function openSearch(): void {
+    legend.close(); endChoice();
+    beforeSearch = { scroll: $('inv-grid').scrollTop, tall };
+    enterSearch('');
+    if (upright()) setTall(true);   // room for the results above an on-screen keyboard
+    render();
+    searchText.focus();   // in the tap itself, or a phone shows no keyboard
+  }
+  /** Empties the search and shows the tab from before. */
+  function closeSearch(): void {
+    const inside = [$('inv-search'), $('inv-grid')].some(box => box.contains(document.activeElement));
+    leaveSearch(); endChoice(); setTall(beforeSearch.tall); render();
+    $('inv-grid').scrollTop = beforeSearch.scroll;
+    revealChips();
+    if (inside) $('inv-search-open').focus({ preventScroll: true });
+  }
+  function typeSearch(text: string): void {
+    const was = foldName(search ?? '');
+    search = text; showSearch();
+    if (foldName(text) === was) return;
+    endChoice(); render();
+    $('inv-grid').scrollTop = 0;
+  }
+  $('inv-search-open').addEventListener('click', () => { if (search === null) openSearch(); else closeSearch(); });
+  searchText.addEventListener('input', () => typeSearch(searchText.value));
+  searchText.addEventListener('keydown', e => {
+    // Enter closes the on-screen keyboard and goes on at the first result.
+    if (e.key === 'Enter' && query() !== undefined) { e.preventDefault(); $('inv-grid').querySelector<HTMLButtonElement>('button')?.focus(); }
+    // A field with text takes Escape for itself: the text goes, the focus stays.
+    else if (e.key === 'Escape' && search) { e.preventDefault(); e.stopPropagation(); typeSearch(''); }
+  });
+  $('inv-search-clear').addEventListener('click', () => { typeSearch(''); searchText.focus(); });
   const stopNav = bindCategoryNav($('inv-cats'), id => { const next = tabOfEntry(shownTabs, id as WardrobeCategory, lastSeason); if (next) selectTab(next); });
   bindChipRow($('inv-subcats'), id => { const next = tabOf(id); if (next) selectTab(next); });
   // A sideways touch or pen swipe on the grid selects the neighbour category (#1556); swipeStep decides, the grid keeps pan-y.
@@ -589,7 +698,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   $('inv-grid').addEventListener('pointercancel', () => { swipe = null; });   // the browser took the gesture as a vertical scroll
   $('inv-grid').addEventListener('pointerup', e => {
     const start = swipe; swipe = null;
-    if (start?.id !== e.pointerId) return;
+    if (start?.id !== e.pointerId || search !== null) return;
     const next = swipeCategory(shownTabs, cat, swipeStep({ dx: e.clientX - start.x, dy: e.clientY - start.y, pointerType: start.type, onGrid: true }));
     if (!next) return;
     swipedAt = e.timeStamp;
@@ -606,11 +715,13 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }, true);
   const onPick = (e: Event): void => {
     const p = s.profile, b = closestTarget(e, 'button'); if (!p || !b) return;
+    if (b.dataset.searchReset !== undefined) { typeSearch(''); searchText.focus(); return; }
     choices++;
     if (b.dataset.ownSignin !== undefined) { ctx.outfits?.signIn(); return; }
     if (b.dataset.own !== undefined || b.dataset.ownSave !== undefined) { pickOwn(b); return; }
     // Set cards act the same in the Sets tab and in a season tab (#2491); picking a set ends an item trial.
-    if (cat === SETS_TAB || b.dataset.buySet || b.dataset.wearSet) {
+    const found = query();
+    if (found === undefined && cat === SETS_TAB || b.dataset.buySet || b.dataset.wearSet) {
       const id = b.dataset.wearSet;
       if (b.dataset.buySet) { tryOnSet(b.dataset.buySet); render(); focusTile(tileFocus(b)); return; }
       if (id && ctx.sets) { dropPreview(); picked = null; selectedSet = null; ctx.sets.equipSet(id); render(); focusTile(tileFocus(b)); }
@@ -622,7 +733,8 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (none) { picked = null; dropPreview(); ctx.profileActions.unequip(none); }
     else {
       const skin = previewSkin(p.skin);
-      const tile = tilesFor(cat, { ...p, skin, seasons: ctx.query.itemSeasons?.() ?? [], newUpTo: ctx.newUpTo }, shown).find(t => t.part === b.dataset.part); if (!tile) return;
+      const input = { ...p, skin, seasons: ctx.query.itemSeasons?.() ?? [], newUpTo: ctx.newUpTo };
+      const tile = (found === undefined ? tilesFor(cat, input, shown) : searchTiles(found, input, inventoryLabels(), shown)).find(t => t.part === b.dataset.part); if (!tile) return;
       // A first tap on a worn tile with variants only opens its bar; taking it off needs the None tile or a second tap (#671).
       const opens = !b.dataset.id && variantBarFor(tile) !== null && tile.worn && picked !== tile.part;
       if (!b.dataset.id) picked = variantBarFor(tile) ? tile.part : null;
@@ -659,7 +771,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       render(); focusTile({ part: `own:${action.slot}` });
       return;
     }
-    if (cat === SETS_TAB || selectedSet) {
+    if (query() === undefined && cat === SETS_TAB || selectedSet) {
       const p = s.profile, set = ctx.sets?.list.find(set => set.id === selectedSet);
       if (!p || !set || !ctx.sets?.buySet) return;
       const own = s.stats[p.id], { gold, xp } = shownEconomy(ctx.cloud?.economy?.shown(p.id), own);
@@ -694,7 +806,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
   }
   function close(): void {
     legend.close();
-    choices++; dropPreview(); stopCountdown(); a.focusMenuFigure(false); ctx.home.to('m-step1');
+    choices++; leaveSearch(); dropPreview(); stopCountdown(); a.focusMenuFigure(false); ctx.home.to('m-step1');
   }
   $('inv-back').addEventListener('click', close);
   bindPullSheet({ edge: el.querySelector<HTMLElement>('.ov-head') ?? el, button: $('inv-pull'), sheet: root, enabled: upright, tall: () => tall,
@@ -705,7 +817,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (!upright()) { $('inv-back').click(); return; }
     if (tall) { browsing = null; setTall(false); return; }
     const part = ctx.query.figureCategoryAt?.(x, y);
-    if (part && part !== cat) selectTab(part);
+    if (part && (part !== cat || search !== null)) selectTab(part);
   }
   // The drawer owns gestures that start in it. Act only after an outside tap
   // finishes, so a scroll/drag cannot count as one on release over the beach.

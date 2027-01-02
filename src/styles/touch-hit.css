@@ -32,8 +32,8 @@
     height:44px;margin-block:calc((var(--ctl-h) - 44px) / 2);border-width:calc((44px - var(--ctl-h)) / 2) 0;border-radius:calc(var(--ctl-h) / 2)/22px;border-color:transparent;padding-inline:calc(var(--pad-start,.875rem) + 3px) calc(var(--pad-end,.875rem) + 3px);
     background:var(--chev,linear-gradient(transparent,transparent)) right 15px center/12px 8px,var(--end) left/var(--ctl-h) 100%,var(--end) right/var(--ctl-h) 100%,linear-gradient(#fff,#fff) center/calc(100% - var(--ctl-h)) calc(100% - 6px),var(--ink);background-repeat:no-repeat;background-clip:padding-box}
   #menu :is(.menu-style,.board) select{--chev:var(--select-chevron);--pad-end:2rem}
-  #menu .fr-search input{--pad-start:44px;--pad-end:48px}
-  #menu .fr-search input:placeholder-shown{--pad-end:14px}
+  #menu .search-field input{--pad-start:44px;--pad-end:48px}
+  #menu .search-field input:placeholder-shown{--pad-end:14px}
   #m-step2 .who input{--pad-start:var(--ctl-pad);--pad-end:var(--ctl-pad)}
   /* Focus recolours the painted edge, as on every bordered control (focus.css); the third ID outweighs the rule there. */
   #menu#menu :is(.menu-style,.board) :is(select,input:is([type=text],[type=email],[type=search],:not([type]))):is(:focus-visible,.focus),#menu#menu.kb :is(.menu-style,.board) :is(select,input:is([type=text],[type=email],[type=search],:not([type]))):focus{border-color:transparent;background-color:var(--focus)}

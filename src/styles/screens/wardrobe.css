@@ -258,3 +258,13 @@
   .rarity-filter .rarity-help-row small[hidden]{display:none}
 /* Reduced motion (#1896): here and not in motion.css, which loads before this sheet. */
 @media (prefers-reduced-motion:reduce){.inv-tile,.item-bar .item-bar-row button{transition:none}}
+  /* The search (#3312): its button stands beside the rarity filter, and while the field is open it takes the categories' place. */
+  .ov-head > .inv-search-btn{margin-left:auto;height:var(--menu-ctl-h);width:var(--menu-ctl-h)}
+  .inv-search-icon{display:block;width:22px;height:22px;margin:auto}
+  #m-inventory.inv-searching > :is(.cat-nav,.inv-cats){display:none}
+  #m-inventory > .search-field{margin:3px 3px 5px}
+  #m-inventory > .search-field[hidden]{display:none}
+  .inv-grid > .empty-state{grid-column:1/-1;align-self:start}
+  .inv-grid > .empty-state > *{flex-shrink:0}
+  .keyboard-open #m-inventory .inv-grid .empty-scene{display:none}
+  .keyboard-open #m-inventory.inv-searching{--inv-grid-min:64px}   /* the field and a line of results stay above the keyboard */
