@@ -1,6 +1,6 @@
 import { NEWS, activeSeasons, calendarAt, questClaimable, questEnded, type QuestState } from '@wobble/shared/match';
 import { FALLBACK_LANG, isCompleteLang } from '@wobble/shared/languages';
-import { PLAYTEST_ROUND, type PushReminder } from '@wobble/shared/protocol';
+import { PLAYTEST_ROUND, type PushPlace, type PushReminder } from '@wobble/shared/protocol';
 import { PUSH_QUIET_FROM, localSeconds, type Push, type PushNote } from './push';
 import { SEASON_NAMES } from './push-season-names';
 import type { PushStore, ReminderRow } from './push-store';
@@ -60,7 +60,7 @@ interface Due { type: PushReminder; occasion: string; note: PushNote }
 export function reminderFor(row: ReminderRow, quests: readonly QuestState[], now: number, playtest: boolean): Due | null {
   const { types } = row.settings, today = localDay(now, row.timeZone);
   const isNew = (since: string): boolean => { const age = daysBetween(since, today); return age >= 0 && age < REMINDER_NEW_DAYS; };
-  const due = (type: PushReminder, occasion: string, to: string, name?: string): Due => ({ type, occasion, note: { type, path: `/#push=${to}`, ...(name ? { name } : {}) } });
+  const due = (type: PushReminder, occasion: string, to: PushPlace, name?: string): Due => ({ type, occasion, note: { type, path: `/#push=${to}`, ...(name ? { name } : {}) } });
 
   if (types.playtest && playtest && isNew(PLAYTEST_ROUND.since) && row.reminded.playtest !== PLAYTEST_ROUND.id) return due('playtest', PLAYTEST_ROUND.id, 'playtest');
 

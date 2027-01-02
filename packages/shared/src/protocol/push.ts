@@ -8,8 +8,16 @@ export const PUSH_SWITCHES = ['invite', 'ready', 'friend', 'tournament', ...PUSH
 export type PushSwitch = (typeof PUSH_SWITCHES)[number];
 /** What one message is about; the service worker and the client read it from the payload. */
 export type PushType = 'invite' | 'ready' | 'friend-request' | 'friend-accepted' | 'tournament-start' | 'tournament-turn' | PushReminder | 'test';
+/**
+ * The places a tapped message can open (`/#push=<place>`); a tournament tap also names its room. `public/sw.js` lists
+ * them by hand, as it has no build step: `tests/unit/app/push/tap.test.ts` compares the two.
+ */
+export const PUSH_PLACES = ['invite', 'ready', 'friends', 'goals', 'season', 'news', 'playtest'] as const;
+export type PushPlace = (typeof PUSH_PLACES)[number];
+/** What the server may send as `url`. */
+export type PushPath = '/' | `/#push=${PushPlace}` | `/#push=tournament&room=${string}`;
 /** The decrypted payload. `url` is relative to the game's origin. */
-export interface PushPayload { type: PushType; title: string; body: string; url: string }
+export interface PushPayload { type: PushType; title: string; body: string; url: PushPath }
 
 /** `enabled` is the main switch of the device; off keeps the other choices. `quiet`: no message from 22:00 to 8:00. */
 export interface PushSettings { enabled: boolean; types: Record<PushSwitch, boolean>; quiet: boolean }
