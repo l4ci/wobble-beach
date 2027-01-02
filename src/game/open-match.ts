@@ -14,6 +14,7 @@ import { decodeReplay, type ReplayDoc } from '../storage/replay-codec';
 import type { OpenMatchVariant } from '../storage/open-match';
 import { careerOpponent } from '../data/career';
 import { LocalRecord } from './local-record';
+import { beginMatch } from './match-lifecycle';
 import { applyCustomRules, resetMatchHud } from './match-rules';
 import { resetFaces } from './faces';
 import { resetCamera } from './camera';
@@ -116,7 +117,8 @@ export interface AdoptDeps {
  */
 export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, rebuilt: RebuiltMatch, variant: OpenMatchVariant | null, extra: { daytime: Daytime; weekendFactor: number; bot: OpenMatchSnapshot['bot']; /** Of a match of a Bonus Run. */ rival?: RunRival | null; ticketId: string | null }): void {
   const s = app.session, blobs = s.match.blobs, running = rebuilt.state.phase;
-  s.mode = 'bot'; s.attract = null; s.giveUp = null;
+  beginMatch(s);
+  s.mode = 'bot'; s.attract = null;
   s.matchVariant = variant === null ? null : variant.kind === 'career' && careerOpponent(variant.opponent) ? { kind: 'career', opponent: variant.opponent }
     : variant.kind === 'event' ? { kind: 'event', event: eventForWeek(variant.weekId) as WeeklyEventDescriptor, level: variant.level }
       : variant.kind === 'run' && extra.rival && doc.rules.run ? { kind: 'run', seed: variant.seed, again: variant.again, rules: doc.rules.run, rival: extra.rival } : null;
@@ -140,7 +142,6 @@ export function adoptOpenMatch(app: AppState, deps: AdoptDeps, doc: ReplayDoc, r
   // the replay document holds them. A record from before arenas has none, which plays as the original beach with the stored light.
   s.arena = doc.scenery?.arena;
   s.setDaytimes = doc.scenery ? [doc.scenery.daytime, ...(doc.scenery.later ?? [])] : [extra.daytime];
-  s.matchIdentity++; s.lastAwards = [null, null]; s.botWatchRecordedSeconds = 0;
   s.record = LocalRecord.resume(s.inputSeen, rebuilt.rng, deps.records ? doc : null, extra.ticketId, rebuilt.frames);
   resetMatchHud(app); applyCustomRules(app);
   resetFaces(s.faces); resetCamera(s.camera); clearZoom(s.hud); clearReason(s.hud);

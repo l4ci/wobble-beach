@@ -40,6 +40,8 @@ import { afkEndView, evidenceOf } from './online-terminal';
 import { t } from '../i18n';
 import type { OnlineReach, OnlineView } from '../config/online-view';
 import type { AfkOutcome, OnlineEvent, ScoredDeparture } from './online-terminal';
+import { beginMatch, endMatch } from './match-lifecycle';
+import { pointPlayed } from '../profile/economy';
 import { freshOnlineMatch, type AppState, type OnlineEnd, type OnlineMatchFields, type Session } from './state';
 import type { TickDeps } from './session';
 
@@ -413,7 +415,7 @@ function checkDeadlines(app: AppState): void {
 export function departureCounts(o: Session['online'], match: MatchState, how: 'quit' | 'silent'): boolean {
   if (o.team) return false;
   const e = evidenceOf(match);
-  if (e.score.some(n => n > 0) || e.sets.some(n => n > 0) || e.setScores.some(p => p.some(n => n > 0))) return true;
+  if (pointPlayed(e)) return true;
   return o.conn.policy.scorelessDepartureCounts && (o.runner?.verifiedThrough ?? -1) >= DEPARTURE_VERIFIED[how];
 }
 
@@ -488,7 +490,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   if (s.matchVariant?.kind === 'playtest' && s.matchVariant.trial) clearMatchVariant(s);   // a trial (#3065) ends here: the next bot match must not play its numbers
   if (s.matchVariant?.kind === 'run') clearMatchVariant(s);   // the match of a Bonus Run ends unplayed and stays due (#2976); left here, the online result would count for the run
   s.mode = 'online';
-  s.resumedRules = null; s.resumedSeasons = null;   // the local match that went on after a reload is over (#2407)
+  beginMatch(s);
   o.side = side;
   o.rules = { ...result.rules, mode: 'online', custom: { ...result.rules.custom } };
   o.playlist = result.playlist ? eventForWeek(result.playlist.weekId) : null;
@@ -514,7 +516,7 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
       // The peer's control sync proves its new listener exists; repeat the frame-gap request now.
       sendSync(o);
     },
-    hasPoint: () => s.match.score.some(n => n > 0) || s.match.sets.some(n => n > 0) || s.match.setScores.some(score => score.some(n => n > 0)),
+    hasPoint: () => pointPlayed(s.match),
     countsDown: () => s.match.phase !== 'countdown',
     send: msg => o.channel?.send(msg),
     changed: reasons => {
@@ -542,13 +544,11 @@ function startOnline(app: AppState, { result, side, channel, build, now = () => 
   resetMatchInPlace(s.match);
   restartMatch(s.match, cfg, rng);
   paintTeam(s);
-  s.matchIdentity++;
   s.weekendFactor = weekendFactor;
   assignOnlineSkins(app);
   // Both sides come from the handshake snapshot in canonical [host, guest] order; the remote claim is never replaced by local data.
   s.playerLevels = [o.cosmetics[0].level, o.cosmetics[1].level];
   s.playerCountries = [o.cosmetics[0].country, o.cosmetics[1].country];
-  s.lastAwards = [null, null]; s.giveUp = null;   // the online board must not read the give-up of a local match before it (#2410)
   // A side with two people serves with the ball of the host, one with only bots with that of the other side.
   const ballOf = (side: number) => o.cosmetics[seats ? Math.max(0, seats.findIndex(p => (p & 1) === side)) as 0 | 1 : side as Side].ball;
   s.ballBySide = [ballOf(0), ballOf(1)];
@@ -596,7 +596,7 @@ function leaveOnline(app: AppState): void {
   if (live) o.channel?.send({ t: 'leave', match: o.seed });   // giving up: the other side settles its own profile
   o.runner?.dispose(); o.stopControl?.();
   Object.assign(o, freshOnlineMatch());   // nothing of the match survives it: phase idle, no link, no result
-  if (s.mode === 'online') { s.mode = o.prevMode; s.arena = undefined; s.daytime = 'noon'; s.setDaytimes = ['noon']; }   // the host's sky ends with the match: back to the menu look
+  if (s.mode === 'online') { s.mode = o.prevMode; endMatch(s); }   // the host's sky ends with the match: back to the menu look
 }
 
 /**

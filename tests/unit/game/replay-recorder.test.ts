@@ -6,6 +6,7 @@ import { seededRng } from '../../../src/sim/rng';
 
 import { gameOver, newGame, onMatchRestarted, pickSetDaytime, pauseGame, resumeGame, tickGame, type SessionDeps } from '../../../src/game/session';
 import type { EffectSinks } from '../../../src/game/effects-bridge';
+import { beginMatch } from '../../../src/game/match-lifecycle';
 import { ReplayRecorder } from '../../../src/game/replay-recorder';
 import { quantDrag } from '../../../src/sim/input-grid';
 import { mathRng } from '../../../src/sim/rng';
@@ -154,7 +155,7 @@ describe('local match recording through tickGame', () => {
 it('does not save an unfinished local recording when switching to an online result', () => {
   const { app, deps, docs } = setup('bot');
   newGame(app, deps);
-  app.session.mode = 'online'; app.session.match.phase = 'over';
+  beginMatch(app.session); app.session.mode = 'online'; app.session.match.phase = 'over';   // as an online start does
   gameOver(app, 0, app.session.match.stats, deps);
   expect(docs).toHaveLength(0);
   expect(app.session.record).toBeNull();
