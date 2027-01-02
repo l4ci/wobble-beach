@@ -8,7 +8,7 @@ import { esc } from '../dom';
 import { beachPicture, paintBeachPictures } from './beach-picture';
 import { emptyFigure } from './empty-state';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
-import { dailyBonus, questClaimable, questEnded, questEndsAt } from '../../profile/quest-catalogue';
+import { periodBonus, questClaimable, questEnded, questEndsAt } from '../../profile/quest-catalogue';
 import { QUEST_CHECK, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
 import { questHelpHtml, questModifierText, questParamName, questWear } from './quest-help';
 import { GOLD_COIN } from './gold-chip';
@@ -61,7 +61,7 @@ function questPhase(q: QuestInstance, pending: readonly string[], at = Date.now(
   if (!q.receipt && questEnded(q, at)) return 'ended';
   return q.receipt ? pending.includes(q.receipt) ? 'complete-pending' : 'credited' : questClaimable(q, at) ? 'claimable' : q.progress > 0 ? 'in-progress' : 'open';
 }
-/** The claim button of a finished quest (#1408) and of the daily bonus (#3256): the achievement claim look (coin and amount); `aria` says what is claimed. */
+/** The claim button of a finished quest (#1408) and of a bonus (#3256, #3320): the achievement claim look (coin and amount); `aria` says what is claimed. */
 function claimButton(reward: { id: string; gold: number }, aria: string, offline = false): string {
   return `<button type="button" class="ach-claim quest-claim" data-quest-claim="${esc(reward.id)}"${offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(aria + (offline ? `. ${t('screens.shop.needsConnection')}` : ''))}"><span class="quest-claim-word" aria-hidden="true">${esc(t('screens.common.noticeClaim'))}</span>${GOLD_COIN}<span aria-hidden="true">${reward.gold}</span></button>`;
 }
@@ -95,12 +95,12 @@ export function questLineRow(q: QuestInstance, pending: readonly string[], savin
   const wardrobe = link ? `<span class="quest-wear" aria-hidden="true"><span class="quest-wear-word">${esc(t('screens.title.wardrobe'))} </span>›</span>` : '';
   return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line${q.target > 99 ? ' wide-count' : ''}"><div class="quest-main"><button type="button" class="quest-hit" ${hit}></button><span class="quest-dot">${mark}</span><div class="quest-body"><strong class="quest-name" title="${esc(label)}">${esc(label)}</strong>${bar}<span class="quest-count">${q.progress} / ${q.target}${wardrobe}</span>${status}${eventEnds(q, phase, clock)}</div>${end}${link ? `<button type="button" class="helpbtn quest-info" ${help}>?</button>` : HELP_MARK}</div><div class="quest-more" id="${more}" hidden>${questHelpHtml(q)}</div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
-/** How many quests of the period are done. Under the quests of a day, the bonus for all of them (#3256), in the phases of a quest row. */
+/** How many quests of the period are done. With it the bonus for all of them (#3256, #3320), in the phases of a quest row. */
 function summary(list: QuestPeriod, pending: readonly string[], offline: boolean): string {
   const total = list.quests.length, done = list.quests.filter(q => q.receipt || q.progress >= q.target).length;
   if (!total) return '';
   const label = t(list.kind === 'daily' ? 'quests.doneToday' : 'quests.doneWeek', { done, total });
-  const bonus = dailyBonus(list);
+  const bonus = periodBonus(list);
   let status = '', line = '', button = '';
   if (bonus) {
     const phase = bonus.receipt ? pending.includes(bonus.receipt) ? 'complete-pending' : 'credited' : bonus.claimable ? 'claimable' : 'open';
@@ -110,7 +110,7 @@ function summary(list: QuestPeriod, pending: readonly string[], offline: boolean
     const note = claim && offline ? `<span class="quest-note" aria-hidden="true">${esc(t('screens.shop.needsConnection'))}</span>` : '';
     status = ` data-bonus-status="${phase}"`;
     line = `<span class="quest-bonus">${mark}<span>${esc(text)}</span></span>${note}`;
-    if (claim) button = claimButton(bonus, t('quests.bonusClaimAria', { n: bonus.gold }), offline);
+    if (claim) button = claimButton(bonus, t(list.kind === 'daily' ? 'quests.bonusClaimAria' : 'quests.bonusClaimWeekAria', { n: bonus.gold }), offline);
   }
   return `<div class="quest-sum"${status}>${beachPicture({ frame: 'tile', sky: 'online', figures: 1, className: 'quest-sum-pic' })}<div class="quest-sum-text"><strong>${esc(label)}</strong>${line}<span class="quest-sum-bar" aria-hidden="true"><span style="width:${100 * done / total}%"></span></span></div>${button}</div>`;
 }

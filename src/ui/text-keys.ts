@@ -10,7 +10,6 @@ import { ITEMS, ITEM_SLOT_ORDER } from '../data/items';
 import { BALL_IDS, type BallId } from '../data/balls';
 import { COSMETIC_SETS, SET_CATEGORIES, type SetCategory } from '../data/cosmetic-sets';
 import { DIFF } from '../config/difficulty';
-import { CUSTOM_CHOICES } from '../config/rules';
 import type { MoveNumber } from '../config/moves';
 import type { TurnRefusal } from '../config/online-view';
 import type { FxFlags } from '../config/types';
@@ -36,15 +35,6 @@ export const cosmeticSetKey = (id: string): TextKey => textKey(`screens.cosmetic
 export const setCategoryKey = (category: SetCategory): TextKey => textKey(`screens.setCategory.${category}`);
 /** Bot level index into `DIFF`. */
 export const diffKey = (level: number): TextKey => textKey(`menu.diff.${level}`);
-/** Index into `CUSTOM_CHOICES.speed`. */
-export const setupSpeedKey = (index: number): TextKey => textKey(`menu.setup.speed.${index}`);
-
-/** Choice slugs of the modifiers #1691 to #1693 and #1698, in the order of `CUSTOM_CHOICES.net`, `.bounce`, `.blob` and `.jump`. */
-const MODIFIER_SLUGS = { net: ['normal', 'low', 'high'], bounce: ['normal', 'heavy', 'bouncy'], wobble: ['normal', 'small', 'giant'], jump: ['normal', 'low', 'moon'] } as const;
-export type ModifierRow = keyof typeof MODIFIER_SLUGS;
-/** Choice labels of one modifier row, in choice order. */
-export const modifierKeys = (row: ModifierRow): TextKey[] => MODIFIER_SLUGS[row].map(slug => textKey(`menu.setup.${row}.${slug}`));
-
 /** Effect switches in settings order. */
 export const FX_FLAG_ORDER = ['gimmicks', 'clouds', 'sun', 'sea', 'shadows', 'particles', 'fps', 'screenShake'] as const satisfies readonly (keyof FxFlags)[];
 export const fxFlagKey = (k: keyof FxFlags): TextKey => `screens.settings.fx.${k}`;
@@ -119,8 +109,6 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = /* @__PURE__ */ (() =
   family('variant', () => unique(ITEMS.flatMap(i => i.id.split(':')[1] ?? [])), variantKey),
   family('ball', () => BALL_IDS, ballKey),
   family('diff', () => DIFF.map((_d, i) => i), diffKey),
-  family('setupSpeed', () => CUSTOM_CHOICES.speed.map((_s, i) => i), setupSpeedKey),
-  ...(['net', 'bounce', 'wobble', 'jump'] as const).map(row => family(`modifier.${row}`, () => [0, 1, 2], i => modifierKeys(row)[i])),
   family('fxFlag', () => FX_FLAG_ORDER, fxFlagKey),
   ...(Object.keys(ADMIN_FIELDS) as AdminGroup[]).map(g => family(`admin.${g}`, () => ADMIN_FIELDS[g], f => adminFieldKey(g, f))),
   family('relayState', () => RELAY_STATES, relayStateKey),

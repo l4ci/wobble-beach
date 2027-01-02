@@ -1,8 +1,7 @@
-import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '../support/test';
 import { linkedSaves } from './account-saves';
 import { seedPage } from './boot-page';
-import { openPlay, settleHome } from './menu-entry';
+import { settleHome, startMatch, openSettings } from './menu-entry';
 import { PRESETS, twoKontoDocs } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
@@ -75,8 +74,7 @@ for (const build of ['dist', 'dist-cloud'] as const) {
     await other.evaluate(() => new Promise<void>(held => {
       void navigator.locks.request('wobble-beach-storage', () => new Promise<void>(release => { Object.assign(window, { release }); held(); }));
     }));
-    await page.click('#settings-button');
-    await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     const wasd = page.locator('#c-devs').getByRole('button', { name: /WASD/ });
     await expect(wasd).toHaveAttribute('aria-pressed', 'false');
     await wasd.click();
@@ -270,7 +268,7 @@ test('a paused match cannot switch, add or delete a profile @desktop @mobile', a
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(200));
   await page.click('#menubtn'); await finishAnimations(page);
   await expect(page.locator('#m-pause')).toHaveJSProperty('hidden', false);

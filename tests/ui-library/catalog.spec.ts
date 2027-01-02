@@ -12,6 +12,7 @@ import { pl } from '../../src/i18n/lang/pl';
 import { tr } from '../../src/i18n/lang/tr';
 import { languageOptions } from '../visual/settings-lang';
 import { focusMark } from '../support/focus-mark';
+import { atRest } from '../support/rest';
 
 const preview = (page: Page) => page.frameLocator('iframe[title="Production UI preview"]');
 
@@ -562,9 +563,7 @@ test.describe('touch tooltip', () => {
     const button = frame.locator('#m-inv1');
     // Rendered settles the card, but this home bar has its own delayed .fly entrance.
     // A raw touchscreen tap cannot follow a button still moving under its sampled coordinates.
-    await frame.locator('.home-nav').evaluate(async el => {
-      await Promise.all(el.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished));
-    });
+    await atRest(frame.locator('.home-nav'));
     await button.scrollIntoViewIfNeeded();
     await button.focus();
     await expect(frame.getByRole('tooltip')).toHaveText('Umkleide: erst ein Profil anlegen');
@@ -626,7 +625,7 @@ test('owning the present does not unlock the wardrobe achievement', async ({ pag
   const frame = await openCase(page, 'stats-seasonal-wardrobe', { query: '&view=whole' });
   const wardrobe = frame.locator('#pf-ach .achr').filter({ hasText: 'Besessene Kosmetik' });
   await expect(wardrobe).toHaveClass(/locked/);
-  await expect(wardrobe.locator('small')).toContainText('4 / 5');
+  await expect(wardrobe.locator('.ach-desc')).toContainText('4 / 5');
 });
 
 test('crab contact sheet verifies every colour and reaction state', async ({ page }, info) => {
@@ -744,7 +743,7 @@ test('measure match-end reward card dimensions', async ({ page }) => {
   await openCase(page, 'game-over-awards', { frame: true, query: '&state=one-award' });
   const card = page.locator('.award'); await expect(card).toHaveCount(1);
   // The board opens with panel-lift (scale .96 to 1 with an overshoot easing); a read mid-lift measures up to 520.6 px (#1534).
-  await card.evaluate(el => Promise.all(el.closest('.board')!.getAnimations().map(a => a.finished)));
+  await atRest(card);
   const m = await card.evaluate(el => ({
     card: el.getBoundingClientRect(),
     column: el.parentElement!.getBoundingClientRect().width,

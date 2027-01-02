@@ -40,7 +40,7 @@ const nav = `${C}navigation-leave.ts`;
 /** Source occurrence -> family -> required states -> cases of this group (#1985: one home per group). */
 export const obligations: readonly Obligation[] = [
   ...([['control-hint', 'control-hint', 'keyboard'], ['game-over', 'game-over-awards', 'one-award'], ['pause', 'pause-overview', 'bot'], ['tilt-hud', 'tilt-hud', 'permission-visible'], ['touch-sticks', 'touch-sticks', 'sticks'], ['tournament-overlay', 'tournament-running', 'title']] as const).map(([file, kase, state]) => at(`${U}${file}.ts`, 'ui-module', 'screen module', [state], [kase])),
-  ...([['award-presenter', 'game-over-awards', 'one-award'], ['custom-rule-rows', 'pause-overview', 'custom-rules'], ['rule-icons', 'pause-overview', 'custom-rules'], ['logo', 'menu-brand', 'home'], ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
+  ...([['award-presenter', 'game-over-awards', 'one-award'], ['custom-rule-rows', 'pause-overview', 'custom-rules'], ['rule-names', 'pause-overview', 'custom-rules'], ['logo', 'menu-brand', 'home'], ['menu-brand', 'menu-brand', 'home'], ['navigation-leave', 'navigation-leave', 'open']] as const).map(([file, kase, state]) => at(`${C}${file}.ts`, 'ui-module', 'component module', [state], [kase])),
   at(`${C}reaction-wheel.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
   at(`${C}reaction-grid-place.ts`, 'ui-module', 'component module', ['open'], ['reaction-picker-touch']),
   // One tagline is drawn at random per visit; each is a text variant of the brand's home state.

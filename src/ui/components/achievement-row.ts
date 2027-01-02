@@ -17,9 +17,11 @@ const NOT_BY_PLAYING: readonly string[] = ['wardrobe', 'sets', 'invites'];
 const laterGold = (id: string): string => NOT_BY_PLAYING.includes(id) ? '' : t(AGAIN.includes(id) ? 'screens.ach.goldAgain' : 'screens.ach.goldKeepPlaying');
 
 /**
- * One achievement row (#3255): two lines, the name with its tier stars and the progress bar, and on the right the share of the
- * next level, the claim button, or a check once every tier is reached. A press on the row opens what is behind it: the glyph,
- * the achievement, its count, the next level and its reward. A hidden, undiscovered row only says that it exists.
+ * One achievement row (#3255, #3319): the glyph, then the name with its tier stars, what the next level asks for (the
+ * achievement and its count) and the progress bar, and on the right the share of the next level, the claim button, or a check
+ * once every tier is reached; a complete row names its value instead of the description and the bar. A press on the row opens
+ * what the closed row does not show: the next level and its reward, or for a complete row what was counted. A row with nothing
+ * behind it has no press target. A hidden, undiscovered row only says that it exists.
  * Returns markup; the caller puts it inside a `.achlist` and opens the detail.
  *
  * With `gold` (progression visible, #1406) the detail names the next tier's gold, and a row with unclaimed tiers shows a
@@ -42,12 +44,15 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const nextClaimed = tier + 1 <= achClaimed(ac, st);
   const nextGold = opts.gold && !maxed && !nextClaimed && (payableTier === undefined || (payableTier !== null && tier + 1 <= payableTier)) ? achTierGold(ac, tier + 1, opts.keptTier) : 0;
   const progress = maxed ? t('screens.ach.maxed', { value: f(v) }) : `${f(v)} / ${f(nextN)}`;
+  // A separator stands between two phrases of a detail line, never before the first one.
+  const piece = (html: string, first = false): string => `<span class="ach-piece">${first ? '' : '<span class="line-sep"> · </span>'}${html}</span>`;
+  // At the first level the next title is the row's own name: the detail starts with the reward.
+  const named = tier > 0;
   // The next tier's gold: coin and amount drawn, the screen reader hears "N gold" instead (#1406).
-  const tierGold = nextGold > 0 ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+${nextGold}</span><span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span></span>` : '';
+  const tierGold = nextGold > 0 ? piece(`<span class="ach-gold">${GOLD_COIN}<span aria-hidden="true">+${nextGold}</span><span class="sr-only">${esc(t('screens.common.gold', { n: nextGold }))}</span></span>`, !named) : '';
   const stars = tiers.length > 1
     ? `<span class="pips" role="img" aria-label="${t('screens.ach.tierOf', { n: tier, total: tiers.length })}">${tiers.map((_, k) => `<i${k < tier ? ' class="on"' : ''}></i>`).join('')}</span>`
     : '';
-  const reached = tier > 0;
   const open = opts.gold && opts.claim ? achOpenGold(ac, st, owned, opts.rewardTier, opts.keptTier) : 0;
   // Tiers unlocked here that are neither claimed nor reached on the server: their gold comes when its count gets there, or never (#2937).
   const settled = opts.rewardTier == null ? tier : Math.max(opts.rewardTier, achClaimed(ac, st));
@@ -57,11 +62,15 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   const unknown = opts.gold && opts.claim && opts.rewardTier === null && tier > achClaimed(ac, st)
     ? `<span class="ach-reward-pending">${esc(t(opts.offline ? 'screens.shop.needsConnection' : 'screens.ach.checking'))}</span>` : '';
   const pending = waits ? laterGold(ac.id) : '';
-  const rewardNote = noGold ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span></span>`
-    : pending ? `<span class="ach-piece"><span class="line-sep"> · </span><span class="ach-reward-pending">${esc(pending)}</span></span>` : '';
-  // Prefer the break before the next tier; oversized phrases can still wrap inside the column (#1897).
-  const progressPart = `<span class="ach-part"><span class="ach-piece">${esc(ac.name)}</span><span class="ach-piece"><span class="line-sep"> · </span>${esc(progress)}</span>${maxed ? rewardNote : ''}</span>`;
-  const tierPart = maxed ? '' : ` <span class="ach-part"><span class="ach-piece">→ <span class="ach-tier-name">${esc(next?.[1] ?? '')}</span></span>${tierGold}${rewardNote}</span>`;
+  const alone = !maxed && !named && !tierGold;
+  const rewardNote = noGold ? piece(`<span class="ach-no-gold">${esc(t('screens.ach.noGold'))}</span>`, alone)
+    : pending ? piece(`<span class="ach-reward-pending">${esc(pending)}</span>`, alone) : '';
+  // Prefer the break before the count or the reward; oversized phrases can still wrap inside the column (#1897).
+  const part = (html: string): string => html ? `<span class="ach-part">${html}</span>` : '';
+  const desc = maxed ? '' : `<small class="ach-desc">${part(piece(esc(ac.name), true) + piece(esc(progress)))}</small>`;
+  const behind = maxed ? part(piece(esc(ac.name), true) + rewardNote)
+    : part((named ? `<span class="ach-piece">→ <span class="ach-tier-name">${esc(next?.[1] ?? '')}</span></span>` : '') + tierGold + rewardNote);
+  const runNote = !maxed && ac.notInRun ? `<small class="ach-run">${esc(t('screens.ach.notInRun'))}</small>` : '';
   const end = open > 0
     ? `<button type="button" class="ach-claim" data-claim="${ac.id}"${opts.offline ? ` disabled title="${esc(t('screens.shop.needsConnection'))}"` : ''} aria-label="${esc(t('screens.ach.claimAria', { gold: open, name: ac.name }) + (opts.offline ? `. ${t('screens.shop.needsConnection')}` : ''))}">${GOLD_COIN}<span aria-hidden="true">${open}</span></button>`
     : maxed ? `<span class="mark" role="img" aria-label="${t('screens.ach.markDone')}">${CHECK}</span>`
@@ -69,5 +78,8 @@ export function achievementRow(ac: AchievementDef, st: ProfileStats, owned: Owne
   // Every tier reached: the count takes the place of the bar and the row is quiet.
   const line = maxed ? `<small>${esc(progress)}</small>` : `<span class="pbar" role="img" aria-label="${t('screens.ach.progress', { pct })}"><i style="width:${pct}%"></i></span>`;
   const more = `ach-more-${ac.id}`, name = `ach-name-${ac.id}`;
-  return `<div class="achr${reached ? '' : ' locked'}${open > 0 ? ' claimable' : maxed ? ' is-max' : ''}" data-ach="${ac.id}"><div class="ach-main"><button type="button" class="ach-hit" data-ach-toggle="${ac.id}" aria-expanded="false" aria-controls="${more}" aria-labelledby="${name}"></button><div class="ach-txt"><b id="${name}">${esc(title)}${stars}</b>${line}${unknown}</div>${end}</div><div class="ach-more" id="${more}" hidden><span class="aic">${achievementGlyph(ac.id)}</span><div><small>${progressPart}${tierPart}</small>${!maxed && ac.notInRun ? `<small class="ach-run">${esc(t('screens.ach.notInRun'))}</small>` : ''}</div></div></div>`;
+  const opens = !!(behind || runNote);
+  const hit = opens ? `<button type="button" class="ach-hit" data-ach-toggle="${ac.id}" aria-expanded="false" aria-controls="${more}" aria-labelledby="${name}"></button>` : '';
+  const detail = opens ? `<div class="ach-more" id="${more}" hidden>${behind ? `<small>${behind}</small>` : ''}${runNote}</div>` : '';
+  return `<div class="achr${tier > 0 ? '' : ' locked'}${open > 0 ? ' claimable' : maxed ? ' is-max' : ''}" data-ach="${ac.id}"><div class="ach-main">${hit}<span class="aic">${achievementGlyph(ac.id)}</span><div class="ach-txt"><b id="${name}">${esc(title)}${stars}</b>${desc}${line}${unknown}</div>${end}</div>${detail}</div>`;
 }

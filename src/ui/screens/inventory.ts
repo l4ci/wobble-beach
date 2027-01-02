@@ -338,7 +338,7 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
       $('inv-countdown').textContent = countdownLabel(season);
     }, 1000);
   }
-  const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(syncCountdown);
+  const visibility = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(() => { syncCountdown(); if (el.hidden) placeTitle(); });   // the ribbon belongs to the next screen again
   visibility?.observe(el, { attributes: true, attributeFilter: ['hidden'] });
   function dispose(): void { offSearch?.(); legend.close(); disposed = true; stopCountdown(); visibility?.disconnect(); resizeObserver.disconnect?.(); stopNav(); portrait?.removeEventListener('change', turned); document.fonts?.removeEventListener('loadingdone', sizeGrid); }
   function render(): void { draw(); followBar(); }
@@ -506,10 +506,25 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (sw.left - room < row.left) strip.scrollLeft -= row.left - sw.left + room;
     else if (sw.right + room > row.right) strip.scrollLeft += sw.right - row.right + room;
   }
+  /** The title ribbon of the side panel stays on the card's middle (#3312). Where the gold or the search button take a part of that
+   * place, it stands in the middle of the room between them, and gets smaller when that room is too narrow for it. */
+  function placeTitle(): void {
+    const ribbon = root.querySelector<HTMLElement>(':scope > .ptitle'); if (!ribbon) return;
+    ribbon.classList.remove('tight'); ribbon.style.left = '';
+    if (el.hidden || !ribbon.getClientRects().length) return;
+    const card = root.getBoundingClientRect(), from = el.querySelector('.gold-chip')!.getBoundingClientRect().right, to = $('inv-search-open').getBoundingClientRect().left;
+    const measure = () => { const box = ribbon.getBoundingClientRect(); return { half: box.width / 2 + 16 * box.height / 44 }; };   // its folds stand 16px past the box
+    let { half } = measure();
+    const middle = (card.left + card.right) / 2;
+    if (middle - half > from && middle + half < to) return;
+    if (2 * half >= to - from) { ribbon.classList.add('tight'); ({ half } = measure()); }
+    ribbon.style.left = `calc(50% + ${((from + to) / 2 - middle) / menuZoom(root)}px)`;
+  }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
     const grid = $('inv-grid');
     if (!grid.clientWidth || !grid.clientHeight) return; // hidden screen
+    placeTitle();
     grid.style.setProperty('--inv-bar', `${grid.offsetWidth - grid.clientWidth}px`);   // a scroll bar that takes room stands inside the right gutter
     const roomy = matchMedia('(min-width:600px) and (min-height:600px)').matches;
     el.classList.toggle('inv-scaled', roomy);

@@ -9,6 +9,7 @@ import { openVerifiedFrame } from './verified-frame';
 import { LANGS, loadLang, loadLateTexts, setLang, t } from '../../src/i18n';
 import { pickTab } from '../visual/wardrobe-tabs';
 import { settleHome } from '../visual/menu-entry';
+import { atRest } from '../support/rest';
 
 test('wardrobe thumbnails allow the grid to own touch scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
@@ -163,12 +164,7 @@ for (const viewport of ['844x390', '740x360', '640x360']) {
       await expect(page.locator('#viewport')).toHaveValue(viewport);
       expect(await frame.locator('#m-step1').evaluate(el => [el.ownerDocument.defaultView!.innerWidth, el.ownerDocument.defaultView!.innerHeight])).toEqual(viewport.split('x').map(Number));
       await expect(page.locator('#expectations li[data-status="fail"]')).toHaveCount(0);
-      await frame.locator('#m-step1').evaluate(async el => {
-        await el.ownerDocument.fonts.ready;
-        for (const animation of el.ownerDocument.getAnimations()) {
-          if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
-        }
-      });
+      await atRest(frame, { finish: true });
       await expect(frame.locator('.home-quick button:visible')).toHaveCount(id === 'home-again-none' ? 1 : 2);
       for (const selector of ['#m-inv1', '#m-quests']) {
         await expect(frame.locator(selector)).toHaveCSS('height', '48px');
@@ -369,10 +365,10 @@ for (const viewport of ['390x844', '844x390', '1280x800']) {
     await frame.locator('#pf-ach .achr:not(.locked) .ach-more small').first().evaluate(el => { el.textContent = 'Siegesserienmeisterschaftsnamemitsehrvielenbuchstaben '.repeat(3); });
     const bad = await frame.locator('#pf-ach .achr').evaluateAll(rows => rows.flatMap(row => {
       const r = row.getBoundingClientRect(), box = (sel: string) => row.querySelector(sel)!.getBoundingClientRect();
-      const txt = box('.ach-txt'), end = box('.ach-main > :last-child'), detail = row.querySelector<HTMLElement>('.ach-more > div');
+      const txt = box('.ach-txt'), end = box('.ach-main > :last-child'), detail = row.querySelector<HTMLElement>('.ach-more');
       const id = (row as HTMLElement).dataset.ach;
       const issues: string[] = [];
-      if (row.querySelector('.aic') && box('.aic').right > (detail ?? row.querySelector('.ach-txt')!).getBoundingClientRect().left + 0.5) issues.push(`${id}: icon overlaps text`);
+      if (row.querySelector('.aic') && box('.aic').right > box('.ach-txt').left + 0.5) issues.push(`${id}: icon overlaps text`);
       if (txt.right > end.left + 0.5) issues.push(`${id}: text overlaps the end of the row`);
       for (const text of [row.querySelector<HTMLElement>('.ach-txt'), detail]) if (text && text.scrollWidth > Math.ceil(text.getBoundingClientRect().width)) issues.push(`${id}: text overflows its column`);
       if (end.right > r.right || txt.bottom > r.bottom + 0.5 || (detail && detail.getBoundingClientRect().bottom > r.bottom + 0.5)) issues.push(`${id}: content leaves the row`);
@@ -465,7 +461,7 @@ test('news: long and short posts show the same board height; the long one scroll
   for (const id of ['news-long', 'news-short', 'news-steps']) {
     const frame = await openCase(page, id, { query: '&verify=off' });
     await frame.locator('#m-news').waitFor();
-    await frame.locator('#cardwrap').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // no size read during the open animation
+    await atRest(frame.locator('#cardwrap'));   // no size read during the open animation
     heights.push(await frame.locator('#cardwrap').evaluate(el => el.getBoundingClientRect().height));
     if (id === 'news-long') expect(await frame.locator('#m-news').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
   }

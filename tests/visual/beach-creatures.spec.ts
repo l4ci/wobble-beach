@@ -1,16 +1,15 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '../support/test';
 import { PRESETS, withDevice } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { startMatch, openPauseSettings } from './menu-entry';
 
 for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'touch' : 'mouse'} reaction and Settings switch @${touch ? 'mobile' : 'desktop'}`, async ({ page }) => {
   await seedPage(page, { preset: withDevice(PRESETS.twoPlayersGimmicks!, touch ? 'touch' : 'wasd'), clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => {
     window.__tick(100);
     window.__wbDebug!.setGimmicks([{ type: 'clam', x: 470, y: 565, t: 100, dir: 1, done: false, opening: 0, pearl: false }]);
@@ -38,7 +37,7 @@ for (const touch of [false, true]) test(`clam and starfish native ${touch ? 'tou
   if (settled.type !== 'starfish') throw new Error('expected starfish');
   expect(settled.angle).toBeCloseTo(Math.PI / 2);
   expect(await page.evaluate(() => localStorage.getItem('bv.identities'))).toEqual(before);
-  await page.click('#menubtn'); await page.click('#p-settings'); await page.click('#settings-tab-display');
+  await openPauseSettings(page, 'display');
   await page.locator('#c-gimmicks button[role=switch]').click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');
@@ -59,7 +58,7 @@ test('small creature touch halos stay in CSS pixels on a phone @mobile', async (
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, info.timeout);
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await page.evaluate(() => window.__tick(5));
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(100));
   const metrics = [];
   for (const type of ['clam', 'starfish', 'hermitCrab', 'octopus'] as const) {
@@ -93,7 +92,7 @@ for (const touch of [false, true]) test(`hermit crab hides from native ${touch ?
   await seedPage(page, { preset: withDevice(PRESETS.twoPlayersGimmicks!, touch ? 'touch' : 'wasd'), clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(page, test.info().timeout);
   await page.evaluate(() => window.__tick(5));
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => {
     window.__tick(100);
     window.__wbDebug!.setGimmicks([{ type: 'hermitCrab', x: 470, y: 565, t: 100, dir: 1, done: false, v: .22, hiding: 0 }]);
@@ -124,7 +123,7 @@ for (const touch of [false, true]) test(`hermit crab hides from native ${touch ?
   const resumed = await page.evaluate(() => window.__wbDebug!.gimmicks()[0]);
   expect(resumed).toMatchObject({ hiding: 0 }); expect(resumed.x).toBeGreaterThan(470);
   expect(await progress()).toEqual(before);
-  await page.click('#menubtn'); await page.click('#p-settings'); await page.click('#settings-tab-display');
+  await openPauseSettings(page, 'display');
   await page.locator('#c-gimmicks button[role=switch]').click(); await page.click('#m-settings-back'); await page.click('#p-resume');
   await page.evaluate(() => window.__tick(1));
   expect(await page.evaluate(() => window.__wbDebug!.gimmicks())).toEqual([]);

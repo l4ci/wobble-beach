@@ -1,5 +1,6 @@
 import { openCase } from './open-case';
 import { expect, test } from '../support/test';
+import { atRest } from '../support/rest';
 
 // #3085: Ranking is the last entry of the bottom bar, as large as Goals beside it; the icon row at the top keeps Watch and News.
 const SIZES = ['320x568', '375x667', '390x844', '568x320', '640x360', '667x375', '844x390', '1280x800'];
@@ -9,10 +10,7 @@ for (const viewport of SIZES) {
   test(`Home bar #3085: Ranking beside Goals, over nothing at ${viewport}`, async ({ page }) => {
     await openCase(page, 'home-account-signed-in', { query: `&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await frame.locator('#m-board1').evaluate(async el => {
-      await el.ownerDocument.fonts.ready;
-      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-    });
+    await atRest(frame, { finish: true });
     const [w, h] = viewport.split('x').map(Number);
     const rail = await frame.locator('body').evaluate((body, others) => {
       const box = (selector: string) => { const e = body.querySelector<HTMLElement>(selector); const r = e && !e.hidden && getComputedStyle(e).display !== 'none' ? e.getBoundingClientRect() : null; return r && { x: r.x, y: r.y, w: r.width, h: r.height }; };

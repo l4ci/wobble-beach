@@ -4,6 +4,7 @@ import { expect, test, type Page, type TestInfo } from '../support/test';
 import { PRESETS } from './presets';
 import { SCENARIOS } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
+import { atRest } from '../support/rest';
 
 // Automated accessibility scan (#796) of the screens the scenarios already reach. Nothing is compared pixel by pixel.
 const BUILD = '/dist/index.html';
@@ -54,7 +55,7 @@ async function scan(page: Page, name: Screen): Promise<{ rule: string; nodes: st
   for (const selector of EXCLUDED) builder = builder.exclude(selector);
   // Panel and board entrances run on the real clock, which the harness clock does not hold (#1463): end every finite animation
   // so the scan reads the settled screen. Infinite animations keep running; finish() would throw on them.
-  await page.evaluate(() => { for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish(); });
+  await atRest(page, { finish: true });
   // The harness freezes timers (determinism.js) and axe waits on them, so advance the fake clock while it runs.
   const pump = setInterval(() => { void page.evaluate(() => window.__tick(1)).catch(() => {}); }, 25);
   const { violations } = await builder.analyze().finally(() => clearInterval(pump));

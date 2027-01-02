@@ -4,6 +4,7 @@ import { openVerifiedFrame } from './verified-frame';
 import { expectPx } from './scale';
 import { screenMeta } from '../../src/config/screens';
 import { focusMark } from '../support/focus-mark';
+import { atRest } from '../support/rest';
 
 // The shared card frame (#1112): the beach-board panel, its ribbon title and the inner scroll.
 // Values come from the approved mockup docs/design/2026-11-15-overlay-game-feel.html.
@@ -314,9 +315,7 @@ test.describe('home bottom bar touch geometry', () => {
         });
       });
       await openVerifiedFrame(page, 'home-profile', state);
-      await page.evaluate(async () => {
-        await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished));
-      });
+      await atRest(page);
       const facts = await page.locator('.home-nav').evaluate(nav => {
         const box = (el: Element) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, left: r.left, right: r.right, width: r.width }; };
         // The signed-in Friends tile (#2326) stays in the bar, hidden for this guest.
@@ -384,9 +383,7 @@ for (const [width, height] of [[640, 360], [844, 390]]) {
   test(`home #1739: the brand leaves the wobble its stage at ${width}x${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await openVerifiedFrame(page, 'home-profile', 'profile-active');
-    await page.evaluate(async () => {
-      await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished));
-    });
+    await atRest(page);
     const facts = await page.evaluate(() => {
       const brand = document.querySelector('#m-brand .menu-brand')!, tagline = document.querySelector('#m-brand .menu-subtitle')!;
       const ink = document.createRange(); ink.selectNodeContents(tagline);
@@ -412,10 +409,7 @@ for (const viewport of ['1280x800', '390x844', '844x390']) for (const daytime of
     await navigateCase(page, 'online-lobby', { frame: true, query: `&verify=off&daytime=${daytime}` });
     await expect(page.locator('#ol-create')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await page.locator('#m-online').evaluate(async root => {
-      const animations = [...root.getAnimations({ subtree: true }), ...root.parentElement!.getAnimations()];
-      await Promise.all(animations.filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {})));
-    });
+    await atRest(page.locator('#m-online'));
     const read = () => page.locator('#m-online').evaluate(root => {
       return { viewport: [innerWidth, innerHeight], codeHeight: root.querySelector('#ol-code')!.getBoundingClientRect().height, k: Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1,
         setsOptions: root.querySelectorAll('#ol-sets .strip-opt').length,

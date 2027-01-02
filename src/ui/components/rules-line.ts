@@ -1,6 +1,6 @@
 import type { RuleInputs } from '../../config/rules';
 import { t } from '../../i18n';
-import { matchLengthLabel } from './rule-icons';
+import { matchLengthLabel } from './rule-names';
 import { customRulePills } from './rule-pills';
 
 // Apart from `rule-pills.ts`: only the late match and tournament setups read this line, so it stays out of the first load.

@@ -63,6 +63,7 @@ export const deQuestsLate = {
   "quests.doneToday": "{done} von {total} heute",
   "quests.bonus": "Bonus: {n} Gold extra",
   "quests.bonusClaimAria": "Bonus von {n} Gold für alle Tages-Quests holen",
+  "quests.bonusClaimWeekAria": "Bonus von {n} Gold für alle Wochen-Quests holen",
   "quests.doneWeek": "{done} von {total} diese Woche",
   "quests.goal.D01": "Ein Match beenden",
   "quests.goal.D02": "Punkte erzielen",

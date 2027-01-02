@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test, type Locator } from '../support/test';
 import { PRESETS } from './presets';
+import { openSettings } from './menu-entry';
 
 async function keyboardIsReadable(button: Locator): Promise<void> {
   const icon = button.locator('svg');
@@ -36,8 +37,7 @@ for (const width of [1280, 390, 320]) for (const locale of ['de-DE', 'en-US']) t
     await page.goto('/dist/index.html');
     await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
     await page.reload();
-    await page.click('#settings-button');
-    await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     const picker = page.locator('#c-devs');
     for (const [label, other] of [['WASD', '← ↑ →'], ['← ↑ →', 'WASD']]) {
       const button = picker.getByRole('button', { name: label, exact: true });

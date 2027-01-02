@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
-import { settleHome } from './menu-entry';
+import { settleHome, openSetup } from './menu-entry';
 import { expectBooted } from './wait-for-state';
 import { installMenuPad } from '../support/menu-pad';
 import { NEWS, newestFirst } from '../../src/data/news';
@@ -103,9 +103,7 @@ for (const { name, button, screen, part, display } of [
 // `game-view-[hash].js` only: the loader chunk `game-view-load-*.js` must not match.
 const GAME_VIEW = /\/assets\/game-view-[\w-]{8}\.js$/;
 async function startBotMatch(page: Page, keyboard = false, mode: 'bot' | 'bots' = 'bot') {
-  await page.click('#m-playbig');
-  await clickTile(page, `.modebtn[data-mode="${mode}"]`);
-  await expect(page.locator('#m-step2')).toHaveJSProperty('hidden', false);
+  await openSetup(page, mode);   // Start is pressed below: a held chunk keeps the match from starting
   if (keyboard) {
     await page.locator('#m-play').focus();
     await page.keyboard.press('Enter');

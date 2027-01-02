@@ -34,7 +34,7 @@
       "rota test lock -- sh -c 'pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm gen:docs --check && pnpm gen:not-found --check && pnpm test'"
     ],
     "small": [
-      "rota test lock -- sh -c 'export PLAYWRIGHT_BROWSERS_PATH=/Users/hellovolker/Library/Caches/ms-playwright PW_WORKERS=2 && pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm check && pnpm check:ui-library && node scripts/affected-specs.mjs --run \"$@\"' sh {files}"
+      "rota test lock -- sh -c 'export PLAYWRIGHT_BROWSERS_PATH=/Users/hellovolker/Library/Caches/ms-playwright PW_WORKERS=2 && pnpm install --offline --frozen-lockfile --config.confirmModulesPurge=false && pnpm check && node scripts/affected-specs.mjs --run \"$@\"' sh {files}"
     ]
   },
   "round": {

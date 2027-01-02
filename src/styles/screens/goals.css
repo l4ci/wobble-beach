@@ -21,8 +21,7 @@
   .achr.is-max{background:var(--quiet-bg)}
   .achr.is-max :is(b,small){color:var(--quiet)}
   .achr.is-max b{font-weight:600}
-  .achr .ach-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-3);align-items:center;min-height:3.75rem;box-sizing:border-box;padding:7px 12px}
-  .achr.is-hidden .ach-main{grid-template-columns:var(--ach-ico) minmax(0,1fr) auto}
+  .achr .ach-main{position:relative;display:grid;grid-template-columns:var(--ach-ico) minmax(0,1fr) auto;gap:var(--space-3);align-items:center;min-height:3.75rem;box-sizing:border-box;padding:7px 12px}
   .achr .ach-main>.ach-hit{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:inherit;background:transparent;box-shadow:none;cursor:pointer}
   #menu .cv .ach-hit:focus-visible,#menu.kb .cv .ach-hit:focus{outline:3px solid var(--focus);outline-offset:-5px}
   @media(hover:hover){.achr .ach-main>.ach-hit:hover{background:rgba(29,35,64,.045)}}
@@ -46,14 +45,17 @@
   .achr .mark{width:26px;height:26px;display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);background:#cfe6c9;color:#3c6148}
   .achr .mark svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
   .achr.is-hidden .mark{background:transparent;border-color:rgba(29,35,64,.5);color:var(--text-hint)}
-  .achr .ach-more{display:flex;align-items:flex-start;gap:10px;padding:8px 12px 10px;border-top:2px solid var(--card-line)}
+  .achr .ach-more{padding:8px 12px 10px calc(12px + var(--ach-ico) + var(--space-3));overflow-wrap:anywhere;border-top:2px solid var(--card-line)}
   .achr .ach-more[hidden]{display:none}
-  .achr .ach-more>div{min-width:0;overflow-wrap:anywhere}
   .achr .ach-more small{color:var(--ink);font-size:.9375rem}
   .achr.is-max .ach-more small{color:var(--quiet)}
   .achr .ach-claim{--ctl-h:44px;border-width:3px;padding:0 13px 0 8px;gap:5px;font-size:1.1875rem}
   .achr .ach-claim .gold-icon{width:26px;height:26px}
-  @container (width < 17rem){.achr .ach-main{gap:8px;padding-inline:8px}.achr .ach-claim{padding:0 8px 0 5px;gap:3px;font-size:1rem}.achr .ach-claim .gold-icon{width:22px;height:22px}}
+  /* The icon column narrows like the quest dot beside it (#3319). */
+  @container (width < 30rem){.achr{--ach-ico:36px}.achr .ach-main{gap:8px;padding-inline:9px}.achr .ach-more{padding-left:calc(9px + var(--ach-ico) + 8px);padding-right:9px}}
+  /* Narrowest phones, as on the quest rows: the claim button stands beside the name only, the description and the bar run under it. */
+  @container (width < 23rem){.achr{--ach-ico:32px}.achr .ach-glyph{width:20px;height:20px}.achr .ach-main{row-gap:0;align-content:center}.achr .ach-txt{display:contents}.achr .ach-txt>*{grid-column:2/-1;min-width:0}.achr .ach-txt>b{grid-column:2;grid-row:1}.achr .ach-main>.aic{grid-column:1;grid-row:1/span 3}.achr .ach-main>:is(.mark,.ach-pct,.ach-claim){grid-column:3;grid-row:1}}
+  @container (width < 17rem){.achr .ach-main{padding-inline:8px}.achr .ach-more{padding-left:calc(8px + var(--ach-ico) + 8px)}.achr .ach-claim{padding:0 8px 0 5px;gap:3px;font-size:1rem}.achr .ach-claim .gold-icon{width:22px;height:22px}}
   .achr .ach-txt .ach-reward-pending{display:block;margin-top:3px;color:var(--text-hint);font:600 var(--text-smaller)/1.25 Fredoka,"Fredoka Fallback",system-ui,sans-serif}
   /* While "Claim all" runs (#3255): calm, still focusable. */
   .achr .ach-claim[aria-disabled=true],#goals-foot #pf-claimall[aria-disabled=true]{background:#e9dfc4;color:#5f5848;border-color:#8d8470;box-shadow:none;cursor:default}

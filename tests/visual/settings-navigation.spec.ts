@@ -4,7 +4,7 @@ import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { expectBooted } from './wait-for-state';
-import { allowLocalModes, openPlay } from './menu-entry';
+import { allowLocalModes, openPlay, startMatch } from './menu-entry';
 import { stubApi } from '../support/cloud-api';
 
 async function boot(page: Page, preset: keyof typeof PRESETS = 'player') {
@@ -50,7 +50,7 @@ test('settings return preserves Play, unfinished setup and tournament bracket @d
 
 test('settings return from live local play remains paused until Resume @desktop @mobile', async ({ page }) => {
   await boot(page);
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(200));
   await page.click('#menubtn'); await finishAnimations(page);
   await page.click('#p-settings');

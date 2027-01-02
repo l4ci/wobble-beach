@@ -2,6 +2,7 @@ import { openCase as navigateCase } from './open-case';
 import { LANGS } from '../../src/i18n/registry';
 import { expect, test, type Locator, type Page } from '../support/test';
 import { collectPageErrors } from '../support/page-errors';
+import { atRest } from '../support/rest';
 
 /** The ids of the other controls that a control's box touches. The figure's button (#3262) is as large as the figure and lies behind: only its
     pencil must stay free. */
@@ -23,10 +24,8 @@ const cut = (el: Locator): Promise<boolean> => el.evaluate(node => {
 
 /** The home and play screens enter with the `.fly` slide (translateX up to 60 px, 0.58 s). Under load a box read lands mid-slide (#1809). */
 async function settledBox(el: Locator): Promise<{ x: number; width: number }> {
-  return el.evaluate(async node => {
-    const running: Animation[] = [];
-    for (let n: Element | null = node; n; n = n.parentElement) running.push(...n.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)));
-    await Promise.all(running.map(a => a.finished.catch(() => undefined)));
+  await atRest(el);
+  return el.evaluate(node => {
     const r = node.getBoundingClientRect();
     return { x: r.x, width: r.width };
   });

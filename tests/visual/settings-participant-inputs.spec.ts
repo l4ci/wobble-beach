@@ -3,18 +3,19 @@ import { seedPage } from './boot-page';
 import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { openPlay, pickSetupInput } from './menu-entry';
+import { openPlay, pickSetupInput, startMatch } from './menu-entry';
 
 for (const mode of ['2p', 'tournament'] as const) test(`paused ${mode} participant inputs still control their own player through Settings @desktop`, async ({ page }) => {
   await seedPage(page, { preset: mode === '2p' ? PRESETS.twoPlayers : PRESETS.tournament, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
-  await openPlay(page); await clickTile(page, `.modebtn[data-mode="${mode}"]`);
   if (mode === '2p') {
-    for (const [side, label] of ['Maus|Mouse', '← ↑ →'].entries()) {
-      await pickSetupInput(page.locator('#m-slots > .slot').nth(side).locator(':scope > .chips').last(), new RegExp(label));
-    }
-    await page.click('#m-play');
+    await startMatch(page, '2p', async () => {
+      for (const [side, label] of ['Maus|Mouse', '← ↑ →'].entries()) {
+        await pickSetupInput(page.locator('#m-slots > .slot').nth(side).locator(':scope > .chips').last(), new RegExp(label));
+      }
+    });
   } else {
+    await openPlay(page); await clickTile(page, `.modebtn[data-mode="${mode}"]`);
     await page.click('#t-start');
     await page.locator('#t-dev-0').getByRole('button', { name: /Maus|Mouse/ }).click();
     await page.locator('#t-dev-1').getByRole('button', { name: /← ↑ →/ }).click();
