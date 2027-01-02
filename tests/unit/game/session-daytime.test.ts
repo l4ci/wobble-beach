@@ -49,7 +49,7 @@ describe('daytime in the session state', () => {
     const { app, deps } = setup(), s = app.session;
     s.setsMode = 5;
     newGame(app, deps);
-    const { arena, localRng } = s, start = localRng!.state();
+    const { arena } = s, rng = s.record!.rng!, start = rng.state();
     const seen = new Set([s.daytime]);
     for (const score of [[1, 0], [1, 1], [1, 2], [2, 2]] as [number, number][]) {
       s.match.sets = score;
@@ -58,7 +58,7 @@ describe('daytime in the session state', () => {
       expect(seen.has(s.daytime)).toBe(false);
       seen.add(s.daytime);
     }
-    expect(localRng!.state()).toBe(start);
+    expect(rng.state()).toBe(start);
   });
   it('keeps a custom light and arena fixed in every set', () => {
     const { app, deps } = setup(), s = app.session;

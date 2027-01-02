@@ -133,7 +133,7 @@ for (const [name, before, after, dressed] of [
 });
 
 // #2950: what a match is played in is what its replay records. The wiring passes the date on at the start and at the automatic rematch.
-const recorded = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(); return s.replayRecorder?.snapshot(s.match, 'play').scenery?.seasons ?? null; });
+const recorded = (page: Page) => page.evaluate(() => { const s = window.__wbDebug!.session(); return s.record?.snapshot(s.match, 'play')?.scenery?.seasons ?? null; });
 async function openBots(page: Page, date: string, mode: 'bot' | 'bots' = 'bots') {
   await page.clock.setFixedTime(new Date(date));
   await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'week-seeded' } });   // a reload keeps the open match

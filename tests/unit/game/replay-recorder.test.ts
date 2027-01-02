@@ -23,7 +23,7 @@ it('starts a local replay with its own seeded RNG and preserves the scene frame'
   app.session.match.frame = 999;
   newGame(app, { rng: seededRng(2), profileOf: () => null });
   expect(app.session.match.frame).toBe(999);
-  expect(app.session).toHaveProperty('localRng');
+  expect(app.session.record?.rng).toBeTruthy();
 });
 
 
@@ -87,7 +87,7 @@ describe('local match recording through tickGame', () => {
   it.each([[['weekFairy']], [[]]] as const)('records the seasons the match started with (#2950): %j', seasons => {
     const { app, deps } = setup('bot');
     newGame(app, { ...deps, seasons: () => [...seasons] });
-    expect(app.session.replayRecorder!.snapshot(app.session.match, 'play').scenery!.seasons).toEqual(seasons);
+    expect(app.session.record!.snapshot(app.session.match, 'play')!.scenery!.seasons).toEqual(seasons);
   });
 
   it('replays a standard match with the same arena and lighting through breaks and backward seeks', async () => {
@@ -157,7 +157,7 @@ it('does not save an unfinished local recording when switching to an online resu
   app.session.mode = 'online'; app.session.match.phase = 'over';
   gameOver(app, 0, app.session.match.stats, deps);
   expect(docs).toHaveLength(0);
-  expect(app.session.replayRecorder).toBeNull();
+  expect(app.session.record).toBeNull();
 });
 
 describe('replay failures preserve the match lifecycle', () => {
@@ -171,7 +171,7 @@ describe('replay failures preserve the match lifecycle', () => {
       deps.burstConfetti = confetti; deps.buzz = buzz;
       try {
         newGame(app, deps);
-        if (failure === 'finish') vi.spyOn(app.session.replayRecorder!, 'finish').mockImplementation(() => { throw error; });
+        if (failure === 'finish') vi.spyOn(ReplayRecorder.prototype, 'finish').mockImplementationOnce(() => { throw error; });
         else deps.replay!.save = () => { throw error; };
         expect(() => {
           for (let i = 0; i < 150_000 && app.session.match.phase !== 'over'; i++) tick();
@@ -184,7 +184,7 @@ describe('replay failures preserve the match lifecycle', () => {
         expect(app.session.hud.zoomFx).not.toBeNull();
         if (mode === 'tournament') expect(tournament).toHaveBeenCalledExactlyOnceWith(expect.any(Number), app.session.match.stats);
         else expect(streak).toHaveBeenCalledExactlyOnceWith(app.session.level, app.session.streaks[app.session.level]);
-        expect(app.session.replayRecorder).toBeNull();
+        expect(app.session.record!.snapshot(app.session.match, 'play')).toBeNull();
         expect(warning).toHaveBeenCalledWith(expect.stringContaining('Replay'), error);
       } finally { vi.restoreAllMocks(); }
     });
@@ -196,11 +196,11 @@ describe('replay failures preserve the match lifecycle', () => {
     deps.recordProfileGame = result;
     try {
       newGame(app, deps);
-      vi.spyOn(app.session.replayRecorder!, 'record').mockImplementation(() => { throw error; });
-      const rng = app.session.localRng;
+      vi.spyOn(ReplayRecorder.prototype, 'record').mockImplementationOnce(() => { throw error; });
+      const rng = app.session.record!.rng;
       expect(() => tick()).not.toThrow();
-      expect(app.session.replayRecorder).toBeNull();
-      expect(app.session.localRng).toBe(rng);
+      expect(app.session.record!.snapshot(app.session.match, 'play')).toBeNull();
+      expect(app.session.record!.rng).toBe(rng);
       for (let i = 0; i < 150_000 && app.session.match.phase !== 'over'; i++) tick();
       expect(result).toHaveBeenCalledOnce();
       expect(warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Replay'), error);
@@ -215,8 +215,8 @@ describe('replay failures preserve the match lifecycle', () => {
       else deps.replay!.meta = () => { throw error; };
       expect(() => expect(newGame(app, deps)).toBe(true)).not.toThrow();
       expect(app.session.match.phase).toBe('countdown');
-      expect(app.session.replayRecorder).toBeNull();
-      expect(app.session.localRng).not.toBeNull();
+      expect(app.session.record!.snapshot(app.session.match, 'play')).toBeNull();
+      expect(app.session.record!.rng).not.toBeNull();
       expect(warning).toHaveBeenCalledWith(expect.stringContaining('Replay'), error);
       for (let i = 0; i < 150_000 && app.session.match.phase !== 'over'; i++) tick();
       expect(app.session.match.phase).toBe('over');

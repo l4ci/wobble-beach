@@ -27,7 +27,7 @@ import type { Lockstep } from '../net/lockstep';
 import type { SwitchChannel } from '../net/switch-channel';
 import type { Runner } from '../net/runner';
 import type { Rng, SeededRng } from '../sim/rng';
-import type { InputFrame, MatchState, Phase, Side } from '../sim/types';
+import type { MatchState, Phase, Side } from '../sim/types';
 import { defaultSkinRef } from '../config/skin';
 import { createCameraState, type CameraState } from './camera';
 import { defaultSettings } from '../storage/settings-codec';
@@ -41,7 +41,7 @@ import { afkView, createAfkProtocol, type AfkProtocol } from './afk-machine';
 import type { AfkSideView } from './online-afk';
 import { createOnlineTerminal, type AfkEndView, type OnlineTerminal, type ScoredDeparture } from './online-terminal';
 import type { TickDeps } from './session';
-import type { ReplayRecorder } from './replay-recorder';
+import type { LocalRecord } from './local-record';
 import type { OnlineConnPhase, OnlineEndReason, OnlineFailure, OnlinePhase, OnlineReach, OnlineView, TurnRefusal } from '../config/online-view';
 import type { RankedMode, Spectators, WeeklyEventDescriptor } from '@wobble/shared/protocol';
 
@@ -302,10 +302,8 @@ export interface Session extends Omit<Settings, AudioField | 'tourFormat'> {
   botWatchRecordedSeconds: number;
   /** Per side: any input frame with intent since the match began (local play only). A side that never shows one is idle (#1048). */
   inputSeen: [boolean, boolean];
-  localRng: SeededRng | null;
-  replayRecorder: ReplayRecorder | null;
-  /** The open server ticket of a signed-in bot match (#1346): its id and the frame pair of every tick that ran the sim. Null without a ticket. */
-  ticketLog: { id: string; frames: [InputFrame, InputFrame][] } | null;
+  /** The record of the local match on court (random source, replay, ticket log); null between matches and online. */
+  record: LocalRecord | null;
   replayPlayer: ReplayPlayer | LivePlayer | null;
   /** Live court zoom while the zoom bar is open (#1559), not yet saved; null = the bar is closed. Presentation only. */
   viewZoomPreview: number | null;
@@ -386,7 +384,7 @@ export function createAppState({ rng, createFxState }: AppInit): AppState {
   const session: Session = {
     ...saved,
     matchVariant: null, playtestNumbers: null, resumedRules: null, resumedSeasons: null, padStandIn: [null, null], firstMatch: null,
-    matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], localRng: null, replayRecorder: null, ticketLog: null, replayPlayer: null, viewZoomPreview: null,
+    matchIdentity: 0, weekendFactor: 1, reactions: createReactions(), botWatchRecordedSeconds: 0, inputSeen: [false, false], record: null, replayPlayer: null, viewZoomPreview: null,
     playerNames: [randomName(rand), randomName(rand)],   // random, nerdy player names instead of ''
     playerLevels: [null, null],
     playerCountries: [null, null],
