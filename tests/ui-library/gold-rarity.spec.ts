@@ -106,7 +106,9 @@ for (const { id, locale } of TITLE_ROW_RUNS) test(`wardrobe title row: nothing o
       const r = (el: Element | null) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
       // Upright (#2934) the arrow stands in the place of the title; a side panel under 1000px has none.
       const title = document.querySelector<HTMLElement>(innerHeight > innerWidth ? '#inv-pull' : '#m-title')!;
-      return { title: title.getClientRects().length ? r(title) : null, clipped: title.scrollWidth > title.clientWidth, card: r(document.querySelector('#cardwrap')), gold: r(document.querySelector('#m-inventory > .ov-head > .gold-chip')),
+      // The folds of the ribbon stand 16px past its box; the arrow has none.
+      const fold = title.id === 'm-title' ? 16 * title.getBoundingClientRect().height / 44 : 0;
+      return { fold, search: r(document.querySelector('#inv-search-open')), title: title.getClientRects().length ? r(title) : null, clipped: title.scrollWidth > title.clientWidth, card: r(document.querySelector('#cardwrap')), gold: r(document.querySelector('#m-inventory > .ov-head > .gold-chip')),
         help: r(document.querySelector('#inv-rarity-help .helpbtn')), close: r(document.querySelector('#inv-back')), panel: r(document.querySelector('.rarity-filter:not([hidden])')), vw: innerWidth, vh: innerHeight };
     });
     for (const open of [false, true]) {
@@ -117,11 +119,16 @@ for (const { id, locale } of TITLE_ROW_RUNS) test(`wardrobe title row: nothing o
       expect(!!m.title, `${where}: the title or the arrow shows where it has room`).toBe(m.vh > m.vw || m.vw >= 1000);
       if (m.title) {
         expect(m.clipped, `${where}: the title is not cut`).toBe(false);
-        expect(Math.abs((m.title.l + m.title.r) / 2 - (m.card!.l + m.card!.r) / 2), `${where}: the title is centred on the card`).toBeLessThanOrEqual(1.5);
+        // Centred on the card; only where the gold or the search button take a part of that place, in the middle of the room between them (#3312).
+        const middle = (m.card!.l + m.card!.r) / 2, half = (m.title.r - m.title.l) / 2 + m.fold;
+        const roomy = middle - half > m.gold!.r && middle + half < m.search!.l;
+        expect(Math.abs((m.title.l + m.title.r) / 2 - (roomy ? middle : (m.gold!.r + m.search!.l) / 2)), `${where}: the title is ${roomy ? 'centred on the card' : 'in the middle of the free room'}`).toBeLessThanOrEqual(1.5);
+        expect(apart(m.search!, m.title), `${where}: search button clear of the title`).toBe(true);
         expect(apart(m.gold!, m.title), `${where}: gold clear of the title`).toBe(true);
         expect(apart(m.help!, m.title), `${where}: filter clear of the title`).toBe(true);
       }
       expect(apart(m.gold!, m.help!), `${where}: gold clear of the filter`).toBe(true);
+      expect(apart(m.gold!, m.search!) && apart(m.search!, m.help!) && apart(m.search!, m.close!), `${where}: the search button stands free`).toBe(true);
       expect(apart(m.gold!, m.close!) && apart(m.help!, m.close!), `${where}: clear of the close X`).toBe(true);
       expect(m.gold!.l >= 0 && m.help!.r <= m.vw && m.gold!.t >= 0, `${where}: on screen`).toBe(true);
       if (open) expect(m.panel && m.panel.l >= 0 && m.panel.r <= m.vw && m.panel.t >= 0 && m.panel.b <= m.vh, `${where}: the open filter is inside the screen`).toBeTruthy();

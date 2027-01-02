@@ -21,13 +21,9 @@
     #m-inventory.inv-searching > .inv-body{grid-area:2/1}
     #m-inventory.inv-searching > .inv-foot{grid-area:3/1}
   }
-  /* The search button and the filter are wider than the gold: the ribbon moves to the middle of the room between them, or a long word covers its fold (Danish). */
-  @media (orientation:landscape){#menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{left:calc(50% - 26px - var(--safe-area-right) / 2)}}
-  @media (orientation:landscape) and (max-width:1279px){#menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{left:calc(50% - 40px - var(--safe-area-right) / 2)}}
-  @media (orientation:landscape) and (min-width:1000px) and (max-width:1099px){
-    #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle{left:calc(50% - 47px - var(--safe-area-right) / 2);font-size:18px}
-    #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle > h1{padding-inline:8px}
-  }
+  /* The ribbon between gold and search button (#3312): the screen places it, and asks for this smaller form where the word does not fit. */
+  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle.tight{font-size:18px}
+  #menu:has(#m-inventory:not([hidden])) .cardwrap > .ptitle.tight > h1{padding-inline:8px}
   /* Too narrow for the ribbon between gold and filter: they and the X stand on the edge alone, and the list gets the room. */
   @media (orientation:landscape) and (max-width:999px){
     #menu:has(#m-inventory:not([hidden])) .cardwrap{--inv-top:max(28px,calc(var(--panel-floor,0px) - var(--safe-area-top)));padding-top:26px}
