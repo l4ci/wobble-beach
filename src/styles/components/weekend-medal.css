@@ -30,6 +30,8 @@
 /* An upright tablet: the wobble grows with the width, so the medal moves out with it. */
 @media (min-width:601px) and (orientation:portrait){.home-quick > button.weekend-bonus{left:calc(50% + calc(19 * var(--vw)));scale:1.25;transform-origin:0 100%}}
 
+/* The strip of the iPhone Duo holds News and Watch where the medal stands elsewhere (#3264): here it stands on the left, above the beach ball. */
+.duo-strip .home-quick > button.weekend-bonus{right:auto;left:calc(50% - 50 * var(--vw) + 20px);bottom:calc(100% + 68px)}
 @media (prefers-reduced-motion:reduce){.wk-shine::after{animation:none}.home-quick > button.weekend-bonus{transition:none}}
 
 /* The title shrinks to its ribbon (`data-fit`) instead of an ellipsis: "Bonus del fine settimana" on a phone. */
