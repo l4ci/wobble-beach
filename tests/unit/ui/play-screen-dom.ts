@@ -10,6 +10,7 @@ import type { AccountView } from '../../../src/ui/contracts/account';
 import type { OnlineReach } from '../../../src/config/online-view';
 import type { LeaderboardReply } from '@wobble/shared/protocol';
 import { stubDocument } from './fake-dom';
+import { DEFAULT_SKIN_REF } from '../../../src/render/skins/registry';
 import type { OnlineConnPhase } from '../../../src/config/online-view';
 import { fakePorts } from './fake-ports';
 import type { PlayTile } from '../../../src/config/play-tiles';
@@ -146,7 +147,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   /** Every render of the screen reads the device once (the 2-player lock), so its calls count renders. */
   const deviceEnv = vi.fn(() => env);
   const ctx = fakePorts<ModeSelectPorts>({
-    session: { mode: 'bot', stats: {}, lastPlayedMode: null, ...(opts.last ? { lastPlayTile: opts.last } : {}), tour: { players: [] }, profile: { id: 'p1' } }, query: { online, ...(opts.career ? { features: { career: true } } : {}) }, router, deviceEnv,
+    session: { mode: 'bot', stats: {}, lastPlayedMode: null, ...(opts.last ? { lastPlayTile: opts.last } : {}), tour: { players: [] }, profile: { id: 'p1', color: 'Orange', skin: DEFAULT_SKIN_REF } }, query: { online, ...(opts.career ? { features: { career: true } } : {}) }, router, deviceEnv,
     ...(opts.career ? { career: { open: openCareer }, bonusRun: { open: openRun } } : {}), home: { to: (id: ScreenId) => router.show(id) },
     ...(playtest ? { playtest: playtest as never } : {}),
     actions: { applyModeDefaults: vi.fn(), saveSettings: vi.fn(), openRankedChoice, openPlaytest, openTeam, online: { hostTeam, quick, ranked, retryReach, eventNow: () => Date.UTC(2026, 10, 12, 12) } },

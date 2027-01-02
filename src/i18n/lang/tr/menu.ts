@@ -59,6 +59,7 @@ export const trMenu = {
   'menu.mode.playtestMoves': 'Yeni hareketler',
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "Yeni",
+  'menu.mode.localEmpty': "Birlikte oynayın",
   "menu.mode.groupSolo": "Tek başına",
   "menu.mode.groupLocal": "Yerel",
   "menu.mode.online": "Online",

@@ -35,7 +35,7 @@ test('#3084 AC-1/AC-12: PLAY opens the panel above the bar; the bar stays, the s
     return { above: board.bottom <= bar.top, inside: board.left >= 0 && board.right <= innerWidth && board.top >= 0, play: hit('#m-playbig'), wardrobe: hit('#m-inv1') };
   });
   expect(facts).toEqual({ above: true, inside: true, play: true, wardrobe: true });
-  await expect(page.locator('#m-sub :is(h1, h2, h3)')).toHaveCount(0);
+  await expect(page.locator('#m-sub :is(h1, h2, h3):not(.empty-title)')).toHaveCount(0);
   await page.click('#m-inv1');
   await expect(page.locator('#m-inventory')).toBeVisible();
 });
@@ -215,8 +215,9 @@ test('#3084 AC-13: Enter on PLAY puts the focus on the yellow tile with a visibl
   await expect(page.locator('#mode-career')).toBeFocused();
 });
 
-test('#3000: the 2v2 tile of the tab Local starts a match of one person and three bots, also on a phone, and the panel opens on it again @desktop @mobile', async ({ page }) => {
+test('#3000: the 2v2 tile of the tab Local starts a match of one person and three bots, and the panel opens on it again @desktop @mobile', async ({ page }) => {
   await boot(page);
+  await allowLocalModes(page);
   await openPlay(page);
   await clickTile(page, '#mode-team');
   await expect(page.locator('#m-team')).toBeVisible();
@@ -231,6 +232,7 @@ test('#3000: the 2v2 tile of the tab Local starts a match of one person and thre
 
 test('#3000: the 2v2 tile of the tab Solo opens on one person and three bots, whatever stood there before, and the panel opens on it again @desktop @mobile', async ({ page }) => {
   await boot(page);
+  await allowLocalModes(page);
   await openPlay(page);
   await clickTile(page, '#mode-team');
   if (await page.evaluate(() => matchMedia('(any-pointer: fine)').matches)) {
@@ -250,4 +252,26 @@ test('#3000: the 2v2 tile of the tab Solo opens on one person and three bots, wh
   await page.locator('#tm-back').click();
   await expect(tab(page, 'solo')).toHaveAttribute('aria-selected', 'true');
   await expect(chosen(page)).toHaveAttribute('id', 'mode-team-solo');
+});
+
+test('#3329: a phone shows one message in the Local tab, and a controller or a keyboard brings the tiles at once @mobile', async ({ page }) => {
+  await boot(page);
+  await openPlay(page);
+  await page.click('#play-tab-two');
+  const tiles = page.locator('#mg-local > .modebtn:visible'), message = page.locator('#play-two-empty');
+  await expect(message.locator('.empty-title')).toBeVisible();
+  await expect(tiles).toHaveCount(0);
+  const pad = (connected: boolean) => page.evaluate(on => {
+    navigator.getGamepads = () => on ? [{ connected: true, index: 0, id: 'pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), timestamp: 0 } as unknown as Gamepad] : [];
+    window.dispatchEvent(new Event(on ? 'gamepadconnected' : 'gamepaddisconnected'));
+  }, connected);
+  await pad(true);
+  await expect(tiles).toHaveCount(3);
+  await expect(message).toBeHidden();
+  await page.locator('.modebtn[data-mode="2p"]').focus();
+  await pad(false);
+  await expect(message).toBeVisible();
+  await expect(tab(page, 'two')).toBeFocused();
+  await page.keyboard.press('a');
+  await expect(tiles).toHaveCount(3);
 });

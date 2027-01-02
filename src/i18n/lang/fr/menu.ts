@@ -59,6 +59,7 @@ export const frMenu = {
   'menu.mode.playtestMoves': 'Nouvelles actions',
   'menu.mode.flagBeta': "Bêta",
   'menu.mode.flagNew': "Nouveau",
+  'menu.mode.localEmpty': "Jouer à deux",
   "menu.mode.groupSolo": "Seul",
   "menu.mode.groupLocal": "Local",
   "menu.mode.online": "En ligne",
