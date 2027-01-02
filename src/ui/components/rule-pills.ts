@@ -1,59 +1,37 @@
-import { arenaLabel, customSpeedKey, daytimeLabel, ruleSetting, speedName } from './custom-rule-rows';
 import type { ChallengeRules } from '@wobble/shared/protocol';
-import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, customOn, type CustomRules, type RuleInputs } from '../../config/rules';
-import { TOUCHES_UNLIMITED } from '../../config/constants';
-import { t, type TextKey } from '../../i18n';
-import type { ChipOption } from './chips';
+import { CUSTOM_DEFAULT, customOn, type CustomRules, type RuleInputs } from '../../config/rules';
+import { t } from '../../i18n';
 import { icon } from './icon';
-import { matchLengthLabel, ruleLabel } from './rule-icons';
+import { matchLengthLabel, presetSpeed, rulePill, type RuleName } from './rule-names';
 import { esc } from '../dom';
 
 /** One display-only rule pill: plain text plus an optional drawing; `changed` marks a rule that differs from Standard. */
-export type RulePill = Pick<ChipOption<unknown>, 'label' | 'icon'> & { changed?: boolean };
+export type RulePill = RuleName & { changed?: boolean };
 
-/** `label` with the drawing of the rule's menu choice or of the rule itself (`choiceKey`), if it has one. */
-const pill = (label: string, choiceKey?: TextKey): RulePill => ({ label, ...(choiceKey ? { icon: ruleLabel(choiceKey).icon } : {}) });
-/** The menu key of choice `value` in `choices` (`<prefix>.<index>` or the named keys), for its drawing. */
-const choiceKey = (choices: readonly number[], value: number, keys: readonly TextKey[]): TextKey | undefined => keys[choices.indexOf(value)];
-/** A rule in the words of the setup, "Gravity: Moon" (#3280); a value that the setup does not offer keeps its factor. */
-const named = (row: TextKey, choice: TextKey | undefined, factor: string): RulePill => pill(choice ? ruleSetting(t(row), t(choice)) : factor, choice);
-const sets = (n: number): RulePill => pill(matchLengthLabel(n));
+const sets = (n: number): RulePill => ({ label: matchLengthLabel(n) });
+
+/** The fields in the order of their pills; from `net` on, a pill is listed only while its rule differs from the default. */
+const ALWAYS = ['speed', 'sets', 'points', 'deuce', 'gravity', 'ball', 'touches'] as const;
+const WHEN_CHANGED = ['net', 'bounce', 'blob', 'golden', 'time', 'catchup', 'speedup', 'arena', 'daytime', 'jump'] as const;
 
 /**
  * The Custom rules in menu order, each worded as a pill and paired with whether it differs from `CUSTOM_DEFAULT`. The first
  * seven are always listed; the later ones (#1691 to #1698) only while changed, so a standard line stays short.
  */
 function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
-  const d = CUSTOM_DEFAULT;
+  const one = (k: (typeof ALWAYS | typeof WHEN_CHANGED)[number]) => [rulePill(k, c[k]), c[k] !== CUSTOM_DEFAULT[k]] as const;
   return [
-    [pill(ruleSetting(t('menu.setup.speed'), speedName(c.speed)), customSpeedKey(c.speed) ?? undefined), c.speed !== d.speed],
-    [sets(c.sets), c.sets !== d.sets],
     // Golden point (#1694): points and lead do not apply, so they are not listed.
-    ...(c.golden ? [] : [
-      [pill(t('menu.setup.to', { n: c.points })), c.points !== d.points] as const,
-      [pill(t(c.deuce ? 'online.rule.leadOn' : 'online.rule.leadOff')), c.deuce !== d.deuce] as const,
-    ]),
-    [named('menu.setup.gravity', choiceKey(CC.gravity, c.gravity, ['menu.setup.gravity.normal', 'menu.setup.gravity.moon', 'menu.setup.gravity.jupiter']), t('online.rule.gravity', { n: c.gravity })), c.gravity !== d.gravity],
-    [named('menu.setup.ballSize', choiceKey(CC.ball, c.ball, ['menu.setup.ball.normal', 'menu.setup.ball.huge', 'menu.setup.ball.mini']), t('online.rule.ball', { n: c.ball })), c.ball !== d.ball],
-    [pill(t('online.rule.touches', { n: c.touches >= TOUCHES_UNLIMITED ? '∞' : c.touches })), c.touches !== d.touches],
-    ...(c.net !== d.net ? [[pill(t('online.rule.net', { n: c.net }), 'menu.setup.net'), true] as const] : []),
-    ...(c.bounce !== d.bounce ? [[pill(t('online.rule.bounce', { n: c.bounce }), 'menu.setup.bounce'), true] as const] : []),
-    ...(c.blob !== d.blob ? [[pill(t('online.rule.wobble', { n: c.blob }), 'menu.setup.wobble'), true] as const] : []),
-    ...(c.golden ? [[pill(t('menu.setup.golden')), true] as const] : []),
-    ...(c.time ? [[pill(t('online.rule.time', { n: c.time }), 'menu.setup.time'), true] as const] : []),
-    ...(c.catchup ? [[pill(t('menu.setup.catchup'), 'menu.setup.catchup'), true] as const] : []),
-    ...(c.speedup ? [[pill(t('menu.setup.speedup'), 'menu.setup.speedup'), true] as const] : []),
-    ...(c.arena ? [[pill(arenaLabel(c.arena)), true] as const] : []),
-    ...(c.daytime ? [[pill(daytimeLabel(c.daytime)), true] as const] : []),
-    ...(c.jump !== d.jump ? [[pill(t('online.rule.jump', { n: c.jump }), 'menu.setup.jump'), true] as const] : []),
+    ...ALWAYS.filter(k => !c.golden || (k !== 'points' && k !== 'deuce')).map(one),
+    ...WHEN_CHANGED.filter(k => c[k] !== CUSTOM_DEFAULT[k]).map(one),
   ];
 }
 
 /** One pill per rule that differs from the default online rules (Normal speed, one set, default custom values), in menu order. */
 export function ruleChanges(r: RuleInputs): RulePill[] {
   if (!customOn(r)) return [
-    ...(r.moves !== undefined && !r.team ? [pill(t('menu.mode.playtest'))] : []),
-    ...(r.turbo ? [pill(t('online.rule.turbo'), 'menu.setup.speedTurbo')] : []),
+    ...(r.moves !== undefined && !r.team ? [{ label: t('menu.mode.playtest') }] : []),
+    ...(r.turbo ? [{ ...presetSpeed(true), label: t('online.rule.turbo') }] : []),
     ...(r.setsMode !== 1 ? [sets(r.setsMode)] : []),
   ];
   return customPills(r.custom).filter(([, changed]) => changed).map(([p]) => p);

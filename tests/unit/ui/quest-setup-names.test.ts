@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LANGS, setLang, t, type TextKey } from '../../../src/i18n';
 import { QUEST_MODIFIERS } from '../../../src/profile/quest-catalogue';
-import { factorText } from '../../../src/ui/components/custom-rule-rows';
+import { factorText } from '../../../src/ui/components/rule-names';
 import { questModifierText } from '../../../src/ui/components/quest-help';
 import { questGoalKey } from '../../../src/ui/text-keys';
 
