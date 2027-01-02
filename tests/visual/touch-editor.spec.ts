@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '../support/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
-import { startMatch, openSettings } from './menu-entry';
+import { startMatch, openSettings, openPauseSettings } from './menu-entry';
 
 const UPRIGHT = { width: 393, height: 851 }, SIDEWAYS = { width: 851, height: 393 };
 
@@ -142,8 +142,34 @@ test('with floating controls the entry is off and says why @mobile', async ({ pa
   await boot(page, { touchFixed: false });
   await openSettings(page, 'input');
   await expect(page.locator('#settings-arrange')).toBeDisabled();
+  // An off button that looks like the others reads as one that does nothing (#3326).
+  await expect(page.locator('#settings-arrange')).toHaveCSS('opacity', '0.45');
   await expect(page.locator('#settings-arrange-note')).not.toBeEmpty();
 });
+
+for (const [shape, viewport, target] of [['upright', UPRIGHT, { x: 300, y: 500 }], ['sideways', SIDEWAYS, { x: 700, y: 200 }]] as const) {
+  test(`from a paused match the editor opens ${shape}, returns to the settings and counts after Resume @mobile`, async ({ page }) => {
+    await boot(page);
+    await page.setViewportSize(viewport);
+    await startMatch(page);
+    await openPauseSettings(page, 'input');
+    const overview = page.locator('#p-overview'), score = await overview.textContent();
+    const arrange = page.locator('#settings-arrange');
+    for (const way of ['#te-cancel', '#te-done']) {
+      await arrange.tap();
+      await expect(page.locator('#m-touch')).toBeVisible();
+      if (way === '#te-done') await drag(page, copy(page, 'jump'), target.x, target.y);
+      await page.tap(way);
+      await expect(page.locator('#m-touch')).toBeHidden();
+      await expect(arrange).toBeFocused();
+    }
+    expect(await overview.textContent()).toBe(score);
+    await page.tap('#m-settings-back');
+    await page.tap('#p-resume');
+    await expect(page.locator('#jumpbtn')).toBeVisible();
+    await near(page.locator('#jumpbtn'), target);
+  });
+}
 
 test('a turned phone during a drag changes neither shape @mobile', async ({ page }) => {
   await boot(page);
