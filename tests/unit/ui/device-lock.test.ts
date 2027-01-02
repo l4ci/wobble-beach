@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { twoPlayerLock, PHONE_SHORT_SIDE } from '../../../src/ui/device-lock';
+import { isHardwareKey, twoPlayerLock, PHONE_SHORT_SIDE } from '../../../src/ui/device-lock';
 
 const HINT = 'Zu zweit braucht es ein Tablet, eine Tastatur oder einen Controller';
 
@@ -21,5 +21,14 @@ describe('twoPlayerLock (#79)', () => {
   });
   it('smartphone with gamepad: unlocked', () => {
     expect(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 1 })).toEqual({ locked: false, reason: null });
+  });
+});
+
+describe('isHardwareKey (#3329)', () => {
+  it('takes a letter, digit, arrow or space outside a text field', () => {
+    const inField = { closest: () => ({}) };
+    expect(['KeyA', 'Digit1', 'ArrowLeft', 'Space'].map(code => isHardwareKey({ code, target: null }))).toEqual([true, true, true, true]);
+    expect(['', 'Tab', 'Enter', 'Escape'].map(code => isHardwareKey({ code, target: null }))).toEqual([false, false, false, false]);
+    expect(isHardwareKey({ code: 'KeyA', target: inField })).toBe(false);
   });
 });

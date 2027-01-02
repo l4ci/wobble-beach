@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 import type { PlayTile } from '../../../src/config/play-tiles';
 import { MODE_SELECT_DEF } from '../../../src/ui/screens/mode-select';
 import { toast } from '../../../src/ui/components/toast';
+import { twoPlayerLock } from '../../../src/ui/device-lock';
 import { playScreen, SIGNED_IN, SIGNED_OUT, type PlayOptions } from './play-screen-dom';
 
 vi.mock('../../../src/ui/i18n-dom', () => ({ applyI18n() {} }));
@@ -35,33 +37,40 @@ describe('the PLAY panel (#3084)', () => {
     expect([names('mg-online'), names('mg-solo'), names('mg-local')]).toEqual([
       ['oc-quick', 'oc-ranked', 'oc-friend', 'oc-team', 'oc-cup'], ['bot', 'mode-career', 'mode-run', 'mode-team-solo', 'bots'], ['2p', 'mode-team', 'tournament']]);
   });
-  it('2v2 on one device opens its set-up, also on a phone where 1v1 is locked, and Back finds the tile (#3000)', () => {
+  it('2v2 on one device opens its set-up, and Back finds the tile (#3000)', () => {
     const p = panel({ last: 'bot' });
-    Object.assign(p.env, { coarseOnly: true, shortSide: 375 });
-    p.modes.render();
     p.press('two');
-    expect([p.$('mode-team').classList.contains('locked'), p.el.querySelector('.modebtn[data-mode="2p"]')!.classList.contains('locked')]).toEqual([false, true]);
     p.$('mode-team').click();
     expect(p.router.visible()).toBe('m-team');
     p.router.show('m-sub');
     expect([p.tab(), p.chosen()]).toEqual(['two', ['mode-team']]);
   });
-  it('a phone locks 1v1 and the local tournament with the same notice, until a gamepad is there (#3164)', () => {
+  it('a phone shows one message in place of the Local tiles, until a gamepad or a keyboard is there (#3329)', () => {
     const p = panel({ last: 'bot' });
-    const tiles = () => ['2p', 'tournament'].map(mode => p.el.querySelector(`.modebtn[data-mode="${mode}"]`)!);
+    const tiles = () => p.$('mg-local').querySelectorAll('.modebtn').map(b => b.hidden);
+    const empty = () => [p.$('play-two-empty').hidden, p.$('play-two-empty').querySelector('.play-two-text') !== null];
     Object.assign(p.env, { coarseOnly: true, shortSide: 375 });
     p.modes.render();
     p.press('two');
-    expect(tiles().map(b => [b.classList.contains('locked'), b.getAttribute('aria-disabled'), b.getAttribute('aria-describedby')]))
-      .toEqual([[true, 'true', 'm-sub-2p-reason'], [true, 'true', 'm-sub-2p-reason']]);
-    expect(tiles()[1]!.title).toBe(tiles()[0]!.title);
+    expect([tiles(), empty()]).toEqual([[true, true, true], [false, true]]);
     expect(p.modes.select('tournament')).toBe(false);
+    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(twoPlayerLock({ coarseOnly: true, shortSide: 375, gamepads: 0 }).reason);
     expect(p.router.visible()).toBe('m-sub');
-    expect(vi.mocked(toast)).toHaveBeenLastCalledWith(tiles()[0]!.title);
-    Object.assign(p.env, { gamepads: 1 });
-    p.modes.render();
-    expect(tiles().map(b => [b.classList.contains('locked'), b.getAttribute('aria-describedby')])).toEqual([[false, null], [false, null]]);
+    for (const device of [{ gamepads: 1 }, { keyboard: true }]) {
+      Object.assign(p.env, { gamepads: 0, keyboard: false }, device);
+      p.modes.render();
+      expect([tiles(), empty()]).toEqual([[false, false, false], [true, false]]);
+    }
   });
+  it.each<[PlayTile, string, string]>([['2v2', 'solo', 'mode-team-solo'], ['2p', 'solo', 'mode-career'], ['tournament', 'solo', 'mode-career']])(
+    'a phone never opens on the Local tab it cannot play: last %s (#3329)', (last, tab, chosen) => {
+      const p = panel({ last });
+      p.router.show('m-step1');
+      Object.assign(p.env, { coarseOnly: true, shortSide: 375 });
+      p.modes.render();
+      p.router.show('m-sub');
+      expect([p.tab(), p.chosen()]).toEqual([tab, [chosen]]);
+    });
   it('2v2 in Solo opens the same set-up for one person and three bots, and Back finds its tab (#3000)', () => {
     const p = panel({ last: 'bot' });
     p.press('two'); p.$('mode-team').click(); p.router.show('m-sub');
@@ -151,13 +160,19 @@ describe('the PLAY panel (#3084)', () => {
 });
 
 describe('the Playtest tab of the PLAY panel (#3084)', () => {
-  const shown = (p: ReturnType<typeof panel>) => p.$('mg-playtest').querySelectorAll('.modebtn').filter(n => !n.hidden).map(n => n.id);
+  const shown = (p: ReturnType<typeof panel>) => p.$('mg-playtest').querySelectorAll('.modebtn,.movesinfo').filter(n => !n.hidden).map(n => n.id);
   const ALL = ['play-pt-bot', 'play-pt-quick', 'play-pt-friend', 'play-pt-moves'];
-  it('is the last tab while a playtest runs, with its own four tiles', () => {
+  it('is the last tab while a playtest runs, with three match cards and the info card below them (#3330)', () => {
     const p = panel({ playtest: { online: true } });
     expect(p.tabs().map(([id]) => id)).toEqual(['online', 'solo', 'two', 'playtest']);
     p.press('playtest');
     expect([p.tab(), p.openPanels(), shown(p)]).toEqual(['playtest', ['playtest'], ALL]);
+  });
+  it('keeps the info card out of the cards that start a match: never yellow, never played last (#3330)', () => {
+    const p = panel({ playtest: { online: true } });
+    p.press('playtest');
+    p.$('play-pt-moves').click(); p.router.show('m-sub');
+    expect([p.tab(), p.$('play-pt-moves').classList.contains('modebtn'), p.chosen().includes('play-pt-moves'), p.session.lastPlayTile]).toEqual(['playtest', false, false, undefined]);
   });
   it('has the two online tiles only when the server pairs playtest players', async () => {
     const p = panel({ playtest: { online: false } });
@@ -195,5 +210,27 @@ describe('the Playtest tab of the PLAY panel (#3084)', () => {
     const p = panel({ playtest: { online: true } }); p.press('playtest'); p.$('play-pt-moves').click();
     p.endPlaytest(); p.modes.render();
     expect([p.tab(), p.openPanels(), p.chosen()]).toEqual(['solo', ['solo'], ['mode-career']]);
+  });
+});
+
+describe('the flags and the complete career (#3328)', () => {
+  it('flags every 2v2 tile Beta and the Bonus Run New (AC-1, AC-2)', () => {
+    const p = panel();
+    const flags = p.el.querySelectorAll('.mode-flag').map(n => [n.parent!.id, n.getAttribute('data-i18n'), n.hidden]);
+    expect(flags).toEqual([['oc-team', 'menu.mode.flagBeta', false], ['mode-run', 'menu.mode.flagNew', false], ['mode-team-solo', 'menu.mode.flagBeta', false], ['mode-team', 'menu.mode.flagBeta', false]]);
+  });
+  it.each([{ secret: { ran: 1 } }, { secret: {}, runBest: 2 }, { secret: { runwins: 1 } }])('drops New after a first run: %o (AC-2)', stats => {
+    const p = panel();
+    (p.session.stats as Record<string, unknown>).p1 = stats;
+    p.modes.render();
+    expect(p.$('mode-run').querySelector('.mode-flag')!.hidden).toBe(true);
+  });
+  it('puts a complete career last in Solo, once, and back for an unfinished one (AC-3, AC-5)', () => {
+    const p = panel(), names = () => p.$('mg-solo').querySelectorAll('.modebtn').map(n => n.id || n.dataset.mode);
+    const step = (careerStep: number) => { (p.session.stats as Record<string, unknown>).p1 = { careerStep }; p.modes.render(); p.modes.render(); };
+    step(CAREER_OPPONENTS.length);
+    expect(names()).toEqual(['bot', 'mode-run', 'mode-team-solo', 'bots', 'mode-career']);
+    step(3);
+    expect(names()).toEqual(['bot', 'mode-career', 'mode-run', 'mode-team-solo', 'bots']);
   });
 });

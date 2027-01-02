@@ -1,6 +1,7 @@
 import { arenaArt } from '../arena-load';
 import { NET_TOP } from '../../config/constants';
 import { menuZoom } from '../../ui/zoom';
+import { noteKey } from '../../ui/device';
 import { netTop } from '../../config/rules';
 import { ruleInputs } from '../../game/session';
 import { createMenuSceneLayout } from '../menu-scene-layout';
@@ -137,8 +138,10 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const rerenderDevicePanels = createRerenderVisible({ flag: 'deviceBound', router, handles: screenHandles });
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
-  for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)']) {
-    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p' || S.lastPlayedMode === '2p') rerenderDevicePanels(); });
+  addEventListener('keydown', e => { if (noteKey(e)) rerenderDevicePanels(); }, true);
+  for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)', '(any-hover:hover)']) {
+    // The home screen and the PLAY panel follow the device lock (#3329); the other panels only matter for 1v1.
+    matchMedia(query).addEventListener('change', () => { if (S.mode === '2p' || S.lastPlayedMode === '2p' || router.isVisible('m-sub') || router.isVisible('m-step1')) rerenderDevicePanels(); });
   }
   // Language change: every visible screen redraws its data-built texts (`applyI18n` sets the fixed texts)
   const rerenderAllVisible = createRerenderVisible({ flag: 'rerender', router, handles: screenHandles });
