@@ -1,8 +1,9 @@
-/** What a tap on a message opens (#3210); the last four come from the reminders (#3211). `public/sw.js` lets the same paths through and nothing else. */
-type PushPlace = 'invite' | 'ready' | 'friends' | 'goals' | 'season' | 'news' | 'playtest';
+import { PUSH_PLACES, type PushPlace } from '@wobble/shared/protocol';
+
+/** What a tap on a message opens (#3210, #3211). `public/sw.js` lets the same paths through and nothing else. */
 export type PushTap = { to: PushPlace } | { to: 'tournament'; room: string };
 
-const HASH = /^#push=(?:(invite|ready|friends|goals|season|news|playtest)|tournament&room=([A-Za-z0-9_-]{1,64}))$/;
+const HASH = new RegExp(`^#push=(?:(${PUSH_PLACES.join('|')})|tournament&room=([A-Za-z0-9_-]{1,64}))$`);
 
 export function parsePushTap(hash: string): PushTap | null {
   const m = HASH.exec(hash);
