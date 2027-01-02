@@ -51,7 +51,7 @@ interface RouteDeps {
   whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
   /** Opens a room of two against two (#3000); test builds only, no menu leads there yet. */
-  openQuests(from: QuestsFrom, tab?: GoalsTab): void;
+  openQuests(from: QuestsFrom, tab?: GoalsTab, returning?: boolean): void;
   /** Restore the quest entry after history leaves the card; leave() clears its saved opener. */
   focusQuests(from: QuestsFrom): void;
   openInventory(): void;
@@ -178,7 +178,7 @@ export function createScreenRoutes(d: RouteDeps) {
       if (!visibleFeatures(s).quests) { unavailable(); return; }
       const from = hasMatch() && paused() ? 'pause' : 'menu', back = returning;
       d.whenMounted('m-quests-screen', () => {
-        d.menu.showContainer(); d.openQuests(from, path === FORMER_ACHIEVEMENTS_PATH ? 'ach' : undefined); d.replayScreen('m-quests-screen', back);
+        d.menu.showContainer(); d.openQuests(from, path === FORMER_ACHIEVEMENTS_PATH ? 'ach' : undefined, back); d.replayScreen('m-quests-screen', back);
       });
       return;
     }
