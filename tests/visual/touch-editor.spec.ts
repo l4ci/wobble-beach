@@ -302,7 +302,8 @@ async function expectApart(page: Page, controls: readonly string[]): Promise<voi
 
 for (const [width, height, insets] of [[320, 568, null], [466, 678, { top: 0, right: 84, bottom: 34, left: 0 }]] as const) {
   for (const jump of ['button', 'stick'] as const) {
-    test(`the standard places stand apart at ${width}x${height}, ${jump} jump @mobile`, async ({ page }) => {
+    test(`the standard places stand apart at ${width}x${height}, ${jump} jump @mobile`, async ({ page, browserName }) => {
+      test.skip(!!insets && browserName !== 'chromium', 'only Chromium can simulate a safe area');
       await boot(page, { touchJump: jump });
       if (insets) await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
       await page.setViewportSize({ width, height });
