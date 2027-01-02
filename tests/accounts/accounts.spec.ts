@@ -1861,7 +1861,7 @@ test('2328 chosen-rule friend challenge starts both accounts through the unranke
     await first.locator('#fccu-grav [role="option"]').nth(1).click();
     await first.locator('#fc-send').click();
     await expect(second.locator('#friend-challenge')).toHaveAttribute('data-state', 'incoming');
-    await expect(second.locator('#fc-rules')).toContainText('0.7');
+    await expect(second.locator('#fc-rules')).toContainText('Gravity: Moon');
     await expect(second.locator('#fc-rules')).toContainText('Best of 3');
     await second.locator('#fc-accept').click();
     for (const page of [first, second]) {

@@ -40,6 +40,7 @@ for (const [screen, chip, dropdown, scroller] of [
     if (info.project.use.hasTouch) await help.tap(); else await help.press('Escape');
     await expect(help).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator(`${chip} [aria-pressed=true]`)).toHaveText(selectedBefore!);
+    // WebKit rounds the position when the line of rules above changes its text, so one pixel is no jump.
     const offset = () => page.locator(scroller).evaluate(el => el.scrollTop);
     for (const index of [1, 0]) {
       const button = page.locator(`${chip} button`).nth(index);
@@ -49,7 +50,7 @@ for (const [screen, chip, dropdown, scroller] of [
       expect(before, 'chip starts more than 100 px from the top').toBeGreaterThan(100);
       console.log('SCROLL-START', screen, 'chip', index, before);
       if (info.project.use.hasTouch) await button.tap(); else await button.click();
-      expect(await offset()).toBe(before);
+      expect(Math.abs(await offset() - before), 'no jump').toBeLessThanOrEqual(1);
       await expect(button).toBeFocused();
       await expect(button).toHaveAttribute('aria-pressed', 'true');
     }
@@ -63,7 +64,7 @@ for (const [screen, chip, dropdown, scroller] of [
     console.log('SCROLL-START', screen, 'dropdown', before);
     if (info.project.use.hasTouch) await option.tap(); else await option.click();
     await expect(combo).toContainText(selected!.trim());
-    expect(await offset()).toBe(before);
+    expect(Math.abs(await offset() - before), 'no jump').toBeLessThanOrEqual(1);
     await expect(combo).toBeFocused();
   });
 }
