@@ -22,12 +22,23 @@ function trackedElement() {
   return el as unknown as HTMLElement;
 }
 
+/** Stands in for the controls of one person: the cross takes every finger, else the left half moves and the right jumps. */
+const areas = vi.hoisted(() => ({ real: false, two: (): boolean => false, jump: (): string => 'stick' }));
+vi.mock('../../../src/input/touch-places', async load => {
+  const real = await load<typeof import('../../../src/input/touch-places')>();
+  return { ...real, createTouchPlaces: (host: Parameters<typeof real.createTouchPlaces>[0]) => {
+    if (areas.real) return real.createTouchPlaces(host);
+    const hit = (x: number): 'move' | 'jump' | undefined => areas.two() ? undefined : areas.jump() === 'stick' || x < 400 ? 'move' : 'jump';
+    return { active: () => !areas.two(), sync() {}, hit, owner: hit };
+  } };
+});
+
 function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], bounds = { left: 0, top: 0, width: 800, height: 600 }, opts: { track?: boolean; two?: boolean } = {}) {
   vi.useFakeTimers();
   setFit(800, 600, 1);
   const listeners = new Map<string, EventListener[]>();
   const listen = (name: string, cb: EventListener) => listeners.set(name, [...listeners.get(name) ?? [], cb]);
-  const element = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, remove() {}, closest: () => null, querySelector: () => element() });
+  const element = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, remove() {}, closest: () => null, querySelector: () => element() });
   const canvas = { ...element(), getBoundingClientRect: () => bounds, addEventListener() {}, requestPointerLock() {} } as unknown as HTMLCanvasElement;
   vi.stubGlobal('addEventListener', listen);
   const tracked = new Map<string, ReturnType<typeof trackedElement>>();
@@ -39,11 +50,13 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   vi.stubGlobal('screen', { orientation: { type: 'landscape-primary' } });
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600);
   let selected = initial, pads: Gamepad[] = [], menu = false, phase = 'play';
-  const cfg = { fixed: false, autoHide: false, jump: 'stick' as 'stick' | 'button', two: opts.two ?? false };
+  const cfg = { jump: 'stick' as 'stick' | 'button', two: opts.two ?? false };
+  areas.two = () => cfg.two;
+  areas.jump = () => cfg.jump;
   vi.stubGlobal('navigator', { getGamepads: () => pads });
   const host = {
     env: { devs: initial.includes('touch') ? ['touch', 'touch'] : ['wasd', 'arrows'], selection: () => selected, isBot: (i: number) => !cfg.two && i === 1, twoHumans: () => cfg.two },
-    canvas, menuOpen: () => menu, phase: () => phase, touchJump: () => cfg.jump, touchLayout: () => ({ fixed: cfg.fixed, autoHide: cfg.autoHide }), tiltSensitivity: () => 5, bindings: () => DEFAULT_BINDINGS,
+    canvas, menuOpen: () => menu, phase: () => phase, touchJump: () => cfg.jump, tiltSensitivity: () => 5, bindings: () => DEFAULT_BINDINGS,
     startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), tourHidden: () => true, mode: () => 'solo', blobX: () => 200,
   } as unknown as InputHost;
   const api = attachInput(host);
@@ -64,7 +77,7 @@ function setup(initial: InputSource[] = ['wasd', 'arrows', 'mouse', 'gamepad'], 
   };
 }
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { areas.real = false; vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it('a tap dismisses the help line, but not while it waits behind another hint (#3158)', () => {
   const rt = setup(['touch'], undefined, { track: true }), help = rt.byId('help');
@@ -78,20 +91,17 @@ it('a tap dismisses the help line, but not while it waits behind another hint (#
 });
 
 describe('idle touch layout classes (#344)', () => {
-  type Row = { name: string; fixed: boolean; autoHide: boolean; jump: 'stick' | 'button'; two?: boolean; menu?: boolean; source?: InputSource[]; stick: boolean; btn: boolean; tj?: boolean };
+  type Row = { name: string; jump: 'stick' | 'button'; two?: boolean; menu?: boolean; source?: InputSource[]; stick: boolean; btn: boolean; tj?: boolean };
   const rows: Row[] = [
-    { name: 'fixed, shown, button', fixed: true, autoHide: false, jump: 'button', stick: true, btn: true },
-    { name: 'fixed, shown, stick jump', fixed: true, autoHide: false, jump: 'stick', stick: true, btn: false, tj: true },
-    { name: 'fixed + autoHide', fixed: true, autoHide: true, jump: 'button', stick: false, btn: false },
-    { name: 'floating, shown before first touch', fixed: false, autoHide: false, jump: 'button', stick: true, btn: false },
-    { name: 'floating + autoHide', fixed: false, autoHide: true, jump: 'button', stick: false, btn: false },
-    { name: 'two humans', fixed: true, autoHide: false, jump: 'button', two: true, stick: false, btn: false },
-    { name: 'menu open', fixed: true, autoHide: false, jump: 'button', menu: true, stick: false, btn: false },
-    { name: 'non-touch source', fixed: true, autoHide: false, jump: 'button', source: ['wasd'], stick: false, btn: false },
+    { name: 'shown, button', jump: 'button', stick: true, btn: true },
+    { name: 'shown, stick jump', jump: 'stick', stick: true, btn: false, tj: true },
+    { name: 'two humans', jump: 'button', two: true, stick: false, btn: false },
+    { name: 'menu open', jump: 'button', menu: true, stick: false, btn: false },
+    { name: 'non-touch source', jump: 'button', source: ['wasd'], stick: false, btn: false },
   ];
-  it.each(rows)('syncLayout classes per (fixed, autoHide, touchJump, twoHumans, menuOpen, touch source): $name', r => {
+  it.each(rows)('syncLayout classes per (touchJump, twoHumans, menuOpen, touch source): $name', r => {
     const t = setup(r.source ?? ['touch'], undefined, { track: true });
-    Object.assign(t.cfg, { fixed: r.fixed, autoHide: r.autoHide, jump: r.jump, two: r.two ?? false });
+    Object.assign(t.cfg, { jump: r.jump, two: r.two ?? false });
     t.menu(r.menu ?? false);
     const stick = t.byId('stick') as HTMLElement, btn = t.byId('jumpbtn') as HTMLElement;
     expect(stick.classList.contains('idle')).toBe(r.stick);
@@ -100,8 +110,8 @@ describe('idle touch layout classes (#344)', () => {
   });
 
   it('idle controls hide again when a menu opens', () => {
-    const t = setup(['touch'], undefined, { track: true });
-    Object.assign(t.cfg, { fixed: true, jump: 'button' });
+      const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { jump: 'button' });
     t.menu(false);
     expect((t.byId('stick') as HTMLElement).classList.contains('idle')).toBe(true);
     t.menu(true);
@@ -110,8 +120,8 @@ describe('idle touch layout classes (#344)', () => {
   });
 
   it('hides idle controls at game over and restores them on rematch, not between points or sets (#580)', () => {
-    const t = setup(['touch'], undefined, { track: true });
-    Object.assign(t.cfg, { fixed: true, jump: 'button' });
+      const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { jump: 'button' });
     const shown = () => [(t.byId('stick') as HTMLElement).classList.contains('idle'), (t.byId('jumpbtn') as HTMLElement).classList.contains('idle')];
     for (const p of ['play', 'point', 'setend']) { t.setPhase(p); expect(shown(), p).toEqual([true, true]); }
     t.setPhase('over');
@@ -121,8 +131,8 @@ describe('idle touch layout classes (#344)', () => {
   });
 
   it('releases a held touch stick when the match ends (#580)', () => {
-    const t = setup(['touch'], undefined, { track: true });
-    Object.assign(t.cfg, { fixed: false, autoHide: false, jump: 'button' });
+      const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { jump: 'button' });
     t.pointer('pointerdown', 1, 100, 400);
     expect((t.byId('stick') as HTMLElement).classList.contains('active')).toBe(true);
     t.setPhase('over');
@@ -130,8 +140,8 @@ describe('idle touch layout classes (#344)', () => {
   });
 
   it('a right-half tap flashes .pressed on #jumpbtn', () => {
-    const t = setup(['touch'], undefined, { track: true });
-    Object.assign(t.cfg, { fixed: true, autoHide: true, jump: 'button' });
+      const t = setup(['touch'], undefined, { track: true });
+    Object.assign(t.cfg, { jump: 'button' });
     t.menu(false);
     t.pointer('pointerdown', 1, 600, 400);
     expect((t.byId('jumpbtn') as HTMLElement).classList.contains('pressed')).toBe(true);
@@ -292,17 +302,17 @@ describe('input runtime', () => {
     expect(t.sample()).toMatchObject({ axis: 0 });
   });
 
-  it.each([false, true])('keeps the half split for button jump (fixed=%s)', fixed => {
+  it('keeps the half split for button jump', () => {
     const t = setup(['touch']);
-    Object.assign(t.cfg, { jump: 'button', fixed, autoHide: fixed });
+    Object.assign(t.cfg, { jump: 'button' });
     t.pointer('pointerdown', 1, 600, 400);
     t.pointer('pointermove', 1, 649, 400);
     expect(t.sample()).toMatchObject({ axis: 0, jump: true, jumpPressed: true });
   });
 
-  it.each([false, true])('stick jump starts across the bottom width without tap jumps (fixed=%s) (#429)', fixed => {
+  it('the cross takes the finger that lands on it and no tap jumps (#429)', () => {
     const t = setup(['touch']);
-    Object.assign(t.cfg, { fixed, autoHide: fixed });
+    Object.assign(t.cfg, { jump: 'stick' });
     const starts = [];
     for (const x of [8, 200, 400, 600, 792]) {
       t.pointer('pointerdown', 1, x, 550);
@@ -314,9 +324,9 @@ describe('input runtime', () => {
     expect(starts).toEqual(Array.from({ length: 5 }, () => expect.objectContaining({ axis: -1, jump: false, jumpPressed: false })));
   });
 
-  it.each([false, true])('ignores extra fingers and releases stick jumps without rearming early (fixed=%s) (#429)', fixed => {
+  it('ignores extra fingers and releases stick jumps without rearming early (#429)', () => {
     const t = setup(['touch']);
-    Object.assign(t.cfg, { fixed, autoHide: fixed });
+    Object.assign(t.cfg, { jump: 'stick' });
     t.pointer('pointerdown', 1, 600, 550);
     t.pointer('pointerdown', 2, 200, 550);
     t.pointer('pointermove', 2, 251, 499);
@@ -338,11 +348,12 @@ describe('input runtime', () => {
     expect(t.sample()).toMatchObject({ axis: 0, jump: false, jumpPressed: false });
   });
 
-  describe('only the controls take taps: one person, fixed, not hidden (#3247)', () => {
+  describe('only the controls take taps: one person (#3247)', () => {
     type Rect = { left: number; top: number; width: number; height: number };
     const layout = (jump: 'stick' | 'button') => {
+      areas.real = true;   // here the real boxes decide
       const t = setup(['touch'], undefined, { track: true });
-      Object.assign(t.cfg, { fixed: true, jump });
+      Object.assign(t.cfg, { jump });
       const rect = (id: string, r: Rect) => Object.assign(t.byId(id), { rect: r, offsetWidth: r.width });
       rect('stick', jump === 'stick' ? { left: 24, top: 420, width: 156, height: 156 } : { left: 24, top: 490, width: 170, height: 86 });
       if (jump === 'button') rect('jumpbtn', { left: 686, top: 486, width: 90, height: 90 });
@@ -396,7 +407,7 @@ describe('input runtime', () => {
 
   it.each(['stick', 'button'] as const)('keeps one touch half per local player with %s jumps (#429)', jump => {
     const t = setup(['touch'], undefined, { two: true });
-    Object.assign(t.cfg, { fixed: true, jump });
+    Object.assign(t.cfg, { jump });
     t.pointer('pointerdown', 1, 200, 550);
     t.pointer('pointermove', 1, 251, 550);
     expect(t.api.sample()).toMatchObject([{ axis: 1, jump: false }, { axis: 0, jump: false }]);

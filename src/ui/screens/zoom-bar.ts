@@ -32,6 +32,8 @@ export interface ZoomBarHandle extends ScreenHandle {
   open(show: () => void, done: () => void): void;
   /** The bar was hidden some other way (another screen, the menu closed): drop the preview as Cancel, without returning to Settings. */
   cancel(): void;
+  /** Closes as Cancel does, back to Settings (the system's Back). Nothing while the bar is closed. */
+  close(): void;
 }
 
 /**
@@ -81,6 +83,7 @@ export function mountZoomBar(root: HTMLElement, ctx: ZoomBarPorts): ZoomBarHandl
       done = after; moved = false;
       show(); render(); slider.focus();
     },
+    close() { close(false); },
     cancel() {
       ctx.viewZoom?.preview(null);
       done = null; moved = false;

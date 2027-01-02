@@ -1,4 +1,3 @@
-import type { TouchJump } from '../config/types';
 import { mousePlayer, tiltTapSide, usesTouch, type DeviceEnv } from './devices';
 import type { Side } from './types';
 import { isMatchRunning } from '../sim/phase-class';
@@ -16,8 +15,8 @@ export type ControlHit = 'move' | 'jump' | null;
 /** Gameplay routing only; overlays and browser effects stay in the adapter. */
 export function pointerPress(
   env: DeviceEnv, sides: readonly Pick<Side, 'stickId'>[],
-  event: { pointerType: string; button: number }, leftHalf: boolean, locked: boolean, touchJump: TouchJump,
-  /** Set for one person with fixed controls and auto-hide off; undefined keeps the wide areas. */
+  event: { pointerType: string; button: number }, leftHalf: boolean, locked: boolean,
+  /** The control under the finger of one person; two people have their halves instead. */
   hit?: ControlHit,
 ): PointerPress {
   if (event.pointerType === 'mouse') {
@@ -29,14 +28,13 @@ export function pointerPress(
   if (tilt >= 0) return { kind: 'tilt-jump', side: tilt };
   const two = env.twoHumans(), side = two && !leftHalf ? 1 : 0;
   if (!usesTouch(env, side)) return { kind: 'ignore' };
-  if (hit !== undefined && !two) {
+  // One person: only the controls take taps (#3247).
+  if (!two) {
     if (hit === 'jump') return { kind: 'touch-jump', side: 0 };
     return hit === 'move' && sides[0].stickId === null ? { kind: 'stick', side: 0 } : { kind: 'ignore' };
   }
-  if (!two && touchJump === 'stick') return sides[0].stickId === null ? { kind: 'stick', side: 0 } : { kind: 'ignore' };
-  if (!two && !leftHalf) return { kind: 'touch-jump', side: 0 };
-  if (sides[side].stickId === null) return { kind: 'stick', side };
-  return two ? { kind: 'touch-jump', side } : { kind: 'ignore' };
+  // Two people: each half has a floating stick, and a further finger on it jumps.
+  return sides[side].stickId === null ? { kind: 'stick', side } : { kind: 'touch-jump', side };
 }
 
 export function mouseDragMoved(side: Pick<Side, 'moved' | 'downX' | 'downY'>, x: number, y: number): boolean {

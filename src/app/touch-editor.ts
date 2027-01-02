@@ -1,6 +1,5 @@
 import { visibleFeatures } from '../profile/features';
 import { mountTouchEditor, type TouchEditorHandle } from '../ui/screens/touch-editor';
-import { movesOn } from './playtest-load';
 import type { Session } from '../game/state';
 import { touchStore } from './touch-store';
 
@@ -10,8 +9,6 @@ export function touchEditorScreen(root: HTMLElement, S: Session): TouchEditorHan
     touchEditor: {
       view: () => ({
         cross: S.touchJump === 'stick',
-        // Crouch by the same condition as its button; its picture is the one of the real button.
-        crouch: movesOn(S)() ? document.getElementById('crouchbtn')?.innerHTML ?? null : null,
         react: visibleFeatures(S).reactions,
       }),
       load: () => touchStore.load(),

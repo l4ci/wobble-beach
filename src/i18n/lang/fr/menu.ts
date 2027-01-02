@@ -164,8 +164,6 @@ export const frMenu = {
   "menu.help.touch.twoStick": "Moitié gauche = J1, moitié droite = J2 : glisse le doigt pour courir, glisse vers le haut ou touche brièvement pour sauter",
   "menu.help.touch.two": "Moitié gauche = J1, moitié droite = J2 : glisse le doigt pour courir · deuxième doigt ou toucher bref pour sauter",
   "menu.help.touch.tilt": "Incline l’appareil pour courir · Touche pour sauter · Recalibre dans Paramètres",
-  "menu.help.touch.soloStick": "N’importe où sur l’écran : pose le doigt et glisse = courir · vers le haut = sauter",
-  "menu.help.touch.solo": "Moitié gauche : touche et glisse pour le stick · Moitié droite : touche pour sauter",
   'menu.help.touch.soloFixed': 'Glisse le stick = courir · Touche le bouton de saut = sauter',
   'menu.help.touch.crossFixed': 'Croix : flèches gauche et droite = courir · flèche haut = sauter',
   "menu.help.keys": "{move} pour bouger, {jump} pour sauter",

@@ -105,7 +105,7 @@ export function createMenu(d: MenuDeps): Menu {
     if (S.mode === 'tournament' && !isMatchPresent(match.phase)) return [null, null];
     return twoHumans() ? [devs[0], devs[1]] : [devs[0], null];
   };
-  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, touchFixed: S.touchFixed, touchAutoHide: S.touchAutoHide, devices: helpDevices(), team: teamMatch(S)?.seats, tiltDenied: d.tiltDenied(), bindings: S.bindings });
+  const refreshHelp = (): void => renderControlHelp({ mode: S.mode, two: twoHumans(), touchJump: S.touchJump, devices: helpDevices(), team: teamMatch(S)?.seats, tiltDenied: d.tiltDenied(), bindings: S.bindings });
   menuBtn.addEventListener('click', e => {
     if (match.phase === 'menu') openMenu('start');
     else if (!menuEl.classList.contains('hidden')) menuBack();   // X: Resume from the pause list, one level back from Settings

@@ -10,48 +10,42 @@ const touch = { pointerType: 'touch', button: 0 };
 const mouse = { pointerType: 'mouse', button: 0 };
 
 describe('pointer press routing', () => {
-  it('routes solo stick input anywhere; another finger cannot take over or jump', () => {
+  it('one person: only the control under the finger takes it, wherever on the screen (#3247)', () => {
     const sides = [mkSide(), mkSide()];
     for (const left of [true, false]) {
-      expect(pointerPress(env(), sides, touch, left, false, 'stick')).toEqual({ kind: 'stick', side: 0 });
+      expect(pointerPress(env(), sides, touch, left, false, 'move')).toEqual({ kind: 'stick', side: 0 });
+      expect(pointerPress(env(), sides, touch, left, false, 'jump')).toEqual({ kind: 'touch-jump', side: 0 });
+      expect(pointerPress(env(), sides, touch, left, false, null)).toEqual({ kind: 'ignore' });
     }
     sides[0].stickId = 1;
-    expect(pointerPress(env(), sides, touch, false, false, 'stick')).toEqual({ kind: 'ignore' });
+    expect(pointerPress(env(), sides, touch, false, false, 'move')).toEqual({ kind: 'ignore' });
     expect(sides[0].stickId).toBe(1);
-  });
-
-  it('keeps the solo button layout left stick and right jump, with an occupied left stick ignored', () => {
-    const sides = [mkSide(), mkSide()];
-    expect(pointerPress(env(), sides, touch, true, false, 'button')).toEqual({ kind: 'stick', side: 0 });
-    sides[0].stickId = 1;
-    expect(pointerPress(env(), sides, touch, true, false, 'button')).toEqual({ kind: 'ignore' });
-    expect(pointerPress(env(), sides, touch, false, false, 'button')).toEqual({ kind: 'touch-jump', side: 0 });
   });
 
   it.each([true, false])('co-op half %s owns its stick and subsequent fingers jump on that side', left => {
     const sides = [mkSide(), mkSide()], side = left ? 0 : 1;
-    expect(pointerPress(env(undefined, true), sides, touch, left, false, 'stick')).toEqual({ kind: 'stick', side });
+    expect(pointerPress(env(undefined, true), sides, touch, left, false)).toEqual({ kind: 'stick', side });
     sides[side].stickId = 23;
-    expect(pointerPress(env(undefined, true), sides, touch, left, false, 'stick')).toEqual({ kind: 'touch-jump', side });
+    expect(pointerPress(env(undefined, true), sides, touch, left, false)).toEqual({ kind: 'touch-jump', side });
     expect(sides[1 - side].stickId).toBeNull();
   });
 
   it('respects device ownership, including tilt before touch and pen as touch', () => {
     const sides = [mkSide(), mkSide()];
-    expect(pointerPress(env(['wasd', 'arrows'], true), sides, touch, true, false, 'stick')).toEqual({ kind: 'ignore' });
-    expect(pointerPress(env(['touch', 'tilt'], true), sides, touch, false, false, 'stick')).toEqual({ kind: 'tilt-jump', side: 1 });
-    expect(pointerPress(env(['tilt', 'arrows']), sides, touch, false, false, 'stick')).toEqual({ kind: 'tilt-jump', side: 0 });
-    expect(pointerPress(env(), sides, { ...touch, pointerType: 'pen' }, true, false, 'stick')).toEqual({ kind: 'stick', side: 0 });
+    expect(pointerPress(env(['wasd', 'arrows'], true), sides, touch, true, false)).toEqual({ kind: 'ignore' });
+    expect(pointerPress(env(['touch', 'tilt'], true), sides, touch, false, false)).toEqual({ kind: 'tilt-jump', side: 1 });
+    expect(pointerPress(env(['tilt', 'arrows']), sides, touch, false, false)).toEqual({ kind: 'tilt-jump', side: 0 });
+    expect(pointerPress(env(), sides, { ...touch, pointerType: 'pen' }, true, false, 'move')).toEqual({ kind: 'stick', side: 0 });
   });
 
   it('mouse requests capture via fallback drag, jumps while captured, and reserves right click for reactions', () => {
     const sides = [mkSide(), mkSide()], devices = env(['touch', 'mouse'], true);
-    expect(pointerPress(devices, sides, mouse, true, false, 'stick')).toEqual({ kind: 'mouse-drag', side: 1 });
-    expect(pointerPress(devices, sides, mouse, true, true, 'stick')).toEqual({ kind: 'mouse-jump', side: 1 });
+    expect(pointerPress(devices, sides, mouse, true, false)).toEqual({ kind: 'mouse-drag', side: 1 });
+    expect(pointerPress(devices, sides, mouse, true, true)).toEqual({ kind: 'mouse-jump', side: 1 });
     for (const locked of [true, false]) {
-      expect(pointerPress(devices, sides, { ...mouse, button: 2 }, true, locked, 'stick')).toEqual({ kind: 'reaction', side: 1 });
+      expect(pointerPress(devices, sides, { ...mouse, button: 2 }, true, locked)).toEqual({ kind: 'reaction', side: 1 });
     }
-    expect(pointerPress(env(), sides, mouse, true, false, 'stick')).toEqual({ kind: 'ignore' });
+    expect(pointerPress(env(), sides, mouse, true, false)).toEqual({ kind: 'ignore' });
   });
 });
 

@@ -90,7 +90,7 @@ describe('decodeSettings', () => {
   });
   it('preserves historical settings while discarding the obsolete global ball override', () => {
     const raw = fixture('settings-current.json');
-    const { ballChoice: _obsolete, ...retained } = JSON.parse(raw);
+    const { ballChoice: _obsolete, touchFixed: _fixed, touchAutoHide: _hide, ...retained } = JSON.parse(raw);   // and the retired touch switches
     expect(JSON.parse(encodeSettings(decodeSettings(raw, D)))).toEqual({ ...retained, playCounts: D.playCounts, lastPlayedMode: null, bindings: D.bindings, ambienceVolume: retained.volume, uiVolume: D.uiVolume, musicVolume: D.musicVolume, fx: { ...retained.fx, screenShake: true },
       custom: { ...retained.custom, net: 1, bounce: 1, blob: 1, golden: false, time: 0, catchup: false, speedup: false, jump: 1, arena: 0, daytime: 0 } });   // the fixture predates #838, #1691 to #1698, #1967, #2299, #2315 and #2409: today's keys
   });
@@ -187,15 +187,19 @@ describe('touchJump (#131)', () => {
   });
 });
 
-describe('touch layout (#344)', () => {
-  it('defaults: missing fields -> touchFixed true, touchAutoHide false; junk values -> defaults; round-trip', () => {
-    expect(D.touchFixed).toBe(true);
-    expect(D.touchAutoHide).toBe(false);
-    expect(dec({ level: 1 })).toMatchObject({ touchFixed: true, touchAutoHide: false });
-    expect(dec({ touchFixed: 'no', touchAutoHide: 1 })).toMatchObject({ touchFixed: true, touchAutoHide: false });
-    expect(dec({ touchFixed: false, touchAutoHide: true })).toMatchObject({ touchFixed: false, touchAutoHide: true });
-    const s = { ...D, touchFixed: false, touchAutoHide: true };
-    expect(decodeSettings(encodeSettings(s), D)).toMatchObject({ touchFixed: false, touchAutoHide: true });
+describe('retired touch switches (#3326)', () => {
+  it('reads a save that holds "Fixed controls" and "Auto-hide controls" and drops both', () => {
+    const old = dec({ level: 2, touchFixed: false, touchAutoHide: true, touchJump: 'stick' });
+    expect(old).toMatchObject({ level: 2, touchJump: 'stick' });
+    expect(old).not.toHaveProperty('touchFixed');
+    expect(old).not.toHaveProperty('touchAutoHide');
+    expect(encodeSettings(old)).not.toMatch(/touchFixed|touchAutoHide/);
+  });
+
+  it('writes a save that 0.43.0 reads as fixed and visible', () => {
+    const saved = JSON.parse(encodeSettings(D)) as Record<string, unknown>;
+    // The two lines of the 0.43.0 codec.
+    expect({ touchFixed: saved.touchFixed !== false, touchAutoHide: saved.touchAutoHide === true }).toEqual({ touchFixed: true, touchAutoHide: false });
   });
 });
 

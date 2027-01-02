@@ -485,7 +485,7 @@ test.describe('smoke', () => {
     // The blob runs right while the stick is held.
     await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.blobX(0)), { timeout: 10_000 }).toBeGreaterThan(startX + 20);
     await touch('touchEnd');
-    // Default layout (#344): fixed, no auto-hide, so the stick stays visible at its anchor after release
+    // One person (#344): the stick stays visible at its place after release
     await expect(page.locator('#stick')).toHaveClass(/idle/);
     await expect(page.locator('#stick .knob')).toHaveAttribute('style', /left: 50%/);
     const after = await page.screenshot();
