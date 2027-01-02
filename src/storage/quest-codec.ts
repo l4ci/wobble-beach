@@ -122,7 +122,7 @@ const scaledWeek = (raw: unknown, profile: { id?: string }): boolean => frame(ra
  * that still runs the schedule before the switch drew it. The week is old data, not a broken save.
  */
 const staleEventWeek = (raw: unknown, profile: { id?: string }): raw is QuestPeriod => frame(raw, 'weekly') && rows(raw, 'weekly', profile, undefined, true);
-const claimedIn = (p: QuestPeriod): boolean => p.quests.some(q => q.receipt !== undefined);
+const claimedIn = (p: QuestPeriod): boolean => p.bonus !== undefined || p.quests.some(q => q.receipt !== undefined);
 /**
  * A rule quest (D13 to D18, W09 to W14) stored before #2492 can name a choice the rules no longer offer (Moon gravity 0.55);
  * it reads as the choice that replaced it (0.7). Copies only the periods and quests that change; progress and receipts stay.
@@ -150,7 +150,7 @@ function readRetiredChoices(raw: Record<string, unknown>): Record<string, unknow
  * activation draws a fresh full week for that same week and the key never moves backward. Any other invalid
  * weekly set rejects the save as before. An empty weekly list is accepted so the returned state re-parses.
  * A weekly set whose W15 names the mode of an outdated schedule (`staleEventWeek`, #2441) is dropped the same way, unless one of its
- * quests is already claimed: a claim is never discarded, so such a set reads as it is (its W15 can no longer progress).
+ * quests or its bonus (#3320) is already claimed: a claim is never discarded, so such a set reads as it is (its W15 can no longer progress).
  */
 export function parseQuestState(stored: unknown): QuestState | null {
   if (!record(stored)) return null;

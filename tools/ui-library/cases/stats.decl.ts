@@ -9,7 +9,7 @@ export const caseDecls = [
   kase('stats-empty', 'empty', 'empty-pause'),
   kase('stats-numbers', 'high', 'no-result', 'only-wins', 'only-losses'),
   kase('stats-achievements', 'achievements', 'claim-all', 'order-claimable', 'order-progress', 'order-complete', 'order-untouched', 'order-undiscovered'),
-  kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done', 'row-discoveries', 'row-not-in-run', 'row-open'),
+  kase('stats-achievement-rows', 'row-locked', 'row-in-progress', 'row-done', 'row-discoveries', 'row-not-in-run', 'row-open', 'row-secret'),
   kase('stats-achievement-run-wins', 'run-wins-none', 'run-wins-1', 'run-wins-10', 'run-wins-100'),
   kase('stats-achievement-no-gold', 'server-behind', 'mixed-gold', 'server-count', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'),
   kase('stats-achievement-claim', 'row-claimable', 'tier-gold', 'reported-gold', 'claimed', 'claim-focus', 'pause-no-claim'),
@@ -29,7 +29,7 @@ export const obligations: readonly Obligation[] = [
   at(`${C}stats-overview.ts`, 'state:NumbersTab.highlights', 'the highlight tiles', ['highlights'], ['stats-stats']),
   at(`${C}stats-overview.ts`, 'state:NumbersTab.all', 'every number', ['play', 'opponents'], ['stats-stats']),
   at(`${C}stats-overview.ts`, 'control:button#st-play', 'way to the Play menu', ['empty', 'empty-pause'], ['stats-empty']),
-  at(`${C}achievement-row.ts`, 'ui-module', 'achievement row', ['row-locked', 'row-in-progress', 'row-done', 'row-not-in-run'], ['stats-achievement-rows']),
+  at(`${C}achievement-row.ts`, 'ui-module', 'achievement row', ['row-locked', 'row-in-progress', 'row-done', 'row-not-in-run', 'row-secret'], ['stats-achievement-rows']),
   // #1406, #2937: the claim button, the tier amounts and the smaller amounts of what only the game can report.
   at(`${C}achievement-row.ts`, 'control:button.ach-claim', 'achievement claim button', ['row-claimable', 'claimed', 'claim-focus', 'pause-no-claim', 'claim-offline', 'server-behind', 'mixed-gold', 'server-count', 'next-tier-paid', 'next-tier-unpaid', 'reward-offline', 'reward-pending', 'reward-pending-offline'], ['stats-achievement-claim', 'stats-achievement-claim-offline', 'stats-achievement-no-gold']),
   at('src/data/economy.ts', 'registry:ACH_TIER_GOLD.*computed', 'achievement tier gold', ['row-claimable', 'tier-gold'], ['stats-achievement-claim']),

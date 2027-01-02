@@ -152,13 +152,11 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
 }
 
 function onShow(h: RoutingInputs & Pick<RoutingGroup, 'updateSettingsUiSlot' | 'menuBrandSlot' | 'replayLinksSlot' | 'homeCamera' | 'screenCamera' | 'attract' | 'screenLeave'>, id: ScreenId): void {
-  const { app, S } = h.core.host;
-  const { profileAt } = h.core.profiles;
+  const { S } = h.core.host;
   h.attract.leave();   // before any skin or mode work for the new screen: the attract match borrows mode and blobs
   h.screenLeave.show(id);   // direct match-driven changes leave screens too; route intake runs the same table first
   if (h.match.navigationSlot.bound && id === 'm-step1' && !S.profile) { h.menu.menu.openMenu('start'); return; }
   if (!h.match.navigation.applying) h.replayLinksSlot.ref.cancel();
-  if (id === 'm-step2') assignSkins(app, profileAt);
   // Purist hides Watch (#3081), so its main menu needs no number of running matches.
   h.live.want(id === 'm-replays' ? 'list' : (id === 'm-step1' || id === 'm-sub') && visibleFeatures(S).replays ? 'home' : null);
   if (id !== 'm-replays' && id !== 'm-replay-viewer' && id !== 'm-watch-view') h.profileScreens.replays.forget();
