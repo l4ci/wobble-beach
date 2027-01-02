@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt, type MatchTicket, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { createEventSession } from '../../../src/app/online/event-session';
+import { failureOf } from '../../../src/app/online/failure-verdict';
 import { createRematch, type AgreedRematch, type EndedMatch } from '../../../src/app/online/rematch';
 import { BRACKET, RANKED, UNRATED, type MatchPolicy } from '../../../src/config/match-policy';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
@@ -10,6 +11,7 @@ import { onlineConn } from '../../../src/game/online-conn';
 import { createAppState } from '../../../src/game/state';
 import type { Channel } from '../../../src/net/channel';
 import { guestHandshake, hostHandshake } from '../../../src/net/connection';
+import { HandshakeError } from '../../../src/net/connect-error';
 import { bufferHello } from '../../../src/net/hello-inbox';
 import type { Cosmetics, NetMsg } from '../../../src/net/protocol';
 import type { PeerLink } from '../../../src/net/webrtc';
@@ -29,16 +31,14 @@ interface Setup {
   channel?: Channel; policy?: MatchPolicy; event?: WeeklyEventDescriptor; build?: string; rules?: RuleInputs;
   /** The server's answer to the host's ask for a ticket; absent: no ticket is asked for. */
   ticket?: Promise<MatchTicket | null>;
-  /** The match was taken up after a reload: the connection view never got to `found`. */
-  returned?: boolean;
   /** Server time when the match is over. */
   serverTime?: number;
 }
 /** One player after a match, with the real connection view, handshake and event session; the channel and the sockets are fakes. */
-function player(role: 'host' | 'guest', { channel = handChannel(), policy = UNRATED, event, build = 'b', rules = RULES, ticket, returned = false, serverTime = WEEK.startsAt + 1000 }: Setup = {}) {
+function player(role: 'host' | 'guest', { channel = handChannel(), policy = UNRATED, event, build = 'b', rules = RULES, ticket, serverTime = WEEK.startsAt + 1000 }: Setup = {}) {
   const app = createAppState({ createFxState, rng: seededRng(1) }), { conn } = app.session.online, ops = onlineConn(app);
   ops.apply(role === 'host' ? { type: 'hosting', policy } : { type: 'joining', code: 'ABCD', policy });
-  ops.apply({ type: 'connecting' }); if (!returned) ops.apply({ type: 'found' });
+  ops.apply({ type: 'connecting' }); ops.apply({ type: 'found' });
   const began: AgreedRematch[] = [], order: string[] = [], room = fakeSignaling(), probes: FakeSignaling[] = [];
   const started = Date.now();
   const events = createEventSession({ connect: () => { const s = fakeSignaling(); probes.push(s); return s; }, now: () => Date.now() - started, wallNow: () => 0 });
@@ -150,25 +150,18 @@ describe('one leaves, or the connection ends', () => {
     expect(t.sent()).toHaveLength(sent);
   });
 
+  it.each([['a reject', { t: 'reject', reason: 'invalid' }], ['a start with an unknown delay', { t: 'start', delay: 99, maxPredictionTicks: 8 }]] as const)('%s after the welcome ends the wait of the guest', async (_, msg) => {
+    const t = alone('guest'); t.ask(); await t.hear(t.hello());
+    expect(t.sent()).toEqual(['welcome']);
+    await t.hear(msg);
+    expect(t.conn.error).toBe(failureOf(new HandshakeError('invalid'))); expect(t.began).toEqual([]);
+  });
+
   it('a guest refuses other rules than those of the ended match', async () => {
     const t = alone('guest'); t.ask();
     await t.hear(t.hello({ ...RULES, turbo: true }));
     expect(t.messages).toEqual([{ t: 'reject', reason: 'invalid' }]);
     expect(t.conn.error).not.toBeNull(); expect(t.began).toEqual([]);
-  });
-});
-
-describe('after a reload', () => {
-  it('both ask and play', async () => {
-    const p = pair({ returned: true });
-    p.host.ask(); p.guest.ask(); await p.run();
-    expect([p.host.began.length, p.guest.began.length]).toEqual([1, 1]);
-  });
-  it('the view shows no wish, so the player can ask again; only the last wish counts', async () => {
-    const t = alone('host', { returned: true }); t.ask(); t.ask();
-    expect([t.conn.rematch.mine, t.sent()]).toEqual([false, ['hello', 'hello']]);
-    await t.answer();
-    expect([t.sent().filter(x => x === 'start'), t.began.length]).toEqual([['start'], 1]);
   });
 });
 

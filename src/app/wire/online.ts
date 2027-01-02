@@ -135,8 +135,8 @@ function createOnlineService_(h: OnlineInputs & Pick<OnlineGroup, 'returns'>): R
       if (h.input.settingsUi.matchStarted()) return;
       h.menu.menu.closeMenu(); h.menu.menu.refreshHelp(); h.matchScreens.showControlHint(true); h.match.session.announce(); },
     changed: () => {
-      const conn = onlineView(S).conn, calls = roomCallsHost(phase, conn, h.router().visible());
-      phase = conn.phase;
+      const view = onlineView(S), calls = roomCallsHost(phase, view, h.router().visible());
+      phase = view.conn.phase;
       if (calls) { h.menu.menu.showContainer(); h.menuScreens.onlineStatus.open('resume'); toast(t('online.status.joined')); }
       if (!h.menuScreens.onlineStatus.el.hidden) h.menuScreens.onlineStatus.render();
       renderLeaderboard(h);

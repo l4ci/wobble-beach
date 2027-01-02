@@ -68,8 +68,8 @@ export function createRematch(ports: RematchPorts, room: EventAttempt): Rematch 
   const withdraw = (): void => { release(); conn.apply({ type: 'rematchAsked', asked: false }); };
   const fail = (error: unknown): void => { conn.apply({ type: 'rematchFailed', error: failureOf(error) }); };
   /** The one guard of every wait: what comes in late, after the wish it was for, does nothing. */
-  const during = <T>(w: Wish, work: Promise<T>, then: (value: T) => void, failed = fail): Promise<void> =>
-    work.then(value => { if (wish === w) then(value); }, (error: unknown) => { if (wish === w) failed(error); });
+  const during = <T>(w: Wish, work: Promise<T>, then: (value: T) => void): Promise<void> =>
+    work.then(value => { if (wish === w) then(value); }, (error: unknown) => { if (wish === w) fail(error); });
   /** A wait for the server: an error in the steps after it is a failure of the wish too, and the player sees it. */
   const asking = <T>(w: Wish, work: Promise<T>, then: (value: T) => void): void => {
     void during(w, work, then).catch((error: unknown) => { if (wish === w) fail(error); });
@@ -104,14 +104,12 @@ export function createRematch(ports: RematchPorts, room: EventAttempt): Rematch 
       return;
     }
     const shake = w.shake = ports.guestShake(link, rules, event);
-    void during(w, shake.preview, () => {});
-    void during(w, shake.started, result => { ports.begin({ role: 'guest', link, result }); }, () => {});   // a refusal is told by `preview`
+    void during(w, shake.started, result => { ports.begin({ role: 'guest', link, result }); });   // the host may refuse until it starts
   }
 
   return {
     ask(ended, chose) {
       if (!view.policy.rematch || view.rematch.mine || view.error) return;
-      release();   // after a reload the view takes no wish (its phase is not `found`), so the player can ask again
       const w = wish = { link: ended.link, shake: null };
       conn.apply({ type: 'rematchAsked', asked: true });
       ports.freeLink(ended.link);

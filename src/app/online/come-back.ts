@@ -67,6 +67,7 @@ async function find(app: AppState, x: SearchTools, { side, room: was, leftMs, aw
       const at = now(), gone: [number, number] = [...away];
       gone[side]! += at - since;
       x.play(g, was.result, side, l, { weekendFactor: was.weekendFactor, start: s => resumeOnline(app, s, { past: got, pause: was.pause, away: gone, leftMs: until - at }) });
+      conn.apply({ type: 'found' });   // the pair stands as after a first link: its end takes a rematch and shows its errors
       x.searching(false); timers.clear(limit);
       return true;
     } catch (e) { l.close(); if (e instanceof Error && e.name === 'OtherMatch') break; }   // asked again, they are the same
