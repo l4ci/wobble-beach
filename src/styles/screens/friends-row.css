@@ -4,14 +4,7 @@
 #m-friends:not([hidden]){display:flex;flex-direction:column}
 #fr-tabs{margin:0 0 8px;flex-shrink:0}
 /* The player search (#3067): one field over the list, the loupe and the X inside it. 16px at least, or a phone zooms into the field. */
-.fr-search{position:relative;flex-shrink:0;margin:0 0 4px}
-#menu .fr-search input{width:100%;height:var(--ctl-h);padding:0 48px 0 44px;font-size:max(16px,var(--ctl-font))}
 /* The X is hidden while the field is empty, so the hint text takes its room. */
-#menu .fr-search input:placeholder-shown{padding-right:14px}
-.fr-search-icon{position:absolute;left:14px;top:50%;width:22px;height:22px;transform:translateY(-50%);color:var(--ink);pointer-events:none}
-.fr-search-clear{position:absolute;right:2px;top:50%;width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:none;color:var(--ink);transform:translateY(-50%);cursor:pointer}
-.fr-search-clear svg{display:block;width:100%;height:100%;pointer-events:none}
-.fr-search-clear:focus-visible{outline:3px solid var(--ink);outline-offset:-6px}
 .fr-note{margin:28px 0 12px;text-align:center}
 .fr-search-retry{display:block;margin:0 auto}
 #fr-body{flex:1 0 auto}

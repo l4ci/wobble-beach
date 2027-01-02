@@ -258,7 +258,7 @@ for (const locale of ['de-DE', 'en-US', 'es-ES', 'it-IT', 'pl-PL', 'fr-FR', 'tr-
         await pickTab(page, 'head-top');
         await page.locator('#inv-grid .locked .inv-main').first().click();
         const head = await page.evaluate(() => {
-          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], r('.rarity-filter-trigger'), r('#inv-back')], bar = [r('#inv-vbar'), r('#inv-no'), r('#inv-buy')];
+          const r = (q: string) => document.querySelector(q)!.getBoundingClientRect(), ribbon = r('.cardwrap > .ptitle'), /* its folds stand 16px past the box */ order = [r('.ov-head .gold-chip'), ...ribbon.width ? [ribbon] : [], r('#inv-search-open'), r('.rarity-filter-trigger'), r('#inv-back')], bar = [r('#inv-vbar'), r('#inv-no'), r('#inv-buy')];
           return { head: order.slice(1).map((b, i) => Math.round(b.left - order[i]!.right - (ribbon.width && i < 2 ? 16 * ribbon.height / 44 : 0))), bar: bar.slice(1).map((b, i) => Math.round(b.left - bar[i]!.right)), strip: bar[0]!.width, end: r('#cardwrap').right - bar[2]!.right };
         });
         for (const gap of [...head.head, ...head.bar]) expect(gap, `${width}x${height} ${JSON.stringify(head)}`).toBeGreaterThanOrEqual(0);

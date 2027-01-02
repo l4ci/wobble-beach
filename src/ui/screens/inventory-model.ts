@@ -11,6 +11,7 @@ import { wornIn, withItem } from '../../profile/inventory';
 import { categoryOfSlot, slotsInCategory, type CosmeticCategory } from '../../profile/categories';
 import { footAction } from '../item-foot-model';
 import { buyStatus, featuredShop, FEATURED_TAB, seasonTab, seasonalShop, shopTabSeason, isShopTab, SETS_TAB, type ShopTabId, type BuyStatus } from '../../profile/shop';
+import { nameMatches } from './name-search';
 import type { CosmeticSet } from '../../data/cosmetic-sets';
 import { setOffer, setSeason, setSections, type SetSection } from '../../profile/cosmetic-sets';
 import type { BuyBar, InventoryFacts, InventoryLabels, InventoryTileInput, InventoryTab, InventoryView, Swatch, TapTarget, Tile, WardrobeSet } from '../contracts/inventory';
@@ -92,9 +93,9 @@ export function tilesFor(slot: InventoryTab, p: InventoryTileInput, labels: Inve
   return isShopTab(slot) ? [] : categoryTilesFor(slot, p, labels, false, shown);
 }
 
-function categoryTilesFor(slot: CosmeticCategory, p: InventoryTileInput, labels: InventoryLabels, showcaseSeason: boolean, shown: ReadonlySet<Rarity>): Tile[] {
-  /** Category tabs show seasonal items only once owned; a season showcase supplies its own sale filter. */
-  const visible = (item: { id: string; season?: SeasonId }): boolean => showcaseSeason || (item.season === undefined || p.inventory.includes(item.id)) && (p.inventory.includes(item.id) || !rarityOf(item.id) || shown.has(rarityOf(item.id)!));
+function categoryTilesFor(slot: CosmeticCategory, p: InventoryTileInput, labels: InventoryLabels, showcaseSeason: boolean, shown: ReadonlySet<Rarity>, onSale?: ReadonlySet<string>): Tile[] {
+  /** Category tabs show seasonal items only once owned; a season showcase supplies its own sale filter, and the search adds what is on sale now. */
+  const visible = (item: { id: string; season?: SeasonId }): boolean => showcaseSeason || (item.season === undefined || p.inventory.includes(item.id) || !!onSale?.has(item.id)) && (p.inventory.includes(item.id) || !rarityOf(item.id) || shown.has(rarityOf(item.id)!));
   /** Leading Random tile (#577): always owned and free; worn instead of the concrete pick while the flag is set. */
   const random = (kind: 'ball' | 'color', worn: boolean | undefined): Tile =>
     ({ part: RANDOM_PART, slot: kind, id: RANDOM_PART, name: labels.random, price: 0, swatches: [], owned: true, worn: !!worn });
@@ -122,6 +123,16 @@ function categoryTilesFor(slot: CosmeticCategory, p: InventoryTileInput, labels:
       };
     });
   });
+}
+
+/**
+ * The search (#3312): the items, colours and balls of every tab whose name holds the text, owned or not, in category order. A part
+ * stands once, with the colours its category tab and the running seasons show; the rarity filter applies to all of them.
+ */
+export function searchTiles(query: string, p: InventoryTileInput, labels: InventoryLabels, shown: ReadonlySet<Rarity> = new Set(Object.keys(RARITIES) as Rarity[])): Tile[] {
+  const onSale = new Set(seasonalShop(p.seasons ?? []).map(item => item.id));
+  return wardrobeTabs(p.seasons, p.newUpTo).flatMap(tab => isShopTab(tab) ? [] : categoryTilesFor(tab, p, labels, false, shown, onSale))
+    .filter(tile => tile.part !== RANDOM_PART && nameMatches(tile.name, query));
 }
 
 /** Variants shown in the bottom variant bar (#671). Every slot with variants; parts without them (and ball/colour tiles) have none. */
@@ -212,7 +223,8 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const { profile: p, stats, category, picked, preview } = f;
   const skin = inventoryPreviewSkin(p.skin, preview);
   const withStatus = <T extends Tile | Swatch>(entry: T): T => entry.owned || !stats ? entry : { ...entry, status: buyStatus(p, stats, entry.id, f.seasons) };
-  const tiles = tilesFor(category, { ...p, skin, seasons: f.seasons, newUpTo: f.newUpTo }, labels, f.shown)
+  const input = { ...p, skin, seasons: f.seasons, newUpTo: f.newUpTo };
+  const tiles = (f.query === undefined ? tilesFor(category, input, labels, f.shown) : searchTiles(f.query, input, labels, f.shown))
     .map(tile => withStatus({ ...tile, swatches: tile.swatches.map(withStatus) }));
   const barTile = picked ? tiles.find(tile => tile.part === picked) : undefined;
   const bar = buyBarFor(preview, barTile);
@@ -222,7 +234,7 @@ export function inventoryView(f: InventoryFacts, labels: InventoryLabels): Inven
   const action = footAction(status, !!bar.actionId && wearsSaved(p, bar.actionId));
   return {
     gold: stats?.gold ?? 0, tiles,
-    none: isShopTab(category) || category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
+    none: f.query !== undefined || isShopTab(category) || category === 'hair' || category === 'ball' || category === 'color' ? null : { slot: category, worn: wornIn(skin, category) === null },
     barTile, variants: barTile ? variantBarFor(barTile) : null,
     buyBar: {
       ...bar, status, action,

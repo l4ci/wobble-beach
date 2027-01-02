@@ -1,0 +1,8 @@
+/* The search field (`ui/components/search-field.ts`): it ships with the screens that show one. */
+.search-field{position:relative;flex-shrink:0;margin:0 0 4px}
+#menu .search-field input{width:100%;height:var(--ctl-h);padding:0 48px 0 44px;font-size:max(16px,var(--ctl-font))}
+#menu .search-field input:placeholder-shown{padding-right:14px}
+.search-field-icon{position:absolute;left:14px;top:50%;width:22px;height:22px;transform:translateY(-50%);color:var(--ink);pointer-events:none}
+.search-field-clear{position:absolute;right:2px;top:50%;width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:none;color:var(--ink);transform:translateY(-50%);cursor:pointer}
+.search-field-clear svg{display:block;width:100%;height:100%;pointer-events:none}
+.search-field-clear:focus-visible{outline:3px solid var(--ink);outline-offset:-6px}

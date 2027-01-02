@@ -1,4 +1,5 @@
 import { SEASON_PICKS } from '../../../src/data/season-picks';
+import { cosmeticSetKey } from '../../../src/ui/text-keys';
 import { thresholdFor } from '../../../src/profile/level';
 import type { Outfit } from '../../../src/config/types';
 import { inertCloud } from '../cloud-fixture';
@@ -21,6 +22,24 @@ import { cardRoot, mountHomeMenu, PORTS_NOTE as NOTE, screenSrc as src } from '.
 // ---------------------------------------------------------------- Wardrobe
 const invSources = [src('inventory.ts', 'mountInventory', '#m-inventory'), src('inventory-model.ts', 'inventoryView'), { file: 'src/profile/shop.ts', symbol: 'buyStatus' }, { file: 'src/ui/item-foot.ts', symbol: 'itemFootView' }];
 const invMeta = { group: 'Screens', owners: ['m-inventory'], sources: invSources, capabilities: 'Real inventory factory, item/ball thumbnails and buy bar; owned items and gold live in the fixture profile. Compare the phone (390×844), tablet portrait (768×1024) and desktop landscape (1280×800) viewport presets to inspect item and colour sizing.' } as const;
+/** Types into the wardrobe's search field, opening it first; one state frame calls it once. */
+function searchFor(text: string): void {
+  if (document.getElementById('inv-search')?.hidden) click('#inv-search-open');
+  const field = document.querySelector<HTMLInputElement>('#inv-search-text')!;
+  field.value = text;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+const wardrobeSearch: LibraryCase = {
+  ...invMeta, ...decl('wardrobe-search'), title: 'Wardrobe · search',
+  description: `The search (#3312): the button beside the rarity filter opens a field in place of the categories. The results hold sets, items, colours and balls of every tab; without one, an empty state offers to clear the text. ${NOTE}`,
+  viewports: Object.fromEntries(['closed', 'results', 'empty'].map(state => [state, { width: 390, height: 844 }])),
+  expectations: [
+    { state: 'closed', selector: '#inv-search-open[aria-expanded="false"]', absent: '#inv-search:not([hidden])' },
+    { state: 'results', selector: '#inv-grid .inv-set[data-set="pirate"]', also: '#inv-search-open[aria-expanded="true"]', act: () => searchFor(t(cosmeticSetKey('pirate'))) },
+    { state: 'empty', selector: '#inv-grid .empty-state #inv-search-reset', act: () => searchFor('qqqq') },
+  ],
+  mount: fixture => mountWardrobe(fixture, { inventory: ['bumps', 'cap', 'cap:rot'], skinParts: ['cap:rot'], gold: 500 }),
+};
 /** New uses the same wardrobe grid and bar; these ports run the canonical local purchase and equipment functions. */
 const wardrobeNew: LibraryCase = {
   ...invMeta, ...decl('wardrobe-new'), title: 'Wardrobe · New · owned and unowned',
@@ -871,7 +890,7 @@ const titleRowCases: LibraryCase[] = [
   titleRowCase('wardrobe-title-row-many', 99999, 'many gold digits', ['title-row-gold-many', 'title-row-many-filter-closed', 'title-row-many-filter-open']),
 ];
 
-export const wardrobeCases: LibraryCase[] = [...wardrobe, ...rarityCases, ...titleRowCases, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, ...ownSetCases, itemBarCase];
+export const wardrobeCases: LibraryCase[] = [...wardrobe, ...rarityCases, ...titleRowCases, wardrobeSearch, wardrobeNew, ...wardrobeShowcases, ...wardrobeSizeCases, ...presentWardrobe, ...snowmanWardrobe, ...wardrobeSetCases, ...ownSetCases, itemBarCase];
 
 /** Canonical group export consumed by manifest discovery. */
 export const catalogCases = wardrobeCases;
