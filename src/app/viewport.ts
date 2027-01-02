@@ -2,6 +2,8 @@ import { hasStrip, STRIP_TOP } from '../config/touch-layout';
 import { uiScale } from '../config/ui-scale';
 import { readInsets } from '../input/touch-places';
 import { readViewportMetrics, type ViewportMetrics } from '../render/view';
+import { readSafeAreaInsets } from '../ui/dom';
+import { createReturnWatch } from './return-watch';
 
 /** Firefox before 126 has no CSS `zoom`: the menu keeps factor 1 there, and so must every length divided by the factor (#2723). */
 function menuFactor(width: number, height: number): number {
@@ -52,12 +54,19 @@ function markStrip(): void {
   if (on) root.style.setProperty('--strip-top', `${STRIP_TOP}px`);
 }
 
+/** Size, offset and safe areas as one text. */
+function readingOf(metrics: ViewportMetrics | null): string {
+  return JSON.stringify([metrics, innerHeight, readSafeAreaInsets()]);
+}
+
 /** Keep all fixed app descendants in one visible-viewport containing block. */
 export function attachViewport(resize: () => void): () => void {
   const visible = typeof visualViewport === 'undefined' ? null : visualViewport;
+  const unzoomed = (): boolean => Math.abs((visible?.scale ?? 1) - 1) < .01;
   let previous: ViewportMetrics | null = null;
   let shown: Element | null = null;   // the field last brought into view
   let pending: number | null = null;
+  let laidOut = '';
   const writeFactor = menuFactorWriter();
   function update(): void {
     pending = null;
@@ -70,7 +79,7 @@ export function attachViewport(resize: () => void): () => void {
     // Ignore subpixel rounding so normal viewport styling remains unchanged.
     document.body.classList.toggle('viewport-constrained', next.height < innerHeight - 1);
     // The keyboard of a phone leaves little room: fixed bars scroll along (base.css), and the field stays in view (#3234).
-    const keyboard = innerHeight - next.height > KEYBOARD_MIN && Math.abs((visible?.scale ?? 1) - 1) < .01;   // not a pinch zoom
+    const keyboard = innerHeight - next.height > KEYBOARD_MIN && unzoomed();   // not a pinch zoom
     document.body.classList.toggle('keyboard-open', keyboard);
     const field = keyboard ? typedField() : null;
     const style = document.body.style;
@@ -80,6 +89,7 @@ export function attachViewport(resize: () => void): () => void {
     writeFactor(menuFactor(next.width, next.height), next.height);
     style.setProperty('--app-height', next.height + 'px');
     previous = next;
+    laidOut = readingOf(next);
     if (dimensionsChanged) resize();
     if (field && (dimensionsChanged || field !== shown)) showField(field);
     shown = field;
@@ -91,8 +101,24 @@ export function attachViewport(resize: () => void): () => void {
   for (const event of events) window.addEventListener(event, schedule);
   visible?.addEventListener('resize', schedule);
   visible?.addEventListener('scroll', schedule);
+  const watch = createReturnWatch({
+    // A reading without a size says nothing: the page keeps what it has.
+    now: () => { const metrics = readViewportMetrics(); return metrics ? readingOf(metrics) : laidOut; },
+    laidOut: () => laidOut,
+    // The body is fixed, so only the keyboard and a pinch zoom may move the page.
+    moved: () => !typedField() && unzoomed() && [scrollX, scrollY, visible?.offsetLeft ?? 0, visible?.offsetTop ?? 0].some(v => Math.abs(v) >= 1),
+    moveBack: () => scrollTo(0, 0),
+    // The event the system left out: the score, the touch controls and this module all read again on it.
+    changed: () => { window.dispatchEvent(new Event('resize')); },
+  });
+  const shownAgain = (): void => { if (!document.hidden) watch.start(); };
+  document.addEventListener('visibilitychange', shownAgain);
+  for (const event of ['pageshow', 'focus'] as const) window.addEventListener(event, shownAgain);
   update();
   return () => {
+    document.removeEventListener('visibilitychange', shownAgain);
+    for (const event of ['pageshow', 'focus'] as const) window.removeEventListener(event, shownAgain);
+    watch.stop();
     for (const event of events) window.removeEventListener(event, schedule);
     visible?.removeEventListener('resize', schedule);
     visible?.removeEventListener('scroll', schedule);
