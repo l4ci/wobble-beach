@@ -8,7 +8,7 @@ import { openPlay } from './menu-entry';
 for (const active of [true, false]) {
   test(`Weekend Bonus built home ${active ? 'active' : 'inactive'} @desktop @mobile`, async ({ page }) => {
     await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
-    // Deterministic harness base is Thursday; shift only the wall clock to Sunday for the active scenario.
+    // test day: the deterministic harness base is a Thursday; only the wall clock moves to Sunday for the active scenario.
     await page.addInitScript(enabled => {
       const original = Date.now;
       Date.now = () => original() + (enabled ? 3 * 86400000 : 0);

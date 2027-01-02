@@ -317,7 +317,6 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
 // the close button and the bar below, by arrow key and by pad. A tab opens with the confirm button.
 for (const [width, height] of [[390, 844], [844, 390], [1280, 800]] as const) for (const input of ['arrows', 'pad'] as const) {
   test(`PLAY panel (#3084): ${input} reach every control at ${width}x${height} @desktop`, async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2026-11-26T12:00:00Z'));
     await page.setViewportSize({ width, height });
     const pad = await boot(page);
     await openPlay(page);
@@ -368,7 +367,6 @@ test('PLAY panel (#3084): the pad opens it, B closes it and the focus is on PLAY
 
 // #3083: the pad walks the signpost of a desktop from board to board, and A opens the one in focus.
 test('signpost: the pad moves between the boards, A opens the career, B returns to its board @desktop', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-11-19T12:00:00Z'));
   await page.setViewportSize({ width: 1280, height: 800 });
   const pad = await boot(page, PRESETS.playerSignpost);
   await page.locator('#m-sign-event').focus();
