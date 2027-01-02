@@ -1,3 +1,4 @@
+import { cosmeticSetKey } from '../../../src/ui/text-keys';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { createAppState } from '../../../src/game/state';
@@ -47,7 +48,7 @@ function wardrobe(state: 'on' | 'signed-out' | 'off' = 'on') {
     session: { get profile() { return S.profile; }, stats: S.stats },
     query: { blobColor: () => 'Orange', itemSeasons: () => [] }, router: { show() {} },
     actions: { focusMenuFigure() {} },
-    profileActions: service.profileActions, sets: { list: COSMETIC_SETS, buySet: service.buySet, equipSet: service.equipSet },
+    profileActions: service.profileActions, sets: { list: COSMETIC_SETS, buySet: service.buySet, equipSet: service.equipSet, previewSet: service.previewSet },
     outfits: { state: () => state, save: service.saveOutfit, wear: service.wearOutfit, preview: service.previewOutfit, signIn },
   } as never);
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
@@ -122,6 +123,55 @@ describe('own outfit sets in the Sets tab (#2687)', () => {
     m.saveButton(); m.slot(0); m.primary();
     expect(m.p.outfits).toEqual([first]);
     expect(m.foot.hidden).toBe(true);
+  });
+
+  it('a tap on an owned set only previews it, as Equip will wear it; Equip wears and saves it (#3321)', async () => {
+    const m = wardrobe(), elf = COSMETIC_SETS.find(set => set.id === 'elf')!;
+    m.p.inventory.push(...elf.items);
+    m.screen.render();
+    const save = vi.spyOn(m.repo, 'saveProfiles');
+    m.set('elf');
+    const tried = m.S.skins[0];
+    expect(tried).not.toEqual(first.skin);
+    expect(m.p).toMatchObject(first);
+    expect(save).not.toHaveBeenCalled();
+    expect(m.foot.innerHTML).toContain(t(cosmeticSetKey('elf')));
+    expect(m.foot.innerHTML).toContain(t('screens.inv.equip'));
+    m.primary();
+    expect(m.p.skin).toEqual(tried);
+    expect(m.S.skins[0]).toEqual(tried);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect((await m.saved()).skin).toEqual(tried);
+    expect(m.foot.innerHTML).toContain(t('screens.inv.equipped'));
+    expect(m.grid.innerHTML).toMatch(/inv-set picked complete on" data-set="elf"/);
+    m.set('elf');
+    expect(m.foot.hidden).toBe(true);
+    expect(m.S.skins[0]).toEqual(tried);
+    // A worn set has nothing to try, also with an item the set does not cover.
+    m.p.skin = { id: tried!.id, parts: [...tried!.parts, 'sunglasses'] };
+    m.screen.render();
+    const worn = m.S.skins[0];
+    m.set('elf');
+    expect(m.foot.innerHTML).toContain(t('screens.inv.equipped'));
+    expect(m.S.skins[0]).toEqual(worn);
+  });
+
+  it('a second tap, another set, an own set, another tab and leaving drop the set preview', () => {
+    const m = wardrobe(), elf = COSMETIC_SETS.find(set => set.id === 'elf')!;
+    m.p.inventory.push(...elf.items);
+    m.p.outfits = [other as never]; m.screen.render();
+    const leaves = [() => m.set('elf'), () => m.set('chef'), () => m.slot(0), () => m.screen.show({ tab: 'color' }), () => m.screen.show({ tab: 'sets' })];
+    for (const leave of leaves) {
+      m.screen.show({ tab: 'sets' });
+      m.set('elf');
+      expect(m.S.skins[0]).not.toEqual(first.skin);
+      const tried = m.S.skins[0];
+      leave();
+      expect(m.S.skins[0]).not.toEqual(tried);
+      expect(m.p).toMatchObject(first);
+    }
+    m.screen.show({ tab: 'sets' });
+    expect(m.S.skins[0]).toEqual(first.skin);
   });
 
   it('saves what is worn, never what is on trial', () => {

@@ -55,7 +55,14 @@ test('1282 buy Santa as a set, keep it after reload and wear it @desktop', async
   await expect(page.locator('#m-gold')).toContainText(String(1000 - price));
   await page.locator('#inv-cats [data-chip="sets"]').click();
   await expect(page.locator('#inv-grid .inv-set[data-set="santa"]')).toHaveClass(/complete/);
-  await page.locator('#inv-grid [data-wear-set="santa"]').click();
+  // #3321: a tap (here Enter) only previews; Equip puts the set on and the focus goes back to its card.
+  const worn = (await storedProfile(page)).skin;
+  await page.locator('#inv-grid [data-wear-set="santa"]').press('Enter');
+  await expect(page.locator('#inv-foot #inv-buy')).toBeEnabled();
+  expect((await storedProfile(page)).skin).toEqual(worn);
+  await page.locator('#inv-foot #inv-buy').press('Enter');
+  await expect(page.locator('#inv-grid [data-wear-set="santa"]')).toBeFocused();
+  await expect(page.locator('#inv-foot #inv-buy')).toBeDisabled();
   // #1974: the set puts on its look as a whole; the worn sunglasses come off.
   await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual([...SANTA.items]);
 });
@@ -126,6 +133,7 @@ test('1856 buy and wear the Gingerbread Christmas set in the built game @desktop
   await expect(page.locator('#m-inventory')).toBeVisible();
   await page.locator('#inv-cats [data-chip="sets"]').click();
   await page.locator('#inv-grid [data-wear-set="gingerbread"]').click();
+  await page.locator('#inv-foot #inv-buy').click();
   // #1944: the set's Lebkuchen colour is worn as the wobble colour, the four items as parts.
   const parts = set.items.filter(id => !id.startsWith('color:'));
   await expect.poll(async () => (await storedProfile(page)).skin.parts).toEqual(parts);   // #1974: the worn sunglasses come off

@@ -7,6 +7,8 @@ export interface CosmeticSetUi {
   buySet(id: string): boolean | Promise<boolean>;
   /** Equips every owned part of the set; other slots go back to their default (#1974). */
   equipSet(id: string): void;
+  /** Shows on the menu figure what `equipSet` would wear; never saved. */
+  previewSet(id: string): void;
 }
 
 /** The player's own sets (#2687): five slots of the active profile. Only an account's save holds them. */

@@ -200,7 +200,7 @@ export async function screenModel(fixture: FixtureContext, options: ScreenOption
     const p = session.profile;
     if (!p) return;
     wearSet(p, id); emit('profile.equipSet', id);
-  } };
+  }, previewSet: event('profile.previewSet') };
   if (options.ownSets) {
     const { state, slots } = options.ownSets, { saveOutfit, wearOutfit } = await import('../../src/profile/outfits');
     if (profile && slots?.length) profile.outfits = [...slots];

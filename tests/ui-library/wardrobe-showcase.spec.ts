@@ -28,7 +28,7 @@ for (const viewport of ['320x568', '390x844', '1280x800']) {
     await expect(santa.locator('canvas')).toHaveCount(1);
     await expect(santa.locator('canvas')).toHaveAttribute('data-set-thumb', 'santahat santabeard santaoutfit');
     await expect(santa).toHaveAttribute('data-rarity', 'pearl');
-    await expect(santa.locator('[data-wear-set]')).toHaveAccessibleName('Set anlegen: Weihnachtsmann');
+    await expect(santa.locator('[data-wear-set]')).toHaveAccessibleName('Weihnachtsmann');
     const snowman = frame.locator('.inv-set[data-set="snowman"] canvas');
     await expect(snowman).toHaveAttribute('data-set-thumb', 'carrotnose charcoaleyes bobblebeanie color:Schneemann ball:snowball');
     expect(await frame.locator('#inv-grid').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
@@ -62,6 +62,7 @@ test('buying an incomplete set charges once, retains its complete card and wears
   await expect(frame.locator('#inv-gold')).toHaveText(String(gold - price));
   await expect(elf.locator('[data-wear-set="elf"]')).toBeVisible();
   await elf.locator('[data-wear-set="elf"]').click();
+  await frame.locator('#inv-buy').click();
   await expect(elf).toHaveClass(/\bon\b/);
   await expect(elf.locator('[data-wear-set="elf"]')).toBeFocused();
   await pickTab(frame, 'head-top');
@@ -74,6 +75,7 @@ test('complete sets wear their whole look and reset uncovered slots', async ({ p
   await expect(frame.locator('.inv-tile.on [data-part="curls"]')).toHaveCount(1);
   await frame.locator('#inv-cats [data-chip="sets"]').click();
   await frame.locator('[data-wear-set="santa"]').click();
+  await frame.locator('#inv-buy').click();
   for (const [tab, part] of [['head-top', 'santahat'], ['mouth', 'santabeard'], ['body', 'santaoutfit']]) {
     await pickTab(frame, tab);
     await expect(frame.locator(`.inv-tile.on [data-part="${part}"]`)).toHaveCount(1);
@@ -195,8 +197,9 @@ for (const viewport of ['320x568', '1280x800']) test(`outside their season only 
   await expect(frame.locator('.inv-set[data-set="santa"]')).toHaveCount(0);
   await expect(frame.locator('.inv-set[data-set="snowman"]')).toHaveCount(0);
   await frame.locator('[data-wear-set="elf"]').click();
+  await frame.locator('#inv-buy').click();
   await expect(frame.locator('.inv-set[data-set="elf"]')).toHaveClass(/\bon\b/);
-  await expect(frame.locator('#inv-foot')).toBeHidden();
+  await expect(frame.locator('#inv-buy')).toBeDisabled();
   expect(await frame.locator('#inv-grid').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
 
