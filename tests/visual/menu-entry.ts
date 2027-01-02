@@ -4,6 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dismissFullscreenOffer } from '../support/fullscreen-offer';
 import { expectBooted } from './wait-for-state';
+import { atRest } from '../support/rest';
 export { dismissFullscreenOffer } from '../support/fullscreen-offer';
 
 /**
@@ -65,12 +66,7 @@ export async function clickHomeEntry(page: Page, selector: string): Promise<void
  */
 export async function settleHome(root: Pick<Page, 'locator'>): Promise<void> {
   await expectBooted(root);   // a hidden block has no animations, so the check below would pass before the entrance starts
-  const body = root.locator('body');
-  await body.evaluate(() => {
-    for (const block of document.querySelectorAll('#m-brand .fly, #m-step1 .fly')) for (const a of block.getAnimations()) a.finish();
-  });
-  await expect.poll(() => body.evaluate(() => [...document.querySelectorAll('#m-brand .fly, #m-step1 .fly')]
-    .every(block => block.getAnimations().every(a => a.playState === 'finished')))).toBe(true);
+  await atRest(root.locator('#m-brand .fly, #m-step1 .fly'), { finish: true });
 }
 
 
@@ -78,12 +74,7 @@ export async function settleHome(root: Pick<Page, 'locator'>): Promise<void> {
 export async function pickSetupInput(picker: Locator, name: RegExp, options: { waitForSelection?: boolean } = {}): Promise<void> {
   // A pending auto-scroll during the panel lift can move the opener after the list is placed,
   // correctly closing it. Settle the real entrance before asking the browser to scroll/open it.
-  await picker.evaluate(async el => {
-    const panel = el.closest('.cardwrap,.board');
-    await Promise.all((panel?.getAnimations() ?? [])
-      .filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
-      .map(a => a.finished.catch(() => {})));
-  });
+  await atRest(picker);
   const combo = picker.getByRole('combobox');
   if (await combo.count()) {
     await combo.scrollIntoViewIfNeeded();

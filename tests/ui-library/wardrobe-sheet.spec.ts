@@ -2,6 +2,7 @@ import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { pickTab } from '../visual/wardrobe-tabs';
+import { atRest } from '../support/rest';
 
 // The wardrobe sheet (portrait) and side panel (landscape) in the new look (#1122): geometry, no dim, X, gold, the grid's minimum.
 async function open(page: Page, width: number, height: number): Promise<void> {
@@ -214,7 +215,7 @@ test('front display of the iPhone Duo: the lowered sheet uses the full width, an
   expect(await underBar()).toEqual([]);
   await pickTab(page, 'ball');
   await page.locator('#inv-pull').click();
-  await expect.poll(() => page.locator('.cardwrap').evaluate(el => el.getAnimations().length)).toBe(0);
+  await atRest(page.locator('.cardwrap'));
   expect((await box(page, '.cardwrap')).y, 'the list is pulled up beside the bar').toBeLessThan(166);
   expect(await underBar()).toEqual([]);
 });

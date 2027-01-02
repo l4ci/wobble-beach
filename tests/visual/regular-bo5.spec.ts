@@ -10,6 +10,7 @@ import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { openPlay } from './menu-entry';
 import { onboard } from '../support/onboarding';
+import { atRest } from '../support/rest';
 
 async function fits(locator: Locator): Promise<void> {
   await locator.scrollIntoViewIfNeeded();
@@ -47,7 +48,7 @@ for (const lang of ['de', 'en']) test(`regular selectors offer and preserve Bo5 
     // The match and tournament setups keep their rules folded (#3257); the lobby shows them.
     if (id !== 'ol-sets') await page.click(id === 'c-sets' ? '#m-rules-head' : '#t-fold-head');
     const picker = page.locator(`#${id}`);
-    await picker.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
+    await atRest(picker);
     console.log(`MEASURE ${id}: options=${await picker.locator('button').count()}`);
     await expect(picker.locator('button')).toHaveText([lang === 'de' ? '1 Satz' : '1 set', 'Best of 3', 'Best of 5']);
     for (const button of await picker.locator('button').all()) await fits(button);
