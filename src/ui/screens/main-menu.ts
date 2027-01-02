@@ -58,6 +58,9 @@ export const HOLIDAY_NAMES: Readonly<Record<HolidayId, TextKey>> = {
 /** The name on that flag of spring, summer and autumn (#3143). */
 export const QUARTER_NAMES: Readonly<Record<QuarterId, TextKey>> = { spring: 'menu.week.spring', summer: 'menu.week.summer', autumn: 'menu.week.autumn' };
 const FLAG_NAMES: Readonly<Partial<Record<SeasonId, TextKey>>> = { ...WEEK_NAMES, ...HOLIDAY_NAMES, ...QUARTER_NAMES };
+/** The flags at the left border (#3309), from the top: the season that ends first is on the first one. */
+const WEEK_FLAGS = ['m-week', 'm-week-2', 'm-week-3'] as const;
+const weekFlagHtml = (id: string): string => `<button type="button" class="week-flag fly d1" id="${id}" hidden><img id="${id}-ball" alt=""><span><b id="${id}-name"></b><small id="${id}-end"></small></span></button>`;
 
 /** State of the inventory tile: locked without an active profile, with a hint in the tooltip (#21 AC-2). */
 export function inventoryTile(profile: Profile | null): { locked: boolean; title: string } {
@@ -114,7 +117,7 @@ const HTML = `<div id="m-brand" hidden>
         <button type="button" class="gold-chip fly" id="m-gold" hidden>${GOLD_COIN}<b id="m-gold-n">0</b><small id="m-gold-pending" hidden></small></button>
       </div>
     </div>
-    <button type="button" class="week-flag fly d1" id="m-week" hidden><img id="m-week-ball" alt=""><span><b id="m-week-name"></b><small id="m-week-end"></small></span></button>
+    <div class="week-flags">${WEEK_FLAGS.map(weekFlagHtml).join('')}</div>
     ${SIGN_HTML}
     <button type="button" class="home-figure fly d1" id="m-figure" data-i18n-aria-label="menu.main.wardrobe" hidden></button>
     <div class="home-quick fly d1">
@@ -372,12 +375,12 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   });
   // The gold balance opens the newest cosmetics in the wardrobe (#2296).
   $('m-gold').addEventListener('click', () => { if (ctx.session.profile && ctx.query.features.inventory) ctx.actions.openWardrobe({ tab: wardrobeStartTab(ctx.query.itemSeasons?.() ?? []) }); });
-  /** The wardrobe on the season of the flag: from the flag, and from the reminder that a season started (#3211). */
-  function openSeason(): void {
-    const season = shownSeason();
-    if (season) { el.dataset.returnFocus = 'm-week'; ctx.actions.openWardrobe({ tab: seasonTab(season) }); }
+  /** The wardrobe on the season of a flag: from the flag, and for the first one from the reminder that a season started (#3211). */
+  function openSeason(at = 0): void {
+    const season = shownSeasons()[at];
+    if (season) { el.dataset.returnFocus = WEEK_FLAGS[at]; ctx.actions.openWardrobe({ tab: seasonTab(season) }); }
   }
-  $('m-week').addEventListener('click', openSeason);
+  WEEK_FLAGS.forEach((id, at) => { $(id).addEventListener('click', () => { openSeason(at); }); });
   // The page-level #version stays the source of the number (build fills it); the home screen shows a copy above the logo.
   $('m-version').textContent = document.getElementById('version')?.textContent ?? '';
   $('m-replays1').addEventListener('click', () => ctx.actions.openReplays());
@@ -410,26 +413,29 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     button.title = closed ?? '';
   }
   const seasonRemaining = (season: SeasonId): number => ctx.query.itemSeasonRemaining?.(season) ?? 0;
-  /** The holiday or theme week of the flag: of those that run today the one that ends first. None while the wardrobe is closed to the player (Purist, no profile). */
-  function shownSeason(): SeasonId | undefined {
-    if (!ctx.session.profile || !ctx.query.features.inventory) return undefined;
-    return [...ctx.query.itemSeasons?.() ?? []].sort((a, b) => seasonRemaining(a) - seasonRemaining(b))[0];
+  /** The seasons of the flags, the one that ends first in front. None while the wardrobe is closed to the player (Purist, no profile). */
+  function shownSeasons(): SeasonId[] {
+    if (!ctx.session.profile || !ctx.query.features.inventory) return [];
+    return [...ctx.query.itemSeasons?.() ?? []].filter(season => FLAG_NAMES[season] && weekBall(season))
+      .sort((a, b) => seasonRemaining(a) - seasonRemaining(b)).slice(0, WEEK_FLAGS.length);
   }
   /** A theme week always ends on a Sunday; a holiday ends on any day, so it counts the days (#3142). */
   function seasonEnd(season: SeasonId): string {
     const remaining = seasonRemaining(season);
     return themeWeekOf(season) ? t(weekEndKey(remaining)) : daysLeftText(remaining);
   }
-  /** The flag of a theme week (#2950) or a holiday (#3142): it hangs still, without a counter or a badge, so it does not look like the weekly event. */
+  /** The flags of the theme week (#2950), the holidays (#3142) and the long season: still, without a counter or a badge, so they do not look like the weekly event. */
   function renderWeek(): void {
-    const flag = $('m-week'), season = shownSeason(), key = season && FLAG_NAMES[season], ball = season && weekBall(season);
-    const off = !key || !ball;
-    if (flag.hidden !== off) flag.hidden = off;   // as in `renderSign`: a write wakes the observers
-    if (!season || !key || !ball) return;
-    if (flag.dataset.week !== season) { $<HTMLImageElement>('m-week-ball').src = ballThumb(BALL_STYLES[ball.id], 128); flag.dataset.week = season; }
-    const name = t(key), end = seasonEnd(season);
-    setText('m-week-name', name); setText('m-week-end', end);
-    flag.setAttribute('aria-label', `${name.replaceAll('\u00ad', '')}, ${end}, ${t('menu.main.wardrobe')}`);   // small screens show only the ball
+    const seasons = shownSeasons();
+    WEEK_FLAGS.forEach((id, at) => {
+      const flag = $(id), season = seasons[at];
+      if (flag.hidden !== !season) flag.hidden = !season;   // as in `renderSign`: a write wakes the observers
+      if (!season) return;
+      if (flag.dataset.week !== season) { $<HTMLImageElement>(`${id}-ball`).src = ballThumb(BALL_STYLES[weekBall(season)!.id], 128); flag.dataset.week = season; }
+      const name = t(FLAG_NAMES[season]!), end = seasonEnd(season);
+      setText(`${id}-name`, name); setText(`${id}-end`, end);
+      flag.setAttribute('aria-label', `${name.replaceAll('\u00ad', '')}, ${end}, ${t('menu.main.wardrobe')}`);   // a small flag does not show all of it
+    });
   }
   /** Name and remaining time of this week's event; hidden when the app gives no clock (library fixtures without it). */
   function renderEvent(): void {
@@ -594,6 +600,6 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   // A hidden menu, for example behind a match, does nothing (#3160).
   doc?.defaultView?.setInterval(() => { if (el.isConnected && visible()) { renderWeek(); refreshMinute(); renderSign(); } }, 1000);
   if (events) doc?.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') { minute = -1; refreshMinute(); } });
-  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent, openSeason };
+  const handle: MainMenuHandle = { el, def: MAIN_MENU_DEF, render, openEvent, openSeason: () => { openSeason(); } };
   return handle;
 }

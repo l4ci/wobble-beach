@@ -4,6 +4,9 @@ import { expect, test, type Page } from '../support/test';
 import { OPEN_WEEKS } from '../../src/data/theme-weeks';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { BALL_R0 } from '../../src/config/constants';
+import { homeLayout } from './home-scene';
+import { umbrellaRects } from '../../src/render/menu-signpost';
 
 /** #2950: the menu flag of a theme week covers nothing, on any size and in any language, and opens the wardrobe at the week. */
 const LANGS = ['da', 'de', 'en', 'es', 'fr', 'it', 'pl', 'tr'];
@@ -49,7 +52,7 @@ for (const lang of LANGS) test(`the flag covers nothing on any size, ${lang} @de
       label.textContent = name;
       const flag = document.getElementById('m-week')!.getBoundingClientRect(), found: string[] = [];
       const check = (name: string, q: DOMRect, gap = 0) => { if (q.width && q.left < flag.right + gap && q.right > flag.left - gap && q.top < flag.bottom + gap && q.bottom > flag.top - gap) found.push(`${name} ${Math.round(q.left - flag.right)}`); };
-      document.querySelectorAll('#m-step1 button:not(#m-week), #app-controls button').forEach(b => check(b.id || b.className, b.getBoundingClientRect()));
+      document.querySelectorAll('#m-step1 button:not(.week-flag), #app-controls button').forEach(b => check(b.id || b.className, b.getBoundingClientRect()));
       document.querySelectorAll('#m-brand .logo .L, #m-brand .logo-ball').forEach(l => check(`logo ${l.textContent?.trim()}`, l.getBoundingClientRect(), 2));
       // The slogan is random: each one of the language must keep clear.
       const slogan = document.getElementById('m-main-tagline')!, shown = slogan.textContent, line = document.createRange();
@@ -150,4 +153,85 @@ test('the flag of a holiday opens its category, and Back returns to the flag @de
   await expect(page.locator('#inv-cats [aria-selected="true"]')).toHaveAttribute('data-chip', 'seasons');   // the button of all running seasons: only winter on this day
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-week')).toBeFocused();
+});
+
+/** #3309: a flag for each running season, out of the left border. `least`: how many of three stand at least in every language; long texts on the first one take the room of the others. */
+const BORDER_SIZES = [
+  { width: 320, height: 568, insets: [0, 0, 0, 0], least: 3 }, { width: 390, height: 844, insets: [0, 0, 0, 0], least: 1 }, { width: 430, height: 932, insets: [47, 0, 34, 0], least: 1 },
+  { width: 844, height: 390, insets: [0, 47, 21, 47], least: 1 }, { width: 466, height: 678, insets: [0, 84, 34, 0], least: 2 }, { width: 951, height: 669, insets: [0, 84, 34, 0], least: 2 },
+  { width: 620, height: 480, insets: [0, 0, 0, 0], least: 1 }, { width: 768, height: 1024, insets: [0, 0, 0, 0], least: 1 }, { width: 1280, height: 800, insets: [0, 0, 0, 0], least: 3 }, { width: 1920, height: 1080, insets: [0, 0, 0, 0], least: 3 },
+];
+/** The days with three seasons, two and one; 26 December is a Saturday, so the weekend medal stands there too. */
+const DAYS = [['2026-12-26', 3], ['2027-03-16', 3], ['2027-04-24', 2], ['2027-01-20', 1]] as const;
+for (const lang of LANGS) test(`the flags of up to three seasons cover nothing, ${lang} @desktop`, async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'the insets are set over CDP');
+  test.slow();
+  await openHome(page, DAYS[0][0], lang);
+  const cdp = await page.context().newCDPSession(page);
+  for (const [day, seasons] of DAYS) {
+    await page.clock.setFixedTime(new Date(`${day}T12:00:00`));
+    await expect(page.locator('.week-flag:not([hidden])')).toHaveCount(seasons);
+    for (const { width, height, insets: [top, right, bottom, left], least } of BORDER_SIZES) {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } });
+      await page.setViewportSize({ width, height });
+      const size = `${day} ${width}x${height}`;
+      await expect.poll(async () => {
+        const { view, placement } = await homeLayout(page), { ball } = placement, at = placement.transform!, radius = BALL_R0 * at.s;
+        const scene = { umbrella: umbrellaRects(width, view)[0], ball: { x: at.ox + ball.x * at.s, y: at.oy + ball.y * at.s, radius } };
+        return page.evaluate(({ scene, slogans, inset, least }) => {
+          const found: string[] = [], flags = [...document.querySelectorAll('.week-flag')].filter(f => f.checkVisibility()).map(f => ({ id: f.id, r: f.getBoundingClientRect(), f }));
+          if (flags.length < least) found.push(`${flags.length} flags`);
+          const line = document.createRange(), slogan = document.getElementById('m-main-tagline')!, before = slogan.textContent;
+          const others: [string, { left: number; top: number; right: number; bottom: number }][] = [];
+          document.querySelectorAll('#m-step1 button:not(.week-flag), #app-controls button, #m-sign, #m-brand .logo .L, #m-brand .logo-ball').forEach(o => { if (o.checkVisibility({ visibilityProperty: true })) others.push([o.id || o.className, o.getBoundingClientRect()]); });
+          for (const text of slogans) { slogan.textContent = text; line.selectNodeContents(slogan); for (const q of line.getClientRects()) others.push([`slogan "${text}"`, q]); }
+          slogan.textContent = before;
+          others.push(['ball', { left: scene.ball.x - scene.ball.radius, right: scene.ball.x + scene.ball.radius, top: scene.ball.y - scene.ball.radius, bottom: scene.ball.y + scene.ball.radius }]);
+          flags.forEach(({ id, r, f }, at) => {
+            if (Math.abs(r.left) > .5) found.push(`${id} starts at ${r.left}`);
+            const covers = (name: string, q: typeof others[number][1]) => { if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) found.push(`${id} on ${name}`); };
+            others.forEach(([name, q]) => { covers(name, q); });
+            if (at) {
+              covers('umbrella', scene.umbrella);
+              const last = flags[at - 1]!.r;
+              if (r.top < last.bottom) found.push(`${id} on ${flags[at - 1]!.id}`);
+              if (r.height >= flags[0]!.r.height) found.push(`${id} is not smaller`);
+            }
+            for (const part of f.querySelectorAll('img, b, small')) {
+              if (!part.checkVisibility()) continue;
+              line.selectNodeContents(part);
+              for (const q of part.matches('img') ? [part.getBoundingClientRect()] : line.getClientRects()) if (q.left < inset + 2 || q.right > r.right - 3 || q.top < r.top + 2 || q.bottom > r.bottom - 2) found.push(`${id}: ${part.textContent || 'picture'} leaves the cloth`);
+            }
+          });
+          return found;
+        }, { scene, slogans: SLOGANS[lang]!, inset: left, least: Math.min(least, seasons) });
+      }, { message: size }).toEqual([]);
+    }
+  }
+});
+
+test('the arrow keys reach each flag, and each opens its own season @desktop', async ({ page }) => {
+  await openHome(page, '2026-12-26');
+  await expect(page.locator('.week-flag:visible')).toHaveCount(3);
+  await page.keyboard.press('Tab');
+  await page.locator('#m-profile1').focus();
+  for (const id of ['m-week', 'm-week-2', 'm-week-3']) { await page.keyboard.press('ArrowDown'); await expect(page.locator(`#${id}`)).toBeFocused(); }
+  for (const id of ['m-week-2', 'm-week']) { await page.keyboard.press('ArrowUp'); await expect(page.locator(`#${id}`)).toBeFocused(); }
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#m-inventory')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#m-week-2')).toBeFocused();
+});
+
+test('without motion the flags stand at once @desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(new Date('2026-12-26T12:00:00'));
+  await seedPage(page, { preset: PRESETS.playerGold });
+  await page.goto('/dist/index.html?wbdebug=1');
+  await expectBooted(page);
+  const flag = page.locator('#m-week-3');
+  await expect(flag).toBeVisible();
+  const { duration, delay } = await flag.evaluate(el => { const s = getComputedStyle(el); return { duration: parseFloat(s.animationDuration), delay: parseFloat(s.animationDelay) }; });
+  expect(duration).toBeLessThan(.001); expect(delay).toBe(0);
 });

@@ -98,13 +98,18 @@ export const stats: LibraryCase[] = [
     mount: fixture => mountStatsScreen(fixture, 'menu', { inventory: [...FREE_ITEMS, 'cap', 'headband', 'ball:white', 'sunglasses', 'ball:present'] }),
   },
   {
-    ...meta, ...decl('stats-achievement-rows'), title: 'Goals · achievement rows', description: `The three row states of the Achievements tab: locked (dashed, lock mark), in progress (tier dots, bar, check mark) and done (all tiers, no bar, check mark). Arena discoveries show progress toward the next tier and reveal the four hidden achievements. ${NOTE}`,
+    ...meta, ...decl('stats-achievement-rows'), title: 'Goals · achievement rows', description: `The row states of the Achievements tab (#3319): every row has its icon; locked and in progress name what is counted and the count over the bar; a complete row shows its value instead and names what was counted only when open; an open row shows the next level and its reward; a secret row that is not found stays a question mark. Reward to claim: the case "achievement claim". ${NOTE}`,
      obligations: ['The tab chip and the surrounding panel are shown by stats-achievements.'], expectations: [
       { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .ach-pct', absent: '#pf-ach .achr.locked[data-ach="replays"] .pips i.on' },
+      { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .ach-desc' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pbar' },
+      { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .aic .ach-glyph' },
+      { state: 'row-locked', selector: '#pf-ach .achr.locked[data-ach="replays"] .ach-desc' },
+      { state: 'row-secret', selector: '#pf-ach .achr.is-hidden .aic', absent: '#pf-ach .achr.is-hidden .ach-desc' },
       { state: 'row-not-in-run', selector: '#pf-ach [data-ach="bothard"] .ach-run', text: () => t('screens.ach.notInRun'), absent: '#pf-ach [data-ach="wins"] .ach-run' },
       { state: 'row-in-progress', selector: '#pf-ach .achr:not(.locked)[data-ach="wins"] .pips i.on' },
-      { state: 'row-open', act: () => { document.querySelector<HTMLElement>('#pf-ach [data-ach-toggle="wins"][aria-expanded="false"]')?.click(); }, selector: '#pf-ach [data-ach="wins"] .ach-more:not([hidden]) .ach-glyph' },
+      { state: 'row-open', act: () => { document.querySelector<HTMLElement>('#pf-ach [data-ach-toggle="wins"][aria-expanded="false"]')?.click(); }, selector: '#pf-ach [data-ach="wins"] .ach-more:not([hidden]) .ach-tier-name', absent: '#pf-ach [data-ach="wins"] .ach-more .ach-glyph' },
+      { state: 'row-done', selector: '#pf-ach .achr[data-ach="games"] .aic .ach-glyph', absent: '#pf-ach .achr[data-ach="games"] .ach-desc' },
       { state: 'row-done', selector: '#pf-ach .achr:not(.locked)[data-ach="games"] .mark[aria-label]', absent: '#pf-ach .achr[data-ach="games"] .pbar' },
       ...['arenas', 'coconuts', 'lanterns'].map(id => ({
         state: 'row-discoveries', selector: `#pf-ach [data-ach="${id}"]:not(.locked) .pbar`,

@@ -4,7 +4,7 @@ import type { SessionQuery, SessionView, UiContext } from '../context';
 import type { QuestUi } from '../contracts/quests';
 import { ownedCounts } from '../../data/achievement-tiers';
 import { openClaimCount } from '../../profile/achievements';
-import { dailyBonus, questClaimable, questEnded } from '../../profile/quest-catalogue';
+import { questEnded, rewardClaimable, rewardsOf } from '../../profile/quest-catalogue';
 import { serverClaimCount } from '../../profile/server-achievements';
 
 /** The tabs of Goals in their order (#3085). */
@@ -22,10 +22,10 @@ export interface GoalClaimPorts {
   now?: () => number;
 }
 
-/** Rewards of one period that wait for their claim: finished quests (#1408) and today's bonus (#3256); 0 while the board is not available. */
+/** Rewards of one period that wait for their claim: finished quests (#1408) and the bonus for all of them (#3256, #3320); 0 while the board is not available. */
 export const questClaimCount = (state: QuestState | null | undefined, period: 'daily' | 'weekly', at = Date.now()): number => {
   const list = state?.[period];
-  return list ? list.quests.filter(quest => questClaimable(quest, at)).length + (dailyBonus(list)?.claimable ? 1 : 0) : 0;
+  return list ? rewardsOf(list).filter(r => rewardClaimable(r, at)).length : 0;
 };
 
 /** Achievements with gold to collect (#1406, #1871): capped by the server's tiers, and 0 while those load. */
@@ -60,8 +60,8 @@ export function goalsMark(ctx: GoalClaimPorts, profile: Profile | null | undefin
   const open = quests.filter(quest => quest.progress < quest.target && !questEnded(quest, at)).length;
   if (open > 0) return { kind: 'open', n: open };
   // Only a saved receipt counts as collected, so the check never comes before the save.
-  const receipts = [...quests.map(quest => quest.receipt), view.state.daily.bonus];
-  return { kind: receipts.some(receipt => receipt && view.pendingReceiptIds.includes(receipt)) ? 'saving' : 'done' };
+  const rewards = [view.state.daily, view.state.weekly].flatMap(rewardsOf);
+  return { kind: rewards.some(r => r.receipt && view.pendingReceiptIds.includes(r.receipt)) ? 'saving' : 'done' };
 }
 
 /** The tab on which Goals opens: the first with gold to collect, else Today. */
