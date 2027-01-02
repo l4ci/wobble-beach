@@ -333,7 +333,9 @@ const modeCases: LibraryCase[] = [
       { state: 'career', selector: '#mg-solo > .modebtn[data-mode="bot"] + #mode-career.on[aria-current="true"]:not([hidden]) > .mode-tag', text: () => t(CAREER_OPPONENTS[0]!.nameKey) },
       { state: 'career', selector: `#mode-career > .mode-scene[data-drawn="career ${CAREER_OPPONENTS[0]!.skin.parts[0]}"][data-ready]:first-child` },
       { state: 'run', selector: '#mode-career + #mode-run:not([hidden]) > .mode-name', text: () => t('menu.mode.run') },
+      { state: 'run', selector: '#mode-run > .mode-flag:not([hidden])', text: () => t('menu.mode.flagNew') },
       { state: '2v2', selector: '#mode-run + #mode-team-solo.modebtn > .mode-scene[data-ready]' },
+      { state: '2v2', selector: '#mode-team-solo > .mode-flag', text: () => t('menu.mode.flagBeta') },
       { state: '2v2', selector: '#mode-team-solo', role: 'button', text: () => t('menu.mode.2v2') },
       { state: 'bots', selector: '#mode-team-solo + .modebtn[data-mode="bots"]:last-child', role: 'button', text: () => t('menu.mode.bots') },
     ],
@@ -347,6 +349,7 @@ const modeCases: LibraryCase[] = [
       { state: 'tab-two', selector: '#play-tab-two[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.groupLocal') },
       { state: '2p', selector: '#mg-local > .modebtn[data-mode="2p"]:first-child:not(.on)', role: 'button', text: () => t('menu.mode.2p') },
       { state: '2v2', selector: '#mg-local > .modebtn[data-mode="2p"] + #mode-team.modebtn:not(.on)', role: 'button', text: () => t('menu.mode.2v2') },
+      { state: '2v2', selector: '#mg-local #mode-team > .mode-flag', text: () => t('menu.mode.flagBeta') },
       { state: 'tournament', selector: '#mg-local > .modebtn[data-mode="tournament"].on:last-child', role: 'button', text: () => t('menu.mode.tour') },
     ],
     mount: fixture => mountModes(fixture, {}, { last: 'tournament' }),
@@ -391,6 +394,7 @@ const modeCases: LibraryCase[] = [
     sources: careerEntrySources, owners: ['m-sub'], obligations: [], capabilities: 'Real mode-select factory; fixture profile at career step 20, emitting career port.',
     expectations: [
       { state: 'career-complete', selector: '#mode-career #mode-career-next', text: () => t('screens.career.entryDone') },
+      { state: 'career-complete', selector: '#mg-solo > .modebtn[data-mode="bot"] + #mode-run + #mode-team-solo + .modebtn[data-mode="bots"] + #mode-career:last-child' },
       { state: 'career-complete', selector: `#mode-career > .mode-scene[data-drawn="career ${lastBoss.skin.parts[0]}"][data-ready]` },
     ],
     mount: fixture => mountModes(fixture, { profile: true }, { careerStep: CAREER_OPPONENTS.length }),
@@ -428,6 +432,7 @@ const modeCases: LibraryCase[] = [
       { state: 'default', selector: '#mg-online #oc-friend:enabled', role: 'button', text: () => t('menu.online.friend') },
       { state: 'default', selector: '#oc-quick.modebtn + #oc-ranked.modebtn + #oc-friend.modebtn + #oc-team.modebtn + #oc-cup.modebtn > .mode-scene[aria-hidden="true"][data-ready]' },
       { state: 'default', selector: '#mg-online #oc-team:enabled', role: 'button', text: () => t('menu.mode.2v2') },
+      { state: 'default', selector: '#mg-online #oc-team > .mode-flag', text: () => t('menu.mode.flagBeta') },
       { state: 'default', selector: '#mg-online #oc-cup:enabled', role: 'button', text: () => t('cup.title') },
       // Without a place Ranked shows only its name; the leaderboard link is gone from the card.
       { state: 'default', selector: '#oc-ranked #oc-ranked-place[hidden]', absent: '#mg-online #oc-leaderboard, #mg-online .oc-link, #oc-ranked-place:not([hidden])' },

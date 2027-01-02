@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CAREER_OPPONENTS } from '../../../src/data/career';
 import type { PlayTile } from '../../../src/config/play-tiles';
 import { MODE_SELECT_DEF } from '../../../src/ui/screens/mode-select';
 import { toast } from '../../../src/ui/components/toast';
@@ -195,5 +196,27 @@ describe('the Playtest tab of the PLAY panel (#3084)', () => {
     const p = panel({ playtest: { online: true } }); p.press('playtest'); p.$('play-pt-moves').click();
     p.endPlaytest(); p.modes.render();
     expect([p.tab(), p.openPanels(), p.chosen()]).toEqual(['solo', ['solo'], ['mode-career']]);
+  });
+});
+
+describe('the flags and the complete career (#3328)', () => {
+  it('flags every 2v2 tile Beta and the Bonus Run New (AC-1, AC-2)', () => {
+    const p = panel();
+    const flags = p.el.querySelectorAll('.mode-flag').map(n => [n.parent!.id, n.getAttribute('data-i18n'), n.hidden]);
+    expect(flags).toEqual([['oc-team', 'menu.mode.flagBeta', false], ['mode-run', 'menu.mode.flagNew', false], ['mode-team-solo', 'menu.mode.flagBeta', false], ['mode-team', 'menu.mode.flagBeta', false]]);
+  });
+  it.each([{ secret: { ran: 1 } }, { secret: {}, runBest: 2 }, { secret: { runwins: 1 } }])('drops New after a first run: %o (AC-2)', stats => {
+    const p = panel();
+    (p.session.stats as Record<string, unknown>).p1 = stats;
+    p.modes.render();
+    expect(p.$('mode-run').querySelector('.mode-flag')!.hidden).toBe(true);
+  });
+  it('puts a complete career last in Solo, once, and back for an unfinished one (AC-3, AC-5)', () => {
+    const p = panel(), names = () => p.$('mg-solo').querySelectorAll('.modebtn').map(n => n.id || n.dataset.mode);
+    const step = (careerStep: number) => { (p.session.stats as Record<string, unknown>).p1 = { careerStep }; p.modes.render(); p.modes.render(); };
+    step(CAREER_OPPONENTS.length);
+    expect(names()).toEqual(['bot', 'mode-run', 'mode-team-solo', 'bots', 'mode-career']);
+    step(3);
+    expect(names()).toEqual(['bot', 'mode-career', 'mode-run', 'mode-team-solo', 'bots']);
   });
 });

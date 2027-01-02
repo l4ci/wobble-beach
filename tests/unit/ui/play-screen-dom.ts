@@ -49,6 +49,12 @@ export class Node {
   }
   appendChild(n: Node) { this.append(n); return n; }
   append(...nodes: Node[]) { for (const n of nodes) { n.parent = this; this.children.push(n); this.doc.index(n); } }
+  get nextElementSibling(): Node | null { const all = this.parent?.children ?? []; return all[all.indexOf(this) + 1] ?? null; }
+  /** Moves the node, as the DOM does; `ref` null: to the end. */
+  insertBefore(n: Node, ref: Node | null) {
+    if (n.parent) n.parent.children.splice(n.parent.children.indexOf(n), 1);
+    n.parent = this; this.children.splice(ref ? this.children.indexOf(ref) : this.children.length, 0, n); return n;
+  }
   prepend(n: Node) { this.append(n); this.children.unshift(this.children.pop()!); }
   private all(): Node[] { return this.children.flatMap(c => [c, ...c.all()]); }
   private matches(sel: string): boolean {
