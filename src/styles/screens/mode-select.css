@@ -80,6 +80,7 @@
     #play-two-empty .empty-title,#play-two-empty .play-two-text{align-self:center}
     :is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))){--cols:3}
     /* Four match cards stand two by two above a lower info card (#3338). */
+    #mg-playtest:has(>#play-pt-quick[hidden]){--cols:2}
     #mg-playtest:not(:has(>#play-pt-quick[hidden])){--cols:2;--info-h:28px;row-gap:6px}
     #mg-playtest:not(:has(>#play-pt-quick[hidden]))>.modebtn{height:calc((100% - var(--info-h) - 12px) / 2)}
   }
