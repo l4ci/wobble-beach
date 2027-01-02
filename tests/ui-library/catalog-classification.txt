@@ -134,8 +134,10 @@ home-rating-ask composition
 home-spring composition
 home-summer composition
 home-superhero-week composition
+home-three-seasons composition
 home-theme-week composition
 home-theme-week-last-day composition
+home-two-seasons composition
 home-event composition
 home-friends composition
 home-friends-signed-out composition
