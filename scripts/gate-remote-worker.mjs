@@ -21,7 +21,7 @@ const pack = file => existsSync(file) ? gzipSync(readFileSync(file)).toString('b
 setInterval(() => say({ beat: true }), Number(process.argv[3]) * 1000);
 
 const children = new Set();
-let stopping = false, noMore = false;
+let stopping = false;
 function stop() {
   if (stopping) return;
   stopping = true;
@@ -39,8 +39,8 @@ function stop() {
 process.stdout.on('error', stop);
 process.on('SIGTERM', stop);
 process.on('SIGHUP', stop);
-// "finish" starts no further step and lets the running ones end; the end of stdin stops everything.
-process.stdin.on('data', data => { if (String(data).includes('finish')) noMore = true; });
+// The end of stdin stops everything; it is only seen while stdin is read.
+process.stdin.resume();
 process.stdin.on('end', stop);
 process.stdin.on('error', stop);
 
@@ -72,7 +72,7 @@ if (built !== 0 && !stopping) {
   leave(1);
 } else if (!stopping) await Promise.all(job.lanes.map(async lane => {
   for (const step of lane) {
-    if (stopping || noMore) return;
+    if (stopping) return;
     const started = Date.now();
     const record = join(out, `${step.name}.jsonl`), log = join(out, `${step.name}.log`), list = join(out, `${step.name}.list`);
     writeFileSync(list, step.list);
@@ -80,7 +80,6 @@ if (built !== 0 && !stopping) {
     const code = await runAll(step.commands, { ...step.env, WB_RAN_TESTS: record, WB_TEST_LIST: list }, log);
     if (stopping) return;
     say({ step: step.name, code, ms: Date.now() - started, tree: git('rev-parse', 'HEAD^{tree}'), clean: git('status', '--porcelain') === '', log: pack(log), record: pack(record) });
-    if (code !== 0) noMore = true;
   }
 }));
 if (built === 0 && !stopping) { // stop() ends the process itself, after its last signal
