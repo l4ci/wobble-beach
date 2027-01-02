@@ -270,7 +270,7 @@ describe('an open bot match (#2407)', () => {
     const adopt = (doc: typeof last.replay) => adoptOpenMatch(to.app, { profileOf: () => null, records: true, openMenu: noop }, doc, rebuilt!, null, { daytime: 'dusk', weekendFactor: 1, bot: last.bot, ticketId: null });
     adopt(last.replay);
     expect(matchSeasons(to.app.session)).toEqual(['weekFairy']);
-    expect(to.app.session.replayRecorder!.snapshot(to.app.session.match, 'play').scenery!.seasons).toEqual(['weekFairy']);
+    expect(to.app.session.record!.snapshot(to.app.session.match, 'play')!.scenery!.seasons).toEqual(['weekFairy']);
     newGame(to.app, to.deps);
     expect(matchSeasons(to.app.session)).toBeUndefined();
     adopt({ ...last.replay, scenery: undefined });   // from before the scenery was stored: its replay shows none either

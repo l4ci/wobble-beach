@@ -1,5 +1,6 @@
 // Chromium checks retained native focus and merged actions; popup geometry and icon specs also cover WebKit.
 import { expect, test, type Page } from '../support/test';
+import { pauseClock } from '../support/test-day';
 import { openCase } from './open-case';
 import { openVerifiedFrame } from './verified-frame';
 
@@ -20,7 +21,7 @@ const claims = (page: Page) => page.evaluate(() => Reflect.get(window, '__merged
 
 test('merging preserves the focused close button; Close claims nothing, the action claims every constituent reward once (#2646)', async ({ page }) => {
   await openCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
-  await page.clock.install(); await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   const origin = page.getByRole('button', { name: 'Show toast', exact: true });
   await origin.focus();
   const popup = page.locator('#toast .toast-item'), close = popup.locator('button.toast-close'), claim = popup.locator('button.toast-action');
@@ -43,7 +44,7 @@ test('merging preserves the focused close button; Close claims nothing, the acti
 
 test('the × of an action toast only closes it, its copy takes no press, and expiry runs no action (#2646)', async ({ page }) => {
   await openCase(page, 'feedback-toast', { frame: true, query: '&verify=off' });
-  await page.clock.install(); await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   const popup = page.locator('#toast .toast-item'), close = popup.locator('button.toast-close'), claim = popup.locator('button.toast-action');
   await pushQuest(page, 'Wins', 'wins');
   await popup.locator('.toast-copy').click();

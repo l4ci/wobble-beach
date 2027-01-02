@@ -35,12 +35,12 @@ export function createAccountMatchTest(core: AccountMatchCore, match: Pick<Match
     /** For a match the game's own screens start (a Bonus Run): the harness's input frames drive it, as after `startCareer`. */
     takeClock() { manual(true); },
     /** A ticket is open and its match records inputs, so `playCareer` may play it, whatever started it. */
-    careerReady() { return S.ticketLog !== null; },
+    careerReady() { return !!S.record?.ticket; },
     /** The rAF step runs again after `playCareer`, so the finished match gets its result board (#2788). */
     showResult() { manual(false); },
     /** Legal inputs through the real game-over/upload path; the server must independently accept the resulting log. */
     async playCareer(frames: readonly (readonly [InputFrame, InputFrame])[]) {
-      if (!S.ticketLog) throw new Error('Career match started without a ticket');
+      if (!S.record?.ticket) throw new Error('Career match started without a ticket');
       for (const pair of frames) tickGame(app, { rng: match.deps.rng, controls: () => pair, updateDecor() {}, sinks: match.sinks });
       if (S.match.phase !== 'over') throw new Error('Career inputs did not finish the match');
       await accountCloud?.repo.capture();

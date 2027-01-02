@@ -34,11 +34,11 @@ describe('career match', () => {
     newGame(app, deps);
     const cfg = matchConfig(app), before = structuredClone(s.match.blobs);
     const held = { ...IDLE, right: true, jump: true, jumpPressed: true };
-    for (let tick = 0; tick < 180; tick++) stepMatch(s.match, cfg, [held, IDLE], s.localRng!);
+    for (let tick = 0; tick < 180; tick++) stepMatch(s.match, cfg, [held, IDLE], s.record!.rng!);
     expect(s.match.blobs).toEqual(before);
     expect(s.match.phase).toBe('serve');
     expect(s.match.timer).toBe(45);
-    stepMatch(s.match, cfg, [held, IDLE], s.localRng!);
+    stepMatch(s.match, cfg, [held, IDLE], s.record!.rng!);
     expect(s.match.blobs[0].x).toBeGreaterThan(200);
     expect(s.match.blobs[0].onGround).toBe(false);
   });

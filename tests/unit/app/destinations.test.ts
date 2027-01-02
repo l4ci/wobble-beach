@@ -354,13 +354,14 @@ describe('dispatch', () => {
 });
 
 describe('3248 somebody joins while the host looks elsewhere', () => {
-  const conn = (over: object = {}) => ({ phase: 'found', role: 'host', code: 'ABCD', quick: false, ...over }) as Parameters<typeof roomCallsHost>[1];
+  const conn = (over: object = {}) => ({ phase: 'found', role: 'host', code: 'ABCD', quick: false, ...over }) as Parameters<typeof roomCallsHost>[1]['conn'];
   it('calls the host back from the friends list, a profile and Settings, once', () => {
-    for (const screen of ['m-friends', 'm-player', 'm-settings']) expect(roomCallsHost('waiting', conn(), screen), screen).toBe(true);
-    expect(roomCallsHost('found', conn(), 'm-friends')).toBe(false);
-    expect(roomCallsHost('waiting', conn(), 'm-online-status')).toBe(false);
-    expect(roomCallsHost('waiting', conn({ role: 'guest' }), 'm-friends')).toBe(false);
-    expect(roomCallsHost('waiting', conn({ quick: true }), 'm-friends')).toBe(false);
+    for (const screen of ['m-friends', 'm-player', 'm-settings']) expect(roomCallsHost('waiting', { conn: conn(), phase: 'idle' }, screen), screen).toBe(true);
+    expect(roomCallsHost('connecting', { conn: conn(), phase: 'playing' }, 'm-settings')).toBe(false);   // back in the match after a reload
+    expect(roomCallsHost('found', { conn: conn(), phase: 'idle' }, 'm-friends')).toBe(false);
+    expect(roomCallsHost('waiting', { conn: conn(), phase: 'idle' }, 'm-online-status')).toBe(false);
+    expect(roomCallsHost('waiting', { conn: conn({ role: 'guest' }), phase: 'idle' }, 'm-friends')).toBe(false);
+    expect(roomCallsHost('waiting', { conn: conn({ quick: true }), phase: 'idle' }, 'm-friends')).toBe(false);
   });
 
   it('keeps a code room open on a profile from the friends list, and ends a search there', () => {

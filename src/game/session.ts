@@ -18,12 +18,12 @@ import { seededRng, type Rng } from '../sim/rng';
 import { overHoldTicks } from '../sim/rules';
 import { checksumMatch } from '../sim/checksum';
 import { resetMatchInPlace } from '../sim/snapshot';
-import { ReplayRecorder } from './replay-recorder';
+import { LocalRecord } from './local-record';
+import { beginMatch, endMatch } from './match-lifecycle';
 import { countryCode } from '../data/countries';
 import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
 import type { Device, Profile, SkinRef } from '../config/types';
 import type { PauseReason } from '../net/protocol';
-import { hasIntent } from '../sim/input-intent';
 import type { PlaceFrames } from '../sim/replay';
 import type { InputFrame, MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
@@ -226,8 +226,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     padNotices = fallback.notices;
     padDevices = fallback.devices;
   }
-  s.resumedSeasons = null;
-  s.resumedRules = null;   // a new match plays by the live settings, never by the rules of a continued one (#2407)
+  beginMatch(s);   // from here on nothing of the last match is left; a new match plays by the live settings (#2407)
   // #1724: the pair this start plays comes from the first queued draw, the one its ticket was asked for (app/local-tickets);
   // a start with a bot consumes it and queues a new draw behind the one the spare ticket was asked for.
   s.personality = startPersonality(s, s.personalityDraws[0]);
@@ -257,37 +256,31 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   const initialFrame = ticket ? ticket.initialFrame : s.match.frame;
   resetMatchInPlace(s.match);
   s.match.frame = initialFrame;
-  s.localRng = seededRng(ticket ? ticket.seed : Math.floor(deps.rng.next() * 0x100000000));
-  const seed = s.localRng.state() >>> 0;
-  s.ticketLog = ticket ? { id: ticket.id, frames: [] } : null;
-  const recorder = deps.replay && !s.attract ? new ReplayRecorder() : null;   // the attract match records nothing
+  const rng = seededRng(ticket ? ticket.seed : Math.floor(deps.rng.next() * 0x100000000));
+  const seed = rng.state() >>> 0;
+  const record = s.record = LocalRecord.start(s.inputSeen, rng, ticket?.id ?? null);
   // Metadata is completed below once skins and ball style have been assigned.
   const replayRules = matchReplayRules(s);
   const career = careerMatch(s) ?? runMatch(s)?.rival;
   s.arena = s.attract ? undefined : career?.arena ?? matchArena(replayRules.custom, seed);
-  s.matchIdentity++;
   s.weekendFactor = ticket ? ticket.weekendFactor ?? 1 : deps.weekendFactor?.() ?? 1;
-  s.botWatchRecordedSeconds = 0; s.inputSeen = [false, false];
   assignSkins(app, deps.profileOf);
   for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(shownEconomy(deps.serverEconomy?.(p.id), s.stats[p.id]).xp) : null; s.playerCountries[i] = p ? p.country : null; }
-  s.lastAwards = [null, null]; s.giveUp = null;
   newGameFx(app, deps);
   const fixed = s.daytimePin ?? (s.attract ? 'noon' : career?.daytime);   // the attract match keeps the time of day of the menus
   s.setDaytimes = fixed ? [fixed] : setDaytimes(replayRules, seed, () => pickDaytime(deps.rng));
   pickSetDaytime(app);
-  s.replayRecorder = null;
-  if (recorder && deps.replay && playtestLevel(s) === null) try {   // no replay of a playtest (#2982): a later version may not know its moves
-    recorder.start(seed, replayRules, { ...deps.replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [...(deps.seasons?.() ?? [])] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
+  // The attract match records nothing; nor does a playtest (#2982): a later version may not know its moves.
+  const replay = s.attract || playtestLevel(s) !== null ? undefined : deps.replay;
+  if (replay) record.capture(seed, replayRules, () => ({ ...replay.meta(), scenery: { arena: s.arena, daytime: s.daytime, later: s.setDaytimes.slice(1), seasons: [...(deps.seasons?.() ?? [])] }, initialFrame, names: [nameOf(app, 0), nameOf(app, 1)], countries: s.playerCountries.map(c => c === null ? null : countryCode(c, 'XX')) as [string | null, string | null], skins: s.skins, faces: s.faces,
       ...replayPublicIds(([0, 1] as const).map(i => { const p = isBot(app, i) ? null : deps.profileOf(i); return p ? deps.publicIdOf?.(p.id) ?? null : null; }) as [string | null, string | null]),
       ...(s.mode === 'tournament' && tour.cur ? { tournament: { round: tour.cur.m.label, matchIndex: tour.order.indexOf(tour.cur.m) } } : {}),
       ...tournamentOwnSide(s, deps.profileOf),
       ...replayMates(s),
       colors: blobs.slice(0, 2).map(b => [b.color, b.light]) as [[string, string], [string, string]],   // a rematch of four starts with all of them on the court
-      ballStyle: legacyBallIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }, s.localRng);
-    s.replayRecorder = recorder;
-  } catch (error) { replayFailed(s, error); }
-  restartMatch(s.match, matchConfig(app), s.localRng);
+      ballStyle: legacyBallIndex(s.ballBySide[0]), ballBySide: [...s.ballBySide] }));
+  restartMatch(s.match, matchConfig(app), rng);
   paintTeam(s);   // the teammates stand on the court from here on
   keepOpenMatch(app, deps.openMatch);   // a reload before the first point continues from here (#2407)
   return true;
@@ -318,16 +311,11 @@ export function onMatchRestarted(app: AppState, deps: Pick<MatchStartDeps, 'rng'
 // Game end: host part of gameOver (sim/rules.ts gameOverSim sets the state). `ms` = match stats (unchanged after the game-end tick, #14).
 export function gameOver(app: AppState, idx: Side, ms: MatchStats, deps: GameOverDeps): void {
   const s = app.session;
-  if (s.mode === 'online') s.replayRecorder = null;
-  const ticket = s.ticketLog; s.ticketLog = null;
   if (runMatch(s)) deps.runEnded?.(runOutcome(s));   // first the run, then its match: a reload in between finds the match unfinished, never a win lost (#2976)
   if (s.mode === 'bot' && !s.attract && !teamMatch(s)) deps.openMatch?.clear();   // the match is finished: nothing is open any more (#2407)
-  if (ticket && isTicketMode(s.mode)) deps.ticketEnded?.({ id: ticket.id, frames: ticket.frames, checksum: checksumMatch(s.match) >>> 0 });
-  if (s.replayRecorder) {
-    const recorder = s.replayRecorder; s.replayRecorder = null;
-    try { const doc = recorder.finish(s.match); if (!runMatch(s)) deps.replay?.save(doc); }
-    catch (error) { replayFailed(s, error); }
-  }
+  s.record?.finish(s.match,
+    isTicketMode(s.mode) ? end => deps.ticketEnded?.(end) : undefined,
+    runMatch(s) ? undefined : doc => deps.replay?.save(doc));
   matchEndEffects(app, idx, deps);
   settleMatchEnd(app, idx, ms, deps);
 }
@@ -377,8 +365,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   if (s.mode === 'tournament' && by === null) return false;
   if (runMatch(s)) deps.runEnded?.({ ...runOutcome(s), end: 'gaveUp' });
   if (s.mode === 'bot' && !team) deps.openMatch?.clear();   // a given-up match is no open match (#2407)
-  s.replayRecorder = null; s.localRng = null;   // no replay of a match that was not played out
-  const ticket = s.ticketLog; s.ticketLog = null;
+  const ticket = s.record?.abandon() ?? null;
   s.giveUp = { giver: by };
   s.match.phase = from; const checksum = checksumMatch(s.match) >>> 0; s.match.phase = 'over';
   s.match.autoRestart = overHoldTicks(s.mode);   // after the checksum, which covers it: the board stands as long as after a played end (#2782)
@@ -404,12 +391,6 @@ function givesUpHere(app: AppState): boolean {
  * uploaded. The host takes the leave path of today (`toMainMenu`) instead.
  */
 export const giveUpLeaves = (app: AppState): boolean => givesUpHere(app) && !pointPlayed(app.session.match);
-
-/** Recording is optional: a failed replay must never interrupt the match or its awards. */
-function replayFailed(session: Session, error: unknown): void {
-  session.replayRecorder = null;
-  console.warn('Replay recording failed', error);
-}
 
 export interface TickDeps {
   rng: Rng;
@@ -437,7 +418,6 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   if (match.phase !== 'paused' && !app.session.resume) { if (tickHud(hud)) deps.sinks.matchPointSound?.(); tickFaces(app.session.faces); tickFaces(app.session.mateFaces); }
   if (app.session.mode === 'online') {
     deps.sinks.trackOnlineStreak?.();
-    app.session.replayRecorder = null; app.session.localRng = null; app.session.ticketLog = null;
     for (const e of onlineMatch(app).tick(deps)) deps.sinks.onMatchEnd?.(e);
     deps.sinks.trackOnlineStreak?.();
     if (holdsOnline(app, deps.sinks, still)) { deps.controls(); return; }
@@ -445,11 +425,9 @@ export function tickGame(app: AppState, deps: TickDeps): void {
   else if (match.phase !== 'paused') {
     const inputs = deps.controls();
     if (isMatchPaused(match.phase)) return;   // a gamepad is read in there and paused the match (#3066): this tick is not stepped, so no log may get its frame
-    for (const i of [0, 1] as const) if (!app.session.inputSeen[i] && hasIntent(inputs[i])) app.session.inputSeen[i] = true;
-    const events = stepMatch(match, matchConfig(app), inputs, app.session.localRng ?? deps.rng);
-    try { app.session.replayRecorder?.record(inputs, events, match); }
-    catch (error) { replayFailed(app.session, error); }
-    app.session.ticketLog?.frames.push([{ ...inputs[0] }, { ...inputs[1] }]);
+    const record = app.session.record;
+    const events = stepMatch(match, matchConfig(app), inputs, record?.rng ?? deps.rng);
+    record?.feed(inputs, events, match);
     if (events.some(e => e.kind === 'point' && e.ends !== 'game')) keepOpenMatch(app, deps.openMatch);
     deps.onEvents?.(events);
     handleSimEvents(events, deps.sinks);
@@ -498,9 +476,8 @@ function enterMenu(app: AppState, rng: Rng): void {
 /** The one reset to idle: set the phase, reset positions/scores/effects. */
 function resetToIdle(app: AppState, phase: 'menu' | 'tourney', rng: Rng): void {
   const s = app.session;
-  s.replayRecorder = null; s.localRng = null; s.ticketLog = null;   // an abandoned ticket just expires: nothing is uploaded, nothing booked
-  s.giveUp = null; s.resume = null;
-  s.match.phase = phase; s.arena = undefined; s.daytime = 'noon'; s.setDaytimes = ['noon']; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
+  endMatch(s);   // an abandoned ticket just expires: nothing is uploaded, nothing booked
+  s.match.phase = phase; resetPositions(app, rng); s.match.score = [0, 0]; s.match.sets = [0, 0];
   clearZoom(s.hud); s.fxState.confetti.length = 0;
   // stepMatch returns early in menu/tourney: cosmetics never decay there, so zero them here.
   for (const b of s.match.blobs) { b.cos.shrinkT = 0; b.cos.wob = 0; b.cos.wobT = 0; b.cos.sway = 0; b.wobV = 0; b.swayV = 0; }
@@ -509,11 +486,11 @@ export function toMainMenu(app: AppState, deps: MenuExitDeps): void {
   const attract = endAttract(app.session);
   if (!attract && app.session.mode === 'bots') deps.recordBotWatchTime?.();
   // Leaving a bot match for the menu abandons it, as before; only a reload, a closed tab or a hidden tab keeps it open (#2407).
-  // The mode alone does not say which match is left: after an online match it is `bot` again, but no local match (`localRng`) is on court (#2778).
+  // The mode alone does not say which match is left: after an online match it is `bot` again, but no local record is on court (#2778).
   // A match of a Bonus Run stays open: abandoned, it would be due again from its first point (#2976).
   // A team match (#3000) is never kept, so it leaves the open match of another mode alone.
-  if (!attract && app.session.mode === 'bot' && !teamMatch(app.session) && app.session.localRng) { if (runMatch(app.session)) keepOpenMatch(app, deps.openMatch); else deps.openMatch?.clear(); }
-  app.session.resumedRules = null; app.session.resumedSeasons = null;
+  if (!attract && app.session.mode === 'bot' && !teamMatch(app.session) && app.session.record?.rng) { if (runMatch(app.session)) keepOpenMatch(app, deps.openMatch); else deps.openMatch?.clear(); }
+  endMatch(app.session);   // before the rules of the menu are applied: a continued match's rules end with it (#2407)
   clearMatchVariant(app.session);
   applyCustomRules(app);
   app.session.botIdentities = [null, null]; app.session.botsPrepared = false;

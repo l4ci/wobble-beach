@@ -69,7 +69,7 @@ for (const [who, how] of [[0, 'close'], [0, 'crash'], [1, 'crash']] as const) {
   });
 }
 
-test('a reload in a code match offers the way back and does not join the room as a new player; a second tab offers nothing', async ({ browser }) => {
+test('a reload in a code match offers the way back and does not join the room as a new player; a second tab offers nothing; the rematch after it starts', async ({ browser }) => {
   test.setTimeout(120_000);
   const [a, b] = await Promise.all([openApp(browser, 'Anna', 0), openApp(browser, 'Ben', 3)]);
   await Promise.all([a, b].map(s => playFirstMatch(s.page)));
@@ -91,6 +91,15 @@ test('a reload in a code match offers the way back and does not join the room as
   await expect(notice(b.page)).toBeVisible();
   expect(await phase(b.page)).toBe('idle');
   await notice(b.page).locator('[data-om-continue]').click();
+  await playing(a.page, b.page);
+  // The end screen of the page that came back shows its wish for a rematch like any other (#3296).
+  await a.page.keyboard.press('Escape');
+  await a.page.locator('#p-main').click();
+  for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('ended');
+  await b.page.locator('#oe-rematch').click();
+  await expect(b.page.locator('#oe-rematch')).toBeDisabled();
+  await expect(b.page.locator('#oe-rematch')).toHaveText('Warte auf Gegner …');
+  await a.page.locator('#oe-rematch').click();
   await playing(a.page, b.page);
 });
 

@@ -35,7 +35,7 @@ describe('attract match behind onboarding', () => {
     expect(s.mode).toBe('bots');
     expect(s.attract).toEqual({ prevMode: 'bot' });
     expect(s.match.phase).toBe('countdown');
-    expect(s.replayRecorder).toBeNull();
+    expect(s.record!.snapshot(s.match, 'play')).toBeNull();
     expect(generateBot).toHaveBeenCalledTimes(2);
     expect(s.botIdentities.every(b => b !== null)).toBe(true);
   });
@@ -64,7 +64,7 @@ describe('attract match behind onboarding', () => {
     onMatchRestarted(app, deps);
     expect(generateBot).toHaveBeenCalledTimes(4);
     expect(app.session.botIdentities).not.toEqual(first);
-    expect(app.session.replayRecorder).toBeNull();
+    expect(app.session.record?.snapshot(app.session.match, 'play') ?? null).toBeNull();
   });
 
   it('records no profile game and saves no replay at match end', () => {

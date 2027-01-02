@@ -1,5 +1,6 @@
 import { FORMER_ACHIEVEMENTS_PATH, screenMeta, sessionGatedPath } from '../../config/screens';
 import { NEWS, newestFirst } from '../../data/news';
+import { isLive } from '../../game/match-rules';
 import { isMatchPresent } from '../../sim/phase-class';
 import { roomFromSearch } from '../../ui/screens/online-status';
 import { roomCodeForAddress } from '../room-url';
@@ -153,9 +154,9 @@ function leavesRoomOnNavigation(f: NavFacts, path: string, sameRoom: boolean): b
 
 /** Screens that a code room stays open behind (#3248). */
 const OVER_ROOM: readonly (string | null)[] = ['m-friends', 'm-player', 'm-settings'];
-/** Somebody just joined the room of a host who looks elsewhere: back to the board, where a team match is started. */
-export const roomCallsHost = (before: Conn['phase'], conn: Conn & Pick<OnlineView['conn'], 'role'>, visible: string | null): boolean =>
-  before !== 'found' && conn.phase === 'found' && conn.role === 'host' && !conn.quick && OVER_ROOM.includes(visible);
+/** Somebody just joined the room of a host who looks elsewhere: back to the board, where a team match is started. A host who comes back into a running match is not called. */
+export const roomCallsHost = (before: Conn['phase'], { conn, phase }: { conn: Conn & Pick<OnlineView['conn'], 'role'>; phase: OnlineView['phase'] }, visible: string | null): boolean =>
+  !isLive(phase) && before !== 'found' && conn.phase === 'found' && conn.role === 'host' && !conn.quick && OVER_ROOM.includes(visible);
 
 /** Where the X of the profile editor and of the Account window goes, in rule order: a deferred link destination, onboarding, Settings (a Settings target or a live match), else the opener. */
 function profileCloseTarget(s: DestinationState, f: NavFacts): 'destination' | 'onboarding' | 'settings' | 'opener' {
