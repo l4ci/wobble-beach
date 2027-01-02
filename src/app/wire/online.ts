@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import type { OnlineView } from '../../config/online-view';
 import type { ScreenRouter } from '../../ui/router';
 import { onlineCode } from '../game-view-load';
+import { createCodeLoader } from '../../ui/late-code';
 import { loadPlaytestCode } from '../playtest-load';
 import { loadTeamCode } from '../team-load';
 import type { AppReturns } from '../online/return-app';
@@ -33,7 +34,7 @@ import type { AccountGroup } from './account';
 import { loadTeamRoom } from '../../ui/screens/online-status';
 
 /** The way back into an online match whose page was closed (#2964). Its code loads with the match code, or at the start when a match is stored. */
-export interface ReturnLoader { at: AppReturns | null; load(): Promise<void>; stored(): string | null }
+export interface ReturnLoader { readonly at: AppReturns | null; load(): Promise<void>; stored(): string | null }
 
 export interface OnlineGroup {
   online: { service: ReturnType<typeof createOnlineService> | null };
@@ -71,12 +72,12 @@ const renderLeaderboard = (h: Pick<OnlineInputs, 'profileScreens'>): void => { c
 export function buildOnline(h: OnlineInputs): OnlineGroup {
   const online: OnlineGroup['online'] = { service: null };
   const eventNow = (): number => online.service?.eventNow() ?? Date.now();
+  const appReturns = createCodeLoader(() => import('../online/return-app').then(m => m.createAppReturns(h, service)));
   const returns: ReturnLoader = {
-    at: null, stored: () => { try { return localStorageKv().get(KEYS.onlineReturn); } catch { return null; } },
+    get at() { return appReturns.current(); }, stored: () => { try { return localStorageKv().get(KEYS.onlineReturn); } catch { return null; } },
     // Settles always: without this code a match runs as before, only a closed page has no way back.
-    load: () => loading ??= import('../online/return-app').then(m => { returns.at = m.createAppReturns(h, service); }, () => { loading = null; }),
+    load: () => appReturns.use(),
   };
-  let loading: Promise<void> | null = null;
   const service = () => online.service ??= createOnlineService_({ ...h, returns });
   const onlineActions = createOnlineActions({ ...h, service, online, eventNow });
   return { online, onlineActions, returns, look: () => service().look(), eventNow };

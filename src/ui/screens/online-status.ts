@@ -1,4 +1,5 @@
 import { screenDef } from './defs';
+import { createCodeLoader } from '../late-code';
 import { eventRuleInputs } from '../../config/weekly-event';
 import { formatRating, formatSeconds } from '../../config/display-format';
 import type { OnlineFailure, OnlineView } from '../../config/online-view';
@@ -17,13 +18,10 @@ import { isCompleteCode } from './online-lobby';
 import { applyI18n } from '../i18n-dom';
 import { participantLabelHtml } from '../components/participant-mark';
 import { mountSpinner } from '../components/spinner';
-import type { InviteRowHandle } from '../components/invite-row';
-import type { RoomFriendsHandle } from '../components/room-friends';
 import type { ChallengesUi } from '../contracts/challenges';
 import type { FriendsUi } from '../contracts/friends';
 import { preloadQr } from '../components/qr-code';
 import { TEAM_ROOM } from '../../config/match-policy';
-import type { TeamRoom } from './team-room';
 import type { RankedMode } from '@wobble/shared/protocol';
 import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
@@ -303,37 +301,26 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
       if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r, mode));
     }, () => {});
   }
-  let room: TeamRoom | null = null, asked = false;
+  const room = createCodeLoader(() => loadTeamRoom().then(m => m.mountTeamRoom(el, ctx)));
   /** The room of two against two, and what it says over the usual words of the board. */
   function teamRoom(v: OnlineView): Partial<StatusModel> | null {
     const on = v.conn.policy === TEAM_ROOM;
-    if (on && !asked) { asked = true; void loadTeamRoom().then(m => { room = m.mountTeamRoom(el, ctx); render(); }, () => { asked = false; }); }
-    return room?.draw(on ? v : null) ?? null;
+    if (on && !room.current()) void room.use(() => { render(); });
+    return room.current()?.draw(on ? v : null) ?? null;
   }
   /** The invite row (#3249) loads with the board: the first load of the game has no use for it. */
-  let invite: InviteRowHandle | null = null, inviteAsked = false;
+  const invite = createCodeLoader(() => import('../components/invite-row').then(({ mountInviteRow }) => mountInviteRow({
+    row: $('os-invite'), host: el, id: 'os', shareTitle: 'online.status.shareTitle',
+    label: '<span data-i18n="online.invite.code"></span> <b id="os-code" class="invite-code"></b>',
+    link: () => offer ? roomLink(location, ctx.query.online.conn.code) : null,
+  })));
   /** Whether the room code is on offer to others now. */
   let offer = false;
-  function loadInvite(): void {
-    if (inviteAsked) return;
-    inviteAsked = true;
-    void import('../components/invite-row').then(({ mountInviteRow }) => {
-      invite = mountInviteRow({
-        row: $('os-invite'), host: el, id: 'os', shareTitle: 'online.status.shareTitle',
-        label: '<span data-i18n="online.invite.code"></span> <b id="os-code" class="invite-code"></b>',
-        link: () => offer ? roomLink(location, ctx.query.online.conn.code) : null,
-      });
-      render();
-    }, () => { inviteAsked = false; });
-  }
   /** The friends of a waiting room (#3248) load with the first such room. */
-  let friends: RoomFriendsHandle | null = null, friendsAsked = false;
+  const friends = createCodeLoader(() => Promise.all([import('../components/room-friends'), loadLateTexts(), ctx.lateStyles?.()]).then(([m]) => m.mountRoomFriends($('os-friends'), ctx)));
   function syncFriends(on: boolean): void {
-    if (on && !friendsAsked && ctx.challenges && ctx.cloud?.friends) {
-      friendsAsked = true;
-      void Promise.all([import('../components/room-friends'), loadLateTexts(), ctx.lateStyles?.()]).then(([m]) => { friends = m.mountRoomFriends($('os-friends'), ctx); render(); }, () => { friendsAsked = false; });
-    }
-    friends?.draw(on, ctx.query.online.conn.policy === TEAM_ROOM);
+    if (on && !friends.current() && ctx.challenges && ctx.cloud?.friends) void friends.use(() => { render(); });
+    friends.current()?.draw(on, ctx.query.online.conn.policy === TEAM_ROOM);
     el.classList.toggle('with-friends', !$('os-friends').hidden);
   }
   function render(): void {
@@ -368,13 +355,14 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     for (const button of [...$('os-actions').children] as HTMLElement[]) button.classList.toggle('primary', primaryActions.includes(button.id));
     // The invite row (#3249): the code, and Copy, QR code and Share while the room can take a guest. Nothing in a private room.
     offer = m.canShare;
-    $('os-invite').hidden = !m.code || !invite;
-    if (invite) { $('os-code').textContent = m.code; invite.update(); }
+    const row = invite.current();
+    $('os-invite').hidden = !m.code || !row;
+    if (row) { $('os-code').textContent = m.code; row.update(); }
     // The friends list stands where the room is still empty and its code works: never in a quick, reserved, event or playtest room.
     const { playlist, rules: roomRules } = ctx.query.online;
     syncFriends(m.showLink && !playlist && !(roomRules.moves && !roomRules.team));
     // The row and the QR code load with the board, so neither waits once the room has its code.
-    if (m.code || !el.hidden) loadInvite();
+    if ((m.code || !el.hidden) && !invite.current()) void invite.use(() => { render(); });
     if (!el.hidden) preloadQr();
     // The foot (dashed rule) stands only under a visible action.
     $('os-actions').hidden = ![...$('os-actions').children].some(b => !(b as HTMLElement).hidden);

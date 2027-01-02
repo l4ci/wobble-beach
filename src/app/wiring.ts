@@ -31,8 +31,8 @@ import { challengeBlocks, createChallenges, roomTaken, waitingRoom } from './cha
 import { createTournamentInvites } from './tournament-invites';
 import { dismissStack } from '../ui/dismiss-stack';
 import { mountFriendChallenge } from '../ui/components/friend-challenge';
-import type { mountTourOffer } from '../ui/components/tour-offer';
 import { loadLateTexts } from '../i18n';
+import { createCodeLoader } from '../ui/late-code';
 import { inMatch } from '../game/in-match';
 import { screenMeta } from '../config/screens';
 import { buildPush } from './wire/push';
@@ -130,7 +130,7 @@ export function wire(core: AppCore): Wired {
     },
   });
   const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, live, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
-  let offerDialog: ReturnType<typeof mountTourOffer> | 'loading' | undefined;
+  const offerDialog = createCodeLoader(() => Promise.all([import('../ui/components/tour-offer'), loadLateTexts()]).then(([m]) => m.mountTourOffer(document.getElementById('menu')!, invites)));
   const invites = createTournamentInvites({
     friends: account.friends.view, poll: account.friends.poll, signedIn: () => !!account.identity.view.session,
     visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), blocked: () => challengeBlocks(challenges.view()),
@@ -142,13 +142,10 @@ export function wire(core: AppCore): Wired {
     join: room => { cup.join(room); cup.open(); },
     changed: () => {
       if (profileScreensSlot.bound && !profileScreensSlot.ref.cupScreen.el.hidden) profileScreensSlot.ref.cupScreen.render();
-      if (offerDialog === 'loading') return;
-      if (offerDialog) { offerDialog.render(); return; }
-      if (!invites.offer()) return;
+      const dialog = offerDialog.current();
+      if (dialog) dialog.render();
       // The first offer loads its dialog and the texts of the tournament.
-      offerDialog = 'loading';
-      Promise.all([import('../ui/components/tour-offer'), loadLateTexts()]).then(([m]) => { offerDialog = m.mountTourOffer(document.getElementById('menu')!, invites); },
-        () => { offerDialog = undefined; invites.reset(); });
+      else if (invites.offer()) void offerDialog.use(undefined, () => { invites.reset(); });
     },
   });
   let push: ReturnType<typeof buildPush> | undefined;

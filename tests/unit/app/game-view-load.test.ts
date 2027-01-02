@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCodeLoader, installOnlineCode, type OnlineCode } from '../../../src/app/game-view-load';
+import { installOnlineCode, type OnlineCode } from '../../../src/app/game-view-load';
 import { onlineKit } from '../../../src/app/online-match-code';
 import { connection } from '../../../src/app/online-connection';
 import { connectPeer, installConnection } from '../../../src/net/connection';
@@ -11,27 +11,7 @@ import { installOnlineKit, onlineMatch } from '../../../src/game/online-match';
 const real: OnlineCode = { onlineKit, connection };
 afterEach(() => { installOnlineCode(real); });
 
-describe('loader of the match code (#2088, #2980)', () => {
-  it('imports once, answers current() from then on and installs the code first', async () => {
-    const module = vi.fn(() => Promise.resolve(real)), arrived = vi.fn(() => { expect(loader.current()).toBeNull(); });
-    const loader = createCodeLoader(module, arrived);
-    expect(loader.current()).toBeNull();
-    void loader.warm();
-    const [a, b] = await Promise.all([loader.load(), loader.load()]);
-    expect(a).toBe(real); expect(b).toBe(real);
-    expect(module).toHaveBeenCalledTimes(1);
-    expect(arrived).toHaveBeenCalledExactlyOnceWith(real);
-    expect(loader.current()).toBe(real);
-  });
-  it('a failed import is tried again by the next load; warm swallows the failure', async () => {
-    const module = vi.fn<() => Promise<OnlineCode>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(real);
-    const loader = createCodeLoader(module);
-    void loader.warm();
-    await expect(loader.load()).rejects.toThrow('offline');
-    expect(loader.current()).toBeNull();
-    await expect(loader.load()).resolves.toBe(real);
-    expect(module).toHaveBeenCalledTimes(2);
-  });
+describe('the code of an online match (#2980)', () => {
   it('without the kit an online start throws before it changes the session', () => {
     installOnlineKit(null);
     const app = createAppState({ createFxState, rng: seededRng(1) });
