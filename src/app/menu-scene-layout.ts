@@ -167,7 +167,7 @@ export function createMenuSceneLayout(canvas: () => HTMLCanvasElement, changed: 
     const free: HomeViewport = { width: m.width, height: m.height, stage: { left: 0, top: Math.min(top, bottom - 80), right: m.width, bottom } };
     placeSign(rects.sign, free);
     const figure = document.querySelector<HTMLElement>('#m-figure');
-    if (figure) void figurePlace.use(m => m.placeFigure(figure, free, root, menuScale()));
+    if (figure) void figurePlace.use(m => m.placeFigure(figure, free, root, menuScale(), rects.quick));
     // A home not mounted yet can still lack chrome boxes: use the fallback once, never keep it.
     if (probed || (rects.quick && rects.quick.bottom > rects.quick.top)) homeStage = free;
     return free;
