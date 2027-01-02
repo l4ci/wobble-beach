@@ -76,7 +76,7 @@ export function mountWeekendMedal(container: HTMLElement, popupHost: HTMLElement
     }
     if (!medal) {
       const button = medal = document.createElement('button');
-      button.type = 'button'; button.className = 'weekend-bonus'; button.id = `${popupHost.id}-weekend`;
+      button.type = 'button'; button.className = 'weekend-bonus'; button.id = `${popupHost.id}-weekend`; button.dataset.padAbove = '';
       button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-expanded', 'false');
       button.innerHTML = MEDAL;
       button.addEventListener('click', () => openDetails(button));

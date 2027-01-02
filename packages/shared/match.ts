@@ -22,11 +22,11 @@ export { clampCareerStep } from '../../src/profile/career';
 export { FRAME_RECORD_BYTES, writeFrameRecord } from '../../src/sim/input-record';
 // Server quests (#1345): the client's quest assignment and credit reducers, the inventory they draw from and the codecs that
 // read a profile's stored documents, so the server assigns and credits exactly as the client does.
-export { activateQuests, claimQuest, settleQuestMatch } from '../../src/profile/quest-model';
+export { activateQuests, claimQuest, rewardAt, settleQuestMatch } from '../../src/profile/quest-model';
 export { calendarAt } from '../../src/profile/quest-calendar';
 // The news index (#3211): the server reminds of a new version from the same list the game shows.
 export { NEWS } from '../../src/data/news';
-export { dailyBonus, questClaimable, questEnded, questEventAt } from '../../src/profile/quest-catalogue';
+export { questClaimable, questEnded, questEventAt, rewardClaimable, rewardsOf, setReceipt } from '../../src/profile/quest-catalogue';
 export { questInventory } from '../../src/profile/quest-inventory';
 export { parseQuestState } from '../../src/storage/quest-codec';
 export { decodeProfiles } from '../../src/storage/profile-codec';

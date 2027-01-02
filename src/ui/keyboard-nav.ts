@@ -115,6 +115,9 @@ export function createMenuKeyboard(menuEl: HTMLElement, router: ScreenRouter, ba
       const score = along + across * (d[1] && el.closest('.card-row') ? 0.05 : overlap > 0 ? 0.3 : 2.5);
       if (score < bestScore) { bestScore = score; best = el; }
     }
+    // What hangs above a row as `data-pad-above` is one press up from each of its buttons (#3308: the weekend medal).
+    const above = d[1] < 0 ? cur.parentElement?.querySelector<HTMLElement>(':scope > [data-pad-above]') : null;
+    if (above && above !== cur && items.includes(above) && above.getBoundingClientRect().bottom <= cr.top) best = above;
     // A column of tabs (the wardrobe's categories, #2934) is entered at its chosen tab. Below its last tab are only tiles outside the visible list.
     const column = best?.closest('[aria-orientation="vertical"]'), from = cur.closest('[aria-orientation="vertical"]');
     if (column !== from) { if (from && d[1] > 0) return; best = column?.querySelector<HTMLElement>('[aria-selected="true"]') ?? best; }

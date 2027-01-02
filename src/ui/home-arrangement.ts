@@ -41,8 +41,8 @@ export const HOME_THINGS: Readonly<Record<HomeThing, Decision>> = {
   /** The account hint under the profile. It goes by itself and may lie on the signpost. */
   hint: { at: '#m-step1 .account-nudge-live', givesWay: { waits: ['panel'] } },
   openMatch: { at: '#m-step1 > .open-match', givesWay: { hides: ['panel'] } },
-  /** The week or holiday: the notice and the hint take its place. */
-  flag: { at: '#m-step1 .week-flag', givesWay: { goes: ['openMatch', 'hint'] } },
+  /** The running seasons, up to three flags: the notice and the hint take their place. Where the beach has no room for all, the lower ones go (`fitFlags` in menu-scene-layout.ts). */
+  flag: { at: '#m-step1 .week-flags', givesWay: { goes: ['openMatch', 'hint'] } },
   sign: { at: '#m-sign', window: '(min-width:901px) and (min-height:501px)', givesWay: { hides: ['panel'], room: ['topRow', 'flag', 'openMatch', 'row', 'bar', 'purist'] } },
   /** The button over the wobble. The rating card stands on it (#3262). */
   figure: { at: '#m-figure', givesWay: { hides: ['panel', 'ratingCard'] } },
