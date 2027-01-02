@@ -1,10 +1,10 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { collectErrors } from '../support/page-errors';
 import { waitForBuildBoot } from './wait-for-state';
 import { pickLang } from './settings-lang';
+import { startMatch } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -32,9 +32,7 @@ test('Purist toggles pinned night to arena noon during a paused match @desktop @
   const homeNoon = await sky(page);
   expect(homeNoon[3], 'the home baseline must be a painted frame').toBe(255);
   await page.evaluate(() => window.__wbDebug!.pinDaytime('noon'));
-  await page.click('#m-playbig');
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(220));
   const arenaNoon = await sky(page);
   expect(arenaNoon[3], 'the arena baseline must be a painted frame').toBe(255);
@@ -61,9 +59,7 @@ test('Purist toggles pinned night to arena noon during a paused match @desktop @
   await page.click('#p-main');
   await page.evaluate(() => window.__tick(60));
   expect(await sky(page), 'the home keeps its zoomed noon while Purist is active').toEqual(homeNoon);
-  await page.click('#m-playbig');
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
+  await startMatch(page);
   await tick(page);
   expect(await sky(page), 'a new match stays at noon while Purist is active').toEqual(arenaNoon);
   await page.keyboard.press('Escape');
@@ -73,9 +69,7 @@ test('Purist toggles pinned night to arena noon during a paused match @desktop @
   expect(await sky(page), 'disabling must reveal the still-pinned night').toEqual(regularNight);
   await page.click('#m-settings-back');
   await page.click('#p-main');
-  await page.click('#m-playbig');
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
+  await startMatch(page);
   await tick(page);
   expect(await sky(page), 'starting again must retain the night pin').toEqual(regularNight);
   expect(errors).toEqual([]);

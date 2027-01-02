@@ -2,13 +2,13 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
+import { openSettings } from './menu-entry';
 
-async function openSettings(page: Page) {
+async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.player });
   await page.goto('/dist/index.html');
   await page.evaluate(() => document.fonts.ready);
-  await page.click('#settings-button');
-  await page.click('#settings-tab-sound');
+  await openSettings(page, 'sound');
   await finishAnimations(page);
 }
 
@@ -32,5 +32,5 @@ async function checkSwitch(page: Page) {
   }
 }
 
-test('switch check mark is centred inside the knob @desktop', async ({ page }) => { await openSettings(page); await checkSwitch(page); });
-test('switch check mark is centred inside the knob on phone @mobile', async ({ page }) => { await openSettings(page); await checkSwitch(page); });
+test('switch check mark is centred inside the knob @desktop', async ({ page }) => { await boot(page); await checkSwitch(page); });
+test('switch check mark is centred inside the knob on phone @mobile', async ({ page }) => { await boot(page); await checkSwitch(page); });

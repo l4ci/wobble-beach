@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
+import { atRest } from '../support/rest';
 
 // #1667 T2: the tournament setup's Custom rules popup (AC-1, AC-2, AC-9, AC-11). The `rules-custom` state turns Custom on
 // with points 21 and Moon gravity, so the popup opens on a changed rule set.
@@ -11,7 +12,6 @@ async function open(page: Page, locale = 'de', [width, height]: readonly [number
   await openVerifiedFrame(page, 'tournament-setup', 'rules-custom', 'noon', { locale });
 }
 
-const settled = (page: Page, selector: string) => page.locator(selector).evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
 
 /** Picks `label` in the dropdown that `host` holds. */
 async function pick(page: Page, host: string, label: string): Promise<void> {
@@ -148,7 +148,7 @@ test('setup, hint and popup fit 320x568, 390x844 and 844x390 in all 8 languages 
       }
     }
     await page.locator('#t-rules-edit').click();
-    await settled(page, '#t-rules-pop');
+    await atRest(page.locator('#t-rules-pop'));
     await page.mouse.move(0, 0);   // a help button that scrolls under the resting mouse opens its tip over the rows
     const facts = await page.locator('#t-rules-pop .board').evaluate(el => {
       const box = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;

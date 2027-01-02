@@ -1,10 +1,9 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { expectBooted, waitForBuildBoot } from './wait-for-state';
-import { openPlay } from './menu-entry';
 import { openReplayFixture } from './replay-viewer-helpers';
+import { startMatch, openSettings, openPauseSettings } from './menu-entry';
 
 /** In-game zoom-out (#1559): the zoom bar opened from Settings, live preview, Cancel, Escape, Save and where the stored value applies. */
 
@@ -45,8 +44,7 @@ test('zoom bar from the main menu: live over a still court, Cancel restores, Sav
   await boot(page);
   // The lobby camera zooms in on the wobble; the stored court zoom must leave that view as it is.
   const menu = await homeScale(page);
-  await page.click('#settings-button');
-  await page.click('#settings-tab-display');
+  await openSettings(page, 'display');
   await expect(page.locator('#settings-zoom-value')).toHaveText(pct(100));
   await openZoomFromSettings(page);
   const slider = page.locator('#zoom-slider');
@@ -78,15 +76,15 @@ test('zoom bar from the main menu: live over a still court, Cancel restores, Sav
   await expectBooted(page);
   expect(await stored(page)).toBe(0.6);
   await expect.poll(() => scale(page)).toBeCloseTo(menu, 6);
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await expect.poll(() => scale(page)).toBeCloseTo(FIT * 0.6, 6);
 });
 
 test('zoom bar from the pause: arrow keys move the slider live over the frozen match, Escape restores @desktop', async ({ page }) => {
   await boot(page);
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await expect.poll(() => scale(page)).toBeCloseTo(FIT, 6);
-  await page.click('#menubtn'); await page.click('#p-settings');
+  await openPauseSettings(page);
   await openZoomFromSettings(page);
   await page.keyboard.press('ArrowLeft');
   await expect(page.locator('#zoom-slider')).toHaveValue('0.99');
@@ -100,8 +98,7 @@ test('zoom bar from the pause: arrow keys move the slider live over the frozen m
 
 test('a phone in portrait has no range: the entry is disabled with a note @mobile', async ({ page }) => {
   await boot(page);
-  await page.click('#settings-button');
-  await page.click('#settings-tab-display');
+  await openSettings(page, 'display');
   await expect(page.locator('#settings-zoom')).toBeDisabled();
   await expect(page.locator('#settings-zoom-note')).toBeVisible();
   await expect(page.locator('#settings-zoom-value')).toHaveText(pct(100));
@@ -127,8 +124,8 @@ test('the stored zoom applies in the replay viewer and leaves the replay list at
 // (rematch, room screens) or the whole menu closing (online end, opponent left: settings-ui and wire/online close the menu).
 for (const how of ['router', 'menu'] as const) test(`a bar hidden by the ${how} drops the unsaved preview @desktop`, async ({ page }) => {
   await boot(page);
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
-  await page.click('#menubtn'); await page.click('#p-settings');
+  await startMatch(page);
+  await openPauseSettings(page);
   await openZoomFromSettings(page);
   await page.locator('#zoom-slider').fill('0.5');
   await expect.poll(() => scale(page)).toBeCloseTo(FIT * 0.5, 6);
@@ -159,8 +156,8 @@ for (const origin of ['menu', 'pause'] as const) for (const end of ['cancel', 's
   test(`from the ${origin}: after ${end}, ${leave} leaves Settings @desktop`, async ({ page }) => {
     await boot(page);
     if (origin === 'pause') {
-      await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
-      await page.click('#menubtn'); await page.click('#p-settings');
+      await startMatch(page);
+      await openPauseSettings(page);
     } else await page.click('#settings-button');
     await openZoomFromSettings(page);
     await page.locator('#zoom-slider').fill('0.7');
@@ -206,7 +203,7 @@ test('a mouse drag acts on the same field position at Default and at 50% @deskto
     await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused by the test')); });
     await p.goto('/dist/index.html?wbdebug=1'); await waitForBuildBoot(p, test.info().timeout);
     await p.evaluate(() => window.__tick(5));
-    await openPlay(p); await clickTile(p, '.modebtn[data-mode="bot"]'); await p.click('#m-play');
+    await startMatch(p);
     await expect(p.locator('#menu')).toHaveClass(/\bhidden\b/);
     // The countdown holds the player still: run until the ball is in play.
     expect(await p.evaluate(() => {

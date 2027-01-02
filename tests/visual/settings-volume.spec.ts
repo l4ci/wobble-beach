@@ -1,6 +1,7 @@
 import { seedPage } from './boot-page';
 import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
+import { openSettings } from './menu-entry';
 
 // Phone landscape: the effects volume row must not collide with its neighbours (#844).
 test.use({ viewport: { width: 667, height: 375 } });
@@ -9,8 +10,7 @@ test('settings: the volume row overlaps no neighbour row and stays inside the ca
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
-  await page.click('#settings-button');
-  await page.click('#settings-tab-sound');
+  await openSettings(page, 'sound');
   const volume = page.locator('.volume-row');
   await volume.scrollIntoViewIfNeeded();
   const v = (await volume.boundingBox())!;
@@ -31,8 +31,7 @@ test('settings: a volume change shows its value and persists @desktop @mobile', 
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
-  await page.click('#settings-button');
-  await page.click('#settings-tab-sound');
+  await openSettings(page, 'sound');
   const slider = page.locator('#settings-volume');
   const shown = page.locator('.volume-row output');
   await expect(slider).toHaveAccessibleName(await page.locator('#l-volume').innerText());
@@ -56,8 +55,7 @@ test('settings: "Background and crowd" sits under the effects volume, starts at 
   await page.goto('/dist/index.html');
   await seedPage(page, { preset: PRESETS.player, clear: true, now: true });
   await page.reload();
-  await page.click('#settings-button');
-  await page.click('#settings-tab-sound');
+  await openSettings(page, 'sound');
   const slider = page.locator('#settings-ambience-volume');
   await expect(slider).toHaveValue('10');   // the preset is a save from before the setting, with full effects
   await expect(slider).toHaveAttribute('min', '0');

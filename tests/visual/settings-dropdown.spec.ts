@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { BOOT_TIMEOUT_MS } from './wait-for-state';
 import { languageOptions } from './settings-lang';
 import { installMenuPad, type MenuPad } from '../support/menu-pad';
+import { openSettings } from './menu-entry';
 
 // The language dropdown and the point sound strip on the real Settings screen (#1092): the menu navigation, the gamepad,
 // the panel animation and the preview sound must all work with the list, not only the library case.
@@ -88,8 +89,7 @@ test('gamepad: A opens, up and down move the highlight, A picks and B closes onl
 
 test('point sound: one preview per pick with sound on, none with sound off @desktop', async ({ page }) => {
   await boot(page);
-  await page.click('#settings-button');
-  await page.click('#settings-tab-sound');
+  await openSettings(page, 'sound');
   const pickSound = async (name: string): Promise<void> => { await page.locator('#c-point-sound').getByRole('button', { name, exact: true }).click(); };
   await expect(page.locator('#c-sound .swt')).toHaveAttribute('aria-checked', 'false');
   await page.locator(sound, { hasText: 'Bell' }).press('Enter');   // by keyboard: Safari does not focus a clicked button, and the redraw must keep the focus

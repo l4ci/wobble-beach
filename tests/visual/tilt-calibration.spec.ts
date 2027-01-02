@@ -1,8 +1,7 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
-import { openPlay } from './menu-entry';
 import { expect, test, type Page } from '../support/test';
 import { onboard } from '../support/onboarding';
+import { startMatch, openSettings } from './menu-entry';
 
 const BUILD = '/dist/index.html';
 const copy = {
@@ -22,8 +21,7 @@ async function boot(page: Page, permission: 'granted' | 'needed' | 'denied' | 'a
   await page.goto(BUILD + '?wbdebug=1');
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await onboard(page, 'Calibration');
-  await page.click('#settings-button');
-  await page.click('#settings-tab-input');
+  await openSettings(page, 'input');
   if (selectTilt) await tiltChip(page).tap();
 }
 
@@ -45,8 +43,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
     await expect(page.locator('#settings-tilt-status')).toHaveText(copy[lang].done);
     // Redrawing clears the feedback so each native keyboard activation must run the action again.
     for (const key of ['Enter', 'Space']) {
-      await page.click('#m-settings-back'); await page.click('#settings-button');
-      await page.click('#settings-tab-input');
+      await page.click('#m-settings-back'); await openSettings(page, 'input');
       await expect(page.locator('#settings-tilt-status')).toBeEmpty();
       await action.focus(); await page.keyboard.press(key);
       await expect(page.locator('#settings-tilt-status')).toHaveText(copy[lang].done);
@@ -96,8 +93,7 @@ for (const lang of ['de', 'en'] as const) test.describe(`tilt calibration ${lang
   test('native recalibration during a match preserves pause, Back and Resume @mobile', async ({ page }) => {
     await seedPage(page, { preset: { 'bv.settings': JSON.stringify({ ballChoice: 2 }) }, clock: 'deterministic' });
     await boot(page);
-    await page.click('#m-settings-back'); await openPlay(page);
-    await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+    await page.click('#m-settings-back'); await startMatch(page);
     await page.evaluate(() => window.__tick(220));
     await expect(page.locator('#tilthud')).toHaveJSProperty('hidden', true);
     await expect(page.locator('#help')).toContainText(lang === 'de' ? 'Einstellungen' : 'Settings');

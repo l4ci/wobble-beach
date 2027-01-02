@@ -6,6 +6,7 @@ import { BOOT_TIMEOUT_MS, waitForStable } from './wait-for-state';
 import { openPlay, settleHome, openSetup } from './menu-entry';
 import { focusMark } from '../support/focus-mark';
 import { installMenuPad, type MenuPad } from '../support/menu-pad';
+import { atRest } from '../support/rest';
 
 async function boot(page: Page, preset = PRESETS.player): Promise<MenuPad> {
   await seedPage(page, { preset });
@@ -289,7 +290,7 @@ for (const way of ['X', 'Escape', 'pad B']) test(`tournament-setup X / Escape / 
     await page.click('#t-fold-head');
     await page.click('#t-tile-0');
     const combo = page.locator('#t-slot-device-0 [role=combobox]');
-    await combo.evaluate(async el => { await Promise.all(el.closest('.cardwrap')!.getAnimations().map(a => a.finished.catch(() => {}))); });
+    await atRest(combo);
     await combo.focus(); await combo.press('Enter');
     await expect(combo).toHaveAttribute('aria-expanded', 'true');
     await expect(combo).toBeFocused();

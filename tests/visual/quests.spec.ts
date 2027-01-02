@@ -7,7 +7,7 @@ import { playwrightPorts } from '../support/playwright-ports';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
-import { openPlay, settleHome } from './menu-entry';
+import { openPlay, settleHome, startMatch } from './menu-entry';
 import { QUICK_ALTERNATIVES_MS } from '../../src/config/net';
 
 let modulePort: number;
@@ -59,11 +59,7 @@ async function expectProfileQuestEntry(page: Page): Promise<void> {
 }
 
 async function startBot(page: Page) {
-  await page.click('#m-playbig');
-  await finishAnimations(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await finishAnimations(page);
-  await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(2));
 }
 

@@ -1,6 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '../support/test';
 import type { StateVerification } from '../../tools/ui-library/types';
+import { atRest } from '../support/rest';
 
 async function open(page: Page, id: string, state: string, locale = 'en', verify = true): Promise<void> {
   await page.addInitScript(() => window.addEventListener('message', event => {
@@ -145,7 +146,7 @@ for (const state of ['shown', 'unsupported']) for (const [width, height] of [[32
     await page.setViewportSize({ width, height });
     await open(page, 'fullscreen-offer', state, 'en', false);
     // The board lifts in with a scale; measure the settled panel.
-    await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
+    await atRest(page, { finish: true });
     const board = page.locator('dialog#fullscreen-offer[open] > section.board');
     await expect(board.locator('> .ptitle > h1#fullscreen-offer-title')).not.toBeEmpty();
     await expect(board.locator('> .board-body #fullscreen-offer-body')).not.toBeEmpty();

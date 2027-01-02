@@ -1,10 +1,9 @@
 /** "Arrange controls" (#3247): the editor behind the touch settings, its refusals, and the places in a match. */
-import { clickTile } from '../support/play-panel';
 import { expect, test, type Locator, type Page } from '../support/test';
 import { seedPage } from './boot-page';
-import { openPlay } from './menu-entry';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
+import { startMatch, openSettings } from './menu-entry';
 
 const UPRIGHT = { width: 393, height: 851 }, SIDEWAYS = { width: 851, height: 393 };
 
@@ -20,12 +19,8 @@ async function boot(page: Page, overrides: Record<string, unknown> = {}): Promis
   await expectBooted(page);
 }
 
-async function openSettings(page: Page): Promise<void> {
-  await page.click('#settings-button');
-  await page.click('#settings-tab-input');
-}
 async function openEditor(page: Page): Promise<void> {
-  await openSettings(page);
+  await openSettings(page, 'input');
   await page.click('#settings-arrange');
   await expect(page.locator('#m-touch')).toBeVisible();
 }
@@ -128,10 +123,7 @@ test('Done keeps upright and sideways apart, over a reload and in the match @mob
   await near(copy(page, 'jump'), { x: 300, y: 500 });
   await page.click('#te-cancel');
   await page.click('#m-settings-back');
-  await openPlay(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await startMatch(page);
   await expect(page.locator('#jumpbtn')).toBeVisible();
   await near(page.locator('#jumpbtn'), { x: 300, y: 500 });
 });
@@ -148,7 +140,7 @@ test('stick mode "cross" arranges the cross, without a jump button @mobile', asy
 
 test('with floating controls the entry is off and says why @mobile', async ({ page }) => {
   await boot(page, { touchFixed: false });
-  await openSettings(page);
+  await openSettings(page, 'input');
   await expect(page.locator('#settings-arrange')).toBeDisabled();
   await expect(page.locator('#settings-arrange-note')).not.toBeEmpty();
 });
