@@ -9,6 +9,9 @@ import type { GameMode } from '../../config/rules';
 import { STRIP_TOP } from '../../config/touch-layout';
 import { PLAY_TABS, tabOfTile, type PlayTab, type PlayTile } from '../../config/play-tiles';
 import { lastPlayTile, needsTwoPeople } from '../../profile/play-history';
+import { careerState } from '../../profile/career';
+import { runPlayed } from '../../data/run-wins';
+import { playFlag } from '../components/play-flag';
 import type { ModeSceneId, SceneLook } from '../../render/mode-scenes';
 import { t, type TextKey } from '../../i18n';
 import { $, replay } from '../dom';
@@ -38,10 +41,10 @@ const tile = (mode: Exclude<GameMode, 'online'>, name: TextKey, sub: TextKey) =>
 const careerEntryHtml = `<button type="button" class="modebtn" id="mode-career">${modeScene('career')}<span class="mode-tag" id="mode-career-next" data-fit></span><span class="mode-name" data-i18n="screens.career.title" data-fit></span></button>`;
 
 /** The Bonus Run (#2976): opens its card. Purist keeps it. */
-const runEntryHtml = `<button type="button" class="modebtn" id="mode-run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span></button>`;
+const runEntryHtml = `<button type="button" class="modebtn" id="mode-run">${modeScene('run')}<span class="mode-name" data-i18n="menu.mode.run" data-fit></span>${playFlag('menu.mode.flagNew')}</button>`;
 
 /** Two against two on one device (#3000): opens its set-up, from Solo with one person and three bots. A phone plays it with bots, so it has no lock. */
-const teamEntry = (id: string, scene: ModeSceneId, sub: TextKey) => `<button type="button" class="modebtn" id="${id}" data-i18n-title="${sub}">${modeScene(scene)}<span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span></button>`;
+const teamEntry = (id: string, scene: ModeSceneId, sub: TextKey) => `<button type="button" class="modebtn" id="${id}" data-i18n-title="${sub}">${modeScene(scene)}<span class="mode-name" data-i18n="menu.mode.2v2" data-fit></span>${playFlag('menu.mode.flagBeta')}</button>`;
 
 /** A tile of the running playtest (#2982). */
 const playtestTile = (id: string, scene: ModeSceneId, name: TextKey) =>
@@ -234,6 +237,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   run.addEventListener('click', () => { const reason = bonusRunReason(ctx.openMatch); if (reason) { toast(reason); return; } returnFocus('mode-run'); ctx.bonusRun?.open(); });
   function renderRun(): void {
     run.hidden = !ctx.bonusRun;
+    run.querySelector<HTMLElement>('.mode-flag')!.hidden = runPlayed(s.profile ? s.stats[s.profile.id] : undefined);
     if (ctx.bonusRun) lock(run, bonusRunReason(ctx.openMatch), '');
   }
   const career = $('mode-career'), careerNext = $('mode-career-next');
@@ -244,7 +248,10 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   function renderCareer(): void {
     career.hidden = !ctx.career || !ctx.query.features.career;
     if (career.hidden) { careerLook = null; return; }
-    const p = s.profile, { name, label, thumb } = careerEntry(p ? s.stats[p.id]?.careerStep ?? 0 : 0);
+    const p = s.profile, step = p ? s.stats[p.id]?.careerStep ?? 0 : 0, { name, label, thumb } = careerEntry(step);
+    // A complete career has nothing left to play: its card moves behind the others (#3328), in the markup, so focus follows.
+    const before = careerState(step).complete ? null : run;
+    if (career.nextElementSibling !== before) $('mg-solo').insertBefore(career, before);
     careerNext.textContent = name;
     lock(career, openMatchReason(ctx.openMatch), label);
     career.setAttribute('aria-label', `${t('screens.career.title')}, ${label}`);

@@ -39,7 +39,7 @@ function run(base: number, mine: number, stored: number, lost: boolean): number 
 const lostSince = (all: { base: ProfileStats; mine: ProfileStats }): boolean => all.mine.losses > all.base.losses;
 
 /** 0/1 marks among the secret counters; every other secret is a total. */
-const isMark = (key: string): boolean => key === 'owl' || key.startsWith('arena_');
+const isMark = (key: string): boolean => key === 'owl' || key === 'ran' || key.startsWith('arena_');
 
 /** Exhaustive: a new stats field must say how two tabs meet in it. */
 const FIELDS: { [K in keyof ProfileStats]-?: Field<K> } = {
