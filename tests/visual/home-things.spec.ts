@@ -1,3 +1,4 @@
+import { COMPLETE_LANGS } from '@wobble/shared/languages';
 import { expect, test, type Page } from '../support/test';
 import { stubApi } from '../support/cloud-api';
 import { seedPage } from './boot-page';
@@ -23,20 +24,14 @@ const COMBINATIONS = Array.from({ length: 2 ** TOGGLED.length }, (_, bits) => TO
   // A thing that waits is not there with what it waits for.
   .filter(on => !on.some(thing => causes(thing, 'waits').some(cause => (on as readonly string[]).includes(cause))));
 
-/** Faults found by this test that are still open. An entry goes with its repair: the test then fails until it is removed. */
-const OPEN_FAULTS: Record<string, (on: readonly string[]) => string[]> = {
-  // The card is as wide as the window, and News and Watch stand in the strip at the right.
-  'Duo home-screen app, front display': on => on.includes('ratingCard') ? ['m-news-icon under ra-card', 'm-news-icon under ra-ask', 'm-replays1 under ra-rate-5'] : [],
-};
-
 /** The home after the tenth match, so the real rating card stands on it. */
-async function openHome(page: Page, { width, height, insets: [top, right, bottom, left] }: typeof SHAPES[number]): Promise<void> {
+async function openHome(page: Page, { width, height, insets: [top, right, bottom, left] }: typeof SHAPES[number], lang = 'en'): Promise<void> {
   await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } });
   await page.clock.setFixedTime(NOW);
-  await seedPage(page, { preset: playedPreset() }, now => {
-    localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), lang: 'en', lastPlayedMode: 'bot', playCounts: { bot: 5 }, accountNudgeLastShown: now }));
+  await seedPage(page, { preset: playedPreset() }, ([now, lang]) => {
+    localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), lang, lastPlayedMode: 'bot', playCounts: { bot: 5 }, accountNudgeLastShown: now }));
     localStorage.setItem('bv.ratingAsk.v1', JSON.stringify({ matches: 9, days: 1, last: '2026-1-1', asked: null }));
-  }, NOW.getTime());
+  }, [NOW.getTime(), lang] as const);
   await stubApi(page, { rest: 200 });
   await page.route('**/api/feedback', route => route.fulfill({ json: { on: true } }));
   await page.setViewportSize({ width, height });
@@ -102,12 +97,31 @@ for (const shape of SHAPES) test.describe(shape.name, () => {
       const { shown, ...faults } = await look(page, on, AT), sign = shown.includes('sign');
       const there = (cause: string) => cause === 'sign' ? sign : (on as readonly string[]).includes(cause);
       const expected = [...on, 'figure', 'event'].filter(thing => ![...causes(thing as HomeThing, 'goes'), ...causes(thing as HomeThing, 'hides')].some(there) && !(['medal', 'ratingCard', 'event'].includes(thing) && there('panel')));
-      const known = OPEN_FAULTS[shape.name]?.(on) ?? [], repaired = known.filter(line => !faults.covered.includes(line));
-      faults.covered = faults.covered.filter(line => !known.includes(line));
       const missing = expected.filter(thing => !shown.includes(thing)), extra = shown.filter(thing => [...TOGGLED, 'figure', 'event'].includes(thing as HomeThing) && !expected.includes(thing));
-      const found = Object.fromEntries(Object.entries({ ...faults, missing, extra, repaired }).filter(([, list]) => list.length));
+      const found = Object.fromEntries(Object.entries({ ...faults, missing, extra }).filter(([, list]) => list.length));
       if (Object.keys(found).length) wrong[on.join(' + ') || 'nothing'] = found;
     }
     expect(wrong).toEqual({});
   });
+});
+
+/** #3300: in the strip at the right of this window stand News and Watch. */
+for (const lang of COMPLETE_LANGS) test(`home things: the rating card leaves the strip of the Duo front display free (${lang}) @desktop`, async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'chromium', 'the insets are set over CDP');
+  const shape = SHAPES.find(({ name }) => name === 'Duo home-screen app, front display')!;
+  await openHome(page, shape, lang);
+  const { covered } = await look(page, ['ratingCard'], AT);
+  expect(covered).toEqual([]);
+  const card = await page.evaluate(() => {
+    const el = document.querySelector('.ra-card')!, { left, right } = el.getBoundingClientRect();
+    return {
+      left, right, lang: document.documentElement.lang,
+      small: [...el.querySelectorAll('button')].filter(b => b.offsetWidth < 44 || b.offsetHeight < 44).map(b => b.id),
+      cut: [...el.querySelectorAll<HTMLElement>('*')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).display !== 'inline').map(e => e.id || e.className),
+    };
+  });
+  await info.attach('card', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(card).toMatchObject({ lang, small: [], cut: [] });
+  expect(card.left).toBeGreaterThanOrEqual(0);
+  expect(card.right).toBeLessThanOrEqual(shape.width - shape.insets[1]);
 });

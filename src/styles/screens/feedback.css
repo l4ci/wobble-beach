@@ -29,6 +29,8 @@
 @media (hover:hover){.ra-card button.fb-face:hover{background:var(--sun)}}
 @media (max-width:700px){.ra-card{padding-inline:4px}.ra-card button.fb-face{padding-inline:0;font-size:var(--text-smallest)}}
 @media (max-height:500px){.ra-card{display:grid;grid-template-columns:1fr auto;align-items:center;padding-block:2px 4px}.ra-card .section-head{margin:0 0 0 10px;text-align:left}.ra-card .fb-faces{grid-area:2/1/auto/span 2}.ra-card button.fb-face{padding-block:0 2px}}
+/* News and Watch stand in the strip at the right of the iPhone Duo (#3300). */
+.duo-strip .ra-card{width:min(520px,calc(100 * var(--vw) - 24px - env(safe-area-inset-right)));translate:calc(-50% - env(safe-area-inset-right) / 2)}
 /* The signpost (#3083) ends left of the ball: the card stays between them, as narrow as on a small phone. */
 .has-sign .ra-card{width:328px;padding-inline:4px}.has-sign .ra-card button.fb-face{padding-inline:0;font-size:var(--text-smallest)}.has-sign .ra-card .fb-faces{gap:0}
 /* In a low window the signpost comes closer to the middle. */
