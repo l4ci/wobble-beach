@@ -105,7 +105,6 @@ const unpack = text => text ? gunzipSync(Buffer.from(text, 'base64')).toString('
 /**
  * Starts the job (`{ builds, lanes: [[{ name, commands, env, list }]] }`) on the second machine. Returns at once:
  *   steps    a map of step name to a promise of `{ code, ms, log, record }`, or `{ lost: reason }`
- *   finish() starts no further step there; the running ones end
  *   ended    resolves after the connection is closed and the pause taken back
  */
 export function startRemote({ settings, root, job, onEvent = () => {} }) {
@@ -113,11 +112,7 @@ export function startRemote({ settings, root, job, onEvent = () => {} }) {
   const settle = new Map(), steps = new Map();
   for (const step of job.lanes.flat()) steps.set(step.name, new Promise(resolve => settle.set(step.name, resolve)));
   const lose = reason => { for (const [name, resolve] of settle) { settle.delete(name); resolve({ lost: reason }); } };
-  let child = null, finishing = false;
-  const finish = () => {
-    finishing = true;
-    child?.stdin.write('finish\n');
-  };
+  let child = null;
 
   async function run() {
     if (git('status', '--porcelain') !== '') throw new Error('this checkout has uncommitted files');
@@ -135,7 +130,6 @@ export function startRemote({ settings, root, job, onEvent = () => {} }) {
       const known = commits.find(id => { try { git('cat-file', '-e', `${id}^{commit}`); return true; } catch { return false; } });
       if (!known) throw new Error('its clone shares no recent commit with this one');
       const bytes = bundle(root, commit, known), jobBytes = Buffer.from(JSON.stringify(job));
-      if (finishing) throw new Error('the gate was already red');
       await talk({ commit, tree, bytes, jobBytes });
     } finally {
       if (paused && settings.resume) await command(settings.resume, 60);
@@ -201,5 +195,5 @@ export function startRemote({ settings, root, job, onEvent = () => {} }) {
   }
 
   const ended = run().catch(error => lose(error.message)).then(() => lose('it did not run'));
-  return { steps, finish, ended };
+  return { steps, ended };
 }
