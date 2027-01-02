@@ -38,7 +38,10 @@ test('Weekend Bonus badge: arrow focus, Enter opens, Escape returns the focus @d
   await finishAnimations(page);
   const badge = page.locator('#m-step1 .weekend-bonus');
   await page.locator('#m-event').focus();
+  // The medal stands beside the wobble (#3308): up to the figure, then right to it.
   await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#m-figure')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(badge).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#m-step1 .weekend-pop')).toBeVisible();

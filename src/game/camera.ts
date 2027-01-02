@@ -56,7 +56,8 @@ export function wardrobeTarget(portrait: boolean, x: number, compact = portrait,
 }
 
 /** Home (#1126): the player's wobble stands large in the middle of the free stage between the logo and the row with the event and Again. */
-export const HOME_FIGURE = { halfWidth: 54, above: 158, below: 12, body: 110 } as const;
+// `reach`: how far the widest worn part draws to a side (sombrero, sheriff coat); what stands beside the wobble keeps off it (#3308).
+export const HOME_FIGURE = { halfWidth: 54, reach: 50, above: 158, below: 12, body: 110 } as const;
 export const HOME_TWEEN_MS = 350;
 /** The Lobby home shows the wobble in the middle of the field; the sim keeps its own position. */
 export const HOME_BLOB_X = W / 2;

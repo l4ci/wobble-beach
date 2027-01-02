@@ -69,7 +69,8 @@ for (const [locale, title, ribbon, gold, time] of weekendTranslations) {
         const word = medal.locator('.wk-ribbon');
         await expect(word).toHaveText(ribbon);
         await expect.poll(() => cut(word), 'the ribbon holds its word').toBe(false);
-        const ends = await word.evaluate(el => { const r = el.getBoundingClientRect(); return [r.left - 11, innerWidth - r.right - 11]; });
+        // An end stands 11 px out of the ribbon, less where the medal is drawn smaller beside a wide wobble (#3308).
+        const ends = await word.evaluate(el => { const r = el.getBoundingClientRect(), out = 11 * r.width / (el as HTMLElement).offsetWidth; return [r.left - out, innerWidth - r.right - out]; });
         expect(Math.min(...ends), 'both ribbon ends are on the screen').toBeGreaterThanOrEqual(0);
       }
       await medal.click();
