@@ -107,7 +107,8 @@ it('keeps the styles of late screens out of the start, and no code without a wai
   const late = sheets('late.css');
   expect(late).toContain('screens/leaderboard.css');
   expect(sheets('index.css').filter(file => late.includes(file))).toEqual([]);
-  const code = [...NO_WAIT].filter(([file]) => !file.startsWith('src/i18n/lang/')).map(([, text]) => text).concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
+  // `home-arrangement.ts` names the rating card to say what gives way to it; the late code builds the card.
+  const code = [...NO_WAIT].filter(([file]) => !file.startsWith('src/i18n/lang/') && file !== 'src/ui/home-arrangement.ts').map(([, text]) => text).concat(readFileSync(join(ROOT, 'index.html'), 'utf8')).join('\n');
   const inUse = (name: string): boolean => new RegExp(`(?<![\\w-])${name.slice(1)}(?![\\w-])`).test(code);
   const shown = late.flatMap(file => [...readFileSync(join(ROOT, 'src/styles', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)]
     .map(m => m[1].trim()).filter(selector => !selector.startsWith('@') && !/#m-(leaderboard|friends|watch|career|admin|replay-viewer|touch)\b/.test(selector))
