@@ -8,7 +8,10 @@ import type { AppState, Session } from './state';
 
 const copy = (s: SkinRef | undefined): SkinRef => s ? { id: s.id, parts: [...s.parts] } : defaultSkinRef();
 
-/** Skin per side from the profile playing there; without a profile the default skin. */
+/**
+ * Skin per side from the profile playing there; without a profile the default skin. For a match only: in the menu phase
+ * `session.skins` holds the menu figure, which only the functions below write (#3334). The setup screen draws its own figures.
+ */
 export function assignSkins(app: AppState, profileOf: (side: Side) => Profile | null): void {
   if (app.session.mode === 'online') { assignOnlineSkins(app); return; }
   const looks = visibleFeatures(app.session).skins ? teamMatch(app.session)?.looks : undefined;
