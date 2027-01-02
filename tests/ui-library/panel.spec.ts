@@ -232,7 +232,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         }
       });
       if (id === 'feedback-toast') await page.locator('[data-toast="text"]').click();
-      const boxes: { id: string | null | undefined; left: number; top: number; right: number; bottom: number; interactive: boolean; hit: boolean }[] = [];
+      const boxes: { id: string | null | undefined; left: number; top: number; right: number; bottom: number; interactive: boolean; hit: boolean; nav: boolean; art: number[] }[] = [];
       const measure = async (selector: string) => {
         for (const el of await page.locator(selector).all()) {
           if (!(await el.isVisible())) continue;
@@ -242,12 +242,21 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
             const r = el.getBoundingClientRect();
             return { id: el.id || el.getAttribute('aria-label') || el.textContent?.trim(),
               left: r.left, top: r.top, right: r.right, bottom: r.bottom, interactive: !el.matches('#help,.helppanel,:disabled,[aria-disabled="true"]'),
-              hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+              hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+              // A button of the home bar: where its icon and its name end.
+              nav: !!el.closest('.home-nav'),
+              art: [...el.querySelectorAll('.dock-icon, .nav-label')].map(part => part.getBoundingClientRect().bottom) };
           }));
         }
       };
       await measure(selectors);
       if (id === 'home-pad-navigation') {
+        // #3315: the free area is kept once, by the bar's distance from the edge and its own padding together.
+        const kept = await page.locator('.home-nav').evaluate(nav => {
+          const k = Number.parseFloat(document.getElementById('menu')!.style.getPropertyValue('--home-k')) || Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--ui-scale')) || 1;
+          return innerHeight - nav.getBoundingClientRect().bottom + Number.parseFloat(getComputedStyle(nav).paddingBottom) * k;
+        });
+        expect.soft(kept, 'home bar keeps the free area once').toBeLessThanOrEqual(insets.bottom + 0.5);
         await page.locator('#settings-button').hover();
         await expect(page.locator('.icon-tooltip:not([hidden])')).toBeVisible();
         await measure('.icon-tooltip:not([hidden])');
@@ -268,7 +277,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         expect.soft(b.left, `${b.id} left`).toBeGreaterThanOrEqual(insets.left);
         expect.soft(b.right, `${b.id} right`).toBeLessThanOrEqual(viewport.width - (fullWidthBelowBar && b.top >= 166 ? 0 : insets.right));
         expect.soft(b.top, `${b.id} top`).toBeGreaterThanOrEqual(insets.top);
-        expect.soft(b.bottom, `${b.id} bottom`).toBeLessThanOrEqual(viewport.height - insets.bottom);
+        // #3315: a bar button may reach 12 px into the lower free area with the air under its name; icon and name may not.
+        expect.soft(b.bottom, `${b.id} bottom`).toBeLessThanOrEqual(viewport.height - insets.bottom + (b.nav ? 12 : 0));
+        if (b.nav) {
+          expect.soft(b.art.length, `${b.id} has a name or an icon`).toBeGreaterThan(0);
+          for (const bottom of b.art) expect.soft(bottom, `${b.id} icon and name`).toBeLessThanOrEqual(viewport.height - insets.bottom);
+        }
         if (b.interactive) expect.soft(b.hit, `${b.id} receives a tap`).toBe(true);
       }
     });
@@ -295,13 +309,13 @@ test.describe('home bottom bar touch geometry', () => {
   test.use({ hasTouch: true });
 
   // #1560 / #1611: measured Duo viewports use native env() overrides; other sizes pin the existing bar geometry.
-  for (const { name, width, height, inset, state, barHeight, sideHeight, goHeight, goWidth } of [
-    { name: 'Duo browser landscape', width: 871, height: 553, inset: 34, state: 'duo-browser-landscape', barHeight: 90, sideHeight: 48, goHeight: 48, goWidth: 106 },
-    { name: 'Duo home landscape', width: 867, height: 669, inset: 34, state: 'duo-home-landscape', barHeight: 90, sideHeight: 48, goHeight: 48, goWidth: 106 },
-    { name: 'phone portrait', width: 390, height: 844, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
-    { name: 'phone landscape', width: 844, height: 390, inset: 0, state: 'profile-active', barHeight: 56, sideHeight: 48, goHeight: 48, goWidth: 106 },
-    { name: 'tablet portrait', width: 768, height: 1024, inset: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
-    { name: 'desktop', width: 1280, height: 800, inset: 0, state: 'profile-active', barHeight: 80, sideHeight: 66, goHeight: 70, goWidth: 138 },
+  for (const { name, width, height, inset, tuck, state, barHeight, sideHeight, goHeight, goWidth } of [
+    { name: 'Duo browser landscape', width: 871, height: 553, inset: 34, tuck: 6, state: 'duo-browser-landscape', barHeight: 84, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'Duo home landscape', width: 867, height: 669, inset: 34, tuck: 6, state: 'duo-home-landscape', barHeight: 84, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'phone portrait', width: 390, height: 844, inset: 0, tuck: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
+    { name: 'phone landscape', width: 844, height: 390, inset: 0, tuck: 0, state: 'profile-active', barHeight: 56, sideHeight: 48, goHeight: 48, goWidth: 106 },
+    { name: 'tablet portrait', width: 768, height: 1024, inset: 0, tuck: 0, state: 'profile-active', barHeight: 72, sideHeight: 58, goHeight: 58, goWidth: 98 },
+    { name: 'desktop', width: 1280, height: 800, inset: 0, tuck: 0, state: 'profile-active', barHeight: 80, sideHeight: 66, goHeight: 70, goWidth: 138 },
   ]) {
     test(`home #1611: ${name} bar fits its buttons and normal spacing`, async ({ page, context }, info) => {
       await page.setViewportSize({ width, height });
@@ -322,6 +336,7 @@ test.describe('home bottom bar touch geometry', () => {
         const buttons = [...nav.querySelectorAll('button:not([hidden])')].map(el => ({ id: el.id, ...box(el),
           hit: el.contains(document.elementFromPoint(el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2)),
           label: box(el.querySelector('.nav-label') ?? el.querySelector('span:last-child')!),
+          icon: el.querySelector('.dock-icon') ? box(el.querySelector('.dock-icon')!) : null,
           labelFits: [...el.querySelectorAll<HTMLElement>('.nav-label')].every(label => label.scrollWidth <= label.clientWidth),
         }));
         const css = getComputedStyle(nav);
@@ -333,7 +348,9 @@ test.describe('home bottom bar touch geometry', () => {
       await info.attach('home-preview', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
       expect(facts.viewport).toEqual([width, height]);
       // A device inset is window pixels: the zoomed menu does not enlarge it (#2584); above factor 1 the computed padding x factor carries float noise.
-      if ((facts.homeK || facts.k) === 1) expect(facts.bottomInset).toBe(inset); else expect(facts.bottomInset).toBeCloseTo(inset, 3);
+      // #3315: the bar's padding is the inset less the tuck, the menu's own length times the factor.
+      const kept = Math.max(0, inset - tuck * (facts.homeK || facts.k));
+      if ((facts.homeK || facts.k) === 1) expect(facts.bottomInset).toBe(kept); else expect(facts.bottomInset).toBeCloseTo(kept, 3);
       // Measured at 1280x800 (k 1.2) and 867x669: bar, side and Play heights and the bottom distance are within 0.0125 px of the factor times the menu value.
       // The bottom bar belongs to the home block: it follows --home-k, the menu factor lowered to keep the wobble large (#2584).
       expectPx(height - facts.bar.bottom, width > 900 ? 24 : 0, facts.homeK || facts.k, 'bar distance from the bottom');
@@ -344,7 +361,9 @@ test.describe('home bottom bar touch geometry', () => {
         expect(b.hit, `${b.id} receives a tap`).toBe(true);
         expect(b.labelFits, `${b.id} label is not truncated`).toBe(true);
         expect(b.top).toBeGreaterThanOrEqual(0);
-        expect(b.bottom, `${b.id} clears bottom inset`).toBeLessThanOrEqual(height - facts.bottomInset);
+        expect(b.bottom, `${b.id} reaches at most 12 px into the bottom inset`).toBeLessThanOrEqual(height - inset + Math.min(12, inset));
+        expect(b.label.bottom, `${b.id} name clears bottom inset`).toBeLessThanOrEqual(height - inset);
+        if (b.id !== 'm-playbig') expect(b.icon!.bottom, `${b.id} icon clears bottom inset`).toBeLessThanOrEqual(height - inset);
         expect(b.label.top, `${b.id} label top`).toBeGreaterThanOrEqual(b.top);
         expect(b.label.bottom, `${b.id} label bottom`).toBeLessThanOrEqual(b.bottom);
         expect(b.label.left).toBeGreaterThanOrEqual(b.left);
@@ -354,7 +373,7 @@ test.describe('home bottom bar touch geometry', () => {
       await expect.poll(() => page.evaluate(() => Reflect.get(window, '__homeActions'))).toEqual(expect.arrayContaining([
         'inventory.open', 'quests.show', 'screens.modeSelect.render',
       ]));
-      // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset.
+      // Existing compact home spacing: 48px side targets + 8px frame/spacing + the reported inset, less the tuck on the Duo (#3315).
       // The bar sizes are the menu's own lengths times the factor (#2584).
       expectPx(facts.bar.height - inset, barHeight - inset, facts.homeK || facts.k, 'bar including the measured safe area');   // the device inset is window pixels and not scaled
       expectPx(facts.sideHeight, sideHeight, facts.homeK || facts.k, 'side button height');

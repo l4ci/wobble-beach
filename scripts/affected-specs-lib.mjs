@@ -66,6 +66,8 @@ export const PATH_RULES = [
       /^tests\/assets\//, /^scripts\/(asset-|check-body-parts|check-head-shapes|item-image-paths)/),
     suite: 'assets',
   },
+  // The home bar's geometry is measured there; the style's words do not name that file (#3346).
+  { name: 'home-styles', test: matching(/^src\/styles\/screens\/(main-menu|home-[a-z-]+)\.css$/), specs: ['tests/ui-library/panel.spec.ts'] },
   // The Caddyfile, the deploy scripts and the language entries: the gate's own rule.
   { name: 'deploy', test: RULES.find(r => r.name === 'deploy').test, suite: 'deploy' },
 ];
