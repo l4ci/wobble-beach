@@ -1,4 +1,5 @@
 import type { BeachFrame, BeachMotif } from '../../render/beach-picture';
+import { createCodeLoader } from '../late-code';
 import type { BeachSky } from '../../render/beach';
 import type { ResultFigure } from '../../render/skins/item-image';
 import type { Profile } from '../../config/types';
@@ -34,19 +35,21 @@ export function beachPicture({ frame, sky, motif, figures = 0, className, conten
     + beachFigure().repeat(figures) + `${content}</div>`;
 }
 
+const painter = createCodeLoader(() => import('../../render/beach-picture'));
+
 /**
  * Paints every beach under `root`; `looks` dress its figures in document order. Call it once per new markup. A canvas has
  * `data-ready` once it shows its picture. The painter loads with the first call. Disconnect the result before the next markup.
  */
 export function paintBeachPictures(root: ParentNode, looks: readonly ResultFigure[]): ResizeObserver | null {
   const backs = [...root.querySelectorAll<HTMLCanvasElement>('.beach-back')];
-  if (backs.length) import('../../render/beach-picture').then(({ drawBeachPicture }) => {
+  if (backs.length) void painter.use(({ drawBeachPicture }) => {
     for (const canvas of backs) {
       const { frame, sky, motif } = canvas.dataset;
       drawBeachPicture(canvas, frame as BeachFrame, sky as BeachSky, motif as BeachMotif | undefined);
       canvas.dataset.ready = '';
     }
-  }, () => {});   // the plain sky colour of the frame stays
+  });   // after a failed load the plain sky colour of the frame stays
   const figures = [...root.querySelectorAll<HTMLCanvasElement>('.beach-figure > canvas')];
   return figures.length ? drawFigures(figures, looks) : null;
 }
