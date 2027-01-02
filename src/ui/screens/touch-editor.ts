@@ -1,8 +1,9 @@
 import {
-  pickTarget, placeAt, placeCentre, screenShape, tooClose, TOUCH_CONTROLS, TOUCH_SIZE, TOUCH_VISIBILITY,
+  pickTarget, placeAt, screenShape, TOUCH_CONTROLS, TOUCH_SIZE, TOUCH_VISIBILITY,
   type Screen, type ScreenShape, type Target, type TouchControl, type TouchLayout, type TouchPlace,
 } from '../../config/touch-layout';
 import { CROSS_IDLE, crossRead, type CrossState } from '../../input/cross';
+import { controlsIn, covers, putPlace, TOUCH_TABLE } from '../../input/touch-controls';
 import { readInsets } from '../../input/touch-places';
 import { t, type TextKey } from '../../i18n';
 import { toast as notify } from '../components/toast';
@@ -24,15 +25,16 @@ const MIRRORED: readonly TouchControl[] = ['stick', 'cross', 'jump', 'crouch'];
 const DRAG = 4;
 const KNOB_TRAVEL = 40;
 
-const control = (c: TouchControl, classes: string, content = ''): string => `<div class="te-c ${classes}" data-te="${c}">${content}</div>`;
+/** The copy of a control: its classes in the game, drawn. */
+function copyOf(c: TouchControl): string {
+  const { css, look, drawnBy } = TOUCH_TABLE[c];
+  const content = { stick: '<div class="knob"></div>', cross: CROSS_ART, jump: '', crouch: '', react: reactionButtonIcon() }[c];
+  return `<div class="te-c ${[...new Set([css, ...look, ...(drawnBy ? [drawnBy] : [])])].join(' ')}" data-te="${c}">${content}</div>`;
+}
 
 const html = (): string => `<section id="m-touch" hidden role="dialog" aria-labelledby="te-title">
   <div class="te-layer">
-    ${control('stick', 'stickbox idle fixed', '<div class="knob"></div>')}
-    ${control('cross', 'stickbox idle fixed tj-stick tj-cross', CROSS_ART)}
-    ${control('jump', 'jumpbtn idle')}
-    ${control('crouch', 'crouchbtn show')}
-    ${control('react', 'reactbtn', reactionButtonIcon())}
+    ${TOUCH_CONTROLS.map(copyOf).join('\n    ')}
     <div class="te-menu" aria-hidden="true">☰</div>
     <div id="te-tag" aria-hidden="true" hidden></div>
   </div>
@@ -85,39 +87,25 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
 
   const screen = (): Screen => ({ w: innerWidth, h: innerHeight, inset: readInsets() });
   const places = (): TouchLayout['portrait'] => draft[screenShape(innerWidth, innerHeight)];
-  const target = (c: TouchControl): Target<TouchControl> => ({ as: c, shape: c === 'cross' ? 'cross' : 'capsule', box: copies[c].getBoundingClientRect() });
+  const target = (c: TouchControl): Target<TouchControl> => ({ as: c, shape: TOUCH_TABLE[c].shape, box: copies[c].getBoundingClientRect() });
   const centre = (c: TouchControl): { x: number; y: number } => {
     const box = copies[c].getBoundingClientRect();
     return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   };
   /** Whether this control covers another one or the Menu button, as drawn. */
-  const clash = (c: TouchControl): boolean => {
-    const own = target(c), others = [...shown.filter(o => o !== c).map(target), { shape: 'capsule' as const, box: menu.getBoundingClientRect() }];
-    return others.some(other => tooClose(own, other));
-  };
-
-  function put(c: TouchControl, on: Screen): void {
-    const node = copies[c], place = places()[c];
-    node.classList.toggle('tp-placed', !!place);
-    if (!place) return;
-    const at = placeCentre(c, place, on);
-    node.style.setProperty('--tp-x', `${at.x}px`); node.style.setProperty('--tp-y', `${at.y}px`);
-    node.style.setProperty('--tp-k', `${place.s / 100}`); node.style.setProperty('--tp-o', `${place.o / 100}`);
-  }
+  const clash = (c: TouchControl): boolean => covers(shown.map(target), menu.getBoundingClientRect(), new Set([c]));
 
   function draw(): void {
     const view = ctx.touchEditor?.view();
     if (!view) return;
-    shown = view.cross ? ['cross'] : ['stick', 'jump'];
-    if (view.crouch !== null && !view.cross) shown.push('crouch');
-    if (view.react) shown.push('react');
+    shown = controlsIn({ cross: view.cross, crouch: view.crouch !== null, react: view.react });
     if (copies.crouch.innerHTML !== (view.crouch ?? '')) copies.crouch.innerHTML = view.crouch ?? '';
     el.classList.toggle('te-crouch', view.crouch !== null);
     if (selected && !shown.includes(selected)) selected = null;
     const on = screen();
     for (const c of TOUCH_CONTROLS) {
       copies[c].hidden = !shown.includes(c);
-      put(c, on);
+      putPlace(copies[c], c, places()[c], () => on);
     }
     mark();
   }
@@ -158,13 +146,13 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
 
   function restore(c: TouchControl, old: TouchPlace | undefined, shape = screenShape(innerWidth, innerHeight)): void {
     if (old) draft[shape][c] = old; else delete draft[shape][c];
-    put(c, screen());
+    putPlace(copies[c], c, places()[c], screen);
   }
   /** Moves the selected control, keeping its size and visibility where not given. */
   function place(c: TouchControl, at: { x: number; y: number }, change: { s?: number; o?: number } = {}): void {
     const old = places()[c], on = screen();
     places()[c] = placeAt(c, at.x, at.y, change.s ?? old?.s ?? 100, change.o ?? old?.o ?? 100, on);
-    put(c, on);
+    putPlace(copies[c], c, places()[c], () => on);
   }
 
   // --- Gestures: one finger drags, a second one pinches the selected control ---
@@ -309,7 +297,7 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
       const now = placeAt(c, at.x, at.y, old[c]?.s ?? 100, old[c]?.o ?? 100, on);
       return [c, { ...now, h: now.h === 'l' ? 'r' as const : 'l' as const }] as const;
     });
-    for (const [c, p] of turned) { places()[c] = p; put(c, on); }
+    for (const [c, p] of turned) { places()[c] = p; putPlace(copies[c], c, places()[c], () => on); }
     if (shown.some(c => clash(c))) {
       draft[screenShape(innerWidth, innerHeight)] = old;
       draw();
