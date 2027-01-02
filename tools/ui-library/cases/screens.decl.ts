@@ -129,6 +129,7 @@ export const obligations: readonly Obligation[] = [
   at(`${U}mode-select.ts`, 'screen:m-sub', 'PLAY panel', ['tab-solo', 'tab-two', 'tab-playtest', 'default'], ['mode-select', 'mode-select-two', 'mode-select-playtest', 'online-card']),
   at(`${U}mode-select.ts`, 'control:button.modebtn', 'mode tile', ['bot', 'bots', '2p', 'local-message', 'tournament', 'locked', 'tab-playtest', 'playtest-unreachable'], ['mode-select', 'mode-select-two', 'mode-select-two-player-locked', 'mode-select-match-running', 'mode-select-playtest', 'mode-select-playtest-unreachable']),
   at(`${U}mode-select.ts`, 'control:button#play-pt-', 'tile of the running playtest', ['tab-playtest', 'phone', 'landscape', 'playtest-unreachable'], ['mode-select-playtest', 'mode-select-playtest-unreachable']),
+  at(`${U}mode-select.ts`, 'control:button#play-pt-moves', 'info card of the playtest moves', ['tab-playtest', 'phone', 'landscape'], ['mode-select-playtest', 'mode-select-playtest', 'mode-select-playtest']),
   at(`${U}mode-select.ts`, 'control:button.modebtn@2', 'tile of two against two, in the tabs Solo and Local', ['2v2'], ['mode-select', 'mode-select-two']),
   at(`${U}mode-select.ts`, 'control:button#mode-run', 'tile of the Bonus Run', ['run', 'purist', 'locked'], ['mode-select', 'mode-select-purist', 'mode-select-match-running']),
   at(`${C}play-flag.ts`, 'ui-module', 'flag on a card of the PLAY panel: Beta and New', ['run', '2v2', 'default'], ['mode-select', 'mode-select-two', 'online-card']),
