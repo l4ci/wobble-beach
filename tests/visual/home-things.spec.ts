@@ -1,4 +1,4 @@
-import { COMPLETE_LANGS } from '@wobble/shared/languages';
+import { COMPLETE_LANGS } from '../../src/i18n/registry';
 import { expect, test, type Page } from '../support/test';
 import { stubApi } from '../support/cloud-api';
 import { seedPage } from './boot-page';
