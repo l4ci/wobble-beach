@@ -356,7 +356,8 @@ const questCases: LibraryCase[] = [
             : phase.startsWith('bonus-') ? bonusExpectations(phase)
             : phase === 'claim-offline' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row][data-quest-status="claimable"] button.ach-claim[data-quest-claim]:disabled[title][aria-label]' }]
             : phase === 'custom-long' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-hit[aria-expanded="false"]' }]
-              : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' }]
+              : phase === 'normal-names' ? [{ state: phase, selector: '#m-quests-screen [data-quest-row] .quest-name' },
+                { state: phase, selector: '#m-quests-screen [data-quest-row] .quest-hit[data-quest-wear]~button.quest-info[aria-expanded="false"]' }]
               : phase === 'goal-updated' ? [{ state: phase, selector: '#m-quests-screen .quest-updated' }]
                 : phase.startsWith('countdown-') ? [{ state: phase, selector: `#m-quests-screen [data-quest-reset="${phase.includes('weekly') ? 'weekly' : 'daily'}"]${phase.endsWith('-red') ? '.quest-reset-urgent' : ':not(.quest-reset-urgent)'}`, text: () => countdownLabel(phase) }]
                 : [{ state: phase, selector: `#m-quests-screen [data-quest-state="${phase}"]` }],

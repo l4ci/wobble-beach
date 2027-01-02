@@ -135,6 +135,12 @@ export function searchTiles(query: string, p: InventoryTileInput, labels: Invent
     .filter(tile => tile.part !== RANDOM_PART && nameMatches(tile.name, query));
 }
 
+/** The tile of an item (#3313): by its part, as a hidden seasonal base leaves a tile that starts at another colour. */
+export function tileOfItem(tiles: readonly Tile[], id: string): Tile | undefined {
+  const part = itemById(id)?.part;
+  return tiles.find(tile => tile.id === id || tile.part === part);
+}
+
 /** Variants shown in the bottom variant bar (#671). Every slot with variants; parts without them (and ball/colour tiles) have none. */
 export function variantBarFor(tile: Tile): Swatch[] | null {
   return tile.swatches.length > 1 ? tile.swatches : null;

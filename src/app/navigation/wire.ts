@@ -91,7 +91,7 @@ function createRoutes(h: NavigationInputs): ReturnType<typeof createScreenRoutes
     replayScreen: (id, returning) => replay($(id), returning),
     whenMounted: (id, run) => h.lazy.when(id, run),
     onlineStatus: h.onlineStatus,
-    openQuests: (from, tab) => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests'), tab),
+    openQuests: (from, tab, returning) => h.questScreen.open(from, $(from === 'pause' ? 'p-quests' : 'm-quests'), tab, returning),
     focusQuests: from => { h.questScreen.focusOpener($(from === 'pause' ? 'p-quests' : 'm-quests')); },
     openInventory: h.screenNav.openInventory, openWardrobe: h.screenNav.openWardrobe,
     wardrobeStartTab: () => wardrobeStartTab(h.uiCtx.query.itemSeasons?.() ?? []),

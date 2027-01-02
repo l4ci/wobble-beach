@@ -23,7 +23,7 @@ import type { InventoryLabels, InventoryTileInput, InventoryTab, WardrobeOpenOpt
 import { SETS_TAB, isShopTab, shopTabSeason, setBuyStatus, hasBoughtItem } from '../../profile/shop';
 import type { FootAction } from '../item-foot-model';
 import type { ItemBarView } from '../item-foot';
-import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, searchTiles, type WardrobeCategory, wearsSaved } from './inventory-model';
+import { inventoryPreviewSkin, inventoryView, swipeCategory, swipeStep, tapFor, tilesFor as modelTilesFor, variantBarFor, wardrobeSeasonSets, wardrobeSetSections, wardrobeTabs, wardrobeStartTab, weekEndKey, daysLeftText, countdownText, tabOfEntry, categoryEntryOf, wardrobeCategories, searchTiles, tileOfItem, type WardrobeCategory, wearsSaved } from './inventory-model';
 import { $, $opt, closestTarget, esc } from '../dom';
 import { itemFootView, liveButton, renderItemBar, shopButton } from '../item-foot';
 import { ownSetBar, ownSetsHtml, type OwnSetsAction } from '../own-sets';
@@ -31,7 +31,7 @@ import { emptyState, paintEmptyStates } from '../components/empty-state';
 import { searchFieldHtml, searchIcon } from '../components/search-field';
 import { dismissStack } from '../dismiss-stack';
 import { foldName, nameMatches } from './name-search';
-import { itemLabel, variantName } from '../item-label';
+import { itemLabel, variantName, partLabel } from '../item-label';
 import { closeButton } from '../components/close-button';
 import { breakNames } from '../components/text-fit';
 import { bindChipRow, chipId, renderChipRow, revealActiveChip, type ChipSpec } from '../components/chip-row';
@@ -43,7 +43,7 @@ import { overlayHeadHtml } from '../components/gold-chip';
 import { applyI18n } from '../i18n-dom';
 import { t } from '../../i18n';
 import { shownEconomy } from '../../profile/economy';
-import { cosmeticSetKey, headShapeKey, inventoryCategoryKey, itemPartKey, seasonKey, seasonNameKey, setCategoryKey } from '../text-keys';
+import { cosmeticSetKey, inventoryCategoryKey, seasonKey, seasonNameKey, setCategoryKey } from '../text-keys';
 import { INVENTORY_DEF } from './defs';
 import { runPurchase } from '../purchase-flow';
 
@@ -83,14 +83,6 @@ function fitCells(width: number, minimum: number, maximum: number, gap: number, 
   return { columns, size: Math.max(minimum, Math.min(maximum, Math.floor(size))) };
 }
 
-/** Tile name of a part; "bumps/smooth" only for head shapes, else the item name (unknown: the part id). */
-function partLabel(part: string): string {
-  const key = part === 'bumps' || part === 'plain' ? headShapeKey(part) : itemPartKey(part);
-  const v = t(key);
-  return v === key ? part : v;
-}
-
-
 /** Part id of the Random tile in the ball and colour grids. */
 const RANDOM_PART = 'random';
 /** How long after a swipe's release a pointer click still belongs to that swipe (#1556). */
@@ -98,7 +90,7 @@ const SWIPE_CLICK_MS = 500;
 
 export type { BuyBar, Swatch, TapTarget, Tile } from '../contracts/inventory';
 
-const inventoryLabels = (): InventoryLabels => ({
+export const inventoryLabels = (): InventoryLabels => ({
   random: t('screens.common.random'), item: itemLabel, part: partLabel, color: colorLabel,
   gold: n => t('screens.common.gold', { n }),
 });
@@ -612,6 +604,22 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     revealChips();
     $('inv-grid').scrollTop = 0;
     a.focusMenuFigure(true);
+    if (options?.pick) select(options.pick);
+  }
+  /**
+   * Selects the tile of an item as a tap does (#3313): an owned colour goes on trial, Equip is the next tap. A tap on a worn
+   * tile takes the item off, so a worn one is only focused; with colours, its tap opens the colour bar and changes nothing.
+   */
+  function select(id: string): void {
+    const p = s.profile, found = query(); if (!p || found === undefined) return;
+    const input = { ...p, skin: previewSkin(p.skin), seasons: ctx.query.itemSeasons?.() ?? [], newUpTo: ctx.newUpTo };
+    const tile = tileOfItem(searchTiles(found, input, inventoryLabels(), shown), id);
+    const button = tile && $('inv-grid').querySelector<HTMLButtonElement>(`button[data-part="${CSS.escape(tile.part)}"]:not([data-id])`);
+    if (!tile || !button) return;
+    if (!tile.worn || variantBarFor(tile)) button.click();
+    const chosen = $('inv-grid').querySelector<HTMLButtonElement>(`button[data-part="${CSS.escape(tile.part)}"]:not([data-id])`);
+    chosen?.focus({ preventScroll: true });
+    chosen?.scrollIntoView({ block: 'nearest' });
   }
   function selectTab(next: InventoryTab): void {
     choices++; browsing = null; leaveSearch();

@@ -10,7 +10,7 @@ import { emptyFigure } from './empty-state';
 import { calendarAt, questCountdown } from '../../profile/quest-calendar';
 import { dailyBonus, questClaimable, questEnded, questEndsAt } from '../../profile/quest-catalogue';
 import { QUEST_CHECK, questIcon, questSavingMark, type QuestSavingMark } from './quest-icons';
-import { questHelpHtml, questModifierText, questParamName } from './quest-help';
+import { questHelpHtml, questModifierText, questParamName, questWear } from './quest-help';
 import { GOLD_COIN } from './gold-chip';
 import type { EconomyPorts } from '../contracts/economy';
 
@@ -23,7 +23,8 @@ export interface QuestPorts {
   /** Clock for the reset countdown; the catalog pins it, the game uses the real one. */
   now?: () => number;
 }
-interface ListOptions { profileId(): string | null; period?: 'daily' | 'weekly'; pause?: boolean }
+/** `wear` opens the wardrobe at the item of a wear quest (#3313); without it, and in a paused match, no row is a link. */
+interface ListOptions { profileId(): string | null; period?: 'daily' | 'weekly'; pause?: boolean; wear?(q: QuestInstance, wear: { search: string; pick: string }): void }
 type Period = 'daily' | 'weekly';
 
 const now = (ctx: QuestPorts): number => ctx.now?.() ?? Date.now();
@@ -73,9 +74,10 @@ const endedText = (): string => esc(t('quests.ended'));
 /**
  * One quest card (#3179, #3255): icon, name over a large bar and its count, the gold and the help mark on the right. A button
  * under the content opens the help inside the card; the claim button lies above it. Icon, coin and check are decoration; status and amount are
- * text for screen readers. A finished, saving or ended card is lower and quiet, without a bar.
+ * text for screen readers. A finished, saving or ended card is lower and quiet, without a bar. With `linked` an unfinished
+ * wear quest (#3313) is a link to the wardrobe: the card opens it, and the help mark is the help button.
  */
-export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock', offline = false, clock?: QuestRowClock): string {
+export function questLineRow(q: QuestInstance, pending: readonly string[], savingMark: QuestSavingMark = 'clock', offline = false, clock?: QuestRowClock, linked = false): string {
   const phase = questPhase(q, pending, clock?.now);
   const label = goal(q);
   const gold = t('quests.gold', { n: q.gold });
@@ -87,7 +89,11 @@ export function questLineRow(q: QuestInstance, pending: readonly string[], savin
     : phase === 'claimable' && offline ? `<span class="quest-note" aria-hidden="true">${esc(t('screens.shop.needsConnection'))}</span>` : '';
   const end = phase === 'claimable' ? claimButton(q, t('quests.claimAria', { n: q.gold, name: label }), offline) : `<b class="quest-gold">${phase === 'ended' ? endedText() : `${GOLD_COIN}<span class="quest-amount" aria-hidden="true">+${q.gold}</span><span class="sr-only">${esc(gold)}</span>`}</b>`;
   const more = `quest-more-${esc(q.id)}`;
-  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line${q.target > 99 ? ' wide-count' : ''}"><div class="quest-main"><button type="button" class="quest-hit" data-quest-toggle="${esc(q.id)}" aria-expanded="false" aria-controls="${more}" aria-label="${esc(t('quests.help.label', { name: label }))}"></button><span class="quest-dot">${mark}</span><div class="quest-body"><strong class="quest-name" title="${esc(label)}">${esc(label)}</strong>${bar}<span class="quest-count">${q.progress} / ${q.target}</span>${status}${eventEnds(q, phase, clock)}</div>${end}${HELP_MARK}</div><div class="quest-more" id="${more}" hidden>${questHelpHtml(q)}</div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
+  const link = linked && (phase === 'open' || phase === 'in-progress') && !!questWear(q);
+  const help = `data-quest-toggle="${esc(q.id)}" aria-expanded="false" aria-controls="${more}" aria-label="${esc(t('quests.help.label', { name: label }))}"`;
+  const hit = link ? `data-quest-wear="${esc(q.id)}" aria-label="${esc(`${label} · ${t('screens.title.wardrobe')}`)}"` : help;
+  const wardrobe = link ? `<span class="quest-wear" aria-hidden="true"><span class="quest-wear-word">${esc(t('screens.title.wardrobe'))} </span>›</span>` : '';
+  return `<li data-quest-row="${esc(q.id)}" data-quest-status="${phase}" class="quest-row quest-line${q.target > 99 ? ' wide-count' : ''}"><div class="quest-main"><button type="button" class="quest-hit" ${hit}></button><span class="quest-dot">${mark}</span><div class="quest-body"><strong class="quest-name" title="${esc(label)}">${esc(label)}</strong>${bar}<span class="quest-count">${q.progress} / ${q.target}${wardrobe}</span>${status}${eventEnds(q, phase, clock)}</div>${end}${link ? `<button type="button" class="helpbtn quest-info" ${help}>?</button>` : HELP_MARK}</div><div class="quest-more" id="${more}" hidden>${questHelpHtml(q)}</div>${q.goalUpdated ? `<p class="quest-updated">${esc(t('quests.updated'))}</p>` : ''}</li>`;
 }
 /** How many quests of the period are done. Under the quests of a day, the bonus for all of them (#3256), in the phases of a quest row. */
 function summary(list: QuestPeriod, pending: readonly string[], offline: boolean): string {
@@ -108,7 +114,7 @@ function summary(list: QuestPeriod, pending: readonly string[], offline: boolean
   }
   return `<div class="quest-sum"${status}>${beachPicture({ frame: 'tile', sky: 'online', figures: 1, className: 'quest-sum-pic' })}<div class="quest-sum-text"><strong>${esc(label)}</strong>${line}<span class="quest-sum-bar" aria-hidden="true"><span style="width:${100 * done / total}%"></span></span></div>${button}</div>`;
 }
-function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean): string {
+function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boolean, linked: boolean): string {
   if (!id) return `<p data-quest-state="no-profile">${esc(t('quests.noProfile'))}</p>`;
   const view = ctx.quests?.view(id);
   if (!view || view.status === 'loading') return `<p role="status" data-quest-state="loading">${esc(t('quests.loading'))}</p>`;
@@ -121,7 +127,7 @@ function contents(ctx: QuestPorts, id: string | null, period: Period, pause: boo
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, offline = ctx.cloud?.economy?.mode?.(id) === 'offline';
   const clock: QuestRowClock = { now: now(ctx), reset: calendarAt(now(ctx), state.zone)[period === 'daily' ? 'nextDaily' : 'nextWeekly'] };
-  return `${error}<ul class="quest-list quest-lines" data-pad-rows data-quest-period="${period}">${state[period].quests.map(q => questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock)).join('')}</ul>${summary(state[period], view.pendingReceiptIds, offline)}<footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
+  return `${error}<ul class="quest-list quest-lines" data-pad-rows data-quest-period="${period}">${state[period].quests.map(q => questLineRow(q, view.pendingReceiptIds, 'clock', offline, clock, linked)).join('')}</ul>${summary(state[period], view.pendingReceiptIds, offline)}<footer class="quest-footer"><p class="quest-reset" data-quest-reset="${period}" data-quest-next="${clock.reset}"></p>${state.zone !== zone ? `<p class="quest-zone">${esc(t('quests.zone', { zone: state.zone }))}</p>` : ''}${pause ? `<p class="quest-durable">${esc(t('quests.durable'))}</p>` : ''}${state.archived.length ? `<p class="quest-previous">${esc(t('quests.previous'))}</p>` : ''}</footer>`;
 }
 // An open help changes the DOM only, so compare the source markup rather than innerHTML.
 const markup = new WeakMap<HTMLElement, string>();
@@ -144,7 +150,7 @@ function paint(root: HTMLElement, html: string, figure: ResultFigure): void {
   if (markup.get(root) === key) return;
   const active = document.activeElement as HTMLElement | null;
   // A pressed claim button leaves with its row: focus moves to the next claim button, else the close button.
-  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : active.dataset.questClaim ? '[data-quest-claim]' : active.dataset.questToggle ? `[data-quest-toggle="${active.dataset.questToggle}"]` : null : null;
+  const selector = active && root.contains(active) ? active.id ? `#${active.id}` : active.dataset.questRetry ? '[data-quest-retry]' : active.dataset.questClaim ? '[data-quest-claim]' : active.dataset.questWear ? `[data-quest-wear="${active.dataset.questWear}"]` : active.dataset.questToggle ? `[data-quest-toggle="${active.dataset.questToggle}"]` : null : null;
   root.innerHTML = html;
   markup.set(root, key);
   pictures.get(root)?.disconnect();
@@ -153,10 +159,11 @@ function paint(root: HTMLElement, html: string, figure: ResultFigure): void {
   // The close button belongs to the quest card around the list (the screen), not to the list root.
   if (selector) (root.querySelector<HTMLElement>(selector) ?? root.closest('.cv')?.querySelector<HTMLElement>('#quest-close'))?.focus();
 }
-function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null): void {
+function bind(root: HTMLElement, ctx: QuestPorts, selected: () => string | null, wear: (row: string) => void): void {
   root.addEventListener('click', event => {
-    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-retry],[data-quest-claim],[data-quest-toggle]');
+    const control = (event.target as Element | null)?.closest<HTMLElement>('[data-quest-retry],[data-quest-claim],[data-quest-toggle],[data-quest-wear]');
     if (!control || !root.contains(control)) return;
+    if (control.dataset.questWear) { wear(control.dataset.questWear); return; }
     const row = control.dataset.questToggle;
     if (row) {
       if (opened.get(root) === row) opened.delete(root); else opened.set(root, row);
@@ -187,13 +194,17 @@ export function mountQuestList(root: HTMLElement, ctx: QuestPorts, options: List
     root.hidden = !ctx.query.features.quests;
     if (root.hidden) return;
     const id = options.profileId();
-    paint(root, contents(ctx, id, period, options.pause ?? false), emptyFigure(ctx.session.profiles.find(p => p.id === id), ctx.query.features.skins));
+    paint(root, contents(ctx, id, period, options.pause ?? false, !options.pause && !!options.wear && ctx.query.features.inventory), emptyFigure(ctx.session.profiles.find(p => p.id === id), ctx.query.features.skins));
     tickCountdown(root, ctx);
     tickEnds(root, ctx);
   }
   // Quest cards are persistent or removed with their parent; stop once the root left the document.
   const timer = setInterval(() => { if (root.isConnected === false) clearInterval(timer); else if (!root.hidden) { tickCountdown(root, ctx); tickEnds(root, ctx); } }, 10000);
-  bind(root, ctx, options.profileId);
+  bind(root, ctx, options.profileId, row => {
+    const id = options.profileId(), state = id ? ctx.quests?.view(id).state : undefined;
+    const quest = state?.[period].quests.find(q => q.id === row), wear = quest && questWear(quest);
+    if (wear) options.wear?.(quest, wear);
+  });
   /** A new opening of the owner starts with every help closed. */
   function closeHelp(): void { opened.delete(root); showHelp(root); }
   return { render, closeHelp, setPeriod(value: Period): void { period = value; } };

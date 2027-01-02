@@ -186,7 +186,7 @@ describe('stats screen routes', () => {
     const f = routeFixture();
     f.routes.apply(at('/profile/achievements'), source);
     expect(f.visibleScreen()).toBe('m-quests-screen');
-    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu', 'ach');
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu', 'ach', source === 'history');
     expect(f.routes.route()).toBe('/quests');
   });
   it.each(['initial', 'history'] as const)('the former address of the statistics opens My profile, and the address becomes /me (#3076, %s)', source => {
@@ -294,7 +294,7 @@ describe('My profile and the achievements opened from the pause list', () => {
     expect(f.ownProfile.open).toHaveBeenLastCalledWith('pause');
     f.setVisible('m-pause');
     f.routes.apply(at('/profile/achievements'), 'history');
-    expect(f.openQuests).toHaveBeenLastCalledWith('pause', 'ach');
+    expect(f.openQuests).toHaveBeenLastCalledWith('pause', 'ach', true);
   });
   it('focuses the pause entry when history returns from My profile to the pause route', () => {
     const f = paused('m-me');
@@ -396,7 +396,7 @@ describe('quests history routes (#2307)', () => {
   it.each(['initial', 'history'] as const)('opens /quests on %s and reports its own address', source => {
     const f = routeFixture();
     f.routes.apply(at('/quests'), source);
-    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu', undefined);
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('menu', undefined, source === 'history');
     expect(f.visibleScreen()).toBe('m-quests-screen');
     expect(f.routes.route()).toBe('/quests');
   });
@@ -422,7 +422,7 @@ describe('quests history routes (#2307)', () => {
     f.setVisible('m-pause');
     expect(f.routes.requiresLeave(at('/quests'))).toBe(false);
     f.routes.apply(at('/quests'), 'history');
-    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('pause', undefined);
+    expect(f.openQuests).toHaveBeenCalledExactlyOnceWith('pause', undefined, true);
     expect(f.routes.requiresLeave(at('/quests'))).toBe(false);
     expect(f.routes.requiresLeave(at('/credits'))).toBe(true);
     f.routes.apply(at('/match/bot/pause'), 'history');

@@ -3,7 +3,7 @@ import type { QuestInstance } from '../../config/quests';
 import type { ColorName } from '../../data/colors';
 import type { GameMode } from '../../config/rules';
 import { colorLabel } from '../../data/colors';
-import { baseItemId } from '../../data/items';
+import { baseItemId, colorItemId, itemById } from '../../data/items';
 import { botDifficultyName } from '../../profile/bot-label';
 import { questModeRules } from '../../profile/quest-modes';
 import { customQuestModifier } from '../../profile/quest-catalogue';
@@ -13,7 +13,7 @@ import { changedRuleRows, ruleSetting, speedName } from './custom-rule-rows';
 import { t, type TextKey } from '../../i18n';
 import { questHelpKey } from '../text-keys';
 import { esc } from '../dom';
-import { itemLabel } from '../item-label';
+import { itemLabel, partLabel } from '../item-label';
 import { modeIcon, modeIconCrossed } from './mode-icons';
 
 /** Name of what the quest asks for (colour, item, ball, bot level or the weekly event); empty for quests without such a parameter. */
@@ -22,6 +22,16 @@ export function questParamName(q: QuestInstance): string {
   if (q.typeId === 'W15' && p.eventId) return t(`event.name.${p.eventId}` as WeeklyEventNameKey);
   // A wear quest counts any colour of its item (#2490), so it names the base item, also for a target saved as a colour.
   return p.color ? colorLabel(p.color as ColorName) : p.item ? itemLabel(baseItemId(p.item)) :p.ball ? itemLabel(p.ball) : p.botLevel !== undefined ? botDifficultyName(p.botLevel) : '';
+}
+
+/** The wardrobe's search text and item of a quest to wear something (#3313); null for every other quest. */
+export function questWear(q: QuestInstance): { search: string; pick: string } | null {
+  const { color, item, ball } = q.params;
+  const pick = color ? colorItemId(color as ColorName) : item ? baseItemId(item) : ball;
+  if (!pick) return null;
+  // The wardrobe finds a tile by its own name, which differs from the item's for a head shape.
+  const part = item ? itemById(pick)?.part : undefined;
+  return { search: part ? partLabel(part) : questParamName(q), pick };
 }
 
 const MODE_NAME: Record<GameMode, TextKey> = {
