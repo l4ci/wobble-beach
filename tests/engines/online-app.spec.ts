@@ -467,6 +467,33 @@ test.describe('online duel in the app', () => {
     })).toBe(true);
   };
 
+  test('3326 the controls editor opens over an online match, Back returns to its settings and the match goes on', async ({ browser }) => {
+    // Arrange controls stands on touch devices only.
+    const phone = { hasTouch: true, viewport: { width: 390, height: 844 } };
+    const a = await openApp(browser, 'Anna', 0, phone), b = await openApp(browser, 'Ben', 3);
+    await pair(a, b, turboBo3);
+    await a.page.click('#os-start');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    await a.page.click('#menubtn');
+    await a.page.click('#p-settings');
+    await a.page.click('#settings-tab-input');
+    const arrange = a.page.locator('#settings-arrange');
+    await expect(arrange).toHaveAttribute('aria-disabled', 'false');
+    await arrange.click();
+    await expect(a.page.locator('#m-touch')).toBeVisible();
+    await a.page.goBack();
+    await expect(a.page.locator('#m-touch')).toBeHidden();
+    await expect(arrange).toBeFocused();
+    await arrange.click();
+    await a.page.click('#te-done');
+    await expect(arrange).toBeFocused();
+    await expect.poll(() => phase(a.page)).toBe('paused-local');
+    await a.page.click('#m-settings-back');
+    await a.page.click('#p-resume');
+    for (const p of [a.page, b.page]) await expect.poll(() => phase(p)).toBe('playing');
+    expect([...a.errors, ...b.errors]).toEqual([]);
+  });
+
   test('272 Settings reopen consumes the normal deadline and timeout dismisses the editor exactly once', async ({ browser }) => {
     const [a, b] = await pauseMatch(browser, 'code');
     const before = await Promise.all([a.page, b.page].map(storedResult));
