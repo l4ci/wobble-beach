@@ -129,23 +129,28 @@ describe('claimQuest on a live profile', () => {
   });
 });
 
-// #3256: the bonus of a live profile, and every end of a claim without a booking, against a scripted server.
-describe('claim of the daily bonus on a live profile', () => {
+// #3256, #3320: a bonus of a live profile, and every end of a claim without a booking, against a scripted server.
+describe.each([['daily', 30], ['weekly', 200]] as const)('claim of the %s bonus on a live profile', (kind, gold) => {
   const board = (paid: boolean): QuestState => {
     const state = (statsBody(pid, 'UTC') as { quests: QuestState }).quests;
     const s = activateQuests(state, { profileId: pid, now: MONDAY, zone: 'UTC', inventory: { colors: [], items: [], balls: [] } }, { claim: true }).state;
-    for (const q of s.daily.quests) q.progress = q.target;
-    if (paid) s.daily.bonus = `quest:${pid}:daily:2026-11-16:Z`;
+    for (const q of s[kind].quests) {
+      q.progress = q.target;
+      // The codec wants one entry per counted day, colour or level.
+      if (q.typeId === 'W01') q.distinct = Array.from({ length: q.target }, (_, n) => `2026-11-${16 + n}`);
+      if (q.typeId === 'W02' || q.typeId === 'W03') q.distinct = ['0', '1', '2'].slice(0, q.target);
+    }
+    if (paid) s[kind].bonus = `quest:${questId}`;
     return s;
   };
-  const questId = `${pid}:daily:2026-11-16:Z`;
+  const questId = `${pid}:${kind}:2026-11-16:Z`;
   /** A server whose bonus another device may have taken; `claim` answers each claim request in turn. */
   async function scripted(claim: (() => Promise<{ status: number; body?: unknown }> | { status: number; body?: unknown })[]) {
     let paid = false, reads = 0, claims = 0;
     const api = {
       async send(route: { path: string }) {
         const answer = async () => {
-          if (route.path === ROUTES.accountEconomy.path) { reads++; return { status: 200, body: { live: true, gold: paid ? 30 : 0, xp: 0, owned: [], revision: paid ? 1 : 0, quests: board(paid) } }; }
+          if (route.path === ROUTES.accountEconomy.path) { reads++; return { status: 200, body: { live: true, gold: paid ? gold : 0, xp: 0, owned: [], revision: paid ? 1 : 0, quests: board(paid) } }; }
           if (route.path === ROUTES.questClaim.path) { claims++; paid = true; return claim.shift()!(); }
           return { status: 204, body: null };
         };
@@ -162,13 +167,13 @@ describe('claim of the daily bonus on a live profile', () => {
     return { economy, reads: () => reads, claims: () => claims };
   }
   const send = (x: Awaited<ReturnType<typeof scripted>>) => x.economy.command({ kind: 'quest', profileId: pid, questId });
-  const ok = () => ({ status: 200, body: { requestId: 'r1', profileId: pid, questId, gold: 30 } });
+  const ok = () => ({ status: 200, body: { requestId: 'r1', profileId: pid, questId, gold } });
   const refusal = (status: number, error: string) => () => ({ status, body: { error } });
-  const bonusOf = (x: Awaited<ReturnType<typeof scripted>>) => x.economy.quests(pid)!.daily.bonus;
+  const bonusOf = (x: Awaited<ReturnType<typeof scripted>>) => x.economy.quests(pid)![kind].bonus;
 
   it('ok: books, then shows the receipt of the server', async () => {
     const x = await scripted([ok]);
-    expect(await send(x)).toMatchObject({ kind: 'ok', reply: { gold: 30 } });
+    expect(await send(x)).toMatchObject({ kind: 'ok', reply: { gold } });
     expect(bonusOf(x)).toBe(`quest:${questId}`);
   });
   it.each(['claimed', 'unknown-quest'])('%s: reads the economy once, without another claim', async error => {

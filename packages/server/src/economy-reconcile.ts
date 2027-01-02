@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { AccountCollection } from '@wobble/shared';
-import { ACH_TIERS, achTierGold, dailyBonus, levelFor, levelRewards, parseQuestState, type QuestState } from '@wobble/shared/match';
+import { ACH_TIERS, achTierGold, levelFor, levelRewards, parseQuestState, rewardClaimable, rewardsOf, type QuestState } from '@wobble/shared/match';
 import { statsProfileIds } from './account-save-view';
 import { SERVER_ONLY_SOURCES, type LedgerSource } from './ledger';
 import { liveAccount } from './pg-read-fence';
@@ -76,11 +76,7 @@ export function clientValuesOf(collection: AccountCollection, profileId: string)
   const achClaims: Record<string, number> = {};
   if (record(stats.achClaims)) for (const [id, tier] of Object.entries(stats.achClaims)) if (Number.isInteger(tier) && (tier as number) > 0) achClaims[id] = tier as number;
   const claimedQuests: Record<string, number> = {}, quests = parseQuestState(stats.quests);
-  if (quests) for (const p of periodsOf(quests)) {
-    for (const q of p.quests) if (q.receipt) claimedQuests[q.id] = q.gold;
-    const bonus = dailyBonus(p);
-    if (bonus?.receipt) claimedQuests[bonus.id] = bonus.gold;
-  }
+  for (const r of quests ? periodsOf(quests).flatMap(rewardsOf) : []) if (r.receipt) claimedQuests[r.id] = r.gold;
   return {
     gold: num(stats.gold, 0), xp: num(stats.xp, 0), inventory, goldEarned: num(stats.goldEarned, 0), rewardLevel: Math.max(1, num(stats.rewardLevel, 1)),
     achClaims, claimedQuests,
@@ -109,11 +105,8 @@ export function reconcileProfile(f: ProfileFacts): ReconRow[] {
     inventory: new Set([...plain.filter(r => r.source === 'purchase' && r.itemId !== null).map(r => r.itemId!), ...levelItems].filter(i => !b.inventory.includes(i))).size,
   };
 
-  // The quests and daily bonuses (#3256) the server shows as finished and not claimed.
-  const unclaimed = new Set((f.quests ? periodsOf(f.quests) : []).flatMap(p => {
-    const bonus = dailyBonus(p);
-    return [...p.quests.filter(q => q.progress >= q.target && !q.receipt).map(q => q.id), ...(bonus?.claimable ? [bonus.id] : [])];
-  }));
+  // The quests and bonuses (#3256, #3320) the server shows as finished and not claimed; at time 0 an event quest counts also past its event.
+  const unclaimed = new Set((f.quests ? periodsOf(f.quests) : []).flatMap(rewardsOf).filter(r => rewardClaimable(r, 0)).map(r => r.id));
   let questGap = 0, achievementGap = 0;
   for (const [id, gold] of Object.entries(c.claimedQuests)) {
     if (b.questReceipts.includes(id) || f.receipts.has(`quest:${id}`)) continue;

@@ -4,7 +4,7 @@ import type { SaveResult } from '../storage/repository';
 import { parseQuestState } from '../storage/quest-codec';
 import { activateQuests, captureQuestMatch, claimQuest, settleQuestMatch } from '../profile/quest-model';
 import { calendarAt } from '../profile/quest-calendar';
-import { dailyBonus, questClaimable, questEventAt } from '../profile/quest-catalogue';
+import { questEventAt, rewardClaimable, rewardsOf, type QuestReward } from '../profile/quest-catalogue';
 import { applyAward } from '../profile/economy';
 import type { QuestInstance, QuestMatchCapture, QuestReduction } from '../config/quests';
 export type QuestSaveStatus = 'loading' | 'saving' | 'saved' | 'error' | 'unsupported';
@@ -66,27 +66,19 @@ interface Entry {
   readyIds: Set<string>;
   status: QuestSaveStatus;
   dirty: boolean;
-  pending: Map<string, Reward>;
+  pending: Map<string, QuestReward>;
   /** Quests of the current periods that reached their target since the last save and wait for their claim. */
-  ready: Map<string, Reward>;
+  ready: Map<string, QuestReward>;
   retained: Set<Participant>;
   retryTimer: (() => void) | null;
   tries: number;
 }
 const instances = (state: QuestState): QuestInstance[] => [state.daily, state.weekly, ...state.archived].flatMap(p => p.quests);
-/** What a claim pays and announces: a quest, or the daily bonus (#3256), which has no quest type. */
-type Reward = { id: string; gold: number; receipt?: string | undefined; typeId?: QuestTypeId };
 /** Every paid reward of a state, by its receipt. */
-const paid = (state: QuestState | undefined): Reward[] => {
-  const all: (Reward | null)[] = state ? [...instances(state), dailyBonus(state.daily)] : [];
-  return all.filter((r): r is Reward => !!r?.receipt);
-};
-const claimable = (state: QuestState, now: number): Reward[] => {
-  const bonus = dailyBonus(state.daily);
-  return [...[...state.daily.quests, ...state.weekly.quests].filter(q => questClaimable(q, now)), ...(bonus?.claimable ? [bonus] : [])];
-};
-/** The one shape of a quest announcement, for the local count and the server's state alike. */
-const questEvent = (kind: QuestCreditEvent['kind'], profileId: string, rewards: Reward[]): QuestCreditEvent => ({
+const paid = (state: QuestState | undefined): QuestReward[] => (state ? [state.daily, state.weekly, ...state.archived] : []).flatMap(rewardsOf).filter(r => r.receipt);
+const claimable = (state: QuestState, now: number): QuestReward[] => [state.daily, state.weekly].flatMap(rewardsOf).filter(r => rewardClaimable(r, now));
+/** The one shape of a quest announcement (a bonus has no quest type), for the local count and the server's state alike. */
+const questEvent = (kind: QuestCreditEvent['kind'], profileId: string, rewards: { id: string; gold: number; typeId?: QuestTypeId }[]): QuestCreditEvent => ({
   kind, profileId, gold: rewards.reduce((n, r) => n + r.gold, 0), instanceIds: rewards.map(r => r.id), typeIds: rewards.flatMap(r => r.typeId ?? []),
 });
 /** The client pays quest gold at the claim, never at completion (#1408). */
@@ -271,11 +263,11 @@ export function createQuestService(deps: QuestServiceDeps) {
     entry.status = 'saved';
     entry.tries = 0;
     entry.readyIds = new Set(entry.state ? instances(entry.state).map(q => q.id) : []);
-    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()].filter(r => 'claimable' in r || questClaimable(r as QuestInstance, deps.now()));
+    const newlyCredited = [...entry.pending.values()], newlyReady = [...entry.ready.values()].filter(r => rewardClaimable(r, deps.now()));
     entry.pending.clear();
     entry.ready.clear();
     releaseSettled(entry);
-    const announce = (kind: QuestCreditEvent['kind'], rewards: Reward[]): void => emit(questEvent(kind, entry.id, rewards));
+    const announce = (kind: QuestCreditEvent['kind'], rewards: QuestReward[]): void => emit(questEvent(kind, entry.id, rewards));
     // While the server owns the quests, its state announces them (`serverChanged`), not the local count.
     if (newlyReady.length && deps.server?.(entry.id) === undefined) announce('ready', newlyReady);
     if (newlyCredited.length) announce('credit', newlyCredited);

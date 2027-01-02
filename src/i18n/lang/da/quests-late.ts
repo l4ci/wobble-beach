@@ -63,6 +63,7 @@ export const daQuestsLate = {
   "quests.doneToday": "{done} af {total} i dag",
   "quests.bonus": "Bonus: {n} guld ekstra",
   "quests.bonusClaimAria": "Hent bonussen på {n} guld for alle dagsmissioner",
+  "quests.bonusClaimWeekAria": "Hent bonussen på {n} guld for alle ugemissioner",
   "quests.doneWeek": "{done} af {total} i denne uge",
   'quests.goal.D01': "Afslut en kamp",
   'quests.goal.D02': "Score point",
