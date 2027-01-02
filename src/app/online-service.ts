@@ -23,7 +23,7 @@ import { connectPeer, guestHandshake, hostHandshake } from '../net/connection';
 import { ConnectError, EventConnectError, HandshakeError } from '../net/connect-error';
 import type { HandshakeGuest, HandshakeHost, HandshakeResult } from '../net/handshake';
 import { summarizeConnectSuccess } from '../net/connect-diagnostics';
-import { eventAdmits, eventForWeek, isEventPlaylist, pickCustomRules, rankedModeOf, sameEventPlaylist, SIGNAL_IDLE_MS, type EventPlaylist, type RankedMode, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
+import { eventAdmits, isEventPlaylist, pickCustomRules, rankedModeOf, SIGNAL_IDLE_MS, type EventPlaylist, type RankedMode, type WeeklyEventDescriptor } from '@wobble/shared/protocol';
 import { eventRuleInputs } from '../config/weekly-event';
 import { bufferHello } from '../net/hello-inbox';
 import { connectSignaling } from '../net/signaling';
@@ -41,6 +41,7 @@ import { createCosmetics, type CosmeticsPorts, type InviteDeps } from './online/
 import { watchEarlyLink, type EarlyLink } from './online/early-link';
 import { createReconnect, type ReconnectPorts } from './online/reconnect';
 import { createEventSession } from './online/event-session';
+import { createRematch, type RematchPorts } from './online/rematch';
 import { createMatchSeat, type SeatLog, type SeatTimers, type TicketClient } from './online/match-ticket';
 import { declaredOf } from './online/declared';
 import { createSeatTickets, TICKET_DEADLINE_MS } from './online/seat-tickets';
@@ -273,12 +274,35 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       expectPlaylist: expect.playlist, ...(expect.rules ? { expectRules: expect.rules } : {}), ...(expect.hostLineUp ? { hostLineUp: true } : {}) });
   /** This page looks for the match of a closed one: for the server that match runs. */
   let returning = false;
+  /** What a rematch takes from the service (`online/rematch.ts`); it calls only while its attempt is the current one. */
+  const rematchPorts: RematchPorts = {
+    conn: match.conn, view: c, events, signal: () => signalLife,
+    freeLink(l) { match.disposeRunner(); profiles.get(l)?.reset(); },   // whichever way the match ended, the channel is the handshake's now
+    ticket: (rules, event) => c.policy.ticket !== 'none' && seatTickets.wanted() ? seatTickets.issue(rules, event) : null,
+    hostShake(l, rules, ticket, event) {
+      const invites = attempts.current().run(r => { r.ticket = ticket; return r.challengeRules === null; });
+      return hostShake(l, rules, ticket, event, invites);
+    },
+    guestShake(l, rules, event) {
+      const g = attempts.current(), own = g.run(r => ({ channel: r.inbox?.channel, viaLink: r.viaLink }));
+      return guestShake(g, own?.channel ?? l.channel, !!own?.viaLink, { rules, playlist: event });
+    },
+    begin(agreed) {
+      const g = attempts.current();
+      if (agreed.role === 'guest') begin(g, agreed.result, 1, agreed.link);
+      else {
+        if (!g.run(r => r.challengeRules)) countLinkJoin(agreed.shake);
+        if (!startHost(g, agreed.result, agreed.shake, agreed.link)) return;
+      }
+      d.rematchStarted?.();
+    },
+  };
   const { attempts, signalLife } = createOnlineSession({
     connect: () => d.net.connectSignaling(d.signalUrl),
     isHost: () => c.role === 'host',
     running: () => returning || isLive(o.phase),
     ...(FRIENDS_CAN_WATCH ? { spectators: () => chosen() } : {}),
-    freshParts: () => ({ event: events.fresh(), ranked: seatTickets.rankedWait() }),
+    freshParts: () => { const event = events.fresh(); return { event, ranked: seatTickets.rankedWait(), rematch: createRematch(rematchPorts, event) }; },
     setLink: up => match.setLink(up),
     peerAsks: () => prepareLink(attempts.current()),
     socketLost: () => checkPath(attempts.current()),
@@ -519,11 +543,11 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     g.run(r => {
       r.event.clear();
       r.report = null;
-      // The handshake is over; its listener would swallow the hello of the next one.
+      // The handshake is over, of the first match or a rematch; its listener would swallow the hello of the next one.
       r.hs?.shake.close(); r.hs = null;
       r.inbox?.clear();
+      r.rematch.began();
     });
-    match.conn.apply({ type: 'rematchAsked', asked: false });
     if (linkedAfterMs != null) reportOpenLink(l, linkedAfterMs, d.signalUrl); // never awaited: the start below does not wait for it
     stopSearchTicker();
     quick.stopSearch(); quick.clearAccepts(); quick.clearWatchdog(); quick.clearAlternatives();
@@ -885,39 +909,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
       startHost(g, s.result, s.host, s.link);
     },
     rematch(playlist) {
-      if (!c.policy.rematch) return;   // one pairing, one ticket: Ranked offers no rematch
-      const g = attempts.current();
-      const l = g.run(r => (r.linkState === 'up' ? r.link : null));
-      if (!l || o.phase !== 'ended' || c.rematch.mine || c.error) return;
-      match.conn.apply({ type: 'rematchAsked', asked: true });
-      const token = g.run(r => ++r.rematchToken);
-      match.disposeRunner();   // whichever way the match ended, the channel is the handshake's now
-      profiles.get(l)?.reset();
-      if (!o.playlist) {
-        if (playlist) { match.conn.apply({ type: 'rematchFailed', error: 'event-unavailable' }); return; }
-        askRematch(g, l); return;
-      }
-      const desired = playlist ?? o.playlist;
-      const expected = isEventPlaylist(desired) ? eventForWeek(desired.weekId) : null;
-      if (!expected || !eventAdmits(expected, 'rematch', events.now())) { match.conn.apply({ type: 'rematchFailed', error: 'event-expired' }); return; }
-      g.run(r => r.event.arm(expected, 'rematch', () => {
-        if (!g.isCurrent() || g.run(r => r.rematchToken) !== token || o.phase !== 'ended') return;
-        g.run(r => { r.rematchToken++; r.hs?.shake.close(); r.hs = null; });
-        match.conn.apply({ type: 'rematchAsked', asked: false });
-      }));
-      void events.current().then(async current => {
-        if (!g.isCurrent() || g.run(r => r.rematchToken) !== token) return;
-        if (!sameEventPlaylist(expected, current)) throw new EventConnectError('event-expired');
-        const sig = signal.current();
-        if (!sig) throw new EventConnectError('event-unavailable');
-        if (!sameEventPlaylist(signal.playlist ?? room(g), expected)) {
-          announceMatch();
-          const renewed = await events.renewal(sig, expected, c.role === 'host');
-          if (!g.isCurrent() || g.run(r => r.rematchToken) !== token) return;
-          g.run(r => r.event.setRoom(renewed));
-        }
-        askRematch(g, l, expected);
-      }).catch(error => g.run(r => { if (r.rematchToken === token) { match.conn.apply({ type: 'rematchFailed', error: failureOf(error) }); } }));
+      if (o.phase !== 'ended') return;
+      // A new match takes the numbers of the moves that are active now (#3065); the guest gets them with the rules.
+      const rules = typeof o.rules.moves === 'object' && !o.rules.team ? { ...o.rules, moves: playtestRules(S).moves } : o.rules;
+      attempts.current().run(r => { if (r.linkState === 'up' && r.link) r.rematch.ask({ link: r.link, rules, event: o.playlist }, playlist); });
     },
     recordReplay() {
       if (!d.replay || isPlaytest(S) || !o.runner || recordedRunner === o.runner || o.phase !== 'ended' || o.endReason !== 'over') return;
@@ -951,35 +946,4 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     },
   };
   return api;
-  /** The rematch handshake on a link that is up. Call only while `g` is current. */
-  function askRematch(g: OnlineAttempt, l: PeerLink, event?: WeeklyEventDescriptor): void {
-    const token = g.run(r => r.rematchToken);
-    const current = () => g.isCurrent() && g.run(r => r.rematchToken) === token;
-    // A new match takes the numbers of the moves that are active now (#3065); the guest gets them with the rules.
-    const rules = event ? eventRuleInputs(event, 'online') : typeof o.rules.moves === 'object' && !o.rules.team ? { ...o.rules, moves: playtestRules(S).moves } : o.rules;
-    if (c.role === 'host') {
-      // Every rematch is a new match on a new ticket (#1329).
-      const hostRematch = (ticket: MatchTicket | null) => g.run(r => {
-        if (!current()) return;
-        r.ticket = ticket;
-        const host = hostShake(l, rules, ticket, event, r.challengeRules === null);
-        r.hs = { role: 'host', shake: host };
-        // The guest answers the hello only once it asked for the rematch too, so a result means both asked.
-        void host.result.then(result => {
-          if (!current()) return;
-          if (!g.run(r => r.challengeRules)) countLinkJoin(host);
-          if (startHost(g, result, host, l)) d.rematchStarted?.();
-        }, e => { if (current()) { match.conn.apply({ type: 'rematchFailed', error: failureOf(e) }); } });
-      });
-      if (c.policy.ticket !== 'none' && seatTickets.wanted()) void seatTickets.issue(rules, event).then(hostRematch); else hostRematch(null);
-    }
-    g.run(r => {
-      if (c.role !== 'host') {
-        const guest = guestShake(g, r.inbox?.channel ?? l.channel, r.viaLink, { rules, playlist: event });
-        r.hs = { role: 'guest', shake: guest };
-        void guest.preview.catch(e => { if (current()) { match.conn.apply({ type: 'rematchFailed', error: failureOf(e) }); } });
-        void guest.started.then(result => { if (current()) { begin(g, result, 1, l); d.rematchStarted?.(); } }, () => {});
-      }
-    });
-  }
 }
