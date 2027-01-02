@@ -13,6 +13,8 @@ import { BOOT_TIMEOUT_MS } from './wait-for-state';
 
 // #2976: a run from its address: a match, the cards, the bonus in the next match, and the result after a loss.
 
+/** A weekend doubles the gold; the tests that count it run on a weekday. */
+const WEEKDAY = new Date('2026-11-18T12:00:00Z');
 async function boot(page: Page, path = '/play/bonus-run', screen = '#m-bonus-run', build = 'dist', preset = PRESETS.player): Promise<void> {
   await seedPage(page, { preset }, ({ settings }) => {
     localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), ...settings }));
@@ -36,6 +38,7 @@ async function finish(page: Page, winner: 'me' | 'rival'): Promise<void> {
 }
 
 test('@desktop @mobile a win leads to three cards, the taken bonus counts in the next match, a loss ends the run', async ({ page }) => {
+  await page.clock.setFixedTime(WEEKDAY);
   const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
   await boot(page);
   await expect(page.locator('.br-ladder canvas[data-ready]')).toHaveCount(10);
@@ -311,6 +314,7 @@ test('@desktop @mobile from the tile through a run: one card shows it at home, a
 });
 
 test('@desktop @mobile when no bonus is left a gold card waits over a reload and is paid once, by the lost match and not by its repeat (#3093)', async ({ page }) => {
+  await page.clock.setFixedTime(WEEKDAY);
   const errors = collectPageErrors(page), card = page.locator('#m-bonus-run'), go = page.locator('#br-go');
   const gold = () => page.evaluate(() => { const s = window.__wbDebug!.session(); return s.stats[s.profile!.id]!.gold; });
   await boot(page);

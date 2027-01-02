@@ -101,6 +101,13 @@ test.describe('main menu reroll targets @desktop', () => {
     await clickScene(page, await menuBallPoint(page));
     expect((await stored(page)).ball, 'flag off: nothing changes').toBe(before);
   });
+  test('the figure button whose code does not load stays away, and the bar still opens the wardrobe', async ({ page }) => {
+    await page.route(/\/assets\/home-figure-[^/]*\.js$/, route => route.abort());
+    await boot(page);
+    await expect(page.locator('#m-figure')).toBeHidden();
+    await page.click('#m-inv1');
+    await expect(page.locator('#m-inventory')).toBeVisible();
+  });
   test('the pencil and Enter open the wardrobe without a new colour; sideways a quick second tap keeps it open', async ({ page }) => {
     await boot(page, { colorRandom: true });
     await page.setViewportSize({ width: 844, height: 390 });

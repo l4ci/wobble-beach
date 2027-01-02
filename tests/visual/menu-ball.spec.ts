@@ -156,7 +156,9 @@ for (const [width, height] of [[1280, 800], [393, 851]]) {
     const ballPoint = { x: Math.max(1, Math.min(width - 1, ball.x)), y: Math.max(1, Math.min(height - 1, ball.y)) };
     expect(Math.hypot(ballPoint.x - ball.x, ballPoint.y - ball.y), 'visible click lies inside the painted ball').toBeLessThan(ball.radius);
     const nodes = () => page.evaluate(() => (window as unknown as { __groundSoundNodes: number }).__groundSoundNodes);
-    for (const point of [wobble, ballPoint]) {
+    // The figure is a button to the wardrobe (#3262), so a click on it never reaches the ground.
+    expect(await page.evaluate(p => document.elementFromPoint(p.x, p.y)?.closest('button')?.id, wobble), 'the figure is its own button').toBe('m-figure');
+    for (const point of [ballPoint]) {
       expect(await page.evaluate(p => {
         const target = document.elementFromPoint(p.x, p.y);
         return { present: !!target, control: !!target?.closest('button, input, select, .cardwrap, .modebtn, .slot, .chip, .pfchip') };

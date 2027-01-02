@@ -42,8 +42,9 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   const press = (selector: string) => info.project.use.hasTouch ? page.tap(selector) : page.click(selector);
   await boot(page, lazy);
   const home = (await camera(page)).cur;
-  // The PLAY panel covers the lower part of the home (#3084): the scene moves up, with the same zoom and centre.
-  const over = menu.id === 'm-sub', open = over ? { ...home, ay: expect.any(Number) } : home;
+  // The PLAY panel covers the lower part of the home (#3084): the scene moves up, with the same centre. Above the panel of a short phone
+  // there is a little less room than on the home, so the figure may be up to 5% smaller there, never larger (#3253).
+  const over = menu.id === 'm-sub', open = over ? { ...home, ay: expect.any(Number), zoom: expect.any(Number) } : home;
   await page.locator(menu.button).focus();
   await page.keyboard.press('Enter');
   if (menu.row) { await expect(page.locator(menu.row)).toBeFocused(); await page.keyboard.press('Enter'); }
@@ -51,7 +52,12 @@ for (const lazy of [false, true]) for (const menu of MENUS) test(`${menu.name} $
   expect((await camera(page)).to, 'opening target').toEqual(open);
   await settle(page);
   expect((await camera(page)).cur, 'open').toEqual(open);
-  if (over) expect((await camera(page)).cur.ay, 'the scene stands above the panel').toBeLessThan(home.ay);
+  if (over) {
+    const { ay, zoom } = (await camera(page)).cur;
+    expect(ay, 'the scene stands above the panel').toBeLessThan(home.ay);
+    expect(zoom, 'the figure does not grow').toBeLessThanOrEqual(home.zoom);
+    expect(zoom, 'the figure keeps its size').toBeGreaterThanOrEqual(0.95 * home.zoom);
+  }
   const path = menu.path || new URL(page.url()).hash.slice(1);
   await press(menu.back);
   await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
