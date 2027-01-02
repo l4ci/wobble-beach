@@ -153,7 +153,8 @@ export function createPushFlow(d: PushFlowDeps): PushFlow {
       case 'tournament': d.openTournament(next.room); return;
       // The room of this player is already on screen, or the return to it is offered by the game itself.
       case 'ready': if (!d.online() && !goBack('tap')) d.openLobby(); return;
-      case 'invite': d.loadFriends(); invite = { until: d.now() + INVITE_WATCH_MS, since: null };
+      case 'invite': d.loadFriends(); invite = { until: d.now() + INVITE_WATCH_MS, since: null }; return;
+      default: next satisfies never;   // a new place needs its case here
     }
   }
   function watch(): void {

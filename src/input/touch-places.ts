@@ -1,5 +1,6 @@
-import { pickTarget, placeCentre, screenShape, tooClose, type Screen, type Target, type TouchControl, type TouchLayout, type TouchPlace } from '../config/touch-layout';
+import { pickTarget, screenShape, TOUCH_CONTROLS, type Screen, type Target, type TouchControl, type TouchLayout, type TouchPlace } from '../config/touch-layout';
 import { usesSource } from './devices';
+import { controlsIn, covers, putPlace, TOUCH_TABLE } from './touch-controls';
 import type { InputHost, TouchOwner, TouchPlaces } from './types';
 
 /** The safe areas in CSS px; a probe, because `env()` has no script API. */
@@ -25,70 +26,60 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
    * The box a control has, or will have: a hidden one gets its classes for the moment of measuring. So a tap counts
    * before the first frame showed the control (the start hint), and size and place need no second copy of the styles.
    */
-  function boxOf(id: string): DOMRect | undefined {
-    const el = document.getElementById(id);
+  function boxOf(element: string, look: readonly string[] = [], other: readonly string[] = []): DOMRect | undefined {
+    const el = document.getElementById(element);
     if (!el) return undefined;
-    const shown: Record<string, boolean> = id === 'stick' ? { idle: true, fixed: true, 'tj-stick': cross(), 'tj-cross': cross() } : id === 'jumpbtn' ? { idle: true } : {};
-    const changed = Object.keys(shown).filter(name => el.classList.contains(name) !== shown[name]);
-    for (const name of changed) el.classList.toggle(name, shown[name]);
+    const changed = [...new Set([...look, ...other])].filter(name => el.classList.contains(name) !== look.includes(name));
+    for (const name of changed) el.classList.toggle(name, look.includes(name));
     const box = el.getBoundingClientRect?.();
-    for (const name of changed) el.classList.toggle(name, !shown[name]);
+    for (const name of changed) el.classList.toggle(name, !look.includes(name));
     return box?.width ? box : undefined;
   }
-  function target(id: string, shape: Target<TouchOwner>['shape'], as: TouchOwner): Target<TouchOwner>[] {
-    const box = boxOf(id);
-    return box ? [{ as, shape, box }] : [];
+  /** Stick and cross share an element, so each also takes off the classes of the other. */
+  function boxOfControl(control: TouchControl): DOMRect | undefined {
+    const { element, look } = TOUCH_TABLE[control];
+    return boxOf(element, look, TOUCH_CONTROLS.flatMap(c => TOUCH_TABLE[c].element === element ? TOUCH_TABLE[c].look : []));
+  }
+  function targets<T>(as: (control: TouchControl) => T): Target<T>[] {
+    return controls().flatMap(control => {
+      const box = boxOfControl(control);
+      return box ? [{ as: as(control), shape: TOUCH_TABLE[control].shape, box }] : [];
+    });
   }
 
   let applied = '', appliedLayout: TouchLayout | undefined;
   // A half turn changes the safe areas and resizes nothing.
   for (const type of ['resize', 'orientationchange']) addEventListener(type, () => { applied = ''; });
 
-  /** The controls of this mode that can have a place of their own, with the element that draws each. The cross has no jump button. */
-  const controls = (): [TouchControl, string][] => [[cross() ? 'cross' : 'stick', 'stick'], ...(cross() ? [] : [['jump', 'jumpbtn'] as [TouchControl, string]]), ['crouch', 'crouchbtn'], ['react', 'react-btn']];
+  /** The crouch button is allowed and shown by `moves.ts`, the reaction button by its `hidden`: their boxes say it. */
+  const controls = (): TouchControl[] => controlsIn({ cross: cross(), crouch: true, react: true, tilt: usesSource(host.env, 0, 'tilt') });
   /** Which of them are drawn: a control that appears may stand where a saved one is. */
-  const drawn = (): string => {
-    const has = (id: string, name: string): string => document.getElementById(id)?.classList.contains(name) ? '1' : '0';
-    return has('stick', 'idle') + has('jumpbtn', 'idle') + has('crouchbtn', 'show') + (document.getElementById('react-btn')?.hidden ? '0' : '1');
-  };
+  const drawn = (): string => TOUCH_CONTROLS.map(c => {
+    const { element, drawnBy } = TOUCH_TABLE[c], el = document.getElementById(element);
+    return el?.hidden || (drawnBy && !el?.classList.contains(drawnBy)) ? '0' : '1';
+  }).join('');
 
-  function put(id: string, control: TouchControl, place: TouchPlace | undefined, screen: () => Screen): void {
-    const el = document.getElementById(id);
-    el?.classList.toggle('tp-placed', !!place);
-    if (!el || !place) return;
-    const c = placeCentre(control, place, screen());
-    el.style.setProperty('--tp-x', `${c.x}px`); el.style.setProperty('--tp-y', `${c.y}px`);
-    el.style.setProperty('--tp-k', `${place.s / 100}`); el.style.setProperty('--tp-o', `${place.o / 100}`);
-  }
-
-  /** Whether a placed control covers another one or the Menu button, as they are drawn now. */
-  function covered(placed: ReadonlySet<string>): boolean {
-    const all = [...controls().map(([control, id]) => ({ id, shape: control === 'cross' ? 'cross' as const : 'capsule' as const })), { id: 'menubtn', shape: 'capsule' as const }]
-      .flatMap(({ id, shape }) => {
-        const box = boxOf(id);
-        return box ? [{ id, shape, box }] : [];
-      });
-    return all.some((a, i) => all.slice(i + 1).some(b => (placed.has(a.id) || placed.has(b.id)) && tooClose(a, b)));
+  function put(control: TouchControl, place: TouchPlace | undefined, screen: () => Screen): void {
+    const el = document.getElementById(TOUCH_TABLE[control].element);
+    if (el) putPlace(el, control, place, screen);
   }
 
   function apply(layout: TouchLayout | undefined): void {
     const w = innerWidth, h = innerHeight, places = layout?.[screenShape(w, h)];
     let held: Screen | null = null;
     const screen = (): Screen => held ??= { w, h, inset: readInsets() };
-    const placed = new Set<string>();
-    if (cross()) put('jumpbtn', 'jump', undefined, screen);
-    for (const [control, id] of controls()) {
-      put(id, control, places?.[control], screen);
-      if (places?.[control]) placed.add(id);
-    }
+    const listed = controls(), used = new Set(listed.map(c => TOUCH_TABLE[c].element));
+    for (const control of TOUCH_CONTROLS) if (!used.has(TOUCH_TABLE[control].element)) put(control, undefined, screen);
+    for (const control of listed) put(control, places?.[control], screen);
+    const placed = new Set(listed.filter(c => places?.[c]));
     // A smaller window can push two saved places together: this window shows the standard places, the saved data stays.
-    if (placed.size && covered(placed)) {
-      for (const [control, id] of controls()) put(id, control, undefined, screen);
+    if (placed.size && covers(targets(c => c), boxOf('menubtn'), placed)) {
+      for (const control of listed) put(control, undefined, screen);
       placed.clear();
     }
     const root = document.documentElement?.classList;
-    root?.toggle('tp-own-move', placed.has('stick'));
-    root?.toggle('tp-own-jump', placed.has('jumpbtn'));
+    root?.toggle('tp-own-move', placed.has('stick') || placed.has('cross'));
+    root?.toggle('tp-own-jump', placed.has('jump'));
   }
 
   function sync(): void {
@@ -104,10 +95,7 @@ export function createTouchPlaces(host: InputHost): TouchPlaces {
   function owner(x: number, y: number): TouchOwner | null | undefined {
     if (!active()) return undefined;
     sync();   // the saved places stand before the first frame too
-    return pickTarget(x, y, [
-      ...(cross() ? target('stick', 'cross', 'move') : [...target('stick', 'capsule', 'move'), ...target('jumpbtn', 'capsule', 'jump')]),
-      ...target('crouchbtn', 'capsule', 'crouch'), ...target('react-btn', 'capsule', 'react'),
-    ]);
+    return pickTarget(x, y, targets(c => TOUCH_TABLE[c].owner));
   }
 
   return {
