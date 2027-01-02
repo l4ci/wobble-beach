@@ -5,9 +5,9 @@ import type { LineUp, Seat, TeamControl } from '../../../src/ui/screens/team-set
 import { cardRoot, screenSrc as src } from '../case-setup';
 import { cur, serviceModel, setCurrent } from '../net-fixture';
 import { until } from '../acts';
+import { matchLengthLabel } from '../../../src/ui/components/rule-names';
 import { diffKey } from '../../../src/ui/text-keys';
 import { TEAM_ROOM } from '../../../src/config/match-policy';
-import { MOVES_STANDARD } from '../../../src/config/moves';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../../../src/config/net';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 import { onlineTeam, type TeamPlace } from '../../../src/config/team';
@@ -30,17 +30,24 @@ const act = (state: string) => (): void => { if (!show) throw new Error('No team
 
 const setupCase: LibraryCase = {
   ...decl('team-setup'), title: 'Two against two · Set-up', group: 'Screens', owners: ['m-team'],
-  description: 'Four wobbles on the court; a tap on a place changes who plays there (#3000). States: one person and three bots, two people on one side, two on opposite sides, four people, a name of two words, a name of 18 characters, and the choice for one place. View fixture with two gamepads: no match starts.',
+  description: 'Four wobbles on the court; a tap on a place changes who plays there (#3000). States: one person and three bots, two people on one side, two on opposite sides, four people, a name of two words, a name of 18 characters, the choice for one place, and the open rules: the standard ones, Custom ones and their last tab (#3338). View fixture with two gamepads: no match starts.',
   sources: [src('team-setup.ts', 'mountTeamSetup', '#m-team')], obligations: ['The rules of the line-up are covered by tests/unit/ui/team-setup-model.test.ts.'], capabilities: 'Real screen factory; controlled team port.',
   expectations: [
     { state: 'solo', selector: '.tm-place.me .tm-plate small i', text: () => `(${t('menu.you')})`, act: act('solo') },
-    { state: 'solo', selector: '.tm-level b', text: key('menu.setup.bot') },
+    { state: 'solo', selector: '#tm-l-diff', text: key('menu.setup.bot') },
+    { state: 'solo', selector: '#tm-m-rules-head[aria-expanded="false"] #tm-m-rules-sub', text: () => [matchLengthLabel(3), t('menu.setup.speedNormal')].join(' · ') },
     { state: 'together', selector: '[data-place="0"] .tm-plate b', text: key('menu.playerN', { n: 2 }), act: act('together') },
     { state: 'against', selector: '[data-place="1"] .tm-plate b', text: key('menu.playerN', { n: 2 }), act: act('against') },
-    { state: 'four', selector: '[data-place="3"] .tm-plate b', text: key('menu.playerN', { n: 3 }), absent: '.tm-level:not([hidden])', act: act('four') },
+    { state: 'four', selector: '[data-place="3"] .tm-plate b', text: key('menu.playerN', { n: 3 }), absent: '#tm-r-diff:not([hidden])', act: act('four') },
     { state: 'longer-name', selector: '.tm-place.me .tm-plate b', text: () => 'Captain Crab', act: act('longer-name') },
     { state: 'long-name', selector: '.tm-place.me .tm-plate small i', text: () => `(${t('menu.you')})`, act: act('long-name') },
     { state: 'choosing', selector: '#tm-pop:not([hidden]) h1', text: () => 'Mika', act: act('choosing') },
+    { state: 'rules', selector: '#tm-m-rules-head[aria-expanded="true"]', act: act('rules') },
+    { state: 'rules', selector: '#tm-r-sets:not([hidden]) #tm-l-sets', text: key('menu.setup.sets') },
+    { state: 'rules', selector: '#tm-r-speed:not([hidden]) #tm-l-speed', text: key('menu.setup.speed') },
+    { state: 'custom', selector: '#rules-tm-cu-:not([hidden]) #l-tm-cu-points', text: key('menu.setup.points'), absent: '#tm-r-sets:not([hidden])', act: act('custom') },
+    { state: 'custom', selector: '#reset-tm-cu-:not([hidden])', role: 'button' },
+    { state: 'custom-special', selector: '#panel-tm-cu-special:not([hidden]) #l-tm-cu-time', text: key('menu.setup.time'), act: act('custom-special') },
   ],
   mount: async (fixture: FixtureContext) => {
     const [{ mountTeamSetup }, { hasFine }, svc] = await Promise.all([import('../../../src/ui/screens/team-setup'), import('../../../src/ui/device'), serviceModel(fixture, { account: 'signed-in', profile: true, board: {} })]);
@@ -58,6 +65,12 @@ const setupCase: LibraryCase = {
       if (!document.getElementById('tm-pop')!.hidden) document.getElementById('tm-pop-close')!.click();
       name = { 'longer-name': 'Captain Crab', 'long-name': 'Maximiliane Sonnen' }[state] ?? 'Mika';
       handle.showLineUp([...(all[state] ?? all.solo!)] as unknown as LineUp);
+      const { custom } = svc.ctx.session, special = state === 'custom-special', open = ['rules', 'custom', 'custom-special'].includes(state), head = document.getElementById('tm-m-rules-head')!;
+      custom.on = special || state === 'custom';
+      if (custom.on) Object.assign(custom, { points: 21, arena: 3, time: 90 });
+      handle.render();
+      if (open !== (head.getAttribute('aria-expanded') === 'true')) head.click();
+      if (custom.on) document.getElementById(`tab-tm-cu-${special ? 'special' : 'basic'}`)!.click();
       if (state === 'choosing') document.querySelector<HTMLElement>('.tm-place.me')!.click();
     };
     show('solo');
@@ -70,7 +83,7 @@ const looks = [{ name: 'Mika', color: 'Blau', skin: { id: 'bumps', parts: ['cowb
 const room = (conn: Record<string, unknown>, seats: [TeamPlace, TeamPlace] = [2, 1], names = ['Mika', 'Bo']) => async (): Promise<void> => {
   const { online, render } = cur();
   document.getElementById('os-pop-close')?.click();
-  Object.assign(online, { cosmetics: looks.map((l, i) => ({ ...l, name: names[i] })), rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(TEAM_VERSION, { seats, level: 1 }) } });
+  Object.assign(online, { cosmetics: looks.map((l, i) => ({ ...l, name: names[i] })), rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, team: onlineTeam(TEAM_VERSION, { seats, level: 1 }) } });
   Object.assign(online.conn, { role: 'host', code: CODE, error: null, quick: false, privateRoom: false, policy: TEAM_ROOM }, conn);
   render();
   await until('#os-team .tm-court'); await until('#os-code');

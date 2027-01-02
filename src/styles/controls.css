@@ -226,8 +226,8 @@
 .custom-rule-controls[hidden],.custom-rule-controls [role=tabpanel][hidden]{display:none}
 /* Two lines in a rule strip fit its 40px; on the narrowest phones less side padding keeps every language to two.
    There the options start from their longest word, so a word breaks only when the strip has no room for it. */
-:is(.rule-set,.custom-rule-controls,#m-game) .strip-opt{padding-block:0}
-@container app-viewport (max-width:360px){:is(.rule-set,.custom-rule-controls,#m-game) .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word} :is(.rule-set,.custom-rule-controls,#m-game) .strip-opt:first-child:nth-last-child(3){flex-grow:0}}
+:is(.rule-set,.custom-rule-controls,#m-game,.tm-rules) .strip-opt{padding-block:0}
+@container app-viewport (max-width:360px){:is(.rule-set,.custom-rule-controls,#m-game,.tm-rules) .strip-opt{flex-basis:min-content;padding-inline:4px;overflow-wrap:break-word} :is(.rule-set,.custom-rule-controls,#m-game,.tm-rules) .strip-opt:first-child:nth-last-child(3){flex-grow:0}}
 .strip.locked{opacity:.6;pointer-events:none;box-shadow:none}
 /* A name that finds no room in the bar moves to a second line and is never cut (#2986). */
   @media(max-width:359px){.tabrow [role=tab]{padding-inline:3px}}

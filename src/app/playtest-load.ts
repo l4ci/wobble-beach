@@ -1,11 +1,10 @@
 import { isPlaytest } from '../game/playtest';
 import type { Session } from '../game/state';
-import { teamMatch } from '../game/team-match';
 import type { InputApi } from '../input/types';
 import { createCodeLoader } from '../ui/late-code';
 
-/** Whether the selected match has the moves: the first loader installs their controls for both kinds (#3000). */
-export const movesOn = (session: Session) => (): boolean => isPlaytest(session) || teamMatch(session) !== null;
+/** Whether the selected match has the moves. The first loader installs their controls, for two against two as well (#3000). */
+export const movesOn = (session: Session) => (): boolean => isPlaytest(session);
 
 const playtest = createCodeLoader(() => import('./playtest'));
 

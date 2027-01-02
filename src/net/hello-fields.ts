@@ -1,6 +1,6 @@
 import { isBallId } from '../config/balls';
 import { DIFF } from '../config/difficulty';
-import { isMovesRules, MOVES_STANDARD, sameMoves } from '../config/moves';
+import { isMovesRules } from '../config/moves';
 import type { RuleInputs, TeamRules } from '../config/rules';
 import { onlineTeam, type TeamOnline } from '../config/team';
 import { TEAM_VERSION } from '../sim/tower-port';
@@ -28,10 +28,10 @@ export function parseRules(v: unknown): RuleInputs | null {
   if (!isObj(v) || v.mode !== 'online' || typeof v.turbo !== 'boolean' || (v.setsMode !== 1 && v.setsMode !== 3 && v.setsMode !== 5) || !isObj(v.custom) || v.run !== undefined) return null;
   if (v.moves !== undefined && !isMovesRules(v.moves)) return null;   // the playtest moves (#2982): a version this build plays, every number in its range (#3063)
   const custom = pickCustomRules(v.custom, false);
-  if (v.team !== undefined) {   // two against two (#3000) has one set of rules; anything else is refused, never played as one against one
+  if (v.team !== undefined) {   // two against two (#3000) has one set of rules, without the moves (#3338); anything else is refused, never played as one against one
     const team = parseTeam(v.team);
-    if (!team || !custom || custom.on || v.turbo || v.setsMode !== 1 || !isMovesRules(v.moves) || !sameMoves(v.moves, MOVES_STANDARD)) return null;
-    return { mode: 'online', turbo: false, setsMode: 1, custom, moves: MOVES_STANDARD, team };
+    if (!team || !custom || custom.on || v.turbo || v.setsMode !== 1 || v.moves !== undefined) return null;
+    return { mode: 'online', turbo: false, setsMode: 1, custom, team };
   }
   return custom && { mode: 'online', turbo: v.turbo, setsMode: v.setsMode, custom, ...(v.moves === undefined ? {} : { moves: typeof v.moves === 'object' ? { ...v.moves } : v.moves }) };
 }

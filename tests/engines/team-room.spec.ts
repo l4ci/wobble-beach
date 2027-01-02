@@ -10,7 +10,7 @@ test.afterEach(closeOpenedPages);
 const place = (page: Page, p: number) => page.locator(`#os-team [data-place="${p}"]`);
 const state = (page: Page) => page.evaluate(() => {
   const s = window.__wbDebug!.session(), o = s.online;
-  return { phase: window.__wbDebug!.online.phase, blobs: s.match.blobs.length, seats: o.rules.team?.online?.seats, level: o.rules.team?.online?.level, ticks: o.runner?.ticks ?? 0, end: o.endReason };
+  return { phase: window.__wbDebug!.online.phase, blobs: s.match.blobs.length, moves: s.match.blobs.some(b => b.mv), seats: o.rules.team?.online?.seats, level: o.rules.team?.online?.level, ticks: o.runner?.ticks ?? 0, end: o.endReason };
 });
 const xs = (page: Page) => page.evaluate(() => window.__wbDebug!.session().match.blobs.map(b => b.x));
 
@@ -43,7 +43,7 @@ test('two people choose their places in a room and play with two bots', async ({
   await expect(b.page.locator('#os-start')).toBeHidden();
 
   await a.page.locator('#os-start').click();
-  for (const { page } of [a, b]) await expect.poll(() => state(page), { timeout: 30_000 }).toMatchObject({ phase: 'playing', blobs: 4, seats: [0, 1], level: 2 });
+  for (const { page } of [a, b]) await expect.poll(() => state(page), { timeout: 30_000 }).toMatchObject({ phase: 'playing', blobs: 4, moves: false, seats: [0, 1], level: 2 });
   await expect.poll(async () => (await state(b.page)).ticks, { timeout: 30_000 }).toBeGreaterThan(120);
   const before = await xs(a.page);
   await b.page.keyboard.down('KeyD'); await a.page.keyboard.down('KeyD');

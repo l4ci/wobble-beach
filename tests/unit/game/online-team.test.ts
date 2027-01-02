@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { W } from '../../../src/config/constants';
-import { MOVES_STANDARD } from '../../../src/config/moves';
 import { TEAM_W } from '../../../src/config/tower';
 import { PAUSE_BUDGET_MS } from '../../../src/config/net';
 import { CUSTOM_DEFAULT, type TeamRules } from '../../../src/config/rules';
@@ -34,7 +33,7 @@ const LINE_UPS: [string, Seats][] = [['on one side', [0, 2]], ['on the right sid
 const IDLE: InputFrame = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
 const cos = (name: string, color: string, ball: Cosmetics['ball'] = 'ball:logo'): Cosmetics => ({ name, color, skin: { id: 'bumps', parts: [] }, ball, country: 'XX', level: null });
 const result = (seats: Seats): HandshakeResult => ({
-  rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD,
+  rules: { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT },
     team: { v: 1, bots: [0, 1, 2, 3].map(p => !(seats as number[]).includes(p)) as unknown as TeamRules['bots'], online: { seats, level: 0 } } },
   seed: 4242, daytime: 'noon', seasons: [], maxPredictionTicks: 8, delay: 3, cosmetics: [cos('Hanna', 'Orange'), cos('Gus', 'Orange')],
 });
@@ -42,7 +41,7 @@ const result = (seats: Seats): HandshakeResult => ({
 interface Peer { app: AppState; deps: TickDeps; recorded: number[]; play: boolean }
 const script = (side: number) => (t: number): InputFrame => {
   const right = (t + side * 37) % 90 < 45, jump = (t + side * 9) % 70 === 0;
-  return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump, jumpPressed: jump, ...((t + side) % 200 > 180 ? { crouch: true as const } : {}) };
+  return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump, jumpPressed: jump };
 };
 function peer(side: Side, link: FakeLink, hs: HandshakeResult, clock: { ms: number }, frames = script(side)): Peer {
   const app = createAppState({ createFxState, rng: seededRng(side + 1) }), recorded: number[] = [];

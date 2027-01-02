@@ -1544,7 +1544,7 @@ it('reads the path and the silence of the link in use, and neither without a lin
 });
 
 describe('a room for two against two (#3000)', () => {
-  const TEAM: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(1, { seats: [0, 1], level: 1 }) };
+  const TEAM: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, team: onlineTeam(1, { seats: [0, 1], level: 1 }) };
   const COS = { name: 'Hal', color: 'Blau', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo' as const, country: 'XX', level: null };
   const code = () => vi.fn(() => { installMoves(MOVES); installTeam(TEAM_CODE); return Promise.resolve(); });
   const make = (extra: Partial<OnlineDeps> = {}) => setup(undefined, undefined, undefined, undefined, { teamCode: code(), ...extra });

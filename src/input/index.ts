@@ -58,9 +58,9 @@ export function attachInput(rawHost: InputHost): InputApi {
   return {
     sample() { refresh(); const frames = sampleSources(sources); const pair = core.moves?.sample(frames) ?? frames; return team?.sample(pair) ?? pair; },
     installMoves(attach, on) { core.moves ??= attach(core, on); },
-    installTeam(create, seats) {
+    installTeam(create, seats, moves) {
       if (team) return;
-      team = create({ seats, bindings: host.bindings, pads, padLost: () => { if (!host.menuOpen()) host.pauseGame(); } });
+      team = create({ seats, moves, bindings: host.bindings, pads, padLost: () => { if (!host.menuOpen()) host.pauseGame(); } });
       const onKey = (down: boolean) => (e: KeyboardEvent): void => { if (!host.menuOpen() && !(e.target as Element | null)?.closest?.('input,select,textarea,#app-controls') && team!.key(e.code, down)) e.preventDefault(); };
       addEventListener('keydown', onKey(true)); addEventListener('keyup', onKey(false)); addEventListener('blur', () => team!.clear());
     },

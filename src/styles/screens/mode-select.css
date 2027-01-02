@@ -37,7 +37,7 @@
   .mode-scene{position:static;flex:1 1 0;display:block;width:100%;min-height:0;object-fit:cover;touch-action:auto;pointer-events:none;border-bottom:2px solid var(--ink);background:var(--accent)}
   /* A name takes two lines at most; `data-fit` shrinks a longer translation, so it is never cut. */
   .modebtn .mode-name{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;box-sizing:border-box;max-width:100%;padding:7px 6px 5px;font:400 17px/1 "Luckiest Guy","Luckiest Guy Fallback",Impact,sans-serif;letter-spacing:.5px;text-align:center;text-wrap:balance;pointer-events:none}
-  :is(#mode-team,#mode-team-solo,#oc-team)>.mode-name{white-space:nowrap}
+  :is(#mode-team,#mode-team-solo,#oc-team,#play-pt-2v2)>.mode-name{white-space:nowrap}
   /* The one fact of a tile: the place on Ranked, the next opponent on Career. */
   .mode-tag{position:absolute;top:5px;right:5px;box-sizing:border-box;max-width:calc(100% - 10px);height:var(--badge-h);padding:0 8px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:#fff;font-weight:700;font-size:var(--badge-font);line-height:calc(var(--badge-h) - 4px);text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .mode-tag[hidden]{display:none}
@@ -47,8 +47,9 @@
   .mode-flag{position:absolute;top:-11px;left:4px;box-sizing:border-box;max-width:calc(100% - 8px);height:16px;padding:0 6px;overflow:hidden;border:2px solid var(--ink);border-radius:99px;background:var(--sun);color:var(--ink);font-weight:700;font-size:var(--text-smallest);line-height:12px;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .mode-flag[hidden]{display:none}
 
-  /* Playtest (#3330): three cards that start a match in one row, and under them a flat info card over the whole width. */
-  #mg-playtest{--cols:3;--info-h:40px;row-gap:8px}
+  /* Playtest (#3330): the cards that start a match in one row, and under them a flat info card over the whole width. */
+  #mg-playtest{--cols:4;--info-h:40px;row-gap:8px}
+  #mg-playtest:has(>#play-pt-quick[hidden]){--cols:3}
   #mg-playtest>.modebtn{height:calc(100% - var(--info-h) - 8px)}
   .movesinfo{display:flex;flex:0 0 100%;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;height:var(--info-h);min-width:0;margin:0;padding:0 10px;border:2px solid var(--o-fill);border-radius:10px;background:var(--panel-light);color:var(--ink);font:inherit;font-size:var(--text-small);line-height:1.15;text-align:left;cursor:pointer}
   @media (hover:hover){.movesinfo:hover{background:#fff}}
@@ -78,6 +79,10 @@
     #play-two-empty>.empty-state{display:flex;justify-content:center;gap:6px}
     #play-two-empty .empty-title,#play-two-empty .play-two-text{align-self:center}
     :is(#mg-online:not(:has(>#oc-ranked[hidden])),#mg-solo:not(:has(>#mode-career[hidden]))){--cols:3}
+    /* Four match cards stand two by two above a lower info card (#3338). */
+    #mg-playtest:has(>#play-pt-quick[hidden]){--cols:2}
+    #mg-playtest:not(:has(>#play-pt-quick[hidden])){--cols:2;--info-h:28px;row-gap:6px}
+    #mg-playtest:not(:has(>#play-pt-quick[hidden]))>.modebtn{height:calc((100% - var(--info-h) - 12px) / 2)}
   }
   /* Four tabs, while a playtest runs, stay in one row on the narrowest phones, so the panel keeps its height. */
   @media (max-width:389px){.play-board .tabrow:has(> :nth-child(4)) [role=tab]{padding-inline:4px;font-size:13px}}

@@ -23,7 +23,7 @@ const panel = (opts: PlayOptions = {}, account = SIGNED_IN) => {
     press: (tab: string) => { el.querySelectorAll('button[role="tab"]').find(b => b.getAttribute('data-tab') === tab)!.click(); },
   };
 };
-const tileOf = (tile: PlayTile) => ({ quick: 'oc-quick', ranked: 'oc-ranked', friend: 'oc-friend', cup: 'oc-cup', '2v2-room': 'oc-team', '2v2': 'mode-team', '2v2-solo': 'mode-team-solo', career: 'mode-career', run: 'mode-run', bot: 'bot', bots: 'bots', '2p': '2p', tournament: 'tournament', 'pt-bot': 'play-pt-bot', 'pt-quick': 'play-pt-quick', 'pt-friend': 'play-pt-friend', 'pt-moves': 'play-pt-moves' })[tile];
+const tileOf = (tile: PlayTile) => ({ quick: 'oc-quick', ranked: 'oc-ranked', friend: 'oc-friend', cup: 'oc-cup', '2v2-room': 'oc-team', '2v2': 'mode-team', '2v2-solo': 'mode-team-solo', career: 'mode-career', run: 'mode-run', bot: 'bot', bots: 'bots', '2p': '2p', tournament: 'tournament', 'pt-2v2': 'play-pt-2v2', 'pt-bot': 'play-pt-bot', 'pt-quick': 'play-pt-quick', 'pt-friend': 'play-pt-friend', 'pt-moves': 'play-pt-moves' })[tile];
 
 describe('the PLAY panel (#3084)', () => {
   it('has the tabs Online, Solo and Local, no heading, and one open tab (AC-2)', () => {
@@ -161,8 +161,8 @@ describe('the PLAY panel (#3084)', () => {
 
 describe('the Playtest tab of the PLAY panel (#3084)', () => {
   const shown = (p: ReturnType<typeof panel>) => p.$('mg-playtest').querySelectorAll('.modebtn,.movesinfo').filter(n => !n.hidden).map(n => n.id);
-  const ALL = ['play-pt-bot', 'play-pt-quick', 'play-pt-friend', 'play-pt-moves'];
-  it('is the last tab while a playtest runs, with three match cards and the info card below them (#3330)', () => {
+  const ALL = ['play-pt-bot', 'play-pt-2v2', 'play-pt-quick', 'play-pt-friend', 'play-pt-moves'];
+  it('is the last tab while a playtest runs, with four match cards and the info card below them (#3330)', () => {
     const p = panel({ playtest: { online: true } });
     expect(p.tabs().map(([id]) => id)).toEqual(['online', 'solo', 'two', 'playtest']);
     p.press('playtest');
@@ -177,20 +177,20 @@ describe('the Playtest tab of the PLAY panel (#3084)', () => {
   it('has the two online tiles only when the server pairs playtest players', async () => {
     const p = panel({ playtest: { online: false } });
     p.press('playtest'); await Promise.resolve();
-    expect(shown(p)).toEqual(['play-pt-bot', 'play-pt-moves']);
+    expect(shown(p)).toEqual(['play-pt-bot', 'play-pt-2v2', 'play-pt-moves']);
   });
   it('asks the server when the tab opens and not before, and shows the online tiles with the answer', async () => {
     const p = panel({ playtest: { online: null } });
     expect(p.playtest!.load).not.toHaveBeenCalled();
     p.press('playtest');
-    expect(shown(p)).toEqual(['play-pt-bot', 'play-pt-moves']);
+    expect(shown(p)).toEqual(['play-pt-bot', 'play-pt-2v2', 'play-pt-moves']);
     await vi.waitFor(() => { expect(shown(p)).toEqual(ALL); });
     expect(p.playtest!.load).toHaveBeenCalledOnce();
   });
   it('starts what the buttons of the playtest card start, the bot at the level chosen there', () => {
     const p = panel({ playtest: { online: true } }); p.press('playtest');
     for (const id of ALL) p.$(id).click();
-    expect(p.playtestCalls).toEqual(['bot 2', 'quick', 'friend']);
+    expect(p.playtestCalls).toEqual(['bot 2', 'team 2', 'quick', 'friend']);
     expect(p.openPlaytest).toHaveBeenCalledOnce();
   });
   it('closes the online tiles with their reason while the server cannot be reached', () => {

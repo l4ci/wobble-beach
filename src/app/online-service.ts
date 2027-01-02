@@ -81,7 +81,7 @@ export interface OnlineDeps {
   matchCode?(): Promise<unknown>;
   /** The moves of a playtest and their controls (#2982): only a match with them waits for this. */
   playtestCode?(): Promise<unknown>;
-  /** What a match of two against two needs (#3000), the moves included; only a room for one waits for this. */
+  /** What a match of two against two needs (#3000); only a room for one waits for this. */
   teamCode?(): Promise<unknown>;
   /** False keeps debug fixtures STUN-only even when signaling offers TURN. Default: true. */
   allowTurn?: boolean;
@@ -160,8 +160,8 @@ export interface OnlineDeps {
 
 /** A `leave` sent just before the link closes needs this long to get out; closing at once may drop it. */
 const LEAVE_GRACE_MS = 300;
-/** How long a guest or a returning page loads the moves of a playtest (#2982) before it gives up the match: the other player waits. */
-const MOVES_LOAD_MS = 10_000;
+/** How long a guest or a returning page loads the code of a playtest (#2982) or of two against two before it gives up the match: the other player waits. */
+const CODE_LOAD_MS = 10_000;
 
 /** `retryReach` is the app's (`app/online-reach.ts`): it reads the browser, which the service never does. */
 export interface OnlineService extends Omit<OnlineActions, 'retryReach'> {
@@ -232,8 +232,8 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   const peerPublicId = createPeerPublicId(tickets);
   /** The guest's ticket, before `welcome`: casual joins the host's (the join precedes `start`, the server bounds checkpoints from it), ranked takes the server's. A ranked hello that does not fit ends the pairing, never an unverified match. */
   async function admit(g: OnlineAttempt, preview: HandshakePreview): Promise<void> {
-    // The host can start right after the `welcome`, so the moves are here before it; without them there is no match.
-    if (preview.rules.moves !== undefined) await withinMs(movesFor(preview.rules), MOVES_LOAD_MS);
+    // The host can start right after the `welcome`, so the code of the match is here before it; without it there is no match.
+    if (needsCode(preview.rules)) await withinMs(codeFor(preview.rules), CODE_LOAD_MS);
     if (!g.isCurrent()) return;
     const ranked = g.run(r => { r.ticket = null; return r.ranked; }) ?? seatTickets.rankedWait();
     const t = await seatTickets.ticketFor({ ranked }, { kind: 'guest', policy: c.policy.ticket, preview });
@@ -358,8 +358,10 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** This side made a room for two against two (#3000): its rules, until the player begins something else. */
   let teamRoom: RuleInputs | null = null;
   const sought = (): RuleInputs => playtest ? playtestRules(S) : searchRules(c.rankedMode);
-  const movesFor = async (rules: RuleInputs): Promise<void> => {
-    if (rules.moves === undefined) return;
+  const needsCode = (rules: RuleInputs): boolean => rules.moves !== undefined || rules.team !== undefined;
+  /** Loads what only this kind of match needs: the four places (#3000) or the moves of a playtest. */
+  const codeFor = async (rules: RuleInputs): Promise<void> => {
+    if (!needsCode(rules)) return;
     const load = rules.team ? d.teamCode : d.playtestCode;
     if (!load) throw new HandshakeError('invalid');
     await load();
@@ -489,7 +491,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   /** Prepare the page certificate before opening signaling or starting the transport timer. */
   function withCertificate(g: OnlineAttempt, start: (servers: readonly IceServer[], certificate: RTCCertificate | undefined) => Promise<PeerLink>): Promise<PeerLink> {
     // The match code (#2088) and the skin parts (#2091) come before the transport: no peer meets this side before it can start.
-    const late = d.matchCode?.() ?? null, code = playtest || teamRoom ? Promise.all([late, movesFor(teamRoom ?? sought())]) : late, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
+    const late = d.matchCode?.() ?? null, code = playtest || teamRoom ? Promise.all([late, codeFor(teamRoom ?? sought())]) : late, parts = d.skinParts?.() ?? null, cert = d.net.certificate?.() ?? null;
     const until = code || parts ? Promise.all([code, parts, cert]).then(([, , c]) => c) : cert;
     return new Promise<PeerLink>((resolve, reject) => startGate(g.isCurrent)(until, {
       run: c => { try { resolve(start(signal.stun, c ?? undefined)); } catch (e) { reject(e); } },
@@ -569,13 +571,13 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
   }
   /** What the search for a match of a closed page works on; the search itself is late code (`online/come-back.ts`, #2964). */
   const comeBack = (run: ReturnSearch): Promise<boolean> => run({
-    attempts, clearAttempt, searching: on => { returning = on; }, isSearching: () => returning, ports: relinkPorts, conn: match.conn, holdSeat: signal.holdSeat, now: d.now, timers, play, movesFor: rules => withinMs(movesFor(rules), MOVES_LOAD_MS),
+    attempts, clearAttempt, searching: on => { returning = on; }, isSearching: () => returning, ports: relinkPorts, conn: match.conn, holdSeat: signal.holdSeat, now: d.now, timers, play, codeFor: rules => withinMs(codeFor(rules), CODE_LOAD_MS),
   });
   /** This side's stream for spectators (#2895): only what they may see of the match, never the room code, the invite token or the ticket. */
   const watchRules = (): WatchRules => { const { custom, turbo, setsMode, level = 1, ballR, maxTouches } = matchReplayRules(S); return { mode: 'online', custom: pickCustomRules(custom, true) ?? custom, turbo, setsMode, level, ballR: ballR!, maxTouches: maxTouches! }; };
   let watchBudget: WatchBudget | null = null;   // one for the page: a rematch does not refill it
   let stream: WatchStream | undefined;
-  const watchStream = (side: 0 | 1, rules: RuleInputs): WatchStream | undefined => { stream?.stop(); stream = undefined; signal.forgetViewers(); if (rules.moves !== undefined) return undefined; const late = matchLate(); return stream = late?.createWatchStream({
+  const watchStream = (side: 0 | 1, rules: RuleInputs): WatchStream | undefined => { stream?.stop(); stream = undefined; signal.forgetViewers(); if (needsCode(rules)) return undefined; const late = matchLate(); return stream = late?.createWatchStream({
     side, now: d.now, budget: watchBudget ??= late.createWatchBudget(d.now), later: (run, ms) => { setTimeout(run, ms); }, force: d.forceWatch ?? null, asked: () => signal.watch, send: m => signal.current()?.send(m), account: () => (d.watchedAccount ? d.watchedAccount() : null), claim: key => d.claimSeat?.(key),
     head: () => {
       return { seed: o.seed, sim: SIM_VERSION, rules: watchRules(), daytime: o.daytime, seasons: [...o.seasons], looks: [lookOf(o.cosmetics[0]), lookOf(o.cosmetics[1])] };
@@ -800,7 +802,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     host(rules, playlist) {
       lastStart = () => api.host(teamRoom ?? rules, playlist);   // a team room opens again with the last line-up
       reset();
-      playtest = rules.moves !== undefined && !rules.team;
+      playtest = rules.moves !== undefined;
       const g = attempts.current();
       match.conn.apply({ type: 'hosting', ...(rules.team ? { policy: TEAM_ROOM } : {}) });
       preparePlaylist(g, playlist, () => {
@@ -911,7 +913,7 @@ export function createOnlineService(deps: OnlineDeps): OnlineService {
     rematch(playlist) {
       if (o.phase !== 'ended') return;
       // A new match takes the numbers of the moves that are active now (#3065); the guest gets them with the rules.
-      const rules = typeof o.rules.moves === 'object' && !o.rules.team ? { ...o.rules, moves: playtestRules(S).moves } : o.rules;
+      const rules = typeof o.rules.moves === 'object' ? { ...o.rules, moves: playtestRules(S).moves } : o.rules;
       attempts.current().run(r => { if (r.linkState === 'up' && r.link) r.rematch.ask({ link: r.link, rules, event: o.playlist }, playlist); });
     },
     recordReplay() {

@@ -1,0 +1,8 @@
+/* The options of a local match (src/ui/components/match-rules.ts) on the set-up of a match and of two against two (#3338). */
+:is(#m-step2,#m-team) .menu-card + .menu-card{margin-top:10px}
+/* A card without a shown row, such as Rules and bot level in a tournament match, does not stand there empty. */
+:is(#m-step2,#m-team) .menu-card:not(.fold-head,:has(> .row:not([hidden]),> .arena-rows)){display:none}
+/* The folded rules of a match (#3257). */
+:is(#m-step2,#m-team) .sect > .fold-card{margin-top:10px}
+:is(#m-step2,#m-team) .fold-head{margin-bottom:4px}
+:is(#m-step2,#m-team) .fold-body > .menu-card:first-child{margin-top:0}

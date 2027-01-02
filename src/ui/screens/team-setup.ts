@@ -3,35 +3,35 @@ import type { TeamLooks } from '../../profile/team-look';
 import type { Place } from '../../sim/types';
 import { teamDevice } from '../../config/team';
 import { t } from '../../i18n';
-import { preferredInputs } from '../../profile/input-selection';
-import { choiceStrip } from '../components/choice-strip';
 import { chips, type ChipOption } from '../components/chips';
 import { closeButton } from '../components/close-button';
 import { deviceIcon } from '../components/device-icons';
 import { gamepadOption } from '../components/device-options';
 import { icon } from '../components/icon';
+import { matchRulesHtml, matchRulesResetHtml, mountMatchRules } from '../components/match-rules';
 import { mountModalPopup } from '../components/modal-popup';
 import { cardRow, settingCard } from '../components/setting-card';
 import { mountTeamCourt, teamCourtHtml, type CourtSpot, type CourtSpots } from '../components/team-court';
-import type { SessionView } from '../context';
+import type { SessionView, UiActions } from '../context';
 import type { TeamPorts } from '../contracts/team';
-import { hasFine, hasTilt, localInputCapabilities } from '../device';
+import { hasFine, localInputCapabilities } from '../device';
 import { esc, replay } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { DEV_LABEL } from '../labels';
 import type { HomeReturn, ScreenRouter } from '../router';
+import { ownTeamControl, teamControls } from '../solo-team';
 import { diffKey } from '../text-keys';
 import { TEAM_DEF } from './defs';
-import { assign, controlsFor, dropLostPads, join, lineUpOf, looksOf, ownerOf, seatsOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
+import { assign, dropLostPads, join, lineUpOf, looksOf, ownerOf, seatsOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-team" class="cv menu-style" hidden>
   <p class="tm-lead"></p>
   ${teamCourtHtml()}
-  <div class="actions tm-foot">
-    <div class="tm-level"><b id="tm-level-name" data-i18n="menu.setup.bot"></b><span id="tm-level"></span></div>
-    <p class="tm-note" data-i18n="team.note"></p>
-    <button type="button" class="btn primary" id="tm-go" data-i18n="menu.setup.kickoff"></button>
+  <div class="sect tm-rules">${matchRulesHtml('tm-')}</div>
+  <p class="tm-note" data-i18n="team.note"></p>
+  <div class="actions">
+    ${matchRulesResetHtml('tm-')}<button type="button" class="primary" id="tm-go" data-i18n="menu.setup.kickoff"></button>
   </div>
   ${closeButton('tm-back', 'screens.common.close')}
   <div class="modal-pop tm-pop" id="tm-pop" role="dialog" aria-modal="true" aria-labelledby="tm-pop-title" hidden>
@@ -50,35 +50,32 @@ const iconOf = (c: TeamControl): string => { const i = deviceIcon(teamDevice(c))
 export interface TeamScreenPorts {
   router: Pick<ScreenRouter, 'show' | 'visible'>;
   home: Pick<HomeReturn, 'to'>;
-  session: Pick<SessionView, 'level' | 'inputPreferences' | 'profile' | 'bindings'>;
+  actions: Pick<UiActions, 'saveSettings'>;
+  session: SessionView;
   team?: TeamPorts;
   colorEffects?(): boolean;
 }
 
 /** Two against two on one device (#3000): four wobbles stand on the court, and a tap on a place changes who plays there. */
 export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenHandle & { open(from?: 'solo' | 'local'): void; showLineUp(l: LineUp): void } {
-  const el = insertCard(root, TEAM_DEF.id, HTML), port = ctx.team!;
+  const el = insertCard(root, TEAM_DEF.id, HTML), port = ctx.team!, { session } = ctx;
   const $ = <E extends HTMLElement = HTMLElement>(id: string): E => el.querySelector<E>(`#${id}`)!;
   const phone = (): boolean => !hasFine();
-  const controls = (): TeamControl[] => controlsFor({ phone: phone(), tilt: hasTilt(), pads: port.pads() });
+  const controls = (): TeamControl[] => teamControls(port);
+  /** The options of every other local match, saved with them (#3338). */
+  const rules = mountMatchRules('tm-', session, { changed: () => { ctx.actions.saveSettings(); render(); }, redraw: () => { render(); } });
   const popup = mountModalPopup({ pop: $('tm-pop'), host: el, opener: el.querySelector<HTMLElement>('.tm-place')!, closeButton: $('tm-pop-close') });
-  let level = ctx.session.level, seats: LineUp | null = null, picked: Place = 0, joinedBy = '', from: 'solo' | 'local' = 'local';
+  let seats: LineUp | null = null, picked: Place = 0, joinedBy = '', from: 'solo' | 'local' = 'local';
   const court = mountTeamCourt(el.querySelector('.tm-court')!, (place, button) => { picked = place; render(); popup.open(button); }, true);
 
-  /** The player's usual control, when this screen has it. */
-  function ownControl(): TeamControl {
-    const free = controls(), usual = preferredInputs(ctx.session.inputPreferences, ctx.session.profile?.id ?? null, localInputCapabilities());
-    for (const d of usual) { const c = free.find(o => teamDevice(o) === d); if (c) return c; }
-    return free[0]!;
-  }
-  const current = (): LineUp => seats = dropLostPads(seats ?? startLineUp(ownControl()), controls());
+  const current = (): LineUp => seats = dropLostPads(seats ?? startLineUp(ownTeamControl(session, controls())), controls());
   /** The names of the controls as in every device choice; several gamepads are numbered. */
   const controlName = (c: TeamControl): string => `${DEV_LABEL[teamDevice(c)]}${c.startsWith('pad') && port.pads().length > 1 ? ` ${c.slice(3)}` : ''}`;
   const guest = (person: number): string => t('menu.playerN', { n: person + 1 });
   const nameOf = (s: Seat | null): string => !s ? t('menu.setup.bot') : s.person === 0 ? port.own().name : guest(s.person);
   const looks = (l: LineUp): TeamLooks => looksOf(l, port.own(), { guest, bot: t('menu.setup.bot') });
 
-  const spot = (s: Seat | null): CourtSpot => !s ? { kind: 'bot', name: nameOf(s), note: esc(t(diffKey(level))), opens: true }
+  const spot = (s: Seat | null): CourtSpot => !s ? { kind: 'bot', name: nameOf(s), note: esc(t(diffKey(session.level))), opens: true }
     : { kind: s.person === 0 ? 'me' : 'person', name: nameOf(s), note: iconOf(s.control) + esc(controlName(s.control)), opens: true };
   /** The choice for one place, as for a player of a tournament: the controls, and Remove. On the place of a bot it adds a player. */
   function choice(l: LineUp): void {
@@ -101,10 +98,9 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
     setCardTitle(t('menu.mode.2v2'));
     const l = current();
     el.querySelector('.tm-lead')!.textContent = t(phone() && !port.pads().length ? 'team.leadPhone' : 'team.lead');
-    el.querySelector<HTMLElement>('.tm-level')!.hidden = l.every(Boolean);
-    choiceStrip($('tm-level'), [0, 1, 2].map(value => ({ value, label: t(diffKey(value)) })), level, v => { level = v; render(); }, 'tm-level-name');
+    rules.draw({ botLevel: !l.every(Boolean), rulesSwitch: true, customRows: session.custom.on, locked: false });
     choice(l);
-    court.draw(l.map(spot) as unknown as CourtSpots, { looks: looks(l), level, colorEffects: ctx.colorEffects?.() ?? true });
+    court.draw(l.map(spot) as unknown as CourtSpots, { looks: looks(l), level: session.level, colorEffects: ctx.colorEffects?.() ?? true });
   }
   const change = (l: LineUp): boolean => { if (l === seats) return false; seats = l; render(); return true; };
   const showing = (): boolean => ctx.router.visible() === TEAM_DEF.id && !el.hidden && $('tm-pop').hidden;
@@ -114,7 +110,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   $('tm-remove').addEventListener('click', () => { pick('bot'); });
   // Before the menu's own keys: the arrow keys also move the focus.
   document.addEventListener('keydown', e => {
-    if ((e.target as Element | null)?.closest?.('input,select,textarea')) return;
+    if ((e.target as Element | null)?.closest?.('input,select,textarea,[role=combobox][aria-expanded=true]')) return;
     const set = (['arrows', 'wasd'] as const).find(k => ctx.session.bindings[k].jump === e.code);
     if (!set || !(e.repeat ? joinedBy === e.code && showing() : joins(set))) return;
     joinedBy = e.code; e.preventDefault(); e.stopPropagation();
@@ -122,12 +118,12 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   addEventListener('keyup', e => { if (e.code === joinedBy) joinedBy = ''; });
   port.padJump(n => n >= 1 && n <= 4 && joins(`pad${n as 1 | 2 | 3 | 4}`));
   port.padsChanged(() => { if (!el.hidden) render(); });
-  $('tm-go').addEventListener('click', () => { const l = current(); port.start({ bots: lineUpOf(l), seats: seatsOf(l), looks: looks(l), level, from }); });
+  $('tm-go').addEventListener('click', () => { const l = current(); port.start({ bots: lineUpOf(l), seats: seatsOf(l), looks: looks(l), level: session.level, from }); });
   $('tm-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
   return {
     el, def: TEAM_DEF, render,
     /** Solo starts with one person and three bots, whatever stood here before. Without `from` (back from a match) all stays. */
-    open(tab) { if (tab) from = tab; if (tab === 'solo') seats = null; ctx.router.show(TEAM_DEF.id); render(); replay(el); },
+    open(tab) { if (tab) from = tab; if (tab === 'solo') seats = null; if (tab) rules.reset(); ctx.router.show(TEAM_DEF.id); render(); replay(el); },
     /** Replaces who plays where; the library shows its states with it. */
     showLineUp(l) { change(l); },
   };

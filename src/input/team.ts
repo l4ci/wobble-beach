@@ -29,7 +29,7 @@ export function createTeamInput(host: TeamInputHost): TeamInput {
     return now;
   }
   const setOf = (line: TeamSeats, code: string): KeySet | undefined => (['wasd', 'arrows'] as const).find(s => {
-    const b = host.bindings()[s]; return line.includes(s) && [b.left, b.right, b.jump, b.jump2, CROUCH_KEYS[s]].includes(code);
+    const b = host.bindings()[s]; return line.includes(s) && [b.left, b.right, b.jump, b.jump2, ...(host.moves() ? [CROUCH_KEYS[s]] : [])].includes(code);
   });
 
   /**
@@ -56,7 +56,7 @@ export function createTeamInput(host: TeamInputHost): TeamInput {
     }
     gone.delete(c);
     const b = host.bindings().pad, own = [b.jump, b.jump2, b.left, b.right], down = (n: number | null): boolean => n !== null && !!pad.buttons[n]?.pressed;
-    const free = (n: number): boolean => !own.includes(n) && down(n);
+    const free = (n: number): boolean => host.moves() && !own.includes(n) && down(n);
     const way = (down(b.right) ? 1 : 0) - (down(b.left) ? 1 : 0), spike = free(PAD_SPIKE), pressed = down(b.jump) || down(b.jump2) || spike;
     h.axis = way || stickAxis(pad.axes[0] ?? 0);
     if (!pressed) held.delete(c);
@@ -64,7 +64,7 @@ export function createTeamInput(host: TeamInputHost): TeamInput {
     // The second button is a press of its own while the first is held: hold A, spike with X.
     if (jump && (!h.jump || (spike && !h.spike))) h.jumps++;
     h.jump = jump; h.spike = spike;
-    const crouch = PAD_CROUCH.some(free) || (pad.axes[1] ?? 0) > (h.crouch ? PAD_DOWN_OFF : PAD_DOWN_ON);
+    const crouch = PAD_CROUCH.some(free) || host.moves() && (pad.axes[1] ?? 0) > (h.crouch ? PAD_DOWN_OFF : PAD_DOWN_ON);
     if (crouch && !h.crouch) h.crouches++;
     h.crouch = crouch;
   }
@@ -83,9 +83,10 @@ export function createTeamInput(host: TeamInputHost): TeamInput {
       if (down && keysDown.has(code)) return true;   // key repeat
       if (down) keysDown.add(code); else keysDown.delete(code);
       const h = hand(set), b = host.bindings()[set], has = (k: string | null): boolean => k !== null && keysDown.has(k);
+      const low = host.moves() ? CROUCH_KEYS[set] : null;   // without the moves the key can be a jump key, and the recording takes no crouch
       if (down && (code === b.jump || code === b.jump2)) h.jumps++;
-      if (down && code === CROUCH_KEYS[set]) h.crouches++;
-      h.left = has(b.left); h.right = has(b.right); h.jump = has(b.jump) || has(b.jump2); h.crouch = has(CROUCH_KEYS[set]);
+      if (down && code === low) h.crouches++;
+      h.left = has(b.left); h.right = has(b.right); h.jump = has(b.jump) || has(b.jump2); h.crouch = has(low);
       return true;
     },
     sample(pair) {

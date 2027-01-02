@@ -61,7 +61,7 @@ export const ctxMenu = {
   'menu.mode.flagBeta': 'Tiny flag on the edge of a 2v2 card of the PLAY panel: this mode is still young (a beta version). Keep under 8 characters.',
   'menu.mode.flagNew': 'Tiny flag on the edge of the Bonus Run card of the PLAY panel, until the first run: this mode is new to the player. Keep under 8 characters.',
   'menu.mode.localEmpty': 'Heading of the message in the Local tab of the PLAY panel on a phone where two people cannot play on one device; the line below says what is needed. Keep under 20 characters.',
-  'menu.mode.playtestMoves': 'Title of the flat info card in the Playtest tab of the PLAY panel, below the three cards that start a match: opens the explanation of the new moves.',
+  'menu.mode.playtestMoves': 'Title of the flat info card in the Playtest tab of the PLAY panel, below the cards that start a match: opens the explanation of the new moves.',
   'menu.mode.playtestMovesSub': 'Short line on that info card, after the title: what a tap shows. Keep under 22 characters.',
   'menu.mode.groupSolo': 'Tab of the PLAY panel over the modes for one player (against a bot, career, Bonus Run, bot vs bot). Keep under 12 characters.',
   'menu.mode.groupLocal': 'Tab of the PLAY panel over the modes on one device (1v1, 2v2, tournament). It names where you play. Keep under 14 characters.',

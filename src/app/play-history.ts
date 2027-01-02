@@ -24,9 +24,9 @@ function startedTile(session: Session, mode: PlayHistoryMode): PlayTile | null {
 function offRecordTile(session: Session): PlayTile | null {
   if (runMatch(session)) return 'run';
   const team = teamMatch(session);
-  if (team) return session.mode === 'online' ? '2v2-room' : team.from === 'solo' ? '2v2-solo' : '2v2';
-  if (!isPlaytest(session)) return null;
-  return session.mode !== 'online' ? 'pt-bot' : onlineView(session).conn.quick ? 'pt-quick' : 'pt-friend';
+  if (isPlaytest(session)) return session.mode !== 'online' ? team ? 'pt-2v2' : 'pt-bot' : onlineView(session).conn.quick ? 'pt-quick' : 'pt-friend';
+  if (!team) return null;
+  return session.mode === 'online' ? '2v2-room' : team.from === 'solo' ? '2v2-solo' : '2v2';
 }
 
 /** Match-start callbacks already exclude refused starts and resumes. Weekly rules have distinct local/online captures; a career match counts as career, not vs Bot (#1839). */

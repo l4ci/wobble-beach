@@ -140,6 +140,7 @@ export function playScreen(account: PlayAccount = SIGNED_IN, opts: PlayOptions =
   const playtest = opts.playtest && {
     load: vi.fn(() => { playtest!.feedback = feedback(); return Promise.resolve(); }), level: () => 2, pickLevel() {},
     startBot: (level: number) => { playtestCalls.push(`bot ${level}`); },
+    startTeam: (level: number) => { playtestCalls.push(`team ${level}`); },
     online: { quick: () => { playtestCalls.push('quick'); }, friend: () => { playtestCalls.push('friend'); } },
     feedback: opts.playtest.online === null ? undefined : feedback() as ReturnType<typeof feedback> | undefined,
   };

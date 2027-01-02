@@ -35,7 +35,7 @@ export function playtestPorts(fixture: FixtureContext): PlaytestPorts {
   let level = 1;
   return {
     load: () => Promise.resolve(), level: () => level, pickLevel: value => { level = value; },
-    startBot: value => fixture.emit({ name: 'playtest.bot', value: String(value) }),
+    startBot: value => fixture.emit({ name: 'playtest.bot', value: String(value) }), startTeam: value => fixture.emit({ name: 'playtest.2v2', value: String(value) }),
     online: { quick: () => fixture.emit({ name: 'playtest.quick' }), friend: () => fixture.emit({ name: 'playtest.friend' }) },
     feedback: { last: () => ({ votes: {}, comment: '' }), send: () => Promise.resolve(), due: () => false, holds: () => false, finished: () => {}, refresh: () => Promise.resolve(), offers: () => 'vote' as const, playsOnline: () => true },
   };

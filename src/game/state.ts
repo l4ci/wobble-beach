@@ -250,7 +250,7 @@ export type MatchVariant =
   | { readonly kind: 'career'; readonly opponent: string }
   | { readonly kind: 'playtest'; readonly level: number; readonly moves: MovesRules; readonly trial?: TrialMatch }
   | ({ readonly kind: 'run' } & RunMatch)
-  | { readonly kind: 'team'; readonly bots: TeamRules['bots']; readonly level: number; readonly looks?: TeamLooks; readonly seats?: TeamSeats; /** The tab of the PLAY panel it was started from. */ readonly from?: 'solo' | 'local' };
+  | { readonly kind: 'team'; readonly bots: TeamRules['bots']; readonly level: number; readonly looks?: TeamLooks; readonly seats?: TeamSeats; /** The tab of the PLAY panel it was started from. */ readonly from?: 'solo' | 'local'; /** Only in a playtest (#3338). */ readonly moves?: MovesRules };
 
 /** #2715: a side whose saved pad was absent at the start plays `played`; `chosen` is the saved device it stands in for. */
 export interface PadStandIn { chosen: Device; played: Device }

@@ -9,7 +9,7 @@ type Seats = [0 | 1 | 2 | 3, 0 | 1 | 2 | 3];
 const cos = (name: string): Cosmetics => ({ name, color: 'Orange', skin: { id: 'bumps', parts: [] }, ball: 'ball:logo', country: 'XX', level: null });
 /** The rules of a room for two against two (#3000): the host at `seats[0]`, the guest at `seats[1]`, bots elsewhere. */
 const team = (seats: Seats, level = 1): TeamRules => ({ v: 1, bots: [0, 1, 2, 3].map(p => !(seats as number[]).includes(p)) as unknown as TeamRules['bots'], online: { seats, level } });
-const rules = (seats: Seats = [0, 1], level = 1): RuleInputs => ({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: team(seats, level) });
+const rules = (seats: Seats = [0, 1], level = 1): RuleInputs => ({ mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, team: team(seats, level) });
 
 function setup(o: { guestBuild?: string; expectRules?: RuleInputs; hostLineUp?: boolean; tamper?: (m: NetMsg, from: 0 | 1) => NetMsg } = {}) {
   const link = fakeLink({ seed: 7, minLatency: 1, maxLatency: 1, jitter: 0, ...(o.tamper ? { tamper: o.tamper } : {}) });
@@ -40,7 +40,7 @@ describe('the line-up of an online match of two against two (#3000)', () => {
       'a bot without a text': { ...team([0, 1]), bots: [false, false, true, { toString: 0, valueOf: 0 }] }, 'seats without a text': { ...team([0, 1]), online: { seats: [{ toString: 0 }, 1], level: 1 } }, 'a level without a text': { ...team([0, 1]), online: { seats: [0, 1], level: { toString: 0 } } },
     };
     for (const [why, value] of Object.entries(bad)) expect(parseRules({ ...rules(), team: value }), why).toBeNull();
-    for (const other of [{ moves: undefined }, { turbo: true }, { setsMode: 3 as const }, { custom: { ...CUSTOM_DEFAULT, on: true } }]) expect(parseRules({ ...rules(), ...other }), JSON.stringify(other)).toBeNull();
+    for (const other of [{ moves: 1 as const }, { moves: MOVES_STANDARD }, { turbo: true }, { setsMode: 3 as const }, { custom: { ...CUSTOM_DEFAULT, on: true } }]) expect(parseRules({ ...rules(), ...other }), JSON.stringify(other)).toBeNull();
   });
 
   it('3248 a guest of an invitation takes the line-up the host has by now, and nothing but two against two', async () => {

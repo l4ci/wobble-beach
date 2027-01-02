@@ -1,5 +1,5 @@
 import { W } from '../config/constants';
-import { MOVES_STANDARD } from '../config/moves';
+import type { MovesRules } from '../config/moves';
 import { CUSTOM_DEFAULT, type RuleInputs, type TeamRules } from '../config/rules';
 import { onlineTeam, type TeamOnline, type TeamPlace, type TeamSeats } from '../config/team';
 import { TEAM_W } from '../config/tower';
@@ -9,15 +9,15 @@ import { TEAM_VERSION } from '../sim/tower-port';
 import type { ReplayDoc, ReplayMate } from '../storage/replay-codec';
 import type { MatchVariant, Session } from './state';
 
-/** Selects a match of two against two (#3000): `bots` says which of the four places a bot plays. */
-export function selectTeam(session: Session, bots: TeamRules['bots'], level: number, players: { looks?: TeamLooks; seats?: TeamSeats; from?: 'solo' | 'local' } = {}): void {
+/** Selects a match of two against two (#3000): `bots` says which of the four places a bot plays. With `moves` it is a playtest (#3338). */
+export function selectTeam(session: Session, bots: TeamRules['bots'], level: number, players: { looks?: TeamLooks; seats?: TeamSeats; from?: 'solo' | 'local'; moves?: MovesRules } = {}): void {
   session.mode = bots.every(Boolean) ? 'bots' : bots.filter(b => !b).length > 1 ? '2p' : 'bot';
   session.matchVariant = { kind: 'team', bots, level, ...players };   // replaces a career match or a weekly event
 }
 
 /** The rules of a room for two against two between two devices (#3000): the host at the net on the left, the guest behind them. */
 export const teamRoomRules = (level: number, seats: TeamOnline['seats'] = [2, 0]): RuleInputs => ({
-  mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(TEAM_VERSION, { seats, level }),
+  mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, team: onlineTeam(TEAM_VERSION, { seats, level }),
 });
 
 export type TeamMatch = Extract<MatchVariant, { kind: 'team' }>;

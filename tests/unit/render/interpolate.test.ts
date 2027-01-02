@@ -291,7 +291,7 @@ it('a correction is blended for the two teammates as well, and all four stay in 
   const v = it.view(m, 0);
   expect(v.blobs).toHaveLength(4);
   expect(v.blobs[2]!.x).toBeCloseTo(206); expect(v.blobs[3]!.x).toBe(500);
-  expect(it.view(m, 0.999).blobs[2]!.x).toBeCloseTo(200 + 6 * 5 / 6, 1);
+  expect(it.view(m, 0.999).blobs[2]!.x).toBeCloseTo(200 + 6 * 6 / 7, 1);
 });
 
 /** One tick of four wobbles in which a late input moves place 0 by `error` against the prediction. */
@@ -306,14 +306,14 @@ function correctedTick(error: number, places = 4) {
   return { m, it };
 }
 
-it('four wobbles: a late input of the teammate moves two of them far, and the drawing takes six ticks to follow (#3000)', () => {
+it('four wobbles: a late input of the teammate moves two of them far, and the drawing takes seven ticks to follow (#3000)', () => {
   const { m, it } = correctedTick(65), drawn = [it.view(m, 0).blobs[0].x];
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 7; n++) {
     drawn.push(it.view(m, 0.9999).blobs[0].x);
     it.beginTick(m, 1); m.frame++; m.trail.push({ x: 100, y: 100 }); it.endTick(m, 1);
   }
   expect(drawn[0]).toBeCloseTo(50); expect(drawn.at(-1)).toBeCloseTo(115, 1);
-  for (let n = 1; n < drawn.length; n++) expect(drawn[n]! - drawn[n - 1]!).toBeCloseTo(65 / 6, 1);
+  for (let n = 1; n < drawn.length; n++) expect(drawn[n]! - drawn[n - 1]!).toBeCloseTo(65 / 7, 1);
 });
 
 it('two wobbles keep their limit: an error of 65 px is drawn at once (#3000)', () => {
@@ -327,7 +327,7 @@ it('four wobbles: the confirmed match may stand in for the preview without a jum
     it.beginTick(m, 1);
     confirmed.frame = 12; confirmed.trail.push({ x: 100, y: 100 });
     it.endTick(confirmed, 1, { ...snapshotPositions(m), frame: 11 });
-    if (places === 4) expect(it.view(confirmed, 0).blobs[0].x).toBeCloseTo(50 + 24 / 6);
+    if (places === 4) expect(it.view(confirmed, 0).blobs[0].x).toBeCloseTo(50 + 24 / 7);
     else expect(it.view(confirmed, 0)).toBe(confirmed);
   }
 });

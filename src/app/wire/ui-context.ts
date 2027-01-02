@@ -11,7 +11,7 @@ import { matchOverview, matchScoreOf } from '../match-overview';
 import { createWeeklyEventPorts } from '../weekly-event';
 import { clearMatchVariant } from '../../game/match-variant';
 import { careerStartable, selectCareer } from '../../game/career';
-import { playtestRules, selectPlaytest } from '../../game/playtest';
+import { playtestRules, selectPlaytest, selectPlaytestTeam } from '../../game/playtest';
 import { runMatch } from '../../game/run-match';
 import { loadFailed } from '../load-failed';
 import { loadPlaytestCode } from '../playtest-load';
@@ -124,7 +124,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   };
   /** Starts a playtest with the active numbers (#3065): asks first when the last answer is old, and not at all once the player went elsewhere. */
   let asking = false;
-  const withActiveNumbers = async (start: () => void): Promise<void> => {
+  const withActiveNumbers = async (start: () => void, load?: () => Promise<unknown>): Promise<void> => {
     if (asking) return;
     asking = true;
     const from = h.routing.router.visible();   // the card, or the PLAY panel (#3084), which opens without the code of the playtest
@@ -133,8 +133,8 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
         await h.profileScreens.lazy.ready('m-playtest');
         await uiCtx.playtest?.load();
       }
-      await uiCtx.playtest?.feedback?.refresh();
-    } catch { loadFailed(() => { if (h.routing.router.visible() === from) void withActiveNumbers(start); }, false); return; } finally { asking = false; }
+      await Promise.all([uiCtx.playtest?.feedback?.refresh(), load?.()]);
+    } catch { loadFailed(() => { if (h.routing.router.visible() === from) void withActiveNumbers(start, load); }, false); return; } finally { asking = false; }
     if (h.routing.router.visible() === from) start();
   };
   let playtestLevel: number | null = null, playtestLoad: Promise<void> | null = null;
@@ -193,6 +193,13 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
           selectPlaytest(S, level);
           h.match.session.startMatch();
         });
+      },
+      startTeam: level => {
+        let solo: typeof import('../../ui/solo-team') | null = null;
+        void withActiveNumbers(() => {
+          selectPlaytestTeam(S, { ...solo!.soloTeam(S, uiCtx.team!), level });
+          h.match.session.startMatch();
+        }, async () => { [solo] = await Promise.all([import('../../ui/solo-team'), uiCtx.team!.load()]); });
       },
     },
     team: {
