@@ -1,11 +1,11 @@
 import type { AdminPlaytest } from '@wobble/shared';
+import { createCodeLoader } from '../late-code';
 import { PLAYTEST_DEVICES, PLAYTEST_MATCHES, PLAYTEST_VOTE_MOVES, type PlaytestDevice, type PlaytestMatch } from '@wobble/shared/protocol';
 import { getLang, t } from '../../i18n';
 import { voteThumb } from '../components/thumb-icon';
 import type { AdminUi } from '../contracts/admin';
 import type { TrialPorts } from '../contracts/playtest';
 import { $, esc } from '../dom';
-import type { mountAdminNumbers } from './admin-numbers';
 import { applyI18n } from '../i18n-dom';
 import { adminPlaytestKey, type AdminPlaytestName } from '../text-keys';
 
@@ -56,18 +56,22 @@ const canPage = (status: AdminUi['view']['playtestStatus']): boolean => status =
 
 /** Loads on the first look at the tab, on another choice and on Refresh; every one of them starts at the newest comment. */
 export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () => TrialPorts | undefined): { render(active: boolean): void; open(): void; refresh(): void; reset(): void; trialLeft(): void } {
-  let numbers: ReturnType<typeof mountAdminNumbers> | null = null, loading = false;
+  const numbers = createCodeLoader(() => import('./admin-numbers').then(m => {
+    const root = $('admin-numbers');
+    root.innerHTML = m.ADMIN_NUMBERS_HTML; applyI18n(root);
+    return m.mountAdminNumbers(admin, trial);
+  }));
   /** The Numbers page is a part of its own (#3065): it loads at the first look, and again at the next one when that failed. */
   function showNumbers(on: boolean): void {
     const root = $('admin-numbers');
     root.hidden = !on;
-    if (numbers) { numbers.show(on); return; }
-    if (!on || loading) return;
-    loading = true;
-    void import('./admin-numbers').then(m => {
-      root.innerHTML = m.ADMIN_NUMBERS_HTML; applyI18n(root);
-      numbers = m.mountAdminNumbers(admin, trial); numbers.show(shown === 'numbers');
-    }).catch(() => { root.innerHTML = `<p role="alert">${esc(t('screens.common.loadFailed'))}</p>`; }).finally(() => { loading = false; });
+    const mounted = numbers.current();
+    if (mounted) mounted.show(on);
+    else if (on) {
+      // Any error of this page, also of its mount, is said in its place, and the next look tries again.
+      const failed = (): void => { root.innerHTML = `<p role="alert">${esc(t('screens.common.loadFailed'))}</p>`; };
+      void numbers.once(n => { try { n.show(shown === 'numbers'); } catch { failed(); } }, failed);
+    }
   }
   let shown: typeof VIEWS[number] = 'numbers';
   const filter: Filter = { controls: 'all', match: 'all', set: 'all' };
@@ -128,6 +132,6 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () =
     open() { if (!loaded && admin()?.view.allowed) { load(); void admin()?.loadPlaytestNumbers(); } },
     refresh() { if (loaded) { load(); void admin()?.loadPlaytestNumbers(); } },
     reset() { loaded = false; filter.controls = 'all'; filter.match = 'all'; filter.set = 'all'; shown = 'numbers'; },
-    trialLeft: () => numbers?.trialLeft(),
+    trialLeft: () => numbers.current()?.trialLeft(),
   };
 }

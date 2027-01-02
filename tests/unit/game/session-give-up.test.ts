@@ -1,3 +1,4 @@
+import { LocalRecord } from '../../../src/game/local-record';
 import { createFxState } from '../../../src/fx/state';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppState, type AppState } from '../../../src/game/state';
@@ -16,7 +17,7 @@ function setup(mode: GameMode = 'bot', phase: Phase = 'play') {
   app.session.mode = mode; app.session.match.phase = phase;
   app.session.match.score = [6, 9]; app.session.match.sets = [1, 0]; app.session.match.setScores = [[15, 11]];
   app.session.streaks[app.session.level] = { cur: 4, best: 4 };
-  app.session.ticketLog = { id: 't1', frames: [] };
+  app.session.record = LocalRecord.start(app.session.inputSeen, seededRng(3), 't1');
   const deps = {
     rng: seededRng(1), openMenu: vi.fn(), closeMenu: vi.fn(), burstConfetti: vi.fn(), buzz: vi.fn(), tourRecord: vi.fn(), saveStreak: vi.fn(), recordProfileGame: vi.fn(), recordGiveUp: vi.fn(),
     ticketEnded: vi.fn(), replay: { meta: () => ({ id: 'r', createdAt: 0, build: 'b' }), save: vi.fn() },
@@ -30,7 +31,7 @@ const frame = { left: false, right: false, up: false, down: false } as never;
 describe('giveUp: the ticket log (#2410)', () => {
   it.each(['bot', 'tournament', '2p'] as const)('hands the %s log to the upload with the give-up flag', mode => {
     const { app, deps } = setup(mode);
-    app.session.ticketLog!.frames.push([frame, frame], [frame, frame]);
+    app.session.record!.ticket!.frames.push([frame, frame], [frame, frame]);
     const seat = mode === 'bot' ? 0 : mode === 'tournament' ? 1 : null;
     giveUp(app, deps, seat);
     expect(deps.ticketEnded).toHaveBeenCalledTimes(1);
@@ -48,7 +49,7 @@ describe('giveUp: the ticket log (#2410)', () => {
     expect(app.session.match.phase).toBe('over');
   });
   it('sends nothing for a match without a ticket, and nothing twice', () => {
-    const none = setup('bot'); none.app.session.ticketLog = null;
+    const none = setup('bot'); none.app.session.record = null;
     giveUp(none.app, none.deps, 0);
     expect(none.deps.ticketEnded).not.toHaveBeenCalled();
     const twice = setup('bot');
@@ -106,7 +107,7 @@ describe('giveUp before the first point (#2410)', () => {
   };
   it.each(['bot', '2p'] as const)('refuses a %s give-up at 0:0 in set 1: nothing settles, no board, no upload, the match stays paused', mode => {
     const { app, deps } = at(mode, [0, 0]);
-    app.session.ticketLog!.frames.push([IDLE, IDLE]);
+    app.session.record!.ticket!.frames.push([IDLE, IDLE]);
     expect(giveUp(app, deps, mode === 'bot' ? 0 : null)).toBe(false);
     expect(app.session.match.phase).toBe('paused');
     expect(app.session.giveUp).toBeNull();
@@ -171,7 +172,7 @@ describe('giveUp (#2410)', () => {
     expect(deps.buzz).not.toHaveBeenCalled();
     expect(app.session.hud.zoomFx).toBeNull();
     expect(deps.replay.save).not.toHaveBeenCalled();
-    expect(app.session.ticketLog).toBeNull();
+    expect(app.session.record?.ticket).toBeNull();
   });
   it('a second give-up (double click) settles nothing again', () => {
     const { app, deps } = setup();

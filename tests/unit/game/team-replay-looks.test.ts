@@ -32,7 +32,7 @@ function record(starts: number): ReplayDoc {
   selectTeam(s, [true, true, true, true], 1, { looks: LOOKS });
   for (let i = 0; i < starts; i++) expect(newGame(app, deps)).toBe(true);
   for (let t = 0; t < 1200; t++) tickGame(app, deps);
-  return s.replayRecorder!.snapshot(s.match);
+  return s.record!.snapshot(s.match, s.match.phase)!;
 }
 
 it.each([1, 2])('keeps the looks of all four players in the replay, start %i (#3000)', starts => {

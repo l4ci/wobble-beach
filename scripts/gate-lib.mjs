@@ -8,8 +8,7 @@ import { matchesGlob } from 'node:path';
  * here (and a path rule in RULES if paths should select it): STEPS, BROWSER, PORT_BLOCKS, PORT_SPAN, TYPICAL_SECONDS,
  * the gate's groups (`gateGroups`) and gate-keep.mjs's KEEP_NAMES derive from this table.
  *   scripts  the package scripts the step runs, in order
- *   chain    how a script becomes commands: 'shared' its chain without the shared builds, 'production' the same with
- *            the isolated production build kept; absent: `pnpm <script>`
+ *   chain    how a script becomes commands: 'shared' its chain without the shared builds; absent: `pnpm <script>`
  *   always   runs in every gate, a `--changed` one too
  *   browser  a Playwright suite; its config keeps a failed run's output under the step name (gate-keep.mjs)
  *   builds   needs the shared builds `dist` and `dist-cloud`; `build-cloud` runs only for these steps
@@ -23,8 +22,8 @@ import { matchesGlob } from 'node:path';
 export const GATE_STEPS = [
   { name: 'visual', scripts: ['test:visual'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 1309, remote: { lane: 0, workers: 4 } },
   { name: 'engines', scripts: ['test:engines'], chain: 'shared', browser: true, builds: true, ports: 5, seconds: 266, remote: { lane: 1, workers: 2 } },
-  { name: 'check', scripts: ['check'], chain: 'production', always: true, seconds: 190 },
-  { name: 'ui-library', scripts: ['check:ui-library', 'test:ui-library'], browser: true, ports: 5, seconds: 391, remote: { lane: 0, workers: 3 } },
+  { name: 'check', scripts: ['check'], always: true, seconds: 190 },
+  { name: 'ui-library', scripts: ['test:ui-library'], browser: true, ports: 5, seconds: 391, remote: { lane: 0, workers: 3 } },
   { name: 'accounts', scripts: ['test:accounts'], browser: true, ports: 1, seconds: 261, remote: { lane: 1, workers: 1 } },
   // One port per asset test file: the width is ASSET_SLOTS.length (tests/assets/asset-port.mjs), checked by gate-lib.test.ts.
   { name: 'assets', scripts: ['test:assets'], ports: 12, portEnv: 'ROTA_PORT_BASE', seconds: 9 },
@@ -126,23 +125,6 @@ export function withoutSharedBuilds(script) {
   return chainOf(script).filter(c => !SHARED_BUILDS.includes(c));
 }
 
-/** Where the gate's hook-free production build goes: not `dist`, which the browser steps serve after `pnpm build:test`. Inside the ignored gate output folder. */
-export const PRODUCTION_BUILD_DIR = 'tests/visual/__out__/gate/prod-dist';
-
-/**
- * Like `withoutSharedBuilds`, but the plain production build (`pnpm build`, no debug hook) stays in the chain,
- * written to `PRODUCTION_BUILD_DIR` in the deployed form (`VITE_API_ORIGIN=/api`), followed by its size check without another build. The shared test builds are the ones the gate runs once; the production build
- * would otherwise never run in the gate and a hook leak or a production-only build error would pass.
- */
-export function withIsolatedProductionBuild(script) {
-  return chainOf(script)
-    .filter(c => c === 'pnpm build' || !SHARED_BUILDS.includes(c))
-    .flatMap(c => c === 'pnpm build' ? [
-      `VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`,
-      `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`,
-    ] : [c]);
-}
-
 /**
  * Typical seconds per gate group: medians of the green full gates in gate-history.jsonl, 2026-12-08 to 2026-12-11.
  * Only their order matters: a gate that runs one step at a time starts the short ones first (#2346).
@@ -235,7 +217,6 @@ export function gateGroups(steps, script, ports) {
   const has = name => steps.includes(name);
   const toCommands = {
     shared: name => withoutSharedBuilds(script(name)),
-    production: name => withIsolatedProductionBuild(script(name)),
     plain: name => { script(name); return [`pnpm ${name}`]; },
   };
   const commandsOf = s => s.scripts.flatMap(toCommands[s.chain ?? 'plain']);

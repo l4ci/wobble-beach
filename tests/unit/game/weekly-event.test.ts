@@ -1,3 +1,4 @@
+import type { ReplayDoc } from '../../../src/storage/replay-codec';
 import { describe, expect, it, vi } from 'vitest';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { createFxState } from '../../../src/fx/state';
@@ -130,16 +131,17 @@ for (const event of events) it(`replays ${event.eventId} physics from effective 
   expect(newGame(app, { rng, profileOf: () => null, replay: {
     meta: () => ({ id: 'event-replay', createdAt: 0, build: 'test' }), save: () => {},
   } })).toBe(true);
-  const recorder = session.replayRecorder, matchRng = session.localRng;
-  if (!recorder || !matchRng) throw new Error('Missing seeded event recorder');
+  const record = session.record!, matchRng = record.rng;
+  if (!matchRng) throw new Error('Missing seeded event recorder');
   const cfg = matchConfig(app);
   expect(cfg).toMatchObject({ mode: 'bot', level: 1, targetScore: 15, sets: 1, deuce: true, gravityK: event.rules.gravity });
   for (let i = 0; i < 150_000 && session.match.phase !== 'over'; i++) {
     const emitted = stepMatch(session.match, cfg, [idle, idle], matchRng);
-    recorder.record([idle, idle], emitted, session.match);
+    record.feed([idle, idle], emitted, session.match);
   }
   expect(session.match.phase).toBe('over');
-  const doc = recorder.finish(session.match);
+  let doc!: ReplayDoc;
+  record.finish(session.match, undefined, d => { doc = d; });
   expect(doc.rules.custom).toEqual(event.rules);
   expect(doc.rules).toMatchObject({ mode: 'bot', level: 1, turbo: false, setsMode: 1 });
   expect(checksumMatch(replayMatch(decodeReplay(doc)))).toBe(checksumMatch(session.match));

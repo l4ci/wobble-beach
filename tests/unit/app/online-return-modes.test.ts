@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { eventAdmissionEndsAt, weeklyEventAt } from '@wobble/shared/protocol';
+import { onlineView } from '../../../src/game/online-match';
+import { t } from '../../../src/i18n';
+import { endModel } from '../../../src/ui/screens/online-end';
 import { readOnlineReturn, writeOnlineReturn } from '../../../src/game/online-return';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { settledTicket } from '../../../src/app/online/return-app';
@@ -81,6 +84,46 @@ describe('a match of two against two (#3000)', () => {
     await w.until(w.playing, 10_000);
     for (const x of ['host', 'guest'] as const) expect(w.o(x).rules.team).toEqual(TEAM_RULES.team);
     expect(issue).not.toHaveBeenCalled();
+  }, 60_000);
+});
+
+describe('the rematch after a return (#3296)', () => {
+  const other = (s: 'host' | 'guest') => s === 'host' ? 'guest' : 'host';
+  /** The match of a page that came back, ended by a give-up of the other player. */
+  async function ended(s: 'host' | 'guest') {
+    const w = await world();
+    await w.run(3_000); w.close(s, 'crash'); await w.run(2_000);
+    const back = await w.reopen(s); back.returns.go();
+    await w.until(w.playing, 10_000);
+    w.pages[other(s)].svc.giveUp(); await w.run(1_000);
+    expect([w.o('host').phase, w.o('guest').phase]).toEqual(['ended', 'ended']);
+    return w;
+  }
+  const end = (w: World, s: 'host' | 'guest') => endModel('online', onlineView(w.pages[s].app.session));
+
+  it.each(['host', 'guest'] as const)('the %s asks, sees the wait, and a second press changes nothing', async s => {
+    const w = await ended(s);
+    w.pages[s].svc.rematch();
+    expect(end(w, s)).toMatchObject({ rematchDisabled: true, rematchLabel: t('online.end.waiting') });
+    await w.run(1_000); w.pages[s].svc.rematch(); await w.run(1_000);
+    w.pages[other(s)].svc.rematch();
+    await w.until(w.playing, 10_000);
+  }, 60_000);
+
+  it('the other player asked first, and the guest presses again before the start: the match still begins', async () => {
+    const w = await ended('guest');
+    w.pages.host.svc.rematch(); await w.run(1_000);
+    w.pages.guest.svc.rematch(); w.pages.guest.svc.rematch();
+    await w.until(w.playing, 10_000);
+  }, 60_000);
+
+  it.each(['host', 'guest'] as const)('the %s sees why there is no rematch', async s => {
+    const w = await ended(s);
+    w.o('guest').rules = { ...w.o('guest').rules, turbo: !w.o('guest').rules.turbo };   // the guest refuses the rules of the host
+    for (const x of ['host', 'guest'] as const) w.pages[x].svc.rematch();
+    await w.run(1_000);
+    expect(w.o(s).conn.error).not.toBeNull();
+    expect(end(w, s)).toMatchObject({ rematchDisabled: true, newRoom: true, rematchLabel: t('online.end.rematch') });
   }, 60_000);
 });
 

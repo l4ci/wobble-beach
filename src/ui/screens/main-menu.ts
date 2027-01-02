@@ -33,6 +33,8 @@ import { t } from '../../i18n';
 import { accountLine } from '../components/account-line';
 import { mountProfileMenu } from '../components/profile-menu';
 import { applyI18n } from '../i18n-dom';
+import { mayCome } from '../home-arrangement';
+import { createCodeLoader } from '../late-code';
 import { LOGO_CLICK_GOAL, LOGO_HTML, bindLogoSpin, createClickCounter } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
 import { audioCtx } from '../../audio/context';
@@ -151,6 +153,8 @@ export const MAIN_TAGLINES = [
   'menu.main.tagline.boss',
   'menu.main.tagline.abs',
 ] as const;
+
+const figureCode = createCodeLoader(() => import('./home-figure'));
 
 export const MAIN_MENU_DEF: ScreenDef = screenDef('m-step1');
 
@@ -526,7 +530,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     const suffix = line ? ` · ${t(line.text)}` : '';
     pill.dataset.accountState = suffix;
     if (pill.dataset.label) pill.setAttribute('aria-label', pill.dataset.label + suffix);
-    const mayNudge = !covered && enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    const mayNudge = mayCome('hint') && enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (!mayNudge) dismissNudge();
     else if (nudge.hidden && ctx.accountNudge?.due) {
       nudge.hidden = false;
@@ -570,10 +574,10 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   }
   $('m-inv1').addEventListener('click', openWardrobe);
   const figure = $('m-figure');   // read now: the screen may be gone when the module arrives
-  void import('./home-figure').then(({ mountHomeFigure }) => mountHomeFigure(figure,
+  // Without its code the button stays empty, which hides it; the bar below leads to the wardrobe too.
+  void figureCode.use(({ mountHomeFigure }) => mountHomeFigure(figure,
     () => { el.dataset.returnFocus = 'm-figure'; openWardrobe(); },
-    () => { if (ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color'); }),
-  () => { figure.style.display = 'none'; });   // without its code the button does nothing; the bar below leads to the wardrobe too
+    () => { if (ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color'); }));
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
   // The weekly event and the weekend bonus change at a minute boundary (#1953): drawn again once per new minute while the menu shows, and on

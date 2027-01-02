@@ -1,4 +1,5 @@
 import { ruleInputs } from '../game/session';
+import { pointPlayed } from '../profile/economy';
 import { trialMatch } from '../game/playtest';
 import { offRecord } from '../game/match-counts';
 import { isLive, onlineProfileAt, onlineView, quitDeparture } from '../game/online-match';
@@ -97,7 +98,7 @@ export function createMatchSettlement(deps: MatchSettlementDeps) {
       return (await saved).ok;
     }
     if (!isLive(o.phase) || settledMatchIdentity === S.matchIdentity || streakHold?.identity === S.matchIdentity) return false;
-    if (!match.score.some(n => n > 0) && !match.sets.some(n => n > 0) && !match.setScores.some(p => p.some(n => n > 0))) return false;
+    if (!pointPlayed(match)) return false;
     const p = onlineProfileAt(S, o.side);
     if (!p) return false;
     const st = S.stats[p.id] || (S.stats[p.id] = newProfileStats());

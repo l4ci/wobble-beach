@@ -54,7 +54,7 @@ const CAUSES: Record<string, { pause(r: Rig): void; back(r: Rig): void }> = {
 };
 
 /** The state a pause must not touch: the match, its length in the logs and its frame number. */
-const at = (r: Rig) => ({ frame: r.s.match.frame, length: r.s.ticketLog?.frames.length, ball: { ...r.s.match.ball }, timer: r.s.match.timer });
+const at = (r: Rig) => ({ frame: r.s.match.frame, length: r.s.record?.ticket?.frames.length, ball: { ...r.s.match.ball }, timer: r.s.match.timer });
 
 function expectWhole(r: Rig): void {
   const live = checksumMatch(r.s.match), doc = JSON.parse(JSON.stringify(r.docs[0])) as ReplayDoc;
