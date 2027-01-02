@@ -60,10 +60,11 @@ export function blobBallCollision(m: MatchState, place: Place, cfg: MatchConfig,
     if (ball.lastHitBy !== idx) { m.touches[idx] = 0; m.touches[opp(idx)] = 0; }
     m.touches[idx]++;
     ball.lastHitBy = idx;
-    m.stats.rally++; m.stats.touches[idx]++;
+    const own = m.stats.places;
+    m.stats.rally++; m.stats.touches[idx]++; if (own) own.touches[place]++;
     const speed = hypot(ball.vx, ball.vy) / rallyK;   // the speed-up makes no smash
     const smash = speed > (HIT_SPEED + 1.5) * powerK;   // nor does Hard Hit (#2976)
-    if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; }
+    if (smash) { m.hitStop = 3; m.stats.smashes[idx]++; if (own) own.smashes[place]++; }
     out.push({ kind: 'hit', ...whoOf(place), smash, x: ball.x, y: ball.y });
     wobble(b, smash ? 0.36 : 0.28); b.swayV += (ball.vx > 0 ? -1 : 1) * 2.5;
     if (cfg.isBot[place]) pickPlan(m, place, cfg, rng);

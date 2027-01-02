@@ -51,7 +51,13 @@ export type BotPlan = 'flat' | 'lob' | 'wall';
 /** `idleT` frames until the next wiggle roll, `wig` the current step offset, `waiting` the ball is not coming to this bot. */
 export interface BotState { target: number; noise: number; hitCd: number; plan: BotPlan; idleT: number; wig: number; waiting: boolean }
 
-export interface MatchStats { longest: number; rally: number; smashes: [number, number]; faults: [number, number]; touches: [number, number] }
+export interface MatchStats {
+  longest: number; rally: number; smashes: [number, number]; faults: [number, number]; touches: [number, number];
+  /** Team match only (#3327): what each place did of its side's touches and smashes; the two places of a side add up to the side. */
+  places?: PlaceCounts;
+}
+export interface PlaceCounts { touches: PerPlaceCount; smashes: PerPlaceCount }
+export type PerPlaceCount = [number, number, number, number];
 
 /** One entry per place: two, or four in a team match (#3000). */
 export type PerPlace<T> = [T, T, ...T[]];

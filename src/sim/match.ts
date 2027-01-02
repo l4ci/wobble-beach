@@ -60,6 +60,7 @@ export function restartMatch(m: MatchState, cfg: MatchConfig, rng: Rng): void {
   const [left, right] = runOf(cfg).start;
   m.score = [left, right]; m.sets = [0, 0]; m.setScores = []; m.server = 0;
   m.stats.longest = 0; m.stats.smashes = [0, 0]; m.stats.faults = [0, 0]; m.stats.touches = [0, 0];
+  if (cfg.team) m.stats.places = { touches: [0, 0, 0, 0], smashes: [0, 0, 0, 0] }; else delete m.stats.places;
   for (const b of m.blobs) { b.cos.shrinkT = 0; }
   resetPositions(m, cfg, rng);
   m.maxDeficit = [0, 0]; m.playSeconds = 0; m.clock = 0;

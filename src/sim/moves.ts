@@ -113,7 +113,9 @@ function passes(m: MatchState, place: Place, cfg: MatchConfig, rallyK: number, o
   if (!s) return false;
   if (s.late && s.passT === 0 && ball.lastHitBy === idx && b.cd >= 8 - LATE_TICKS) {
     const dx = ball.x - b.x, dy = ball.y - (b.y - BLOB_UP_Y * cfg.blobK);
+    const before = m.stats.smashes[idx], own = m.stats.places;
     m.hitStop = 3; m.stats.smashes[idx] = s.smashes + 1;
+    if (own) own.smashes[place] += m.stats.smashes[idx] - before;   // none when the contact already counted as the smash of this place or of its teammate
     spike(m, place, cfg, rallyK, dx / Math.max(1, hypot(dx, dy)), out);
   }
   return s.passT > 0;

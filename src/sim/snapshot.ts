@@ -62,8 +62,9 @@ export function snapshotMatch(m: MatchState): MatchSnapshot {
   return encode(m) as MatchSnapshot;
 }
 
-/** A copy writes the fields `from` has; the moves (#2982) and the towers (#3000) are the ones a match may lack. */
+/** A copy writes the fields `from` has; the moves (#2982), the towers (#3000) and the counts per place (#3327) are the ones a match may lack. */
 function dropOldState(to: MatchState, from: MatchState): void {
+  if (!from.stats.places) delete to.stats.places;
   from.blobs.forEach((b, i) => { const held = to.blobs[i]; if (held && !b.mv) clearMoves(held); if (held && !b.tw) clearTower(held); });
 }
 

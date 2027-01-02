@@ -257,3 +257,59 @@ describe('who jumped, landed or moved (#3000)', () => {
     }
   });
 });
+
+describe('touches and smashes of each place (#3327)', () => {
+  const counts = (m: MatchState) => ({ touches: m.stats.places!.touches, smashes: m.stats.places!.smashes });
+
+  it('gives a touch to the wobble that made it, and one shared contact to the first one only', () => {
+    for (const p of [0, 1, 2, 3] as const) {
+      const { m, touch, wait } = rally(), mate = ((p + 2) % 4) as Place, own = [0, 0, 0, 0];
+      touch(p); own[p]!++;
+      expect(m.stats.places!.touches).toEqual(own);
+      m.blobs[mate]!.x = m.blobs[p]!.x; touch(mate);   // joins the touch
+      expect(m.stats.places!.touches).toEqual(own);
+      wait(8); touch(mate); own[mate]!++;
+      expect(m.stats.places!.touches).toEqual(own);
+    }
+  });
+
+  it('gives a late spike to its place, unless the contact already counted as a smash', () => {
+    for (const p of [0, 1, 2, 3] as const) for (const contact of [0, 1]) {
+      const cfg = teamConfig(PEOPLE, { moves: 1 }), { m } = start(cfg), b = m.blobs[p]!, { ball } = m, idx = (p & 1) as Side;
+      Object.assign(ball, { x: b.x + 30, y: b.y - 90, vx: 12, vy: 4 });
+      MOVES.hit(m, p, cfg, 1, 0.6, -0.8, []);
+      m.stats.smashes[idx] += contact; m.stats.places!.smashes[p] += contact; b.cd = 8; ball.lastHitBy = idx; b.mv!.late = 1;
+      MOVES.passes(m, p, cfg, 1, []);
+      expect(m.stats.places!.smashes).toEqual([0, 1, 2, 3].map(q => q === p ? 1 : 0));
+      expect(m.stats.smashes[idx]).toBe(1);
+    }
+  });
+
+  it.each([3, 4, 5])('adds up to the counts of the sides after a whole match (seed %i)', seed => {
+    const cfg = teamConfig(BOTS, { moves: 1 }), { m, rng } = start(cfg, seed);
+    for (let t = 0; t < 72_000 && !stepMatch(m, cfg, IDLE_FOUR, rng).some(e => e.kind === 'gameOver'); t++);
+    expect(m.phase).toBe('over');
+    const { touches, smashes } = counts(m);
+    expect([touches[0] + touches[2], touches[1] + touches[3]]).toEqual(m.stats.touches);
+    expect([smashes[0] + smashes[2], smashes[1] + smashes[3]]).toEqual(m.stats.smashes);
+    expect(touches.every(n => n > 0)).toBe(true);
+    expect(smashes.reduce((a, b) => a + b)).toBeGreaterThan(0);
+  });
+
+  it('exists in a team match only, starts at zero and follows a copy', () => {
+    const { m, touch } = rally();
+    touch(2);
+    const copy = freshState(); copyMatch(copy, m);
+    expect(copy.stats).toEqual(m.stats);
+    copy.stats.places!.touches[2]++;
+    expect(m.stats.places!.touches[2]).toBe(1);
+    const sum = checksumMatch(m); m.stats.places!.touches[2] = 9;
+    expect(checksumMatch(m)).toBe(sum);
+    start(teamConfig(PEOPLE), 1, m);
+    expect(counts(m)).toEqual({ touches: [0, 0, 0, 0], smashes: [0, 0, 0, 0] });
+    start(soloConfig(), 1, m);
+    expect(m.stats).not.toHaveProperty('places');
+    copyMatch(copy, m);
+    expect(copy.stats).not.toHaveProperty('places');
+  });
+});
