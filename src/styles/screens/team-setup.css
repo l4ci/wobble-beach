@@ -6,7 +6,7 @@
 #m-team .tm-note{margin-top:10px;text-align:center}
 @media (max-width:639px){
   #m-team .tm-court{height:auto}
-  #m-team .tm-side{height:clamp(150px,calc(21 * var(--dvh)),190px)}
+  #m-team .tm-side{height:clamp(138px,calc(21 * var(--dvh)),190px)}
   #m-team .tm-place{padding-top:22px}
 }
 @media (max-height:500px) and (min-width:640px){
