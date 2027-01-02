@@ -572,7 +572,8 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
   const figure = $('m-figure');   // read now: the screen may be gone when the module arrives
   void import('./home-figure').then(({ mountHomeFigure }) => mountHomeFigure(figure,
     () => { el.dataset.returnFocus = 'm-figure'; openWardrobe(); },
-    () => { if (ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color'); }));
+    () => { if (ctx.session.profile?.colorRandom) ctx.profileActions.equipRandom('color'); }),
+  () => { figure.style.display = 'none'; });   // without its code the button does nothing; the bar below leads to the wardrobe too
   $('m-purist').addEventListener('click', () => ctx.actions.showSettings());   // the way back out of the mode, on the General tab
   applyI18n(el); applyI18n($('m-brand')); render();
   // The weekly event and the weekend bonus change at a minute boundary (#1953): drawn again once per new minute while the menu shows, and on
