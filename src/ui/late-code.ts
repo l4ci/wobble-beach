@@ -26,7 +26,9 @@ export interface CodeLoaderOptions<M, T> {
   webkitChunk?: string;
 }
 
-export function createCodeLoader<M, T = M>(module: () => Promise<M>, { setup, webkitChunk }: CodeLoaderOptions<M, T> = {}): CodeLoader<T> {
+const skip = (): void => {};
+
+export function createCodeLoader<M, T = M>(module: () => Promise<M>, { setup = m => m as unknown as T, webkitChunk }: CodeLoaderOptions<M, T> = {}): CodeLoader<T> {
   let loaded: T | null = null, loading: Promise<T> | null = null, waiting: Promise<void> | null = null, failures = 0, broken = false;
   const fetch = (): Promise<M> => {
     const link = webkitChunk && failures ? document.querySelector<HTMLLinkElement>(`link[rel="modulepreload"][href*="/${webkitChunk}-"]`) : null;
@@ -35,20 +37,20 @@ export function createCodeLoader<M, T = M>(module: () => Promise<M>, { setup, we
   const load = (): Promise<T> => loading ??= fetch().then(
     code => {
       broken = true;   // stays set when `setup` throws
-      loaded = setup ? setup(code) : code as unknown as T;
+      loaded = setup(code);
       broken = false;
       return loaded;
     },
     (error: unknown) => { loading = null; failures++; throw error; },
   );
-  const use: CodeLoader<T>['use'] = (then = () => {}, failed = () => {}) => load().then(then, (error: unknown) => {
+  const use: CodeLoader<T>['use'] = (then = skip, failed = skip) => load().then(then, (error: unknown) => {
     if (broken) throw error;
     failed(error);
   });
   return {
     current: () => loaded,
     load,
-    warm: () => load().then(() => {}, () => {}),
+    warm: () => load().then(skip, skip),
     use,
     // A rejected one is kept: a broken setup is reported once, not on every redraw.
     once: (then, failed) => waiting ??= use(then, failed).then(() => { waiting = null; }),
