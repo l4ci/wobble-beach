@@ -113,17 +113,30 @@ export function questClaimable(q: QuestInstance, now: number): boolean {
   return q.progress >= q.target && !q.receipt && !questEnded(q, now);
 }
 
-/** The gold for finishing every quest of a day (#3256). */
-export const DAILY_BONUS_GOLD = 30;
+/** The gold for finishing every quest of a day (#3256) and of a week (#3320). */
+export const BONUS_GOLD = { daily: 30, weekly: 200 } as const;
 /**
- * The bonus of a daily list (#3256), claimed as a quest is: its id is that of the day's quests with the slot `Z`, its receipt is
- * stored on the list. It is claimable once every quest is finished and it has no receipt.
+ * The bonus of a list, claimed as a quest is: its id is that of the list's quests with the slot `Z`, its receipt is stored on the
+ * list. It is claimable once every quest is finished and it has no receipt. Null for a week of the old two slots.
  */
-export interface DailyBonus { id: string; gold: number; receipt: string | undefined; claimable: boolean }
-export function dailyBonus(list: QuestPeriod): DailyBonus | null {
+export interface PeriodBonus { id: string; gold: number; receipt: string | undefined; claimable: boolean }
+export function periodBonus(list: QuestPeriod): PeriodBonus | null {
   const first = list.quests[0];
-  if (list.kind !== 'daily' || !first) return null;
-  return { id: first.id.replace(/\w$/, 'Z'), gold: DAILY_BONUS_GOLD, receipt: list.bonus, claimable: !list.bonus && list.quests.every(q => q.receipt || q.progress >= q.target) };
+  if (!first || (list.kind === 'weekly' && list.quests.length < WEEKLY_SLOTS.length)) return null;
+  return { id: first.id.replace(/\w$/, 'Z'), gold: BONUS_GOLD[list.kind], receipt: list.bonus, claimable: !list.bonus && list.quests.every(q => q.receipt || q.progress >= q.target) };
+}
+/** What a list pays: each of its quests and its bonus. */
+export type QuestReward = QuestInstance | PeriodBonus;
+export const rewardsOf = (list: QuestPeriod): QuestReward[] => [...list.quests, periodBonus(list) ?? []].flat();
+/** `questClaimable` for any reward. */
+export const rewardClaimable = (r: QuestReward, now: number): boolean => 'claimable' in r ? r.claimable : questClaimable(r, now);
+/** Stores the receipt of the reward `id` on the list that pays it. */
+export function setReceipt(lists: readonly QuestPeriod[], id: string, receipt: string): void {
+  for (const list of lists) {
+    const q = list.quests.find(quest => quest.id === id);
+    if (q) q.receipt = receipt;
+    else if (periodBonus(list)?.id === id) list.bonus = receipt;
+  }
 }
 export const QUEST_MODIFIERS = [
   ['gravity', 1.4],

@@ -63,6 +63,7 @@ export const frQuestsLate = {
   "quests.doneToday": "{done} sur {total} aujourd’hui",
   "quests.bonus": "Bonus : {n} or en plus",
   "quests.bonusClaimAria": "Prendre le bonus de {n} or pour toutes les quêtes du jour",
+  "quests.bonusClaimWeekAria": "Prendre le bonus de {n} or pour toutes les quêtes de la semaine",
   "quests.doneWeek": "{done} sur {total} cette semaine",
   "quests.goal.D01": "Terminer un match",
   "quests.goal.D02": "Marquer des points",

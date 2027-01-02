@@ -134,8 +134,10 @@ home-rating-ask composition
 home-spring composition
 home-summer composition
 home-superhero-week composition
+home-three-seasons composition
 home-theme-week composition
 home-theme-week-last-day composition
+home-two-seasons composition
 home-event composition
 home-friends composition
 home-friends-signed-out composition
@@ -516,6 +518,11 @@ quests-bonus-credited composition
 quests-bonus-offline composition
 quests-bonus-open composition
 quests-bonus-pending composition
+quests-week-bonus-claimable composition
+quests-week-bonus-credited composition
+quests-week-bonus-offline composition
+quests-week-bonus-open composition
+quests-week-bonus-pending composition
 quests-claim-offline composition
 wardrobe-needs-connection composition
 wardrobe-new composition
