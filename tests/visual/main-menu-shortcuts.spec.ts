@@ -74,8 +74,12 @@ for (const locale of ['de-DE', 'en-US'] as const) {
       };
       await again.click();
       await onQuick();
-      // Again follows the event button in the native Tab order; on a desktop, the last board of the signpost (#3083).
+      // Again follows the event button in the native Tab order; on a desktop, the last board of the signpost (#3083) and then the figure (#3262).
       await page.locator('#m-event:visible, #m-sign-quests:visible').focus();
+      if (await page.locator('#m-sign-quests').isVisible()) {
+        await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+        await expect(page.locator('#m-figure')).toBeFocused();
+      }
       // WebKit on macOS uses Option+Tab to include buttons in sequential navigation.
       await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
       await expect(again).toBeFocused();
