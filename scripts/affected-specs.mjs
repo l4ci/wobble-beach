@@ -82,8 +82,7 @@ let failed = false;
 const started = Date.now();
 for (const group of plan) {
   const suite = stepNamed(group.name) ? group.name : null;
-  // The suite's step also lists `check:ui-library` (a static check, run by the small tier itself): not a build, not a test run.
-  const commands = group.commands.filter(c => c !== 'pnpm check:ui-library');
+  const commands = [...group.commands];
   const whole = WHOLE_SUITES.includes(suite);
   if (suite && !whole) commands[commands.length - 1] += ` ${filesOf[suite].map(shellQuote).join(' ')}`;
   const t0 = Date.now();

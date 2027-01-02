@@ -1,5 +1,5 @@
 export interface GateStep {
-  name: string; scripts: string[]; chain?: 'shared' | 'production'; always?: boolean; browser?: boolean; builds?: boolean;
+  name: string; scripts: string[]; chain?: 'shared'; always?: boolean; browser?: boolean; builds?: boolean;
   needs?: string[]; after?: string[]; ports?: number; portEnv?: string; portsOf?: string; seconds: number;
   remote?: { lane: number; workers: number };
 }
@@ -20,8 +20,6 @@ export const PORT_SPAN: number;
 export function selectSteps(files: string[]): { steps: string[]; reason: string };
 export function chainOf(script: string): string[];
 export function withoutSharedBuilds(script: string): string[];
-export const PRODUCTION_BUILD_DIR: string;
-export function withIsolatedProductionBuild(script: string): string[];
 export const TYPICAL_SECONDS: Record<string, number>;
 export function serialOrder<G extends { name: string; needs: string[]; after: string[] }>(groups: G[], seconds?: Record<string, number>): G[];
 export function portPlan(env: Record<string, string | undefined>): { base: number; steps: Record<string, Record<string, string>>; ports: number[] } | null;
