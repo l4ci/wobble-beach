@@ -43,13 +43,13 @@
     #menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap .pclose{right:calc(8px + var(--bar-right))}
     #m-inventory:not(.inv-tall) > .cat-nav{margin-right:calc(var(--bar-right) - var(--inv-pad))}
   }
-  /* Two buttons stand 8px apart. Narrow: a smaller arrow leaves room for the search button. Under 364px there is none in the middle:
-     the arrow stands in the row, in the middle of the room between gold and search button. */
-  @media (orientation:portrait){#m-inventory > .ov-head > .inv-search-btn{margin-right:2px}}
-  @media (orientation:portrait) and (min-width:364px) and (max-width:383px){#m-inventory .inv-pull{width:44px;margin-left:-22px}}
-  @media (orientation:portrait) and (max-width:363px){
-    #m-inventory .inv-pull{position:static;width:44px;margin:0 auto}
-    #m-inventory > .ov-head > .inv-search-btn{margin-left:0}
+  /* Two buttons stand 8px apart. The screen measures the row and picks the arrow's form (`placeArrow` in inventory.ts). */
+  @media (orientation:portrait){
+    #m-inventory > .ov-head > .inv-search-btn{margin-right:2px}
+    #m-inventory .inv-pull.small{width:44px;margin-left:-22px}
+    #m-inventory .inv-pull.in-row{position:static;width:44px;margin:0 auto}
+    #m-inventory > .ov-head > .inv-pull.in-row + .inv-search-btn{margin-left:0}
+    #m-inventory .inv-pull.above{width:44px;margin-left:-22px;top:-48px}
   }
   @media (orientation:portrait){.keyboard-open #menu:has(#m-inventory.inv-searching:not([hidden])) .cardwrap{--inv-beach:26px}}
   /* A phone shows the filter as a funnel; its name stays as the button's text. The narrowest phone on its side too: beside the

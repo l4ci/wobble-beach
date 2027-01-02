@@ -528,11 +528,30 @@ export function mountInventory(root: HTMLElement, ctx: InventoryPorts): Inventor
     if (2 * half >= to - from) { ribbon.classList.add('tight'); ({ half } = measure()); }
     ribbon.style.left = `calc(50% + ${((from + to) / 2 - middle) / menuZoom(root)}px)`;
   }
+  /** The arrow of the upright sheet takes the room its header row really has, after safe areas and the gold's digits (#3312): 64px on
+   * the card's middle, else 44px there, else in the row between gold and search button, and on a sheet too narrow for that above it.
+   * Measured, not a container query: that would also place the fixed filter panel of this row against the row. */
+  function placeArrow(): void {
+    const arrow = $('inv-pull');
+    arrow.classList.remove('small', 'in-row', 'above');
+    if (el.hidden || !arrow.getClientRects().length) return;
+    const rect = (node: Element) => node.getBoundingClientRect(), gap = 8 * menuZoom(arrow) - 1;
+    const fits = (): boolean => {
+      const a = rect(arrow);
+      return a.left - rect(el.querySelector('.gold-chip')!).right >= gap && rect($('inv-search-open')).left - a.right >= gap
+        && rect($('inv-rarity-help')).right <= rect($('inv-back')).left;
+    };
+    for (const form of ['small', 'in-row', 'above']) {
+      if (fits()) return;
+      arrow.classList.remove('small', 'in-row');
+      arrow.classList.add(form);
+    }
+  }
   /** Only the item area scales. The shortest viewport axis preserves both phone orientations. */
   function sizeGrid(): void {
     const grid = $('inv-grid');
     if (!grid.clientWidth || !grid.clientHeight) return; // hidden screen
-    placeTitle();
+    placeTitle(); placeArrow();
     grid.style.setProperty('--inv-bar', `${grid.offsetWidth - grid.clientWidth}px`);   // a scroll bar that takes room stands inside the right gutter
     const roomy = matchMedia('(min-width:600px) and (min-height:600px)').matches;
     el.classList.toggle('inv-scaled', roomy);
