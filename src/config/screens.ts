@@ -30,6 +30,8 @@ export interface ScreenMeta {
   readonly ball?: 'home' | 'wardrobe';
   /** Redraws on device changes (gamepad, pointer, tilt denied). */
   readonly deviceBound?: true;
+  /** Shows the two-player lock of a phone, which the first key of a keyboard opens (#3349). */
+  readonly keyboardBound?: true;
   /** Redraws on language and account change when visible. */
   readonly rerender?: true;
   /** The account session decides whether the address opens: a first load waits until the account is known (#2521). */
@@ -37,8 +39,8 @@ export interface ScreenMeta {
 }
 
 const SCREEN_META = {
-  'm-step1': { group: 'menu', primary: 'm-playbig', path: '', zoom: true, toolbar: true, ball: 'home', deviceBound: true },
-  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', over: 'm-step1', zoom: true, toolbar: true, deviceBound: true },
+  'm-step1': { group: 'menu', primary: 'm-playbig', path: '', zoom: true, toolbar: true, ball: 'home', deviceBound: true, keyboardBound: true },
+  'm-sub': { group: 'menu', primary: { resolve: 'mode-select' }, path: '/play', backButton: 'm-sub-back', over: 'm-step1', zoom: true, toolbar: true, deviceBound: true, keyboardBound: true },
   'm-step2': { route: 'mode', group: 'menu', primary: 'm-play', backButton: 'm-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
   'm-tour': { group: 'menu', primary: 't-start', path: '/play/tournament', backButton: 't-back', zoom: true, emptyBeach: true, toolbar: true, deviceBound: true },
   'm-online': { group: 'menu', primary: { resolve: 'online-lobby' }, path: '/play/online', backButton: 'ol-back', toolbar: true },
@@ -104,7 +106,7 @@ export const SCREEN_IDS = Object.keys(SCREEN_META) as readonly ScreenId[];
 export const screenMeta = (id: ScreenId): ScreenMeta => SCREEN_META[id];
 export const isScreenId = (id: string | null | undefined): id is ScreenId => !!id && Object.hasOwn(SCREEN_META, id);
 /** All views (in registration order) that carry a flag. */
-export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'rerender' | 'session'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
+export const screensWhere = (flag: 'brand' | 'zoom' | 'toolbar' | 'deviceBound' | 'keyboardBound' | 'rerender' | 'session'): ScreenId[] => SCREEN_IDS.filter(id => screenMeta(id)[flag]);
 /** The address of the former invite tab (#1703), which messages and bookmarks still carry: it opens Friends. */
 export const FORMER_INVITE_PATH = '/profile/invite';
 /** The former address of the statistics, which are on My profile (#3076). */

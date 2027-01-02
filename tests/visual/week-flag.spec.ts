@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { OPEN_WEEKS } from '../../src/data/theme-weeks';
+import { focusMark } from '../support/focus-mark';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
 import { BALL_R0 } from '../../src/config/constants';
@@ -215,7 +216,10 @@ test('the arrow keys reach each flag, and each opens its own season @desktop', a
   await expect(page.locator('.week-flag:visible')).toHaveCount(3);
   await page.keyboard.press('Tab');
   await page.locator('#m-profile1').focus();
-  for (const id of ['m-week', 'm-week-2', 'm-week-3']) { await page.keyboard.press('ArrowDown'); await expect(page.locator(`#${id}`)).toBeFocused(); }
+  for (const id of ['m-week', 'm-week-2', 'm-week-3']) {
+    await page.keyboard.press('ArrowDown'); await expect(page.locator(`#${id}`)).toBeFocused();
+    expect(await focusMark(page.locator(`#${id}`)), `${id}: focus mark (#3349)`).toBe('edge');
+  }
   for (const id of ['m-week-2', 'm-week']) { await page.keyboard.press('ArrowUp'); await expect(page.locator(`#${id}`)).toBeFocused(); }
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');

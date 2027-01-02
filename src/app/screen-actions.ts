@@ -106,8 +106,8 @@ export function createShowTournamentUi(d: TournamentUiDeps): () => void {
   return () => { d.closeMenu(); d.hideMenuButton(); d.releasePointerLock(); d.showOverlay(); };
 }
 
-/** Redraws every visible view that carries the flag in the registry (`deviceBound`: device choice, `rerender`: language/account). */
-export function createRerenderVisible(d: { flag: 'deviceBound' | 'rerender'; router: Pick<ScreenRouter, 'isVisible'>; handles: ReadonlyMap<ScreenId, { render(): void }> }): () => void {
+/** Redraws every visible view that carries the flag in the registry (`deviceBound`: device choice, `keyboardBound`: two-player lock, `rerender`: language/account). */
+export function createRerenderVisible(d: { flag: 'deviceBound' | 'keyboardBound' | 'rerender'; router: Pick<ScreenRouter, 'isVisible'>; handles: ReadonlyMap<ScreenId, { render(): void }> }): () => void {
   const ids = screensWhere(d.flag);
   return () => { for (const id of ids) if (d.router.isVisible(id)) d.handles.get(id)?.render(); };
 }

@@ -2,7 +2,7 @@ import { EVENT_CONTROL, clickTile, showTile } from '../support/play-panel';
 import { focusMark } from '../support/focus-mark';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
-import { allowLocalModes, openPlay, settleHome } from './menu-entry';
+import { allowLocalModes, openPlay, openSetup, settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
@@ -274,4 +274,50 @@ test('#3329: a phone shows one message in the Local tab, and a controller or a k
   await expect(tab(page, 'two')).toBeFocused();
   await page.keyboard.press('a');
   await expect(tiles).toHaveCount(3);
+});
+
+// The first key of the session (#3349): every step before it is a click. Only letters, digits, arrows and Space show a keyboard.
+async function focusedChoice(page: Page) {
+  await boot(page);
+  await openSetup(page, 'bot');
+  const choice = page.locator('#c-diff button[aria-pressed=false]').first();
+  const label = (await choice.textContent())!;
+  await choice.focus();
+  await expect(choice).toBeFocused();
+  return { label, pressed: page.locator('#c-diff [aria-pressed=true]') };
+}
+
+for (const key of ['Space', 'Enter']) test(`#3349: the first key press, ${key} on a focused choice, takes it @desktop @mobile`, async ({ page }) => {
+  const { label, pressed } = await focusedChoice(page);
+  await page.keyboard.press(key);
+  await expect(pressed).toHaveText(label);
+});
+
+test('#3349: the first key press, an arrow, moves the focus; a phone then shows the local modes @desktop @mobile', async ({ page }) => {
+  const { label } = await focusedChoice(page);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#c-diff button:focus')).toBeVisible();
+  await expect(page.locator('#c-diff button:focus')).not.toHaveText(label);
+  await page.click('#m-back');   // back to the play screen
+  await page.click('#play-tab-two');
+  await expect(page.locator('#mg-local > .modebtn:visible')).toHaveCount(3);
+});
+
+test('#3349: a phone opens the local modes after the first key, Space on their tab, and keeps the focus there @mobile', async ({ page }) => {
+  await boot(page);
+  await openPlay(page);
+  await tab(page, 'two').focus();
+  await page.keyboard.press('Space');
+  await expect(tab(page, 'two')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#mg-local > .modebtn:visible')).toHaveCount(3);
+  await expect(tab(page, 'two')).toBeFocused();
+});
+
+test('#3349: on a computer the first key draws no panel again @desktop', async ({ page }) => {
+  await boot(page);
+  await openSetup(page, 'bot');
+  const choice = (await page.locator('#c-diff button').first().elementHandle())!;
+  await page.keyboard.press('a');
+  await page.evaluate(() => new Promise(done => setTimeout(done)));
+  expect(await choice.evaluate(el => el.isConnected)).toBe(true);
 });

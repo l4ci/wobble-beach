@@ -1,6 +1,6 @@
 import { $ } from './dom';
 import type { InputCapabilities } from '../profile/input-selection';
-import { isHardwareKey, type TwoPlayerEnv } from './device-lock';
+import { isHardwareKey, twoPlayerLock, type TwoPlayerEnv } from './device-lock';
 
 /** DOM handles of the page shell: the elements exist in index.html for the whole session, so they are looked up once. */
 export const menuEl = $('menu');
@@ -28,10 +28,15 @@ export function localInputCapabilities(): InputCapabilities {
 }
 
 let keyboard = false;
-/** A browser cannot ask for a keyboard (#3329), so it shows itself by a key. True once, on that key. A keyboard that leaves again is not noticed. */
+/**
+ * A browser cannot ask for a keyboard (#3329), so it shows itself by a key. A keyboard that leaves again is not noticed.
+ * True once, and only if that key opens the two-player lock of a phone: elsewhere no panel has anything new to draw (#3349).
+ */
 export function noteKey(e: Pick<KeyboardEvent, 'code' | 'target'>): boolean {
   if (keyboard || !isHardwareKey(e)) return false;
-  return keyboard = true;
+  const { locked } = twoPlayerLock(deviceEnv());
+  keyboard = true;
+  return locked;
 }
 
 /** Collects the browser queries for `twoPlayerLock` (only here, never in the pure function). */
