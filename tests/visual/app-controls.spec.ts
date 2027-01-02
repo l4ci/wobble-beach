@@ -110,7 +110,11 @@ test('match setup on a tall phone keeps the X clear of the toolbar (two players,
   await boot(page);
   await page.evaluate(() => {
     const mm = window.matchMedia.bind(window);
-    window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
+    window.matchMedia = q => {
+      const result = mm(q);
+      if (q === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true });   // a copy would lose the methods
+      return result;
+    };
   });
   await openPlay(page);
   await clickTile(page, '.modebtn[data-mode="2p"]'); await finishAnimations(page);

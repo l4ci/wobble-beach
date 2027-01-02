@@ -34,7 +34,11 @@ export async function openPlay(page: Page): Promise<void> {
  */
 export const allowLocalModes = (page: Page): Promise<void> => page.evaluate(() => {
   const mm = window.matchMedia.bind(window);
-  window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
+  window.matchMedia = q => {
+    const result = mm(q);
+    if (q === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true });   // a copy would lose the methods
+    return result;
+  };
 });
 
 /** Opens the setup of a mode through the play screen, the one way there from the home screen (#3080). */

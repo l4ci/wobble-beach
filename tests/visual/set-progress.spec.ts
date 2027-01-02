@@ -53,7 +53,11 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
     await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
     await page.evaluate(() => {
       const media = window.matchMedia.bind(window);
-      window.matchMedia = query => query === '(any-hover:hover)' ? { ...media(query), matches: true } as MediaQueryList : media(query);
+      window.matchMedia = query => {
+        const result = media(query);
+        if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true });   // a copy would lose the methods
+        return result;
+      };
     });
     await startMatch(page, '2p');
     // The start hint is not the subject here (#2645): in a low window its legends reach into the HUD crop for 3 s.

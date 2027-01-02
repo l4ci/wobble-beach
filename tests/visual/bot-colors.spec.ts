@@ -48,7 +48,11 @@ test('human profile and guest color pickers remain usable after bot setup @deskt
   // Local play is available on a touch device with a connected mouse, as in the setup scenarios.
   await page.evaluate(() => {
     const match = window.matchMedia.bind(window);
-    window.matchMedia = q => q === '(any-hover:hover)' ? { ...match(q), matches: true } as MediaQueryList : match(q);
+    window.matchMedia = q => {
+      const result = match(q);
+      if (q === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true });   // a copy would lose the methods
+      return result;
+    };
   });
   await page.locator('#m-back').click();
   // Reopen mode selection so it projects the newly connected input capability.

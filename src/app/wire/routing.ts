@@ -138,7 +138,18 @@ export function buildRouting(h: RoutingInputs): RoutingGroup {
   const rerenderDevicePanels = createRerenderVisible({ flag: 'deviceBound', router, handles: screenHandles });
   addEventListener('gamepadconnected', rerenderDevicePanels);
   addEventListener('gamepaddisconnected', rerenderDevicePanels);
-  addEventListener('keydown', e => { if (noteKey(e)) rerenderDevicePanels(); }, true);
+  // The first key of a phone with a keyboard opens the local modes (#3329). The panels that show the lock are drawn again
+  // only after that key has done its work (#3349): Enter clicks on key down, Space after key up.
+  const rerenderLockPanels = createRerenderVisible({ flag: 'keyboardBound', router, handles: screenHandles });
+  addEventListener('keydown', first => {
+    if (!noteKey(first)) return;
+    const released = (e: KeyboardEvent): void => {
+      if (e.code !== first.code) return;
+      removeEventListener('keyup', released, true);
+      setTimeout(rerenderLockPanels);
+    };
+    addEventListener('keyup', released, true);
+  }, true);
   for (const query of ['(any-pointer:fine)', '(any-pointer:coarse)', '(any-hover:hover)']) {
     // The home screen and the PLAY panel follow the device lock (#3329); the other panels only matter for 1v1.
     matchMedia(query).addEventListener('change', () => { if (S.mode === '2p' || S.lastPlayedMode === '2p' || router.isVisible('m-sub') || router.isVisible('m-step1')) rerenderDevicePanels(); });
