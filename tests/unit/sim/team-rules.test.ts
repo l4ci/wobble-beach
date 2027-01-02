@@ -15,7 +15,7 @@ import { CUSTOM_DEFAULT } from '../../../src/config/rules';
 
 const LINE_UPS = [[false, true, true, true], [false, true, false, true], [false, false, true, true], [false, false, false, false]] as const;
 const rules = (over: Partial<ReplayRules> = {}): ReplayRules =>
-  ({ mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, moves: 1, team: { v: TEAM_VERSION, bots: LINE_UPS[0] }, ...over });
+  ({ mode: '2p', custom: { ...CUSTOM_DEFAULT }, turbo: false, setsMode: 1, level: 1, team: { v: TEAM_VERSION, bots: LINE_UPS[0] }, ...over });
 
 // Runs first: nothing is installed yet.
 it('refuses a team match while its code is not loaded (#3000)', () => {
@@ -23,10 +23,11 @@ it('refuses a team match while its code is not loaded (#3000)', () => {
   expect(() => configFromRules(rules())).toThrow('team rules 1 are not loaded');
 });
 
-it('refuses another version of the team rules, and team rules without the moves', () => {
+it('refuses another version of the team rules, and plays with and without the moves (#3338)', () => {
   installTeam(TEAM);
   expect(() => configFromRules(rules({ team: { v: 2, bots: LINE_UPS[0] } }))).toThrow('team rules 2 are not loaded');
-  expect(() => configFromRules(rules({ moves: undefined }))).toThrow();
+  expect(configFromRules(rules()).moves).toBeUndefined();
+  expect(configFromRules(rules({ moves: 1 })).moves).toBeDefined();
 });
 
 it.each(LINE_UPS)('gives the four places to bots as %s %s %s %s', (...bots) => {

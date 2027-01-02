@@ -22,7 +22,10 @@ export interface ReplayFace { kind: 'neutral' | 'jump' | 'smash' | 'lost' | 'che
 export interface ReplayMate { color: [string, string]; skin: SkinRef }
 export interface ReplayMark { tick: number; side: Side; score: [number, number] }
 export interface ReplayDoc {
-  /** 2 = a team match (#3000), so a build from before it refuses the document instead of playing it as one against one. */
+  /**
+   * 2 = a team match (#3000), so a build from before it refuses the document instead of playing it as one against one. Until #3338
+   * such a match always had the moves: those still play, and a build from then refuses a document without them.
+   */
   version: 1 | 2;
   id: string;
   createdAt: number;
@@ -86,7 +89,7 @@ function rules(v: unknown): boolean {
   if (v.run !== undefined && !isRunRules(v.run)) return false;
   if (v.moves !== undefined && !isMovesRules(v.moves)) return false;   // other numbers than the recorded ones would play another match (#3063)
   if (v.team !== undefined && !(object(v.team) && v.team.v === TEAM_VERSION && Array.isArray(v.team.bots) && v.team.bots.length === 4
-    && v.team.bots.every(b => typeof b === 'boolean') && v.moves !== undefined)) return false;
+    && v.team.bots.every(b => typeof b === 'boolean'))) return false;
   // The values the game offers, and the retired ones older versions recorded (#2492). A replaced choice must go on the retired list,
   // or its replays stop opening. A field from #1691 to #1698 may be absent, it plays as the default.
   if (!isCustomShape(v.custom, (n, k) => isCustomChoice(k, n) || isRetiredCustomChoice(k, n))) return false;

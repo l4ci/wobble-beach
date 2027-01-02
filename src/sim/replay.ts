@@ -27,7 +27,6 @@ export interface InputLog<F extends PlaceFrames = FramePair> {
 /** The one MatchConfig builder: replays and live play (`matchConfig()` in game/match-rules.ts) both derive from it. ballR/maxTouches as recorded. */
 export function configFromRules(r: ReplayRules, names: [string, string] = ['P1', 'P2']): MatchConfig {
   if (r.run && !R.runRulesFit(r)) throw new Error('a run match has no other rules');
-  if (r.team && !r.moves) throw new Error('a team match needs the moves');
   const isBot = (i: number) => r.mode === 'bots' || (r.mode === 'bot' && i === 1);
   const pair = r.personality ?? CLASSIC_PAIR;
   return {

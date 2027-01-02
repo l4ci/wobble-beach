@@ -1,17 +1,19 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
-import { matchConfig, ruleInputs } from '../../../src/game/match-rules';
+import { effCustom, matchConfig, ruleInputs } from '../../../src/game/match-rules';
 import { snapshotOpenMatch } from '../../../src/game/open-match';
 import { gameOver, giveUp, newGame, pauseGame, tickGame, toMainMenu } from '../../../src/game/session';
 import { reactionsAvailable } from '../../../src/game/reaction-actions';
 import { createAppState } from '../../../src/game/state';
-import { offRecord } from '../../../src/game/match-counts';
+import { countsForQuests, offRecord, takesTicket } from '../../../src/game/match-counts';
+import { isPlaytest, playtestLevel, playtestMoves, renewPlaytest, selectPlaytestTeam } from '../../../src/game/playtest';
+import { movesOn } from '../../../src/app/playtest-load';
 import { selectTeam, teamMatch } from '../../../src/game/team-match';
 import { checksumMatch } from '../../../src/sim/checksum';
 import { MOVES_STANDARD } from '../../../src/config/moves';
 import { MOVES } from '../../../src/sim/moves';
 import { installMoves } from '../../../src/sim/moves-port';
-import { replayMatch, type PlaceFrames } from '../../../src/sim/replay';
+import { configFromRules, replayMatch, type PlaceFrames } from '../../../src/sim/replay';
 import { seededRng } from '../../../src/sim/rng';
 import { TEAM } from '../../../src/sim/team';
 import { installTeam } from '../../../src/sim/tower-port';
@@ -39,16 +41,46 @@ it('does not start a team match while its code is not loaded (#3000)', () => {
 
 beforeEach(() => { installMoves(MOVES); });
 
-it.each(LINE_UPS)('starts the line-up %s %s %s %s with standard rules', (...bots) => {
+it.each(LINE_UPS)('starts the line-up %s %s %s %s with the rules of the settings and without the moves (#3338)', (...bots) => {
   installTeam(TEAM);
   const { app, s, deps } = setup();
   s.turbo = true; s.setsMode = 5;
   selectTeam(s, bots, 2);
   expect(newGame(app, deps)).toBe(true);
-  expect(ruleInputs(s)).toMatchObject({ turbo: false, setsMode: 1, moves: MOVES_STANDARD, team: { v: 1, bots }, custom: { on: false } });
-  expect(matchConfig(app)).toMatchObject({ level: 2, isBot: [...bots] });
+  expect(ruleInputs(s)).toMatchObject({ turbo: true, setsMode: 5, team: { v: 1, bots }, custom: { on: false } });
+  expect(ruleInputs(s).moves).toBeUndefined();
+  expect(matchConfig(app)).toMatchObject({ level: 2, sets: 5, isBot: [...bots] });
+  expect([isPlaytest(s), movesOn(s)()]).toEqual([false, false]);
   expect(s.match.blobs.length).toBe(4);
   expect(snapshotOpenMatch(app)).toBeNull();   // a reload does not bring it back
+});
+
+it('plays by the Custom rules of the settings (#3338)', () => {
+  installTeam(TEAM);
+  const { app, s, deps } = setup();
+  s.custom = { ...s.custom, on: true, points: 5, time: 90, arena: 3 };
+  selectTeam(s, LINE_UPS[0], 1);
+  expect(newGame(app, deps)).toBe(true);
+  expect(matchConfig(app)).toMatchObject({ targetScore: 5, timeLimit: configFromRules(ruleInputs(s)).timeLimit });
+  expect(matchConfig(app).timeLimit).toBeGreaterThan(0);
+  expect(effCustom(app)?.arena).toBe(3);
+});
+
+it('a playtest of two against two has the moves and fixed rules, counts for nothing and is not recorded (#3338)', () => {
+  installTeam(TEAM);
+  const { app, s, deps } = setup();
+  s.turbo = true; s.setsMode = 5; s.custom = { ...s.custom, on: true, points: 5 };
+  selectPlaytestTeam(s, { bots: [true, true, false, true], level: 2 });
+  expect(newGame(app, deps)).toBe(true);
+  expect(ruleInputs(s)).toMatchObject({ turbo: false, setsMode: 1, moves: MOVES_STANDARD, team: { v: 1, bots: [true, true, false, true] }, custom: { on: false } });
+  expect([isPlaytest(s), movesOn(s)(), offRecord(s), countsForQuests(s), takesTicket(s), playtestLevel(s), s.match.blobs.length]).toEqual([true, true, true, false, false, 2, 4]);
+  expect([s.record?.ticket ?? null, s.record?.snapshot(s.match, s.match.phase) ?? null, snapshotOpenMatch(app)]).toEqual([null, null, null]);
+  // A rematch takes the numbers that are active by then, as the playtest against one bot does.
+  const numbers = { ...MOVES_STANDARD };
+  s.playtestNumbers = numbers;
+  renewPlaytest(s);
+  expect(playtestMoves(s)).toBe(numbers);
+  expect(teamMatch(s)?.bots).toEqual([true, true, false, true]);
 });
 
 it('takes no server ticket, which knows two players only', () => {

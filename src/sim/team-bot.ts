@@ -1,4 +1,4 @@
-import { BLOB_R_LOW, BLOB_SPEED } from '../config/constants';
+import { BALL_R0, BLOB_R_LOW, BLOB_SPEED } from '../config/constants';
 import { mateOf, netXOf, sideOf, touchLimit, widthOf } from './side';
 import type { TeamBots } from './tower-port';
 import type { MatchConfig, MatchState, Place } from './types';
@@ -13,6 +13,8 @@ const KEEP = 0.75;
 const LATE = 25;
 /** Px the teammate has to be past the middle of the half before the waiting spot changes. */
 const MARGIN = 40;
+/** Share of the usual distance to the ball a Hard bot keeps for the first touch of its team. */
+const HARD_PASS = 0.7;
 
 const other = (p: Place): Place => (p ^ 2) as Place;
 
@@ -55,8 +57,18 @@ const mayPlay = (m: MatchState, p: Place, cfg: MatchConfig): boolean => !m.bots[
  * bot stands the farther behind the ball, the farther that is from the net. The first touch keeps the usual distance: a steep, hard
  * hit is the stronger one, and two touches are left.
  */
-const standOff = (m: MatchState, p: Place, cfg: MatchConfig, x: number, usual: number): number =>
-  used(m, p) > 0 ? Math.max(usual, 25 + 0.04 * Math.abs(x - netXOf(cfg))) : usual;
+function standOff(m: MatchState, p: Place, cfg: MatchConfig, x: number, usual: number): number {
+  const first = used(m, p) === 0, far = 0.04 * Math.abs(x - netXOf(cfg));
+  // Matches with the moves keep what their recordings were played with. The rest came without them (#3338).
+  if (!cfg.moves) {
+    // The exact aim of a Hard bot puts a first touch too flat for its teammate, so Hard was no better than Medium: nearer, the ball goes up.
+    // Not with low jumps, where the first touch goes up anyway, nor with one touch, which has to cross the net.
+    if (first && cfg.level > 1 && cfg.jumpK >= 1 && touchLimit(cfg, sideOf(p)) > 1) usual *= HARD_PASS;
+    // A large ball leaves the head steeper, and two exact teams lost every rally by a fourth touch.
+    if (cfg.ballR > BALL_R0) return first ? Math.max(usual, 30) : 45 + far;
+  }
+  return first ? usual : Math.max(usual, 25 + far);
+}
 
 /** After the first touch only from behind the ball: from in front of it a jump hits it back, away from the net. */
 const mayJump = (m: MatchState, p: Place, cfg: MatchConfig): boolean =>

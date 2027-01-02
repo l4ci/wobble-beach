@@ -1,4 +1,3 @@
-import { MOVES_STANDARD } from '../../src/config/moves';
 import { CUSTOM_DEFAULT } from '../../src/config/rules';
 import { onlineTeam, type TeamPlace } from '../../src/config/team';
 import type { Channel } from '../../src/net/channel';
@@ -29,7 +28,7 @@ const TICK_MS = 1000 / 60, CHECK_EVERY = 30;
  */
 export function runTeamProfile(seats: Seats, net: TeamNet, ticks = 2400, interpolator: typeof createInterpolator = createInterpolator) {
   installMoves(MOVES); installTeam(TEAM);
-  const rules = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(1, { seats, level: 1 }), level: 1 };
+  const rules = { mode: 'online' as const, turbo: false, setsMode: 1 as const, custom: { ...CUSTOM_DEFAULT }, team: onlineTeam(1, { seats, level: 1 }), level: 1 };
   const cfg = configFromRules(rules), seed = 3000, sameSide = (seats[0] & 1) === (seats[1] & 1), delays = seededRng(7);
   let now = 0, serial = 0;
   const listeners = [new Set<(msg: NetMsg) => void>(), new Set<(msg: NetMsg) => void>()], lastDue = [0, 0];
@@ -48,12 +47,12 @@ export function runTeamProfile(seats: Seats, net: TeamNet, ticks = 2400, interpo
       const dir = way(mate.x - me.x), press = me.tw?.on ? t % 160 === 0 : me.onGround && Math.abs(mate.x - me.x) < 40 && t % 12 === 0;
       return { ...IDLE, left: dir < 0, right: dir > 0, axis: dir, jump: press, jumpPressed: press };
     }
-    const right = (t + side * 23) % 74 < 37, press = !sameSide && t % 90 === side * 20, crouch = t % 210 > 190;
-    return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: press, jumpPressed: press, ...(crouch ? { crouch: true as const } : {}) };
+    const right = (t + side * 23) % 74 < 37, press = !sameSide && t % 90 === side * 20;
+    return { ...IDLE, left: !right, right, axis: right ? 1 : -1, jump: press, jumpPressed: press };
   };
   const peers = ([0, 1] as const).map(side => {
     const rng = seededRng(seed), match = newMatchState([['orange', 'white'], ['blue', 'white']], ['A', 'B']); restartMatch(match, cfg, rng);
-    const lockstep = createLockstep({ side, delay: 3, checksumEvery: CHECK_EVERY, moves: true }), checks: number[] = [];
+    const lockstep = createLockstep({ side, delay: 3, checksumEvery: CHECK_EVERY, moves: false }), checks: number[] = [];
     const runner = createRunner({ match, cfg, rng, lockstep, channel: channel(side), toPlaces: toSeats(seats), now: () => now, sampleLocal: t => act(side, t, runner.preview), onDesync() {},
       onInputs: tick => { if ((tick + 1) % CHECK_EVERY === 0) checks.push(checksumMatch(match)); } });
     return { side, runner, match, lockstep, checks, next: 0, interp: interpolator(), last: null as { x: number; y: number }[] | null, steps: { mate: [] as number[], own: [] as number[] } };

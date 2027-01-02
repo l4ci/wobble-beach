@@ -1,6 +1,5 @@
 import { BOT_PERSONALITIES, CLASSIC_PAIR, type BotPersonalityId } from '../config/bot-personality';
 import * as R from '../config/rules';
-import { MOVES_STANDARD } from '../config/moves';
 import { courtSide, peopleSide } from '../config/team';
 import { TEAM_VERSION } from '../sim/tower-port';
 import { teamMatch, teamName } from './team-match';
@@ -29,18 +28,17 @@ export function ruleInputs(s: Session): R.RuleInputs {
   const event = botEvent(s), career = careerMatch(s);
   if (event) return eventRuleInputs(event, 'bot');
   if (career) return careerRuleInputs(career);
+  // Two against two (#3000) plays by the rules of every other match (#3338).
+  const lineUp = teamMatch(s), team = lineUp ? { team: { v: TEAM_VERSION, bots: lineUp.bots } } : {};
   // A playtest match (#2982) plays the standard rules, one set: its votes must not depend on somebody's Custom rules.
-  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: playtestMoves(s) };
-  // So does a match of two against two (#3000).
-  const team = teamMatch(s);
-  if (team) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: MOVES_STANDARD, team: { v: TEAM_VERSION, bots: team.bots } };
+  if (playtestLevel(s) !== null) return { mode: s.mode, custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, moves: playtestMoves(s), ...team };
   // A Bonus Run (#2976) has its own rules only; what the player set for other matches would undo its limits.
   const run = runMatch(s);
   if (run) return { mode: 'bot', custom: { ...R.CUSTOM_DEFAULT }, turbo: false, setsMode: 1, run: run.rules };
   // A tournament plays by the copy its run took at the start (#1667), never the live shared set.
   if (s.mode === 'tournament') return { mode: s.mode, custom: s.tour.rules, turbo: s.turbo, setsMode: s.setsMode };
   // The attract match behind onboarding is scenery: it never plays by the saved Custom rules.
-  return { mode: s.mode, custom: s.attract ? { ...R.CUSTOM_DEFAULT } : s.custom, turbo: s.turbo, setsMode: s.setsMode };
+  return { mode: s.mode, custom: s.attract ? { ...R.CUSTOM_DEFAULT } : s.custom, turbo: s.turbo, setsMode: s.setsMode, ...team };
 }
 export function customRulesOn(app: AppState): boolean { return R.customOn(ruleInputs(app.session)); }
 /** Effective custom rules, null while the standard rules apply. */

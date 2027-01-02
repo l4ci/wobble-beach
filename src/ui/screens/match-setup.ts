@@ -1,16 +1,10 @@
 import { MATCH_SETUP_DEF } from './defs';
 import { dropdown } from '../components/dropdown';
-import { setsChoices } from '../components/rule-names';
-import { rulesChoices, speedChoices } from '../components/rule-controls';
 import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
-import { foldHtml } from '../components/fold';
-import { mountSummaryFold } from '../components/summary-fold';
-import { rulesLine } from '../components/rules-line';
 import { mountSetupCourt, setupCourtHtml } from '../components/setup-court';
 import { deviceSelectionChips, inputSelectionChips } from '../components/input-selection';
 import type { DevicePorts, ProfileActions, SessionQuery, SessionView, UiActions, UiContext } from '../context';
 import type { HomeReturn, ScreenRouter } from '../router';
-import { DIFF } from '../../config/difficulty';
 import { defaultSkinRef } from '../../config/skin';
 import { visibleFeatures } from '../../profile/features';
 import { COLORS } from '../../data/colors';
@@ -21,7 +15,7 @@ import { padClaimShown, prepareSetup, setupConflict, setupSides, setupView } fro
 import { padClaimRow } from '../components/pad-claim';
 import { $, esc } from '../dom';
 import { chips, keepControlFocus } from '../components/chips';
-import { customRuleRowsHtml, LOCK_MARK, renderCustomRuleControls, resetButtonHtml, ruleStrip, showCustomRules } from '../components/custom-rule-controls';
+import { matchRulesHtml, matchRulesResetHtml, mountMatchRules } from '../components/match-rules';
 import { ownedColors } from '../../profile/colors';
 import { shownEconomy } from '../../profile/economy';
 import type { EconomyPorts } from '../contracts/economy';
@@ -30,20 +24,13 @@ import { deviceOptions } from '../components/device-options';
 import { renderSlot, flagOf } from '../components/slot';
 import { participantMarkHtml, personIcon, diceIcon } from '../components/participant-mark';
 import { PLAYER_NAME_MAX } from '@wobble/shared/protocol';
-import { t, type TextKey } from '../../i18n';
-import { diffKey } from '../text-keys';
+import { t } from '../../i18n';
 import { applyI18n } from '../i18n-dom';
 import { closeButton, closeLabel } from '../components/close-button';
 import { icon } from '../components/icon';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { insertCard, setCardTitle, type MatchSetupHandle } from './types';
 
-/** The strips of the "Match" section: row id, control id, label key. Rules and bot level share the first card; Sets and Tempo are the card of the standard game, which the Custom rules (`custom-rule-controls`, prefix `cu-`) replace. Locked, each label carries the lock mark. */
-const GAME_ROWS: readonly (readonly [row: string, controlId: string, label: TextKey])[] = [
-  ['r-rules', 'c-rules', 'menu.setup.rules'], ['r-diff', 'c-diff', 'menu.setup.bot'], ['r-sets', 'c-sets', 'menu.setup.sets'], ['r-speed', 'c-speed', 'menu.setup.speed'],
-];
-const rowLabelId = (row: string): string => 'l-' + row.slice(2);
-const gameRow = ([row, controlId]: (typeof GAME_ROWS)[number]): string => cardRow({ id: row, nameId: rowLabelId(row), layout: 'wraps', control: `<span id="${controlId}"></span>` });
 const chipRow = (id: string, nameId: string, chipsId: string, cls = 'chips'): string => cardRow({ id, nameId, layout: 'below', control: `<span class="${cls}" id="${chipsId}"></span>` });
 const mark = (id: 'mark:warning', cls = 'ic'): string => `<span class="${cls}" aria-hidden="true">${icon(id, marks)}</span>`;
 
@@ -52,9 +39,7 @@ const HTML = `<div id="m-step2" class="cv menu-style" hidden>
     <div class="vsbar" id="m-vs"></div>
     <div class="sect" id="m-game">
       <p class="hint" id="m-locked-hint" hidden></p>
-      ${settingCard(gameRow(GAME_ROWS[1]))}
-      ${foldHtml('m-rules', 'menu.setup.rules', 'menu.setup.rules',
-        settingCard(gameRow(GAME_ROWS[0])) + settingCard(...GAME_ROWS.slice(2).map(gameRow)) + customRuleRowsHtml('cu-'))}
+      ${matchRulesHtml('')}
     </div>
     <div class="sect" id="m-names">
       ${sectionHeading('menu.setup.players')}
@@ -74,7 +59,7 @@ const HTML = `<div id="m-step2" class="cv menu-style" hidden>
       ${settingCard(chipRow('r-col1', 'l-col1', 'c-col1', 'chips sw'), chipRow('r-col2', 'l-col2', 'c-col2', 'chips sw'))}
     </div>
     <p id="m-input-conflict" role="status" aria-live="polite" hidden></p>
-    <div class="actions">${resetButtonHtml('cu-')}<button type="button" class="primary" id="m-play" aria-describedby="m-input-conflict"></button></div>
+    <div class="actions">${matchRulesResetHtml('')}<button type="button" class="primary" id="m-play" aria-describedby="m-input-conflict"></button></div>
     ${closeButton('m-back', 'menu.back')}
   </div>`;
 
@@ -103,8 +88,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchS
   const inputEnv = () => ({ ...ctx, gamepads: ctx.deviceEnv().gamepads, localCoop: ctx.query.twoHumans() });
 
   const court = mountSetupCourt($('m-court'));
-  // The rules stand folded behind one line that names them (#3257); the reset button belongs to the open rows.
-  const rulesFold = mountSummaryFold('m-rules', 'menu.setup.rules', () => renderStep2());
+  const rules = mountMatchRules('', s, { changed: saveAndRender, redraw: () => renderStep2() });
 
   /**
    * Pad side claim (#2571): it starts only when a player activates its control; B ends it and the setup is idle again,
@@ -127,7 +111,7 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchS
       () => { if (claiming && (el.hidden || ctx.query.phase !== 'menu')) claiming = false; return claiming; });
   }
   /** Entry step before the first render (#2217): the only session writes outside the control handlers. */
-  const prepare = (): void => { rulesFold.reset(); prepareSetup(s, { twoHumans: ctx.query.twoHumans(), bracketMatch: s.mode === 'tournament' && !!s.tour.cur, applyCoopProfiles: () => a.applyCoopProfiles() }); };
+  const prepare = (): void => { rules.reset(); prepareSetup(s, { twoHumans: ctx.query.twoHumans(), bracketMatch: s.mode === 'tournament' && !!s.tour.cur, applyCoopProfiles: () => a.applyCoopProfiles() }); };
 
   /** Picks and hardware changes rebuild the controls; keep keyboard/pad focus on the same control. Reads the session, never writes it. */
   function renderStep2(): void { keepControlFocus(el, drawStep2); }
@@ -164,8 +148,6 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchS
       const skin = skinsOn ? (bot ? s.botIdentities[i]?.skin : profile?.skin) : undefined;
       return { skin: skin ?? defaultSkinRef(), fill: view.colors[i], face: 'neutral', side: i, colorEffects: skinsOn };
     }));
-    const rulesLocked = locked || !!runRules;
-    for (const [row, , key] of GAME_ROWS) $(rowLabelId(row)).innerHTML = esc(t(key)) + (locked || (rulesLocked && row === 'r-rules') ? LOCK_MARK : '');
     $('m-locked-hint').hidden = !locked;
     $('m-locked-hint').textContent = locked ? t('menu.setup.lockedHint') : '';
     $('m-play').textContent = t(view.playKey);
@@ -174,20 +156,8 @@ export function mountMatchSetup(root: HTMLElement, ctx: MatchSetupPorts): MatchS
     const backLabel = closeLabel($('m-back'));
     backLabel.setAttribute('data-i18n', backKey);
     backLabel.textContent = t(backKey);
-    // Custom mode (local co-op and bot); in a tournament match the rules of the run, locked
-    const custom = s.custom, rules = runRules ?? custom;
-    const pick = <const T>(id: string, options: readonly { value: T; label: string }[], value: T, set: (v: T) => void, off = locked): void => { ruleStrip($('c-' + id), options, value, v => { set(v); saveAndRender(); }, 'l-' + id, off); };
-    const cuOn = layout.customRows;
-    $('r-rules').hidden = !layout.rulesSwitch; $('r-diff').hidden = !layout.botLevel;
-    $('r-sets').hidden = $('r-speed').hidden = cuOn;
-    pick('rules', rulesChoices(), rules.on, v => { custom.on = v; }, rulesLocked);
-    pick('diff', DIFF.map((_d, i) => ({ value: i, label: t(diffKey(i)) })), s.level, v => { s.level = v; });
-    pick('sets', setsChoices(), s.setsMode, v => { s.setsMode = v; });
-    pick('speed', speedChoices(), s.turbo, v => { s.turbo = v; });
-    showCustomRules('cu-', cuOn);
-    if (cuOn) renderCustomRuleControls('cu-', rules, rulesLocked, saveAndRender);
-    rulesFold.render(rulesLine({ turbo: s.turbo, setsMode: s.setsMode, custom: cuOn ? rules : { ...rules, on: false } }));
-    if (!rulesFold.open()) $('reset-cu-').hidden = true;
+    // Local co-op and bot; in a tournament match the rules of the run, locked
+    rules.draw({ botLevel: layout.botLevel, rulesSwitch: layout.rulesSwitch, customRows: layout.customRows, locked, fixed: runRules });
     // Input rows: only in a tournament match (in co-op they sit in the slots, vs bot in the profile settings)
     $('m-input').style.display = layout.inputRows ? '' : 'none';
     $('m-names').style.display = layout.nameRows ? '' : 'none';   // vs bot: device and player come from profile/settings

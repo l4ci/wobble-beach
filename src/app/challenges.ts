@@ -12,7 +12,7 @@ export interface WaitingRoom { code: string; rules: RuleInputs }
 /** The room a friend can be invited into (#3248): by a code, still empty. A playtest or event room has rules a challenge does not carry. */
 export function waitingRoom({ conn, rules, playlist }: Pick<OnlineView, 'conn' | 'rules' | 'playlist'>): WaitingRoom | null {
   if (conn.phase !== 'waiting' || conn.role !== 'host' || conn.quick || conn.privateRoom || conn.arriving || !conn.code) return null;
-  return playlist || (rules.moves !== undefined && !rules.team) ? null : { code: conn.code, rules };
+  return playlist || rules.moves !== undefined ? null : { code: conn.code, rules };
 }
 const ACTIVE: ReadonlySet<ChallengeView['state']> = new Set(['choosing', 'sending', 'waiting', 'incoming']);
 /** What other prompts wait for. An answer that stays in a room's row (#3248) keeps nobody waiting. */

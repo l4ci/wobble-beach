@@ -30,7 +30,7 @@ function customPills(c: CustomRules): (readonly [RulePill, boolean])[] {
 /** One pill per rule that differs from the default online rules (Normal speed, one set, default custom values), in menu order. */
 export function ruleChanges(r: RuleInputs): RulePill[] {
   if (!customOn(r)) return [
-    ...(r.moves !== undefined && !r.team ? [{ label: t('menu.mode.playtest') }] : []),
+    ...(r.moves !== undefined ? [{ label: t('menu.mode.playtest') }] : []),
     ...(r.turbo ? [{ ...presetSpeed(true), label: t('online.rule.turbo') }] : []),
     ...(r.setsMode !== 1 ? [sets(r.setsMode)] : []),
   ];

@@ -10,7 +10,6 @@ import { onlineReturnTexts } from '../../../src/ui/components/online-return-text
 import { createMatchSettlement, type MatchSettlementDeps } from '../../../src/app/match-settlement';
 import type { TicketClient } from '../../../src/app/online/match-ticket';
 import { TEAM_ROOM } from '../../../src/config/match-policy';
-import { MOVES_STANDARD } from '../../../src/config/moves';
 import { CUSTOM_DEFAULT, type RuleInputs } from '../../../src/config/rules';
 import { onlineTeam } from '../../../src/config/team';
 import type { Profile } from '../../../src/config/types';
@@ -62,7 +61,7 @@ describe('a match of the weekly event (#2964)', () => {
 });
 
 describe('a match of two against two (#3000)', () => {
-  const TEAM_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(TEAM_VERSION, { seats: [2, 1], level: 0 }) };
+  const TEAM_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, team: onlineTeam(TEAM_VERSION, { seats: [2, 1], level: 0 }) };
   it.each(['host', 'guest'] as const)('%s comes back: still a match that counts nowhere, to its end and in the rematch', async s => {
     const w = await world({}, 'code', TEAM_RULES);
     await w.run(3_000);

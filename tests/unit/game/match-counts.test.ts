@@ -3,8 +3,8 @@ import { countsForQuests, offRecord, takesTicket } from '../../../src/game/match
 import type { MatchVariant, Session } from '../../../src/game/state';
 import { MOVES_STANDARD } from '../../../src/config/moves';
 
-/** Every kind of local match against a bot (#3243): no variant, each `MatchVariant` kind, and a playtest that is a trial (#3065). */
-type Kind = MatchVariant['kind'] | 'plain' | 'trial';
+/** Every kind of local match against a bot (#3243): no variant, each `MatchVariant` kind, a playtest that is a trial (#3065), and one of two against two (#3338). */
+type Kind = MatchVariant['kind'] | 'plain' | 'trial' | 'team playtest';
 interface Row { variant: unknown; ticket: boolean; history: boolean; quests: boolean }
 
 const TABLE: Record<Kind, Row> = {
@@ -15,6 +15,7 @@ const TABLE: Record<Kind, Row> = {
   trial: { variant: { kind: 'playtest', level: 1, moves: MOVES_STANDARD, trial: {} }, ticket: false, history: false, quests: false },
   run: { variant: { kind: 'run' }, ticket: true, history: false, quests: true },
   team: { variant: { kind: 'team' }, ticket: false, history: false, quests: false },
+  'team playtest': { variant: { kind: 'team', level: 1, moves: MOVES_STANDARD }, ticket: false, history: false, quests: false },
 };
 
 const session = (variant: unknown, over: object = {}) =>

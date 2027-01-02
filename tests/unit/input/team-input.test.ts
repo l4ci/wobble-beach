@@ -5,10 +5,10 @@ import { createTeamInput } from '../../../src/input/team';
 import { IDLE } from '../../../src/sim/input-frame';
 
 const pad = (index: number, down: number[] = [], axes = [0, 0]): Gamepad => ({ index, axes, connected: true, mapping: 'standard', buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), touched: false, value: 0 })) }) as unknown as Gamepad;
-function table(seats: (TeamControl | null)[]) {
+function table(seats: (TeamControl | null)[], moves = true) {
   let pads: (Gamepad | null)[] = [], lost = 0, on = true;
   const line = seats as unknown as TeamSeats;
-  const input = createTeamInput({ seats: () => on ? line : null, bindings: () => DEFAULT_BINDINGS, pads: () => pads, padLost: () => { lost++; } });
+  const input = createTeamInput({ seats: () => on ? line : null, moves: () => moves, bindings: () => DEFAULT_BINDINGS, pads: () => pads, padLost: () => { lost++; } });
   const touch = { ...IDLE, axis: 0.5, jump: true };
   return { input, sample: () => input.sample([touch, IDLE]), setPads: (...p: (Gamepad | null)[]) => { pads = p; }, lost: () => lost, off: () => { on = false; } };
 }
@@ -44,6 +44,13 @@ describe('the input of four places (#3000)', () => {
     t.input.key('ArrowDown', false); t.input.key('ArrowDown', true);
     expect(t.sample()[1]).toMatchObject({ crouch: true, dive: true });
     expect(t.sample()[1].dive).toBeUndefined();
+  });
+  it('knows no key, stick or button of the moves in a match without them (#3338)', () => {
+    const t = table([null, 'arrows', 'pad1', null], false);
+    expect(t.input.key('ArrowDown', true)).toBe(false);
+    t.setPads(pad(0, [2, 13], [0, 1]));
+    const f = t.sample();
+    expect([f[1], f[2]]).toEqual([IDLE, IDLE].map(i => ({ ...i, axis: 0 })));
   });
   it('gives the touch frame to the place of the person who touches', () => {
     expect(table([null, null, null, 'touch']).sample()[3]).toMatchObject({ axis: 0.5, jump: true });

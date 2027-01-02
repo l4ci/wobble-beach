@@ -145,7 +145,7 @@ export interface InputApi {
   /** Installs the controls of the playtest moves (#2982), once. */
   installMoves(attach: AttachMoves, on: () => boolean): void;
   /** Installs the input of four places (#3000), once. */
-  installTeam(create: CreateTeamInput, seats: () => TeamSeats | null): void;
+  installTeam(create: CreateTeamInput, seats: () => TeamSeats | null, moves: () => boolean): void;
   look: { x: number; y: number };
   /** The reaction menu input per local player; the app turns it into sends. */
   reactions: ReactionIntents;

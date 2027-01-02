@@ -13,8 +13,9 @@ const MAX_BALL_STEP = 60, MAX_BLOB_STEP = 30;
 /**
  * How a prediction correction blends out: the largest error of a wobble that still blends, and the ticks it takes. Four wobbles (#3000)
  * get more of both: a wobble that stands on its teammate moves with it, so one late input of the teammate shifts two of them, further.
+ * Seven ticks keep the drawn step of a wobble that walks at full speed below 20 px (#3338).
  */
-const CORRECTION = { two: { blob: MAX_BLOB_STEP, ticks: 3 }, four: { blob: 100, ticks: 6 } };
+const CORRECTION = { two: { blob: MAX_BLOB_STEP, ticks: 3 }, four: { blob: 100, ticks: 7 } };
 const correctionOf = (m: MatchState) => (m.blobs.length > 2 ? CORRECTION.four : CORRECTION.two);
 /** Phases entered by a position reset (serve reset, set start, new match): the entering tick teleports. */
 const RESET_PHASES: readonly MatchState['phase'][] = ['menu', 'countdown', 'serve'];

@@ -1,11 +1,15 @@
 /* #3000: the set-up screen of a match of two against two. Loaded with src/ui/screens/team-setup.ts. */
-.tm-foot{align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:12px;margin-top:12px}
-#tm-go{flex:none;min-width:104px}
 #m-team .tm-pop{position:fixed}
+/* The court leaves room for the options below it (#3338), so they are in view or at least begin there. */
+#m-team .tm-court{height:clamp(200px,calc(32 * var(--dvh)),270px)}
+#m-team .tm-rules{margin-top:12px}
+#m-team .tm-note{margin-top:10px;text-align:center}
 @media (max-width:639px){
-  .tm-foot{flex-direction:column}
-  #tm-go{width:100%}
+  #m-team .tm-court{height:auto}
+  #m-team .tm-side{height:clamp(150px,calc(21 * var(--dvh)),190px)}
+  #m-team .tm-place{padding-top:22px}
 }
 @media (max-height:500px) and (min-width:640px){
-  .tm-foot{margin-top:8px}
+  #m-team .tm-court{height:138px}
+  #m-team .tm-rules{margin-top:8px}
 }

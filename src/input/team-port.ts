@@ -13,6 +13,8 @@ export interface TeamInput {
 export interface TeamInputHost {
   /** Who plays each place with what; null while no team match is selected. The same object for the whole match. */
   seats(): TeamSeats | null;
+  /** Whether this match has the moves (#3338); without them their keys and buttons do nothing. */
+  moves(): boolean;
   bindings(): Readonly<Bindings>;
   pads(): ArrayLike<Gamepad | null>;
   /** A gamepad of the match went away. */

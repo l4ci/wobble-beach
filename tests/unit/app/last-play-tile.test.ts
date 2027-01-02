@@ -3,7 +3,7 @@ import { recordStartedPlay } from '../../../src/app/play-history';
 import { BRACKET, RANKED, UNRATED } from '../../../src/config/match-policy';
 import type { PlayTile } from '../../../src/config/play-tiles';
 import { createFxState } from '../../../src/fx/state';
-import { PLAYTEST_RULES, selectPlaytest } from '../../../src/game/playtest';
+import { PLAYTEST_RULES, selectPlaytest, selectPlaytestTeam } from '../../../src/game/playtest';
 import { selectTeam } from '../../../src/game/team-match';
 import { createAppState, type Session } from '../../../src/game/state';
 import { lastPlayTile } from '../../../src/profile/play-history';
@@ -29,6 +29,7 @@ describe('the tile of the last started match (#3084 AC-5)', () => {
     ['2v2-solo', s => { selectTeam(s, [true, true, false, true], 1, { from: 'solo' }); }],
     ['2v2-room', s => { online({ quick: false, policy: UNRATED })(s); s.online.team = {} as never; }],
     ['pt-bot', s => { selectPlaytest(s, 1); }],
+    ['pt-2v2', s => { selectPlaytestTeam(s, { bots: [true, true, false, true], level: 1 }); }],
     ['pt-quick', s => { online({ quick: true, policy: UNRATED })(s); s.online.rules = PLAYTEST_RULES; }],
     ['pt-friend', s => { online({ quick: false, policy: UNRATED })(s); s.online.rules = PLAYTEST_RULES; }],
   ])('remembers %s', (tile, change) => {

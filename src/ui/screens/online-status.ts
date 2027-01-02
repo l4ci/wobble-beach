@@ -364,7 +364,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     if (row) { $('os-code').textContent = m.code; row.update(); }
     // The friends list stands where the room is still empty and its code works: never in a quick, reserved, event or playtest room.
     const { playlist, rules: roomRules } = ctx.query.online;
-    syncFriends(m.showLink && !playlist && !(roomRules.moves && !roomRules.team));
+    syncFriends(m.showLink && !playlist && !roomRules.moves);
     // The row and the QR code load with the board, so neither waits once the room has its code.
     if ((m.code || !el.hidden) && !invite.current()) void invite.once(() => { render(); });
     if (!el.hidden) preloadQr();

@@ -43,6 +43,29 @@ test('@desktop @mobile one person plays with a bot against two bots, and leaves 
   expect(errors).toEqual([]);
 });
 
+test('@desktop @mobile #3338: plays by the options of the set-up without the moves, and keeps them for the next visit', async ({ page }) => {
+  await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' } });
+  await page.goto(`${URL}/play/2v2`);
+  await page.locator('#tm-c-diff > *', { hasText: 'Hard' }).click({ timeout: BOOT_TIMEOUT_MS });
+  await page.locator('#tm-m-rules-head').click();
+  await page.locator('#tm-c-rules > *', { hasText: 'Custom' }).click();
+  await page.locator('#tm-cu-points [role=combobox]').click();
+  await page.keyboard.press('ArrowUp');   // opens no place for a player while the list is open
+  await expect(page.locator('.tm-place.bot')).toHaveCount(3);
+  await page.locator('#tm-cu-points [role=option]').first().click();
+  await kickOff(page);
+  const state = () => page.evaluate(() => { const s = window.__wbDebug!.session(); return { level: s.level, on: s.custom.on, points: s.custom.points, moves: s.match.blobs.some(b => b.mv) }; });
+  expect(await state()).toEqual({ level: 2, on: true, points: 5, moves: false });
+  await page.keyboard.down('ArrowDown');
+  await page.waitForTimeout(200);
+  expect((await state()).moves).toBe(false);
+  await page.keyboard.up('ArrowDown');
+  await expect(page.locator('#crouchbtn.show, .crouch-move')).toHaveCount(0);
+  await page.goto('about:blank'); await page.goto(`${URL}/play/2v2`);
+  await expect(page.locator('#tm-m-rules-sub')).toContainText('5', { timeout: BOOT_TIMEOUT_MS });
+  expect(await state()).toMatchObject({ level: 2, on: true, points: 5 });
+});
+
 test('@desktop two people play on one side after one press of jump', async ({ page }) => {
   await boot(page);
   await page.keyboard.press('KeyW');
@@ -68,7 +91,7 @@ test('@desktop four people join with their jump buttons and all steer their own 
   await page.keyboard.press('KeyW');
   await pressPad(page, 0); await expect(page.locator('.tm-place.bot')).toHaveCount(1);
   await pressPad(page, 1); await expect(page.locator('.tm-place.bot')).toHaveCount(0);
-  await expect(page.locator('.tm-level')).toBeHidden();
+  await expect(page.locator('#tm-r-diff')).toBeHidden();
   await kickOff(page);
   expect(await bots(page)).toEqual([false, false, false, false]);
   const y = () => page.evaluate(() => window.__wbDebug!.session().match.blobs.map(b => b.y));

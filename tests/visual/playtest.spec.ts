@@ -231,6 +231,16 @@ test('@desktop @mobile #3084: a match from the Playtest tab has the moves and le
   await page.locator('#m-playbig').click();
   await onTab(page, 'play-pt-bot');
 });
+test('@desktop @mobile #3338: 2v2 from the Playtest tab has the moves and three bots, and leads back to the tab', async ({ page }) => {
+  await boot(page);
+  await openTab(page);
+  await page.locator('#play-pt-2v2').click();
+  await expect.poll(async () => (await seen(page)).phase, { timeout: 15_000 }).toBe('play');
+  expect(await page.evaluate(() => { const s = window.__wbDebug!.session(); return [s.match.blobs.length, s.match.blobs.every(b => !!b.mv), s.matchVariant?.kind === 'team' && s.matchVariant.bots.filter(Boolean).length]; })).toEqual([4, true, 3]);
+  await leave(page);
+  await page.locator('#pt-back').click();
+  await onTab(page, 'play-pt-2v2');
+});
 for (const input of ['keyboard', 'gamepad'] as const) test(`@desktop ${input}: the entry opens the playtest, and Back lands on it`, async ({ page }) => {
   const pad = input === 'gamepad' ? await installMenuPad(page) : null;
   await boot(page);

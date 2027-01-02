@@ -3,7 +3,7 @@ export const PLAY_TABS = {
   online: ['quick', 'ranked', 'friend', '2v2-room', 'cup'],
   solo: ['bot', 'career', 'run', '2v2-solo', 'bots'],
   two: ['2p', '2v2', 'tournament'],
-  playtest: ['pt-bot', 'pt-quick', 'pt-friend', 'pt-moves'],   // the panel shows it only while a playtest runs (#2982)
+  playtest: ['pt-bot', 'pt-2v2', 'pt-quick', 'pt-friend', 'pt-moves'],   // the panel shows it only while a playtest runs (#2982)
 } as const;
 export type PlayTab = keyof typeof PLAY_TABS;
 export type PlayTile = typeof PLAY_TABS[PlayTab][number];

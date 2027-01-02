@@ -7,10 +7,16 @@ import { createAppState } from '../../../src/game/state';
 import { selectTeam } from '../../../src/game/team-match';
 import { fromFlags } from '../../../src/sim/input-frame';
 import { seededRng } from '../../../src/sim/rng';
-import type { FramePair, PlaceFrames, ReplayRules } from '../../../src/sim/replay';
+import { MOVES } from '../../../src/sim/moves';
+import { installMoves } from '../../../src/sim/moves-port';
+import { configFromRules, type FramePair, type PlaceFrames, type ReplayRules } from '../../../src/sim/replay';
+import { TEAM } from '../../../src/sim/team';
+import { installTeam } from '../../../src/sim/tower-port';
 import { encodeInputBody, inputFrames, scanInputBody } from '../../../src/storage/input-body';
 import { decodeReplay, encodeReplay, validateReplayDoc, type ReplayMeta } from '../../../src/storage/replay-codec';
 import { isReplay } from '../../../src/storage/replay-store';
+
+installMoves(MOVES); installTeam(TEAM);
 
 const F = (flags = 0, axis = 0): FramePair[0] => fromFlags(flags, axis, null), IDLE = F();
 const four = [[F(1, -1), IDLE, F(2, 1), IDLE], [F(1, -1), IDLE, F(2, 1), IDLE], [IDLE, IDLE, IDLE, F(4)], [IDLE, F(2, 0.5), IDLE, F(4)]] as PlaceFrames[];
@@ -39,11 +45,21 @@ it('stores a team replay on the device and reads all four tracks back', () => {
 });
 
 it('carries the numbers of the moves its match was started with (#3063)', () => {
+  for (const moves of [1 as const, MOVES_STANDARD, { ...MOVES_STANDARD, crouchHeight: 0.4 }]) {
+    const read = decodeReplay(JSON.parse(JSON.stringify(encodeReplay({ seed: 1, rules: { ...rules, moves }, frames: four }, meta))));
+    expect(read.rules.moves).toEqual(moves);
+    expect(configFromRules(read.rules)).toMatchObject({ isBot: [false, true, false, true], moves: expect.anything() as unknown });
+  }
+});
+
+it('stores a match without the moves by the rules of the settings (#3338), as a document that builds from before it refuse', () => {
   const s = createAppState({ createFxState, rng: seededRng(1) }).session; selectTeam(s, [false, true, false, true], 1);
-  const read = decodeReplay(JSON.parse(JSON.stringify(encodeReplay({ seed: 1, rules: ruleInputs(s), frames: four }, meta))));
-  expect(read.rules.moves).toEqual(MOVES_STANDARD);
-  const other = { ...MOVES_STANDARD, crouchHeight: 0.4 };
-  expect(decodeReplay(JSON.parse(JSON.stringify(encodeReplay({ seed: 1, rules: { ...ruleInputs(s), moves: other }, frames: four }, meta)))).rules.moves).toEqual(other);
+  s.custom = { ...s.custom, on: true, points: 5 };
+  const doc = encodeReplay({ seed: 1, rules: ruleInputs(s), frames: four }, meta), read = decodeReplay(JSON.parse(JSON.stringify(doc)));
+  expect([read.rules.moves, read.rules.custom.points, read.frames]).toEqual([undefined, 5, four]);
+  expect(configFromRules(read.rules).targetScore).toBe(5);
+  // What such a build asks of version 2: the line-up and the moves.
+  expect([doc.version, 'moves' in doc.rules]).toEqual([2, false]);
 });
 
 it('marks a team replay so that a build without team matches refuses it', () => {

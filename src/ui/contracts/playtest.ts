@@ -28,6 +28,8 @@ export interface PlaytestPorts {
   pickLevel(level: number): void;
   /** Starts a match against the bot of this level with the moves. */
   startBot(level: number): void;
+  /** Starts a match of two against two with the moves (#3338): the player with three bots of this level. */
+  startTeam(level: number): void;
   /** Online among playtest players only; the card shows it once the server says it has the playtest (`playsOnline`). */
   online?: { quick(): void; friend(): void };
   /** Trial matches of an admin (#3065). */

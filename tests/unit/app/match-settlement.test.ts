@@ -29,7 +29,7 @@ import type { Phase } from '../../../src/sim/types';
 import type { ServerEconomy } from '../../../src/app/economy-port';
 import { economyPortOf } from './support/economy-port';
 
-const TEAM_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, moves: MOVES_STANDARD, team: onlineTeam(1, { seats: [0, 1], level: 1 }) };
+const TEAM_RULES: RuleInputs = { mode: 'online', turbo: false, setsMode: 1, custom: { ...CUSTOM_DEFAULT }, team: onlineTeam(1, { seats: [0, 1], level: 1 }) };
 const lg = (xp: number) => levelRewards(1, levelFor(xp)).gold;
 
 function fixture(server?: ServerEconomy) {
