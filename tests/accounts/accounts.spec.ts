@@ -24,6 +24,9 @@ import { replayToFinish } from '../../src/sim/replay';
 import type { MatchStartReply, MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
 import { tickHz } from '../../packages/server/src/match-endings';
 
+// test day: the pages talk to a server that runs on the machine's clock (with the offsets below).
+test.use({ testDay: null });
+
 const port = Number(process.env.PORT ?? 20400);
 const origin = `http://localhost:${port}`;
 const root = resolve(process.env.ACCOUNT_TEST_BUILD ?? 'dist-cloud');

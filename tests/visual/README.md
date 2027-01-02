@@ -29,6 +29,8 @@ blobs; the `wobble-hair-cap-*` scenarios also cover hair under a cap.
 `inventory-tablet-hair` captures the wardrobe tiles. Run these checks with
 `pnpm exec playwright test tests/visual/compare.spec.ts --grep "wobble-hair|inventory-tablet-hair"`.
 
+The shared `test` (`tests/support/test.ts`) starts every page on `TEST_DAY`, a plain Thursday (`tests/support/test-day.ts`); time and timers go on. A spec about another day names it with `page.clock` or the `clock` option. Any other way around the test day needs a `// test day: <reason>` comment (`tests/unit/support/test-day.test.ts`).
+
 Preset setup lives in `boot-page.ts`. Use `bootPage(page, { preset, clock, pins })` for the shared navigation and boot wait, or `seedPage` before an existing spec-specific navigation. `clock: 'deterministic'` installs the frozen clock on every document; a `Date` pins wall time without freezing animation. `once` preserves writes across reloads using a session or local marker, `missing` seeds only when a save key is absent, and `now: true` writes only to the current document. Custom setup receives explicit arguments and runs in the same script after the preset and guard. `determinism.js` owns the clock and random source; preset writes belong to the helper.
 
 ## Projects

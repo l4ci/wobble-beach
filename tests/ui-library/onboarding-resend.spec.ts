@@ -1,6 +1,9 @@
 import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 
+// test day: this spec compares Date.now with the browser's own time origin.
+test.use({ testDay: null });
+
 // #2312: the resend-ready state moves the frame clock past the cooldown only for its render; the page clock is the real one
 // afterwards, and the resend stays enabled once the clock is back.
 test('the resend-ready state restores the frame clock and keeps the resend enabled (#2312)', async ({ page }) => {

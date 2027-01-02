@@ -6,9 +6,9 @@ import { allowLocalModes, openPlay, settleHome } from './menu-entry';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 
-/** The built app with a player whose last match had `last` as its tile; the clock stands on a weekday unless `now` says otherwise. */
-async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash = '', preset = PRESETS.player, now = '2026-11-19T12:00:00Z' } = {}): Promise<void> {
-  await page.clock.setFixedTime(Date.parse(now));
+/** The built app with a player whose last match had `last` as its tile; `now` names another day than the test day. */
+async function boot(page: Page, last: string | null = 'bot', { lang = 'en', hash = '', preset = PRESETS.player, now = '' } = {}): Promise<void> {
+  if (now) await page.clock.setFixedTime(Date.parse(now));
   await seedPage(page, { preset }, last => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...st, lastPlayedMode: last ? 'bot' : null, lastPlayTile: last ?? undefined, playCounts: last ? { bot: 5 } : {} }));
@@ -99,8 +99,8 @@ test('#3130: a double press on PLAY is one press, and a held Enter too @desktop 
 });
 
 for (const [name, opener, popup, now] of [
-  ['weekly event', EVENT_CONTROL, '#weekly-event-details', '2026-11-19T12:00:00Z'],
-  ['profile menu', '#m-profile1', '#m-profiles', '2026-11-19T12:00:00Z'],
+  ['weekly event', EVENT_CONTROL, '#weekly-event-details', ''],
+  ['profile menu', '#m-profile1', '#m-profiles', ''],
   ['weekend medal', '#m-step1 .weekend-bonus', '#m-step1-weekend-details', '2026-11-21T12:00:00Z'],
 ] as const) test(`#3130: the ${name} of the home screen closes when Forward opens the panel @desktop @mobile`, async ({ page }) => {
   await boot(page, 'bot', { preset: PRESETS.playerSignpost, now });

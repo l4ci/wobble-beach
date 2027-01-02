@@ -23,7 +23,7 @@ const SIZES = [
  * #1962/#1968: the UTC weekend bonus adds a small badge above the event chip on Saturday and Sunday. Every case pins the clock:
  * a Thursday without the badge, a Sunday of the same event week with it.
  */
-const WEEKDAY = Date.parse('2026-11-19T12:00:00Z'), WEEKEND = Date.parse('2026-11-22T12:00:00Z');
+const WEEKEND = Date.parse('2026-11-22T12:00:00Z');
 const CLOCKS = [{ label: '', weekend: false }, { label: ' with the weekend bonus', weekend: true }];
 const CONTROLS = ['#m-sign-event', '#m-sign-career', '#m-sign-quests', '#m-profile1', '#m-gold', '#m-news-icon', '#m-replays1', '#m-event', '#m-again', '#m-inv1', '#m-playbig', '#m-quests', '#settings-button'];
 
@@ -31,7 +31,7 @@ const CONTROLS = ['#m-sign-event', '#m-sign-career', '#m-sign-quests', '#m-profi
 const desktop = (width: number, height: number) => width >= 901 && height >= 501;
 const BOARDS = ['#m-sign-event', '#m-sign-career', '#m-sign-quests'];
 async function openHome(page: Page, width: number, height: number, mode: 'bot' | 'bots' | 'tournament' | null = 'bot', weekend = false, lang?: string): Promise<void> {
-  await page.clock.setFixedTime(weekend ? WEEKEND : WEEKDAY);
+  if (weekend) await page.clock.setFixedTime(WEEKEND);
   await seedPage(page, { preset: PRESETS.playerSignpost }, ({ mode, lang }) => {
     const st = JSON.parse(localStorage.getItem('bv.settings')!);
     localStorage.setItem('bv.settings', JSON.stringify({ ...st, ...(lang && { lang }), lastPlayedMode: mode, playCounts: mode ? { [mode]: 5 } : {} }));
