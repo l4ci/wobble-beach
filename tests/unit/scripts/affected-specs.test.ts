@@ -26,7 +26,7 @@ describe('rule b: path rules', () => {
   });
 
   it('keeps the rules in one table', () => {
-    expect(PATH_RULES.map(r => r.name)).toEqual(['game-loop', 'saving', 'sync', 'online', 'server', 'shared', 'part-images', 'deploy']);
+    expect(PATH_RULES.map(r => r.name)).toEqual(['game-loop', 'saving', 'sync', 'online', 'server', 'shared', 'part-images', 'home-styles', 'deploy']);
   });
 
   it('is never capped', () => {
@@ -137,6 +137,11 @@ describe('rule b: the source folder map', () => {
     const listed = [...new Set(PATH_RULES.flatMap(r => r.specs ?? []))];
     expect(listed.filter(p => !existsSync(p))).toEqual([]);
     expect(listed.filter(p => MANUAL_SPECS.some(m => m.path === p))).toEqual([]);
+  });
+
+  it('selects the bar geometry spec for the home screen styles', () => {
+    for (const file of ['main-menu', 'home-figure', 'home-gives-way']) has(select(`src/styles/screens/${file}.css`), 'ui-library/panel');
+    expect(select('src/styles/screens/settings.css')).toEqual([]);
   });
 
   it('selects browser and account specs for saving, sync, online play and the server', () => {
