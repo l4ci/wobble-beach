@@ -3,10 +3,13 @@ import { LANGS } from '../../src/i18n/registry';
 import { expect, test, type Locator, type Page } from '../support/test';
 import { collectPageErrors } from '../support/page-errors';
 
-/** The ids of the other controls that a control's box touches. */
+/** The ids of the other controls that a control's box touches. The figure's button (#3262) is as large as the figure and lies behind: only its
+    pencil must stay free. */
 const covered = (el: Locator): Promise<string[]> => el.evaluate(node => {
   const b = node.getBoundingClientRect();
   return [...document.querySelectorAll<HTMLElement>('button, a, [tabindex="0"]')].filter(c => c !== node && c.offsetParent !== null && !c.closest('[hidden]')).filter(c => {
+    const pencil = c.id === 'm-figure' && c.querySelector('span')?.getBoundingClientRect();
+    if (pencil) return !c.contains(document.elementFromPoint(pencil.left + pencil.width / 2, pencil.top + pencil.height / 2));
     const r = c.getBoundingClientRect();
     return r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;
   }).map(c => c.id || c.className);

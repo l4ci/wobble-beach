@@ -34,7 +34,7 @@ for (const locale of LANGS) test(`the row and the pill fit every size (${locale}
   await openVerifiedFrame(page, 'online-status-spectators', 'guest-none', 'noon', { locale });
   for (const viewport of VIEWPORTS) {
     await resize(page, viewport);
-    if (!await page.locator('#os-rules .pill').last().evaluate(pill => { const a = pill.getBoundingClientRect(), b = pill.closest('#m-online-status')!.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && pill.scrollWidth <= pill.clientWidth + 1; })) faults.push(`${viewport} pill leaves the board`);
+    if (!await page.evaluate(() => { const pill = [...document.querySelectorAll('#os-rules .pill')].at(-1)!, a = pill.getBoundingClientRect(), b = pill.closest('#m-online-status')!.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && pill.scrollWidth <= pill.clientWidth + 1; })) faults.push(`${viewport} pill leaves the board`);
   }
   expect(faults).toEqual([]);
 });

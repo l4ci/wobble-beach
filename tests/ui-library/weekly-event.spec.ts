@@ -121,7 +121,7 @@ test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps
     expect(chipTops.every(top => Math.abs(top - chipTops[0]) < 1), `${locale} ${size}: all difficulty chips fit one row`).toBe(true);
     for (const control of await frame.locator('.event-body .chip, .event-board .pclose, .event-foot button:visible').all()) {
       await control.scrollIntoViewIfNeeded();
-      await expect(control).toBeInViewport({ ratio: 1 });
+      await expect(control).toBeInViewport({ ratio: 0.99 });   // a scroll position is a whole pixel
       expect(await control.evaluate(el => {
         const r = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
