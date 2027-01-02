@@ -7,6 +7,7 @@ import type { AccountUi } from '../contracts/account';
 import type { ReferralUi } from '../contracts/referral';
 import { tabRow, type TabSpec } from '../components/tab-row';
 import { closeButton } from '../components/close-button';
+import { searchFieldHtml } from '../components/search-field';
 import { emptyKey, emptyState, paintEmptyStates, type EmptyScene } from '../components/empty-state';
 import { rowButton, ROW_ICONS } from '../components/player-row';
 import { friendActionHtml, friendRefusalText } from '../components/friend-action';
@@ -28,11 +29,9 @@ import { FRIENDS_DEF, PLAYER_DEF } from './defs';
 import { friendRow, PRESENCE_LABEL, PRESENCE_ORDER, drawFriendLooks } from '../components/friend-row';
 import { sectionHeading } from '../components/setting-card';
 
-const SEARCH_ICON = '<svg class="fr-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6 6"/></svg>';
-const CLEAR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>';
 const HTML = `<div id="m-friends" class="cv menu-style" hidden>
   <div id="fr-tabs"></div>
-  <div id="fr-search" class="fr-search" role="search" hidden>${SEARCH_ICON}<input id="fr-search-text" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${FRIEND_SEARCH_TEXT_MAX}" data-i18n-placeholder="screens.friends.search.label" data-i18n-aria-label="screens.friends.search.label"><button id="fr-search-clear" class="fr-search-clear" type="button" data-i18n-aria-label="screens.friends.search.clear" hidden>${CLEAR_ICON}</button></div>
+  ${searchFieldHtml('fr-search', { label: 'screens.friends.search.label', clear: 'screens.friends.search.clear', maxLength: FRIEND_SEARCH_TEXT_MAX })}
   <div id="fr-body" role="tabpanel"><div id="fr-list"></div><div id="fr-invite" class="fr-invite" data-pad-first hidden></div></div>
   <div id="fr-foot" class="actions" hidden><button class="btn" id="fr-foot-qr-open" type="button" data-foot-icon="qr" data-i18n="online.qr.title" data-i18n-title="online.qr.title" aria-haspopup="dialog" aria-expanded="false"></button><button class="btn primary" id="fr-foot-invite" type="button" data-i18n="screens.friends.inviteAction"></button></div>
   ${closeButton('fr-back', 'screens.common.close')}

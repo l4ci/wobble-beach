@@ -58,10 +58,6 @@ export interface Settings {
   vibration: boolean;
   /** Touch jump (#131): extra button (tap on the other half) or stick up. Device-wide. */
   touchJump: TouchJump;
-  /** Touch controls (#344): stick fixed bottom left instead of floating; device-wide */
-  touchFixed: boolean;
-  /** Touch controls (#344): hide the controls after release; device-wide */
-  touchAutoHide: boolean;
   /** Device-wide tilt sensitivity (1–10); 5 keeps the previous curve. */
   tiltSensitivity: number;
   /** Purist mode (#81): hides skins, inventory, achievements and progress locally; values keep counting. */

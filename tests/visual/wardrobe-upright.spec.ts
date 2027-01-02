@@ -243,3 +243,40 @@ for (const locale of ['es-ES', 'pl-PL', 'de-DE', 'da-DK']) {
     });
   });
 }
+
+/**
+ * The header row with its search button (#3312): no control lies on another and the arrow takes a tap, whatever the safe areas leave
+ * of the window. `sizes`: width, height, insets; the last is the front display of a folding phone as a home-screen app.
+ */
+const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
+const HEADER_SIZES = [
+  ...[320, 360, 364, 375, 383, 390, 430].map(width => ({ width, height: 844, insets: NONE })),
+  { width: 390, height: 844, insets: { top: 59, right: 59, bottom: 34, left: 47 } },
+  { width: 466, height: 678, insets: { top: 0, right: 84, bottom: 34, left: 0 } },
+];
+test('the header controls of the upright wardrobe lie clear of each other at every free width @desktop', async ({ page, context, browserName }) => {
+  // Only Chromium can set safe areas; Safari checks the sizes without them.
+  const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null;
+  await open(page, 390, 844);
+  // The longest word any language has for the filter button, and the most digits of gold.
+  await page.evaluate(() => { document.querySelector('.rarity-filter-trigger')!.textContent = 'Seltenheit'; document.querySelector('#inv-gold')!.textContent = '99999'; });
+  for (const { width, height, insets } of cdp ? HEADER_SIZES : HEADER_SIZES.filter(s => s.insets === NONE)) {
+    await cdp?.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.setViewportSize({ width, height });
+    const where = `${width}x${height} ${JSON.stringify(insets)}`;
+    await expect.poll(() => page.evaluate(() => {
+      const controls = ['#m-inventory .gold-chip', '#inv-pull', '#inv-search-open', '#inv-rarity-help .helpbtn', '#inv-back'].map(q => ({ q, el: document.querySelector(q)! }));
+      const faults: string[] = [];
+      for (const [i, a] of controls.entries()) {
+        const r = a.el.getBoundingClientRect();
+        if (r.left < 0 || r.right > innerWidth) faults.push(`${a.q} off screen`);
+        if (a.q !== '#m-inventory .gold-chip' && !a.el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) faults.push(`${a.q} takes no tap`);
+        for (const b of controls.slice(i + 1)) {
+          const o = b.el.getBoundingClientRect();
+          if (r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom) faults.push(`${a.q} on ${b.q}`);
+        }
+      }
+      return faults;
+    }), { message: where }).toEqual([]);
+  }
+});

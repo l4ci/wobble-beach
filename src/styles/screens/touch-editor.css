@@ -11,7 +11,7 @@
 #m-touch .te-c.te-sel .shape{stroke:var(--sun);stroke-dasharray:none}
 #m-touch .te-c.te-bad:not(.tj-cross){border-color:#ff4d4d;background-color:rgba(255,60,60,.45)}
 #m-touch .te-c.te-bad .shape{stroke:#ff4d4d;fill:rgba(255,60,60,.45)}
-#m-touch.te-crouch .crossart .d{display:inline}
+#m-touch .crossart .d{display:inline}
 #m-touch.te-trying .te-c.pressed:not(.tj-cross){background-color:rgba(255,255,255,.45)}
 #m-touch .te-menu{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:calc(2rem * var(--ui-scale,1));height:calc(2rem * var(--ui-scale,1));box-sizing:border-box;display:grid;place-items:center;border:3px solid var(--ink);border-radius:50%;background:#fff;color:var(--ink)}
 #te-tag{position:fixed;transform:translate(-50%,calc(-100% - 6px));padding:1px 8px;border-radius:8px;background:var(--ink);color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}

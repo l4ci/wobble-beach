@@ -104,7 +104,7 @@ export const TEXT_KEY_FAMILIES: readonly TextKeyFamily[] = /* @__PURE__ */ (() =
   family('setCategory', () => SET_CATEGORIES, setCategoryKey),
   family('inventoryCategory', () => unique(['color', 'ball', ...ITEM_SLOT_ORDER.map(categoryOfSlot)] as const), inventoryCategoryKey),
   family('headShape', () => ['bumps', 'plain'] as const, headShapeKey),
-  // `bumps` (the free default head shape) has no item name yet and shows its id in `itemLabel`; copy is a follow-up of #1251.
+  // `bumps` (the free default head shape) has no `screens.item` text: `partLabel` takes the head shape's.
   family('itemPart', () => unique(ITEMS.map(i => i.part)).filter(p => !ITEM_NAME_PENDING.has(p)), itemPartKey),
   family('variant', () => unique(ITEMS.flatMap(i => i.id.split(':')[1] ?? [])), variantKey),
   family('ball', () => BALL_IDS, ballKey),

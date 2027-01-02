@@ -1,3 +1,4 @@
+import type { UiActions } from '../contracts/actions';
 import type { Profile } from '../../config/types';
 import type { QuestPorts } from '../components/quests';
 import type { HomeReturn, ScreenRouter } from '../router';
@@ -35,14 +36,15 @@ export { QUESTS_DEF } from './defs';
 export type QuestsFrom = 'menu' | 'pause';
 export interface QuestsHandle extends ScreenHandle {
   /** Without `tab` Goals opens on the first tab with gold to collect, else on Today. */
-  open(from: QuestsFrom, opener: HTMLElement, tab?: GoalsTab): void;
+  /** `returning` marks a route back: after the wardrobe, the tab and the quest from before get the focus (#3313). */
+  open(from: QuestsFrom, opener: HTMLElement, tab?: GoalsTab, returning?: boolean): void;
   close(): void;
   /** Cleanup when a route or match transition hides this screen. Does not navigate or focus. */
   leave(): void;
   /** Focus on the control that opened Goals last, for a route back; on `entry` when that control is gone or hidden (#3083). */
   focusOpener(entry: HTMLElement): void;
 }
-export interface QuestsPorts extends QuestPorts, AchievementListPorts { session: QuestPorts['session'] & AchievementListPorts['session']; query: QuestPorts['query']; cloud?: QuestPorts['cloud']; router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title' | 'to'> }
+export interface QuestsPorts extends QuestPorts, AchievementListPorts { session: QuestPorts['session'] & AchievementListPorts['session']; query: QuestPorts['query']; cloud?: QuestPorts['cloud']; router: Pick<ScreenRouter, 'show'>; home: Pick<HomeReturn, 'title' | 'to'>; actions?: Pick<UiActions, 'openWardrobe'> }
 
 /** Goals (#3085): the quests of today and of this week, and the achievements, on three tabs. Its own route returns to the menu or pause entry that opened it. */
 export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: QuestsFrom) => void): QuestsHandle {
@@ -52,8 +54,12 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
   let origin: HTMLElement | null = null, last: HTMLElement | null = null;
   let from: QuestsFrom = 'menu';
   let selectedId: string | null = null;
+  /** The quest whose tap opened the wardrobe (#3313). */
+  let wearing: { id: string; tab: GoalsTab } | null = null;
   const list = mountQuestList($('quest-content'), ctx, {
     profileId: () => selectedId,
+    // The wardrobe's Back steps back through the history, which opens Goals again.
+    wear: ctx.actions && ((q, wear) => { wearing = { id: q.id, tab }; ctx.actions!.openWardrobe(wear); }),
     get pause() { return from === 'pause'; },
   });
   let tab: GoalsTab = 'daily';
@@ -174,16 +180,20 @@ export function mountQuests(root: HTMLElement, ctx: QuestsPorts, back: (from: Qu
       last?.focus();
       if (!last || document.activeElement !== last) entry.focus();
     },
-    open(nextFrom, opener, nextTab) {
+    open(nextFrom, opener, nextTab, returning) {
       if (!ctx.query.features.quests) return;
       active = true;
       origin = last = opener; from = nextFrom; selectedId = profiles()[0]?.id ?? null;
       ctx.router.show(QUESTS_DEF.id);
       achievementsOpened = false;
       list.closeHelp();
-      tab = nextTab ?? openingTab(goalClaims(ctx, selected(), from === 'pause'));
+      const came = returning ? wearing : null;
+      wearing = null;
+      tab = nextTab ?? came?.tab ?? openingTab(goalClaims(ctx, selected(), from === 'pause'));
       render();
-      const initial = el.querySelector<HTMLElement>('#quest-profile')
+      // A quest finished meanwhile is no link any more: its row's next button takes the focus.
+      const initial = (came && el.querySelector<HTMLElement>(`[data-quest-row="${CSS.escape(came.id)}"] :is([data-quest-wear],[data-quest-claim],[data-quest-toggle])`))
+        ?? el.querySelector<HTMLElement>('#quest-profile')
         ?? el.querySelector<HTMLElement>('[role=tab][aria-selected=true]')
         ?? el.querySelector<HTMLElement>('[data-quest-retry],#quest-close');
       initial?.focus();

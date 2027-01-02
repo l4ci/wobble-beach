@@ -19,6 +19,7 @@ export const ITEM_BAR_STATES = ITEM_BAR_CONTENTS.flatMap(content => [
 export const order = 11.5;
 export const caseDecls = [
   kase('wardrobe-owned', 'owned', 'equipped', 'close-x', 'none-tile'),
+  kase('wardrobe-search', 'closed', 'results', 'empty'),
   kase('wardrobe-new', 'new-first', 'owned', 'locked', 'preview', 'bought', 'worn'),
   kase('wardrobe-seasonal', 'christmas-tab', 'season-ball', 'countdown', 'season-sets', 'season-set-buy', 'season-set-wear', 'items-heading', 'owned', 'unowned', 'preview', 'bought', 'season-set-bar', 'season-set-worn'),
   kase('wardrobe-season-overlap', 'seasons-button', 'season-tabs', 'winter-isolated', 'christmas-isolated', 'christmas-sets'),
@@ -64,7 +65,7 @@ export const caseDecls = [
   ...['wardrobe-set-bar-some-owned', 'wardrobe-sets-too-expensive', 'wardrobe-sets-out-of-season', 'wardrobe-sets-buy-pending'].map(id => kase(id, 'set-selected')),
   kase('wardrobe-sets-incomplete', 'set-selected', 'positive-card', 'positive-bar'),
   kase('wardrobe-all-owned', 'owned-kept', 'all-set-cards'),
-  kase('wardrobe-sets-owned-out-of-season', 'partial-hidden', 'unowned-hidden', 'complete-wear', 'complete-worn'),
+  kase('wardrobe-sets-owned-out-of-season', 'partial-hidden', 'unowned-hidden', 'complete-wear', 'complete-trial', 'complete-worn'),
   kase('wardrobe-sets-zero-saving', 'zero-card', 'zero-bar'),
   kase('wardrobe-own-sets-empty', 'own-empty', 'own-saved'),
   kase('wardrobe-own-sets', 'own-used', 'own-choose', 'own-replace', 'own-preview'),
@@ -96,6 +97,9 @@ export const obligations: readonly Obligation[] = [
   // #2934: the category buttons in both forms, and the two heights of the upright wardrobe.
   at(`${C}category-nav.ts`, 'ui-module', 'component module', ['row-worn', 'row-chosen', 'row-cut-off', 'row-tablet', 'row-seasons', 'column-worn', 'column-chosen', 'column-bar', 'column-tablet', 'column-seasons', 'column-cut-off', 'column-phone-bar', 'column-small-phone'], ['wardrobe-upright', 'wardrobe-side']),
   at(`${C}pull-sheet.ts`, 'ui-module', 'component module', ['sheet-raised', 'sheet-lowered', 'list-returns'], ['wardrobe-upright']),
+  at(`${U}inventory.ts`, 'control:button#inv-search-open', 'search button beside the rarity filter', ['closed', 'results'], ['wardrobe-search']),
+  at(`${U}inventory.ts`, 'control:button#inv-search-reset', 'clears a search without results', ['empty'], ['wardrobe-search']),
+  at(`${U}name-search.ts`, 'ui-module', 'name matching of the wardrobe search', ['results', 'empty'], ['wardrobe-search']),
   at(`${U}inventory.ts`, 'control:button#inv-pull', 'arrow on the upper edge of the upright wardrobe', ['sheet-raised', 'sheet-lowered', 'list-returns'], ['wardrobe-upright']),
   at('src/ui/screens/defs.ts', 'screen:m-inventory', 'wardrobe screen', ['owned', 'equipped', 'locked-preview', 'inside-stays-open', 'outside-closes', 'close-x', 'sheet-ribbon', 'sheet-close', 'sheet-gold', 'sheet-chips', 'sheet-worn', 'sheet-owned', 'sheet-locked', 'bar-level-lock', 'sheet-rarity-help', 'header-opens-legend'], ['wardrobe-owned', 'wardrobe-preview-purchase', 'wardrobe-dismiss', 'wardrobe-sheet', 'wardrobe-variant-bar', 'wardrobe-rarity-help']),
   at('src/ui/item-foot-model.ts', 'state:FootAction.buy', 'footer primary action', ['footer-affordable'], ['wardrobe-footer-states']),

@@ -45,7 +45,7 @@ export function createSticks(core: InputCore) {
       const reach = STICK_HALF * k, x = e.clientX - sd.ox, y = e.clientY - sd.oy;
       const overX = x - Math.max(-reach, Math.min(reach, x)), overY = y - Math.max(-reach, Math.min(reach, y));
       sd.ox += overX; sd.oy += overY;
-      if ((overX || overY) && !fixedLayout()) {
+      if (overX || overY) {
         const point = clientToCanvas(host.canvas, sd.ox, sd.oy);
         sticks[si].style.left = point.x + 'px'; sticks[si].style.top = point.y + 'px';
       }
@@ -80,18 +80,15 @@ export function createSticks(core: InputCore) {
     const over = (e.clientX - sd.ox) - dx;
     if (over !== 0) {
       sd.ox += over;
-      if (!fixedLayout()) sticks[si].style.left = clientToCanvas(host.canvas, sd.ox, sd.oy).x + 'px';
+      if (floating()) sticks[si].style.left = clientToCanvas(host.canvas, sd.ox, sd.oy).x + 'px';
     }
   }
-  /** Fixed anchor only solo; local two-player split screen stays floating (#344). */
-  function fixedLayout(): boolean { return host.touchLayout().fixed && !host.env.twoHumans(); }
-  /** Floating, auto-hide off: after the first touch the box stays at the last touch point; before that at the default anchor. */
-  let placed = false;
+  /** One person's stick stands at its place; two people at one screen have floating ones under their fingers (#344). */
+  const floating = (): boolean => host.env.twoHumans();
   function beginStick(si: number, e: PointerEvent): void {
     const sd = sides[si];
     sd.stickId = e.pointerId; sd.ox = e.clientX; sd.oy = e.clientY; sd.jumpArmed = true; sd.stickHeld = false; sd.downT = performance.now(); sd.downX = e.clientX; sd.moved = false;
-    const fixed = fixedLayout();
-    if (si === 0) placed = !fixed;
+    const fixed = !floating();
     sd.cross = crossMode(); sd.k = 1;
     arms[si] = newDownArm();
     light(si, CROSS_IDLE);
@@ -118,24 +115,21 @@ export function createSticks(core: InputCore) {
     sd.stickHeld = false; sd.jumpArmed = true;
     sd.stickId = null; inputs[si].axis = 0;
     light(si, CROSS_IDLE);
-    // Without auto-hide the box (side 0, solo) stays; split screen always hides
-    if (host.touchLayout().autoHide || si !== 0 || host.env.twoHumans()) sticks[si].classList.remove('active');
+    // Solo, the box (side 0) stays; split screen always hides
+    if (si !== 0 || floating()) sticks[si].classList.remove('active');
     knobs[si].style.left = '50%'; knobs[si].style.top = '50%';
   }
-  /** Idle visibility (#344): `visible` = touch steers side 0, solo, no menu. Floating + auto-hide stays as before. */
+  /** Idle visibility (#344): `visible` = touch steers side 0, solo, no menu. */
   function syncLayout(visible: boolean): void {
-    const layout = host.touchLayout();
-    const stick = sticks[0], idle = visible && !layout.autoHide;
-    const fixed = fixedLayout();
-    if (fixed) placed = false;
-    stick.classList.toggle('idle', idle);
-    if (idle) {
-      stick.classList.toggle('fixed', fixed || !placed);
+    const stick = sticks[0];
+    stick.classList.toggle('idle', visible);
+    if (visible) {
+      stick.classList.add('fixed');
       stick.classList.toggle('tj-stick', host.touchJump() === 'stick');
       stick.classList.toggle('tj-cross', crossMode());
-      if ((fixed || !placed) && (stick.style.left || stick.style.top)) { stick.style.left = ''; stick.style.top = ''; }
-    } else if (!visible && sides[0].stickId === null) stick.classList.remove('active');
-    jumpBtn?.classList.toggle('idle', idle && fixed && host.touchJump() === 'button');
+      if (stick.style.left || stick.style.top) { stick.style.left = ''; stick.style.top = ''; }   // floating coordinates of a match with two
+    } else if (sides[0].stickId === null) stick.classList.remove('active');
+    jumpBtn?.classList.toggle('idle', visible && host.touchJump() === 'button');
   }
   function jumpFx(x: number, y: number): void {
     const d = document.createElement('div'); d.className = 'jumpfx';

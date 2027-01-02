@@ -8,7 +8,11 @@ export interface PreparedScreenHandle extends ScreenHandle { prepare(): void }
 /** The match setup: `startNow` starts the prepared match with the saved settings, or answers false when a control must be chosen first (#3080). */
 export interface MatchSetupHandle extends PreparedScreenHandle { startNow(): boolean }
 /** Any screen a caller can open: `prepare` is present only on screens that settle session values on entry. */
-export type EnterableScreen = Pick<ScreenHandle, 'render'> & { prepare?(): void };
+export type EnterableScreen = Pick<ScreenHandle, 'render'> & {
+  prepare?(): void;
+  /** A screen over another one without an address of its own: the history's Back closes it. */
+  close?(): void;
+};
 /** Opens a screen: prepare, then render. Every entry path uses it; a redraw of a visible screen calls `render` alone (#2217). */
 export function enterScreen(screen: EnterableScreen): void { screen.prepare?.(); screen.render(); }
 

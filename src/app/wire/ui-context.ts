@@ -80,7 +80,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
   const { app, S, blobs, twoHumans, nameOf, replayService } = h.core.host;
   const { saveSettings } = h.core.persistence;
   const { quests } = h.core.quests;
-  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, saveOutfit, wearOutfit, previewOutfit, claimQuest } = h.core.profiles;
+  const { inputSelection, runningStats, profileById, profileAt, profileActions, recentUnlocks, buySet, equipSet, previewSet, saveOutfit, wearOutfit, previewOutfit, claimQuest } = h.core.profiles;
   const economy = h.account.economy;   // only with an account API; the screens then show their own numbers
   const setLanguage = createSetLanguage({ session: S, saveSettings, onAccepted: () => h.navigation.navigation.replaceLanguage() });
   const weeklyEvent = createWeeklyEventPorts({
@@ -284,7 +284,7 @@ export function buildUiContext(h: UiContextInputs): UiContextGroup {
       }),
     },
     profileActions,
-    sets: { list: COSMETIC_SETS, buySet, equipSet },
+    sets: { list: COSMETIC_SETS, buySet, equipSet, previewSet },
     outfits: {
       state: () => outfitState(cloud.account), save: slot => { if (outfitState(cloud.account) === 'on') saveOutfit(slot); },
       wear: wearOutfit, preview: previewOutfit, signIn: () => cloud.account.open(),

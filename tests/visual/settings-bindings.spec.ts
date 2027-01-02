@@ -55,7 +55,7 @@ test('rebinding WASD jump to J is saved, survives a reload and jumps in a match 
   await openInput(page);
   // The editor closes the Input tab, after the touch rows (a touch device sees its own rows first).
   const last = await page.evaluate(() => {
-    const ed = document.querySelector('#s-input > .bind-editor'), touch = ['r-tj', 'r-ta'].map(id => document.getElementById(id)!);
+    const ed = document.querySelector('#s-input > .bind-editor'), touch = ['r-tj', 'r-tc'].map(id => document.getElementById(id)!);
     return !!ed && ed === ed.parentElement!.lastElementChild && touch.every(r => !!(r.compareDocumentPosition(ed) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
   expect(last).toBe(true);

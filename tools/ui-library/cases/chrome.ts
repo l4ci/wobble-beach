@@ -636,7 +636,7 @@ const matchHints: LibraryCase = {
     const [{ mountControlHint }, { mountRotateHint }, { renderControlHelp }] = await Promise.all([import('../../../src/ui/screens/control-hint'), import('../../../src/ui/components/rotate-hint'), import('../../../src/ui/mode-defaults')]);
     hideMenu();
     const help = document.getElementById('help')!; help.style.display = '';
-    renderControlHelp({ mode: 'bot', two: false, touchJump: 'button', touchFixed: true, devices: ['touch', null], tiltDenied: false, bindings: DEFAULT_BINDINGS });
+    renderControlHelp({ mode: 'bot', two: false, touchJump: 'button', devices: ['touch', null], tiltDenied: false, bindings: DEFAULT_BINDINGS });
     const pictures = mountControlHint();
     pictures.setSelectedDevice('touch', DEFAULT_BINDINGS); pictures.setTouchLayout(true);
     phoneHints = { pictures, turn: mountRotateHint(document.body) };

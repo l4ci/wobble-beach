@@ -33,7 +33,7 @@ async function start(page: Page, arena: number, daytime: number, mode = 'button'
   await ticks(page, 220);
 }
 for (const mode of ['button', 'stick'])
-  test(`crab under a touch still allows movement and a ${mode} jump @mobile`, async ({ page }) => {
+  test(`a tapped crab flees, and only a touch on a control moves and jumps, ${mode} jump @mobile`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 844, height: 390 });
     await start(page, 0, 2, mode);
@@ -42,13 +42,10 @@ for (const mode of ['button', 'stick'])
         const w = window.__wbDebug!.online.world();
         return { x: w.blobs[0].x, y: w.blobs[0].y };
       });
-    const pair = () =>
-      page.evaluate(() => {
-        const d = window.__wbDebug!,
-          v = d.sceneView();
-        d.setGimmicks([215, 585].map((x) => ({ type: 'crab', variant: 'blue', x, y: 565, dir: 1, v: 1.5, t: 0, done: false })));
-        return [215, 585].map((x) => ({ x: v.ox + x * v.s, y: v.oy + 565 * v.s }));
-      });
+    /** Two crabs, at these places of the world. */
+    const put = (at: readonly { x: number; y: number }[]) => page.evaluate(at => window.__wbDebug!.setGimmicks(
+      at.map(({ x, y }) => ({ type: 'crab', variant: 'blue', x, y, dir: 1, v: 1.5, t: 0, done: false }))), at);
+    const view = () => page.evaluate(() => { const { ox, oy, s } = window.__wbDebug!.sceneView(); return { ox, oy, s }; });
     const scares = () => page.evaluate(() => window.__wbDebug!.gimmicks().map((g) => g.scare));
     const contact = async (type: string, id: number, pt: { x: number; y: number }) =>
       page
@@ -64,16 +61,26 @@ for (const mode of ['button', 'stick'])
           bubbles: true,
           isPrimary: id === 11,
         });
-    const [l, r] = await pair();
-    if (mode === 'button') {
-      const before = await world();
-      await page.touchscreen.tap(r.x, r.y);
-      expect((await scares())[1]).toBe(90);
-      await ticks(page, 3);
-      expect((await world()).y).toBeLessThan(before.y);
-      await ticks(page, 89);
-      await pair();
+
+    // In the open sand a tap scares the crab and is no move and no jump: one person's tap counts on a control (#3247).
+    const sand = [215, 585].map(x => ({ x, y: 565 })), { ox, oy, s } = await view();
+    await put(sand);
+    const still = await world();
+    for (const [i, crab] of sand.entries()) {
+      await page.touchscreen.tap(ox + crab.x * s, oy + crab.y * s);
+      expect((await scares())[i]).toBe(90);
     }
+    await ticks(page, 4);
+    expect(await world()).toEqual(still);
+
+    // A crab that runs under a control is scared by the touch, and the control works all the same.
+    const centre = async (id: string) => {
+      const box = (await page.locator(id).boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const l = await centre('#stick'), r = mode === 'button' ? await centre('#jumpbtn') : l;
+    const now = await view();
+    await put([l, r].map(pt => ({ x: (pt.x - now.ox) / now.s, y: (pt.y - now.oy) / now.s })));
     const prev = await world();
     await contact('pointerdown', 11, l);
     expect((await scares())[0]).toBe(90);

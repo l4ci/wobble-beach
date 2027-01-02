@@ -12,7 +12,7 @@ function setup(selection: InputSource[] = ['wasd', 'arrows', 'mouse'], opts: { t
   setFit(800, 600, 1);
   const listeners = new Map<string, EventListener[]>();
   const listen = (name: string, cb: EventListener) => listeners.set(name, [...listeners.get(name) ?? [], cb]);
-  const element = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, remove() {}, closest: () => null, querySelector: () => element() });
+  const element = () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, remove() {}, closest: () => null, querySelector: () => element() });
   const canvas = { ...element(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }), addEventListener() {}, requestPointerLock() {} } as unknown as HTMLCanvasElement;
   vi.stubGlobal('addEventListener', listen);
   vi.stubGlobal('document', { getElementById: () => element(), addEventListener: listen, createElement: element, body: { appendChild() {} } });
@@ -25,7 +25,7 @@ function setup(selection: InputSource[] = ['wasd', 'arrows', 'mouse'], opts: { t
   const two = opts.two ?? false;
   const host = {
     env: { devs: ['wasd', 'arrows'], selection: () => selection, isBot: (i: number) => !two && i === 1, twoHumans: () => two },
-    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', touchLayout: () => ({ fixed: false, autoHide: false }), tiltSensitivity: () => 5,
+    canvas, menuOpen: () => menu, phase: () => 'play', touchJump: () => 'stick', tiltSensitivity: () => 5,
     startOrRestart: vi.fn(), pauseGame() {}, autoPause() {}, sceneClick: vi.fn(), tourHidden: () => true, mode: () => 'solo',
     reactionsOn: () => opts.reactionsOn ?? true,
     bindings: () => bindings,

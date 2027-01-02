@@ -263,9 +263,10 @@ for (const input of ['keyboard', 'gamepad'] as const) test(`@desktop ${input}: t
   await expect(entry).toBeFocused();
 });
 
-/** One finger on the left half: down, the moves in px from there within one frame each, and it stays. */
+/** One finger on the middle of the cross: down, the moves in px from there within one frame each, and it stays. */
 const finger = (page: Page, moves: readonly (readonly [number, number])[]) => page.evaluate(async moves => {
-  const x = innerWidth * 0.25, y = innerHeight * 0.6, el = document.elementFromPoint(x, y)!;
+  const box = document.getElementById('stick')!.getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2, el = document.elementFromPoint(x, y)!;
   const send = (type: string, dx: number, dy: number): void => { el.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, clientX: x + dx, clientY: y + dy })); };
   send('pointerdown', 0, 0);
   for (const [dx, dy] of moves) { await new Promise(r => setTimeout(r, 12)); send('pointermove', dx, dy); }

@@ -41,14 +41,14 @@ function game({ cross, crouch }: Mode, layout: TouchLayout, devs = 'touch') {
   });
   for (const id of ['stick', 'jumpbtn']) dom.get(id).classes.add('idle');
   if (crouch && (!cross || devs === 'tilt')) dom.get('crouchbtn').classes.add('show');
-  const host = { env: { devs: [devs, devs], isBot: (i: number) => i === 1, twoHumans: () => false }, touchLayout: () => ({ fixed: true, autoHide: false }), touchJump: () => cross ? 'stick' : 'button', touchPlaces: () => layout } as unknown as InputHost;
+  const host = { env: { devs: [devs, devs], isBot: (i: number) => i === 1, twoHumans: () => false }, touchJump: () => cross ? 'stick' : 'button', touchPlaces: () => layout } as unknown as InputHost;
   const places = createTouchPlaces(host);
   places.sync();
   return { places, dom, placed: () => ids.filter(id => dom.get(id).classes.has('tp-placed') && dom.get(id).getBoundingClientRect().width) };
 }
 
 /** The copies the editor shows, by control. */
-function editor({ cross, crouch }: Mode, layout: TouchLayout) {
+function editor({ cross }: Mode, layout: TouchLayout) {
   screen();
   const dom = fakeDom({
     extend: id => ({
@@ -61,7 +61,7 @@ function editor({ cross, crouch }: Mode, layout: TouchLayout) {
     document: { body: { appendChild() {} } },
   });
   const root = { querySelector: () => null, insertAdjacentHTML: () => {} } as unknown as HTMLElement;
-  const handle = mountTouchEditor(root, { touchEditor: { view: () => ({ cross, crouch: crouch ? '<svg/>' : null, react: true }), load: () => layout, save: () => true } });
+  const handle = mountTouchEditor(root, { touchEditor: { view: () => ({ cross, react: true }), load: () => layout, save: () => true } });
   handle.open(() => { dom.get('m-touch').hidden = false; }, () => {});
   const copy = (c: TouchControl) => dom.get(`[data-te="${c}"]`);
   return { dom, copy, shown: () => TOUCH_CONTROLS.filter(c => !copy(c).hidden) };
@@ -81,7 +81,8 @@ const MODES: [string, Mode, TouchControl[]][] = [
 describe.each(MODES)('game and editor with %s (#3302)', (_, mode, controls) => {
   it('have the same controls at the same saved places', () => {
     const e = editor(mode, apart);
-    expect(e.shown()).toEqual(controls);
+    // The editor shows the crouch button in every mode with buttons (#3326): the playtest puts it up.
+    expect(e.shown()).toEqual(mode.cross ? ['cross', 'react'] : ['stick', 'jump', 'crouch', 'react']);
     const editorPlaces = controls.map(c => [TOUCH_TABLE[c].element, placeOf(e.copy(c))]);
     const g = game(mode, apart);
     expect(g.placed().map(id => [id, placeOf(g.dom.get(id))])).toEqual(editorPlaces);

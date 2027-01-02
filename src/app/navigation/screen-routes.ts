@@ -51,7 +51,7 @@ interface RouteDeps {
   whenMounted(id: ScreenId, run: () => void): void;
   onlineStatus: Pick<OnlineStatusHandle, 'open'>;
   /** Opens a room of two against two (#3000); test builds only, no menu leads there yet. */
-  openQuests(from: QuestsFrom, tab?: GoalsTab): void;
+  openQuests(from: QuestsFrom, tab?: GoalsTab, returning?: boolean): void;
   /** Restore the quest entry after history leaves the card; leave() clears its saved opener. */
   focusQuests(from: QuestsFrom): void;
   openInventory(): void;
@@ -139,6 +139,8 @@ export function createScreenRoutes(d: RouteDeps) {
     if (!path) { show('m-step1'); if (previous === 'm-quests-screen') d.focusQuests('menu'); return; }
     if (path === screenPath('m-onboard')) { show('m-step1'); return; }
     if (path === screenPath('m-settings')) {
+      // Controls editor and zoom bar lie over the Settings without an address of their own: Back onto theirs closes them (#3326).
+      if (previous === 'm-touch' || previous === 'm-zoom') { d.screenHandles.get(previous)?.close?.(); return; }
       if ((previous === 'm-profile' || previous === 'm-account') && d.settings.target()) d.settingsUi.backToSettings();
       else if (previous !== 'm-settings') {
         if (!(previous && (['m-step1', 'm-sub', 'm-step2', 'm-tour', 'm-online', 'm-online-status', 'm-pause', 'tour'] as ScreenId[]).includes(previous)) && !hasMatch()) show('m-step1');
@@ -176,7 +178,7 @@ export function createScreenRoutes(d: RouteDeps) {
       if (!visibleFeatures(s).quests) { unavailable(); return; }
       const from = hasMatch() && paused() ? 'pause' : 'menu', back = returning;
       d.whenMounted('m-quests-screen', () => {
-        d.menu.showContainer(); d.openQuests(from, path === FORMER_ACHIEVEMENTS_PATH ? 'ach' : undefined); d.replayScreen('m-quests-screen', back);
+        d.menu.showContainer(); d.openQuests(from, path === FORMER_ACHIEVEMENTS_PATH ? 'ach' : undefined, back); d.replayScreen('m-quests-screen', back);
       });
       return;
     }

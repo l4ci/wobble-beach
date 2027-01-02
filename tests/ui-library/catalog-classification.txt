@@ -460,6 +460,7 @@ wardrobe-present-owned composition
 wardrobe-preview-purchase composition
 wardrobe-random-ball composition
 wardrobe-rarity-help composition
+wardrobe-search composition
 wardrobe-season-autumn composition
 wardrobe-season-overlap composition
 wardrobe-season-new-year composition

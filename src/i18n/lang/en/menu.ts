@@ -185,8 +185,6 @@ export const enMenu = {
   'menu.help.touch.twoStick': 'Left half = P1, right half = P2: drag a finger = run, drag up or quick tap = jump',
   'menu.help.touch.two': 'Left half = P1, right half = P2: drag a finger = run · second finger or quick tap = jump',
   'menu.help.touch.tilt': 'Tilt the device = run · Tap = jump · Recalibrate in Settings',
-  'menu.help.touch.soloStick': 'Anywhere on the screen: touch & drag = run · drag up = jump',
-  'menu.help.touch.solo': 'Left half: touch & drag = stick · Right half: tap = jump',
   'menu.help.touch.soloFixed': 'Drag the stick = run · Tap the jump button = jump',
   'menu.help.touch.crossFixed': 'Cross: left and right arrow = run · up arrow = jump',
   'menu.help.keys': '{move} move, {jump} jump',

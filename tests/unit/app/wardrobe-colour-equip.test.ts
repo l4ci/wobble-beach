@@ -44,7 +44,7 @@ function wardrobe(inventory: string[]) {
     session: { get profile() { return S.profile; }, stats: S.stats },
     query: { blobColor: () => 'Orange', itemSeasons: () => ['winter'] }, router: { show() {} },
     actions: { focusMenuFigure() {}, buyItem: service.buyItem },
-    profileActions: service.profileActions, sets: { list: COSMETIC_SETS, buySet: service.buySet, equipSet: service.equipSet },
+    profileActions: service.profileActions, sets: { list: COSMETIC_SETS, buySet: service.buySet, equipSet: service.equipSet, previewSet: service.previewSet },
   } as never);
   const screen = mountInventory(get('root') as unknown as HTMLElement, ctx);
   screen.show({ tab: 'seasonal:winter' });
@@ -77,6 +77,8 @@ describe('equipping a colour after trying on a set', () => {
   it('an owned set that is worn: the equipped colour is saved', async () => {
     const m = wardrobe([...owned, ...COSMETIC_SETS.find(s => s.id === 'gingerbread')!.items]);
     m.tapSet('gingerbread', true);
+    expect(m.screen.previewColor).toBe('Lebkuchen');
+    m.equip();
     expect(m.p.color).toBe('Lebkuchen');
     m.tap('Raureif');
     m.equip();
