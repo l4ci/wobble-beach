@@ -1,21 +1,19 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations, setViewport } from './scenarios';
-import { settleHome } from './menu-entry';
+import { startMatch, openPauseSettings } from './menu-entry';
 import { uiScale } from '../../src/config/ui-scale';
 
 // #2726 (T5 of #2584): in a match the menu button, toasts and the help line grow by the menu's factor.
 const SIZES = [{ width: 1280, height: 800 }, { width: 1920, height: 1080 }, { width: 2560, height: 1440 }];
 
-async function startMatch(page: Page) {
+async function bootMatch(page: Page) {
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
-  await settleHome(page);
-  await page.click('#m-playbig'); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(200));
   await expect(page.locator('#menubtn')).toHaveClass(/in-match/);
 }
@@ -49,7 +47,7 @@ async function read(page: Page) {
 
 test('in a match the menu button, toasts and the help line use the menu factor and stay inside the window @desktop', async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
-  await startMatch(page);
+  await bootMatch(page);
   await expect(page.locator('#help')).toBeVisible();
   for (const size of SIZES) {
     await setViewport(page, size);
@@ -68,7 +66,7 @@ test('in a match the menu button, toasts and the help line use the menu factor a
 
 test('at factor 1 the menu button, toasts and the help line keep their size @desktop', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 });
-  await startMatch(page);
+  await bootMatch(page);
   const got = await read(page);
   expect(got.published).toBe(1);
   expect(got.factor).toEqual({ menubtn: 1, toast: 1, help: 1 });
@@ -77,9 +75,8 @@ test('at factor 1 the menu button, toasts and the help line keep their size @des
 
 test('settings opened from a match keep their X clear of the grown menu button @desktop', async ({ page }) => {
   await page.setViewportSize(SIZES[2]);
-  await startMatch(page);
-  await page.click('#menubtn'); await finishAnimations(page);
-  await page.click('#p-settings'); await finishAnimations(page);
+  await bootMatch(page);
+  await openPauseSettings(page); await finishAnimations(page);
   await expect(page.locator('#menubtn')).toHaveClass(/is-close/);
   await expect.poll(() => page.locator('#m-settings-back').evaluate(el => {
     const x = el.getBoundingClientRect(), b = document.getElementById('menubtn')!.getBoundingClientRect();

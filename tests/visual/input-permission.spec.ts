@@ -3,7 +3,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page, type Locator } from '../support/test';
 import { expectBooted } from './wait-for-state';
 import { dismissDueFullscreenOffer } from '../support/first-match';
-import { openPlay, readSetupInputChoice, setupInputChoice } from './menu-entry';
+import { openPlay, readSetupInputChoice, setupInputChoice, startMatch, openSettings } from './menu-entry';
 import { finishOnboarding } from '../support/onboarding';
 
 const BUILD = '/dist/index.html';
@@ -61,8 +61,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'false');
     await finishOnboarding(page, 'Tilt draft');
     await expect.poll(() => saved(page)).toEqual(['tilt']);
-    await page.click('#settings-button');
-    await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
   });
   for (const failure of ['denied', 'throw'] as const) test(`${failure} keeps Touch usable and saves defaults @mobile`, async ({ page }) => {
@@ -72,8 +71,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect(touch(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page)).toHaveAttribute('aria-pressed', 'false');
     await finishOnboarding(page, 'Keep touch');
-    await page.click('#settings-button');
-    await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
     await expectBooted(page, '#m-settings');
@@ -97,8 +95,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await tilt(page).click();
     await finishOnboarding(page, 'Submitted');
     await answer(page, 'granted');
-    await page.click('#settings-button');
-    await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');
     await expect(tilt(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await page.reload();
@@ -111,9 +108,9 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await connectPad(page);
     await boot(page, 'deferred', lang);
     await finishOnboarding(page, 'First');
-    await page.click('#settings-button'); await page.click('#settings-tab-input'); await tilt(page, 'c-devs').click();
+    await openSettings(page, 'input'); await tilt(page, 'c-devs').click();
     await page.click('#m-settings-back'); await page.click('#m-profile1'); await page.click('#pm-new'); await page.click('#np-create');
-    await page.click('#settings-button'); await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     await page.locator('#c-devs').getByRole('button', { name: /Gamepad/ }).click();
     await expect.poll(() => saved(page)).toEqual(['gamepad']);
     await answer(page, result);
@@ -139,7 +136,7 @@ for (const lang of ['de', 'en']) test.describe(`permission ${lang}`, () => {
     await expect.poll(() => saved(page)).toEqual(['gamepad']);
     // No match started before the reload, so the deferred fullscreen offer opens on this home screen (#2160).
     await page.reload(); await dismissDueFullscreenOffer(page);
-    await page.click('#settings-button'); await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#c-devs').getByRole('button', { name: /Gamepad/ })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -223,8 +220,7 @@ test.describe('tournament permission', () => {
     await boot(page);
     await touch(page).click(); // Establish an explicit saved choice, rather than the implicit default.
     await finishOnboarding(page, 'Solo input');
-    await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]');
-    await page.click('#m-play'); await page.keyboard.press('Escape'); await page.click('#p-settings');
+    await startMatch(page); await page.keyboard.press('Escape'); await page.click('#p-settings');
     await page.click('#settings-tab-input');
     await tilt(page, 'c-devs').click();
     await expect(touch(page, 'c-devs')).toHaveAttribute('aria-pressed', 'true');

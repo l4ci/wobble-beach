@@ -2,7 +2,7 @@ import type { RuleInputs } from '../../config/rules';
 import { t } from '../../i18n';
 import { $ } from '../dom';
 import { customRuleRowsHtml, renderCustomRuleControls, ruleStrip, showCustomRules } from './custom-rule-controls';
-import { setsChoices } from './rule-icons';
+import { setsChoices } from './rule-names';
 import { cardRow, settingCard } from './setting-card';
 
 /** The two rule sets, and the two speeds of the standard game, for the strips of every setup. */

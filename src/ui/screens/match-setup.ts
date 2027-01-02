@@ -1,6 +1,6 @@
 import { MATCH_SETUP_DEF } from './defs';
 import { dropdown } from '../components/dropdown';
-import { setsChoices } from '../components/rule-icons';
+import { setsChoices } from '../components/rule-names';
 import { rulesChoices, speedChoices } from '../components/rule-controls';
 import { cardRow, sectionHeading, settingCard } from '../components/setting-card';
 import { foldHtml } from '../components/fold';

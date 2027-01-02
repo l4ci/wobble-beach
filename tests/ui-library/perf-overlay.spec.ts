@@ -2,6 +2,7 @@ import type {} from '../../tools/ui-library/perf-fixture';
 import type { PerfView } from '../../src/ui/screens/perf-overlay';
 import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
+import { atRest } from '../support/rest';
 
 const OVERLAY = ['good-same-network', 'direct', 'medium-internet', 'poor-relay', 'unknown', 'measuring', 'waiting', 'frames-only', 'low-frame-rate'];
 const HISTORY = ['good', 'dropout', 'low-frame-rate', 'stood-still', 'closed', 'none'];
@@ -94,7 +95,7 @@ for (const [width, height] of SIZES) test(`last online match: fits ${width}x${he
     await opener.click();
     const pop = page.locator('#perf-last .board');
     await expect(pop).toBeVisible();
-    await page.evaluate(() => Promise.all(document.querySelector('#perf-last')!.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
+    await atRest(page.locator('#perf-last'));
     const own = await box(page, '#perf-last .board');
     expect(own.x, lang).toBeGreaterThanOrEqual(0); expect(own.y, lang).toBeGreaterThanOrEqual(0);
     expect(own.x + own.width, lang).toBeLessThanOrEqual(width); expect(own.y + own.height, lang).toBeLessThanOrEqual(height);

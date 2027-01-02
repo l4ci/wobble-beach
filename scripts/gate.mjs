@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // The merge gate in one command. It runs the same package scripts as before (`check`, `test:visual`,
-// `test:engines`) plus the suites that had no gate step (`check:ui-library`, `test:ui-library`,
+// `test:engines`) plus the suites that had no gate step (`test:ui-library`,
 // `test:accounts`, `test:assets`, `test:deploy`), with three changes:
-//   - `dist` and `dist-cloud` are built once, with the test hook (`pnpm build:test` / `pnpm build:cloud:test`); the chains drop their own builds,
-//     except the hook-free production build of `check`, which writes to its own folder (`PRODUCTION_BUILD_DIR`) so `dist` stays untouched.
+//   - `dist` and `dist-cloud` are built once, with the test hook (`pnpm build:test` / `pnpm build:cloud:test`); the chains drop their own builds.
+//     `check` runs as it is: its hook-free production build (`pnpm check:size`) writes to its own folder, so `dist` stays untouched.
 //   - independent steps run side by side (default two at a time, `--jobs N`), each on its own ports and
 //     build directory. Nothing serves a directory while another step rebuilds it.
 //   - `--changed` runs only the steps the changed paths can affect (scripts/gate-lib.mjs); any unknown

@@ -1,9 +1,8 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { waitForBuildBoot } from './wait-for-state';
-import { openPlay, pickSetupInput, settleHome } from './menu-entry';
+import { pickSetupInput, settleHome, startMatch } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
@@ -55,13 +54,11 @@ async function start(page: Page, jump: 'button' | 'stick', fixed = true, autoHid
   await waitForBuildBoot(page, 30_000);
   await page.addStyleTag({ content: '.fly,.modebtn{animation:none!important}' });
   await page.evaluate(() => window.__tick(2));
-  await openPlay(page);
-  await clickTile(page, `.modebtn[data-mode="${local ? '2p' : 'bot'}"]`);
-  if (touchPair) for (const slot of await page.locator('#m-slots > .slot').all()) {
-    await pickSetupInput(slot.locator(':scope > .chips').last(), /Touch/);
-  }
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await startMatch(page, local ? '2p' : 'bot', async () => {
+    if (touchPair) for (const slot of await page.locator('#m-slots > .slot').all()) {
+      await pickSetupInput(slot.locator(':scope > .chips').last(), /Touch/);
+    }
+  });
   await page.evaluate(() => window.__tick(1));
   await page.locator('#ctrlhint').evaluate(el => {
     for (const a of el.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 0; }

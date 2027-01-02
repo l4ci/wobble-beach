@@ -3,6 +3,7 @@ import { expect, test, type Locator } from '../support/test';
 import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 import { settleHome } from '../visual/menu-entry';
+import { atRest } from '../support/rest';
 
 test('a tap on the row opens its help inside the row and a second one closes it, also with Enter; completed quests keep it', async ({ page }) => {
   await openQuest(page, 'quests-help-completed', '&verify=off');
@@ -147,7 +148,7 @@ for (const viewport of ['320x568', '1280x800']) {
       await week.press('ArrowLeft');
       await expect(today).toBeFocused();
       // The panel opens with a 200 ms lift and scale (#1116); measure the settled box.
-      await frame.locator('#cardwrap').evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
+      await atRest(frame.locator('#cardwrap'));
       const geometry = await close.evaluate(el => {
         const button = el.getBoundingClientRect();
         const panel = el.closest('.cardwrap')!.getBoundingClientRect();

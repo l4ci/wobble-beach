@@ -4,15 +4,15 @@ import { uiScale } from '../../src/config/ui-scale';
 import { COMPLETE_LANGS } from '../../src/i18n/registry';
 import { homeTarget, HOME_BLOB_X } from '../../src/game/camera';
 import { WOBBLE_FLOOR } from '../../src/app/menu-scene-layout';
+import { atRest } from '../support/rest';
 
 // #2584 / #2613: on large windows the logo block (version line, logo, tagline) grows with the home factor of the game (`--home-k`, the menu factor
 // lowered until the wobble keeps WOBBLE_FLOOR of its size), stays in the window and keeps clear of the home's controls. Runs in the ui-library config's chromium project: it reads layout from the frame.
 const SIZES = [['large-1280', 1280, 800], ['large-1920', 1920, 1080], ['large-2560', 2560, 1440], ['large-3840', 3840, 2160]] as const;
 
 async function brandFacts(page: import('@playwright/test').Page) {
-  return page.evaluate(async () => {
-    await document.fonts.ready;
-    for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish();
+  await atRest(page, { finish: true });
+  return page.evaluate(() => {
     const union = (rects: DOMRect[]) => ({ x: Math.min(...rects.map(r => r.x)), y: Math.min(...rects.map(r => r.y)), r: Math.max(...rects.map(r => r.right)), b: Math.max(...rects.map(r => r.bottom)) });
     const text = (el: Element) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
     const glyphs = [...document.querySelectorAll('#m-brand .logo .L, #m-brand .logo-ball')].map(el => el.getBoundingClientRect());

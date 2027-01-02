@@ -4,7 +4,7 @@ import type { LibraryCase } from '../types';
 import { specimen } from '../scaffold';
 import { chips, type ChipOption } from '../../../src/ui/components/chips';
 import { deviceIcon, deviceLabel } from '../../../src/ui/components/device-icons';
-import { ruleLabel } from '../../../src/ui/components/rule-icons';
+import { ruleChoice } from '../../../src/ui/components/rule-names';
 import { icon } from '../../../src/ui/components/icon';
 
 const ICON_INK_SURFACES = ['selected-chip', 'control-hint', 'night-panel'] as const;
@@ -20,7 +20,7 @@ export const iconInkComparison: LibraryCase = {
   sources: [
     { file: 'src/ui/components/chips.ts', symbol: 'chips' },
     { file: 'src/ui/components/device-icons.ts', symbol: 'deviceIcon / deviceLabel' },
-    { file: 'src/ui/components/rule-icons.ts', symbol: 'ruleLabel' },
+    { file: 'src/ui/components/rule-names.ts', symbol: 'ruleChoice' },
     { file: 'src/ui/components/icon.ts', symbol: 'icon' },
   ],
 
@@ -54,8 +54,8 @@ export const iconInkComparison: LibraryCase = {
     const options: ChipOption<string>[] = [
       { value: 'mouse', label: 'Mouse', icon: deviceIcon('mouse') },
       { value: 'keyboard', label: 'Keyboard', icon: deviceIcon('wasd') },
-      { value: 'rocket', ...ruleLabel('menu.setup.speed.3') },
-      { value: 'mini', ...ruleLabel('menu.setup.ball.mini') },
+      { value: 'rocket', label: ruleChoice('speed', 1.5).short, icon: ruleChoice('speed', 1.5).icon },
+      { value: 'mini', ...ruleChoice('ball', 0.7) },
     ];
     for (const surface of ICON_INK_SURFACES) for (const treatment of ICON_INK_TREATMENTS) {
       const cell = document.createElement('section'); cell.className = 'ink-cell';

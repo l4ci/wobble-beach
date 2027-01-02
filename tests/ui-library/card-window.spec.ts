@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '../support/test';
 import { openCase } from './open-case';
 import { menuScale } from './scale';
+import { atRest } from '../support/rest';
 
 // #2723: the menu zoom multiplies every length, so each card limit is a share of the window divided by the factor.
 const SIZES = [[1280, 800], [1920, 1080], [2560, 1440]] as const;
@@ -9,8 +10,7 @@ async function open(page: Page, id: string, width: number, height: number): Prom
   await page.setViewportSize({ width, height });
   await openCase(page, id, { frame: true, query: 'locale=en' });
   // Cards and mode tiles move in when they open (the tiles start 60 px low, `cardIn` in mode-select.css): measure them where they end (#2799).
-  await expect.poll(() => page.evaluate(() => document.getAnimations()
-    .filter(a => a.playState !== 'finished' && a.effect?.getComputedTiming().endTime !== Infinity).length), { message: 'the entry animations have ended' }).toBe(0);
+  await atRest(page);
 }
 
 // A long list, a long form, the match setup with the most rows, a short card and a popup board.

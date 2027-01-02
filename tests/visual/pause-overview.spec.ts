@@ -1,11 +1,10 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
 import { SCENARIOS, finishAnimations } from './scenarios';
 import { buildUrl, openScenario } from './scenario-page';
 import { waitForRealFrames } from './wait-for-state';
-import { openPlay, pickSetupInput } from './menu-entry';
+import { pickSetupInput, startMatch } from './menu-entry';
 import { editProfiles } from './seed-save';
 
 for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wraps long names and returns through Settings (${lang}) @desktop @mobile`, async ({ page }) => {
@@ -17,12 +16,12 @@ for (const lang of ['de', 'en'] as const) test(`pause overview is read-only, wra
     window.matchMedia = query => { const result = native(query); if (query === '(any-hover:hover)') Object.defineProperty(result, 'matches', { value: true }); return result; };
   });
   await page.goto('/dist/index.html?wbdebug=1');
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]');
-  const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
-  for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
-    await pickSetupInput(page.locator('#m-slots > .slot').nth(i).locator(':scope > .chips').last(), new RegExp(label));
-  }
-  await page.click('#m-play');
+  await startMatch(page, '2p', async () => {
+    const fine = await page.evaluate(() => matchMedia('(any-pointer:fine)').matches);
+    for (const [i, label] of (fine ? ['WASD', '← ↑ →'] : ['Touch', 'Touch']).entries()) {
+      await pickSetupInput(page.locator('#m-slots > .slot').nth(i).locator(':scope > .chips').last(), new RegExp(label));
+    }
+  });
   await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);
   const overview = page.locator('#p-overview');
   await expect(overview.locator('strong')).toHaveText([first, second]);

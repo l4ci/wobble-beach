@@ -16,7 +16,7 @@ import { randomName } from '../../data/names';
 import { $, esc } from '../dom';
 import { keepControlFocus } from '../components/chips';
 import { registry as marks } from '../../render/icons/mark-registry';
-import { setsChoices } from '../components/rule-icons';
+import { setsChoices } from '../components/rule-names';
 import { customRulePills, rulePills } from '../components/rule-pills';
 import { rulesLine } from '../components/rules-line';
 import { customRuleRowsHtml, renderCustomRuleControls, resetButtonHtml, ruleStrip, showCustomRules } from '../components/custom-rule-controls';
