@@ -23,7 +23,5 @@ export function installOnlineCode(code: OnlineCode): void {
 /** What an online match needs on top of the game view (#2980): every attempt waits for it before it opens a connection. */
 export const onlineCode: CodeLoader<OnlineCode> = createCodeLoader(async () => {
   const [match, connection] = await Promise.all([import('./online-match-code'), import('./online-connection'), gameView.load()]);
-  const code = { onlineKit: match.onlineKit, connection: connection.connection };
-  installOnlineCode(code);
-  return code;
-});
+  return { onlineKit: match.onlineKit, connection: connection.connection };
+}, { setup: (code: OnlineCode) => { installOnlineCode(code); return code; } });

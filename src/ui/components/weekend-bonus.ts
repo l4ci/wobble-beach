@@ -2,7 +2,7 @@ import { weekendBonusAt } from '@wobble/shared';
 import { createCodeLoader } from '../late-code';
 
 /** For both screens. The fresh address for WebKit is safe here: all this file imports is part of the first load. */
-const medalCode = createCodeLoader(() => import('./weekend-medal'), 'weekend-medal');
+const medalCode = createCodeLoader(() => import('./weekend-medal'), { webkitChunk: 'weekend-medal' });
 
 /**
  * The UTC weekend bonus on the home screen (#1968). The first load holds only this date check; the medal, its popup

@@ -8,7 +8,7 @@ import type { BonusRunHost } from './bonus-run';
 
 /** The course of the Bonus Run (#2976), loaded with its screen or with a stored match of a run. A failed load can be tried again. */
 export function bonusRunLoader(host: () => BonusRunHost) {
-  const code = createCodeLoader(() => import('./bonus-run').then(m => m.wireBonusRun(host())));
+  const code = createCodeLoader(() => import('./bonus-run'), { setup: m => m.wireBonusRun(host()) });
   /** The run that goes on, read without the course: the home screen does not wait for its code. */
   const now = (): RunNow | null => {
     const { S, kv } = host(), course = code.current(), run = course ? course.running() : createBonusRunStore(kv).get(S.profile?.id ?? '')?.run;

@@ -72,10 +72,10 @@ const renderLeaderboard = (h: Pick<OnlineInputs, 'profileScreens'>): void => { c
 export function buildOnline(h: OnlineInputs): OnlineGroup {
   const online: OnlineGroup['online'] = { service: null };
   const eventNow = (): number => online.service?.eventNow() ?? Date.now();
-  const appReturns = createCodeLoader(() => import('../online/return-app').then(m => m.createAppReturns(h, service)));
+  const appReturns = createCodeLoader(() => import('../online/return-app'), { setup: m => m.createAppReturns(h, service) });
   const returns: ReturnLoader = {
     get at() { return appReturns.current(); }, stored: () => { try { return localStorageKv().get(KEYS.onlineReturn); } catch { return null; } },
-    // Settles always: without this code a match runs as before, only a closed page has no way back.
+    // A failed fetch settles it: without this code a match runs as before, only a closed page has no way back.
     load: () => appReturns.use(),
   };
   const service = () => online.service ??= createOnlineService_({ ...h, returns });

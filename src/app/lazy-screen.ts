@@ -90,12 +90,14 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
     placeholder.hidden = true;
     /** The fetch alone, without the mount: what `warm` needs. */
     const code = createCodeLoader(() => Promise.all([module(), d.texts()]).then(([mount]) => mount));
-    const view = createCodeLoader(() => code.load().then(mount => {
-      const h = mount();
-      d.mounted(h);
-      for (const [key, value] of assigned) Reflect.set(h, key, value);
-      return h;
-    }));
+    const view = createCodeLoader(code.load, {
+      setup: mount => {
+        const h = mount();
+        d.mounted(h);
+        for (const [key, value] of assigned) Reflect.set(h, key, value);
+        return h;
+      },
+    });
     const handle = new Proxy({} as H, {
       get(_, key) {
         const mounted = view.current();
@@ -122,21 +124,21 @@ export function createLazyScreens(d: LazyScreensDeps): LazyScreens {
       get hidden() { const h = view.current(); return h ? ownHost(h).hidden : true; },
       set hidden(value) { const h = view.current(); if (h) ownHost(h).hidden = value; },
     });
-    loaders.set(def.id, { load: view.load, warm: () => { if (!view.current()) void code.use(); }, ready: () => view.current() !== null, onOpen: options.onOpen === true });
+    loaders.set(def.id, { load: view.load, warm: () => { if (!view.current()) void code.warm(); }, ready: () => view.current() !== null, onOpen: options.onOpen === true });
     return { handle, load: view.load };
   }
 
   return {
     screen,
     part<T>(module: () => Promise<T>, onArrive?: (module: T) => void): LazyPart<T> {
-      const code = createCodeLoader(() => module().then(m => { onArrive?.(m); return m; }));
-      parts.push({ load: code.load, warm: () => { void code.use(); } });
+      let arrived: { module: T } | null = null;
+      const code = createCodeLoader(module, { setup: m => { arrived = { module: m }; onArrive?.(m); return m; } });
+      parts.push({ load: code.load, warm: () => { void code.warm(); } });
       return {
-        ready: code.current,
+        ready: () => arrived?.module ?? null,
         use(then) {
-          const arrived = code.current();
-          if (arrived !== null) then(arrived);
-          else after(code.load, () => { then(code.current()!); });
+          if (arrived) then(arrived.module);
+          else after(code.load, () => { then(arrived!.module); });
         },
       };
     },

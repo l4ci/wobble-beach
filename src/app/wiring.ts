@@ -130,7 +130,9 @@ export function wire(core: AppCore): Wired {
     },
   });
   const cup = buildOnlineTournament({ core, account, match, menu: menuSlot.ref, live, online: () => online, profileScreens: profileScreensSlot.ref, router: () => routing.router });
-  const offerDialog = createCodeLoader(() => Promise.all([import('../ui/components/tour-offer'), loadLateTexts()]).then(([m]) => m.mountTourOffer(document.getElementById('menu')!, invites)));
+  const offerDialog = createCodeLoader(() => Promise.all([import('../ui/components/tour-offer'), loadLateTexts()]), {
+    setup: ([m]) => m.mountTourOffer(document.getElementById('menu')!, invites),
+  });
   const invites = createTournamentInvites({
     friends: account.friends.view, poll: account.friends.poll, signedIn: () => !!account.identity.view.session,
     visible: () => !document.hidden, inMatch: () => inMatch(core.host.app), blocked: () => challengeBlocks(challenges.view()),
@@ -145,7 +147,7 @@ export function wire(core: AppCore): Wired {
       const dialog = offerDialog.current();
       if (dialog) dialog.render();
       // The first offer loads its dialog and the texts of the tournament.
-      else if (invites.offer()) void offerDialog.use(undefined, () => { invites.reset(); });
+      else if (invites.offer()) void offerDialog.once(undefined, () => { invites.reset(); });
     },
   });
   let push: ReturnType<typeof buildPush> | undefined;

@@ -301,25 +301,29 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
       if (!read.signal.aborted && rankedSearch(ctx.query.online) === search) set('os-rating', ratingLine(r, mode));
     }, () => {});
   }
-  const room = createCodeLoader(() => loadTeamRoom().then(m => m.mountTeamRoom(el, ctx)));
+  const room = createCodeLoader(loadTeamRoom, { setup: m => m.mountTeamRoom(el, ctx) });
   /** The room of two against two, and what it says over the usual words of the board. */
   function teamRoom(v: OnlineView): Partial<StatusModel> | null {
     const on = v.conn.policy === TEAM_ROOM;
-    if (on && !room.current()) void room.use(() => { render(); });
+    if (on && !room.current()) void room.once(() => { render(); });
     return room.current()?.draw(on ? v : null) ?? null;
   }
   /** The invite row (#3249) loads with the board: the first load of the game has no use for it. */
-  const invite = createCodeLoader(() => import('../components/invite-row').then(({ mountInviteRow }) => mountInviteRow({
-    row: $('os-invite'), host: el, id: 'os', shareTitle: 'online.status.shareTitle',
-    label: '<span data-i18n="online.invite.code"></span> <b id="os-code" class="invite-code"></b>',
-    link: () => offer ? roomLink(location, ctx.query.online.conn.code) : null,
-  })));
+  const invite = createCodeLoader(() => import('../components/invite-row'), {
+    setup: ({ mountInviteRow }) => mountInviteRow({
+      row: $('os-invite'), host: el, id: 'os', shareTitle: 'online.status.shareTitle',
+      label: '<span data-i18n="online.invite.code"></span> <b id="os-code" class="invite-code"></b>',
+      link: () => offer ? roomLink(location, ctx.query.online.conn.code) : null,
+    }),
+  });
   /** Whether the room code is on offer to others now. */
   let offer = false;
   /** The friends of a waiting room (#3248) load with the first such room. */
-  const friends = createCodeLoader(() => Promise.all([import('../components/room-friends'), loadLateTexts(), ctx.lateStyles?.()]).then(([m]) => m.mountRoomFriends($('os-friends'), ctx)));
+  const friends = createCodeLoader(() => Promise.all([import('../components/room-friends'), loadLateTexts(), ctx.lateStyles?.()]), {
+    setup: ([m]) => m.mountRoomFriends($('os-friends'), ctx),
+  });
   function syncFriends(on: boolean): void {
-    if (on && !friends.current() && ctx.challenges && ctx.cloud?.friends) void friends.use(() => { render(); });
+    if (on && !friends.current() && ctx.challenges && ctx.cloud?.friends) void friends.once(() => { render(); });
     friends.current()?.draw(on, ctx.query.online.conn.policy === TEAM_ROOM);
     el.classList.toggle('with-friends', !$('os-friends').hidden);
   }
@@ -362,7 +366,7 @@ export function mountOnlineStatus(root: HTMLElement, ctx: OnlineStatusPorts): On
     const { playlist, rules: roomRules } = ctx.query.online;
     syncFriends(m.showLink && !playlist && !(roomRules.moves && !roomRules.team));
     // The row and the QR code load with the board, so neither waits once the room has its code.
-    if ((m.code || !el.hidden) && !invite.current()) void invite.use(() => { render(); });
+    if ((m.code || !el.hidden) && !invite.current()) void invite.once(() => { render(); });
     if (!el.hidden) preloadQr();
     // The foot (dashed rule) stands only under a visible action.
     $('os-actions').hidden = ![...$('os-actions').children].some(b => !(b as HTMLElement).hidden);

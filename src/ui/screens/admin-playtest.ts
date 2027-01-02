@@ -67,7 +67,11 @@ export function mountAdminPlaytest(admin: () => AdminUi | undefined, trial: () =
     root.hidden = !on;
     const mounted = numbers.current();
     if (mounted) mounted.show(on);
-    else if (on) void numbers.use(n => { n.show(shown === 'numbers'); }, () => { root.innerHTML = `<p role="alert">${esc(t('screens.common.loadFailed'))}</p>`; });
+    else if (on) {
+      // Any error of this page, also of its mount, is said in its place, and the next look tries again.
+      const failed = (): void => { root.innerHTML = `<p role="alert">${esc(t('screens.common.loadFailed'))}</p>`; };
+      void numbers.once(n => { try { n.show(shown === 'numbers'); } catch { failed(); } }, failed);
+    }
   }
   let shown: typeof VIEWS[number] = 'numbers';
   const filter: Filter = { controls: 'all', match: 'all', set: 'all' };

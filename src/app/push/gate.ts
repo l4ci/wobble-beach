@@ -15,10 +15,12 @@ const loading = (guest: boolean): AlertsView => ({ state: 'loading', guest, sett
 
 export function createPushGate(d: { load(): Promise<PushService>; signedIn(): boolean }): PushGate {
   const views = new Set<() => void>();
-  const code = createCodeLoader(() => d.load().then(s => {
-    s.subscribe(() => { for (const fn of views) fn(); });
-    return s;
-  }));
+  const code = createCodeLoader(() => d.load(), {
+    setup: s => {
+      s.subscribe(() => { for (const fn of views) fn(); });
+      return s;
+    },
+  });
   /** A file that does not arrive changes nothing for the player; the next call asks again. */
   const use = (run: (s: PushService) => unknown): void => {
     const s = code.current();

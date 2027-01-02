@@ -31,12 +31,13 @@ export function buildPush(h: PushWiring): PushFlow {
   });
   worker?.startMessages();
   onLangChange(() => push.language());
-  const card = createCodeLoader(() => Promise.all([offerCode.load(), loadLateStyles()]).then(([m]) =>
-    m.mountPushOffer({ waiting: document.getElementById('os-room')!, floating: document.getElementById('menu')! }, yes => push.answer(yes))));
+  const card = createCodeLoader(() => Promise.all([offerCode.load(), loadLateStyles()]), {
+    setup: ([m]) => m.mountPushOffer({ waiting: document.getElementById('os-room')!, floating: document.getElementById('menu')! }, yes => push.answer(yes)),
+  });
   push.subscribe(() => {
     const view = push.offered(), mounted = card.current();
     if (mounted) mounted.render(view);
-    else if (view) void card.use(c => c.render(push.offered()));
+    else if (view) void card.once(c => c.render(push.offered()));
   });
   return flow;
 }
