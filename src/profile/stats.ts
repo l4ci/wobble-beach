@@ -21,6 +21,8 @@ export interface MatchResult {
   setsMode: number;
   /** Played with custom rules that differ from the defaults (house-rules achievement). */
   houseRules?: boolean;
+  /** Team match only (#3327): who the player's side played against (`teamRivals`). Two bots pay as a bot match does, however many people stand against them. */
+  rivals?: 'bots' | 'people';
   /** Set by the host for a completed match, including a resolved Random selection. */
   arena?: import('../config/arenas').Arena;
   /** Local hour 0-23 at match end (owl secret). */

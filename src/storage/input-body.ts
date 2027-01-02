@@ -116,11 +116,13 @@ function parseSide(text: string): { flags?: number; axis?: number; drag?: number
 /**
  * Structural check without expanding; drift bounds guard every run, so a repeated delta cannot leave `bounds`. A run adds
  * its delta linearly, so checking the value after each run bounds every frame inside it too. Cost: one pass over the body text.
+ * `silent`: places that may hold no input at all (the bots of a team match, #3327).
  */
-export function scanInputBody(body: string, length: number, bounds: InputBounds = STORED_INPUT_BOUNDS, places = 2): boolean {
+export function scanInputBody(body: string, length: number, bounds: InputBounds = STORED_INPUT_BOUNDS, places = 2, silent?: readonly boolean[]): boolean {
   const state = fresh(places);
   return walkBody(body, length, places, (sides, count) => {
     for (let i = 0; i < places; i++) {
+      if (sides[i] && silent?.[i]) return false;
       const c = parseSide(sides[i] ?? ''), s = state[i]!;
       if (!c) return false;
       if (c.flags !== undefined) s.flags = c.flags;

@@ -1,7 +1,7 @@
 import type { MemoryAccountGuard } from './memory-account-guard';
 import { MATCH_TICKET_TTL_MS, type AccountCollection, type VerifiedResult } from '@wobble/shared';
 import {
-  activateQuests, atSetBreak, calendarAt, claimQuest, dailyBonus, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, settleQuestMatch,
+  activateQuests, atSetBreak, calendarAt, claimQuest, dailyBonus, decodeProfiles, decodeStats, parseQuestState, questClaimable, questEnded, questEventAt, questInventory, seatView, settleQuestMatch,
   type QuestInventory, type QuestMatchCapture, type QuestMatchResult, type QuestState,
 } from '@wobble/shared/match';
 import type { HeldSeats } from './ending-counts';
@@ -148,8 +148,9 @@ export function questCreditOf(previous: QuestState | null, t: StoredTicket, side
   const instanceIds = periodsOf(started).filter(p => p.key === (p.kind === 'daily' ? startDay.day : startDay.week)).flatMap(p => p.quests.map(q => q.id));
   const state = activate(started, profileId, docs, Math.max(at, t.issuedAt), false, instanceIds)!;
   const inv = docs.inventory, { loadout } = declared;
+  const own = seatView(result, t.rules, side);
   const capture: QuestMatchCapture = {
-    matchId: t.id, profileId, side,
+    matchId: t.id, profileId, side: own.side,
     rules: { mode: t.rules.mode, custom: { ...t.rules.custom }, turbo: t.rules.turbo, setsMode: t.rules.setsMode, ...(t.rules.run && { run: t.rules.run }) },
     loadout: {
       color: inv.colors.includes(loadout.color) ? loadout.color : '',
@@ -161,7 +162,7 @@ export function questCreditOf(previous: QuestState | null, t: StoredTicket, side
     ...(t.event ? { event: { weekId: t.event.weekId, eventId: t.event.eventId } } : {}),
     sequence: state.settlementSequence + 1, instanceIds,
   };
-  return { state: settleQuestMatch(state, capture, questResultOf(result), CLAIM).state };
+  return { state: settleQuestMatch(state, capture, questResultOf(own.result), CLAIM).state };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { FRAME_RECORD_BYTES as RECORD, writeFrameRecord } from '@wobble/shared/match';
-import type { FramePair } from '@wobble/shared/match';
+import type { FramePair, PlaceFrames } from '@wobble/shared/match';
 
 const TAG = 'wobble-match-log-v1';
 const CHUNK = 64 * 1024;
@@ -11,7 +11,7 @@ const YIELD_EVERY = 16_384;
  * frames digest alike and a log is bound to its ticket. Hashes in 64 KiB batches and lets the event loop run now and then;
  * `check` runs at each such pause and once more after the last batch (the verifier's deadline), and may throw.
  */
-export async function matchDigest(ticketId: string, length: number, frames: Iterable<FramePair>, check: () => void = () => undefined): Promise<Buffer> {
+export async function matchDigest(ticketId: string, length: number, frames: Iterable<PlaceFrames>, check: () => void = () => undefined): Promise<Buffer> {
   const hash = createHash('sha256');
   const head = Buffer.alloc(4);
   head.writeUInt32LE(length);
@@ -20,7 +20,7 @@ export async function matchDigest(ticketId: string, length: number, frames: Iter
   let at = 0, n = 0;
   for (const pair of frames) {
     for (const f of pair) { writeFrameRecord(view, at, f); at += RECORD; }
-    if (at + 2 * RECORD > CHUNK) { hash.update(buf.subarray(0, at)); at = 0; }
+    if (at + pair.length * RECORD > CHUNK) { hash.update(buf.subarray(0, at)); at = 0; }
     if (++n % YIELD_EVERY === 0) { check(); await new Promise<void>(resolve => { setImmediate(resolve); }); }
   }
   if (at > 0) hash.update(buf.subarray(0, at));

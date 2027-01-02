@@ -34,10 +34,11 @@ describe('3065 the playtest sets in the database', () => {
     const store = pgPlaytestSetStore(pool, STANDARD), who = await account();
     await store.save(OTHER, 1, who, NOW);
     const before = (await playtestSetMatches(pool)).find(m => m.set === null) ?? { bot: 0, online: 0 };
-    const ticket = (mode: string, moves: unknown, status = 'settled') => pool.query(`INSERT INTO match_tickets(id,account_id,declared_loadout,declared_quest_period,mode,rules,seed,version,status,issued_at,expires_at,closed_at)
-      VALUES('playtest-set-' || gen_random_uuid(),$1,'{}','{}',$2,$3,1,'v',$4,1,60001,$5)`, [who, mode, JSON.stringify({ moves }), status, status === 'open' ? null : 2]);
+    const ticket = (mode: string, moves: unknown, status = 'settled', more: object = {}) => pool.query(`INSERT INTO match_tickets(id,account_id,declared_loadout,declared_quest_period,mode,rules,seed,version,status,issued_at,expires_at,closed_at)
+      VALUES('playtest-set-' || gen_random_uuid(),$1,'{}','{}',$2,$3,1,'v',$4,1,60001,$5)`, [who, mode, JSON.stringify({ moves, ...more }), status, status === 'open' ? null : 2]);
     try {
       await ticket('bot', 1); await ticket('bot', OTHER); await ticket('bot', OTHER); await ticket('online', OTHER); await ticket('bot', OTHER, 'open'); await ticket('online', STANDARD);
+      await ticket('bot', STANDARD, 'settled', { team: { v: 1, bots: [false, true, true, true], own: 0 } });   // two against two is no playtest (#3327)
       expect(await playtestSetMatches(pool)).toEqual([{ set: 2, bot: 2, online: 1 }, { set: 1, bot: 0, online: 1 }, { set: null, bot: before.bot + 1, online: before.online }]);
     } finally { await pool.query('DELETE FROM match_tickets WHERE account_id=$1', [who]); }
   });

@@ -1,5 +1,5 @@
 import { RATING_PROVISIONAL_GAMES, MATCH_CHECKPOINT_STRIDE, pickCustomRules, type MatchRejectReason, type MatchSeatRating, type MatchGiveUp, type MatchStoredRules, type MatchSubmission, type MatchTicketRequest, type MatchVerdict, type MatchVoidReason, type VerifiedResult } from '@wobble/shared';
-import { DIFF, MOVES_STANDARD, ONLINE_LEVEL, idleSides, isBotPersonality, isMovesRules, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, pointPlayed, runBotLevel, runPicksFollow, runRulesFit, runStyleAt, runVersion, sameMoves, scanInputBody, type RunBonusId, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
+import { DIFF, LIVE_INPUT_BOUNDS, MOVES_STANDARD, ONLINE_LEVEL, TEAM_VERSION, customDiffers, idleSides, isBotPersonality, isMovesRules, isRunRules, inputFrames, PLAIN_INPUT_BOUNDS, peopleSide, pointPlayed, runBotLevel, runPicksFollow, runRulesFit, runStyleAt, runVersion, sameMoves, scanInputBody, type RunBonusId, type CanonicalOutcome, type ReplayHead, type ReplayRules } from '@wobble/shared/match';
 import type { AccountProof } from './account-save-store';
 import { matchChain, matchDigest } from './match-digest';
 import { allowedTicks, encodeTrail, endFactsOf, type EndingLimits } from './match-endings';
@@ -34,6 +34,18 @@ const logResultRejected = (ticket: string, seat: 0 | 1, reason: MatchRejectReaso
   log(JSON.stringify({ event: 'result-rejected', ticket, seat, reason }));
 };
 
+/**
+ * Whether the rules are those of a local match of two against two (#3327): the standard rules and moves, one set, one person in a `bot`
+ * match and two to four in a `2p` one. Only the player at `own` can have a profile, and nobody plays an event, a career or a run this way.
+ */
+function teamRulesFit(req: MatchTicketRequest, custom: MatchStoredRules['custom']): boolean {
+  const { team, moves, turbo, setsMode, run } = req.rules;
+  if (!team) return true;
+  const people = team.bots.filter(b => !b).length;
+  return team.v === TEAM_VERSION && team.own !== undefined && !team.bots[team.own] && req.mode === (people === 1 ? 'bot' : '2p') && isMovesRules(moves) && moves !== 1 && sameMoves(moves, MOVES_STANDARD)
+    && !turbo && setsMode === 1 && !custom.on && !customDiffers(custom) && run === undefined && !req.event && !req.career && !req.profiles?.[1];
+}
+
 /** Rules a client may ask for: every custom field one of the allowed choices, the level a known bot level, each personality a known one. Online forces its level. */
 export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchStoredRules | null {
   // A client from before #1691 to #1698 sends no modifier fields: they are the default.
@@ -48,8 +60,9 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
   if (personality && !personality.every(isBotPersonality)) return null;
   // A playtest (#2982) is a match against the bot or online with version 1 of the moves (clients up to 0.38.0) or the standard
   // numbers (#3063) or a set an admin saved (`savedMoves`, #3065). Numbers nobody set are cheating: any other request for moves gets no ticket.
-  const { moves } = req.rules;
-  if (moves !== undefined && (!isMovesRules(moves) || (moves !== 1 && !savedMoves && !sameMoves(moves, MOVES_STANDARD)) || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
+  const { moves, team } = req.rules;
+  if (!teamRulesFit(req, custom)) return null;
+  if (moves !== undefined && !team && (!isMovesRules(moves) || (moves !== 1 && !savedMoves && !sameMoves(moves, MOVES_STANDARD)) || (req.mode !== 'bot' && req.mode !== 'online'))) return null;
   // A match of a Bonus Run (#2976): the standard rules, one set, against the bot level of its step, for a profile. Anything else gets no ticket.
   const { run } = req.rules;
   if (run !== undefined && !(isRunRules(run) && req.mode === 'bot' && req.profileId !== undefined && moves === undefined && !req.event && !req.career
@@ -62,7 +75,7 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
   if (run?.v === 1 && req.runSeed !== undefined && runVersion(run.step) !== 1) return null;
   return {
     mode: req.mode, turbo: req.rules.turbo, setsMode: req.rules.setsMode, level, ...(personality ? { personality: [personality[0], personality[1]] } : {}),
-    custom, ...(moves === undefined ? {} : { moves }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(run.card && { card: run.card }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),
+    custom, ...(moves === undefined ? {} : { moves }), ...(team && { team: { v: team.v, bots: [...team.bots] as const, own: team.own } }), ...(run && { run: { v: run.v, step: run.step, picks: [...run.picks], ...(run.arena && { arena: run.arena }), ...(run.card && { card: run.card }), ...(req.runSeed !== undefined && { seed: req.runSeed }) } }),
   };
 }
 
@@ -70,26 +83,31 @@ export function storedRules(req: MatchTicketRequest, savedMoves = false): MatchS
 const feats = ({ state: s }: CanonicalOutcome): Required<Pick<VerifiedResult, 'longest' | 'deficits' | 'faults'>> =>
   ({ longest: s.stats.longest, deficits: [s.maxDeficit[0], s.maxDeficit[1]], faults: [s.stats.faults[0], s.stats.faults[1]] });
 
+/** What both kinds of result of a local or online log keep of the counts: per side, and per place in a team match (#3327). */
+const counts = ({ state: { stats: s } }: CanonicalOutcome): Required<Pick<VerifiedResult, 'smashes' | 'touches'>> & Pick<VerifiedResult, 'places'> => ({
+  smashes: [s.smashes[0], s.smashes[1]], touches: [s.touches[0], s.touches[1]], ...(s.places && { places: { touches: [...s.places.touches], smashes: [...s.places.smashes] } }),
+});
+
 /** The verified result of a finished log, from the state of its game-over tick. */
 function resultOf(t: StoredTicket, o: CanonicalOutcome & { finish: NonNullable<CanonicalOutcome['finish']> }): VerifiedResult {
   const s = o.state;
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: o.finish.winner,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    ...counts(o), ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
   };
 }
 
 /**
  * The give-up (#2410) a local ticket settles: the unfinished log with the flag, for the one seat its mode allows (0 in a bot match,
- * 0 or 1 in a tournament, nobody for two players on one device). Anything else is no give-up and stays `no-finish`.
+ * 0 or 1 in a tournament, nobody for two players on one device; in a team match the side all people stand on, nobody with people on both, #3327). Anything else is no give-up and stays `no-finish`.
  */
 const givenUpBy = (t: StoredTicket, g: MatchGiveUp | undefined, o: CanonicalOutcome): MatchGiveUp | null => {
   if (!g) return null;
   // Before the first played point nothing counts (maintainer decision on #2410): the log is refused as any unfinished one is, so no
   // result is stored, no row booked and no game counted. The client never sends it; an old or crafted one gets nothing.
   if (!pointPlayed(o.state)) return null;
-  const ok = t.mode === 'bot' ? g.seat === 0 : t.mode === 'tournament' ? g.seat === 0 || g.seat === 1 : t.mode === '2p' && g.seat === null;
+  const ok = t.rules.team ? g.seat === peopleSide(t.rules.team.bots) : t.mode === 'bot' ? g.seat === 0 : t.mode === 'tournament' ? g.seat === 0 || g.seat === 1 : t.mode === '2p' && g.seat === null;
   return ok ? g : null;
 };
 /** The verified result of a give-up: the end state where the log stops, the other side the winner (a placeholder 0 when nobody gave up). */
@@ -98,7 +116,7 @@ function giveUpResultOf(t: StoredTicket, o: CanonicalOutcome, g: MatchGiveUp): V
   return {
     ticketId: t.id, mode: t.mode, version: t.version, winner: g.seat === 0 ? 1 : 0,
     score: [s.score[0], s.score[1]], sets: [s.sets[0], s.sets[1]], setScores: s.setScores.map(p => [p[0], p[1]] as [number, number]),
-    smashes: [s.stats.smashes[0], s.stats.smashes[1]], touches: [s.stats.touches[0], s.stats.touches[1]], ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
+    ...counts(o), ...feats(o), ticks: o.ticks, playSeconds: s.playSeconds, checksum: o.checksum >>> 0,
     ending: 'giveup', giver: g.seat,
   };
 }
@@ -125,7 +143,7 @@ function judge(t: StoredTicket, o: CanonicalOutcome, length: number, checksum: n
   const result = o.finish ? resultOf(t, { ...o, finish: o.finish }) : given ? giveUpResultOf(t, o, given) : null;
   const end = chain && { at, length, checksum: computed, finished: !!o.finish, end: endFactsOf(o), trail: encodeTrail(o.trail), chain: chain.toString('base64'), events: o.events };
   // Local two-player: the ledger pays a side that never sent input nothing, as the client settles it (#1343).
-  return { ok: true, result, end, ...(t.mode === '2p' ? { idle: idleSides('2p', o.activity) } : {}) };
+  return { ok: true, result, end, ...(t.mode === '2p' ? { idle: idleSides(t.rules, o.activity) } : {}) };
 }
 
 export type SubmitLogResult =
@@ -139,20 +157,22 @@ export type SubmitLogResult =
  */
 export async function submitLog(
   deps: { store: Pick<MatchStore, 'commit' | 'read'>; ratings: Pick<RatingStore, 'change'>; verifier: Verifier; digest: typeof matchDigest; endings: EndingLimits; serverVersion: string },
-  input: { proof: AccountProof; device: string; id: string; submission: MatchSubmission; receipt: string; arrivedAt: number },
+  input: { proof: AccountProof; device: string; id: string; submission: MatchSubmission; /** The log is no log of two places; only a ticket for two against two takes it. */ four?: boolean; receipt: string; arrivedAt: number },
   clock: () => number,
 ): Promise<SubmitLogResult> {
   const { store, verifier, digest: digestOf, endings, serverVersion } = deps;
-  const { proof, device, id, submission: { body, length, checksum, giveUp }, receipt, arrivedAt } = input, claim = { length, giveUp: !!giveUp };
+  const { proof, device, id, submission: { body, length, checksum, giveUp }, four, receipt, arrivedAt } = input, claim = { length, giveUp: !!giveUp };
   // 2. The ticket row answers every state that needs no log (unknown, foreign, void, unjoined, expired, used without a digest).
   //    On an open online ticket it also stores the receipt marker and presence, before the log waits for the verifier.
   let res: CommitResult = await store.commit(proof, device, id, { digest: null, now: clock(), serverVersion, outcome: null, ...claim, endings, receipt, arrivedAt, clock });
   if (res.kind === 'digest') {
+    const { bots } = res, places = bots ? 4 : 2;
+    if (bots ? !scanInputBody(body, length, LIVE_INPUT_BOUNDS, places, bots) : four) return { kind: 'invalid-log' };
     // 3. An open ticket of this account, or one where this seat stored a digest (a repeat): digest and re-simulation run
     //    inside the bounded verifier, sharing one compute budget. Database calls never hold a slot.
     try {
       const budget = { spentMs: 0 };
-      const digest = await verifier.run(slot => digestOf(id, length, inputFrames(body, length), slot.check), budget);
+      const digest = await verifier.run(slot => digestOf(id, length, inputFrames(body, length, places), slot.check), budget);
       const step = await store.commit(proof, device, id, { digest, now: clock(), serverVersion, outcome: null, ...claim, endings, receipt, clock });
       if (step.kind !== 'verify') res = step;
       else {

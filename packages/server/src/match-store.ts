@@ -155,8 +155,10 @@ export interface CommitInput {
   endings: EndingLimits;
 }
 export type CommitResult =
-  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'digest' | 'receipt-lost' | /** The log comes again later: a run match whose match before is undecided (#3118), or a profile's offline budget is used up (#3168). */ 'waits' }
+  | { kind: 'not-found' | 'unjoined' | 'used' | 'expired' | 'receipt-lost' | /** The log comes again later: a run match whose match before is undecided (#3118), or a profile's offline budget is used up (#3168). */ 'waits' }
   | { kind: 'void'; reason: MatchVoidReason }
+  /** `bots`: a ticket for two against two (#3327): its log has four places, and no input at those of the bots. */
+  | { kind: 'digest'; bots?: readonly boolean[] }
   | { kind: 'verify'; ticket: StoredTicket }
   | { kind: 'verdict'; verdict: MatchVerdict };
 
@@ -493,9 +495,10 @@ export function commitStep(t: StoredTicket, seat: 0 | 1, input: CommitInput): Co
         return { act: 'write', patch: { seat, status: 'rejected', reason: 'too-fast', detail: { length: input.length, allowed }, closedAt: now, dueAt: null }, result };
       }
     }
-    if (own || !online || mine) return contact({ kind: 'digest' });
+    const wanted: CommitResult = { kind: 'digest', ...(t.rules.team && { bots: t.rules.team.bots }) };
+    if (own || !online || mine) return contact(wanted);
     // A new log: its own marker, never refreshed, kept beside the markers of other requests of this seat.
-    return contact({ kind: 'digest' }, { received: withSeat(t.received, seat, [...markers, { id: receipt, at: now, length: input.length }].slice(-MARKERS_PER_SEAT)) });
+    return contact(wanted, { received: withSeat(t.received, seat, [...markers, { id: receipt, at: now, length: input.length }].slice(-MARKERS_PER_SEAT)) });
   }
   if (own) return contact(own.equals(digest) ? verdict(storedVerdict(t)) : { kind: 'used' });
   // A concurrent submit can evict this marker while we wait or verify. Never replace its time with a later one.
@@ -665,7 +668,7 @@ export const underLock = <T extends { now: number; clock?: () => number }>(input
  * online; bot, local, tournament and playtest (#2982) tickets never count, nor open, rejected, void or parked ones. The SQL twin is `scores` (pg-friends.ts).
  */
 export const countsInScore = (t: StoredTicket): t is StoredTicket & { accountId: string; opponentAccountId: string; result: VerifiedResult } =>
-  t.mode === 'online' && !offRecordRules(t.rules) && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
+  t.mode === 'online' && !offRecordRules(t.rules) && !t.rules.team && t.status === 'settled' && t.result !== null && t.accountId !== null && t.opponentAccountId !== null;
 
 /** The memory match store with its memory-only reads. */
 export interface MemoryMatches extends MatchStore {
@@ -764,7 +767,7 @@ export function memoryMatchStore(
       const start = seriesStart(now);
       for (const t of tickets.values()) {
         // Local bot verification stores its result and closedAt together, matching match_results.verified_at.
-        if (t.mode !== 'bot' || offRecordRules(t.rules) || t.status !== 'settled' || !t.result || t.accountId === null || fenced(t.accountId)
+        if (t.mode !== 'bot' || offRecordRules(t.rules) || t.rules.team || t.status !== 'settled' || !t.result || t.accountId === null || fenced(t.accountId)
           || t.closedAt === null || t.closedAt < start || t.closedAt > now) continue;
         const day = utcDay(t.closedAt), personality = t.rules.personality?.[1] ?? 'classic', level = t.rules.level;
         const key = `${day}:${personality}:${level}`, row = days.get(key) ?? { day, personality, level, matches: 0, playerWins: 0 };

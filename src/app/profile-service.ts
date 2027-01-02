@@ -461,7 +461,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     const played = playedMatch(), rules = played.rules, winner: Side = giver === 1 ? 0 : 1;
     const end: EarlyEnd = { sets: [match.sets[0], match.sets[1]], setScores: match.setScores, score: match.score, smashes: [ms.smashes[0], ms.smashes[1]] };
     const open: readonly [number, number] = atSetBreak(end) ? [0, 0] : match.score;
-    const result = matchResultOf({ winner, state: match, stats: ms }, played), full = fullMatchPlayed(), idle = idleSides(S.mode, { seen: S.inputSeen });
+    const result = matchResultOf({ winner, state: match, stats: ms }, played), full = fullMatchPlayed(), idle = idleSides(played.rules, { seen: S.inputSeen });
     const seats: SeatResult[] = [];
     for (const side of [0, 1] as const) {
       const p = profileAt(side); if (!p) continue;
@@ -478,7 +478,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     const result = matchResultOf(finished, played);
     const profiles = [profileAt(0), profileAt(1)] as const;
     const full = fullMatchPlayed();
-    const awards = gameAwards(gameResultOf(finished, played), [!!profiles[0], !!profiles[1]], idleSides(S.mode, { seen: S.inputSeen }));
+    const awards = gameAwards(gameResultOf(finished, played), [!!profiles[0], !!profiles[1]], idleSides(played.rules, { seen: S.inputSeen }));
     const seats: SeatResult[] = [];
     for (const side of [0, 1] as const) {
       const p = profiles[side], base = awards[side]; if (!p || !base) continue;

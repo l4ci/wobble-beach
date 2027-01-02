@@ -75,9 +75,9 @@ export function isRunRules(v: unknown): v is RunRules {
 }
 /**
  * Rules of a match that pays gold and XP and stays out of streak, history and scores: a playtest (#2982) or a match of a Bonus Run
- * (#2976). A playtest counts nowhere else, only its gold raises the lifetime gold; a run match counts for quests and achievements (#3099, `recordRunSide`). The server's queries say the same as `rules->'moves'` and `rules->'run'`.
+ * (#2976). A playtest counts nowhere else, only its gold raises the lifetime gold; a run match counts for quests and achievements (#3099, `recordRunSide`). A match of two against two carries the moves too, but is a match like any other (#3327). The server's queries say the same with `rules->'moves'`, `rules->'team'` and `rules->'run'`.
  */
-export const offRecordRules = (r: { moves?: unknown; run?: unknown } | null | undefined): boolean => r?.moves !== undefined || r?.run !== undefined;
+export const offRecordRules = (r: { moves?: unknown; run?: unknown; team?: unknown } | null | undefined): boolean => (r?.moves !== undefined && r.team === undefined) || r?.run !== undefined;
 export function sameRun(a: RunRules | undefined, b: RunRules | undefined): boolean {
   if (!a || !b) return a === b;
   return a.v === b.v && a.step === b.step && a.card === b.card && a.picks.length === b.picks.length && a.picks.every((p, i) => p === b.picks[i]);

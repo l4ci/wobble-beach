@@ -1,5 +1,5 @@
 import { isMatchVoidReason, type AccountCollection, type MatchVoidReason, type PublicProfileStats, type VerifiedResult } from '@wobble/shared';
-import { ARENAS, careerOpponent, matchArena, ACH_TIERS, achReported, decodeProfiles, decodeStats, newProfileStats, ownedCounts, settleVerified } from '@wobble/shared/match';
+import { ARENAS, careerOpponent, matchArena, ACH_TIERS, achReported, decodeProfiles, decodeStats, newProfileStats, ownedCounts, seatView, settleVerified } from '@wobble/shared/match';
 import { neverPlayable, type StoredTicket } from './match-store';
 import type { HeldSeats } from './ending-counts';
 
@@ -92,7 +92,8 @@ export function advanceProgress(p: AchievementProgress | null, t: StoredTicket, 
     const arena = run ? run.arena : (t.career && careerOpponent(t.career.id)?.arena) ?? matchArena(t.rules.custom, t.seed);
     if (arena) st.secret[`arena_${arena}`] = 1;
   }
-  st.touches += result.touches?.[side] ?? 0;
+  const own = seatView(result, t.rules, side);
+  st.touches += own.result.touches?.[own.side] ?? 0;
   // A result verified before #2937 does not say whether the side had a fault, so it is no clean win.
   if (!result.faults) st.cleanWins = cleanWins;
   if (run) return { counters: countersOf(st), through: p?.through ?? { at: 0, id: '' } };

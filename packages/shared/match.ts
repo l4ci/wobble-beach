@@ -5,10 +5,10 @@ export type { CanonicalOutcome, Mark } from '../../src/profile/canonical-match';
 // The online AFK rule the server applies to an agreed idle log (#1078 slice 3), the same function the client ends a match with.
 export { decideAfk, untouched } from '../../src/sim/afk-decision';
 export type { AfkEvidence } from '../../src/sim/afk-decision';
-export type { FramePair, ReplayHead, ReplayRules } from '../../src/sim/replay';
+export type { FramePair, PlaceFrames, ReplayHead, ReplayRules } from '../../src/sim/replay';
 export { LIVE_INPUT_BOUNDS, PLAIN_INPUT_BOUNDS, MAX_TICKS, encodeInputBody, inputFrames, scanInputBody } from '../../src/storage/input-body';
 export type { InputFrame } from '../../src/sim/types';
-export { ONLINE_LEVEL, speedFactor } from '../../src/config/rules';
+export { ONLINE_LEVEL, customDiffers, speedFactor } from '../../src/config/rules';
 // The podium rule of a Custom tournament (#1667 D1): the server refuses a registration the client would not pay.
 export { PODIUM_MIN_WINS, podiumCounts, podiumWinsEnough } from '../../src/config/rules';
 export { DIFF } from '../../src/config/difficulty';
@@ -65,6 +65,11 @@ export type { Match as TourTreeMatch, Tournament } from '../../src/tournament/mo
 // The playtest moves (#2982): the server installs them, so it can play a playtest match again.
 export { MOVES } from '../../src/sim/moves';
 export { installMoves } from '../../src/sim/moves-port';
+// Two against two (#3327): the server installs its code too, so it can play such a match again.
+export { TEAM } from '../../src/sim/team';
+export { TEAM_VERSION, installTeam } from '../../src/sim/tower-port';
+export { peopleSide } from '../../src/config/team';
+export { seatView } from '../../src/profile/seat-view';
 export { MOVES_STANDARD, isMovesRules, sameMoves, type MovesRules } from '../../src/config/moves';
 export { runRulesFit } from '../../src/config/rules';
 export { isRunRules, offRecordRules, runBotLevel, runVersion, type RunBonusId } from '../../src/config/run-bonuses';

@@ -28,3 +28,9 @@ export function onlineTeam(v: number, { seats, level }: TeamOnline): TeamRules {
 /** The side of the court a player of an online match is on; `side` counts from the host. */
 export const courtSide = ({ side, rules }: { readonly side: number; readonly rules: { readonly team?: { readonly online?: TeamOnline } } }): 0 | 1 =>
   ((rules.team?.online?.seats[side as 0 | 1] ?? side) & 1) as 0 | 1;
+/** Who stood at the net against the player of this device in a team match (#3327); undefined where no place is theirs. */
+export function teamRivals(team: Pick<TeamRules, 'bots' | 'own'> | undefined): 'bots' | 'people' | undefined {
+  if (!team || team.own === undefined) return undefined;
+  const other = team.own & 1 ? 0 : 1;
+  return team.bots[other] && team.bots[other + 2] ? 'bots' : 'people';
+}

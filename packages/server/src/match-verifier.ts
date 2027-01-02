@@ -1,6 +1,6 @@
-import { MOVES, inputFrames, installMoves, startResimulation, type CanonicalOutcome, type ReplayHead } from '@wobble/shared/match';
+import { MOVES, TEAM, inputFrames, installMoves, installTeam, startResimulation, type CanonicalOutcome, type ReplayHead } from '@wobble/shared/match';
 
-installMoves(MOVES);   // a playtest ticket (#2982) plays with them
+installMoves(MOVES); installTeam(TEAM);   // a playtest ticket (#2982) and one for two against two (#3327) play with them
 
 /** Every bound of the match routes in one place; tests override single values through `AppDeps.matches.limits`. */
 export interface MatchLimits {
@@ -95,7 +95,7 @@ export function createVerifier(limits: MatchLimits, now: () => number, start: St
         const result = await job({
           check,
           async resimulate(head, body, length, every = 0) {
-            const sim = start(head, inputFrames(body, length), [], every);
+            const sim = start(head, inputFrames(body, length, head.rules.team ? 4 : 2), [], every);
             for (;;) {
               const outcome = sim.advance(limits.chunkTicks);
               check(); // before the outcome counts: a final slice that ends past the budget still times out

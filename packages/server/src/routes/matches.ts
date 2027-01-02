@@ -192,11 +192,13 @@ export function matchesRoutes(app: FastifyInstance, deps: DepsOf<'matches' | 'ra
     const { body, length } = req.body;
     if (Buffer.byteLength(body) > MATCH_LOG_BYTES) return sendMatchError(reply, MATCH_ERROR_CODES.logTooLarge);
     if (length > MATCH_LOG_TICKS) return sendMatchError(reply, MATCH_ERROR_CODES.logTooLong);
-    if (!scanInputBody(body, length, LIVE_INPUT_BOUNDS)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidLog);
+    // A log with the inputs of four places (#3327) fits a ticket for two against two only: `submitLog` checks it against the ticket.
+    const four = !scanInputBody(body, length, LIVE_INPUT_BOUNDS);
+    if (four && !scanInputBody(body, length, LIVE_INPUT_BOUNDS, 4)) return sendMatchError(reply, MATCH_ERROR_CODES.invalidLog);
     const id = req.params.id;
     if (!TICKET_ID.test(id)) return sendMatchError(reply, MATCH_ERROR_CODES.notFound);
 
-    const res = await submitLog({ store, ratings: deps.store.ratings, verifier, digest: digestOf, endings, serverVersion }, { proof, device, id, submission: req.body, receipt: randomBytes(8).toString('hex'), arrivedAt }, now);
+    const res = await submitLog({ store, ratings: deps.store.ratings, verifier, digest: digestOf, endings, serverVersion }, { proof, device, id, submission: req.body, four, receipt: randomBytes(8).toString('hex'), arrivedAt }, now);
     return mapSubmission(reply, res);
   });
 

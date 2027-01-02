@@ -272,6 +272,22 @@ export function achievementClaimContract(name: string, make: (startMarkSince?: n
       expect(await counters()).toMatchObject({ games: 4 + more, wins: 3, streak: 0, bestStreak: 3 });
     });
 
+    it('counts a match of two against two like a match: its win grows the streak, a started one that never settled breaks it (#3327)', async () => {
+      const f = await make(), s = f.store.achievements, m = f.store.matches, base = AT - 435_000;
+      await withDocs(f);
+      const team = (id: string, at: number): NewTicket => { const t = ticketAt(id, 'p1', at); return { ...t, rules: { ...t.rules, moves: MOVES_STANDARD, team: { v: 1, bots: [true, false, true, true], own: 1 } } }; };
+      const counters = async () => (await s.progress(f.proof.accountId, 'p1')).progress?.counters;
+      await play(f, 'p1', true, base); await play(f, 'p1', true, base + 1);
+      const won: VerifiedResult = { ...result('team-won', false), touches: [30, 26], places: { touches: [10, 12, 20, 14], smashes: [0, 0, 0, 0] } }, before = (await counters())!.touches;
+      expect(await m.issue(f.proof, f.device, team('team-won', base + 2), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.commit(f.proof, f.device, 'team-won', input(252, { ok: true, result: won, end: null }, base + 102))).toMatchObject({ kind: 'verdict', verdict: { status: 'accepted' } });
+      expect(await counters()).toMatchObject({ games: 3, wins: 3, streak: 3, bestStreak: 3, touches: before + 12 });
+      expect(await m.issue(f.proof, f.device, team('team-open', base + 3), limits)).toMatchObject({ kind: 'ok' });
+      expect(await m.markStarted(f.proof, f.device, 'team-open', base + 3, CANONICAL_VERSION)).toMatchObject({ kind: 'ok' });
+      await play(f, 'p1', true, base + 4);
+      expect(await counters()).toMatchObject({ games: 4, wins: 4, streak: 1, bestStreak: 3 });
+    });
+
     it('stores the counters of a profile whose first counted match is one of a Bonus Run, and starts its streak with the next (#3099)', async () => {
       const f = await make(), s = f.store.achievements, m = f.store.matches, base = AT - 440_000, t = ticketAt('run-first', 'p1', base);
       await withDocs(f);

@@ -79,7 +79,12 @@ export type MatchMovesRules = 1 | (MoveNumbers & { readonly v: 2 });
 /** `moves` is absent in every match without the playtest moves. */
 /** Which match of a Bonus Run it is (#2976), and the bonuses in it. The shape only: the ticket route checks them against the match rules (`isRunRules`). */
 export interface MatchRunRules { /** 2 only after match 18 (#3094). */ v: 1 | 2; step: number; picks: readonly string[]; /** Where it is played (#3099); clients before it send none. */ arena?: string; /** The card the match pays (#3093). Servers before it refuse the field. */ card?: 'gold' | 'xp' }
-export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: MatchMovesRules; run?: MatchRunRules }
+/**
+ * The line-up of a local match of two against two (#3327), as the client's `TeamRules`: version of its rules, which of the four places a
+ * bot plays, and the place of the ticket's profile; everybody else there is a guest. Servers before it drop the field, so their ticket does not fit the request.
+ */
+export interface MatchTeamRules { v: number; bots: readonly [boolean, boolean, boolean, boolean]; /** Always there on the wire. */ own?: 0 | 1 | 2 | 3 }
+export interface MatchRequestRules { mode: MatchTicketMode; custom: MatchCustomRules; turbo: boolean; setsMode: 1 | 3 | 5; moves?: MatchMovesRules; run?: MatchRunRules; team?: MatchTeamRules }
 /**
  * A bot personality (#1724), as the client's `BotPersonalityId` (`src/config/bot-personality.ts`): the wire contract cannot import
  * the client. The shape guards accept any short id; the ticket route refuses an id the canonical boundary does not know.
@@ -236,6 +241,8 @@ export interface VerifiedResult {
    * it and on AFK and departure endings, which credit no quest.
    */
   touches?: [number, number];
+  /** A team match only (#3327): what each of the four places did of its side's touches and smashes. */
+  places?: { touches: [number, number, number, number]; smashes: [number, number, number, number] };
   /**
    * What the achievements read of the end state (#2937): the longest rally, the largest deficit each side had and its four-touch
    * faults. Absent on results verified before it; an AFK or departure ending carries only the rally.
@@ -315,9 +322,12 @@ const isRunShape = (v: unknown): v is MatchRunRules => isObj(v) && hasOnly(v, ['
   && Array.isArray(v.picks) && v.picks.length < v.step && v.picks.length <= 64 && v.picks.every(p => typeof p === 'string' && p.length > 0 && p.length <= 16)
   && (!('arena' in v) || (typeof v.arena === 'string' && v.arena.length > 0 && v.arena.length <= 16)) && (!('card' in v) || v.card === 'gold' || v.card === 'xp');
 const isMovesShape = (v: unknown): v is MatchMovesRules => v === 1 || (isObj(v) && hasOnly(v, ['v', ...MOVE_NUMBER_NAMES]) && v.v === 2 && MOVE_NUMBER_NAMES.every(k => isNum(v[k])));
+const isTeamShape = (v: unknown): v is MatchTeamRules => isObj(v) && hasOnly(v, ['v', 'bots', 'own']) && isInt(v.v, 1, 999) && isInt(v.own, 0, 3)
+  && Array.isArray(v.bots) && v.bots.length === 4 && v.bots.every(b => typeof b === 'boolean');
 const isRequestRules = (v: unknown, mode: MatchTicketMode): v is MatchRequestRules =>
   isObj(v) && v.mode === mode && isCustom(v.custom) && typeof v.turbo === 'boolean' && (v.setsMode === 1 || v.setsMode === 3 || v.setsMode === 5)
-  && (v.moves === undefined || isMovesShape(v.moves)) && (v.run === undefined || (mode === 'bot' && isRunShape(v.run)));
+  && (v.moves === undefined || isMovesShape(v.moves)) && (v.run === undefined || (mode === 'bot' && isRunShape(v.run)))
+  && (v.team === undefined || ((mode === 'bot' || mode === '2p') && isTeamShape(v.team)));
 
 const isPersonalityPair = (v: unknown): v is [MatchBotPersonality, MatchBotPersonality] =>
   Array.isArray(v) && v.length === 2 && v.every(p => typeof p === 'string' && p.length > 0 && p.length <= 32);

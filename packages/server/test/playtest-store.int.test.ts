@@ -34,6 +34,7 @@ describe('2982 postgres playtest table', () => {
     try {
       await ticket('bot', '{"moves":1}', 'settled'); await ticket('bot', '{"moves":1}', 'settled'); await ticket('bot', '{"moves":1}', 'open');
       await ticket('online', '{"moves":1}', 'settled'); await ticket('bot', '{}', 'settled');
+      await ticket('bot', '{"moves":1,"team":{"v":1,"bots":[false,true,true,true],"own":0}}', 'settled');   // two against two carries the moves and is no playtest (#3327)
       expect(await playtestMatches(pool)).toEqual({ bot: before.bot + 2, online: before.online + 1 });
     } finally {
       await pool.query('DELETE FROM match_tickets WHERE account_id=$1', [account]); await pool.query('DELETE FROM accounts WHERE id=$1', [account]);

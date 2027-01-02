@@ -48,8 +48,8 @@ export function raritiesOpened(fromLevel: number, toLevel: number): Rarity[] {
 /** Whether a toast names the profile: a 2p game, where two profiles share the screen, and a local give-up (#2410) in 2p or a tournament. AFK ends never do. */
 const toastNamesProfile = (o: Outcome): boolean => (o.kind === 'game' && o.result.mode === '2p') || (o.kind === 'giveup' && (o.result.mode === '2p' || o.result.mode === 'tournament'));
 
-/** The gold factor shown on the card: only a local bot game scales by difficulty; AFK ends are online-only, so 1. */
-const goldFactorOf = (o: Outcome): number => (o.kind === 'game' || o.kind === 'giveup') && o.result.mode === 'bot' ? (BOT_FACTOR[o.result.level] ?? 1) : 1;
+/** The gold factor shown on the card: only a local game against bots scales by difficulty (`payModeOf`); AFK ends are online-only, so 1. */
+const goldFactorOf = (o: Outcome): number => (o.kind === 'game' || o.kind === 'giveup') && (o.result.mode === 'bot' || o.result.rivals === 'bots') ? (BOT_FACTOR[o.result.level] ?? 1) : 1;
 
 /** Online AFK and forfeit ends are always online matches; a game carries its own mode. */
 const modeOf = (o: Outcome): GameMode => o.kind === 'game' || o.kind === 'giveup' ? o.result.mode : 'online';
@@ -102,7 +102,7 @@ function settleCareer(st: ProfileStats, opponentId: string, won: boolean, pay: b
  * `ctx.firstWinGold` false suppresses the profile-wide bonus when its server receipt is already paid.
  * `ctx.unpaid` true (an unverified bot match of a signed-in player, #2443): count nothing. No stats, so no achievement progress,
  * and no rewards, reward streak or career progression, the same as the server, which credits only verified matches.
- * `ctx.offRecord` true (a playtest, #2982, a match of a Bonus Run, #2976, or a team match of two against two, #3000): gold and XP as usual, no stats, streak, first-win bonus or career step.
+ * `ctx.offRecord` true (a playtest, #2982, or a match of a Bonus Run, #2976): gold and XP as usual, no stats, streak, first-win bonus or career step.
  * The gold raises the lifetime gold, so `goldearned` moves. With `ctx.run`, the rules of the run match, it also moves the records of `recordRunSide` (#3099).
  * `ctx.careerProgress` false: hold the step until a verified win is confirmed.
  * `ctx.careerGold` false: the server books the first-win gold (a signed-in account), so neither the stats nor the card hold it.
@@ -140,7 +140,7 @@ export function settleGame(st: ProfileStats, o: Outcome, ctx: { hour: number; in
       const weekendExtraXp = award.xp - beforeWeekend.xp, weekendExtraGold = award.gold - beforeWeekend.gold;
       applyAward(st, award);
       const firstWinGold = counts && ctx.firstWinGold !== false && st.firstWinGold !== true && o.kind === 'game' && won
-        && (mode === 'online' || (mode === 'bot' && o.side === 0)) ? FIRST_WIN_GOLD : 0;
+        && (mode === 'online' || (mode === 'bot' && (o.side === 0 || o.result.rivals !== undefined))) ? FIRST_WIN_GOLD : 0;
       if (firstWinGold) { applyAward(st, { gold: firstWinGold, xp: 0 }); st.firstWinGold = true; }
       const careerGold = counts && o.kind === 'game' && mode === 'bot' && ctx.career && ctx.careerProgress !== false ? settleCareer(st, ctx.career, won, ctx.careerGold !== false) : 0;
       const levelGold = payLevelGold(st), levelItems = grantMilestoneItems(st, ctx.inventory, ctx.seasons ?? []);

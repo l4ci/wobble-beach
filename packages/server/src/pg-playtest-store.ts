@@ -51,6 +51,6 @@ export function pgPlaytestStore(pool: pg.Pool, maxRows = PLAYTEST_MAX_ROWS): Pla
 /** Finished playtest matches by bot or online: the settled tickets whose rules switch the moves on. A match of two accounts is one ticket. */
 export async function playtestMatches(pool: pg.Pool): Promise<Record<PlaytestVoteMessage['mode'], number>> {
   const r = await pool.query<{ bot: number; online: number }>(`SELECT count(*) FILTER (WHERE mode='bot')::int AS bot, count(*) FILTER (WHERE mode='online')::int AS online
-    FROM match_tickets WHERE status='settled' AND rules->'moves' IS NOT NULL`);
+    FROM match_tickets WHERE status='settled' AND rules->'moves' IS NOT NULL AND rules->'team' IS NULL`);
   return { bot: r.rows[0]?.bot ?? 0, online: r.rows[0]?.online ?? 0 };
 }

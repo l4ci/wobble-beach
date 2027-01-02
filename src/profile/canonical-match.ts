@@ -1,15 +1,17 @@
 import { customDiffers, customOn, effSets, targetScore, type GameMode, type RuleInputs } from '../config/rules';
 import { offRecordRules, type RunRules } from '../config/run-bonuses';
 import type { SeasonId } from '../config/sky';
+import { teamRivals } from '../config/team';
 import type { ProfileStats } from '../config/types';
 import { evidenceOf, type AfkEvidence } from '../sim/afk-decision';
 import { checksumMatch } from '../sim/checksum';
 import { createIntent, hasIntent, intentional } from '../sim/input-intent';
-import { configFromRules, replayCursor, type FramePair, type InputLog, type ReplayFinish, type ReplayHead, type ReplayRules } from '../sim/replay';
-import type { MatchState, MatchStats, Side } from '../sim/types';
+import { configFromRules, replayCursor, type InputLog, type PlaceFrames, type ReplayFinish, type ReplayHead, type ReplayRules } from '../sim/replay';
+import type { MatchState, MatchStats, PlaceCounts, Side } from '../sim/types';
 import { SIM_VERSION } from '../sim/version';
 import { fullMatchOf, gameAwards, giveUpBase, payTerms, type Award, type EarlyEnd, type GameResult } from './economy';
 import { atSetBreak, matchPoints, settleEarlyEnd, settleGame, type Settlement } from './settle';
+import { seatView } from './seat-view';
 import type { MatchResult } from './stats';
 
 /**
@@ -37,20 +39,23 @@ export interface FinishedMatch {
 
 /** The stats record of a finished match, without the local hour. */
 export function matchResultOf(f: FinishedMatch, p: PlayedMatch): Omit<MatchResult, 'hour'> {
-  const r = p.rules, custom = customOn(r);
+  const r = p.rules, custom = customOn(r), rivals = teamRivals(r.team);
   return {
     winner: f.winner, score: f.state.score, points: matchPoints(f.state), sets: f.state.sets, stats: f.stats, maxDeficit: f.state.maxDeficit, playSeconds: f.state.playSeconds,
     level: p.botLevel, mode: p.mode, houseRules: custom && customDiffers(r.custom),
     // Custom hides the speed row, so a stale Turbo choice never counts, local or online
-    turbo: !custom && r.turbo, setsMode: effSets(r),
+    turbo: !custom && r.turbo, setsMode: effSets(r), ...(rivals && { rivals }),
   };
 }
+
+/** The mode a match pays by: a team match against two bots pays as a bot match (#3327), also when two people play it together. */
+export const payModeOf = ({ mode, rules }: Pick<PlayedMatch, 'mode' | 'rules'>): GameMode => teamRivals(rules.team) === 'bots' ? 'bot' : mode;
 
 /** The scoring facts `awardFor` pays a finished match on, for both sides. */
 export function gameResultOf(f: FinishedMatch, p: PlayedMatch): Omit<GameResult, 'side'> {
   const r = p.rules;
   return {
-    winner: f.winner, sets: f.state.sets, setScores: f.state.setScores, smashes: f.stats.smashes, mode: p.mode, botLevel: p.botLevel, ...(r.run && { run: r.run }),
+    winner: f.winner, sets: f.state.sets, setScores: f.state.setScores, smashes: f.stats.smashes, mode: payModeOf(p), botLevel: p.botLevel, ...(r.run && { run: r.run }),
     target: targetScore(!customOn(r) && r.turbo), ...payTerms(r, f.state.setScores),
   };
 }
@@ -101,12 +106,12 @@ function outcomeOf(head: ReplayHead, { state, ticks, winner }: ReplayFinish, act
   // The bot level the client pays on is the level its match config ran: the replay derives it the same way.
   const played: PlayedMatch = { mode: head.rules.mode, rules: head.rules, botLevel: configFromRules(head.rules).level };
   const f: FinishedMatch = { winner, state, stats: state.stats };
-  const idle = idleSides(head.rules.mode, activity);
+  const idle = idleSides(head.rules, activity);
   return { ...outcome, finish: { winner, result: matchResultOf(f, played), awards: gameAwards(gameResultOf(f, played), [true, true], idle), full: fullMatchOf(head.rules) } };
 }
-/** Local two-player: a side that never sent input earns nothing, as the client settles it (#1048, profile-service `recordProfileGame`). */
-export function idleSides(mode: GameMode, activity: Pick<Activity, 'seen'>): [boolean, boolean] {
-  return mode === '2p' ? [!activity.seen[0], !activity.seen[1]] : [false, false];
+/** Local two-player: a side that never sent input earns nothing, as the client settles it (#1048, profile-service `recordProfileGame`). Not in a team match: every finished one counts (#3327). */
+export function idleSides({ mode, team }: Pick<RuleInputs, 'mode' | 'team'>, activity: Pick<Activity, 'seen'>): [boolean, boolean] {
+  return mode === '2p' && !team ? [!activity.seen[0], !activity.seen[1]] : [false, false];
 }
 const copyActivity = (a: Activity): Activity => ({ seen: [a.seen[0], a.seen[1]], lastActive: [a.lastActive[0], a.lastActive[1]] });
 const markOf = (state: MatchState, tick: number, a: Activity): Mark => ({
@@ -121,10 +126,10 @@ export interface Resimulation { advance(budget: number): CanonicalOutcome | null
  * are ticks at which the state is kept (`CanonicalOutcome.marks`); a mark past the finish is never reached. `every` > 0 also
  * keeps the checksum trail and the score events (`trail`, `events`): what a server compares later confirmations with (#1078).
  */
-export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>, marks: readonly number[] = [], every = 0): Resimulation {
+export function startResimulation(head: ReplayHead, frames: Iterator<PlaceFrames>, marks: readonly number[] = [], every = 0): Resimulation {
   const activity: Activity = { seen: [false, false], lastActive: [null, null] }, intent = createIntent();
   let index = 0;
-  const watched: Iterator<FramePair> = {
+  const watched: Iterator<PlaceFrames> = {
     next() {
       const n = frames.next();
       if (n.done) return n;
@@ -170,7 +175,7 @@ export function startResimulation(head: ReplayHead, frames: Iterator<FramePair>,
   };
 }
 /** Plays `log` up to its first game over and derives the result and the base awards from the end state. */
-export function resimulate(log: InputLog): CanonicalOutcome {
+export function resimulate(log: InputLog<PlaceFrames>): CanonicalOutcome {
   return startResimulation(log, log.frames[Symbol.iterator]()).advance(Infinity)!;
 }
 export interface SettleContext { hour: number; inventory: string[]; seasons?: readonly SeasonId[]; name?: string; weekendFactor?: number; firstWinGold?: boolean; offRecord?: boolean; run?: RunRules }
@@ -199,6 +204,8 @@ export interface VerifiedFacts {
   longest?: number;
   deficits?: readonly [number, number];
   faults?: readonly [number, number];
+  /** A team match (#3327): touches and smashes of each place, of which the seat's player has their own. */
+  places?: PlaceCounts;
   playSeconds: number;
   ending?: 'one-receipt' | 'afk' | 'departure' | 'giveup';
   /** With `giveup`: the side that gave up, null for two players on one device (`VerifiedResult.giver`). */
@@ -206,13 +213,14 @@ export interface VerifiedFacts {
 }
 
 /**
- * Settles one side of a server-verified result into `st` (mutated) with the client's rules: a finished match like `settleSide`,
+ * Settles the player on `seat` of a server-verified result (`seatView`: in a team match the seat is not the side, #3327) into `st` (mutated) with the client's rules: a finished match like `settleSide`,
  * an AFK or departure end with `settleEarlyEnd` (the client's rule). `idle` is the local two-player rule (`idleSides`) when the
  * caller re-simulated the log. The stats counters it passes on are the smashes, the longest rally and the faults; the
  * economy fields (gold, XP, reward streak, reward level) come out as the client's. Null when nothing is settled (bot vs bot).
  */
-export function settleVerified(st: ProfileStats, v: VerifiedFacts, rules: ReplayRules, side: Side, ctx: SettleContext & { idle?: readonly [boolean, boolean] }): Settlement | null {
+export function settleVerified(st: ProfileStats, verified: VerifiedFacts, rules: ReplayRules, seat: Side, ctx: SettleContext & { idle?: readonly [boolean, boolean] }): Settlement | null {
   if (rules.mode === 'bots') return null;
+  const { side, result: v } = seatView(verified, rules, seat);
   const full = fullMatchOf(rules), name = ctx.name ?? '', settle = { ...ctx, offRecord: offRecordRules(rules), run: rules.run };
   const stats: MatchStats = { longest: v.longest ?? 0, rally: 0, smashes: [v.smashes[0], v.smashes[1]], faults: [v.faults?.[0] ?? 0, v.faults?.[1] ?? 0], touches: [0, 0] };
   const end = { sets: v.sets, setScores: v.setScores, score: v.score, smashes: v.smashes };
@@ -239,7 +247,7 @@ function settleGiveUp(st: ProfileStats, v: VerifiedFacts, played: PlayedMatch, s
   const giver = v.giver ?? null, winner: Side = giver === 1 ? 0 : 1, rules = played.rules;
   const open: readonly [number, number] = atSetBreak(end) ? [0, 0] : end.score;
   const base: Award = idle ? { gold: 0, xp: 0 }
-    : giveUpBase(end, side, rules, played.mode, played.botLevel, open);
+    : giveUpBase(end, side, rules, payModeOf(played), played.botLevel, open);
   const f: FinishedMatch = {
     winner, stats,
     state: { score: [v.score[0], v.score[1]], sets: [v.sets[0], v.sets[1]], setScores: v.setScores.map(p => [p[0], p[1]] as [number, number]), maxDeficit: [0, 0], playSeconds: v.playSeconds },

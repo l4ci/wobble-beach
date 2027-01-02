@@ -40,7 +40,7 @@ describe('shadow ledger conformance: each fixture booked from its opening equals
         const open = fx.opening[side];
         return open ? { ...balanceOf({ ...newProfileStats(), ...open }) } : null;
       };
-      const booked = bookingsOf(t, result, a => opening(a === 'a0' ? 0 : 1), 1, idleSides(fx.rules.mode, o.activity));
+      const booked = bookingsOf(t, result, a => opening(a === 'a0' ? 0 : 1), 1, idleSides(fx.rules, o.activity));
       for (const side of [0, 1] as const) {
         const expected = fx.expected.settled[side];
         if (!expected) continue;

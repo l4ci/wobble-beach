@@ -43,5 +43,5 @@ export function pgPlaytestSetStore(pool: pg.Pool, standard: PlaytestNumbers): Pl
 export async function playtestSetMatches(pool: pg.Pool): Promise<PlaytestSetMatches[]> {
   return (await pool.query<PlaytestSetMatches>(`SELECT s.set_no AS set,count(*) FILTER (WHERE t.mode='bot')::int AS bot,count(*) FILTER (WHERE t.mode='online')::int AS online
     FROM match_tickets t LEFT JOIN playtest_sets s ON s.numbers=t.rules->'moves'
-    WHERE t.status='settled' AND t.rules->'moves' IS NOT NULL GROUP BY s.set_no ORDER BY s.set_no DESC NULLS LAST`)).rows;
+    WHERE t.status='settled' AND t.rules->'moves' IS NOT NULL AND t.rules->'team' IS NULL GROUP BY s.set_no ORDER BY s.set_no DESC NULLS LAST`)).rows;
 }
