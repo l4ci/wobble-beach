@@ -9,7 +9,7 @@
 .quest-more :is(.mode-cross,.mode-icon){flex:none;font-size:20px;vertical-align:middle;--halo:var(--row-bg)}
 .quest-line:is([data-quest-status=credited],[data-quest-status=complete-pending],[data-quest-status=ended]) .quest-more{color:#544c3c}
 @media(prefers-reduced-motion:no-preference){.quest-more{animation:quest-more-in .18s ease-out}@keyframes quest-more-in{from{opacity:0;transform:translateY(-6px)}}}
-/* Below the quests (#3255): how many of them are done, and under the quests of a day the bonus for all of them (#3256). */
+/* Below the quests (#3255): how many of them are done, and the bonus for all of them (#3256, #3320). */
 .quest-sum{display:flex;align-items:center;gap:12px;margin-top:8px;padding:9px 12px 9px 9px;border:var(--edge-w) solid var(--ink);border-radius:var(--card-corner);background:var(--panel-light)}
 .quest-sum .quest-sum-pic{flex:none;width:80px;height:80px;border:3px solid var(--ink);border-radius:10px}
 .quest-sum .beach-figure{--fig:62px;left:calc(50% - 28px);bottom:5px}

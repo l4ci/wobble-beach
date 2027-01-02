@@ -490,6 +490,27 @@ for (const state of ['countdown-daily', 'countdown-daily-red', 'countdown-weekly
   });
 }
 
+// #3256, #3320: the card under the quests of the day and of the week.
+for (const period of ['', 'week-']) {
+  for (const phase of ['open', 'claimable', 'pending', 'credited', 'offline']) {
+    test(`quest ${period}bonus-${phase}: the card shows its phase`, async ({ page }) => {
+      await navigateCase(page, `quests-${period}bonus-${phase}`);
+      await expect(page.locator(`#expectations li[data-state="${period}bonus-${phase}"]`)).toHaveAttribute('data-status', 'pass');
+      await expect(page.locator('#diagnostics')).toHaveText('');
+    });
+  }
+}
+
+test('the bonus of the week counts on its tab until its claim', async ({ page }) => {
+  const frame = await openQuest(page, 'quests-week-bonus-claimable', '&verify=off&locale=en');
+  const tab = frame.locator('#goals-tab-weekly'), claim = frame.locator('.quest-sum [data-quest-claim]');
+  await expect(tab).toHaveAccessibleName('This week · 1 reward to claim');
+  await expect(claim).toHaveAccessibleName('Claim the bonus of 200 gold for all weekly quests');
+  await claim.click();
+  await expect(frame.locator('.quest-sum')).toHaveAttribute('data-bonus-status', 'credited');
+  await expect(tab).toHaveAccessibleName('This week');
+});
+
 // #1408 review: a pressed claim button leaves with its row; keyboard focus moves to the next claim button, and after the last one to
 // the close button of the quest card, never to the page body.
 test('claim buttons hand keyboard focus to the next claim, then to the close button', async ({ page }) => {
