@@ -4,6 +4,7 @@ import { PRESETS } from './presets';
 import { pickLang } from './settings-lang';
 import { expectBooted } from './wait-for-state';
 import { settleHome } from './menu-entry';
+import { atRest } from '../support/rest';
 
 test.use({ locale: 'de-DE' });
 
@@ -112,7 +113,7 @@ test('home rail tooltip never covers the path to another rail icon @desktop', as
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     // The rail's entry animation (`.fly`) can still be pending after the resize, drawn at its first keyframe 60px to the right:
     // the measured centre of the right-hand icon then lies outside a 393px viewport and the pointer never enters it (#1416).
-    await page.locator('.home-rail').evaluate(el => Promise.all(el.getAnimations({ subtree: true }).filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished)));
+    await atRest(page.locator('.home-rail'));
     const rail = page.locator('.home-rail button:visible');
     const ids = await rail.evaluateAll(nodes => nodes.map(node => node.id));
     expect(ids.length, `rail icons at ${width}×${height}`).toBeGreaterThan(1);

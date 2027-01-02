@@ -3,7 +3,7 @@ import { expect, test, type Page } from '../support/test';
 import { PRESETS, unlockedWardrobe } from './presets';
 import { PNG } from 'pngjs';
 import { finishAnimations } from './scenarios';
-import { openPlay } from './menu-entry';
+import { openPlay, openSettings } from './menu-entry';
 import { showTile } from '../support/play-panel';
 import { menuFactor, zoomAt, expectPx } from './menu-scale';
 
@@ -233,8 +233,7 @@ test('DOM type, icons and looping logo use the intended rendering @desktop @mobi
   for (const value of wrapping) expect.soft(value).toBe('pretty');
   // Touch-only devices do not offer keyboard inputs.
   if (!info.project.use.hasTouch) {
-    await page.click('#settings-button');
-    await page.click('#settings-tab-input');
+    await openSettings(page, 'input');
     const keyboard = page.locator('#c-devs').getByRole('button', { name: 'WASD', exact: true });
     const svg = keyboard.locator('.inline-icon svg');
     // The approved 32-grid keyboard replaces the former 2px outline with the shared 2.2px comic stroke.

@@ -1,13 +1,12 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Locator, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { expectBooted } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { startMatch, openPauseSettings } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 
-async function startMatch(page: Page, touchJump: 'stick' | 'button', overrides: Record<string, unknown> = {}): Promise<void> {
+async function bootMatch(page: Page, touchJump: 'stick' | 'button', overrides: Record<string, unknown> = {}): Promise<void> {
   // Seed once per tab: sessionStorage survives reloads, so a reload test keeps what the UI saved.
   await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' }, clear: true }, ({ mode, extra }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
@@ -16,10 +15,7 @@ async function startMatch(page: Page, touchJump: 'stick' | 'button', overrides: 
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { mode: touchJump, extra: overrides });
   await page.goto('/dist/index.html?wbdebug=1');
-  await openPlay(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await startMatch(page);
 }
 
 async function pointer(page: Page, type: string, x: number, y: number): Promise<void> {
@@ -44,7 +40,7 @@ const lit = (stick: Locator) => stick.evaluate(e => ['u', 'd', 'l', 'r'].filter(
 
 // The preset player has floating controls with auto-hide: the cross appears under the finger, anywhere.
 test('stick-jump mode has a cross of four arrows and a matching hint @mobile', async ({ page }, testInfo) => {
-  await startMatch(page, 'stick');
+  await bootMatch(page, 'stick');
   const hint = page.locator('.ghoststick');
   await expect(hint).toBeVisible();
   const ghost = await shape(hint);
@@ -73,12 +69,10 @@ test('stick-jump mode has a cross of four arrows and a matching hint @mobile', a
 });
 
 test('button mode keeps the pill and arrows after changing from stick mode @mobile', async ({ page }) => {
-  await startMatch(page, 'stick');
+  await bootMatch(page, 'stick');
   await pointer(page, 'pointerdown', 110, 500);
   await pointer(page, 'pointerup', 110, 500);
-  await page.click('#menubtn');
-  await page.click('#p-settings');
-  await page.click('#settings-tab-input');
+  await openPauseSettings(page, 'input');
   await page.locator('#c-tj .strip-opt').first().click();
   await page.click('#m-settings-back');
   await page.click('#p-resume');
@@ -94,9 +88,7 @@ test('button mode keeps the pill and arrows after changing from stick mode @mobi
   // Hints are refreshed at match start; resuming keeps the original hint's fade timer.
   await page.click('#menubtn');
   await page.click('#p-main');
-  await page.click('#m-playbig');
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
+  await startMatch(page);
   await expect(page.locator('.ghoststick')).toBeVisible();
   expect(await shape(page.locator('.ghoststick'))).toEqual(pill);
 });
@@ -109,7 +101,7 @@ async function corner(el: Locator) {
 }
 
 test('touch controls: defaults show fixed stick bottom-left and jump button bottom-right @mobile', async ({ page }) => {
-  await startMatch(page, 'button', FIXED_DEFAULTS);
+  await bootMatch(page, 'button', FIXED_DEFAULTS);
   const stick = page.locator('#stick'), jump = page.locator('#jumpbtn');
   await expect(stick).toBeVisible();
   await expect(jump).toBeVisible();
@@ -146,7 +138,7 @@ test('touch controls: defaults show fixed stick bottom-left and jump button bott
 });
 
 test('touch controls: the fixed cross takes only its own taps @mobile', async ({ page }) => {
-  await startMatch(page, 'stick', FIXED_DEFAULTS);
+  await bootMatch(page, 'stick', FIXED_DEFAULTS);
   const stick = page.locator('#stick');
   await expect(stick).toBeVisible();
   await expect(page.locator('#help .touch')).toContainText('Steuerkreuz');
@@ -163,7 +155,7 @@ test('touch controls: the fixed cross takes only its own taps @mobile', async ({
 });
 
 test('touch controls: auto-hide on hides idle controls @mobile', async ({ page }) => {
-  await startMatch(page, 'button', { touchFixed: true, touchAutoHide: true });
+  await bootMatch(page, 'button', { touchFixed: true, touchAutoHide: true });
   const stick = page.locator('#stick');
   await expect(stick).toBeHidden();
   await expect(page.locator('#jumpbtn')).toBeHidden();
@@ -175,7 +167,7 @@ test('touch controls: auto-hide on hides idle controls @mobile', async ({ page }
 });
 
 test('touch controls: fixed off + auto-hide off keeps stick at touch point @mobile', async ({ page }) => {
-  await startMatch(page, 'button', { touchFixed: false, touchAutoHide: false });
+  await bootMatch(page, 'button', { touchFixed: false, touchAutoHide: false });
   const stick = page.locator('#stick');
   await expect(stick).toBeVisible();
   await expect(page.locator('#jumpbtn')).toBeHidden();
@@ -189,10 +181,8 @@ test('touch controls: fixed off + auto-hide off keeps stick at touch point @mobi
 });
 
 test('touch controls: settings chips persist across reload @mobile', async ({ page }) => {
-  await startMatch(page, 'button', FIXED_DEFAULTS);
-  await page.click('#menubtn');
-  await page.click('#p-settings');
-  await page.click('#settings-tab-input');
+  await bootMatch(page, 'button', FIXED_DEFAULTS);
+  await openPauseSettings(page, 'input');
   await expect(page.locator('#c-tf .swt')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#c-ta .swt')).toHaveAttribute('aria-checked', 'false');
   await page.locator('#c-tf .swt').click();
@@ -211,7 +201,7 @@ test('touch controls: settings chips persist across reload @mobile', async ({ pa
 });
 
 test('stick jump with floating controls starts the stick on the right half (#345) @mobile', async ({ page }) => {
-  await startMatch(page, 'stick', { touchFixed: false, touchAutoHide: true });
+  await bootMatch(page, 'stick', { touchFixed: false, touchAutoHide: true });
   const stick = page.locator('#stick');
   const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
   await pointer(page, 'pointerdown', w * 0.75, h / 2);
@@ -223,7 +213,7 @@ test('stick jump with floating controls starts the stick on the right half (#345
 
 for (const touchFixed of [true, false]) test(`solo stick jump ignores taps and extra fingers (fixed=${touchFixed}) (#429) @mobile`, async ({ page }) => {
   await page.addInitScript({ path: 'tests/visual/determinism.js' });
-  await startMatch(page, 'stick', { touchFixed, touchAutoHide: true });
+  await bootMatch(page, 'stick', { touchFixed, touchAutoHide: true });
   await page.evaluate(() => window.__tick(200));
   await expect(page.locator('#help .touch')).toContainText('Überall auf dem Bildschirm');
   await expect(page.locator('#help .touch')).toContainText('nach oben ziehen = springen');

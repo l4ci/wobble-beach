@@ -1,8 +1,7 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
-import { openPlay, pickSetupInput } from './menu-entry';
+import { pickSetupInput, startMatch, allowLocalModes } from './menu-entry';
 
 // #1359: on touch the reaction picker opens at the opener the player touched. #2197: the opener sits in the top control column
 // under the menu button, clear of the move and jump halves' thumbs, and the picker opens below it.
@@ -12,7 +11,7 @@ type Box = { x: number; y: number; w: number; h: number };
 const ORIENTATIONS = ['portrait', 'landscape'] as const;
 const LAYOUTS = ['button', 'stick'] as const;
 
-async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number], o: { size?: { width: number; height: number }; mode?: 'bot' | '2p' } = {}): Promise<void> {
+async function bootMatch(page: Page, orientation: typeof ORIENTATIONS[number], touchJump: typeof LAYOUTS[number], o: { size?: { width: number; height: number }; mode?: 'bot' | '2p' } = {}): Promise<void> {
   const size = o.size ?? page.viewportSize()!;
   const [short, long] = [Math.min(size.width, size.height), Math.max(size.width, size.height)];
   await page.setViewportSize(orientation === 'portrait' ? { width: short, height: long } : { width: long, height: short });
@@ -24,19 +23,12 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
   await page.clock.install();   // time still flows in real time; only the match countdown is skipped, on the page clock
   await page.goto('/dist/index.html?wbdebug=1');
   if (o.mode === '2p') {   // phones lock 2 players without a second device (#79); play the split screen as a tablet would, like scenarios.ts
-    await page.evaluate(() => {
-      const mm = window.matchMedia.bind(window);
-      window.matchMedia = q => q === '(any-hover:hover)' ? { ...mm(q), matches: true } as MediaQueryList : mm(q);
-    });
+    await allowLocalModes(page);
   }
-  await openPlay(page);
-  await clickTile(page, `.modebtn[data-mode="${o.mode ?? 'bot'}"]`);
-  if (o.mode === '2p') {   // both players on touch: the left half is P1's, the right half P2's
+  await startMatch(page, o.mode, o.mode !== '2p' ? undefined : async () => {   // both players on touch: the left half is P1's, the right half P2's
     const slots = page.locator('#m-slots > .slot');
     for (let i = 0; i < 2; i++) await pickSetupInput(slots.nth(i).locator(':scope > .chips').last(), /Touch/);
-  }
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  });
   await expect.poll(async () => {
     await page.clock.runFor(500);
     return page.evaluate(() => window.__wbDebug!.online.world().phase);
@@ -45,7 +37,7 @@ async function startMatch(page: Page, orientation: typeof ORIENTATIONS[number], 
 }
 
 test('a bot match has the reaction opener and sends a reaction (#2197) @mobile', async ({ page }) => {
-  await startMatch(page, 'portrait', 'button');
+  await bootMatch(page, 'portrait', 'button');
   await page.locator('#react-btn').tap();
   await page.locator('.reaction-wheel.touch:not([hidden]) .reaction-slot[data-slot="4"]').tap();
   await expect(page.locator('.reaction-wheel.touch')).toBeHidden();
@@ -80,7 +72,7 @@ const SIZES = [
 ];
 for (const { orientation, size, label } of SIZES) for (const layout of LAYOUTS) {
   test(`touch picker opens at the top opener and clears the controls: ${label}, ${layout} jump @mobile`, async ({ page }, testInfo) => {
-    await startMatch(page, orientation, layout, { size });
+    await bootMatch(page, orientation, layout, { size });
     await page.locator('#react-btn').tap();
     await expect(page.locator('.reaction-wheel.touch:not([hidden])')).toBeVisible();
     const { width, height } = page.viewportSize()!;
@@ -112,7 +104,7 @@ for (const { orientation, size, label } of SIZES) for (const layout of LAYOUTS) 
 }
 
 test('touch picker: press the opener, slide onto an emoji and release sends it @mobile', async ({ page, browserName }) => {
-  await startMatch(page, 'portrait', 'button');
+  await bootMatch(page, 'portrait', 'button');
   const touch = await finger(page, browserName);
   const o = (await box(page, '#react-btn'))!;
   await touch('down', o.x + o.w / 2, o.y + o.h / 2);
@@ -126,7 +118,7 @@ test('touch picker: press the opener, slide onto an emoji and release sends it @
 });
 
 test('touch picker: tap opens, a tap outside cancels, the cooldown still shows @mobile', async ({ page }) => {
-  await startMatch(page, 'portrait', 'button');
+  await bootMatch(page, 'portrait', 'button');
   const btn = page.locator('#react-btn'), wheel = page.locator('.reaction-wheel.touch');
   await btn.tap();
   await expect(wheel).toBeVisible();
@@ -144,7 +136,7 @@ test('touch picker: tap opens, a tap outside cancels, the cooldown still shows @
 });
 
 test('local two-player touch: the opener stays on the centre line and the picker opens around player 1\'s wobble @mobile', async ({ page }) => {
-  await startMatch(page, 'landscape', 'button', { mode: '2p' });
+  await bootMatch(page, 'landscape', 'button', { mode: '2p' });
   const { width } = page.viewportSize()!;
   await expect(page.locator('#react-btn')).toHaveClass(/\btwo\b/);
   const opener = (await box(page, '#react-btn'))!;

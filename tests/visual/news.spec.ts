@@ -7,6 +7,7 @@ import { NEWS, newestFirst, unreadCount } from '../../src/data/news';
 import { NEWS_POSTS } from '../news-posts';
 import { NEWS_CLOCK } from '../../tools/ui-library/news-contract';
 import { settleHome } from './menu-entry';
+import { atRest } from '../support/rest';
 
 const BUILD = '/dist/index.html?wbdebug=1';
 // The posts come from the news data; `newestFirst` in src/data/news.ts is the one rule for which is newest. No test names a post id.
@@ -337,7 +338,7 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
       await boot(page, `#/news/${MIDDLE}`);   // a post with both an older and a newer neighbour
       await expect(page.locator('#m-news-next')).toBeVisible();
       await expect(page.locator('#m-news-prev')).toBeVisible();
-      await page.evaluate(() => Promise.allSettled(document.getElementById('cardwrap')!.getAnimations().map(a => a.finished)));   // the panel opens with a 200 ms lift and scale (#1116); read the settled box
+      await atRest(page.locator('#cardwrap'));   // the panel opens with a 200 ms lift and scale (#1116); read the settled box
     };
 
     test(`wide: text labels with arrows, no position text @desktop`, async ({ page }) => {
@@ -379,7 +380,6 @@ for (const [locale, prev, next] of [['en-US', 'Older', 'Newer'], ['de-DE', 'Ält
 
 test.describe('fixed board height', () => {
   test.use({ locale: 'en-US' });
-  const settled = (page: Page) => page.waitForFunction(() => document.getElementById('cardwrap')!.getAnimations().length === 0);   // a size read during the 200 ms open animation is wrong
   const frame = (page: Page) => page.locator('#cardwrap').evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   const shortPost = (page: Page) => page.evaluate(date => {
     const text = { headline: 'Short post', extract: 'Short.', body: 'One line.' };
@@ -393,7 +393,7 @@ test.describe('fixed board height', () => {
       await shortPost(page);
       await page.evaluate(() => { document.getElementById('m-news-icon')!.click(); });
       await expect(page.locator('#m-news')).toBeVisible();
-      await settled(page);
+      await atRest(page.locator('#cardwrap'));
       const first = await frame(page);
       expect(first.y).toBeGreaterThanOrEqual(0);
       expect(first.y + first.h, 'the board stays on the screen').toBeLessThanOrEqual(size.height);
@@ -416,7 +416,7 @@ test.describe('fixed board height', () => {
     await icon.focus();
     await settleHome(page);
     await icon.click();
-    await settled(page);
+    await atRest(page.locator('#cardwrap'));
     await expect(page.locator('#m-news')).toBeVisible();
     await page.mouse.click(4, 4);
     await expect(page.locator('#m-step1')).toHaveJSProperty('hidden', false);
