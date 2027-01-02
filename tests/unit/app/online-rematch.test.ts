@@ -46,10 +46,10 @@ function player(role: 'host' | 'guest', { channel = handChannel(), policy = UNRA
   const attempt = events.fresh();
   if (event) attempt.setRoom(event);
   const inbox = role === 'guest' ? bufferHello(channel) : null;
-  const signal = { playlist: null as WeeklyEventDescriptor | null, socket: room as FakeSignaling | null };
+  const signal = { playlist: null as WeeklyEventDescriptor | null, socket: room as FakeSignaling | null, announce: () => { order.push('announce'); } };
   const rematch = createRematch({
     conn: ops, view: conn, events,
-    signal: () => ({ session: { current: () => signal.socket, get playlist() { return signal.playlist; } }, announce: () => { order.push('announce'); } }),
+    signal: () => ({ session: { current: () => signal.socket, get playlist() { return signal.playlist; } }, announce: () => { signal.announce(); } }),
     freeLink: () => { order.push('freeLink'); },
     ticket: () => { if (!ticket) return null; order.push('ticket'); return ticket; },
     hostShake: (l, r, t, e) => { order.push('hello'); return hostHandshake({ channel: l.channel, build, rules: r, seed: t?.seed ?? 7, daytime: 'noon', seasons: [], cosmetics: look('Host'), now: () => Date.now(), playlist: e, ...(t ? { ticket: t.id } : {}) }); },
@@ -58,7 +58,7 @@ function player(role: 'host' | 'guest', { channel = handChannel(), policy = UNRA
   }, attempt);
   const ended: EndedMatch = { link: { channel } as PeerLink, rules, event: event ?? null };
   return {
-    conn, began, order, room, probes, signal, rematch, channel,
+    conn, began, order, attempt, room, probes, signal, rematch, channel,
     ask: (chose?: WeeklyEventDescriptor) => { rematch.ask(ended, chose); },
     /** The server says which event runs, on the socket opened for the question. */
     eventIs: async (e: WeeklyEventDescriptor, at = e.startsAt + 1000) => { probes.at(-1)!.emit({ t: 'event-info', playlist: e, serverTime: at }); await flush(); },
@@ -245,6 +245,16 @@ describe('in a weekly event', () => {
     const t = alone('guest', { event: WEEK, serverTime: NEXT.startsAt + 1000 }); t.signal.playlist = NEXT; t.ask(NEXT);
     await t.eventIs(NEXT); await t.hear(t.hello(eventRuleInputs(NEXT, 'online'), NEXT));
     expect([t.order, t.sent()]).toEqual([['freeLink'], ['welcome']]);
+  });
+
+  it.each(['the announcement', 'the renewed room', 'the handshake'] as const)('an error in %s shows as a failure of the wish', async at => {
+    const t = alone('guest', { event: WEEK, serverTime: NEXT.startsAt + 1000 }), broken = () => { throw new Error('broken'); };
+    if (at === 'the announcement') t.signal.announce = broken;
+    if (at === 'the renewed room') t.attempt.setRoom = broken;
+    if (at === 'the handshake') t.channel.onMessage = broken;
+    t.rematch.ask({ link: { channel: t.channel } as PeerLink, rules: RULES, event: WEEK }, NEXT);
+    await t.eventIs(NEXT); await t.roomIs(NEXT);
+    expect(t.conn).toMatchObject({ error: 'other', rematch: { mine: true } });
   });
 
   it('refuses an event that is over, one the server no longer runs, and one chosen outside an event', async () => {
