@@ -66,6 +66,7 @@ export const enMenu = {
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Try three new moves',
   'menu.mode.playtestMoves': 'New moves',
+  'menu.mode.playtestMovesSub': "How to play them",
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "New",
   'menu.mode.localEmpty': "Play together",

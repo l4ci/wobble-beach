@@ -57,6 +57,7 @@ export const esMenu = {
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Prueba tres acciones nuevas',
   'menu.mode.playtestMoves': 'Acciones nuevas',
+  'menu.mode.playtestMovesSub': "Cómo se juegan",
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "Nuevo",
   'menu.mode.localEmpty': "Jugar juntos",
