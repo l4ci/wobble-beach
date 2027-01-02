@@ -625,7 +625,7 @@ test('owning the present does not unlock the wardrobe achievement', async ({ pag
   const frame = await openCase(page, 'stats-seasonal-wardrobe', { query: '&view=whole' });
   const wardrobe = frame.locator('#pf-ach .achr').filter({ hasText: 'Besessene Kosmetik' });
   await expect(wardrobe).toHaveClass(/locked/);
-  await expect(wardrobe.locator('small')).toContainText('4 / 5');
+  await expect(wardrobe.locator('.ach-desc')).toContainText('4 / 5');
 });
 
 test('crab contact sheet verifies every colour and reaction state', async ({ page }, info) => {
