@@ -5,7 +5,7 @@ import { claimGoldBetween } from '../profile/achievements';
 import { levelRewards } from '../profile/economy';
 import { AFK_RECEIPT_CAP, mergeLinkJoins } from '../profile/stats';
 import { parseQuestState } from './quest-codec';
-import { dailyBonus } from '../profile/quest-catalogue';
+import { rewardsOf } from '../profile/quest-catalogue';
 import type { QuestInstance, QuestPeriod, QuestState } from '../config/quests';
 import type { Outfit, Profile, ProfileStats, Streak } from '../config/types';
 
@@ -144,13 +144,9 @@ function paidTwice({ base, mine, stored }: { base: ProfileStats; mine: ProfileSt
   for (const [id, paid] of m!) if (s!.has(id) && !b!.has(id)) gold += paid;
   return { gold, own };
 }
-/** Gold of every paid quest and daily bonus on the current boards, by instance id. */
-const receipts = (state: QuestState | null): Map<string, number> => {
-  const paid = new Map((state ? [...state.daily.quests, ...state.weekly.quests] : []).filter(q => q.receipt).map(q => [q.id, q.gold]));
-  const bonus = state ? dailyBonus(state.daily) : null;
-  if (bonus?.receipt) paid.set(bonus.id, bonus.gold);
-  return paid;
-};
+/** Gold of every paid quest and bonus on the current boards, by instance id. */
+const receipts = (state: QuestState | null): Map<string, number> =>
+  new Map((state ? [state.daily, state.weekly] : []).flatMap(rewardsOf).filter(r => r.receipt).map(r => [r.id, r.gold]));
 
 /**
  * Quest boards: per period the newer one stays; on the same board each quest adds up. The settlement sequence and the archive
