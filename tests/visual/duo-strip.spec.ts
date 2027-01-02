@@ -136,16 +136,17 @@ test.describe('iPhone Duo strip (#3264)', () => {
     }
   });
 
-  // On a weekend the medal joins the home: it stands below News and Watch and beside the event.
+  // On a weekend the medal joins the home. Event and Again share the row below it.
   test('the weekend medal covers no button in any language', async ({ page }) => {
     await boot(page);
     // The second Saturday has the longest event name.
     for (const day of ['2027-01-02', '2027-02-20']) for (const lang of ['en', 'de', 'es', 'fr', 'it', 'pl', 'da', 'tr']) {
       await page.clock.setFixedTime(new Date(`${day}T12:00:00Z`));
-      await page.evaluate(lang => { localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), lang })); }, lang);
+      await page.evaluate(lang => { localStorage.setItem('bv.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('bv.settings')!), lang, lastPlayedMode: 'bot', playCounts: { bot: 5 } })); }, lang);
       await page.goto(`/dist/${lang}/index.html?wbdebug=1`);
       await expect(page.locator('html')).toHaveClass(/duo-strip/);
       await expect(page.locator('.weekend-bonus')).toBeVisible();
+      await expect(page.locator('#m-again')).toBeVisible();
       await expect.poll(() => page.evaluate(() => {
         const medal = document.querySelector('.weekend-bonus')!, a = medal.getBoundingClientRect();
         return [...document.querySelectorAll('button')].filter(el => el !== medal && el.id !== 'm-figure' && el.checkVisibility({ visibilityProperty: true })).filter(el => {
