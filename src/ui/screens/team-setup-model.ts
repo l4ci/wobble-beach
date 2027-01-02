@@ -21,6 +21,9 @@ export const startLineUp = (control: TeamControl): LineUp => [null, null, { pers
 export const seatsOf = (l: LineUp): TeamSeats => [l[0]?.control ?? null, l[1]?.control ?? null, l[2]?.control ?? null, l[3]?.control ?? null];
 export const lineUpOf = (l: LineUp): TeamRules['bots'] => [!l[0], !l[1], !l[2], !l[3]];
 
+/** Where the player of this device stands; null when they gave their place to a bot and only guests are left (#3327). */
+export const ownPlaceOf = (l: LineUp): Place | null => { const p = l.findIndex(s => s?.person === 0); return p === -1 ? null : p as Place; };
+
 /** Touch and tilt are one body: both belong to who holds one of them. */
 const same = (a: TeamControl, b: TeamControl): boolean => a === b || (isBody(a) && isBody(b));
 const isBody = (c: TeamControl): boolean => c === 'touch' || c === 'tilt';

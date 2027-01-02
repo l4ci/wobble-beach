@@ -44,7 +44,7 @@ import type { mountCup } from '../../ui/screens/cup';
 import type { mountBonusRun } from '../../ui/screens/bonus-run';
 import type { mountPlaytest } from '../../ui/screens/playtest';
 import { sideDevices, teamDevice } from '../../config/team';
-import { teamMatch } from '../../game/team-match';
+import { ownTeamSide, teamMatch } from '../../game/team-match';
 import type { mountTeamSetup } from '../../ui/screens/team-setup';
 import type { mountRankedChoice } from '../../ui/screens/ranked-choice';
 import { mountZoomBar } from '../../ui/screens/zoom-bar';
@@ -340,7 +340,7 @@ export function mountMatchScreens(h: MatchScreensInputs): MatchScreens {
    */
   const firstMatchRelease = (): (() => boolean) | undefined => {
     if (S.firstMatch !== 'due' || S.mode !== 'bot') return undefined;
-    return () => S.match.stats.touches[0] > 0 || S.match.phase === 'over' || S.match.phase === 'menu';
+    return () => S.match.stats.touches[ownTeamSide(S) ?? 0] > 0 || S.match.phase === 'over' || S.match.phase === 'menu';
   };
   const showControlHint: MatchScreens['showControlHint'] = humans => {
     const hint = controlHint, seats = teamMatch(S)?.seats, people = seats?.flatMap(c => c ? [teamDevice(c)] : []);

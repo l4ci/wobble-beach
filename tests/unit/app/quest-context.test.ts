@@ -4,7 +4,11 @@ import { createFxState } from '../../../src/fx/state';
 import { seededRng } from '../../../src/sim/rng';
 import { COLORS, FREE_COLORS } from '../../../src/data/colors';
 import { BALL_IDS, DEFAULT_BALL } from '../../../src/data/balls';
-import { questInventory, questParticipants, questResult } from '../../../src/app/quest-context';
+import type { TeamRules } from '../../../src/config/rules';
+import type { ColorName } from '../../../src/data/colors';
+import type { TeamLook } from '../../../src/profile/team-look';
+import { selectTeam } from '../../../src/game/team-match';
+import { questGiveUpResult, questInventory, questParticipants, questResult } from '../../../src/app/quest-context';
 import { questDepartureResult } from '../../../src/profile/settle';
 import { weeklyEventAt } from '@wobble/shared/protocol';
 import { selectWeeklyEvent } from '../../../src/game/weekly-event';
@@ -62,6 +66,23 @@ it('captures the correct local sides and logical equipped cosmetics despite Puri
   s.resolvedColor[0] = 'Rot';
   expect(inputs[0]?.loadout.items).toEqual(['plain', 'cap:rot']);
   expect(inputs[0]?.rules.custom.gravity).not.toBe(4);
+});
+it.each([0, 1, 2, 3] as const)('captures the player of a match of two against two at place %i with their own touches and smashes (#3327)', own => {
+  const s = session(), p = profile(), side = own & 1, bots = [0, 1, 2, 3].map(i => i !== own) as unknown as TeamRules['bots'];
+  const look = (color: ColorName) => ({ name: 'x', color, skin: { id: 'plain', parts: ['cap:rot'] } });
+  const seated = (i: 0 | 1) => i === side ? p : null, looks = [look('Blau'), look('Blau'), look('Blau'), look('Blau')] as [TeamLook, TeamLook, TeamLook, TeamLook];
+  looks[own] = look('Gold');
+  selectTeam(s, bots, 2, { looks });
+  s.ballBySide[side] = BALL_IDS[1]!;
+  const [q, ...more] = questParticipants(s, seated);
+  expect(more).toEqual([]);
+  expect(q).toMatchObject({ profileId: 'p', side, botLevel: 2, rules: { mode: 'bot', turbo: false, setsMode: 1 }, loadout: { color: 'Gold', items: ['plain', 'cap:rot'], ball: BALL_IDS[1] } });
+  const stats = { longest: 1, rally: 1, faults: [0, 0] as [number, number], touches: [12, 16] as [number, number], smashes: [6, 5] as [number, number], places: { touches: [9, 4, 3, 12] as [number, number, number, number], smashes: [1, 2, 5, 3] as [number, number, number, number] } };
+  for (const r of [questResult(s, 0, stats), questGiveUpResult(s, 0, stats)]) expect([r.touches[side], r.smashes[side], r.touches[1 - side]]).toEqual([stats.places.touches[own], stats.places.smashes[own], stats.touches[1 - side]]);
+  selectTeam(s, [false, false, true, true], 2, { looks, own });   // with a friend: no level of a bot, so no quest against one
+  expect(questParticipants(s, seated).map(x => [x.side, x.rules.mode, x.botLevel])).toEqual([[side, '2p', undefined]]);
+  selectTeam(s, [false, true, true, true], 2, { looks, own: null });
+  expect(questParticipants(s, () => null)).toEqual([]);
 });
 it('uses actual tournament blob colours and frozen online handshake cosmetics', () => {
   const s = session(), p = profile();

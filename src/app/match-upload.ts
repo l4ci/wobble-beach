@@ -1,5 +1,5 @@
 import type { MatchGiveUp, MatchSubmission, MatchVerdict, TournamentRegistrationReply, VerifiedResult } from '@wobble/shared/protocol';
-import type { InputLog } from '../sim/replay';
+import type { PlaceFrames } from '../sim/replay';
 import { encodeInputBody } from '../storage/input-body';
 import type { Reply } from './online/match-ticket';
 
@@ -42,7 +42,7 @@ export function registrationOutcome(r: Reply<TournamentRegistrationReply>): Regi
 }
 
 /** The upload body of a match log: the frame count, the encoded frames and the checksum as an unsigned 32-bit number, plus the give-up flag of a match that ended on one (#2410). */
-export function matchSubmission(end: { frames: InputLog['frames']; checksum: number; giveUp?: MatchGiveUp }): MatchSubmission {
+export function matchSubmission(end: { frames: readonly PlaceFrames[]; checksum: number; giveUp?: MatchGiveUp }): MatchSubmission {
   return { length: end.frames.length, body: encodeInputBody(end.frames), checksum: end.checksum >>> 0, ...(end.giveUp ? { giveUp: { seat: end.giveUp.seat } } : {}) };
 }
 

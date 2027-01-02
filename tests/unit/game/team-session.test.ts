@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { createFxState } from '../../../src/fx/state';
 import { matchConfig, ruleInputs } from '../../../src/game/match-rules';
 import { snapshotOpenMatch } from '../../../src/game/open-match';
-import { gameOver, giveUp, newGame, pauseGame, tickGame, toMainMenu } from '../../../src/game/session';
+import { gameOver, newGame, tickGame, toMainMenu } from '../../../src/game/session';
 import { reactionsAvailable } from '../../../src/game/reaction-actions';
 import { createAppState } from '../../../src/game/state';
 import { offRecord } from '../../../src/game/match-counts';
@@ -51,12 +51,25 @@ it.each(LINE_UPS)('starts the line-up %s %s %s %s with standard rules', (...bots
   expect(snapshotOpenMatch(app)).toBeNull();   // a reload does not bring it back
 });
 
-it('takes no server ticket, which knows two players only', () => {
+it('plays on a server ticket, and its log keeps the inputs of all four places (#3327)', () => {
   installTeam(TEAM);
   const { app, s, deps } = setup();
-  selectTeam(s, LINE_UPS[0], 1);
+  selectTeam(s, LINE_UPS[3], 1);
+  newGame(app, { ...deps, ticket: { id: 't', seed: 7, initialFrame: 3 } } as unknown as typeof deps);
+  for (let t = 0; t < 30; t++) tickGame(app, { ...deps, updateDecor() {}, controls: () => [IDLE, IDLE, { ...IDLE, axis: 1 }, { ...IDLE, crouch: true }], sinks: new Proxy({ hud: s.hud, faces: s.faces } as Record<string | symbol, unknown>, { get: (o, k) => o[k] ?? (() => {}) }) } as unknown as Parameters<typeof tickGame>[1]);
+  const { ticket } = s.record!;
+  expect(ticket).toMatchObject({ id: 't' });
+  expect(ticket!.frames).toHaveLength(30);
+  for (const f of ticket!.frames) expect(f).toEqual([IDLE, IDLE, { ...IDLE, axis: 1 }, { ...IDLE, crouch: true }]);
+});
+
+it('takes no ticket when only guests play', () => {
+  installTeam(TEAM);
+  const { app, s, deps } = setup();
+  selectTeam(s, LINE_UPS[1], 1, { own: null });
   newGame(app, { ...deps, ticket: { id: 't', seed: 7, initialFrame: 3 } } as unknown as typeof deps);
   expect(s.record?.ticket).toBeNull();
+  expect(ruleInputs(s).team).not.toHaveProperty('own');
 });
 
 it('records the inputs of all four places', () => {
@@ -84,19 +97,19 @@ it('leaves two plain wobbles behind in the menu', () => {
   expect(ruleInputs(s)).not.toHaveProperty('team');
 });
 
-it('pays nothing and counts for nothing, played to the end or given up', () => {
+it.each([[0, 0], [2, 0], [1, 1], [3, 1]] as const)('the streak against the bot follows the side of the player at place %i (#3327)', (own, side) => {
   installTeam(TEAM);
-  const calls = { recordProfileGame: vi.fn(), recordGiveUp: vi.fn(), saveStreak: vi.fn(), tourRecord() {}, burstConfetti() {}, buzz() {} };
-  for (const end of ['played', 'given up']) {
-    const { app, s, deps } = setup(), all = { ...deps, ...calls } as unknown as Parameters<typeof gameOver>[3] & Parameters<typeof giveUp>[1] & Parameters<typeof pauseGame>[1];
-    selectTeam(s, LINE_UPS[0], 1);
+  for (const winner of [0, 1] as const) {
+    const { app, s, deps } = setup(), recordProfileGame = vi.fn(), saveStreak = vi.fn();
+    selectTeam(s, [0, 1, 2, 3].map(p => p !== own) as unknown as (typeof LINE_UPS)[0], 1);
+    s.streaks[1] = { cur: 4, best: 4 };
     newGame(app, deps);
-    expect(offRecord(s)).toBe(true);
-    s.match.phase = 'play'; s.match.score = [3, 2];
-    if (end === 'played') { s.match.phase = 'over'; gameOver(app, 0, s.match.stats, all); }
-    else { pauseGame(app, all); expect(giveUp(app, all, null)).toBe(true); }
+    expect(offRecord(s)).toBe(false);
+    s.match.phase = 'over';
+    gameOver(app, winner, s.match.stats, { ...deps, recordProfileGame, saveStreak, tourRecord() {}, burstConfetti() {}, buzz() {} } as unknown as Parameters<typeof gameOver>[3]);
+    expect(recordProfileGame).toHaveBeenCalledExactlyOnceWith(winner, s.match.stats);
+    expect(saveStreak).toHaveBeenCalledExactlyOnceWith(1, winner === side ? { cur: 5, best: 5 } : { cur: 0, best: 4 });
   }
-  for (const f of [calls.recordProfileGame, calls.recordGiveUp, calls.saveStreak]) expect(f).not.toHaveBeenCalled();
 });
 
 it('has no reactions in any line-up: a bubble belongs to a side, and a sent one counts for an achievement', () => {

@@ -42,5 +42,6 @@ export function recordPlay(history: History, mode: PlayHistoryMode | null, tile:
   if (tile) history.lastPlayTile = tile;
   if (!mode) return;
   history.playCounts[mode] = Math.min(Number.MAX_SAFE_INTEGER, history.playCounts[mode] + 1);
-  history.lastPlayedMode = mode;
+  // Again starts a mode at once; two against two needs its line-up first, so the button keeps the mode before it (#3327).
+  if (!tile?.startsWith('2v2')) history.lastPlayedMode = mode;
 }

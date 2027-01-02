@@ -6,7 +6,7 @@ export const plTeam = {
   'team.leadPhone': 'Dotknij miejsca, aby je zmienić.',
   'team.left': 'Lewa',
   'team.right': 'Prawa',
-  'team.note': 'W 2 na 2 nie ma jeszcze złota, XP ani postępu zadań.',
+  'team.note': 'W 2 na 2 online nie ma jeszcze złota, XP ani postępu zadań.',
   'team.change': '{place}, {name}: zmień',
   'team.online.waiting': 'Czekamy na drugą osobę',
   'team.online.here': '{name} już tu jest',

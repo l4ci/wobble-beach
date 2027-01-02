@@ -21,7 +21,7 @@ Local two-player: a side with no input throughout the match earns no XP/gold; th
 
 
 
-Two against two (2v2), local or online, pays no XP and no gold and does not count for quests.
+Two against two (2v2) in Solo and Local pays the same: points, sets and the win of the side, and the smashes of the own wobble. Two bots on the other side pay with their bot factor, also when two people play together. Only Solo has the streak, and every finished match pays. Online 2v2 pays no XP and no gold yet and does not count for quests.
 
 ## Weekend Bonus
 

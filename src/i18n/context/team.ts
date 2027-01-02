@@ -4,7 +4,7 @@ export const ctxTeam = {
   'team.leadPhone': 'Top line of the 2v2 screen on a phone without a gamepad. Keep under 50 characters.',
   'team.left': 'Label of the left side of the court on the 2v2 screen. Keep under 10 characters.',
   'team.right': 'Label of the right side of the court on the 2v2 screen. Keep under 10 characters.',
-  'team.note': 'Under the 2v2 settings: such a match pays nothing yet. Keep under 65 characters.',
+  'team.note': 'In the room for an online 2v2 match: such a match pays nothing yet, a 2v2 match on one device does. Keep under 65 characters.',
   'team.change': 'Screen reader label of a place: {place} is the side (Left or Right), {name} who plays there.',
   'team.online.waiting': 'Room for a 2v2 match on two devices, seen by the person who made it: nobody has joined yet. Keep under 34 characters.',
   'team.online.here': 'The same room: {name} has joined, and the match can start. Keep under 20 characters without the name.',

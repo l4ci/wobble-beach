@@ -1,6 +1,6 @@
 /* #3000: the set-up screen of a match of two against two. Loaded with src/ui/screens/team-setup.ts. */
 .tm-foot{align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:12px;margin-top:12px}
-#tm-go{flex:none;min-width:104px}
+#tm-go{flex:none;margin-left:auto;min-width:104px}
 #m-team .tm-pop{position:fixed}
 @media (max-width:639px){
   .tm-foot{flex-direction:column}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MatchTicket, TournamentBracket } from '@wobble/shared/protocol';
-import { createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS } from '../../../src/app/local-tickets';
+import { NO_TEAM_TICKET, createLocalTickets, LOCAL_TICKET_DEADLINE_MS, SPARE_MAX_AGE_MS } from '../../../src/app/local-tickets';
 import type { Reply, SeatTimers, TicketClient } from '../../../src/app/online/match-ticket';
 import { CANONICAL_VERSION } from '../../../src/profile/canonical-match';
 import { CUSTOM_DEFAULT } from '../../../src/config/rules';
@@ -325,23 +325,68 @@ describe('a match start and its ticket, from a session (#1540)', () => {
 });
 
 // The server knows no ticket for two against two, and the match counts nowhere. A signed-in player must not be refused for it.
-describe('a local match of two against two needs no ticket', () => {
-  it.each([
-    ['one person and three bots', [false, true, true, true], 'solo'],
-    ['two persons and two bots', [false, false, true, true], 'local'],
-  ] as const)('%s: starts at once and asks for nothing', (_name, bots, from) => {
-    const r = rig(), s = session();
-    selectTeam(s, [...bots], 2, { from });
-    for (const live of [true, false]) expect(r.tickets.start(s, seat, () => live)).toEqual({ kind: 'now', ticket: null, unpaid: false });
-    expect(r.asked).toEqual([]);
+describe('a local match of two against two (#3327)', () => {
+  const ALONE = [true, true, true, false] as const, FRIEND = [false, true, true, false] as const;
+  const team = (bots: typeof ALONE | typeof FRIEND, own: 0 | 3 | null = 3) => { const s = session(); selectTeam(s, [...bots], 2, { from: 'solo', own }); return s; };
+  const mine = (side: 0 | 1) => side === 0 ? 'p0' : null;
+  const refused = (status: number, error: string | null = null): Reply<MatchTicket> => ({ ok: false, status, error, reason: null, retryAfterMs: null });
+  const waits = (r: ReturnType<typeof rig>, s: Session, live = true) => {
+    const a = r.tickets.start(s, mine, () => live);
+    if (a.kind !== 'wait') throw new Error('the start did not wait for its ticket');
+    return a;
+  };
+  /** The ticket a server that knows such a match gives back. */
+  const fitting = (req: IssueRequest): MatchTicket => ({ ...ticketFor(req), rules: { ...ticketFor(req).rules, moves: req.rules.moves, team: req.rules.team } }) as MatchTicket;
+
+  it.each([['alone', ALONE, 'bot'], ['with a friend', FRIEND, '2p']] as const)('%s: waits for its ticket, which names the line-up and the own place, and plays on it', async (_name, bots, mode) => {
+    for (const live of [true, false]) {
+      const r = rig(), s = team(bots), wait = waits(r, s, live);
+      await tick();
+      expect(r.asked[0]).toMatchObject({ mode, level: 2, rules: { mode, team: { v: 1, bots, own: 3 } }, ...(mode === 'bot' ? { profileId: 'p0' } : { profiles: ['p0', null] }) });
+      r.answers.shift()!({ ok: true, status: 201, body: fitting(r.asked[0]!) });
+      await wait.until;
+      expect(wait.resume()).toMatchObject({ kind: 'now', ticket: { id: 't1' }, unpaid: false });
+    }
   });
-  it('starts while the request of an earlier match is still open', async () => {
-    const r = rig(), s = session();
-    expect(r.tickets.start(s, seat, () => true).kind).toBe('wait');
+
+  it.each<[string, (r: ReturnType<typeof rig>) => void, string | undefined]>([
+    ['a server from before it drops the line-up', r => { r.answers.shift()!({ ok: true, status: 201, body: ticketFor(r.asked[0]!) }); }, NO_TEAM_TICKET],
+    ['a server from before it refuses the request', r => { r.answers.shift()!(refused(400, 'invalid-ticket')); }, 'invalid-ticket'],
+    ['a server that fails', r => { r.answers.shift()!(refused(503, 'unavailable')); }, NO_TEAM_TICKET],
+    ['no connection', r => { r.answers.shift()!(refused(0)); }, undefined],
+    ['no answer in time', r => { r.timers.fire(); }, undefined],
+  ])('starts all the same and says that it pays nothing: %s', async (_name, reply, refusal) => {
+    for (const bots of [ALONE, FRIEND]) for (const live of [true, false]) {
+      const r = rig(), wait = waits(r, team(bots), live);
+      await tick();
+      reply(r); await wait.until; await tick();
+      const now = wait.resume();
+      expect(now).toMatchObject({ kind: 'now', ticket: null, unpaid: true });
+      expect(now.blocked).toBeUndefined();
+      if (bots === FRIEND || refusal !== NO_TEAM_TICKET) expect(now.refusal).toBe(refusal);
+      else expect(now.refusal).toBeDefined();
+    }
+  });
+
+  it('keeps the shadow rewards where the server verifies nothing, as a bot match does', async () => {
+    const r = rig(), wait = waits(r, team(ALONE), false);
     await tick();
-    expect(r.asked).toHaveLength(1);
-    selectTeam(s, [false, true, true, true], 2, { from: 'solo' });
-    expect(r.tickets.start(s, seat, () => true)).toEqual({ kind: 'now', ticket: null, unpaid: false });
-    expect(r.asked).toHaveLength(1);
+    r.answers.shift()!(refused(404)); await wait.until;
+    expect(wait.resume()).toEqual({ kind: 'now', ticket: null, unpaid: false });
+  });
+
+  it('starts at once and asks for nothing between guests, or without an account', () => {
+    const r = rig(), out = rig({ usable: false });
+    expect(r.tickets.start(team(FRIEND, null), () => null, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+    expect(out.tickets.start(team(ALONE), mine, () => false)).toEqual({ kind: 'now', ticket: null, unpaid: false });
+    expect([...r.asked, ...out.asked]).toEqual([]);
+  });
+
+  it('never plays on the ticket of another line-up or place', async () => {
+    const r = rig(), wait = waits(r, team(ALONE));
+    await tick();
+    r.answers.shift()!({ ok: true, status: 201, body: fitting(r.asked[0]!) }); await wait.until;
+    const s = session(); selectTeam(s, [false, true, true, true], 2);
+    expect(r.tickets.start(s, mine, () => true).kind).toBe('wait');
   });
 });

@@ -6,7 +6,7 @@ export const daTeam = {
   'team.leadPhone': 'Tryk på en plads for at ændre den.',
   'team.left': 'Venstre',
   'team.right': 'Højre',
-  'team.note': 'Endnu ingen guld, XP eller questfremgang i 2 mod 2.',
+  'team.note': 'Online endnu ingen guld, XP eller questfremgang i 2 mod 2.',
   'team.change': '{place}, {name}: skift',
   'team.online.waiting': 'Venter på den anden spiller',
   'team.online.here': '{name} er her',

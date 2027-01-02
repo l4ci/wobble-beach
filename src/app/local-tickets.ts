@@ -28,6 +28,8 @@ import type { CareerConfirmation, ResultParticipant } from '../storage/account-e
  * request without its id asks for nothing, so a match of a run without a bracket stays unverified and the podium is not claimed.
  */
 
+/** Why a team match has no ticket when no request failed: the server answered with a ticket for other rules, as one from before #3327 does. */
+export const NO_TEAM_TICKET = 'no-team-ticket';
 /** A ticket or bracket request gets this long; past it the request is aborted and counts as failed. */
 export const LOCAL_TICKET_DEADLINE_MS = 1_500;
 /**
@@ -423,6 +425,11 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
   }
   /** Seated signed-in bots wait for verification, including before economy cutover. Offline fallback is decided at admission. */
   const verifiedBot = (snap: StartSnapshot): boolean => snap.req?.mode === 'bot' && snap.req.profiles[0] !== null && !!client?.usable() && deps.account() !== null;
+  /**
+   * Two against two of a signed-in player (#3327): like a bot start it waits for its ticket, but it never waits at the door. Without a
+   * ticket, also from a server that does not know such a match yet, it starts and pays nothing.
+   */
+  const verifiedTeam = (snap: StartSnapshot): boolean => snap.req?.rules.team !== undefined && !!client?.usable() && deps.account() !== null;
   /** No answer from the server, or none it can give now. Verification that is off (404) counts too, as for a career match. */
   const unreachable = (f: TicketFailure | null): boolean => f !== null && (f.offline || f.status === 404 || f.status === 408 || f.status >= 500);
   /** A seated match of a Bonus Run on a device whose account is not known yet: it must not start as a guest's (#3118). */
@@ -438,7 +445,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const bot = verifiedBot(snap), isRun = snap.req?.runSeed !== undefined, ordinaryBot = bot && snap.req?.career === undefined && !isRun;
     const serverOutage = lastFailure !== null && (lastFailure.status === 408 || lastFailure.status >= 500);
     const practiceFallback = ordinaryBot && unreachable(lastFailure);
-    const needsTicket = bot && !practiceFallback;
+    const team = verifiedTeam(snap), needsTicket = bot && !practiceFallback && !team;
     const retryInMs = issuer?.retryInMs() ?? 0;
     const blocked: StartNow = { kind: 'now', ticket: null, unpaid: false, blocked: true, refusal: lastFailure?.why ?? 'verifier-busy', ...(retryInMs > 0 ? { retryInMs } : {}),
       ...(lastFailure?.why === MATCH_ERROR_CODES.runOrder.error ? { runFrom: Number(lastFailure.reason) || null } : {}),
@@ -448,8 +455,10 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
     const ticket = snap.req && wanted(snap.req.mode) ? take(snap.req, snap.next ?? snap.req) : null;
     if (!ticket && needsTicket) return blocked;
     const unpaidBotOutage = ordinaryBot && serverOutage;
-    return { kind: 'now', ticket, unpaid: !ticket && (unpaidBotOutage || (wasOffline && snap.req !== null) || snap.live),
-      ...(!ticket && lastFailure && (ticketFailureKind(lastFailure) === 'final' || unpaidBotOutage) ? { refusal: lastFailure.why } : {}) };
+    // Verification that is off (404) keeps the shadow rewards of a team match too; any other way to no ticket pays nothing.
+    const unpaidTeam = team && lastFailure?.status !== 404;
+    return { kind: 'now', ticket, unpaid: !ticket && (unpaidBotOutage || unpaidTeam || (wasOffline && snap.req !== null) || snap.live),
+      ...(!ticket && lastFailure && (ticketFailureKind(lastFailure) === 'final' || unpaidBotOutage) ? { refusal: lastFailure.why } : !ticket && unpaidTeam && !wasOffline ? { refusal: NO_TEAM_TICKET } : {}) };
   }
   /** A live start's wait behind requests it did not send: they end first; when none brought a ticket that fits `req`, it asks once and waits for that. */
   async function ownTicket(req: LocalTicketRequest, idle: Promise<void>, generation: number): Promise<void> {
@@ -474,7 +483,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
    */
   function ticketWait(snap: StartSnapshot): TicketWait | null {
     const req = snap.req;
-    if (!snap.ticketing || unknownRun(snap) || (!snap.live && !verifiedBot(snap)) || (req && atHand(req))) return null;
+    if (!snap.ticketing || unknownRun(snap) || (!snap.live && !verifiedBot(snap) && !verifiedTeam(snap)) || (req && atHand(req))) return null;
     // A request in flight is another start's (the spare): when it brings no fitting ticket, this start asks after it.
     const other = requests.size > 0;
     if (req && !other) fetchNext(req);
@@ -492,7 +501,7 @@ export function createLocalTickets(deps: LocalTicketsDeps): LocalTickets {
    * to wait for, else null. Such a start would wait for its ticket once signed in; any other start is decided as without one.
    */
   const sessionWait = (snap: StartSnapshot): Promise<void> | null =>
-    client && snap.req?.mode === 'bot' && snap.req.profiles[0] !== null && deps.account() === null ? deps.sessionPending?.() ?? null : null;
+    client && snap.req && (snap.req.mode === 'bot' || snap.req.rules.team) && snap.req.profiles[0] !== null && deps.account() === null ? deps.sessionPending?.() ?? null : null;
   /** The bracket of this run (`tour.order` is rebuilt by every run) being opened right now, so a second look does not ask again. */
   let opening: unknown = null;
   function primeTournament(s: Session, seat: SeatOf): void {

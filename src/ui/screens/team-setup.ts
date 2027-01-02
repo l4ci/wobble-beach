@@ -22,7 +22,7 @@ import { DEV_LABEL } from '../labels';
 import type { HomeReturn, ScreenRouter } from '../router';
 import { diffKey } from '../text-keys';
 import { TEAM_DEF } from './defs';
-import { assign, controlsFor, dropLostPads, join, lineUpOf, looksOf, ownerOf, seatsOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
+import { assign, controlsFor, dropLostPads, join, lineUpOf, looksOf, ownerOf, ownPlaceOf, seatsOf, startLineUp, type LineUp, type Seat, type TeamControl } from './team-setup-model';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 
 const HTML = `<div id="m-team" class="cv menu-style" hidden>
@@ -30,7 +30,6 @@ const HTML = `<div id="m-team" class="cv menu-style" hidden>
   ${teamCourtHtml()}
   <div class="actions tm-foot">
     <div class="tm-level"><b id="tm-level-name" data-i18n="menu.setup.bot"></b><span id="tm-level"></span></div>
-    <p class="tm-note" data-i18n="team.note"></p>
     <button type="button" class="btn primary" id="tm-go" data-i18n="menu.setup.kickoff"></button>
   </div>
   ${closeButton('tm-back', 'screens.common.close')}
@@ -122,7 +121,7 @@ export function mountTeamSetup(root: HTMLElement, ctx: TeamScreenPorts): ScreenH
   addEventListener('keyup', e => { if (e.code === joinedBy) joinedBy = ''; });
   port.padJump(n => n >= 1 && n <= 4 && joins(`pad${n as 1 | 2 | 3 | 4}`));
   port.padsChanged(() => { if (!el.hidden) render(); });
-  $('tm-go').addEventListener('click', () => { const l = current(); port.start({ bots: lineUpOf(l), seats: seatsOf(l), looks: looks(l), level, from }); });
+  $('tm-go').addEventListener('click', () => { const l = current(); port.start({ bots: lineUpOf(l), seats: seatsOf(l), looks: looks(l), level, own: ownPlaceOf(l), from }); });
   $('tm-back').addEventListener('click', () => { ctx.home.to('m-sub'); });
   return {
     el, def: TEAM_DEF, render,

@@ -1,6 +1,6 @@
 import { playtestLevel } from './playtest';
 import { peopleSide } from '../config/team';
-import { paintTeam, replayMates, teamMatch } from './team-match';
+import { ownTeamSide, paintTeam, replayMates, teamMatch } from './team-match';
 import { runMatch, runOutcome, type RunOutcome } from './run-match';
 import { isTicketMode, offRecord, takesTicket } from './match-counts';
 import { matchArena } from '../config/arenas';
@@ -25,7 +25,7 @@ import { replayPublicIds, type ReplayDoc } from '../storage/replay-codec';
 import type { Device, Profile, SkinRef } from '../config/types';
 import type { PauseReason } from '../net/protocol';
 import type { PlaceFrames } from '../sim/replay';
-import type { InputFrame, MatchStats, Side } from '../sim/types';
+import type { MatchStats, Side } from '../sim/types';
 import { ownedColors } from '../profile/colors';
 import { matchParams } from '../tournament/run';
 import type { SimEvent } from '../sim/events';
@@ -102,7 +102,7 @@ export interface SessionDeps {
 /** What the server fixed for a match: the seed and the scene frame it starts on. */
 export interface MatchTicketGrant { id: string; seed: number; initialFrame: number; weekendFactor?: number }
 /** `giveUp` (#2410): the log stops at a give-up, not at a game over; `seat` is the side that gave up (null: two players on one device). */
-export interface MatchTicketEnd { id: string; frames: ReadonlyArray<readonly [InputFrame, InputFrame]>; checksum: number; giveUp?: { seat: Side | null } }
+export interface MatchTicketEnd { id: string; frames: readonly PlaceFrames[]; checksum: number; giveUp?: { seat: Side | null } }
 
 // Dependency groups: each session function takes only its group, so callers and tests build only what they use.
 /** Everything that starts or restarts a match: seeds, identities, input hints, replay capture. */
@@ -245,7 +245,8 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
     paintTeam(s);
   }
   // A profile renamed during the last match plays under its new name from here on (#2776); a guest keeps the typed name.
-  if (s.mode === 'bot' || s.mode === '2p') for (const i of [0, 1] as const) s.playerNames[i] = deps.profileOf(i)?.name ?? s.playerNames[i];
+  // The names of a team match come with its line-up; its sides are not the two players of the setup (#3327).
+  if ((s.mode === 'bot' || s.mode === '2p') && !team) for (const i of [0, 1] as const) s.playerNames[i] = deps.profileOf(i)?.name ?? s.playerNames[i];
   if (padDevices) for (const i of [0, 1] as const) if (padDevices[i] !== devs[i]) { s.padStandIn[i] = { chosen: devs[i], played: padDevices[i] }; devs[i] = padDevices[i]; }
   if (padNotices.length) deps.padFallbackNotice?.(padNotices);
   resetFaces(s.faces); resetFaces(s.mateFaces);
@@ -265,7 +266,7 @@ export function newGame(app: AppState, deps: MatchStartDeps): boolean {
   s.arena = s.attract ? undefined : career?.arena ?? matchArena(replayRules.custom, seed);
   s.weekendFactor = ticket ? ticket.weekendFactor ?? 1 : deps.weekendFactor?.() ?? 1;
   assignSkins(app, deps.profileOf);
-  for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) ? DEFAULT_BALL : equippedBall(deps.profileOf(i));
+  for (const i of [0, 1] as const) s.ballBySide[i] = isBot(app, i) && !team ? DEFAULT_BALL : equippedBall(deps.profileOf(i));   // a side without a profile serves the default ball
   for (const i of [0, 1] as const) { const p = deps.profileOf(i); s.playerLevels[i] = p ? levelFor(shownEconomy(deps.serverEconomy?.(p.id), s.stats[p.id]).xp) : null; s.playerCountries[i] = p ? p.country : null; }
   newGameFx(app, deps);
   const fixed = s.daytimePin ?? (s.attract ? 'noon' : career?.daytime);   // the attract match keeps the time of day of the menus
@@ -336,13 +337,13 @@ function matchEndEffects(app: AppState, idx: Side, deps: Pick<GameOverDeps, 'bur
 function settleMatchEnd(app: AppState, winner: Side, ms: MatchStats, deps: Pick<GameOverDeps, 'tourRecord' | 'recordProfileGame' | 'saveStreak'>): void {
   const s = app.session;
   if (s.mode === 'tournament') deps.tourRecord(winner, ms);
-  if (!s.attract && !teamMatch(s)) deps.recordProfileGame(winner, ms);   // a team match (#3000) pays nothing
+  if (!s.attract && !(s.mode === 'online' && teamMatch(s))) deps.recordProfileGame(winner, ms);   // two against two online (#3000) pays nothing
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
 }
 function saveBotStreak(app: AppState, winner: Side | null, deps: Pick<GameOverDeps, 'saveStreak'>): void {
   const s = app.session, level = effectiveBotLevel(s), st = s.streaks[level];
   if (offRecord(s)) return;
-  if (winner === 0) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
+  if (winner === (ownTeamSide(s) ?? 0)) { st.cur++; st.best = Math.max(st.best, st.cur); } else st.cur = 0;
   deps.saveStreak(level, st);
 }
 
@@ -374,7 +375,7 @@ export function giveUp(app: AppState, deps: GiveUpDeps, giver: Side | null): boo
   deps.closeMenu();
   const winner = by === null ? null : by === 0 ? 1 : 0;
   if (s.mode === 'tournament' && winner !== null) deps.tourRecord(winner, s.match.stats, true);
-  if (!team) deps.recordGiveUp(by, s.match.stats);
+  deps.recordGiveUp(by, s.match.stats);
   if (s.mode === 'bot') saveBotStreak(app, winner, deps);
   return true;
 }

@@ -6,7 +6,7 @@ export const trTeam = {
   'team.leadPhone': 'Değiştirmek için bir yere dokun.',
   'team.left': 'Sol',
   'team.right': 'Sağ',
-  'team.note': '2’ye 2 maçlarda henüz altın, XP veya görev ilerlemesi yok.',
+  'team.note': 'Çevrimiçi 2’ye 2’de henüz altın, XP, görev ilerlemesi yok.',
   'team.change': '{place}, {name}: değiştir',
   'team.online.waiting': 'Diğer oyuncu bekleniyor',
   'team.online.here': '{name} burada',

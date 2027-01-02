@@ -16,6 +16,11 @@ import { encodeInputBody } from '../../../src/storage/input-body';
 import { createTicketClient } from '../../../src/app/online/match-ticket';
 import { createAccountRequests } from '../../../src/app/account-request';
 import { createLocalTickets } from '../../../src/app/local-tickets';
+import { selectTeam } from '../../../src/game/team-match';
+import { MOVES } from '../../../src/sim/moves';
+import { installMoves } from '../../../src/sim/moves-port';
+import { TEAM } from '../../../src/sim/team';
+import { installTeam } from '../../../src/sim/tower-port';
 import { padPlayer } from '../game/pad-player';
 
 // #1346 slice 1 against the real match routes: a signed-in bot match takes a server ticket, plays on its seed and initial frame
@@ -42,7 +47,7 @@ const noop = () => {};
 
 describe('a signed-in bot match on a server ticket', () => {
   // #3066: a pause by a gamepad comes in the middle of a tick; the log must stay the match the server plays again.
-  it.each(['no pause', 'the pause button of a gamepad', 'a lost gamepad'] as const)('plays on the ticket, uploads its log at game over and the server books one ledger row: %s', async pause => {
+  it.each(['no pause', 'the pause button of a gamepad', 'a lost gamepad', 'two against two (#3327)'] as const)('plays on the ticket, uploads its log at game over and the server books one ledger row: %s', async pause => {
     let now = 10_000_000;
     const ledger = memoryLedgerStore();
     const { store, auth: authStore } = memoryWorld(() => now, ledger);
@@ -65,6 +70,8 @@ describe('a signed-in bot match on a server ticket', () => {
 
     const rng = seededRng(7), state = createAppState({ createFxState, rng }), s = state.session;
     s.mode = 'bot'; s.level = 1; s.streaks[1] = { cur: 0, best: 0 }; s.devs = ['wasd', 'arrows']; s.match.frame = 4321;
+    const four = pause === 'two against two (#3327)';
+    if (four) { installMoves(MOVES); installTeam(TEAM); selectTeam(s, [true, true, true, false], 1); }
     const ended: Parameters<SessionDeps['ticketEnded'] & {}>[0][] = [];
     const deps: SessionDeps = {
       rng, profileOf: () => null, burstConfetti: noop, buzz: noop, tourRecord: noop, recordProfileGame: noop, recordGiveUp: noop, saveStreak: noop,
@@ -96,10 +103,11 @@ describe('a signed-in bot match on a server ticket', () => {
 
     let ticks = 0;
     const player = padPlayer(state, () => pauseGame(state, deps));
-    const controls = pause === 'no pause' ? () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle] as const : player.controls;
+    const mine = () => ({ ...idle, dragX: quantDrag(s.match.ball.x), jump: s.match.ball.y < 400, crouch: ticks % 90 < 20 });
+    const controls = four ? () => [idle, idle, idle, mine()] as const : pause === 'no pause' ? () => [{ ...idle, dragX: quantDrag(s.match.ball.x - 35), jump: s.match.ball.y < 400 }, idle] as const : player.controls;
     const tick = () => tickGame(state, { rng: mathRng, controls, updateDecor: noop, sinks });
     while (ended.length === 0 && ticks < MATCH_LOG_TICKS) {
-      if (pause !== 'no pause' && ticks === 300) {
+      if (pause !== 'no pause' && !four && ticks === 300) {
         if (pause === 'a lost gamepad') player.unplug(0); else player.start(true);
         tick();
         expect(s.match.phase).toBe('paused');
@@ -112,6 +120,7 @@ describe('a signed-in bot match on a server ticket', () => {
     expect(ended).toHaveLength(1);
     const end = ended[0]!;
     expect(end.id).toBe(grant!.id);
+    expect(new Set(end.frames.map(f => f.length))).toEqual(new Set([four ? 4 : 2]));
     const bytes = Buffer.byteLength(encodeInputBody(end.frames));
     console.log(`local ticket log: ${end.frames.length} ticks (limit ${MATCH_LOG_TICKS}), ${bytes} bytes (limit ${MATCH_LOG_BYTES})`);
     expect(bytes).toBeLessThan(MATCH_LOG_BYTES); expect(end.frames.length).toBeLessThan(MATCH_LOG_TICKS);

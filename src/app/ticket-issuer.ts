@@ -52,7 +52,7 @@ export const LOCAL_BACKOFF: BackoffRule = f => ticketFailureKind(f) === 'transie
 
 /** The request body of `ask`. A bot names its one profile; two-player and tournament name both sides (#1346). */
 export function ticketRequest(ask: TicketAsk): MatchTicketRequest {
-  const rules = { mode: ask.mode, custom: { ...ask.rules.custom }, turbo: ask.rules.turbo, setsMode: ask.rules.setsMode, ...(ask.rules.moves === undefined ? {} : { moves: ask.rules.moves }), ...(ask.rules.run && { run: { ...ask.rules.run, picks: [...ask.rules.run.picks] } }) };
+  const rules = { mode: ask.mode, custom: { ...ask.rules.custom }, turbo: ask.rules.turbo, setsMode: ask.rules.setsMode, ...(ask.rules.moves === undefined ? {} : { moves: ask.rules.moves }), ...(ask.rules.run && { run: { ...ask.rules.run, picks: [...ask.rules.run.picks] } }), ...(ask.rules.team && { team: { v: ask.rules.team.v, bots: ask.rules.team.bots, own: ask.rules.team.own } }) };
   const event = ask.event ? { event: { kind: ask.event.kind, catalogVersion: ask.event.catalogVersion, weekId: ask.event.weekId, eventId: ask.event.eventId } } : {};
   if (ask.mode === 'online') return { version: CANONICAL_VERSION, declared: ask.declared, mode: 'online', rules, ...(ask.profileId === null ? {} : { profileId: ask.profileId }), ...event };
   // #1724: the concrete bot pair the match plays; Classic on both sides is left out (the server reads absent as Classic).

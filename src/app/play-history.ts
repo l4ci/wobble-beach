@@ -12,19 +12,21 @@ import { teamMatch } from '../game/team-match';
 import { recordPlay } from '../profile/play-history';
 import { careerMatch } from '../game/career';
 
+const teamTile = (session: Session): PlayTile | null => { const team = teamMatch(session); return !team ? null : session.mode === 'online' ? '2v2-room' : team.from === 'solo' ? '2v2-solo' : '2v2'; };
+
 /** The tile that leads to the match that starts now (#3084); the weekly event has none. */
 function startedTile(session: Session, mode: PlayHistoryMode): PlayTile | null {
   if (mode === 'event') return null;
-  if (mode !== 'online') return mode;
+  if (mode !== 'online') return teamTile(session) ?? mode;
   const { quick, policy } = onlineView(session).conn;
   return policy.bracket ? 'cup' : policy.rated ? 'ranked' : quick ? 'quick' : 'friend';
 }
 
-/** The tile of a match the history leaves out (#3084): the Bonus Run, two against two (#3000) and a playtest. */
+/** The tile of a match the history leaves out (#3084): the Bonus Run, two against two online (#3000) or between guests, and a playtest. */
 function offRecordTile(session: Session): PlayTile | null {
   if (runMatch(session)) return 'run';
-  const team = teamMatch(session);
-  if (team) return session.mode === 'online' ? '2v2-room' : team.from === 'solo' ? '2v2-solo' : '2v2';
+  const team = teamTile(session);
+  if (team) return team;
   if (!isPlaytest(session)) return null;
   return session.mode !== 'online' ? 'pt-bot' : onlineView(session).conn.quick ? 'pt-quick' : 'pt-friend';
 }

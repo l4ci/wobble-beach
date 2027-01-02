@@ -37,13 +37,13 @@ describe('the people of a team match (#3000)', () => {
     ['two people on opposite sides', [true, false, false, true], null],
   ])('%s gives up: the other side wins, or nobody', (_name, bots, giver) => {
     const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;
-    selectTeam(s, bots, 1);
+    selectTeam(s, bots, 1); s.streaks[1] = { cur: 4, best: 4 };
     s.match.phase = 'paused'; s.pausedFrom = 'play'; s.match.score = [1, 0];
     const recordGiveUp = vi.fn(), saveStreak = vi.fn();
     expect(giveUp(app, { closeMenu: vi.fn(), tourRecord: vi.fn(), recordGiveUp, saveStreak }, null)).toBe(true);
     expect(s.giveUp).toEqual({ giver });
-    expect(recordGiveUp).not.toHaveBeenCalled();
-    expect(saveStreak).not.toHaveBeenCalled();
+    expect(recordGiveUp).toHaveBeenCalledExactlyOnceWith(giver, s.match.stats);
+    expect(saveStreak.mock.calls).toEqual(giver === null ? [] : [[1, { cur: 0, best: 4 }]]);   // the streak against the bot ends, as one against one (#3327)
   });
   it('has no reactions: a bubble belongs to a side, not to one of its two players', () => {
     const app = createAppState({ createFxState, rng: seededRng(1) }), s = app.session;

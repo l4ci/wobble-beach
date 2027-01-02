@@ -1,4 +1,4 @@
-import { teamMatch } from '../../game/team-match';
+import { ownTeamLook, ownTeamSide, teamMatch } from '../../game/team-match';
 import { GROUND, W } from '../../config/constants';
 import { TEAM_W } from '../../config/tower';
 import { bonusRunLoader } from '../bonus-run-load';
@@ -141,6 +141,9 @@ export function buildMatch(h: MatchInputs): MatchGroup {
    * starts, so a ticket asked for before that looks at the upcoming bracket match: the same one `nextMatch` makes current.
    */
   const seatProfile = (side: Side) => {
+    // A ticket for two against two names its one profile first, wherever it stands on the court (#3327).
+    const own = ownTeamSide(S);
+    if (own !== undefined) return side === 0 && own !== null ? profileAt(own) : null;
     if (S.mode !== 'tournament') return profileAt(side);
     const m = upcomingMatch(S.tour), slot = m ? (side === 0 ? m.a : m.b) : null;
     return typeof slot === 'number' ? profileById(S.tour.players[slot]?.profileId) : null;
@@ -151,7 +154,7 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     // #2671: a start between page load and the first session read waits for that read, only on a device that holds an account.
     sessionPending: createSessionWait({ expected: () => !!h.core.host.accountCloud?.view.scope, reads: () => h.account.identity.sessionRead().count, onChange: fn => h.account.identity.onChange(fn) }),
     sessionUnknown: () => !!h.core.host.accountCloud?.view.scope && !h.account.identity.view.session && (h.account.identity.sessionRead().count === 0 || !!h.account.identity.sessionRead().failed),
-    declared: side => { const p = seatProfile(side); return declaredOf({ skin: p?.skin ?? defaultSkinRef(), color: p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
+    declared: side => { const p = seatProfile(side), worn = ownTeamLook(S); return declaredOf({ skin: worn?.skin ?? p?.skin ?? defaultSkinRef(), color: worn?.color ?? p?.color ?? S.playerColor, ball: equippedBall(p) }, Date.now()); },
     // Retry live rewards and signed-in career confirmations; shadow career retries carry no pending gold.
     unsent: { awards: () => matchAwards(S), queue: e => h.account.resultQueue?.enqueue(unsentResult(e)), takes: id => !!h.account.resultQueue && !!h.account.economy?.live(id) },
     // A match that earns nothing after all (#2788): the result queue's notice, for live profiles only.
@@ -182,8 +185,8 @@ export function buildMatch(h: MatchInputs): MatchGroup {
     openMatch: { entry: openMatches.entry, claim: openMatches.claim, now: () => Date.now(), close: openMatches.close, markUnpaid: openMatches.markUnpaid,
       refused: () => toast(t('screens.menu.openMatchBlocked')), unusable: () => toast(t('screens.menu.openMatchLost')) },
     tickets, seatProfile, live: liveSeat,
-    // Signed-in bot practice during an outage pays nothing, including in shadow economy.
-    offlineStart: refusal => { if (liveSeat() || (S.mode === 'bot' && h.account.identity.view.session)) toastMatchStart(refusal); },
+    // Signed-in bot practice during an outage pays nothing, including in shadow economy; nor does two against two without a ticket (#3327).
+    offlineStart: refusal => { if (liveSeat() || ((S.mode === 'bot' || teamMatch(S)) && h.account.identity.view.session)) toastMatchStart(refusal); },
     startRefused: (refusal, retryInMs) => toastMatchStart(refusal, true, retryInMs),
     runRefused: from => { bonusRun.course()?.backTo(from); h.profileScreens.bonusRunScreen.wentBack(from); if (from === null) toastMatchStart(MATCH_ERROR_CODES.runOrder.error, true); },
     runWaits: () => h.profileScreens.bonusRunScreen.waits(),
@@ -223,6 +226,7 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
   const { refreshQuests } = h.core.quests;
   const { profileAt, tourRecord, recordProfileGame, recordGiveUp, recordBotWatchTime } = h.core.profiles;
   const runPaid = (): void => { if (runMatch(S)) h.bonusRun.course()?.paid(S.lastAwards[0]); };
+  const paysNothing = (): boolean => (S.mode === 'bot' || typeof ownTeamSide(S) === 'number') && h.unpaid();
   const showTournamentUi = createShowTournamentUi({ closeMenu: () => h.menu.menu.closeMenu(), hideMenuButton: () => h.menu.menu.hideButton(), releasePointerLock, showOverlay: () => h.screens.tournamentOverlay.show() });
   return {
     weekendFactor: () => weekendBonusAt(h.online.eventNow()).factor,
@@ -234,11 +238,11 @@ function createDeps(h: MatchInputs & Pick<MatchGroup, 'fxRng' | 'openMatches' | 
     buzz, recordBotWatchTime,
     recordProfileGame: (winner, ms) => {
       if (runMatch(S)) h.runEnds(RUN_END_MS);
-      if (S.mode === 'bot' && h.unpaid()) recordProfileGame(winner, ms, true); else recordProfileGame(winner, ms);
+      if (paysNothing()) recordProfileGame(winner, ms, true); else recordProfileGame(winner, ms);
       runPaid();
     },
     // A finished tournament registers the winner's podium (AC-7); only for someone signed in, nothing shown.
-    recordGiveUp: (giver, ms) => { if (runMatch(S)) h.runEnds(0); recordGiveUp(giver, ms, S.mode === 'bot' && h.unpaid()); runPaid(); },
+    recordGiveUp: (giver, ms) => { if (runMatch(S)) h.runEnds(0); recordGiveUp(giver, ms, paysNothing()); runPaid(); },
     tourRecord: (winIdx, ms, givenUp) => { tourRecord(winIdx, ms, givenUp); if (S.tour.stage === 'done' && h.account.identity.view.session) { const claim = podiumClaim(S.tour); if (claim) void h.tickets.register(claim); } },
     inputEnvironment: () => ({ ...localInputCapabilities(), gamepads: deviceEnv().gamepads }),
     padFallback: () => h.input.inputApi.pad.fallback(), padFallbackNotice: toastPadFallback,

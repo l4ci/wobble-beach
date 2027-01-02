@@ -6,7 +6,7 @@ export const deTeam = {
   'team.leadPhone': 'Tippe auf einen Platz, um ihn zu ändern.',
   'team.left': 'Links',
   'team.right': 'Rechts',
-  'team.note': 'Noch ohne Gold, XP und Quest-Fortschritt.',
+  'team.note': 'Online noch ohne Gold, XP und Quest-Fortschritt.',
   'team.change': '{place}, {name}: ändern',
   'team.online.waiting': 'Warte auf die andere Person',
   'team.online.here': '{name} ist da',

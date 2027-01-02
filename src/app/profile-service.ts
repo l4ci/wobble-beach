@@ -17,7 +17,9 @@ import { newId, newProfileStats, statsIn, freeColor as pickFreeColor } from '../
 import { mutateWithUnlocks } from '../profile/achievements';
 import { createRecentUnlocks } from '../profile/recent-unlocks';
 import { bumpSecret, recordLinkJoin as addLinkJoin, recordRunBest as recordRunBestIn, recordTournament } from '../profile/stats';
-import { gameResultOf, idleSides, matchResultOf, type PlayedMatch } from '../profile/canonical-match';
+import { gameResultOf, idleSides, matchResultOf, payModeOf, type PlayedMatch } from '../profile/canonical-match';
+import { seatView } from '../profile/seat-view';
+import { ownTeamSide } from '../game/team-match';
 import { previewRunningGame } from '../profile/preview';
 import { applyAward, fullMatchOf, gameAwards, giveUpBase, shownEconomy, type Award, type EarlyEnd } from '../profile/economy';
 import { atSetBreak, matchPoints } from '../profile/settle';
@@ -142,6 +144,8 @@ export function createProfileService(d: ProfileServiceDeps) {
   }
   // Which profile plays on side i? (null = none → no stats for this side)
   function profileAt(i: number): Profile | null {
+    const own = ownTeamSide(S);
+    if (own !== undefined) return own === i ? S.profile : null;   // two against two (#3327): only the player of this device, on their side
     if (S.mode === 'bot') return i === 0 ? S.profile : null;
     if (S.mode === '2p') return profileById(S.coopProf[i]);
     if (S.mode === 'online') return onlineProfileAt(S, i);   // only this device's profile; the opponent's is theirs to record
@@ -372,6 +376,9 @@ export function createProfileService(d: ProfileServiceDeps) {
   /** Whether the rules in play reach the standard target of their speed; a shorter custom target is a short match (#1048). */
   function fullMatchPlayed(): boolean { return fullMatchOf(ruleInputs(S)); }
 
+  /** The counts of a match as its profiles are paid by them: in a team match the own touches and smashes stand for the side (#3327). */
+  const ownCounts = (ms: MatchStats): MatchStats => seatView(ms, ruleInputs(S), 0).result;
+
   const settlement = createSettlement({
     session: S, repo, hour: () => new Date().getHours(), reportSave, saveProfile, announceUnlocks, announceRaritiesOpened, refreshProfileButton, economy: d.economy,
   });
@@ -411,7 +418,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     const side = ([0, 1] as const).find(i => profileAt(i)?.id === profileId);
     const st = S.stats[profileId];
     if (side === undefined || !st) return null;
-    return previewRunningGame(st, side, match, S.pausedFrom);
+    return previewRunningGame(st, side, { ...match, stats: ownCounts(match.stats) }, S.pausedFrom);
   }
 
   /** A verified finished win is a lower bound, as on the server; no second match settlement or reward. */
@@ -457,8 +464,8 @@ export function createProfileService(d: ProfileServiceDeps) {
    * amount, no win extras), the tournament's staying player too. Nothing is paid when no point was
    * played. Statistics count only a bot match; two players and a tournament change none (decision 1). A side with no profile has no seat.
    */
-  function givenUpSeats(giver: Side | null, ms: MatchStats): SeatResult[] {
-    const played = playedMatch(), rules = played.rules, winner: Side = giver === 1 ? 0 : 1;
+  function givenUpSeats(giver: Side | null, all: MatchStats): SeatResult[] {
+    const ms = ownCounts(all), played = playedMatch(), rules = played.rules, winner: Side = giver === 1 ? 0 : 1;
     const end: EarlyEnd = { sets: [match.sets[0], match.sets[1]], setScores: match.setScores, score: match.score, smashes: [ms.smashes[0], ms.smashes[1]] };
     const open: readonly [number, number] = atSetBreak(end) ? [0, 0] : match.score;
     const result = matchResultOf({ winner, state: match, stats: ms }, played), full = fullMatchPlayed(), idle = idleSides(played.rules, { seen: S.inputSeen });
@@ -466,7 +473,7 @@ export function createProfileService(d: ProfileServiceDeps) {
     for (const side of [0, 1] as const) {
       const p = profileAt(side); if (!p) continue;
       const base: Award = idle[side] ? { gold: 0, xp: 0 }
-        : giveUpBase(end, side, rules, played.mode, played.botLevel, open);
+        : giveUpBase(end, side, rules, payModeOf(played), played.botLevel, open);
       seats.push({ p, side, input: { kind: 'giveup', giver, result, base, full, counted: S.mode === 'bot' } });
     }
     return seats;
@@ -474,7 +481,7 @@ export function createProfileService(d: ProfileServiceDeps) {
 
   /** The seats of a played finish: each side's profile with its award (the settlement claims the match first). */
   function playedSeats(winIdx: Side, ms: MatchStats): SeatResult[] {
-    const finished = { winner: winIdx, state: match, stats: ms }, played = playedMatch();
+    const finished = { winner: winIdx, state: match, stats: ownCounts(ms) }, played = playedMatch();
     const result = matchResultOf(finished, played);
     const profiles = [profileAt(0), profileAt(1)] as const;
     const full = fullMatchPlayed();

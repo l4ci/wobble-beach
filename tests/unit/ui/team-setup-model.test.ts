@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assign, controlsFor, dropLostPads, join, lineUpOf, ownerOf, startLineUp, type LineUp, type TeamControl } from '../../../src/ui/screens/team-setup-model';
+import { ownPlaceOf, assign, controlsFor, dropLostPads, join, lineUpOf, ownerOf, startLineUp, type LineUp, type TeamControl } from '../../../src/ui/screens/team-setup-model';
 import { ON_SCREEN } from '../../../src/config/team';
 
 const DESK = controlsFor({ phone: false, tilt: false, pads: [0, 1] }), PHONE = controlsFor({ phone: true, tilt: true, pads: [0] });
@@ -64,4 +64,12 @@ describe('a gamepad that goes away on the set-up screen', () => {
     expect(at(dropLostPads(startLineUp('pad1'), none))).toEqual([null, '0 arrows', null, null]);
     expect(at(dropLostPads(join(startLineUp('pad1'), 'pad2'), none))).toEqual([null, '0 arrows', null, null]);
   });
+});
+
+it('knows the place of the player of this device, and that guests may play without them (#3327)', () => {
+  const alone = startLineUp('arrows');
+  expect(ownPlaceOf(alone)).toBe(2);
+  const two = assign(alone, 1, 'wasd');
+  expect(ownPlaceOf(assign(two, 3, 'arrows'))).toBe(3);   // moved to the other side
+  expect(ownPlaceOf(assign(two, 2, 'bot'))).toBeNull();
 });

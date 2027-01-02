@@ -156,27 +156,58 @@ describe('Screensaver watching through the host path', () => {
     gameOver(app, 0, ST, { burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame, saveStreak() {} });
   };
 
-  it.each(['played', 'given up', 'left'] as const)('a team match (#3000) changes no statistic in any line-up: %s', async end => {
-    installMoves(MOVES); installTeam(TEAM);
-    const other = viewer('Other'), p = viewer('Viewer'), wrong: string[] = [];
-    S.coopProf = [p.id, other.id];
-    for (let n = 0; n < 16; n++) {
-      const bots = [0, 1, 2, 3].map(i => !!(n >> i & 1)) as unknown as TeamRules['bots'];
-      const before = structuredClone(S.stats), gold = structuredClone(S.lastAwards);
-      S.match.phase = 'menu'; S.pausedFrom = null; S.giveUp = null; S.botWatchRecordedSeconds = 0;
-      selectTeam(S, bots, 1);
-      const deps = { rng: seededRng(n + 1), profileOf: profileService.profileAt, burstConfetti() {}, buzz() {}, tourRecord() {}, recordProfileGame, recordGiveUp, recordBotWatchTime: profileService.recordBotWatchTime, saveStreak() {}, openMenu() {}, closeMenu() {}, flashControlHint() {}, showTournamentUi() {} };
-      G.newGame(app, deps as unknown as Parameters<typeof G.newGame>[1]);
-      expect(S.match.blobs).toHaveLength(4);
-      S.match.playSeconds = 700; S.match.score = [3, 2]; S.match.phase = 'play';
-      if (end === 'played') { S.match.phase = 'over'; gameOver(app, 0, ST, deps); }
-      if (end === 'given up') { S.pausedFrom = 'play'; S.match.phase = 'paused'; G.giveUp(app, deps, null); }
-      G.toMainMenu(app, deps as unknown as Parameters<typeof G.toMainMenu>[1]);
-      await afterToasts();
-      if (JSON.stringify(S.stats) !== JSON.stringify(before) || JSON.stringify(S.lastAwards) !== JSON.stringify(gold)) wrong.push(bots.map(b => b ? 'bot' : 'person').join(' '));
-    }
+  /** Ends a match that stands at 15:9 for `winner` (a give-up: at 5:3) and was set up by `select`; the stats and the cards it left for the viewer. */
+  function ended(end: 'played' | 'given up', winner: 0 | 1, stats: MatchStats, select: () => void, unpaid = false) {
+    const p = viewer('Viewer'), other = viewer('Other');
+    S.profile = p; S.coopProf = [p.id, other.id]; S.matchIdentity++; S.matchVariant = null; S.match.stats = stats; S.match.playSeconds = 90; S.turbo = false; S.setsMode = 1; S.custom = { ...CUSTOM_DEFAULT }; S.level = 2;
+    S.stats[p.id]!.rewardStreak = 2; S.stats[p.id]!.streak = 2;
+    select();
+    Object.assign(S.match, end === 'played' ? { score: winner ? [9, 15] : [15, 9], sets: winner ? [0, 1] : [1, 0], setScores: [winner ? [9, 15] : [15, 9]] } : { score: winner ? [3, 5] : [5, 3], sets: [0, 0], setScores: [] });
+    const before = structuredClone(S.stats[p.id]!), others = structuredClone(S.stats[other.id]);
+    if (end === 'played') recordProfileGame(winner, stats, unpaid); else recordGiveUp(winner ? 0 : 1, stats, unpaid);
+    const after = structuredClone(S.stats[p.id]!), cards = S.lastAwards.map(c => c && { ...c });
+    if (end === 'played') recordProfileGame(winner, stats, unpaid); else recordGiveUp(winner ? 0 : 1, stats, unpaid);
+    expect(S.stats[p.id]).toEqual(after);   // the same match never pays or counts twice
+    expect(S.stats[other.id]).toEqual(others);
     S.matchVariant = null;
-    expect(wrong).toEqual([]);
+    return { before, after, cards };
+  }
+  const PLACES = { touches: [9, 4, 3, 12], smashes: [1, 2, 5, 3] } as NonNullable<MatchStats['places']>;
+  const COURT: MatchStats = { longest: 7, rally: 2, touches: [12, 16], smashes: [6, 5], faults: [1, 2], places: PLACES };
+  /** The same match one against one: the player on the left, with what they did themselves. */
+  const pairStats = (own: number): MatchStats => ({ longest: 7, rally: 2, touches: [PLACES.touches[own]!, COURT.touches[own & 1 ? 0 : 1]], smashes: [PLACES.smashes[own]!, COURT.smashes[own & 1 ? 0 : 1]], faults: own & 1 ? [2, 1] : [1, 2] });
+  const bots = (own: number, ...guests: number[]) => [0, 1, 2, 3].map(p => p !== own && !guests.includes(p)) as unknown as TeamRules['bots'];
+
+  it.each((['played', 'given up'] as const).flatMap(end => ([0, 1, 2, 3] as const).map(own => [end, own] as const)))('two against two counts and pays like one against one, %s, the player at place %i (#3327)', (end, own) => {
+    installMoves(MOVES); installTeam(TEAM);
+    const side = own & 1;
+    for (const won of [true, false]) {
+      const winner = (won ? side : 1 - side) as 0 | 1;
+      const team = ended(end, winner, COURT, () => { selectTeam(S, bots(own), 2, { own }); });
+      const pair = ended(end, won ? 0 : 1, pairStats(own), () => { S.mode = 'bot'; });
+      expect(team.after).toEqual(pair.after);
+      expect(team.after.gold).toBeGreaterThan(team.before.gold);
+      expect([team.cards[side], team.cards[1 - side]]).toEqual([pair.cards[0], null]);
+      // With a friend it counts as a local match of one against one: no reward streak. Two bots on the other side still pay as bots do.
+      const mate = own ^ 2, two = ended(end, winner, COURT, () => { selectTeam(S, bots(own, mate), 2, { own }); });
+      const against = ended(end, winner, COURT, () => { selectTeam(S, bots(own, 1 - side), 2, { own }); });
+      const local = ended(end, won ? 0 : 1, pairStats(own), () => { S.mode = '2p'; S.coopProf = [S.profile!.id, null]; S.inputSeen = [true, true]; });   // only one against one pays nobody who never pressed a key
+      expect(two.cards[1 - side]).toBeNull();
+      expect([two.after.rewardStreak, two.after.streak, two.after.bestStreak]).toEqual([2, local.after.streak, local.after.bestStreak]);
+      if (!won) expect(two.cards[side]!.xp).toBe(team.cards[side]!.xp);   // a win alone also has the bonus of the streak
+      expect(against.after).toEqual(local.after);
+      if (end === 'played') expect([two.after.games, two.after.touches - two.before.touches]).toEqual([1, PLACES.touches[own]]);
+    }
+  });
+
+  it('a team match without the player of this device, or without a ticket, changes no statistic (#3327)', () => {
+    installMoves(MOVES); installTeam(TEAM);
+    for (const end of ['played', 'given up'] as const) {
+      const guests = ended(end, 0, COURT, () => { selectTeam(S, bots(0, 1), 2, { own: null }); });
+      expect([guests.after, guests.cards]).toEqual([guests.before, [null, null]]);
+      const unpaid = ended(end, 0, COURT, () => { selectTeam(S, bots(0), 2); }, true);
+      expect([unpaid.after.gold, unpaid.after.xp, unpaid.cards]).toEqual([unpaid.before.gold, unpaid.before.xp, [null, null]]);
+    }
   });
 
   it('accumulates finished bot matches for the active viewer only and survives a reload', async () => {

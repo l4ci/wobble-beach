@@ -37,6 +37,14 @@ describe('the tile of the last started match (#3084 AC-5)', () => {
     expect(saved.at(-1)?.[1]).toBe(tile);
   });
 
+  it('counts two against two as a match, and leaves the Again button on the mode before it (#3327)', () => {
+    for (const [bots, mode] of [[[true, true, false, true], 'bot'], [[false, true, false, true], '2p']] as const) {
+      const { session, saved } = started(s => { s.lastPlayedMode = 'career'; selectTeam(s, bots, 1, { from: 'solo' }); });
+      expect([session.playCounts[mode], session.lastPlayedMode, saved]).toEqual([1, 'career', [[mode, '2v2-solo']]]);
+    }
+    expect(started(s => { selectTeam(s, [false, true, true, true], 1, { own: null }); }).saved).toEqual([[null, '2v2']]);
+  });
+
   it('survives the save, and an unknown value is dropped', () => {
     const s = { ...defaultSettings(), lastPlayTile: 'ranked' as const };
     expect(decodeSettings(encodeSettings(s), defaultSettings()).lastPlayTile).toBe('ranked');

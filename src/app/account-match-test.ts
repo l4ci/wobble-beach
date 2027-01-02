@@ -1,7 +1,8 @@
 import type { Host } from './host';
 import type { ProfileService } from './profile-service';
 import type { MatchGroup } from './wire/match';
-import type { InputFrame, MatchStats } from '../sim/types';
+import type { PlaceFrames } from '../sim/replay';
+import type { MatchStats } from '../sim/types';
 import { selectCareer } from '../game/career';
 import { tickGame } from '../game/session';
 import { onlineMatchEvidence } from '../game/online-match';
@@ -39,7 +40,7 @@ export function createAccountMatchTest(core: AccountMatchCore, match: Pick<Match
     /** The rAF step runs again after `playCareer`, so the finished match gets its result board (#2788). */
     showResult() { manual(false); },
     /** Legal inputs through the real game-over/upload path; the server must independently accept the resulting log. */
-    async playCareer(frames: readonly (readonly [InputFrame, InputFrame])[]) {
+    async playCareer(frames: readonly PlaceFrames[]) {
       if (!S.record?.ticket) throw new Error('Career match started without a ticket');
       for (const pair of frames) tickGame(app, { rng: match.deps.rng, controls: () => pair, updateDecor() {}, sinks: match.sinks });
       if (S.match.phase !== 'over') throw new Error('Career inputs did not finish the match');

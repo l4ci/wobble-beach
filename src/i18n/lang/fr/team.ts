@@ -6,7 +6,7 @@ export const frTeam = {
   'team.leadPhone': 'Touche une place pour la changer.',
   'team.left': 'Gauche',
   'team.right': 'Droite',
-  'team.note': 'Pas encore d’or, d’XP ni de progression de quêtes en 2 contre 2.',
+  'team.note': 'En ligne, pas encore d’or, d’XP ni de progression de quêtes.',
   'team.change': '{place}, {name} : changer',
   'team.online.waiting': 'En attente de l’autre personne',
   'team.online.here': '{name} est là',

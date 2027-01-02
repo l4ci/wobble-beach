@@ -1,5 +1,6 @@
 import { offRecord } from '../game/match-counts';
 import { runMatch } from '../game/run-match';
+import { ownTeamSide } from '../game/team-match';
 import { itemSeasons } from './seasons';
 import { statsIn } from '../profile/model';
 import { settleEarlyEnd, settleGame, type EarlyEndOutcome, type Outcome, type Settlement } from '../profile/settle';
@@ -124,7 +125,9 @@ export function createSettlement(d: SettlementDeps) {
       if (view?.levelItems) d.saveProfile();   // the milestone items are in the inventory now
       views[side] = view; settled.push({ p, unlocks, rarities: d.economy.awardsLocally(p.id) ? raritiesOpened : [] });
     }
-    matchAwards(S).views = views;
+    // A queued result goes by seat: in a team match the profile has the first one, on whichever side it played (#3327).
+    const own = ownTeamSide(S);
+    matchAwards(S).views = typeof own === 'number' ? [views[own], null] : views;
     const forfeit = seats.some(s => s.input.kind === 'forfeit');
     return {
       views,

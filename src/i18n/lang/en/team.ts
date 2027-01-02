@@ -6,7 +6,7 @@ export const enTeam = {
   'team.leadPhone': 'Tap a place to change it.',
   'team.left': 'Left',
   'team.right': 'Right',
-  'team.note': 'No gold, XP or quest progress in 2v2 yet.',
+  'team.note': 'No gold, XP or quest progress in online 2v2 yet.',
   'team.change': '{place}, {name}: change',
   'team.online.waiting': 'Waiting for the other player',
   'team.online.here': '{name} is here',

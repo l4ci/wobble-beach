@@ -6,7 +6,7 @@ export const esTeam = {
   'team.leadPhone': 'Toca un puesto para cambiarlo.',
   'team.left': 'Izquierda',
   'team.right': 'Derecha',
-  'team.note': 'Aún sin oro, XP ni progreso de misiones en 2 contra 2.',
+  'team.note': 'En línea, aún sin oro, XP ni progreso de misiones.',
   'team.change': '{place}, {name}: cambiar',
   'team.online.waiting': 'Esperando a la otra persona',
   'team.online.here': '{name} está aquí',

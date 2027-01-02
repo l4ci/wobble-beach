@@ -20,7 +20,13 @@ import { CAREER_OPPONENTS } from '../../src/data/career';
 import { IDLE_MS } from '../../src/app/account-schedule';
 import { winningLog } from './winning-log';
 import { driveLog } from '../fixtures/conformance/conformance';
-import { replayToFinish } from '../../src/sim/replay';
+import { replayToFinish, type PlaceFrames } from '../../src/sim/replay';
+import { resimulate } from '../../src/profile/canonical-match';
+import { seededRng } from '../../src/sim/rng';
+import { MOVES } from '../../src/sim/moves';
+import { installMoves } from '../../src/sim/moves-port';
+import { TEAM } from '../../src/sim/team';
+import { installTeam } from '../../src/sim/tower-port';
 import type { MatchStartReply, MatchTicket, MatchVerdict } from '@wobble/shared/protocol';
 import { tickHz } from '../../packages/server/src/match-endings';
 
@@ -74,10 +80,10 @@ test.beforeEach(async () => {
   await initializeDeletionJournal(journalPath);
   const deletion = { deletion: { journalPath } };
   // 2886 pays from the server's economy, so its world is live and open before the first sign-in.
-  const run = test.info().title.startsWith('3162'), live = run || test.info().title.startsWith('2886');
+  const run = /^(3162|3327) /.test(test.info().title), live = run || test.info().title.startsWith('2886');
   // The server's day decides the Weekend Bonus: each case names its day, so both run on every day of the week (#2900).
   if (live) matchOffset = untilNoonOn(test.info().title.endsWith('on the weekend') ? 6 : 3);
-  // 3162 reads quest progress: the board is drawn from the day and the profile, so its case names both (a Wednesday).
+  // 3162 and 3327 read quest progress: the board is drawn from the day and the profile, so its case names both (a Wednesday).
   if (run) matchOffset = Date.UTC(2031, 0, 8, 12) - Date.now();
   const { store, auth } = memoryWorld(() => Date.now() + matchOffset, undefined, {}, { economyLive: live });
   if (live) await store.cutover.open(Date.now() + matchOffset);
@@ -2133,6 +2139,75 @@ test('3162 a short Bonus Run signed in pays gold and counts the quests on the se
     const quests = (await guestStore.quests.state(accountId, profileId))!;
     expect(quests.settlementSequence).toBe(2);
     expect([...quests.daily.quests, ...quests.weekly.quests].filter(q => q.progress > 0), 'quests the run counted for').not.toEqual([]);
+  } finally { await context.close(); }
+});
+
+for (const server of ['that knows it', 'from before it'] as const) test(`3327 a 2v2 match from the right side of the court against a server ${server}`, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const knows = server === 'that knows it', context = await browser.newContext({ locale: 'en-US' });
+  try {
+    await context.addInitScript(() => { let n = 3327; Math.random = () => (n = (n * 48_271) % 2_147_483_647) / 2_147_483_647; });
+    const page = await context.newPage(), rewards = page.locator('#gameover .awards > *');
+    // An earlier server drops the line-up it does not know from the rules.
+    if (!knows) await page.route('**/api/account/matches/tickets', async route => {
+      const response = await route.fetch(), body = await response.json() as { rules: { team?: unknown } };
+      delete body.rules.team;
+      await route.fulfill({ response, json: body });
+    });
+    await profile(page, 'Team Player', true);
+    await account(page);
+    await confirmLink(page, await requestLink(page, 'team-player@example.test'));
+    await closeProfile(page);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('bv.economy.v1') ?? '')).toContain('revision');
+    const accountId = (await (await page.request.get(origin + '/api/account')).json() as { accountId: string }).accountId;
+    const profileId = (await page.evaluate(() => localStorage.getItem('bv.activeProfile')))!;
+    const economy = () => guestStore.ledger.profileEconomy(accountId, profileId);
+    const before = await economy();
+    await page.goto('/#/play/2v2');
+    await page.waitForFunction(() => 'accountMatchTest' in window);
+    // The player moves to the place at the right wall; bots take the other three.
+    await page.locator('[data-place="1"]').click();
+    await page.locator('#tm-opts .chip', { hasText: 'Team Player' }).click();
+    await expect(page.locator('[data-place="1"]')).toHaveClass(/\bme\b/);
+    await expect(page.locator('#m-team')).not.toContainText('No gold');
+    await harness(page, h => h.takeClock());
+    const issued = page.waitForResponse(r => r.url().endsWith('/api/account/matches/tickets') && r.request().method() === 'POST');
+    const marked = knows ? page.waitForResponse(r => /\/tickets\/[^/]+\/start$/.test(r.url()) && r.request().method() === 'POST') : null;
+    await page.locator('#tm-go').click();
+    const ticket = await (await issued).json() as MatchTicket;
+    if (!marked) {
+      await expect(page.locator('.toast-item', { hasText: 'Match not verified: no reward' })).toHaveCount(1);
+      await harness(page, h => h.showResult());
+      await expect(page.locator('#m-team')).toBeHidden();
+      return;
+    }
+    expect(ticket.rules).toMatchObject({ mode: 'bot', team: { bots: [true, false, true, true], own: 1 } });
+    const { seed } = await (await marked).json() as MatchStartReply;
+    await expect.poll(() => harness(page, h => h.careerReady())).toBe(true);
+    installMoves(MOVES); installTeam(TEAM);
+    const hand = seededRng(5), idle = { left: false, right: false, axis: 0, jump: false, jumpPressed: false, dragX: null };
+    const frames = Array.from({ length: 40_000 }, (): PlaceFrames => { const jumpPressed = hand.next() < .08; return [idle, { ...idle, axis: Math.round((hand.next() * 2 - 1) * 8) / 8, jump: jumpPressed, jumpPressed }, idle, idle]; });
+    const played = resimulate({ seed, initialFrame: ticket.initialFrame, rules: ticket.rules, frames }), log = frames.slice(0, played.ticks);
+    matchOffset += Math.ceil(log.length / tickHz(ticket.rules) * 1000) + 1_000;   // the match was accelerated
+    const settled = page.waitForResponse(r => /\/tickets\/[^/]+\/result$/.test(r.url()));
+    await page.evaluate(all => (window as unknown as { accountMatchTest: Harness }).accountMatchTest.playCareer(all), log);
+    await harness(page, h => h.showResult());
+    expect(await (await settled).json()).toMatchObject({ status: 'accepted', result: { winner: played.finish!.winner, places: played.state.stats.places } });
+
+    // The result shows one reward, and the server booked exactly that, once.
+    await expect(rewards).toHaveCount(1);
+    const number = async (selector: string) => Number(/\d+/.exec((await rewards.locator(selector).first().textContent())!)![0]);
+    const shown = { xp: await number('.awtotals .plus:not(.gold)'), gold: await number('.awtotals .gold') };
+    await expect.poll(async () => { const now = await economy(); return { xp: now.xp - before.xp, gold: now.gold - before.gold }; }, { timeout: 20_000 }).toEqual(shown);
+    expect((await guestStore.ledger.entries(accountId)).filter(e => e.source === 'match')).toHaveLength(1);
+    const { counters } = (await guestStore.achievements.progress(accountId, profileId)).progress!, { places } = played.state.stats;
+    expect(counters).toMatchObject({ games: 1, wins: played.finish!.winner === 1 ? 1 : 0, points: played.state.setScores[0]![1], touches: places!.touches[1], smashes: places!.smashes[1] });
+    // The quests stand on the device where they stand on the server.
+    const board = (s: { daily: { quests: readonly { typeId: string; progress: number }[] }; weekly: { quests: readonly { typeId: string; progress: number }[] } }) => [...s.daily.quests, ...s.weekly.quests].map(q => [q.typeId, q.progress]);
+    const quests = board((await guestStore.quests.state(accountId, profileId))!);
+    expect(quests.some(([, progress]) => Number(progress) > 0)).toBe(true);
+    const local = await page.evaluate(id => Object.keys(localStorage).filter(k => k.includes(id)).flatMap(k => { try { const v = JSON.parse(localStorage.getItem(k)!) as { quests?: unknown }; return v?.quests ? [v.quests] : []; } catch { return []; } }), profileId);
+    expect(board(local[0] as Parameters<typeof board>[0])).toEqual(quests);
   } finally { await context.close(); }
 });
 

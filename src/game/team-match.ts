@@ -6,14 +6,20 @@ import { TEAM_W } from '../config/tower';
 import { COLORS, type ColorName } from '../data/colors';
 import { botLook, type TeamLook, type TeamLooks } from '../profile/team-look';
 import { TEAM_VERSION } from '../sim/tower-port';
+import type { Side } from '../sim/types';
 import type { ReplayDoc, ReplayMate } from '../storage/replay-codec';
 import type { MatchVariant, Session } from './state';
 
-/** Selects a match of two against two (#3000): `bots` says which of the four places a bot plays. */
-export function selectTeam(session: Session, bots: TeamRules['bots'], level: number, players: { looks?: TeamLooks; seats?: TeamSeats; from?: 'solo' | 'local' } = {}): void {
+/**
+ * Selects a match of two against two (#3000): `bots` says which of the four places a bot plays, `own` where the player of this device
+ * stands (#3327; null: only guests play, so nothing counts). Without it the first person is the player.
+ */
+export function selectTeam(session: Session, bots: TeamRules['bots'], level: number, { own, ...players }: { looks?: TeamLooks; seats?: TeamSeats; from?: 'solo' | 'local'; own?: TeamPlace | null } = {}): void {
   session.mode = bots.every(Boolean) ? 'bots' : bots.filter(b => !b).length > 1 ? '2p' : 'bot';
-  session.matchVariant = { kind: 'team', bots, level, ...players };   // replaces a career match or a weekly event
+  session.matchVariant = { kind: 'team', bots, level, own: own === undefined ? firstPerson(bots) : own, ...players };   // replaces a career match or a weekly event
 }
+
+const firstPerson = (bots: TeamRules['bots']): TeamPlace | null => bots.every(Boolean) ? null : bots.indexOf(false) as TeamPlace;
 
 /** The rules of a room for two against two between two devices (#3000): the host at the net on the left, the guest behind them. */
 export const teamRoomRules = (level: number, seats: TeamOnline['seats'] = [2, 0]): RuleInputs => ({
@@ -28,6 +34,17 @@ export function teamMatch(session: Pick<Session, 'mode' | 'matchVariant'> & { on
   return v?.kind === 'team' && session.mode !== 'tournament' ? v : null;
 }
 
+/** The side of the player of this device in a local team match (#3327), null when they do not play in it; undefined in any other match. */
+export function ownTeamSide(s: Parameters<typeof teamMatch>[0]): Side | null | undefined {
+  const team = s.mode === 'online' ? null : teamMatch(s);
+  return team ? team.own === null ? null : (team.own & 1) as Side : undefined;
+}
+/** What the player of this device wears in a local team match: the look it was set up with, which a rematch keeps. */
+export function ownTeamLook(s: Parameters<typeof teamMatch>[0]): TeamLook | undefined {
+  const team = s.mode === 'online' ? null : teamMatch(s);
+  return team && team.own !== null ? team.looks?.[team.own] : undefined;
+}
+
 /** The four players of a match between two devices, the same on both: the people as the handshake shows them, `bot` names the others. */
 export function onlineTeamMatch({ bots, online }: TeamRules, colors: readonly [ColorName, ColorName], people: readonly [Pick<TeamLook, 'name' | 'skin'>, Pick<TeamLook, 'name' | 'skin'>], bot: string): TeamMatch | null {
   if (!online) return null;
@@ -38,7 +55,7 @@ export function onlineTeamMatch({ bots, online }: TeamRules, colors: readonly [C
     return { name: people[seat].name, color: colors[seat], skin: people[seat].skin };
   };
   const looks: TeamLooks = [look(0), look(1), look(2), look(3)];
-  return { kind: 'team', bots, level: online.level, looks };
+  return { kind: 'team', bots, level: online.level, own: null, looks };   // who counts is a matter of the two devices, not of this line-up
 }
 
 /** What stands over the score for a side: both names. */

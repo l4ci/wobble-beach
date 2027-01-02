@@ -6,7 +6,7 @@ export const itTeam = {
   'team.leadPhone': 'Tocca un posto per cambiarlo.',
   'team.left': 'Sinistra',
   'team.right': 'Destra',
-  'team.note': 'Per ora niente oro, XP o progressi missioni nel 2 contro 2.',
+  'team.note': 'Online ancora niente oro, XP o progressi missioni.',
   'team.change': '{place}, {name}: cambia',
   'team.online.waiting': 'In attesa dell’altra persona',
   'team.online.here': '{name} è qui',

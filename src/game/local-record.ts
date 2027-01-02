@@ -3,15 +3,15 @@ import type { SimEvent } from '../sim/events';
 import { hasIntent } from '../sim/input-intent';
 import type { FramePair, PlaceFrames, ReplayRules } from '../sim/replay';
 import type { SeededRng } from '../sim/rng';
-import type { InputFrame, MatchState, Phase } from '../sim/types';
+import type { MatchState, Phase } from '../sim/types';
 import { ReplayRecorder, type ReplayDoc, type ReplayStartMeta } from './replay-recorder';
 
-/** The open server ticket of a signed-in bot match (#1346): its id and the frame pair of every tick that ran the sim. */
-export interface TicketLog { id: string; frames: [InputFrame, InputFrame][] }
+/** The open server ticket of a signed-in match (#1346): its id and the inputs of every tick that ran the sim, one per player on the court (#3327: two or four). */
+export interface TicketLog { id: string; frames: PlaceFrames[] }
 /** What a finished ticketed match uploads. */
 export type TicketEnd = TicketLog & { checksum: number };
 
-const copyPair = ([a, b]: Readonly<FramePair> | PlaceFrames): [InputFrame, InputFrame] => [{ ...a }, { ...b }];
+const copyFrames = (inputs: PlaceFrames, places: number): PlaceFrames => inputs.slice(0, places).map(f => ({ ...f })) as unknown as PlaceFrames;
 
 /** Recording is optional: a failed replay must never interrupt the match or its awards. */
 const replayFailed = (error: unknown): void => console.warn('Replay recording failed', error);
@@ -37,7 +37,7 @@ export class LocalRecord {
   /** Takes a stored match up again (#2407): `rng` and `frames` are those of the rebuilt match; `doc` null: this host records no replays. */
   static resume(seen: [boolean, boolean], rng: SeededRng, doc: ReplayDoc | null, ticketId: string | null, frames: readonly FramePair[]): LocalRecord {
     for (const i of [0, 1] as const) seen[i] = frames.some(f => hasIntent(f[i]));
-    const record = new LocalRecord(seen, rng, ticketId === null ? null : { id: ticketId, frames: frames.map(copyPair) });
+    const record = new LocalRecord(seen, rng, ticketId === null ? null : { id: ticketId, frames: frames.map(f => copyFrames(f, 2)) });
     record.recorder = doc && ReplayRecorder.resume(doc, rng);
     return record;
   }
@@ -60,7 +60,7 @@ export class LocalRecord {
     for (const i of [0, 1] as const) if (!this.seen[i] && hasIntent(inputs[i])) this.seen[i] = true;
     try { this.recorder?.record(inputs, events, match); }
     catch (error) { this.recorder = null; replayFailed(error); }
-    this.log?.frames.push(copyPair(inputs));
+    this.log?.frames.push(copyFrames(inputs, match.blobs.length));
   }
 
   /** The replay as far as played (`ReplayRecorder.snapshot`); null when nothing records. */
