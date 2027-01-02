@@ -13,7 +13,7 @@ import { matchesGlob } from 'node:path';
  *   always   runs in every gate, a `--changed` one too
  *   browser  a Playwright suite; its config keeps a failed run's output under the step name (gate-keep.mjs)
  *   builds   needs the shared builds `dist` and `dist-cloud`; `build-cloud` runs only for these steps
- *   needs    groups it waits for; `after`: steps it waits for when they run
+ *   needs    groups that must pass first; `after`: steps that must only be over first, passed or not, when they are in the run
  *   ports    width of its port block in a parallel gate; `portEnv` gets the first port (default PORT)
  *   portsOf  runs on another step's ports instead
  *   seconds  typical seconds (TYPICAL_SECONDS)
@@ -150,20 +150,52 @@ export function withIsolatedProductionBuild(script) {
 export const TYPICAL_SECONDS = { 'build-dist': 2, 'build-cloud': 2, ...Object.fromEntries(GATE_STEPS.map(s => [s.name, s.seconds])) };
 
 /**
- * The order a gate running one step at a time starts its groups (each `{ name, needs }`): each time the group with the
- * shortest typical time whose needs have run, ties in declared order. A failing short suite then shows within minutes,
+ * The order a gate running one step at a time starts its groups (each `{ name, needs, after }`): each time the group with the
+ * shortest typical time whose needs and `after` groups are placed, ties in declared order. A failing short suite then shows within minutes,
  * not after the visual suite. A group without a typical time runs last.
  */
 export function serialOrder(groups, seconds = TYPICAL_SECONDS) {
   const order = [], placed = new Set();
   const cost = g => seconds[g.name] ?? Number.POSITIVE_INFINITY;
   while (order.length < groups.length) {
-    const ready = groups.filter(g => !placed.has(g.name) && g.needs.every(n => placed.has(n)));
+    const ready = groups.filter(g => !placed.has(g.name) && [...g.needs, ...g.after].every(n => placed.has(n)));
     if (!ready.length) throw new Error(`gate: no order for ${groups.filter(g => !placed.has(g.name)).map(g => g.name).join(', ')}: a need is not a group`);
     const next = ready.reduce((best, g) => (cost(g) < cost(best) ? g : best));
     order.push(next); placed.add(next.name);
   }
   return order;
+}
+
+/**
+ * What a gate does next. `groups` are in start order, each `{ name, needs, after, away, lost }`: `away` while the second
+ * machine has it, `lost` says why it did not finish there. `results` maps a finished group's name to `{ ok }`, `running`
+ * holds the names running here. Returns
+ *   start     the groups to start now, at most `concurrency` with the running ones: their needs passed and their `after`
+ *             groups are over. A red group stops nothing else.
+ *   notRun    name to reason, for the groups that can no longer start: a need failed or does not run itself
+ *   finished  nothing runs, here or on the second machine, and nothing is left to start
+ */
+export function scheduleGate({ groups, results, running, concurrency }) {
+  const byName = new Map(groups.map(g => [g.name, g]));
+  const notRun = new Map();
+  const open = g => !results.has(g.name) && !running.has(g.name) && !g.away;
+  const blocked = g => {
+    if (!open(g)) return false;
+    if (notRun.has(g.name)) return true;
+    for (const need of g.needs) {
+      const why = results.get(need)?.ok === false ? 'failed' : !byName.has(need) || blocked(byName.get(need)) ? 'did not run' : null;
+      if (!why) continue;
+      notRun.set(g.name, `needs ${need}, which ${why}${g.lost ? `; it did not finish on ${g.lost}` : ''}`);
+      return true;
+    }
+    return false;
+  };
+  groups.forEach(blocked);
+  const over = name => results.has(name) || notRun.has(name);
+  const start = groups
+    .filter(g => open(g) && !notRun.has(g.name) && g.needs.every(n => results.get(n)?.ok) && g.after.every(over))
+    .slice(0, Math.max(0, concurrency - running.size));
+  return { start, notRun, finished: !start.length && !running.size && !groups.some(g => g.away && !results.has(g.name)) };
 }
 
 /** Ports a gate run reserves when steps run side by side: [offset from the base port, width], consecutive in table order. */
@@ -195,7 +227,7 @@ export function portPlan(env) {
 const BUILD_GROUPS = [{ name: 'build-dist', commands: ['pnpm build:test'] }, { name: 'build-cloud', commands: ['pnpm build:cloud:test'] }];
 
 /**
- * The groups a gate run starts (`{ name, commands, needs, env }`), in declared order: the shared builds, then one per
+ * The groups a gate run starts (`{ name, commands, needs, after, env }`), in declared order: the shared builds, then one per
  * selected step in table order. `script(name)` returns a package script's text and throws when it is gone; every
  * script of the table is read, so a gone one fails before anything runs. `ports` is portPlan's result or null.
  */
@@ -209,12 +241,12 @@ export function gateGroups(steps, script, ports) {
   const commandsOf = s => s.scripts.flatMap(toCommands[s.chain ?? 'plain']);
   const commands = new Map(GATE_STEPS.map(s => [s.name, commandsOf(s)]));
   const cloud = GATE_STEPS.some(s => s.builds && has(s.name));
-  const groups = BUILD_GROUPS.filter(b => b.name === 'build-dist' || cloud).map(b => ({ ...b, needs: [], env: {} }));
+  const groups = BUILD_GROUPS.filter(b => b.name === 'build-dist' || cloud).map(b => ({ ...b, needs: [], after: [], env: {} }));
   const builds = groups.map(g => g.name);
   for (const s of GATE_STEPS) {
     if (!has(s.name)) continue;
-    const needs = s.builds ? builds : [...(s.needs ?? []), ...(s.after ?? []).filter(has)];
-    groups.push({ name: s.name, commands: commands.get(s.name), needs, env: (ports && ports.steps[s.portsOf ?? s.name]) || {} });
+    const needs = s.builds ? builds : [...(s.needs ?? [])];
+    groups.push({ name: s.name, commands: commands.get(s.name), needs, after: (s.after ?? []).filter(has), env: (ports && ports.steps[s.portsOf ?? s.name]) || {} });
   }
   return groups;
 }
@@ -330,8 +362,8 @@ export function parseStepLog(rawLog, exitCode = 0) {
   return { counts: counted ? counts : null, failed: failedTests, flaky: [...flaky] };
 }
 
-/** One history line for a finished gate run. `groups` are `{ name, ok, code, ms, log, machine }`; `machine` only for a step that ran on the second machine. Pure: the caller supplies the environment. */
-export function historyRecord({ time, sha, tree, branch, steps, groups, wallMs, changed, jobs, load1, cpus }) {
+/** One history line for a finished gate run. `groups` are `{ name, ok, code, ms, log, machine }`; `machine` only for a step that ran on the second machine; `notRun` maps the steps that did not run to the reason. Pure: the caller supplies the environment. */
+export function historyRecord({ time, sha, tree, branch, steps, groups, notRun = new Map(), wallMs, changed, jobs, load1, cpus }) {
   const results = {};
   const drift = new Map();
   for (const g of groups) {
@@ -341,8 +373,9 @@ export function historyRecord({ time, sha, tree, branch, steps, groups, wallMs, 
     results[g.name] = { exit, seconds: Math.round(g.ms / 100) / 10, counts: parsed.counts, failed: parsed.failed, flaky: parsed.flaky, ...(g.machine ? { machine: g.machine } : {}) };
   }
   return {
-    time, sha, ...(tree ? { tree } : {}), branch, steps, ok: groups.length > 0 && Object.values(results).every(r => r.exit === 0),
+    time, sha, ...(tree ? { tree } : {}), branch, steps, ok: groups.length > 0 && notRun.size === 0 && Object.values(results).every(r => r.exit === 0),
     wallSeconds: Math.round(wallMs / 100) / 10, changed, jobs, load1: Math.round(load1 * 100) / 100, cpus, results, drift: [...drift.values()],
+    ...(notRun.size ? { notRun: Object.fromEntries(notRun) } : {}),
   };
 }
 
@@ -365,7 +398,7 @@ const percentile = (sorted, p) => sorted.length === 0 ? null : sorted[Math.min(s
 export function aggregateHistory(records, { since } = {}) {
   const sel = (since ? records.filter(r => r.time >= since) : records).slice().sort((a, b) => (a.time < b.time ? -1 : 1));
   const walls = sel.map(r => r.wallSeconds).filter(Number.isFinite).sort((a, b) => a - b);
-  const stepRed = {};
+  const stepRed = {}, stepNotRun = {};
   const tests = new Map();
   const driftSeen = new Map();   // records from before the drift field have none
   for (const r of sel) {
@@ -375,6 +408,7 @@ export function aggregateHistory(records, { since } = {}) {
       e.runs++; e.last = r.time; e.maxCluster = Math.max(e.maxCluster, d.cluster); e.lastCluster = d.cluster;
       driftSeen.set(key, e);
     }
+    for (const step of Object.keys(r.notRun ?? {})) stepNotRun[step] = (stepNotRun[step] ?? 0) + 1;
     for (const [step, res] of Object.entries(r.results)) {
       if (res.exit !== 0) stepRed[step] = (stepRed[step] ?? 0) + 1;
       for (const [list, key] of [[res.failed ?? [], 'failedRuns'], [res.flaky ?? [], 'flakyRuns']]) {
@@ -394,7 +428,7 @@ export function aggregateHistory(records, { since } = {}) {
   const red = sel.filter(r => !r.ok).length;
   return {
     runs: sel.length, redRuns: red, redShare: sel.length ? red / sel.length : 0,
-    wallMedianSeconds: percentile(walls, 0.5), wallP90Seconds: percentile(walls, 0.9), stepRed, tests: ranked,
+    wallMedianSeconds: percentile(walls, 0.5), wallP90Seconds: percentile(walls, 0.9), stepRed, stepNotRun, tests: ranked,
     drift: [...driftSeen.values()].sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : 0) || (a.id < b.id ? -1 : 1)),
   };
 }
@@ -406,6 +440,7 @@ export function historyReportLines(report) {
     `runs: ${report.runs}; red: ${report.redRuns} (${(report.redShare * 100).toFixed(1)}%)`,
     `wall time: median ${s(report.wallMedianSeconds)}, p90 ${s(report.wallP90Seconds)}`,
     `red runs per step: ${Object.entries(report.stepRed).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`,
+    `runs without a step (not run): ${Object.entries(report.stepNotRun).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`,
     '',
     'failed tests (runs failed, runs flaky, first..last; [same-sha pass] = passed in another run at the same HEAD):',
   ];

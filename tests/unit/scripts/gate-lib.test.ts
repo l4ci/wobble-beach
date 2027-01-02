@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
-import { BROWSER, GATE_STEPS, PORT_BLOCKS, PORT_SPAN, PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, gateGroups, portPlan, selectSteps, serialOrder, smallTierGaps, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
+import { BROWSER, GATE_STEPS, PORT_BLOCKS, PORT_SPAN, PRODUCTION_BUILD_DIR, RULES, SHARED_BUILDS, STEPS, TYPICAL_SECONDS, chainOf, gateGroups, portPlan, selectSteps, serialOrder, smallTierGaps, scheduleGate, summaryLines, withIsolatedProductionBuild, withoutSharedBuilds } from '../../../scripts/gate-lib.mjs';
 import { PATH_RULES, specsImporting } from '../../../scripts/affected-specs-lib.mjs';
 import { readTestModules } from '../../../scripts/affected-specs-files.mjs';
 import { KEEP_NAMES } from '../../../scripts/gate-keep.mjs';
@@ -62,22 +62,22 @@ describe('gateGroups', () => {
   it('builds the full gate as the hand-written groups did', () => {
     const ports = portPlan({ PORT: '4173' })!;
     expect(gateGroups(STEPS, script, ports)).toEqual([
-      { name: 'build-dist', commands: ['pnpm build:test'], needs: [], env: {} },
-      { name: 'build-cloud', commands: ['pnpm build:cloud:test'], needs: [], env: {} },
-      { name: 'visual', commands: ['playwright test'], needs: ['build-dist', 'build-cloud'], env: { PORT: '4173' } },
-      { name: 'engines', commands: ['playwright test -c e'], needs: ['build-dist', 'build-cloud'], env: { PORT: '4178' } },
-      { name: 'check', commands: ['pnpm typecheck', `VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'pnpm test'], needs: [], env: {} },
-      { name: 'ui-library', commands: ['pnpm check:ui-library', 'pnpm test:ui-library'], needs: [], env: { PORT: '4183' } },
-      { name: 'accounts', commands: ['pnpm test:accounts'], needs: [], env: { PORT: '4188' } },
-      { name: 'assets', commands: ['pnpm test:assets'], needs: [], env: { ROTA_PORT_BASE: '4189' } },
-      { name: 'deploy', commands: ['pnpm test:deploy'], needs: ['build-dist', 'accounts'], env: { PORT: '4188' } },
+      { name: 'build-dist', commands: ['pnpm build:test'], needs: [], after: [], env: {} },
+      { name: 'build-cloud', commands: ['pnpm build:cloud:test'], needs: [], after: [], env: {} },
+      { name: 'visual', commands: ['playwright test'], needs: ['build-dist', 'build-cloud'], after: [], env: { PORT: '4173' } },
+      { name: 'engines', commands: ['playwright test -c e'], needs: ['build-dist', 'build-cloud'], after: [], env: { PORT: '4178' } },
+      { name: 'check', commands: ['pnpm typecheck', `VITE_API_ORIGIN=/api pnpm build --outDir ${PRODUCTION_BUILD_DIR}`, `node scripts/check-size-budget.mjs --dist ${PRODUCTION_BUILD_DIR}`, 'pnpm test'], needs: [], after: [], env: {} },
+      { name: 'ui-library', commands: ['pnpm check:ui-library', 'pnpm test:ui-library'], needs: [], after: [], env: { PORT: '4183' } },
+      { name: 'accounts', commands: ['pnpm test:accounts'], needs: [], after: [], env: { PORT: '4188' } },
+      { name: 'assets', commands: ['pnpm test:assets'], needs: [], after: [], env: { ROTA_PORT_BASE: '4189' } },
+      { name: 'deploy', commands: ['pnpm test:deploy'], needs: ['build-dist'], after: ['accounts'], env: { PORT: '4188' } },
     ]);
   });
 
-  it('drops the cloud build and a need on a step that does not run, and runs without ports', () => {
+  it('drops the cloud build and an `after` step that does not run, and runs without ports', () => {
     const groups = gateGroups(['check', 'deploy'], script, null);
     expect(groups.map(g => g.name)).toEqual(['build-dist', 'check', 'deploy']);
-    expect(groups.find(g => g.name === 'deploy')).toMatchObject({ needs: ['build-dist'], env: {} });
+    expect(groups.find(g => g.name === 'deploy')).toMatchObject({ needs: ['build-dist'], after: [], env: {} });
   });
 
   it('fails when a script of any step is gone, even one that does not run', () => {
@@ -296,7 +296,7 @@ describe('the changed files of both scripts', () => {
 });
 
 describe('serialOrder', () => {
-  const group = (name: string, needs: string[] = []) => ({ name, needs });
+  const group = (name: string, needs: string[] = [], after: string[] = []) => ({ name, needs, after });
   const names = (groups: { name: string }[]) => groups.map(g => g.name);
 
   it('starts the shortest ready group, waits for needs, keeps the declared order on ties and runs unknown groups last', () => {
@@ -310,5 +310,54 @@ describe('serialOrder', () => {
 
   it('has a typical time for every gate group', () => {
     expect(Object.keys(TYPICAL_SECONDS).sort()).toEqual(['build-cloud', 'build-dist', ...STEPS].sort());
+  });
+});
+
+describe('scheduleGate', () => {
+  type Fake = { name: string; needs: string[]; after: string[]; away?: boolean; lost?: string };
+  const step = (name: string, needs: string[] = [], more: Partial<Fake> = {}): Fake => ({ name, needs, after: [], ...more });
+  /** Drives the schedule as the gate does, with steps that only report green or red: the start order and what never started. */
+  const play = (groups: Fake[], red: string[], concurrency = 1) => {
+    const results = new Map<string, { ok: boolean }>(), running = new Set<string>(), started: string[] = [];
+    for (;;) {
+      const next = scheduleGate({ groups, results, running, concurrency });
+      if (next.finished) return { started, notRun: Object.fromEntries(next.notRun) };
+      for (const g of next.start) { running.add(g.name); started.push(g.name); }
+      const [first] = running;
+      running.delete(first!); results.set(first!, { ok: !red.includes(first!) });
+    }
+  };
+  const gate = [step('build'), step('small', ['build']), step('check'), step('deploy', ['build'], { after: ['small'] }), step('big', ['build'])];
+
+  it('starts every step after a red one, in the given order, also one that only follows it on the same ports', () => {
+    expect(play(gate, ['small', 'check'])).toEqual({ started: ['build', 'small', 'check', 'deploy', 'big'], notRun: {} });
+    expect(play(gate, ['small'], 3)).toEqual({ started: ['build', 'check', 'small', 'big', 'deploy'], notRun: {} });
+  });
+
+  it('does not run the steps whose need failed or did not run, and names that need', () => {
+    expect(play([...gate, step('later', ['big'])], ['build'])).toEqual({
+      started: ['build', 'check'],
+      notRun: { small: 'needs build, which failed', deploy: 'needs build, which failed', big: 'needs build, which failed', later: 'needs big, which did not run' },
+    });
+  });
+
+  it('is not finished while the second machine has a step, and says when that one did not finish there and cannot run here', () => {
+    const away = step('big-away', ['build'], { away: true });
+    const input = { groups: [step('build'), away], results: new Map([['build', { ok: false }]]), running: new Set<string>(), concurrency: 2 };
+    expect(scheduleGate(input)).toMatchObject({ start: [], finished: false });
+    away.away = false; away.lost = 'box: it does not answer';
+    const next = scheduleGate(input);
+    expect(next.finished).toBe(true);
+    expect(next.notRun.get('big-away')).toBe('needs build, which failed; it did not finish on box: it does not answer');
+  });
+
+  it('is finished once the second machine has reported its steps', () => {
+    const groups = [step('big-away', [], { away: true })];
+    expect(scheduleGate({ groups, results: new Map([['big-away', { ok: false }]]), running: new Set<string>(), concurrency: 1 }).finished).toBe(true);
+  });
+
+  it('runs a step that came back from the second machine after a red step', () => {
+    const groups = [step('big'), step('big-away', [], { after: ['big'], lost: 'box: silent' })];
+    expect(play(groups, ['big'])).toEqual({ started: ['big', 'big-away'], notRun: {} });
   });
 });

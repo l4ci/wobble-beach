@@ -10,5 +10,5 @@ export function loadSettings(file: string): { settings?: RemoteSettings; reason?
 export function remoteScript(options: { directory: string; lockWaitSeconds: number; beatSeconds: number; bundleBytes: number; jobBytes: number; commit: string; tree: string }): string;
 export function listTests(root: string, line: string, record: string): Promise<ListedTest[]>;
 export function startRemote(options: { settings: RemoteSettings; root: string; job: RemoteJob; onEvent?: (event: RemoteEvent) => void }): {
-  steps: Map<string, Promise<RemoteResult>>; finish: () => void; ended: Promise<void>;
+  steps: Map<string, Promise<RemoteResult>>; ended: Promise<void>;
 };
