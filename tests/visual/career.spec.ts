@@ -5,6 +5,7 @@ import { settleHome } from './menu-entry';
 import { winMatch } from './win-match';
 import { BOOT_TIMEOUT_MS, waitForRealFrames } from './wait-for-state';
 import { collectPageErrors } from '../support/page-errors';
+import { atRest } from '../support/rest';
 
 // #1725 T3: the career from the play-screen entry to a won match and the unlocked next opponent, and Purist (no entry,
 // `/career` leads to the play screen, the start port refuses).
@@ -144,11 +145,7 @@ for (const [width, height] of [[1280, 800], [390, 844], [844, 390]] as const) fo
     await seedPage(page, { preset: PRESETS.player });
     await page.goto(`/dist/${lang}/index.html?wbdebug=1#/play`);
     await expect(entry(page)).toBeVisible({ timeout: BOOT_TIMEOUT_MS });
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      // The weekend medal shines without an end.
-      await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
-    });
+    await atRest(page);
     const facts = await page.evaluate(() => {
       const card = document.getElementById('mode-career')!, bot = document.querySelector<HTMLElement>('#mg-solo .modebtn[data-mode="bot"]')!;
       const c = card.getBoundingClientRect(), b = bot.getBoundingClientRect();

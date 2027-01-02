@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '../support/test';
 import { LANGS } from '../../src/i18n';
 import { openVerifiedFrame } from './verified-frame';
+import { atRest } from '../support/rest';
 
 const open = (page: Page, state: string, locale = 'en'): Promise<void> => openVerifiedFrame(page, 'feedback-form', state, 'noon', { locale });
 
@@ -49,7 +50,7 @@ for (const [width, height] of [[1280, 720], [1280, 800], [1024, 768], [1920, 108
     await page.setViewportSize({ width, height });
     for (const locale of LANGS) {
       await openVerifiedFrame(page, 'home-rating-ask', 'asked', 'noon', { locale });
-      await page.evaluate(() => Promise.all(document.querySelector('.ra-card')!.getAnimations().map(a => a.finished)));
+      await atRest(page.locator('.ra-card'));
       const found = await page.evaluate(() => {
         const card = document.querySelector('.ra-card')!, box = card.getBoundingClientRect(), shown = (el: Element): boolean => el.checkVisibility({ visibilityProperty: true });
         const cut = [...card.querySelectorAll<HTMLElement>('*')].filter(el => {

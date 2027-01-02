@@ -2,6 +2,7 @@ import { EVENT_CONTROL } from '../support/play-panel';
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
+import { atRest } from '../support/rest';
 
 async function open(page: Page, state = 'supported', locale = 'en', size = '1280x800') {
   return navigateCase(page, `weekly-event-${state}`, { query: `&locale=${locale}&viewport=${size}&verify=off` });
@@ -110,7 +111,7 @@ test('weekly event popup fits desktop, portrait and landscape in DE/EN and keeps
     await expect(frame.locator('#weekly-event-close')).toBeFocused();
     // The details of this state open with the home, before the signpost of a desktop has its place: one of the two controls opened them.
     await expect(frame.locator('#m-event[aria-expanded=true], #m-sign-event[aria-expanded=true]')).toHaveCount(1);
-    await frame.locator('.event-board').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));   // the open lift scales the box
+    await atRest(frame.locator('.event-board'));   // the open lift scales the box
     const facts = await frame.locator('.event-board').evaluate(el => {
       const box = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
       return { inside: box.left >= 0 && box.right <= vw && box.bottom <= vh, controls: [...el.querySelectorAll('button,label')].filter(e => e.getBoundingClientRect().height).map(e => e.getBoundingClientRect().height) };

@@ -1,10 +1,9 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { focusMark } from '../support/focus-mark';
-import { settleHome } from './menu-entry';
+import { startMatch } from './menu-entry';
 
 async function boot(page: Page) {
   await seedPage(page, { preset: PRESETS.player, clock: 'deterministic' });
@@ -14,15 +13,14 @@ async function boot(page: Page) {
 }
 const ring = (page: Page) => focusMark(page.locator('#menubtn'));
 
-async function startMatch(page: Page) {
+async function bootMatch(page: Page) {
   await boot(page);
-  await settleHome(page);
-  await page.click('#m-playbig'); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(200));
 }
 
 test('menu button shows no ring after the pause menu closes by pointer @desktop @mobile', async ({ page }) => {
-  await startMatch(page);
+  await bootMatch(page);
   await page.click('#menubtn'); await finishAnimations(page);
   await expect(page.locator('#menu')).not.toHaveClass(/hidden/);
   // The pause board hides the menu button and carries the only X (#1204); the pointer closes the pause there.
@@ -34,7 +32,7 @@ test('menu button shows no ring after the pause menu closes by pointer @desktop 
 });
 
 test('menu button opened by pointer shows no ring when Esc closes the pause menu @desktop @mobile', async ({ page }) => {
-  await startMatch(page);
+  await bootMatch(page);
   await page.click('#menubtn'); await finishAnimations(page);
   await page.keyboard.press('Escape'); await finishAnimations(page);
   await expect(page.locator('#menu')).toHaveClass(/hidden/);
@@ -43,7 +41,7 @@ test('menu button opened by pointer shows no ring when Esc closes the pause menu
 
 test('menu button keeps its keyboard focus mark @desktop', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'WebKit does not Tab onto buttons by default');
-  await startMatch(page);
+  await bootMatch(page);
   // In a match the menu button is the only focusable control: one Tab from the page reaches it. Tabbing past it
   // leaves the page, and the blur pauses the match (the pause board then hides the button, #1204).
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

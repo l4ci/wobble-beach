@@ -1,6 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test } from '../support/test';
 import { LANGS } from '../../src/i18n';
+import { atRest } from '../support/rest';
 
 const narrow = (viewport: string) => parseInt(viewport, 10) < 640;
 const landscape = (viewport: string) => { const [w, h] = viewport.split('x').map(Number); return w! > h!; };
@@ -10,10 +11,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '
   test(`Online tiles #1888: same size and whole labels at ${viewport} (${locale})`, async ({ page }) => {
     await navigateCase(page, 'online-card-signed-out', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await frame.locator('#oc-ranked').evaluate(async el => {
-      await el.ownerDocument.fonts.ready;
-      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-    });
+    await atRest(frame, { finish: true });
     await expect.poll(async () => frame.locator('#m-sub').evaluate(root => {
       const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!;
       const picture = (el: Element) => el.querySelector<HTMLCanvasElement>('.mode-scene[data-ready]')?.toDataURL();
@@ -46,10 +44,7 @@ for (const viewport of ['320x568', '390x844', '568x320', '844x390', '1280x800'])
   test(`Local tiles #3000: 1v1, 2v2 and the tournament fit at ${viewport} (${locale})`, async ({ page }) => {
     await navigateCase(page, 'mode-select-two', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await frame.locator('#mode-team').evaluate(async el => {
-      await el.ownerDocument.fonts.ready;
-      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-    });
+    await atRest(frame, { finish: true });
     await expect.poll(async () => frame.locator('#m-sub').evaluate(root => {
       const tiles = [...root.querySelectorAll<HTMLElement>('#mg-local > .modebtn')], card = root.querySelector('.play-board')!.getBoundingClientRect(), first = tiles[0]!.getBoundingClientRect();
       const tabs = [...root.querySelectorAll<HTMLElement>('#play-tabs [role=tab]')];
@@ -81,10 +76,7 @@ for (const viewport of ['320x568', '390x844', '568x320', '844x390', '1280x800'])
   test(`Solo tiles #3000: five of one size with whole names at ${viewport} (${locale})`, async ({ page }) => {
     await navigateCase(page, 'mode-select', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await frame.locator('#mode-team-solo').evaluate(async el => {
-      await el.ownerDocument.fonts.ready;
-      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-    });
+    await atRest(frame, { finish: true });
     await expect.poll(async () => frame.locator('#m-sub').evaluate(root => {
       const tiles = [...root.querySelectorAll<HTMLElement>('#mg-solo > .modebtn')], card = root.querySelector('.play-board')!.getBoundingClientRect(), first = tiles[0]!.getBoundingClientRect();
       const whole = (el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
@@ -103,9 +95,7 @@ for (const id of ['mode-select-purist', 'mode-select-career-complete']) for (con
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
     if (id === 'mode-select-purist') await expect(frame.locator('#mode-career')).toBeHidden();
     else await expect(frame.locator('#mode-career')).toBeVisible();
-    await frame.locator('#m-sub').evaluate(root => {
-      for (const a of root.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-    });
+    await atRest(frame, { finish: true });
     const facts = await frame.locator('#mg-solo').evaluate(solo => {
       const tiles = [...solo.querySelectorAll('.modebtn:not([hidden])')].map(el => el.getBoundingClientRect()), first = tiles[0]!;
       return { count: tiles.length, sameSize: tiles.every(box => Math.abs(box.width - first.width) <= 1 && Math.abs(box.height - first.height) <= 1) };
@@ -119,10 +109,7 @@ for (const viewport of ['320x568', '375x667', '390x844', '568x320', '667x375', '
   test(`Ranked place #2588: name and place whole inside a tile of the same size at ${viewport} (${locale})`, async ({ page }) => {
     await navigateCase(page, 'online-card-rank', { query: `&locale=${locale}&viewport=${viewport}&verify=off` });
     const frame = page.frameLocator('iframe[title="Production UI preview"]');
-    await frame.locator('#oc-ranked').evaluate(async el => {
-      await el.ownerDocument.fonts.ready;
-      for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-    });
+    await atRest(frame, { finish: true });
     await expect.poll(async () => frame.locator('#m-sub').evaluate(root => {
       const box = (el: Element) => el.getBoundingClientRect();
       const quick = root.querySelector('#oc-quick')!, ranked = root.querySelector('#oc-ranked')!, friend = root.querySelector('#oc-friend')!;

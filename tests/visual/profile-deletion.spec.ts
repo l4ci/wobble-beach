@@ -6,9 +6,13 @@ import { menuFactor, expectPx } from './menu-scale';
 import { BOOT_TIMEOUT_MS, expectBooted } from './wait-for-state';
 import { sessionJson, stubApi } from '../support/cloud-api';
 import { collectPageErrors } from '../support/page-errors';
+import { atRest } from '../support/rest';
 
 /** A panel that opens or closes animates for 200 ms (#1116); a size read during that time is wrong. */
-const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('#cardwrap.is-closing') && !document.getAnimations().some(a => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity));
+const settled = async (page: Page): Promise<void> => {
+  await expect(page.locator('#cardwrap.is-closing')).toHaveCount(0);
+  await atRest(page);
+};
 
 test.use({ locale: 'en-US' });
 

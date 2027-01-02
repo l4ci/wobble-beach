@@ -43,9 +43,12 @@
     #menu:has(#m-inventory:not([hidden],.inv-tall)) .cardwrap .pclose{right:calc(8px + var(--bar-right))}
     #m-inventory:not(.inv-tall) > .cat-nav{margin-right:calc(var(--bar-right) - var(--inv-pad))}
   }
-  /* Narrow: the arrow stands in the row and leaves its middle, so the search button fits beside the filter. */
-  @media (orientation:portrait) and (max-width:374px){
-    #m-inventory .inv-pull{position:static;width:48px;margin:0 auto}
+  /* Two buttons stand 8px apart. Narrow: a smaller arrow leaves room for the search button. Under 364px there is none in the middle:
+     the arrow stands in the row, in the middle of the room between gold and search button. */
+  @media (orientation:portrait){#m-inventory > .ov-head > .inv-search-btn{margin-right:2px}}
+  @media (orientation:portrait) and (min-width:364px) and (max-width:383px){#m-inventory .inv-pull{width:44px;margin-left:-22px}}
+  @media (orientation:portrait) and (max-width:363px){
+    #m-inventory .inv-pull{position:static;width:44px;margin:0 auto}
     #m-inventory > .ov-head > .inv-search-btn{margin-left:0}
   }
   @media (orientation:portrait){.keyboard-open #menu:has(#m-inventory.inv-searching:not([hidden])) .cardwrap{--inv-beach:26px}}

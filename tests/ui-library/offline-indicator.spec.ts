@@ -2,6 +2,7 @@ import { openCase as navigateCase } from './open-case';
 import type {} from '../../tools/ui-library/offline-fixture';
 import { expect, test } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
+import { atRest } from '../support/rest';
 
 for (const where of ['home', 'match', 'result']) {
   test(`offline indicator: ${where} updates in place and explains missing rewards`, async ({ page }) => {
@@ -48,7 +49,7 @@ for (const where of ['home', 'match', 'result']) {
     test(`offline indicator: ${where} fits ${width}x${height} clear of HUD and controls`, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await openVerifiedFrame(page, `offline-${where}`, 'offline');
-      await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+      await atRest(page);
       const badge = page.locator('#offline-indicator'), box = (await badge.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);

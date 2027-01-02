@@ -1,8 +1,7 @@
-import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '../support/test';
 import { seedPage } from './boot-page';
 import { PRESETS } from './presets';
-import { openPlay } from './menu-entry';
+import { startMatch } from './menu-entry';
 
 // #2940: the reactions are the device's own emojis. Test builds draw the text signs, so the reference images do not depend
 // on the emoji font of a system; `?wbemoji=1` shows the real emojis here.
@@ -12,10 +11,7 @@ async function openWheel(page: Page, query: string): Promise<void> {
   await seedPage(page, { preset: PRESETS.player });
   await page.clock.install();
   await page.goto(`/dist/index.html?wbdebug=1${query}`);
-  await openPlay(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await startMatch(page);
   await expect.poll(async () => {
     await page.clock.runFor(500);
     return page.evaluate(() => window.__wbDebug!.online.world().phase);

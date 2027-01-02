@@ -1,6 +1,7 @@
 import { openCase as navigateCase } from './open-case';
 import { expect, test, type Page } from '../support/test';
 import { menuScale, expectPx } from './scale';
+import { atRest } from '../support/rest';
 
 async function open(page: Page, id: string) {
   return navigateCase(page, id, { query: '&verify=off&view=whole' });
@@ -16,10 +17,7 @@ test.describe('interaction polish', () => {
       if (id === 'tournament-setup') await frame.locator('#t-tile-1').click();
       const control = frame.locator(selector).first();
       await expect(control).toBeVisible();
-      await frame.locator('body').evaluate(async () => {
-        await document.fonts.ready;
-        for (const animation of document.getAnimations()) animation.finish();
-      });
+      await atRest(frame, { finish: true });
       await control.scrollIntoViewIfNeeded();
       const measured = await control.evaluate(el => {
         const r = el.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;

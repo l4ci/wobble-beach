@@ -3,6 +3,7 @@ import { expect, test, type Locator } from '../support/test';
 import { menuScale, expectPx } from './scale';
 import { QUEST_MATRIX, QUEST_EXTRA_STATES } from '../../tools/ui-library/quest-contract';
 import { settleHome } from '../visual/menu-entry';
+import { atRest } from '../support/rest';
 
 test('a tap on the row opens its help inside the row and a second one closes it, also with Enter; completed quests keep it', async ({ page }) => {
   await openQuest(page, 'quests-help-completed', '&verify=off');
@@ -147,7 +148,7 @@ for (const viewport of ['320x568', '1280x800']) {
       await week.press('ArrowLeft');
       await expect(today).toBeFocused();
       // The panel opens with a 200 ms lift and scale (#1116); measure the settled box.
-      await frame.locator('#cardwrap').evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
+      await atRest(frame.locator('#cardwrap'));
       const geometry = await close.evaluate(el => {
         const button = el.getBoundingClientRect();
         const panel = el.closest('.cardwrap')!.getBoundingClientRect();
@@ -488,6 +489,27 @@ for (const state of ['countdown-daily', 'countdown-daily-red', 'countdown-weekly
     await expect(page.locator('#diagnostics')).toHaveText('');
   });
 }
+
+// #3256, #3320: the card under the quests of the day and of the week.
+for (const period of ['', 'week-']) {
+  for (const phase of ['open', 'claimable', 'pending', 'credited', 'offline']) {
+    test(`quest ${period}bonus-${phase}: the card shows its phase`, async ({ page }) => {
+      await navigateCase(page, `quests-${period}bonus-${phase}`);
+      await expect(page.locator(`#expectations li[data-state="${period}bonus-${phase}"]`)).toHaveAttribute('data-status', 'pass');
+      await expect(page.locator('#diagnostics')).toHaveText('');
+    });
+  }
+}
+
+test('the bonus of the week counts on its tab until its claim', async ({ page }) => {
+  const frame = await openQuest(page, 'quests-week-bonus-claimable', '&verify=off&locale=en');
+  const tab = frame.locator('#goals-tab-weekly'), claim = frame.locator('.quest-sum [data-quest-claim]');
+  await expect(tab).toHaveAccessibleName('This week · 1 reward to claim');
+  await expect(claim).toHaveAccessibleName('Claim the bonus of 200 gold for all weekly quests');
+  await claim.click();
+  await expect(frame.locator('.quest-sum')).toHaveAttribute('data-bonus-status', 'credited');
+  await expect(tab).toHaveAccessibleName('This week');
+});
 
 // #1408 review: a pressed claim button leaves with its row; keyboard focus moves to the next claim button, and after the last one to
 // the close button of the quest card, never to the page body.

@@ -2,6 +2,7 @@ import { expect, test } from '../support/test';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { openCase } from './open-case';
+import { atRest } from '../support/rest';
 
 /**
  * Touch hit areas (#2014): under a coarse pointer every listed control reaches 44x44 px where its neighbours leave room.
@@ -56,8 +57,7 @@ for (const { cases, ...viewport } of VIEWPORTS) test.describe(`touch hit areas $
       'close X without its .x-label span').toEqual([]);
     expect(await page.evaluate(() => matchMedia('(pointer:coarse)').matches), 'coarse pointer').toBe(true);
     // Entry animations (the home rail flies in, scaled) move and shrink the boxes: measure the settled layout.
-    await page.evaluate(() => Promise.all(document.getAnimations()
-      .filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity)).map(a => a.finished.catch(() => undefined))));
+    await atRest(page);
     const items = await page.evaluate(async (listedSelector): Promise<Measured[]> => {
       const interactive = 'button,a[href],input,select,textarea,summary,[role=tab],[role=switch],[role=button]';
       const shown = (el: Element): boolean => {
