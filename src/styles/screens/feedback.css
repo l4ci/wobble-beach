@@ -22,8 +22,6 @@
 /* The game asks for a rating by itself (#3096): a card on a line of no height above the event and Again, so the row keeps its box, which the camera measures. */
 .ra-line{position:relative;flex:0 0 100%;height:0}
 .ra-card{position:absolute;z-index:2;left:50%;bottom:0;translate:-50%;box-sizing:border-box;width:min(520px,calc(100 * var(--vw) - 24px));padding:12px 14px 2px;border:var(--edge-w-card) solid var(--ink);border-radius:var(--card-corner);background:var(--panel-fill);box-shadow:0 12px 18px rgba(0,0,0,.2);text-align:center;animation:panel-fade .2s ease-out}
-/* The card stands over the figure, so its button to the wardrobe is away while the card asks (#3262). */
-#m-step1:has(.ra-card) #m-figure{visibility:hidden}
 .ra-card .section-head{margin:0 0 4px;text-align:center}
 /* `.home-quick button` draws the pills of the row; the faces look as in the form. */
 .ra-card button.fb-face{display:grid;gap:0;min-height:0;padding:6px 2px;border:var(--edge-w) solid transparent;border-radius:var(--card-corner);background:none;box-shadow:none;font:600 var(--text-small)/1.15 Fredoka,"Fredoka Fallback",sans-serif;white-space:normal}
@@ -35,5 +33,3 @@
 .has-sign .ra-card{width:328px;padding-inline:4px}.has-sign .ra-card button.fb-face{padding-inline:0;font-size:var(--text-smallest)}.has-sign .ra-card .fb-faces{gap:0}
 /* In a low window the signpost comes closer to the middle. */
 @media (max-height:700px){.has-sign .ra-card{translate:calc(-50% + 48px)}}
-/* The weekend medal stands where the card comes. */
-.home-quick:has(>.ra-line)>.weekend-bonus{visibility:hidden}

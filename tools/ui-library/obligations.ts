@@ -1,3 +1,4 @@
+import { HOME_THINGS } from '../../src/ui/home-arrangement';
 import { ICON_GLYPH_GROUPS } from '../../src/config/icon-groups.ts';
 export { ICON_GLYPH_GROUPS };
 import { COSMETICS, type CosmeticRecord } from '../../src/data/cosmetic-records.ts';
@@ -85,6 +86,7 @@ export const obligations: readonly Obligation[] = [
   ...['cap:gold', 'wizard:gold', 'crown:gold'].map(id => exclusion(`src/data/level-rewards.ts#registry:LEGACY_MILESTONE_LEVELS.${id}`, 'Historical ownership threshold read only by storage/save-sanity.ts and the server economy fence; it retains old hats without rendering a level or granting a new reward. The current item levels are shown by registry-items; storage/save-sanity and server economy-fence tests cover the original ownership bounds.')),
   exclusion('src/data/economy.ts#registry:BOT_FACTOR.*computed', 'Gold multiplier per bot level read by profile/economy.ts; the UI renders only the computed award totals of the game-over screen, never this table.'),
   exclusion('src/config/sky.ts#registry:SEASON_IDS.*computed', 'Joins HOLIDAY_IDS, THEME_WEEK_IDS and QUARTER_IDS for the wire and save codecs; the members of these lists are mapped one by one.'),
+  ...Object.keys(HOME_THINGS).map(id => exclusion(`src/ui/home-arrangement.ts#registry:HOME_THINGS.${id}`, 'What gives way on the home screen: selectors of parts whose own modules are mapped. It has no markup; tests/visual/home-things.spec.ts walks the combinations.')),
   ...Object.keys(THEME_WEEKS).map(year => exclusion(`src/data/theme-weeks.ts#registry:THEME_WEEKS.${year}`, 'Calendar row: the Mondays of the theme weeks of one year. It has no markup; tests/unit/data/theme-weeks.test.ts checks every row.')),
   // An open week is shown by `wardrobe-theme-week` (cases/wardrobe.decl.ts); a week draws nothing until its ball and sets are in the game (`OPEN_WEEKS`).
   ...THEME_WEEK_IDS.filter(id => !OPEN_WEEKS.includes(id)).flatMap(id => ['state:ThemeWeekId', 'registry:THEME_WEEK_IDS'].map(domain => exclusion(`src/config/sky.ts#${domain}.${id}`, 'Dated theme week that is not open yet (OPEN_WEEKS in data/theme-weeks.ts): activeSeasons never returns it, so no screen shows it. It swaps no scenery (tests/unit/fx/scenery-plan.test.ts).'))),

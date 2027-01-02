@@ -33,6 +33,7 @@ import { t } from '../../i18n';
 import { accountLine } from '../components/account-line';
 import { mountProfileMenu } from '../components/profile-menu';
 import { applyI18n } from '../i18n-dom';
+import { mayCome } from '../home-arrangement';
 import { createCodeLoader } from '../late-code';
 import { LOGO_CLICK_GOAL, LOGO_HTML, bindLogoSpin, createClickCounter } from '../components/logo';
 import { gameSounds } from '../../audio/game-sounds';
@@ -529,7 +530,7 @@ export function mountMainMenu(root: HTMLElement, ctx: MainMenuPorts): MainMenuHa
     const suffix = line ? ` · ${t(line.text)}` : '';
     pill.dataset.accountState = suffix;
     if (pill.dataset.label) pill.setAttribute('aria-label', pill.dataset.label + suffix);
-    const mayNudge = !covered && enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
+    const mayNudge = mayCome('hint') && enabled && !signedIn && f.accountNudges && !el.closest('[hidden], .hidden') && ctx.query.phase === 'menu' && ctx.query.menuMode === 'start';
     if (!mayNudge) dismissNudge();
     else if (nudge.hidden && ctx.accountNudge?.due) {
       nudge.hidden = false;
