@@ -4,7 +4,7 @@ import type { Obligation } from '../types.ts';
 /** Stable group position in the catalog; new groups can append without editing a registry. */
 export const order = 124;
 export const caseDecls = [
-  kase('touch-editor', 'upright', 'sideways', 'selected', 'no-space', 'cross'),
+  kase('touch-editor', 'upright', 'sideways', 'selected', 'crouch', 'no-space', 'cross'),
   kase('settings-arrange', 'ready', 'blocked'),
 ];
 export const decl = caseDeclaration(caseDecls);

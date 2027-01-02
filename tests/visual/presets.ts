@@ -49,8 +49,6 @@ function settings(mode: 'bot' | '2p' | 'bots' | 'tournament', ballChoice = 2, pu
     botColorChoice: 'Blau',
     muted: true,
     vibration: false,
-    touchFixed: false,
-    touchAutoHide: true,
     purist,
     fullscreenOffered: true, // ordinary scenarios model a returning device; fullscreen.spec.ts covers its first offer
     fx,

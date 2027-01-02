@@ -113,7 +113,7 @@ export interface ControlHintHandle {
   setCourtZoom(zoom: number): void;
   /** Touch variant of the jump (#131): with "stick" the hint also says stick up. */
   setTouchJump(mode: TouchJump): void;
-  /** Fixed touch controls: ghost graphics sit at the real anchors even with auto-hide. */
+  /** One person's controls are fixed: ghost graphics sit at the real anchors. */
   setTouchLayout(fixed: boolean): void;
 }
 

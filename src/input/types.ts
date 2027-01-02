@@ -46,8 +46,6 @@ export interface InputHost {
   env: DeviceEnv;
   /** Touch jump (#131): extra button or stick up; read live */
   touchJump(): TouchJump;
-  /** Touch layout (#344): fixed stick / auto-hide; read live */
-  touchLayout(): { fixed: boolean; autoHide: boolean };
   /** Own places of the controls on this device; absent: the standard places. */
   touchPlaces?(): TouchLayout;
   /** Device-wide tilt sensitivity, read live on every poll. */

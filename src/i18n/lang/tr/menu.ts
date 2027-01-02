@@ -164,8 +164,6 @@ export const trMenu = {
   "menu.help.touch.twoStick": "Sol yarı = P1, sağ yarı = P2: parmağı sürükle = koş, yukarı sürükle ya da hızlı dokun = zıpla",
   "menu.help.touch.two": "Sol yarı = P1, sağ yarı = P2: parmağı sürükle = koş · ikinci parmak ya da hızlı dokunuş = zıpla",
   "menu.help.touch.tilt": "Cihazı eğ = koş · Dokun = zıpla · Ayarlar'dan yeniden hizala",
-  "menu.help.touch.soloStick": "Ekranın herhangi bir yerine dokun ve sürükle = koş · yukarı sürükle = zıpla",
-  "menu.help.touch.solo": "Sol yarı: parmağı koy ve sürükle = çubuk · Sağ yarı: dokun = zıpla",
   'menu.help.touch.soloFixed': 'Çubuğu sürükle = koş · Zıplama düğmesine dokun = zıpla',
   'menu.help.touch.crossFixed': 'Yön tuşu: sol ve sağ ok = koş · yukarı ok = zıpla',
   "menu.help.keys": "{move} hareket, {jump} zıpla",

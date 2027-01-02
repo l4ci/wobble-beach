@@ -17,7 +17,7 @@ async function bootMatch(page: Page, orientation: typeof ORIENTATIONS[number], t
   await page.setViewportSize(orientation === 'portrait' ? { width: short, height: long } : { width: long, height: short });
   await seedPage(page, { preset: PRESETS.player, once: { storage: 'session', key: 'seeded' }, clear: true }, ({ mode }) => {
     const settings = JSON.parse(localStorage.getItem('bv.settings')!);
-    Object.assign(settings, { touchJump: mode, touchFixed: true, touchAutoHide: false });
+    Object.assign(settings, { touchJump: mode, touchAutoHide: false });
     localStorage.setItem('bv.settings', JSON.stringify(settings));
   }, { mode: touchJump });
   await page.clock.install();   // time still flows in real time; only the match countdown is skipped, on the page clock

@@ -62,7 +62,6 @@ export function buildInput(h: InputInputs): InputGroup {
     env: inputEnv,
     reactionsOn: () => visibleFeatures(S).reactions,
     touchJump: () => S.touchJump,
-    touchLayout: () => ({ fixed: S.touchFixed, autoHide: S.touchAutoHide }),
     touchPlaces: touchStore.load,
     tiltSensitivity: () => S.tiltSensitivity,
     bindings: () => S.bindings,

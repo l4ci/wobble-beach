@@ -11,6 +11,7 @@ import type { TouchEditorUi } from '../contracts/touch-editor';
 import { $ } from '../dom';
 import { applyI18n } from '../i18n-dom';
 import { reactionButtonIcon } from '../components/reaction-hint';
+import { CROUCH_ICON } from '../../input/moves';
 import { TOUCH_EDITOR_DEF } from './defs';
 import { CROSS_ART } from './touch-sticks';
 import { insertScreen, type ScreenHandle } from './types';
@@ -28,12 +29,12 @@ const KNOB_TRAVEL = 40;
 /** The copy of a control: its classes in the game, drawn. */
 function copyOf(c: TouchControl): string {
   const { css, look, drawnBy } = TOUCH_TABLE[c];
-  const content = { stick: '<div class="knob"></div>', cross: CROSS_ART, jump: '', crouch: '', react: reactionButtonIcon() }[c];
+  const content = { stick: '<div class="knob"></div>', cross: CROSS_ART, jump: '', crouch: CROUCH_ICON, react: reactionButtonIcon() }[c];
   return `<div class="te-c ${[...new Set([css, ...look, ...(drawnBy ? [drawnBy] : [])])].join(' ')}" data-te="${c}">${content}</div>`;
 }
 
 const html = (): string => `<section id="m-touch" hidden role="dialog" aria-labelledby="te-title">
-  <div class="te-layer">
+  <div class="te-layer touch-places">
     ${TOUCH_CONTROLS.map(copyOf).join('\n    ')}
     <div class="te-menu" aria-hidden="true">☰</div>
     <div id="te-tag" aria-hidden="true" hidden></div>
@@ -62,6 +63,8 @@ export interface TouchEditorPorts { touchEditor?: TouchEditorUi }
 export interface TouchEditorHandle extends ScreenHandle {
   /** Starts a draft from the saved places; `done` runs after Done or Cancel has closed the editor. */
   open(show: () => void, done: () => void): void;
+  /** Closes without saving, from Try as well; `done` runs. Nothing while the editor is closed. */
+  close(): void;
 }
 
 const copy = (layout: TouchLayout): TouchLayout => {
@@ -98,9 +101,8 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
   function draw(): void {
     const view = ctx.touchEditor?.view();
     if (!view) return;
-    shown = controlsIn({ cross: view.cross, crouch: view.crouch !== null, react: view.react });
-    if (copies.crouch.innerHTML !== (view.crouch ?? '')) copies.crouch.innerHTML = view.crouch ?? '';
-    el.classList.toggle('te-crouch', view.crouch !== null);
+    // Every control some mode may put up stands here, crouch included: the playtest brings it (#3326).
+    shown = controlsIn({ cross: view.cross, crouch: true, react: view.react });
     if (selected && !shown.includes(selected)) selected = null;
     const on = screen();
     for (const c of TOUCH_CONTROLS) {
@@ -122,11 +124,20 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
     $('te-tune').hidden = !selected;
     if (!selected) return;
     const box = copies[selected].getBoundingClientRect(), place = places()[selected];
-    tag.textContent = t(NAMES[selected]);
-    tag.style.left = `${box.left + box.width / 2}px`;
+    tag.textContent = selected === 'crouch' ? `${t(NAMES.crouch)} · ${t('screens.touchEditor.crouchModes')}` : t(NAMES[selected]);
+    // Over the control's middle, held inside the screen: the crouch name is long and may stand at an edge.
+    const half = tag.offsetWidth / 2;
+    tag.style.left = `${Math.max(half, Math.min(innerWidth - half, box.left + box.width / 2))}px`;
     // Above the control; below it at the top edge, where the tag would leave the screen.
     tag.classList.toggle('below', box.top < 30);
     tag.style.top = `${box.top < 30 ? box.bottom : box.top}px`;
+    // The tag covers no other control where there is room beside it: it moves off, away from that control.
+    for (const c of shown) {
+      const other = copies[c].getBoundingClientRect(), own = tag.getBoundingClientRect();
+      if (c === selected || own.right <= other.left || own.left >= other.right || own.bottom <= other.top || own.top >= other.bottom) continue;
+      const beside = other.left + other.width / 2 > box.left + box.width / 2 ? other.left - 4 - half : other.right + 4 + half;
+      tag.style.left = `${Math.max(half, Math.min(innerWidth - half, beside))}px`;
+    }
     for (const [input, value] of [[size, place?.s ?? 100], [visibility, place?.o ?? 100]] as const) {
       input.value = String(value);
       input.style.setProperty('--pct', `${(value - Number(input.min)) / (Number(input.max) - Number(input.min)) * 100}%`);
@@ -210,7 +221,7 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
     if (c === 'cross') {
       const at = centre(c);
       finger.cross = crossRead(e.clientX - at.x, e.clientY - at.y, (places()[c]?.s ?? 100) / 100, finger.cross);
-      for (const [name, on] of [['go-u', finger.cross.up], ['go-d', finger.cross.down && el.classList.contains('te-crouch')], ['go-l', finger.cross.left], ['go-r', finger.cross.right]] as const) node.classList.toggle(name, on);
+      for (const [name, on] of [['go-u', finger.cross.up], ['go-d', finger.cross.down], ['go-l', finger.cross.left], ['go-r', finger.cross.right]] as const) node.classList.toggle(name, on);
     } else if (c === 'stick') {
       const knob = node.querySelector<HTMLElement>('.knob')!;
       knob.style.translate = `${Math.max(-KNOB_TRAVEL, Math.min(KNOB_TRAVEL, e.clientX - finger.x))}px 0`;
@@ -318,6 +329,7 @@ export function mountTouchEditor(root: HTMLElement, ctx: TouchEditorPorts): Touc
   }
   return {
     el, def: TOUCH_EDITOR_DEF, render,
+    close() { if (!el.hidden) finish(false); },
     open(showScreen, then) {
       if (!ctx.touchEditor) return;
       draft = copy(ctx.touchEditor.load());

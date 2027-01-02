@@ -164,8 +164,6 @@ export const itMenu = {
   'menu.help.touch.twoStick': 'Metà sinistra = P1, destra = P2: trascina un dito = corri, trascina in su o tocca brevemente = salta',
   'menu.help.touch.two': 'Metà sinistra = P1, destra = P2: trascina un dito = corri · secondo dito o tocco breve = salta',
   'menu.help.touch.tilt': 'Inclina il dispositivo = corri · Tocca = salta · Ricalibra nelle Impostazioni',
-  'menu.help.touch.soloStick': 'Ovunque sullo schermo: tocca e trascina = corri · trascina in su = salta',
-  'menu.help.touch.solo': 'Metà sinistra: tocca e trascina = stick · Metà destra: tocca = salta',
   'menu.help.touch.soloFixed': 'Trascina lo stick = corri · Tocca il pulsante salto = salta',
   'menu.help.touch.crossFixed': 'Croce: frecce sinistra e destra = corri · freccia su = salta',
   'menu.help.keys': '{move} muovi, {jump} salta',

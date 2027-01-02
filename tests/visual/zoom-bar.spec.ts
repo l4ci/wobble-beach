@@ -225,3 +225,12 @@ test('a mouse drag acts on the same field position at Default and at 50% @deskto
   expect(base).toBeGreaterThan(200);
   expect(low).toBeCloseTo(base, 6);
 });
+
+// The bar has no address of its own: Back lands on the address of the Settings under it (#3326).
+test('one system Back returns from the zoom bar to the Settings @desktop', async ({ page }) => {
+  await boot(page);
+  await openSettings(page, 'display');
+  await openZoomFromSettings(page);
+  await page.goBack();
+  await expectBackInSettings(page);
+});
