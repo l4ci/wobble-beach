@@ -48,7 +48,7 @@
   #m-account-nudge:focus-visible{outline:3px solid var(--o);outline-offset:5px}
 
   /* Lobby home (#1126, #3080): one top row, the player's wobble on the canvas, the event and Again, the bottom bar with PLAY. */
-  #m-step1,#m-sub{--nav-h:72px;--go-w:98px;--go-h:58px;--go-gap:10px;--gear:calc(var(--ctl-h) + 8px);--home-edge:max(12px,var(--safe-area-left));--home-top:max(12px,var(--safe-area-top))}
+  #m-step1,#m-sub{--nav-h:72px;--nav-tuck:12px;--nav-safe:max(0px,calc(var(--safe-area-bottom) - var(--nav-tuck)));--go-w:98px;--go-h:58px;--go-gap:10px;--gear:calc(var(--ctl-h) + 8px);--home-edge:max(12px,var(--safe-area-left));--home-top:max(12px,var(--safe-area-top))}
   .home-top{position:absolute;left:var(--home-edge);right:max(12px,var(--safe-area-right));top:var(--home-top);display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
   .home-top>*{pointer-events:auto}
   .home-top .pfpill-wrap{position:relative;display:flex;min-width:0;flex:0 1 auto}
@@ -140,7 +140,7 @@
      and its buttons stand on its bottom edge: one line or two, the wobble and the beach behind the cards stay in place. `--row-h` is the room above the
      buttons' old bottom edge, `--row-drop` how much lower the buttons stand now. In width it hugs the buttons. */
   /* `min-width`: the row keeps its box without a button (#3083); the camera and the weekend medal stand on it. */
-  .home-quick{--row-h:90px;--row-drop:4px;min-width:1px;height:calc(var(--row-h) + var(--row-drop));position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));width:fit-content;margin:0 auto;bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 22px);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;align-content:flex-end;justify-content:center}
+  .home-quick{--row-h:90px;--row-drop:4px;min-width:1px;height:calc(var(--row-h) + var(--row-drop));position:absolute;left:max(12px,var(--safe-area-left));right:max(12px,var(--safe-area-right));width:fit-content;margin:0 auto;bottom:calc(var(--nav-h) + var(--nav-safe) + 22px);display:flex;flex-wrap:wrap;gap:10px 8px;align-items:center;align-content:flex-end;justify-content:center}
   .home-quick button{box-sizing:border-box;min-height:40px;max-width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 13px 0 9px;border:3px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);font:700 14px/1.1 Fredoka,"Fredoka Fallback",sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .08s,box-shadow .08s,background .12s}
   .home-quick button[hidden]{display:none}
   .again .dock-icon{width:20px;height:20px;flex:none}
@@ -163,7 +163,9 @@
   /* Bottom bar: entries left and right of a raised Play. A hidden entry leaves no gap: the rest moves up to Play, which stays centred. */
   /* The iPhone Duo reports its bar at the top right as a right safe area over the full height (#3235); the bottom rows lie below that bar. */
   @media (orientation:portrait){.home-nav,.home-quick{--safe-area-right:0px}}
-  .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + var(--safe-area-bottom));box-sizing:border-box;padding:0 max(4px,var(--safe-area-right)) var(--safe-area-bottom) max(4px,var(--safe-area-left));display:grid;grid-template-columns:1fr calc(var(--go-w) + var(--go-gap)) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
+  /* The free area at the lower edge (the system's home indicator) is kept once. A bar on the edge lets the air under its names
+     (--nav-tuck) lie in it: the names stay above it and the bar is no higher than needed (#3315). */
+  .home-nav{position:absolute;left:0;right:0;bottom:0;height:calc(var(--nav-h) + var(--nav-safe));box-sizing:border-box;padding:0 max(4px,var(--safe-area-right)) var(--nav-safe) max(4px,var(--safe-area-left));display:grid;grid-template-columns:1fr calc(var(--go-w) + var(--go-gap)) 1fr;grid-template-rows:minmax(0,1fr);align-items:center;
     background:radial-gradient(rgba(120,85,30,.14) 1px,transparent 1.6px) 0 0/13px 11px,linear-gradient(var(--panel-fill),var(--panel-shade));border-top:4px solid var(--ink)}
   .home-nav-side{display:flex;align-items:center;min-width:0}
   .home-nav-side:first-child{grid-column:1;justify-content:flex-end}
@@ -187,10 +189,10 @@
   @media (min-width:601px){.home-quick{--row-h:40px}}
   @media (min-width:601px),(orientation:landscape){.home-quick{gap:10px 12px}.home-quick button{font-size:15px;padding-right:16px}}
   @media (min-width:901px) and (min-height:501px){
-    #m-step1,#m-sub{--nav-h:80px;--go-w:138px;--go-h:70px;--go-gap:20px}
-    .home-nav{--entry-w:100px;left:calc(50% + (var(--safe-area-left) - var(--safe-area-right))/2 + (var(--dock-right,2) - var(--dock-left,2))*var(--entry-w)/2);right:auto;width:max-content;padding:0 10px var(--safe-area-bottom);transform:translateX(-50%);
+    #m-step1,#m-sub{--nav-h:80px;--nav-tuck:0px;--go-w:138px;--go-h:70px;--go-gap:20px}
+    .home-nav{--entry-w:100px;height:var(--nav-h);left:calc(50% + (var(--safe-area-left) - var(--safe-area-right))/2 + (var(--dock-right,2) - var(--dock-left,2))*var(--entry-w)/2);right:auto;width:max-content;padding:0 10px;transform:translateX(-50%);
       grid-template-columns:calc(var(--dock-left,2)*var(--entry-w)) calc(var(--go-w) + var(--go-gap)) calc(var(--dock-right,2)*var(--entry-w));bottom:max(24px,var(--safe-area-bottom));border:4px solid var(--ink);border-radius:24px;box-shadow:0 8px 0 var(--ink),0 22px 30px rgba(0,0,0,.3)}
-    .home-quick{bottom:calc(var(--nav-h) + max(24px,var(--safe-area-bottom)) + var(--safe-area-bottom) + 24px);--row-drop:12px}
+    .home-quick{bottom:calc(var(--nav-h) + max(24px,var(--safe-area-bottom)) + 24px);--row-drop:12px}
     .home-nav-side>button{font-size:14px;flex-basis:96px}
     .home-nav-side>button .dock-icon{width:30px;height:30px}
     .home-nav .home-go{font-size:30px;margin-bottom:8px;border-radius:26px}
@@ -199,10 +201,10 @@
      The transparent border keeps the place of both. */
   .home-nav.bare{background:none;border-color:transparent;box-shadow:none}
   /* Compact bottom bar on short landscape screens, including the Duo browser's 871x553 (#1560) and home-screen 867x669 (#1611).
-     Keep its native bottom inset; only the content band shrinks, just as on a landscape phone. */
+     Keep its native bottom inset; only the content band shrinks, just as on a landscape phone. Less air under the names, so less tuck. */
   @media (max-height:500px), (max-width:900px) and (max-height:700px) and (orientation:landscape){
-    #m-step1,#m-sub{--nav-h:56px;--go-w:106px;--go-h:48px;--go-gap:24px}
-    .home-quick{bottom:calc(var(--nav-h) + max(0px,var(--safe-area-bottom)) + 16px);--row-drop:2px}
+    #m-step1,#m-sub{--nav-h:56px;--nav-tuck:6px;--go-w:106px;--go-h:48px;--go-gap:24px}
+    .home-quick{bottom:calc(var(--nav-h) + var(--nav-safe) + 16px);--row-drop:2px}
     .home-nav-side>button{height:42px;gap:3px}
     .home-nav-side>button .dock-icon{width:21px;height:21px}
     .home-nav .home-go{margin-bottom:7px;border-radius:20px}

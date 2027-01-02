@@ -59,9 +59,10 @@ async function openWeekend(page: Page, width: number, height: number): Promise<L
   return medal;
 }
 
-// #2992 AC-1: the medal and its place. `side` is the design's place: at the right edge on an upright phone, right of the wobble elsewhere.
-for (const [width, height, side] of [[390, 844, 'edge'], [320, 568, 'edge'], [844, 390, 'wobble'], [1280, 800, 'wobble']] as const) {
-  test(`Weekend medal at ${width}x${height}: factor, star, coin and ribbon beside the wobble @desktop`, async ({ page }) => {
+// #2992 AC-1: the medal and its place. `side` is the design's place: right of the wobble, and on an upright phone at the right edge,
+// over the pencil (`sky`) where there is room for that (#3308).
+for (const [width, height, side] of [[390, 844, 'sky'], [320, 568, 'edge'], [844, 390, 'wobble'], [1280, 800, 'wobble']] as const) {
+  test(`Weekend medal at ${width}x${height}: factor, star, coin and ribbon in its place @desktop`, async ({ page }) => {
     const medal = await openWeekend(page, width, height);
     await finishAnimations(page);
     await expect(medal.locator('.wk-burst')).toBeVisible();
@@ -74,9 +75,10 @@ for (const [width, height, side] of [[390, 844, 'edge'], [320, 568, 'edge'], [84
     });
     expect(Math.min(place.width, place.height), 'touch area').toBeGreaterThanOrEqual(44);
     expect(place.above, 'above the quick row').toBeGreaterThanOrEqual(0);
-    expect(place.above).toBeLessThanOrEqual(10);
+    if (side === 'sky') expect(await medal.evaluate(el => document.querySelector('#m-figure>span')!.getBoundingClientRect().top - el.getBoundingClientRect().bottom), 'over the pencil').toBeGreaterThanOrEqual(0);
+    else expect(place.above).toBeLessThanOrEqual(10);
     expect(place.ribbonRight, 'the ribbon is on the screen').toBeGreaterThanOrEqual(0);
-    if (side === 'edge') { expect(place.right).toBeGreaterThanOrEqual(8); expect(place.right).toBeLessThanOrEqual(24); }
+    if (side !== 'wobble') { expect(place.right).toBeGreaterThanOrEqual(8); expect(place.right).toBeLessThanOrEqual(24); }
     else { expect(place.left, 'right of the wobble').toBeGreaterThanOrEqual(55); expect(place.left).toBeLessThanOrEqual(110); }
   });
 }
