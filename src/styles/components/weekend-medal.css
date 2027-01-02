@@ -21,10 +21,10 @@
 .wk-shine::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg);animation:wk-shine 6s ease-in-out infinite}
 @keyframes wk-shine{0%,78%{left:-60%}96%,100%{left:130%}}
 
-/* Home: beside the wobble and its pencil, wherever the window puts them (#3308). app/home-figure.ts gives the edge of the
-   figure and the largest scale that still fits the window; without a scene the medal stands beside the middle, inside the window. The 10 px keep the
+/* Home: beside the wobble and its pencil, and on an upright phone above them at the right edge, wherever the window puts
+   them (#3308). app/home-figure.ts gives the place and the largest scale; without a scene the medal stands beside the middle, inside the window. The 10 px keep the
    ribbon ends off the figure. `--wk-edge` counts from the middle of the row. */
-.home-quick > button.weekend-bonus{right:auto;left:calc(50% + var(--wk-edge,min(54px,50 * var(--vw) - 130px)) + 10px);bottom:calc(100% + 6px);
+.home-quick > button.weekend-bonus{right:auto;left:calc(50% + var(--wk-edge,min(54px,50 * var(--vw) - 130px)) + 10px);bottom:calc(100% + var(--wk-bottom,6px));
   scale:min(1,var(--wk-max,1));transform-origin:0 100%}
 @media (min-width:601px) and (max-height:500px){.home-quick > button.weekend-bonus{bottom:calc(100% + 2px)}}
 /* A large window and an upright tablet have room for a larger medal. */

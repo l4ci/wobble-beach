@@ -22,6 +22,10 @@ const SHAPES = [
   { name: 'small desktop', width: 1000, height: 620, insets: [0, 0, 0, 0] },
   { name: 'laptop', width: 1366, height: 768, insets: [0, 0, 0, 0] },
   { name: 'small phone upright', width: 360, height: 640, insets: [0, 0, 0, 0] },
+  // No sky over the pencil and no room beside the wobble: the medal keeps the right edge and its size, and overlaps both a little.
+  { name: 'lowest phone upright', width: 320, height: 568, insets: [0, 0, 0, 0], crowded: true },
+  { name: 'short phone upright', width: 375, height: 667, insets: [0, 0, 0, 0] },
+  { name: 'large phone upright', width: 430, height: 932, insets: [47, 0, 34, 0] },
 ] as const;
 /** A Saturday in a theme week: the medal and the flag are there. */
 const NOW = new Date('2027-04-24T12:00:00Z');
@@ -91,6 +95,15 @@ async function look(page: Page, on: readonly string[], at: Record<string, string
     // #3308: the medal, its ribbon ends included, keeps off the widest outfit and the pencil, and stays in the window.
     const clash: string[] = [], medal = document.querySelector('.weekend-bonus')!;
     if (drawn(medal)) {
+      // On an upright phone it keeps about its size and stays off the logo, its line, the flag and the row's icons.
+      const size = medal.getBoundingClientRect();
+      if (innerHeight > innerWidth && innerWidth <= 430 && size.width < 88) clash.push(`medal small: ${Math.round(size.width)}`);
+      for (const other of document.querySelectorAll('#m-brand .logo .w, #m-brand .menu-subtitle, #m-week, #app-controls button')) {
+        if (!drawn(other)) continue;
+        const range = document.createRange(); range.selectNodeContents(other);
+        const o = other.matches('.menu-subtitle, .w') ? range.getBoundingClientRect() : other.getBoundingClientRect();
+        if (o.left < size.right && size.left < o.right && o.top < size.bottom && size.top < o.bottom) clash.push(`medal on ${other.id || other.className}`);
+      }
       const box = (el: Element) => el.getBoundingClientRect(), ribbon = box(medal.querySelector('.wk-ribbon')!), burst = box(medal.querySelector('.wk-burst')!);
       const end = 8.5 * ribbon.height / 24, parts = [burst, new DOMRect(ribbon.left - end, ribbon.top, ribbon.width + 2 * end, ribbon.height)];
       const figure = box(document.getElementById('m-figure')!), middle = (figure.left + figure.right) / 2, half = figure.width * reach;
@@ -114,7 +127,8 @@ for (const shape of SHAPES) test.describe(shape.name, () => {
     await openHome(page, shape);
     const wrong: Record<string, unknown> = {};
     for (const on of COMBINATIONS) {
-      const { shown, ...faults } = await look(page, on, AT), sign = shown.includes('sign');
+      const { shown, clash, ...rest } = await look(page, on, AT), sign = shown.includes('sign');
+      const faults = { ...rest, clash: 'crowded' in shape ? clash.filter(c => c !== 'medal on wobble' && c !== 'medal on pencil') : clash };
       const there = (cause: string) => cause === 'sign' ? sign : (on as readonly string[]).includes(cause);
       const expected = [...on, 'figure', 'event'].filter(thing => ![...causes(thing as HomeThing, 'goes'), ...causes(thing as HomeThing, 'hides')].some(there) && !(['medal', 'ratingCard', 'event'].includes(thing) && there('panel')));
       const missing = expected.filter(thing => !shown.includes(thing)), extra = shown.filter(thing => [...TOGGLED, 'figure', 'event'].includes(thing as HomeThing) && !expected.includes(thing));
