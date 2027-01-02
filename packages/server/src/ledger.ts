@@ -168,8 +168,8 @@ export function bookingsOf(t: StoredTicket, result: VerifiedResult, balanceOf: (
 
 /** Books a settled ticket inside the store's write (the ticket's transaction); a fault is reported, never thrown (shadow). */
 export interface LedgerBooker {
-  /** The open epoch for closing policy; absent when the booker has no cutover. */
-  openedAt?(): number | null;
+  /** The open epoch for closing policy; null while the economy has not opened. */
+  openedAt(): number | null;
   book(t: StoredTicket, result: VerifiedResult, at: number, idle: readonly [boolean, boolean] | null, held?: HeldSeats | null, preopen?: boolean): void;
 }
 

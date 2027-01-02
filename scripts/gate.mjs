@@ -13,7 +13,9 @@
 // test ids parsed from the step logs, the drifted pixel compares (`DRIFT` lines of the visual log), wall time, `--changed`/`--jobs`, load. The scratch tree and its logs are gone after a merge run; the history
 // stays. Read it with `pnpm gate:history`. A failing history write only prints a warning.
 // One step at a time (`--serial`, or no room for the parallel ports), the steps run shortest first as far as their needs allow,
-// visual last (`serialOrder`), so a short suite fails within minutes. A failed step stops the start of further steps either way.
+// visual last (`serialOrder`), so a short suite fails within minutes. A failed step stops no other one: every step whose needs passed
+// runs, here and on the second machine, and the gate ends red. The summary and the history (`notRun`) name each step that did not run
+// and why (`scheduleGate` in scripts/gate-lib.mjs).
 // `--remote` runs a part of the browser tests on a second machine at the same time (docs/development.md, "A second machine"): scripts/gate-split.mjs says
 // which tests, scripts/gate-remote.mjs runs them there. Steps the second machine does not finish run here. At the end every suite's tests are compared
 // with its full list, and a test that ran on neither or on both machines makes the gate red.
@@ -23,7 +25,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFi
 import { connect } from 'node:net';
 import { cpus, loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { selectSteps, STEPS, GATE_STEPS, gateGroups, portPlan, serialOrder, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
+import { selectSteps, STEPS, GATE_STEPS, gateGroups, portPlan, serialOrder, scheduleGate, summaryLines, historyRecord, parseDrift, driftSummaryLines } from './gate-lib.mjs';
 import { changedFiles } from './affected-specs-files.mjs';
 import { keepFolder } from './gate-keep.mjs';
 import { listTests, loadSettings, settingsPath, startRemote } from './gate-remote.mjs';
@@ -57,7 +59,7 @@ const ports = jobs > 1 ? portPlan(process.env) : null;
 // Parallel runs need their own ports. Without room for them, run one step at a time on the suites' defaults.
 const concurrency = ports ? jobs : 1;
 
-/** Groups run their commands in order; a group starts when its dependencies have passed. The steps are defined in GATE_STEPS (gate-lib.mjs). */
+/** Groups run their commands in order; `scheduleGate` says when each one starts. The steps are defined in GATE_STEPS (gate-lib.mjs). */
 let groups = gateGroups(steps, script, ports);
 
 const logDir = `${root}/tests/visual/__out__/gate`;
@@ -90,7 +92,7 @@ const order = concurrency === 1 ? serialOrder(groups) : groups;
 
 console.log(`gate: ${reason}`);
 console.log(`gate: steps ${steps.join(', ')}; ${concurrency} at a time${concurrency === 1 ? ', shortest first' : ''}${ports ? `; ports from ${ports.base}` : ''}`);
-for (const g of order) console.log(`  ${g.name}${g.away ? ` [on ${machine}, ${two.parts[g.suite].remote.length} tests]` : ''}${g.needs.length ? ` (after ${g.needs.join(', ')})` : ''}: ${g.commands.join('  &&  ')}${Object.keys(g.env).length ? `   [${Object.entries(g.env).map(([k, v]) => `${k}=${v}`).join(' ')}]` : ''}`);
+for (const g of order) console.log(`  ${g.name}${g.away ? ` [on ${machine}, ${two.parts[g.suite].remote.length} tests]` : ''}${g.needs.length + g.after.length ? ` (after ${[...g.needs, ...g.after].join(', ')})` : ''}: ${g.commands.join('  &&  ')}${Object.keys(g.env).length ? `   [${Object.entries(g.env).map(([k, v]) => `${k}=${v}`).join(' ')}]` : ''}`);
 if (flag('--plan')) process.exit(0);
 
 const busy = port => new Promise(resolve => {
@@ -138,7 +140,7 @@ let failed = false;
 const report = result => {
   done.set(result.group.name, result);
   console.log(`${result.ok ? '+' : 'x'} ${result.group.name} ${result.ok ? 'passed' : `FAILED (${result.failed})`} in ${fmt(result.ms)}${result.machine ? ` on ${result.machine}` : ''}`);
-  if (!result.ok) { failed = true; far?.finish(); }
+  if (!result.ok) failed = true;
 };
 
 /** The steps on the second machine, by name. One that comes back `lost` turns into a step of this machine. */
@@ -158,7 +160,9 @@ for (const g of wentAway) {
     if (result.lost) {
       g.away = false;
       if (result.log) writeFileSync(`${logDir}/${g.name}-${machine}.log`, result.log);
-      console.log(`! ${g.name} did not finish on ${machine}: ${result.lost}${failed ? '' : '; it runs on this machine'}`);
+      g.lost = `${machine}: ${result.lost}`;
+      const blocked = scheduleGate({ groups: order, results: done, running, concurrency }).notRun.has(g.name);
+      console.log(`! ${g.name} did not finish on ${machine}: ${result.lost}${blocked ? '' : '; it runs on this machine'}`);
       return;
     }
     const logPath = `${logDir}/${g.name}.log`;
@@ -167,19 +171,17 @@ for (const g of wentAway) {
     report({ group: g, ok: result.code === 0, code: result.code, ms: result.ms, logPath, failed: g.commands.at(-1), machine });
   }));
 }
-const ready = g => !g.away && !done.has(g.name) && !running.has(g.name) && g.needs.every(n => done.get(n)?.ok);
-while (done.size < groups.length) {
-  while (!failed && running.size < concurrency) {
-    const g = order.find(ready);
-    if (!g) break;
+let next;
+while (!(next = scheduleGate({ groups: order, results: done, running, concurrency })).finished) {
+  for (const g of next.start) {
     running.set(g.name, runGroup(g).then(result => {
       running.delete(g.name);
       report(result);
     }));
   }
-  if (!running.size && !away.size) break;
   await Promise.race([...running.values(), ...away.values()]);
 }
+const { notRun } = next;
 await far?.ended;
 
 // Every test of a split suite must have run once. A suite with a red or missing step is red already and has tests that did not run.
@@ -198,7 +200,7 @@ console.log('\ngate summary');
 if (two?.full) console.log(`  tree ${identity.tree}${[...done.values()].some(r => r.machine) ? ' on both machines' : ''}`);
 for (const g of groups) {
   const r = done.get(g.name);
-  if (!r) { console.log(`  ${g.name}: not run`); continue; }
+  if (!r) { console.log(`  ${g.name}: not run (${notRun.get(g.name)})`); continue; }
   console.log(`  ${g.name}: ${r.ok ? 'passed' : 'FAILED'} in ${fmt(r.ms)}${two?.full ? ` on ${r.machine ?? 'this machine'}` : ''}`);
   for (const line of summaryLines(readFileSync(r.logPath, 'utf8'))) console.log(`      ${line}`);
 }
@@ -224,11 +226,11 @@ if (failed) {
 try {
   const file = historyPath(root);
   const record = historyRecord({
-    time: new Date().toISOString(), ...identity, steps, wallMs: Date.now() - gateStarted, changed: flag('--changed'), jobs: concurrency,
+    time: new Date().toISOString(), ...identity, steps, notRun, wallMs: Date.now() - gateStarted, changed: flag('--changed'), jobs: concurrency,
     load1: loadavg()[0], cpus: cpus().length,
     groups: groups.filter(g => done.has(g.name)).map(g => { const r = done.get(g.name); return { name: g.name, ok: r.ok, code: r.code, ms: r.ms, machine: r.machine, log: readFileSync(r.logPath, 'utf8') }; }),
   });
   const warning = appendHistory(file, { ...record, ok: record.ok && !failed }); // the checks after the steps count too
   console.log(warning ?? `gate: history appended to ${file}`);
 } catch (error) { console.log(`gate: could not write the history (${error.message})`); }
-process.exit(failed || done.size < groups.length ? 1 : 0);
+process.exit(failed || notRun.size ? 1 : 0);

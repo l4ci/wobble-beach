@@ -415,6 +415,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
 
     // A statement timeout (57014) while the settlement waits for a rating row must fail the settlement: the ticket stays open
     // and its retry settles and rates it once (the lock order of #1351/#1379).
+    // PostgreSQL only: memory has no statement timeout and no rollback.
     it.runIf(!!timeout)('does not settle a ranked ticket whose rating update a statement timeout cancelled; the retry rates it once', async () => {
       const f = await timeout!.make(), m = f.store.matches, b = await ranked(f, 'rt1');
       await m.commit(f.proof, f.device, 'rt1', input(1, ok('rt1', 'online')));
@@ -429,6 +430,7 @@ export function ratingContract(name: string, make: () => Promise<Harness>, poiso
       expect(await ratingOf(f, b)).toEqual({ rating: 980, games: 1 });
     });
 
+    // PostgreSQL only: memory has no statement timeout and no COMMIT.
     it.runIf(!!timeout)('relay 1: a closing that rates nothing is logged once, after COMMIT: a rolled-back settlement logs nothing', async () => {
       const lines: string[] = [];
       vi.spyOn(console, 'info').mockImplementation((line: unknown) => { lines.push(String(line)); });

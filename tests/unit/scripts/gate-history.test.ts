@@ -88,6 +88,19 @@ describe('historyRecord', () => {
   });
 });
 
+describe('a step that did not run', () => {
+  it('stands in the record with its reason, makes it red, and the report counts it', () => {
+    const rec = historyRecord({
+      time: 't', sha: 's', branch: 'b', steps: ['check'], groups: [{ name: 'check', ok: true, ms: 1, log: '' }],
+      notRun: new Map([['visual', 'needs build-dist, which failed']]), wallMs: 1, changed: false, jobs: 1, load1: 0, cpus: 1,
+    });
+    expect(rec).toMatchObject({ ok: false, notRun: { visual: 'needs build-dist, which failed' } });
+    const report = aggregateHistory([rec]);
+    expect(report).toMatchObject({ stepRed: {}, stepNotRun: { visual: 1 } });
+    expect(historyReportLines(report)).toContain('runs without a step (not run): visual 1');
+  });
+});
+
 describe('aggregateHistory', () => {
   const history = parseHistory(fx('history.jsonl'));
 

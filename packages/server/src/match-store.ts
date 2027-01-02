@@ -678,14 +678,20 @@ export interface MemoryMatches extends MatchStore {
   seed(ticket: StoredTicket): void;
 }
 
+/** What the memory store applies on a closing, one per `ClosingEffect` of `ticketClosing`; all required, as PostgreSQL applies all of them. */
+export interface MemoryClosingEffects {
+  ledger: LedgerBooker; ratings: RatingBooker; endings: EndingCounter; quests: QuestCreditor; progress: ProgressCreditor; career: CareerBooker;
+  referral: (accountIds: readonly string[], at: number) => void;
+}
+
 /** In-memory twin of `pgMatchStore`; `guard` runs the account-save store's session, device and fence checks before the operation. */
 export function memoryMatchStore(
   guard: MemoryAccountGuard,
-  collectionOf: (accountId: string) => AccountCollection | undefined = () => undefined,
-  effects: { ledger?: LedgerBooker; ratings?: RatingBooker; endings?: EndingCounter; quests?: QuestCreditor; progress?: ProgressCreditor; career?: CareerBooker; referral?: (accountIds: readonly string[], at: number) => void } = {},
-  brackets: Pick<BracketBook, 'get' | 'addTicket'> | null = null,
+  collectionOf: (accountId: string) => AccountCollection | undefined,
+  effects: MemoryClosingEffects,
+  brackets: Pick<BracketBook, 'get' | 'addTicket'>,
   /** The deletion fence (#1665): the account is inside a pending deletion; the sweep leaves its tickets open. */
-  fenced: (accountId: string) => boolean = () => false,
+  fenced: (accountId: string) => boolean,
 ): MemoryMatches {
   const tickets = new Map<string, StoredTicket>(), failures = sweepFailures();
   /** The opponents of (account, profile)'s verified career wins; `earned`: only those that were the next opponent at issue (#1725). */
@@ -708,20 +714,20 @@ export function memoryMatchStore(
    * seat's (#1496).
    */
   const write = (t: StoredTicket, patch: TicketPatch, now: number, lim: EndingLimits, idle: [boolean, boolean] | null = null): void => {
-    const closing = ticketClosing(t, patch, lim, effects.ledger?.openedAt?.() ?? null), at = patch.closedAt ?? now;
-    const count = closing.ending ? effects.endings?.count(t, closing.ending) : null;
+    const closing = ticketClosing(t, patch, lim, effects.ledger.openedAt()), at = patch.closedAt ?? now;
+    const count = closing.ending ? effects.endings.count(t, closing.ending) : null;
     for (const effect of closing.effects(count?.pair ?? null)) {
       switch (effect.kind) {
-        case 'rate': effects.ratings?.rate(t, effect.result, at); break;
-        case 'hold': effects.ratings?.hold(t, at); break;
+        case 'rate': effects.ratings.rate(t, effect.result, at); break;
+        case 'hold': effects.ratings.hold(t, at); break;
         case 'write-ticket': count?.commit(); applyPatch(t, patch); break;
         case 'log': logRatingSkip(t, effect.why); break;
-        case 'book': effects.ledger?.book(t, effect.result, at, idle, effect.held, effect.preopen); break;
-        case 'quests': effects.quests?.credit(t, effect.result, at, effect.held); break;
-        case 'progress': effects.progress?.credit(t, effect.result, at, idle, gaps, effect.held); break;
-        case 'career': if (t.accountId !== null && t.profileId !== null) effects.career?.book(t.accountId, t.profileId, careerWins(t.accountId, t.profileId, true), at); break;
+        case 'book': effects.ledger.book(t, effect.result, at, idle, effect.held, effect.preopen); break;
+        case 'quests': effects.quests.credit(t, effect.result, at, effect.held); break;
+        case 'progress': effects.progress.credit(t, effect.result, at, idle, gaps, effect.held); break;
+        case 'career': if (t.accountId !== null && t.profileId !== null) effects.career.book(t.accountId, t.profileId, careerWins(t.accountId, t.profileId, true), at); break;
         // After the settlement, never part of it: a fault leaves the closing as it is (PostgreSQL's after-commit step).
-        case 'referral': try { effects.referral?.(effect.accounts, at); } catch (e) { console.error(`referral payout failed: ${e instanceof Error ? e.name : 'unknown'}`); } break;
+        case 'referral': try { effects.referral(effect.accounts, at); } catch (e) { console.error(`referral payout failed: ${e instanceof Error ? e.name : 'unknown'}`); } break;
       }
     }
   };
@@ -736,7 +742,7 @@ export function memoryMatchStore(
       && ((u.accountId === accountId && u.profileId === profileId) || (u.opponentAccountId === accountId && u.opponentProfileId === profileId))
       ? [{ startedAt: u.startedAt, ms: playMs(u.result.ticks, u.rules) }] : []);
   const issueIn = (accountId: string, t: NewTicket, maxOpen: number, guest?: IssueGuest): IssueResult => {
-    const collection = collectionOf(accountId), bracket = t.bracketId ? brackets?.get(t.bracketId) : undefined;
+    const collection = collectionOf(accountId), bracket = t.bracketId ? brackets.get(t.bracketId) : undefined;
     let open = 0;
     for (const row of tickets.values()) if (row.accountId === accountId && row.status === 'open' && row.expiresAt > t.issuedAt && sameCap(row.mode, t.mode)) open++;
     const profiles: readonly (readonly [string, string | null])[] = [[accountId, t.profileId], guest ? [guest.accountId, guest.profileId] : [accountId, t.localSeat?.profileId ?? null]];
@@ -749,7 +755,7 @@ export function memoryMatchStore(
     if (admitted.kind !== 'ok') return admitted;
     const row = issuedRow(accountId, t, admitted.career, guest);
     tickets.set(row.id, copyTicket(row));
-    if (t.bracketId) brackets?.addTicket(t.bracketId, row.id);
+    if (t.bracketId) brackets.addTicket(t.bracketId, row.id);
     return { kind: 'ok', ticket: copyTicket(row) };
   };
   return {

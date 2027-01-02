@@ -120,12 +120,12 @@ describe('a gate on two machines', () => {
     expect(visual.env).toEqual({ WB_TEST_LIST: '/out/visual.list', WB_RAN_TESTS: '/out/visual.jsonl' });
   });
 
-  it('lets a returned part wait for the steps on its ports, and no step wait for a part that is away', () => {
+  it('lets a returned part start after the steps on its ports are over, and no step wait for a part that is away', () => {
     const groups = twoMachineGroups(gateGroups(names, script, null), parts, files);
-    const needs = (name: string) => groups.find(g => g.name === name)!.needs;
-    expect(needs('visual-away')).toEqual(['build-dist', 'build-cloud', 'visual']);
-    expect(needs('deploy')).toEqual(['build-dist']);
-    expect(needs('accounts-away')).toEqual(['deploy']);
+    const waits = (name: string) => { const { needs, after } = groups.find(g => g.name === name)!; return { needs, after }; };
+    expect(waits('visual-away')).toEqual({ needs: ['build-dist', 'build-cloud'], after: ['visual'] });
+    expect(waits('deploy')).toEqual({ needs: ['build-dist'], after: [] });
+    expect(waits('accounts-away')).toEqual({ needs: [], after: ['deploy'] });
     expect(serialOrder(groups).map(g => g.name).slice(-2).sort()).toEqual(['accounts-away', 'visual-away']);
   });
 
