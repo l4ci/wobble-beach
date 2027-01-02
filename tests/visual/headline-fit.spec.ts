@@ -4,7 +4,7 @@ import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
 import { waitForBuildBoot } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { openPlay, startMatch } from './menu-entry';
 
 // #1096: headlines shrink on low screens through one shared rule; taller screens keep their size.
 const screens: { mode: string; root: string; title: string; phone: number; locale?: string }[] = [
@@ -72,7 +72,7 @@ const fontOf = (page: Page, selector: string) => page.locator(selector).evaluate
 
 test('headline fit: the in-game pause ribbon stays on screen at 360px, 450px and 451px height @desktop', async ({ page }) => {
   await boot(page, 'player', 740, 360);
-  await openPlay(page); await clickTile(page, '.modebtn[data-mode="bot"]'); await page.click('#m-play');
+  await startMatch(page);
   await page.evaluate(() => window.__tick(10)); await page.keyboard.press('Escape'); await finishAnimations(page);
   await page.evaluate(() => document.fonts.ready);
   for (const height of [360, 450, 451]) {

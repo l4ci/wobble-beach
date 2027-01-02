@@ -1,11 +1,10 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test } from '../support/test';
 import { PRESETS } from './presets';
 import { expectMatchesRef } from './compare';
 import { collectErrors } from '../support/page-errors';
 import { waitForBuildBoot } from './wait-for-state';
-import { openPlay } from './menu-entry';
+import { startMatch } from './menu-entry';
 
 interface Bounds { x: number; y: number; right: number; bottom: number }
 interface Ink extends Bounds { text: string; score: boolean; name: boolean }
@@ -56,7 +55,7 @@ for (const locale of ['de', 'en']) for (const [width, height, target] of viewpor
       const media = window.matchMedia.bind(window);
       window.matchMedia = query => query === '(any-hover:hover)' ? { ...media(query), matches: true } as MediaQueryList : media(query);
     });
-    await openPlay(page); await clickTile(page, '.modebtn[data-mode="2p"]'); await page.click('#m-play');
+    await startMatch(page, '2p');
     // The start hint is not the subject here (#2645): in a low window its legends reach into the HUD crop for 3 s.
     await page.evaluate(() => document.getElementById('ctrlhint')?.remove());
     for (const [label, maxSets, history] of [

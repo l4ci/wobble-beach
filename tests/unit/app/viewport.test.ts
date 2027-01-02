@@ -13,17 +13,21 @@ function setup(visual = true, unitWidth = 100) {
   const classes = new Set<string>();
   const classList = { toggle(name: string, enabled: boolean) { if (enabled) classes.add(name); else classes.delete(name); } };
   const probe = { style: {}, innerHTML: '', remove: vi.fn(), querySelector: () => ({ getBoundingClientRect: () => ({ width: unitWidth }) }) };
-  const inset = { paddingTop: '0px', paddingRight: '0px', paddingBottom: '0px', paddingLeft: '0px' };
+  const inset = { paddingTop: '0px', paddingRight: '0px', paddingBottom: '0px', paddingLeft: '0px', getPropertyValue: () => '0px' };
   vi.stubGlobal('getComputedStyle', () => inset);
-  vi.stubGlobal('document', { activeElement: null as unknown, documentElement: { style, classList }, body: { style, classList, append: vi.fn(), appendChild: vi.fn() }, createElement: () => probe });
+  const doc = Object.assign(new EventTarget(), { hidden: false, activeElement: null as unknown, documentElement: { style, classList }, body: { style, classList, append: vi.fn(), appendChild: vi.fn() }, createElement: () => probe });
+  vi.stubGlobal('document', doc);
+  const scrollTo = vi.fn(() => { viewport.offsetTop = 0; });
+  vi.stubGlobal('scrollX', 0); vi.stubGlobal('scrollY', 0); vi.stubGlobal('scrollTo', scrollTo);
   vi.stubGlobal('visualViewport', visual ? viewport : null);
   vi.stubGlobal('innerWidth', 800); vi.stubGlobal('innerHeight', 600); vi.stubGlobal('devicePixelRatio', 2);
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.set(++frameId, cb); return frameId; });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
   const resized = vi.fn();
   const detach = attachViewport(resized);
-  const flush = () => { const pending = [...frames.values()]; frames.clear(); for (const cb of pending) cb(1); };
-  return { win, viewport, frames, style, classes, inset, resized, detach, flush };
+  let time = 0;
+  const flush = (count = 1) => { for (; count > 0; count--) { time += 16; const pending = [...frames.values()]; frames.clear(); for (const cb of pending) cb(time); } };
+  return { doc, scrollTo, win, viewport, frames, style, classes, inset, resized, detach, flush };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -59,7 +63,7 @@ describe('app visual viewport coordination (#294)', () => {
     Object.assign(t.viewport, { width: 700, height: 330, offsetLeft: 0, offsetTop: 0 });
     for (const name of ['resize', 'orientationchange', 'pageshow']) t.win.dispatchEvent(new Event(name));
     t.viewport.dispatchEvent(new Event('resize'));
-    expect(t.frames.size).toBe(1);
+    expect(t.frames.size, 'one layout, and the watch that `pageshow` starts (#3314)').toBe(2);
     t.flush();
     expect(t.resized).toHaveBeenCalledTimes(2);
     expect(t.style).toMatchObject({ width: '700px', height: '330px', transform: 'translate(0px, 0px)' });
@@ -167,5 +171,57 @@ describe('app visual viewport coordination (#294)', () => {
     Object.assign(t.viewport, { height: 300, scale: 2 }); t.viewport.dispatchEvent(new Event('resize')); t.flush();
     expect(t.classes.has('keyboard-open'), 'a pinch zoom is no keyboard').toBe(false);
     t.detach();
+  });
+
+  describe('return to the app (#3314)', () => {
+    const shown = (t: ReturnType<typeof setup>, hidden = false) => { t.doc.hidden = hidden; t.doc.dispatchEvent(new Event('visibilitychange')); };
+
+    it('corrects a size measured while the app was away, without an event of the window', () => {
+      const t = setup(), heard = vi.fn();
+      shown(t, true);
+      Object.assign(t.viewport, { height: 618, offsetTop: 82 }); t.viewport.dispatchEvent(new Event('resize'));
+      t.flush();
+      expect(t.style).toMatchObject({ height: '618px', transform: 'translate(0px, 82px)' });
+      t.win.addEventListener('resize', heard);
+      shown(t);
+      t.flush(2);
+      Object.assign(t.viewport, { height: 700, offsetTop: 0 });
+      t.flush(80);
+      expect(t.style).toMatchObject({ height: '700px', transform: 'translate(0px, 0px)' });
+      expect(heard, 'the score and the touch controls read again on it').toHaveBeenCalledOnce();
+      expect(t.frames.size, 'the watch has ended').toBe(0);
+    });
+
+    it('hears of a safe area that changed alone', () => {
+      const t = setup(), heard = vi.fn();
+      t.win.addEventListener('resize', heard);
+      shown(t);
+      t.inset.getPropertyValue = () => '34px';
+      t.flush(80);
+      expect(heard).toHaveBeenCalledOnce();
+    });
+
+    it('moves a page back only when neither a typed field nor a pinch zoom holds it', () => {
+      const t = setup();
+      const field = { matches: () => true, closest: () => null, scrollIntoView: vi.fn() };
+      t.viewport.offsetTop = 40; t.viewport.dispatchEvent(new Event('scroll')); t.flush();
+      t.doc.activeElement = field; shown(t); t.flush(80);
+      expect(t.scrollTo).not.toHaveBeenCalled();
+      t.doc.activeElement = null; t.viewport.scale = 2; shown(t); t.flush(80);
+      expect(t.scrollTo).not.toHaveBeenCalled();
+      t.viewport.scale = 1; shown(t); t.flush(80);
+      expect(t.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+      expect(t.style.transform).toBe('translate(0px, 0px)');
+    });
+
+    it('does nothing when the app goes away, and lets go on detach', () => {
+      const t = setup();
+      shown(t, true);
+      expect(t.frames.size).toBe(0);
+      shown(t); t.detach();
+      expect(t.frames.size).toBe(0);
+      shown(t); t.win.dispatchEvent(new Event('focus'));
+      expect(t.frames.size).toBe(0);
+    });
   });
 });

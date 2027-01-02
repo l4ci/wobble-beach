@@ -2,7 +2,7 @@ import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
 import { finishAnimations } from './scenarios';
-import { dismissFullscreenOffer, openPlay, settleHome } from './menu-entry';
+import { dismissFullscreenOffer, openPlay, settleHome, openSettings } from './menu-entry';
 
 async function seed(page: Page, offered: boolean) {
   await page.goto('/dist/index.html?wbdebug=1');
@@ -85,8 +85,7 @@ test('fullscreen offer appears once, remembers No across reloads and keeps the s
     await expect(page.locator('#m-playbig')).toBeVisible();
     await expect(offer).not.toBeVisible();
   }
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-display').click();
+  await openSettings(page, 'display');
   await expect(page.locator('#c-fullscreen [role=switch]')).toBeVisible();
   await expect(page.locator('#c-fullscreen [role=switch]')).toHaveAttribute('aria-checked', 'false');
 });
@@ -97,8 +96,7 @@ test('fullscreen offer accepts a click and the same settings control exits and f
   await page.locator('#fullscreen-accept').click();
   await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
   expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-display').click();
+  await openSettings(page, 'display');
   const control = page.locator('#c-fullscreen [role=switch]');
   await expect(control).toHaveCount(1);
   await expect(control).toHaveAttribute('aria-checked', 'true');
@@ -126,8 +124,7 @@ test('delayed prefixed fullscreen enters and exits without a false failure messa
   });
   await seed(page, false);
   await page.locator('#fullscreen-accept').click();
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-display').click();
+  await openSettings(page, 'display');
   const control = page.locator('#c-fullscreen [role=switch]');
   await expect(control).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#fullscreen-status')).not.toBeVisible();
@@ -148,8 +145,7 @@ test('unsupported page fullscreen shows a remembered one-time hint and the setti
   await page.reload();
   await expect(page.locator('#fullscreen-offer')).toHaveAttribute('data-offer-state', 'settled');
   await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-display').click();
+  await openSettings(page, 'display');
   await expect(page.locator('#r-fullscreen')).not.toBeVisible();
   await expect(page.locator('#fullscreen-home-hint')).toBeVisible();
   await expect(page.locator('#fullscreen-home-hint')).toContainText('home screen');
@@ -171,8 +167,7 @@ for (const mode of ['standalone', 'fullscreen', 'ios-standalone']) {
     await expect(page.locator('#fullscreen-offer')).toHaveAttribute('data-offer-state', 'settled');
     await expect(page.locator('#fullscreen-offer')).not.toBeVisible();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('bv.settings')!).fullscreenOffered)).toBeUndefined();
-    await page.locator('#settings-button').click();
-    await page.locator('#settings-tab-display').click();
+    await openSettings(page, 'display');
     await expect(page.locator('#fullscreen-home-hint')).not.toBeVisible();
     if (supported) {
       const control = page.locator('#c-fullscreen [role=switch]');
@@ -257,8 +252,7 @@ test('a toast closes with a tap or click @desktop @mobile', async ({ page }, inf
 test('a refused fullscreen request keeps the control off and usable @desktop @mobile', async ({ page }) => {
   await emulateFullscreen(page, true, true);
   await seed(page, true);
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-display').click();
+  await openSettings(page, 'display');
   const control = page.locator('#c-fullscreen [role=switch]');
   await control.click();
   await expect(control).toHaveAttribute('aria-checked', 'false');
@@ -272,8 +266,7 @@ test('fullscreen changes and viewport resizing preserve a paused match and input
   await page.goto('/dist/index.html?wbdebug=1');
   await page.evaluate(() => window.__tick(5));
   await finishAnimations(page);
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-input').click();
+  await openSettings(page, 'input');
   await page.locator('#c-devs').getByRole('button', { name: /WASD/ }).click();
   await page.locator('#m-settings-back').click();
   await openPlay(page);
@@ -312,8 +305,7 @@ test('fullscreen changes and viewport resizing preserve a paused match and input
 
 test('native page fullscreen exposes only working settings controls @desktop @mobile', async ({ page }) => {
   await seed(page, true);
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-display').click();
+  await openSettings(page, 'display');
   const supported = await page.evaluate(() => document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === 'function');
   if (!supported) {
     await expect(page.locator('#r-fullscreen')).not.toBeVisible();

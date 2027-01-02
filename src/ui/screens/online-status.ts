@@ -27,7 +27,7 @@ import type { AccountUi } from '../contracts/account';
 import type { RatingPorts, RatingRead } from '../contracts/online';
 import { insertCard, setCardTitle, type ScreenHandle } from './types';
 import { closeButton } from '../components/close-button';
-import { matchLengthLabel } from '../components/rule-icons';
+import { matchLengthLabel } from '../components/rule-names';
 import { customRulePills, ruleChanges, rulePills, type RulePill } from '../components/rule-pills';
 import { modeName } from '../components/profile-rank';
 import { turnRefusalKey } from '../text-keys';

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '../support/test';
 import { openVerifiedFrame } from './verified-frame';
 import { homeFactor, menuScale } from './scale';
 import { uiScale } from '../../src/config/ui-scale';
+import { atRest } from '../support/rest';
 
 // #2724 (T3 of #2584): overlays placed from window-pixel rects land on their element inside the zoomed menu. The home logo block and
 // bottom rows (#m-brand, #m-step1) zoom to --home-k inside the menu's zoom, so a help tip or dropdown there divides by --home-k, not
@@ -16,10 +17,7 @@ async function openHome(page: Page, viewport: string): Promise<void> {
   const [width, height] = viewport.split('x').map(Number);
   await page.setViewportSize({ width, height });
   await openVerifiedFrame(page, 'home-large', 'large-1280');
-  await page.locator('#m-step1').evaluate(async el => {
-    await el.ownerDocument.fonts.ready;
-    for (const a of el.ownerDocument.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
-  });
+  await atRest(page, { finish: true });
   const inner = await page.locator('html').evaluate(() => [innerWidth, innerHeight]);
   expect(inner, 'the frame has the requested window size').toEqual([width, height]);
 }

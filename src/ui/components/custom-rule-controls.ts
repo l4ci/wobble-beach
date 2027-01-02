@@ -1,18 +1,15 @@
-import { arenaLabel, customSpeedKey, daytimeLabel, speedName } from './custom-rule-rows';
 import { mountHelpTip } from './help-tip';
 import { tabRow } from './tab-row';
 import { dropdown, type DropdownOption } from './dropdown';
 import { arenaPreview, arenaThumb } from './arena-picture';
-import { preserveControlPosition, type ChipOption } from './chips';
+import { preserveControlPosition } from './chips';
 import { choiceStrip, type StripOption } from './choice-strip';
 import { cardRow, sectionHeading, settingCard, tabHead } from './setting-card';
 import { toggleSwitch } from './toggle-switch';
-import { ruleLabel, setsChoices } from './rule-icons';
-import { modifierKeys } from '../text-keys';
+import { ruleChoice, ruleTitleKey, setsChoices } from './rule-names';
 import { icon } from './icon';
 import { registry as marks } from '../../render/icons/mark-registry';
 import { CUSTOM_CHOICES as CC, CUSTOM_DEFAULT, type CustomRules } from '../../config/rules';
-import { DEUCE_MARGIN } from '../../config/constants';
 import { t, type TextKey } from '../../i18n';
 import { $, esc } from '../dom';
 
@@ -23,13 +20,13 @@ import { $, esc } from '../dom';
  * several screens sit in #cardwrap (solo `cu-`, tournament popup `tcu-`). Row `r-<prefix><key>`, label `l-<prefix><key>`,
  * control host `<prefix><key>`.
  */
-const RULE_ROWS: readonly (readonly [key: string, label: TextKey, help: TextKey])[] = [
-  ['speed', 'menu.setup.speed', 'menu.setup.help.speed'], ['sets', 'menu.setup.sets', 'menu.setup.help.sets'], ['points', 'menu.setup.points', 'menu.setup.help.points'], ['deuce', 'menu.setup.lead', 'menu.setup.help.deuce'],
-  ['arena', 'menu.setup.arena', 'menu.setup.help.arena'], ['daytime', 'menu.setup.daytime', 'menu.setup.help.daytime'],
-  ['grav', 'menu.setup.gravity', 'menu.setup.help.grav'], ['ball', 'menu.setup.ballSize', 'menu.setup.help.ball'], ['touch', 'menu.setup.touches', 'menu.setup.help.touch'],
-  ['net', 'menu.setup.net', 'menu.setup.help.net'], ['bounce', 'menu.setup.bounce', 'menu.setup.help.bounce'], ['wobble', 'menu.setup.wobble', 'menu.setup.help.wobble'],
-  ['golden', 'menu.setup.golden', 'menu.setup.help.golden'], ['time', 'menu.setup.time', 'menu.setup.help.time'], ['catchup', 'menu.setup.catchup', 'menu.setup.help.catchup'],
-  ['speedup', 'menu.setup.speedup', 'menu.setup.help.speedup'], ['jump', 'menu.setup.jump', 'menu.setup.help.jump'],
+const RULE_ROWS: readonly (readonly [key: string, field: keyof typeof CC, help: TextKey])[] = [
+  ['speed', 'speed', 'menu.setup.help.speed'], ['sets', 'sets', 'menu.setup.help.sets'], ['points', 'points', 'menu.setup.help.points'], ['deuce', 'deuce', 'menu.setup.help.deuce'],
+  ['arena', 'arena', 'menu.setup.help.arena'], ['daytime', 'daytime', 'menu.setup.help.daytime'],
+  ['grav', 'gravity', 'menu.setup.help.grav'], ['ball', 'ball', 'menu.setup.help.ball'], ['touch', 'touches', 'menu.setup.help.touch'],
+  ['net', 'net', 'menu.setup.help.net'], ['bounce', 'bounce', 'menu.setup.help.bounce'], ['wobble', 'blob', 'menu.setup.help.wobble'],
+  ['golden', 'golden', 'menu.setup.help.golden'], ['time', 'time', 'menu.setup.help.time'], ['catchup', 'catchup', 'menu.setup.help.catchup'],
+  ['speedup', 'speedup', 'menu.setup.help.speedup'], ['jump', 'jump', 'menu.setup.help.jump'],
 ];
 /** Two or three options are a joined strip, on and off is a switch (#3075); every other row is a dropdown. */
 const STRIP_ROWS: readonly string[] = ['sets', 'deuce'];
@@ -38,13 +35,11 @@ const SWITCH_ROWS: readonly string[] = ['golden', 'catchup', 'speedup'];
 /** The lock mark a rule label carries where the rules cannot change (the pause, a running bracket). */
 export const LOCK_MARK = `<span class="lockmark" aria-hidden="true">${icon('mark:lock', marks)}</span>`;
 
-const labeled = <T extends number | boolean>(values: readonly T[], labels: readonly (string | Pick<ChipOption<unknown>, 'label' | 'icon'>)[]) => {
-  if (values.length !== labels.length) throw new Error(`labeled: ${values.length} values, ${labels.length} labels`);
-  return values.map((value, i) => {
-    const label = labels[i];
-    return { value, ...(typeof label === 'string' ? { label } : label) };
-  });
-};
+/** The offered values of one rule as options, each with its words and drawing. */
+const choices = <K extends keyof typeof CC>(field: K) => (CC[field] as unknown as readonly CustomRules[K][]).map(value => {
+  const { label, icon } = ruleChoice(field, value);
+  return { value, label, ...(icon ? { icon } : {}) };
+});
 
 /** Groups follow the common settings first; keys map to the unchanged persisted CustomRules fields. */
 const GROUPS = {
@@ -176,7 +171,8 @@ function renderReset(prefix: string, rules: CustomRules, locked: boolean, onChan
 export function renderCustomRuleControls(prefix: string, rules: CustomRules, locked: boolean, onChange: () => void, maxSets = 5): void {
   renderTabs(prefix, rules);
   renderReset(prefix, rules, locked, onChange);
-  for (const [key, label, help] of RULE_ROWS) {
+  for (const [key, field, help] of RULE_ROWS) {
+    const label = ruleTitleKey(field);
     $(`l-${prefix}${key}`).innerHTML = esc(t(label)) + (locked ? LOCK_MARK : '');
     const host = $(`h-${prefix}${key}`);
     if (!host.firstElementChild) mountHelpTip(host, { label, text: help });
@@ -190,27 +186,27 @@ export function renderCustomRuleControls(prefix: string, rules: CustomRules, loc
   const onOff = (key: string, value: boolean, pick: (v: boolean) => void): void => {
     const host = $(prefix + key), button = toggleSwitch(host, value, v => { preserveControlPosition(host, button, () => { pick(v); onChange(); }); }, { labelledBy: `l-${prefix}${key}`, disabled: locked });
   };
-  ruleDropdown('speed', labeled(CC.speed, CC.speed.map(v => ({ ...ruleLabel(customSpeedKey(v)!), label: speedName(v) }))), rules.speed, v => rules.speed = v);
+  ruleDropdown('speed', choices('speed'), rules.speed, v => rules.speed = v);
   strip('sets', setsChoices().filter(o => o.value <= maxSets), rules.sets, v => rules.sets = v);
   // Golden point (#1694) decides a set by one point: points and lead do not apply; their stored values stay.
   if (rules.golden) {
     dropdown($(prefix + 'points'), [{ value: rules.points, label: t('menu.setup.notUsed') }], rules.points, () => {}, { labelledBy: `l-${prefix}points`, disabled: true });
     strip('deuce', [{ value: rules.deuce, label: t('menu.setup.notUsed') }], rules.deuce, () => {}, true);
   } else {
-    ruleDropdown('points', CC.points.map(n => ({ value: n, label: t('menu.setup.to', { n }) })), rules.points, v => rules.points = v);
-    strip('deuce', labeled(CC.deuce, [t('menu.setup.lead.margin', { n: DEUCE_MARGIN }), t('menu.setup.lead.any')]), rules.deuce, v => rules.deuce = v);
+    ruleDropdown('points', choices('points'), rules.points, v => rules.points = v);
+    strip('deuce', choices('deuce'), rules.deuce, v => rules.deuce = v);
   }
-  ruleDropdown('arena', CC.arena.map(value => ({ value, label: arenaLabel(value), picture: slot => arenaThumb(slot, value) })), rules.arena, v => rules.arena = v);
-  ruleDropdown('daytime', labeled(CC.daytime, CC.daytime.map(daytimeLabel)), rules.daytime, v => rules.daytime = v);
-  ruleDropdown('grav', labeled(CC.gravity, [ruleLabel('menu.setup.gravity.normal'), ruleLabel('menu.setup.gravity.moon'), ruleLabel('menu.setup.gravity.jupiter')]), rules.gravity, v => rules.gravity = v);
-  ruleDropdown('ball', labeled(CC.ball, [ruleLabel('menu.setup.ball.normal'), ruleLabel('menu.setup.ball.huge'), ruleLabel('menu.setup.ball.mini')]), rules.ball, v => rules.ball = v);
-  ruleDropdown('touch', labeled(CC.touches, ['1', '2', '3', '∞']), rules.touches, v => rules.touches = v);
-  ruleDropdown('net', labeled(CC.net, modifierKeys('net').map(key => t(key))), rules.net, v => rules.net = v);
-  ruleDropdown('bounce', labeled(CC.bounce, modifierKeys('bounce').map(key => t(key))), rules.bounce, v => rules.bounce = v);
-  ruleDropdown('wobble', labeled(CC.blob, modifierKeys('wobble').map(key => t(key))), rules.blob, v => rules.blob = v);
+  ruleDropdown('arena', choices('arena').map(o => ({ ...o, picture: (slot: HTMLElement) => arenaThumb(slot, o.value) })), rules.arena, v => rules.arena = v);
+  ruleDropdown('daytime', choices('daytime'), rules.daytime, v => rules.daytime = v);
+  ruleDropdown('grav', choices('gravity'), rules.gravity, v => rules.gravity = v);
+  ruleDropdown('ball', choices('ball'), rules.ball, v => rules.ball = v);
+  ruleDropdown('touch', choices('touches'), rules.touches, v => rules.touches = v);
+  ruleDropdown('net', choices('net'), rules.net, v => rules.net = v);
+  ruleDropdown('bounce', choices('bounce'), rules.bounce, v => rules.bounce = v);
+  ruleDropdown('wobble', choices('blob'), rules.blob, v => rules.blob = v);
   onOff('golden', rules.golden, v => rules.golden = v);
-  ruleDropdown('time', CC.time.map(n => ({ value: n, label: n ? t('menu.setup.time.seconds', { n }) : t('menu.setup.off') })), rules.time, v => rules.time = v);
+  ruleDropdown('time', choices('time'), rules.time, v => rules.time = v);
   onOff('catchup', rules.catchup, v => rules.catchup = v);
   onOff('speedup', rules.speedup, v => rules.speedup = v);
-  ruleDropdown('jump', labeled(CC.jump, modifierKeys('jump').map(key => t(key))), rules.jump, v => rules.jump = v);
+  ruleDropdown('jump', choices('jump'), rules.jump, v => rules.jump = v);
 }

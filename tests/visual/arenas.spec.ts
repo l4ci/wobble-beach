@@ -1,11 +1,10 @@
-import { clickTile } from '../support/play-panel';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS, withDevice } from './presets';
 import { bootPage, seedPage } from './boot-page';
 import { collectErrors } from '../support/page-errors';
-import { openPlay } from './menu-entry';
 import { ARENAS } from '../../src/config/arenas';
 import { BOOT_TIMEOUT_MS, waitForBuildBoot } from './wait-for-state';
+import { startMatch } from './menu-entry';
 
 test.use({ locale: 'de-DE' });
 const ticks = (page: Page, n: number) => page.evaluate((n) => window.__tick(n), n);
@@ -24,9 +23,7 @@ async function start(page: Page, arena: number, daytime: number, mode = 'button'
   } else await bootPage(page, { preset, clock: 'deterministic' });
   await page.addStyleTag({ content: '*,*::before,*::after{animation:none!important;transition:none!important}' });
   await ticks(page, 5);
-  await openPlay(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
+  await startMatch(page);
   await expect
     .poll(async () => {
       await ticks(page, 1);

@@ -1,8 +1,7 @@
-import { clickTile } from '../support/play-panel';
 import { seedPage } from './boot-page';
 import { expect, test, type Page } from '../support/test';
 import { PRESETS } from './presets';
-import { openPlay } from './menu-entry';
+import { startMatch, openSettings } from './menu-entry';
 
 /**
  * Control remapping in Settings → Input (#838): the real editor, real key capture, the stored settings blob and the
@@ -25,9 +24,7 @@ async function boot(page: Page): Promise<void> {
 }
 
 async function openInput(page: Page): Promise<void> {
-  await page.locator('#settings-button').click();
-  await expect(page.locator('#m-settings')).toBeVisible();
-  await page.locator('#settings-tab-input').click();
+  await openSettings(page, 'input');
   await expect(page.locator('#s-input')).toBeVisible();
   await openPanel(page);
 }
@@ -80,10 +77,7 @@ test('rebinding WASD jump to J is saved, survives a reload and jumps in a match 
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-settings')).toBeHidden();
 
-  await openPlay(page);
-  await clickTile(page, '.modebtn[data-mode="bot"]');
-  await page.click('#m-play');
-  await expect(page.locator('#menu')).toHaveClass(/hidden/);
+  await startMatch(page);
   await expect.poll(() => page.evaluate(() => window.__wbDebug!.online.world().phase), { timeout: 20_000 }).toBe('play');
   const ground = await page.evaluate(() => window.__wbDebug!.online.blobY(0));
   // W is no jump key any more (it still aims the reactions).
@@ -153,8 +147,7 @@ test('conflict: Swap applies both keys; Reset all restores the defaults @desktop
 
 test('the bindings sit behind a button: it states open or closed, keeps focus, ends a step on close, and every Settings opening starts closed @desktop', async ({ page }) => {
   await boot(page);
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-input').click();
+  await openSettings(page, 'input');
   const toggle = page.locator('#settings-bindings-toggle');
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-controls', 'settings-bindings');
@@ -185,8 +178,7 @@ test('the bindings sit behind a button: it states open or closed, keeps focus, e
   // Leaving Settings and coming back shows the panel closed again.
   await page.keyboard.press('Escape');
   await expect(page.locator('#m-settings')).toBeHidden();
-  await page.locator('#settings-button').click();
-  await page.locator('#settings-tab-input').click();
+  await openSettings(page, 'input');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#settings-bindings')).toBeHidden();
 });
