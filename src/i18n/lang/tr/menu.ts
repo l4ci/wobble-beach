@@ -57,6 +57,7 @@ export const trMenu = {
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Üç yeni hareketi dene',
   'menu.mode.playtestMoves': 'Yeni hareketler',
+  'menu.mode.playtestMovesSub': "Nasıl yapılır",
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "Yeni",
   'menu.mode.localEmpty': "Birlikte oynayın",

@@ -66,6 +66,7 @@ export const plMenu = {
   'menu.mode.playtest': 'Playtest',
   'menu.mode.playtestSub': 'Wypróbuj trzy nowe akcje',
   'menu.mode.playtestMoves': 'Nowe akcje',
+  'menu.mode.playtestMovesSub': "Jak je wykonać",
   'menu.mode.flagBeta': "Beta",
   'menu.mode.flagNew': "Nowość",
   'menu.mode.localEmpty': "Grajcie razem",

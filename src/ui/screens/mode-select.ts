@@ -50,6 +50,9 @@ const teamEntry = (id: string, scene: ModeSceneId, sub: TextKey) => `<button typ
 const playtestTile = (id: string, scene: ModeSceneId, name: TextKey) =>
   `<button type="button" class="modebtn" id="play-pt-${id}">${modeScene(scene)}<span class="mode-name" data-i18n="${name}" data-fit></span></button>`;
 
+/** The explanation of the playtest moves (#3330) starts no match, so it is a flat info card and no tile: never played last, never yellow. */
+const movesInfoHtml = `<button type="button" class="movesinfo" id="play-pt-moves"><span class="movesinfo-sign" aria-hidden="true">i</span><span><span class="movesinfo-name" data-i18n="menu.mode.playtestMoves"></span> <span data-i18n="menu.mode.playtestMovesSub"></span></span></button>`;
+
 const TABS: Record<PlayTab, { panel: string; text: TextKey }> = {
   online: { panel: 'mg-online', text: 'menu.mode.online' },
   solo: { panel: 'mg-solo', text: 'menu.mode.groupSolo' },
@@ -61,7 +64,7 @@ const TAB_IDS = Object.keys(TABS) as PlayTab[];
 const TILE: Record<PlayTile, string> = {
   quick: '#oc-quick', ranked: '#oc-ranked', friend: '#oc-friend', '2v2-room': '#oc-team', cup: '#oc-cup', career: '#mode-career', run: '#mode-run',
   bot: '.modebtn[data-mode="bot"]', bots: '.modebtn[data-mode="bots"]', '2p': '.modebtn[data-mode="2p"]', '2v2': '#mode-team', '2v2-solo': '#mode-team-solo', tournament: '.modebtn[data-mode="tournament"]',
-  'pt-bot': '#play-pt-bot', 'pt-quick': '#play-pt-quick', 'pt-friend': '#play-pt-friend', 'pt-moves': '#play-pt-moves',
+  'pt-bot': '#play-pt-bot', 'pt-quick': '#play-pt-quick', 'pt-friend': '#play-pt-friend',
 };
 
 const tabPanel = (tab: PlayTab, body: string) =>
@@ -78,7 +81,7 @@ const HTML = `<div id="m-sub" class="xhost menu-style" hidden>
       ${tabPanel('online', '')}
       ${tabPanel('solo', `${tile('bot', 'menu.mode.bot', 'menu.mode.botSub')}${careerEntryHtml}${runEntryHtml}${teamEntry('mode-team-solo', '2v2-solo', 'menu.mode.2v2SoloSub')}${tile('bots', 'menu.mode.bots', 'menu.mode.botsSub')}`)}
       ${tabPanel('two', `${tile('2p', 'menu.mode.2p', 'menu.mode.2pSub')}${teamEntry('mode-team', '2v2', 'menu.mode.2v2Sub')}${tile('tournament', 'menu.mode.tour', 'menu.mode.tourSub')}<div id="play-two-empty" hidden></div>`)}
-      ${tabPanel('playtest', `${playtestTile('bot', 'bot', 'menu.mode.bot')}${playtestTile('quick', 'online', 'menu.online.quick')}${playtestTile('friend', 'friend', 'menu.online.friend')}${playtestTile('moves', 'spike', 'menu.mode.playtestMoves')}`)}
+      ${tabPanel('playtest', `${playtestTile('bot', 'bot', 'menu.mode.bot')}${playtestTile('quick', 'online', 'menu.online.quick')}${playtestTile('friend', 'friend', 'menu.online.friend')}${movesInfoHtml}`)}
     </div>
   </div>`;
 
@@ -147,7 +150,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
   // Keep a press during the entrance when the panel moves the tile before release (#1898), as on home (#1750).
   // Once settled, a release off the tile still cancels; hover transitions do not capture.
   el.addEventListener('pointerdown', e => {
-    const pressed = (e.target as Element).closest<HTMLButtonElement>('.modebtn');
+    const pressed = (e.target as Element).closest<HTMLButtonElement>('.modebtn,.movesinfo');
     if (!pressed || pressed.disabled) return;
     const entering = pressed.closest('.play-board')?.getAnimations().some(a => a instanceof CSSAnimation && a.playState !== 'finished');
     if (entering) pressed.setPointerCapture(e.pointerId);
@@ -272,7 +275,7 @@ export function mountModeSelect(root: HTMLElement, ctx: ModeSelectPorts): ModeSe
     if (reason) { toast(reason); return; }
     returnFocus(ptOnline[i]!.id); ctx.playtest?.online?.[how]();
   });
-  tileEl('pt-moves').addEventListener('click', () => { returnFocus('play-pt-moves'); ctx.actions.openPlaytest(); });
+  $('play-pt-moves').addEventListener('click', () => { returnFocus('play-pt-moves'); ctx.actions.openPlaytest(); });
   /** The playtest starts its online matches among its own players, so these tiles wait for the server's word, as on the card. */
   function renderPlaytest(): void {
     const port = ctx.playtest;

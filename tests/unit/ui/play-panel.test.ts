@@ -160,13 +160,19 @@ describe('the PLAY panel (#3084)', () => {
 });
 
 describe('the Playtest tab of the PLAY panel (#3084)', () => {
-  const shown = (p: ReturnType<typeof panel>) => p.$('mg-playtest').querySelectorAll('.modebtn').filter(n => !n.hidden).map(n => n.id);
+  const shown = (p: ReturnType<typeof panel>) => p.$('mg-playtest').querySelectorAll('.modebtn,.movesinfo').filter(n => !n.hidden).map(n => n.id);
   const ALL = ['play-pt-bot', 'play-pt-quick', 'play-pt-friend', 'play-pt-moves'];
-  it('is the last tab while a playtest runs, with its own four tiles', () => {
+  it('is the last tab while a playtest runs, with three match cards and the info card below them (#3330)', () => {
     const p = panel({ playtest: { online: true } });
     expect(p.tabs().map(([id]) => id)).toEqual(['online', 'solo', 'two', 'playtest']);
     p.press('playtest');
     expect([p.tab(), p.openPanels(), shown(p)]).toEqual(['playtest', ['playtest'], ALL]);
+  });
+  it('keeps the info card out of the cards that start a match: never yellow, never played last (#3330)', () => {
+    const p = panel({ playtest: { online: true } });
+    p.press('playtest');
+    p.$('play-pt-moves').click(); p.router.show('m-sub');
+    expect([p.tab(), p.$('play-pt-moves').classList.contains('modebtn'), p.chosen().includes('play-pt-moves'), p.session.lastPlayTile]).toEqual(['playtest', false, false, undefined]);
   });
   it('has the two online tiles only when the server pairs playtest players', async () => {
     const p = panel({ playtest: { online: false } });

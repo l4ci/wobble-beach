@@ -355,7 +355,7 @@ const modeCases: LibraryCase[] = [
     mount: fixture => mountModes(fixture, {}, { last: 'tournament' }),
   },
   {
-    ...decl('mode-select-playtest'), title: 'PLAY panel · Playtest', group: 'Screens', description: `The fourth tab, there only while a playtest runs (#2982): a match against the bot, the two ways to play online among its players, and the card with the new moves. Vs Bot was played last and is yellow. ${FIXTURE_NOTE}`,
+    ...decl('mode-select-playtest'), title: 'PLAY panel · Playtest', group: 'Screens', description: `The fourth tab, there only while a playtest runs (#2982): a match against the bot, the two ways to play online among its players, and under the three match cards a flat info card for the new moves (#3330). Vs Bot was played last and is yellow. ${FIXTURE_NOTE}`,
     sources: modeSources, owners: ['m-sub'], obligations: ['A playtest that ends, and the way back from a match, a search and the card, are covered by tests/unit/ui/play-panel.test.ts and tests/visual/playtest.spec.ts.'], capabilities: 'Real mode-select factory over the real home screen; fixture playtest whose server pairs its players.',
     viewports: { phone: { width: 390, height: 844 }, landscape: { width: 844, height: 390 } },
     expectations: [
@@ -364,7 +364,7 @@ const modeCases: LibraryCase[] = [
       { state: 'tab-playtest', selector: '#play-pt-bot.on:first-child', role: 'button', text: () => t('menu.mode.bot') },
       { state: 'tab-playtest', selector: '#play-pt-quick:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.quick') },
       { state: 'tab-playtest', selector: '#play-pt-friend:not([hidden]):not(.locked)', role: 'button', text: () => t('menu.online.friend') },
-      { state: 'tab-playtest', selector: '#play-pt-moves:last-child', role: 'button', text: () => t('menu.mode.playtestMoves') },
+      { state: 'tab-playtest', selector: '#play-pt-friend + #play-pt-moves.movesinfo:last-child', role: 'button', text: () => t('menu.mode.playtestMoves') },
       { state: 'phone', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
       { state: 'landscape', selector: '#play-tabs > :nth-child(4):last-child#play-tab-playtest[aria-selected="true"]', role: 'tab', text: () => t('menu.mode.playtest') },
     ],
