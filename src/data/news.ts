@@ -69,6 +69,7 @@ export const NEWS: readonly NewsEntry[] = [
   { id: 'two-against-two', date: '2026-12-31', langs: ['de', 'en'] },
   { id: 'v0-42-0', date: '2026-12-31', langs: ['de', 'en'] },
   { id: 'v0-42-1', date: '2026-12-31', langs: ['de', 'en'] },
+  { id: 'v0-43-0', date: '2027-01-02', langs: ['de', 'en'] },
   /* news:draft-insert */
 ];
 

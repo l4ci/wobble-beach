@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.43.0 — 2027-01-02
+
+The menus have a clearer look, you can arrange the touch controls yourself, and friends can join you for 2v2.
+
+## New
+
+- Arrange the touch controls: move each one, change its size and how visible it is. Your device remembers the arrangement.
+- Invite a friend to 1v1 or 2v2 from the friends list or the waiting room. Your friend joins without a code.
+- Finish all three daily quests and claim 30 extra gold.
+- The leaderboard shows the figure of each player, and the best three stand on a podium.
+
+## Improved
+
+- Match setup shows the court, the bot and your rules in one line. Tap the line to change the rules.
+- The online lobby has one tab to create a room and one to enter a code.
+- The local tournament shows each player as a tile.
+- Goals, friends, profile, settings, pause, match end, watch and replays are easier to read.
+- Tap your figure on the home screen to open the wardrobe. The buy button shows the price or the gold you still need.
+- Quests for custom mode use the same names as the match setup, and the speeds show their number.
+- On touch screens, a tap counts only on a control or right beside it.
+- On the iPhone Duo, home screen, wardrobe and match use the space beside the system bar.
+
+## Fixed
+
+- On a phone, friend requests show the whole name.
+- The QR code opens only when you tap it, so the 2v2 room fits on a phone.
+
+## Stats
+247 commits, 910 files changed, +10852 −3270 lines
+
+**Full changelog:** https://github.com/l4ci/wobble-beach/compare/v0.42.1...v0.43.0
+
 ## v0.42.1 — 2026-12-31
 
 Sign in more easily on a phone, and play 2v2 with bots when you are signed in.

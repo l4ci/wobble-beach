@@ -1,0 +1,28 @@
+{
+  "headline": "Version 0.43.0: neu gestaltete Menüs",
+  "extract": "Die Menüs sind übersichtlicher, du kannst die Touch-Steuerung selbst anordnen, und Freunde können mit dir 2v2 spielen.",
+  "body": [
+    "## Neu",
+    "",
+    "- Ordne die Touch-Steuerung selbst an: Verschiebe jede Taste und ändere Größe und Sichtbarkeit. Dein Gerät merkt sich die Anordnung",
+    "- Lade einen Freund aus der Freundesliste oder dem Warteraum zu 1v1 oder 2v2 ein. Dein Freund kommt ohne Code dazu",
+    "- Schließe alle drei täglichen Quests ab und hol dir 30 Gold extra",
+    "- Die Rangliste zeigt die Figur jedes Spielers, und die besten drei stehen auf einem Podest",
+    "",
+    "## Verbessert",
+    "",
+    "- Das Match-Setup zeigt Spielfeld, Bot und deine Regeln in einer Zeile. Tippe auf die Zeile, um die Regeln zu ändern",
+    "- Die Online-Lobby hat einen Tab zum Erstellen eines Raums und einen für den Code",
+    "- Das lokale Turnier zeigt jeden Spieler als Kachel",
+    "- Ziele, Freunde, Profil, Einstellungen, Pause, Matchende, Zuschauen und Replays sind leichter zu lesen",
+    "- Tippe auf dem Startbildschirm auf deine Figur, um die Umkleide zu öffnen. Der Kaufknopf zeigt den Preis oder das Gold, das noch fehlt",
+    "- Quests im eigenen Modus nutzen dieselben Namen wie das Match-Setup, und die Tempos zeigen ihre Zahl",
+    "- Auf Touchscreens zählt ein Tipp nur auf einer Taste oder direkt daneben",
+    "- Auf dem iPhone Duo nutzen Startbildschirm, Umkleide und Match den Platz neben der Systemleiste",
+    "",
+    "## Behoben",
+    "",
+    "- Auf dem Handy zeigen Freundschaftsanfragen den ganzen Namen",
+    "- Der QR-Code öffnet sich nur, wenn du darauf tippst. So passt der 2v2-Raum auf das Handy"
+  ]
+}
